@@ -27,10 +27,10 @@ assert input['type']=='user' and input['message']['role']=='user'
 content=input['message']['content']; payload=json.loads(content[0]['text'])
 with pathlib.Path(__file__).with_name('requests.jsonl').open('a') as f:f.write(json.dumps(input)+'\n')
 question=payload['question']
-if question=='slow':
+if question in ['slow','shutdown_delay']:
  child=subprocess.Popen(['sleep','30'])
  pathlib.Path(__file__).with_name('child.pid').write_text(str(child.pid))
- time.sleep(30)
+ if question=='slow':time.sleep(30)
 output={'answer':'Четыре','tool':'none','arguments':'{}'}
 if question=='photo':
  if not payload['tool_results']: output={'answer':'','tool':'capture.photo','arguments':'{}'}
@@ -42,8 +42,10 @@ if question=='partial':
  print(json.dumps({'type':'assistant','message':{'content':[{'type':'text','text':json.dumps(output)}]}}));sys.exit(0)
 result={'type':'result','subtype':'success','is_error':False,'structured_output':output}
 if question=='failed':result['is_error']=True
-print(json.dumps(result))
+print(json.dumps(result),flush=question=='shutdown_delay')
 if question=='duplicate':print(json.dumps(result))
+if question=='trailing':print('invalid trailing output')
+if question=='shutdown_delay':time.sleep(30)
 "#).unwrap();
         std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o700)).unwrap();
         Self { directory, binary }
@@ -157,7 +159,14 @@ async fn claude_partial_failure_timeout_and_cancellation_never_publish_or_leave_
     let session = uuid::Uuid::new_v4();
     f.session(session, false).await;
     f.select(device, session, 1).await;
-    for text in ["invalid", "partial", "failed", "duplicate", "slow"] {
+    for text in [
+        "invalid",
+        "partial",
+        "failed",
+        "duplicate",
+        "trailing",
+        "slow",
+    ] {
         assert_eq!(
             f.post_json("/v1/turns", f.turn_body(device, session, 1, text))
                 .await
@@ -194,7 +203,7 @@ async fn claude_partial_failure_timeout_and_cancellation_never_publish_or_leave_
         StatusCode::CONFLICT
     );
     provider.assert_child_stopped().await;
-    assert_eq!(provider.requests().len(), 6);
+    assert_eq!(provider.requests().len(), 7);
     let db = rusqlite::Connection::open(f.config.work_root.with_extension("sqlite3")).unwrap();
     assert_eq!(
         db.query_row("SELECT COUNT(*) FROM messages", [], |r| r
@@ -202,5 +211,28 @@ async fn claude_partial_failure_timeout_and_cancellation_never_publish_or_leave_
             .unwrap(),
         0
     );
+    f.assert_clean();
+}
+
+#[tokio::test]
+async fn claude_terminal_result_ends_single_use_process_and_descendants_without_shutdown_delay() {
+    let provider = Provider::new();
+    let f = provider.fixture().await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    // The fixture keeps both the parent and an inherited-stdout descendant
+    // alive for 30 seconds after publishing its complete successful result.
+    // Bob's 500 ms fixture deadline must still permit this completed answer.
+    let response = f
+        .post_json(
+            "/v1/turns",
+            f.turn_body(device, session, 1, "shutdown_delay"),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.json::<Value>().await.unwrap()["answer"], "Четыре");
+    provider.assert_child_stopped().await;
     f.assert_clean();
 }
