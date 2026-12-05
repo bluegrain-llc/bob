@@ -11,6 +11,7 @@ struct Provider {
     requests: Arc<Mutex<Vec<Value>>>,
     server: tokio::task::JoinHandle<()>,
     endpoint: String,
+    model: String,
 }
 impl Drop for Provider {
     fn drop(&mut self) {
@@ -19,22 +20,33 @@ impl Drop for Provider {
 }
 impl Provider {
     async fn new() -> Self {
+        Self::with_model("deepseek-flash").await
+    }
+    async fn with_model(model: &str) -> Self {
         let requests = Arc::new(Mutex::new(Vec::new()));
         let captured = requests.clone();
+        let expected_model = model.to_owned();
         let service = Router::new().route("/beta/chat/completions", post(move |headers: HeaderMap, Json(body): Json<Value>| {
             let captured = captured.clone();
+                    let expected_model = expected_model.clone();
             async move {
                 assert_eq!(headers["authorization"], "Bearer deepseek-fixture-secret");
-                assert_eq!(body["model"], "deepseek-flash");
+                        assert_eq!(body["model"], expected_model);
                 assert_eq!(body["thinking"]["type"], "disabled");
                 assert_eq!(body["reasoning_effort"], "none");
                 assert_eq!(body["stream"], false);
+                if expected_model == "deepseek-flash" {
                 assert_eq!(body["tools"][0]["function"]["strict"], true);
                 assert_eq!(body["tool_choice"]["function"]["name"], "bob_response");
                 assert_eq!(body["messages"].as_array().unwrap().len(), 2);
                 assert_eq!(body["messages"][0]["role"], "system");
                 let schema: Value = serde_json::from_str(include_str!("../../src/answer_schema.json")).unwrap();
                 assert_eq!(body["tools"][0]["function"]["parameters"], schema);
+                } else {
+                    assert_eq!(body["response_format"], json!({"type":"json_object"}));
+                    assert!(body.get("tools").is_none());
+                    assert!(body.get("tool_choice").is_none());
+                }
                 let payload: Value = serde_json::from_str(body["messages"][1]["content"][0]["text"].as_str().unwrap()).unwrap();
                 captured.lock().unwrap().push(body.clone());
                 let question = payload["question"].as_str().unwrap();
@@ -59,8 +71,13 @@ impl Provider {
                     } else if question == "photo" { output["answer"] = json!("Красный предмет"); }
                 }
                 if question == "invalid-arguments" { output["arguments"] = json!("[]"); }
-                let result = json!({"choices":[{"index":0,"finish_reason":if question == "truncated" {"length"} else {"tool_calls"},
+                let mut result = json!({"choices":[{"index":0,"finish_reason":if question == "truncated" {"length"} else {"tool_calls"},
                     "message":{"role":"assistant","content":null,"tool_calls":[{"id":"call-fixture","type":"function", "function":{"name":"bob_response","arguments":output.to_string()}}]}}]});
+                if expected_model != "deepseek-flash" {
+                    result["choices"][0]["finish_reason"] = json!(if question == "truncated" { "length" } else { "stop" });
+                    result["choices"][0]["message"].as_object_mut().unwrap().remove("tool_calls");
+                    result["choices"][0]["message"]["content"] = json!(output.to_string());
+                }
                 Json(result).into_response()
             }
         })).route("/forbidden-redirect", post(|| async { panic!("redirect must not be followed"); #[allow(unreachable_code)] "" }));
@@ -76,6 +93,7 @@ impl Provider {
             requests,
             server,
             endpoint,
+            model: model.to_owned(),
         }
     }
     async fn fixture(&self) -> Fixture {
@@ -87,6 +105,7 @@ impl Provider {
             bob_backend::ConversationProvider::DeepSeek {
                 api_key: "deepseek-fixture-secret".into(),
                 endpoint: self.endpoint.clone(),
+                model: self.model.clone(),
             },
         )
         .await
@@ -102,6 +121,45 @@ impl Provider {
             })
             .collect()
     }
+}
+
+#[tokio::test]
+async fn pro_selection_is_explicit_and_never_sends_images_or_captures() {
+    let provider = Provider::with_model("deepseek-v4-pro").await;
+    let f = provider.fixture().await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    assert!(
+        f.post_json("/v1/turns", f.turn_body(device, session, 1, "text"))
+            .await
+            .status()
+            .is_success()
+    );
+    let payload = provider.payloads().pop().unwrap();
+    assert_eq!(
+        payload["device_context"]["capabilities"]["capture_photo"],
+        false
+    );
+    assert_eq!(payload["settings"]["effective_model"], "deepseek-v4-pro");
+    let mut body = f.turn_body(device, session, 1, "describe attached image");
+    body["attachments"] = json!([photo_attachment()]);
+    let response = f.post_json("/v1/turns", body).await;
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        response.json::<Value>().await.unwrap()["error"]["code"],
+        "model_vision_unsupported"
+    );
+    assert_eq!(provider.requests.lock().unwrap().len(), 1);
+    let mut body = f.turn_body(device, session, 1, "invalid context");
+    body["device_context"] = json!(true);
+    assert_eq!(
+        f.post_json("/v1/turns", body).await.status(),
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(provider.requests.lock().unwrap().len(), 1);
+    f.assert_clean();
 }
 
 #[tokio::test]

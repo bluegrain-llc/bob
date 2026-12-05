@@ -20,9 +20,12 @@ use std::{
 use tokio::{io::AsyncWriteExt, process::Command, sync::Semaphore, time::timeout};
 use uuid::Uuid;
 
+mod claude;
 mod codex_server;
 mod conversation;
 mod deepseek;
+mod gemini;
+mod model_output;
 mod store;
 mod websocket;
 
@@ -43,7 +46,20 @@ pub enum CodexCacheRouting {
 #[derive(Clone)]
 pub enum ConversationProvider {
     Codex,
-    DeepSeek { api_key: String, endpoint: String },
+    DeepSeek {
+        api_key: String,
+        endpoint: String,
+        model: String,
+    },
+    Gemini {
+        api_key: String,
+        endpoint: String,
+        model: String,
+    },
+    Claude {
+        binary: PathBuf,
+        model: String,
+    },
 }
 
 #[derive(Clone)]
@@ -101,12 +117,56 @@ impl Config {
                 Ok("deepseek") => {
                     let api_key = env::var("DEEPSEEK_API_KEY").unwrap_or_default();
                     anyhow::ensure!(!api_key.trim().is_empty(), "Задайте DEEPSEEK_API_KEY");
+                    let model =
+                        env::var("BOB_DEEPSEEK_MODEL").unwrap_or_else(|_| deepseek::MODEL.into());
+                    anyhow::ensure!(
+                        deepseek::MODELS.contains(&model.as_str()),
+                        "BOB_DEEPSEEK_MODEL: ожидается deepseek-flash или deepseek-v4-pro"
+                    );
                     ConversationProvider::DeepSeek {
                         api_key,
                         endpoint: "https://api.deepseek.com/beta/chat/completions".into(),
+                        model,
                     }
                 }
-                _ => anyhow::bail!("BOB_CONVERSATION_PROVIDER: ожидается codex или deepseek"),
+                Ok("gemini") => {
+                    let api_key = env::var("GEMINI_API_KEY").unwrap_or_default();
+                    anyhow::ensure!(
+                        !api_key.trim().is_empty(),
+                        "Задайте GEMINI_API_KEY; вход Antigravity не заменяет ключ Gemini API"
+                    );
+                    let model =
+                        env::var("BOB_GEMINI_MODEL").unwrap_or_else(|_| gemini::MODEL.into());
+                    anyhow::ensure!(
+                        model_output::valid_model(&model, "gemini-"),
+                        "BOB_GEMINI_MODEL: неверное имя модели"
+                    );
+                    ConversationProvider::Gemini {
+                        api_key,
+                        endpoint: "https://generativelanguage.googleapis.com/v1beta/interactions"
+                            .into(),
+                        model,
+                    }
+                }
+                Ok("claude") => {
+                    let model =
+                        env::var("BOB_CLAUDE_MODEL").unwrap_or_else(|_| claude::MODEL.into());
+                    anyhow::ensure!(
+                        model_output::valid_model(&model, "claude-"),
+                        "BOB_CLAUDE_MODEL: неверное имя модели"
+                    );
+                    ConversationProvider::Claude {
+                        binary: env::var("BOB_CLAUDE_BIN")
+                            .unwrap_or_else(|_| "claude".into())
+                            .into(),
+                        model,
+                    }
+                }
+                _ => {
+                    anyhow::bail!(
+                        "BOB_CONVERSATION_PROVIDER: ожидается codex, deepseek, gemini или claude"
+                    )
+                }
             },
             codex_home: env::var_os("CODEX_HOME")
                 .map(PathBuf::from)

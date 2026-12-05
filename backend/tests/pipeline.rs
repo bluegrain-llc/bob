@@ -13,8 +13,12 @@ use std::{
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+#[path = "fixtures/claude.rs"]
+mod claude;
 #[path = "fixtures/deepseek.rs"]
 mod deepseek;
+#[path = "fixtures/gemini.rs"]
+mod gemini;
 
 struct Fixture {
     root: TempDir,
@@ -98,9 +102,9 @@ impl Fixture {
             transcription_url: upstream_url,
             codex_bin: bin,
             codex_model: None,
-            codex_transport: if matches!(
+            codex_transport: if !matches!(
                 &conversation_provider,
-                bob_backend::ConversationProvider::DeepSeek { .. }
+                bob_backend::ConversationProvider::Codex
             ) {
                 CodexTransport::AppServer
             } else {

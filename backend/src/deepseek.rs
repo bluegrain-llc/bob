@@ -6,8 +6,7 @@ use base64::{Engine, prelude::BASE64_STANDARD};
 use serde_json::{Value, json};
 
 pub(super) const MODEL: &str = "deepseek-flash";
-const MAX_RESPONSE: usize = 2 * 1024 * 1024;
-
+pub(super) const MODELS: &[&str] = &[MODEL, "deepseek-v4-pro"];
 fn failed() -> ApiError {
     ApiError::new(
         StatusCode::BAD_GATEWAY,
@@ -21,9 +20,20 @@ pub(super) async fn run(
     config: &Config,
     key: &str,
     endpoint: &str,
+    model: &str,
     prompt: &str,
     images: &[Vec<u8>],
 ) -> Result<String, ApiError> {
+    if !MODELS.contains(&model) {
+        return Err(failed());
+    }
+    if model != MODEL && !images.is_empty() {
+        return Err(ApiError::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "model_vision_unsupported",
+            "Выбранная модель DeepSeek не поддерживает изображения. Выберите deepseek-flash; файл сохранён на телефоне",
+        ));
+    }
     let operation = async {
         let mut content = vec![json!({"type":"text","text":prompt})];
         for image in images {
@@ -34,8 +44,8 @@ pub(super) async fn run(
         // The forced function is an output channel, never an executable tool.
         // Non-streaming avoids exposing incomplete JSON and permits HTTP pool
         // reuse without a second CLI process or native conversation state.
-        let body = json!({
-            "model":MODEL,
+        let mut body = json!({
+            "model":model,
             "messages":[
                 {"role":"system","content":format!("{}\nJSON Schema:\n{}",include_str!("bob_instructions.txt"),include_str!("answer_schema.json"))},
                 {"role":"user","content":content}
@@ -43,16 +53,27 @@ pub(super) async fn run(
             "thinking":{"type":"disabled"},
             "reasoning_effort":"none",
             "max_tokens":2048,
-            "stream":false,
-            "tools":[{"type":"function","function":{
+            "stream":false
+        });
+        if model == MODEL {
+            body["tools"] = json!([{"type":"function","function":{
                 "name":"bob_response",
                 "description":"Return Bob's answer or requested app action.",
                 "strict":true,
                 "parameters":serde_json::from_str::<Value>(include_str!("answer_schema.json")).map_err(|_|failed())?
-            }}],
-            "tool_choice":{"type":"function","function":{"name":"bob_response"}}
-        });
-        let mut response = state
+            }}]);
+            body["tool_choice"] = json!({"type":"function","function":{"name":"bob_response"}});
+        } else {
+            // Pro's forced function responses can violate the encoded argument
+            // shape. Use explicit JSON output, with the same complete local
+            // envelope validation and tool authorization; never retry/fallback.
+            body["response_format"] = json!({"type":"json_object"});
+            body["messages"][0]["content"] = json!(format!(
+                "{}\nПримеры JSON: {{\"answer\":\"Четыре\",\"tool\":\"none\",\"arguments\":\"{{}}\"}}; {{\"answer\":\"\",\"tool\":\"capture.video_start\",\"arguments\":\"{{}}\"}}. Никаких других полей, null или Markdown.",
+                body["messages"][0]["content"].as_str().ok_or_else(failed)?
+            ));
+        }
+        let response = state
             .client
             .post(endpoint)
             .bearer_auth(key)
@@ -62,22 +83,19 @@ pub(super) async fn run(
             .map_err(|_| failed())?;
         if response.status() != StatusCode::OK {
             // Do not echo upstream bodies, authentication headers or SDK errors.
+            eprintln!("Боб: DeepSeek вернул HTTP {}", response.status());
             return Err(failed());
         }
-        if response
-            .content_length()
-            .is_some_and(|length| length > MAX_RESPONSE as u64)
-        {
-            return Err(failed());
+        let bytes = model_output::read(response).await.map_err(|_| failed())?;
+        let parsed = if model == MODEL {
+            parse(&bytes)
+        } else {
+            parse_json(&bytes)
+        };
+        if parsed.is_err() {
+            eprintln!("Боб: DeepSeek вернул недопустимый структурированный ответ");
         }
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(|_| failed())? {
-            if bytes.len() + chunk.len() > MAX_RESPONSE {
-                return Err(failed());
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-        parse(&bytes)
+        parsed
     };
     timeout(config.codex_timeout, operation)
         .await
@@ -90,11 +108,32 @@ pub(super) async fn run(
         })?
 }
 
+fn parse_json(bytes: &[u8]) -> Result<String, ApiError> {
+    let result: Value = serde_json::from_slice(bytes).map_err(|_| failed())?;
+    let choices = result["choices"].as_array().ok_or_else(failed)?;
+    if choices.len() != 1 || choices[0]["index"] != 0 || choices[0]["finish_reason"] != "stop" {
+        return Err(failed());
+    }
+    let message = &choices[0]["message"];
+    if message["role"] != "assistant"
+        || message
+            .get("refusal")
+            .is_some_and(|v| !v.is_null() && v != "")
+        || message
+            .get("tool_calls")
+            .is_some_and(|v| !v.is_null() && v.as_array().is_none_or(|a| !a.is_empty()))
+    {
+        return Err(failed());
+    }
+    model_output::validate(message["content"].as_str().ok_or_else(failed)?).map_err(|_| failed())
+}
+
 fn parse(bytes: &[u8]) -> Result<String, ApiError> {
     let result: Value = serde_json::from_slice(bytes).map_err(|_| failed())?;
     let choices = result["choices"].as_array().ok_or_else(failed)?;
     if choices.len() != 1 || choices[0]["index"] != 0 || choices[0]["finish_reason"] != "tool_calls"
     {
+        eprintln!("Боб: DeepSeek: неполный или неоднозначный результат функции");
         return Err(failed());
     }
     let message = &choices[0]["message"];
@@ -104,6 +143,7 @@ fn parse(bytes: &[u8]) -> Result<String, ApiError> {
             .get("refusal")
             .is_some_and(|value| !value.is_null() && value != "")
     {
+        eprintln!("Боб: DeepSeek: текст вне функции или отказ");
         return Err(failed());
     }
     let calls = message["tool_calls"].as_array().ok_or_else(failed)?;
@@ -112,6 +152,7 @@ fn parse(bytes: &[u8]) -> Result<String, ApiError> {
         || calls[0]["function"]["name"] != "bob_response"
         || calls[0]["id"].as_str().is_none_or(|id| id.is_empty())
     {
+        eprintln!("Боб: DeepSeek: неверный список функций");
         return Err(failed());
     }
     let raw = calls[0]["function"]["arguments"]
@@ -120,30 +161,10 @@ fn parse(bytes: &[u8]) -> Result<String, ApiError> {
     if raw.len() > 64 * 1024 {
         return Err(failed());
     }
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Envelope {
-        answer: String,
-        tool: String,
-        arguments: String,
-    }
-    let output: Envelope = serde_json::from_str(raw).map_err(|_| failed())?;
-    let schema: Value =
-        serde_json::from_str(include_str!("answer_schema.json")).map_err(|_| failed())?;
-    if output.answer.len() > 32_000
-        || output.arguments.len() > 32_000
-        || !schema["properties"]["tool"]["enum"]
-            .as_array()
-            .ok_or_else(failed)?
-            .iter()
-            .any(|tool| tool == &output.tool)
-        || !serde_json::from_str::<Value>(&output.arguments)
-            .map_err(|_| failed())?
-            .is_object()
-    {
-        return Err(failed());
-    }
-    Ok(raw.to_owned())
+    model_output::validate(raw).map_err(|_| {
+        eprintln!("Боб: DeepSeek: неверная схема ответа Боба");
+        failed()
+    })
 }
 
 #[cfg(test)]
@@ -155,6 +176,24 @@ mod tests {
             "role":"assistant","content":null,"tool_calls":[{"id":"call-fixture","type":"function",
             "function":{"name":"bob_response","arguments":output.to_string()}}]
         }}]})
+    }
+
+    #[test]
+    fn json_mode_still_rejects_partial_mixed_and_invalid_actions() {
+        let valid = json!({"choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":json!({"answer":"","tool":"capture.video_start","arguments":"{}"}).to_string()}}]});
+        assert!(parse_json(valid.to_string().as_bytes()).is_ok());
+        for reason in ["length", "tool_calls", "content_filter"] {
+            let mut bad = valid.clone();
+            bad["choices"][0]["finish_reason"] = json!(reason);
+            assert!(parse_json(bad.to_string().as_bytes()).is_err());
+        }
+        let mut bad = valid.clone();
+        bad["choices"][0]["message"]["tool_calls"] = json!([{"type":"function"}]);
+        assert!(parse_json(bad.to_string().as_bytes()).is_err());
+        let mut bad = valid;
+        bad["choices"][0]["message"]["content"] =
+            json!("{\"answer\":\"\",\"tool\":\"capture.video_start\",\"arguments\":\"null\"}");
+        assert!(parse_json(bad.to_string().as_bytes()).is_err());
     }
 
     #[test]

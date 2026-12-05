@@ -90,7 +90,7 @@ def gemini_phase(payload, image, model, effort):
     timeout.start()
     try:
         connection.request("POST", "/v1beta/interactions", body=body,
-                           headers={"Content-Type": "application/json", "x-goog-api-key": key})
+                           headers={"Content-Type": "application/json", "x-goog-api-key": key, "Api-Revision": "2026-05-20"})
         response = connection.getresponse()
         if response.status != 200:
             # Never echo upstream error bodies or auth headers. No quota retries

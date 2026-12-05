@@ -35,7 +35,9 @@ class ModelCaptureDeviceTest {
             catch (e: TimeoutCancellationException) { throw AssertionError("${BobRuntime.state.value.status}; heard=${BobRuntime.state.value.transcript}; answer=${BobRuntime.state.value.answer}", e) }
         }
         context.stopService(Intent(context, BobService::class.java)); delay(1000)
-        prefs.serverUrl = BuildConfig.DEFAULT_SERVER_URL; prefs.token = BuildConfig.DEFAULT_BEARER_TOKEN
+        // USB-connected replacement phones can use adb reverse before Tailscale setup.
+        prefs.serverUrl = InstrumentationRegistry.getArguments().getString("bobTestServerUrl") ?: BuildConfig.DEFAULT_SERVER_URL
+        prefs.token = BuildConfig.DEFAULT_BEARER_TOKEN
         val before = LocalLibrary(context, prefs).use { it.index.sessions().map { s -> s.id }.toSet() }
         val beforeMedia = LocalLibrary(context, prefs).use { it.index.media().map { m -> m.id }.toSet() }
         val client = BackendClient(prefs)
