@@ -58,6 +58,7 @@ All `/v1/*` endpoints require a bearer token. SQLite maps the initial configured
 | `GET /v1/sessions/{id}/messages` | User-owned history |
 | `POST /v1/device-events` | `{id,device_id,revision,selected_session_id,kind,expires_at}`; select/sleep/cancel |
 | `POST /v1/turns` | `{id,device_id,session_id,revision,text,audio,attachments,device_context}` |
+| `GET /v1/socket` | Authenticated WebSocket upgrade; turns and immediate capture requests on one connection |
 | `GET /v1/turns/{id}/actions?device_id=...&revision=...` | Poll this running turn for a short-lived capture request |
 | `GET /v1/turns/{id}` | Reconcile missing/running/cancelled/complete without replay |
 | `POST /v1/turns/{id}/cancel` | Cancel the subprocess while other work runs |
@@ -68,7 +69,21 @@ All `/v1/*` endpoints require a bearer token. SQLite maps the initial configured
 
 A turn supplies exactly one of `text` or base64 16 kHz mono PCM16 WAV `audio`. Attachments contain `{id,kind,source,frames:[{timestamp_ms,jpeg}],transcript}`; JPEG fields are base64. Photos have one frame; videos have up to 12, with at most 12 frames total and four attachments per turn. Uploaded images are validated before Codex sees them. The fresh-photo tool can capture and return one photo for the current question. Existing saved files require explicit sending. Video tools return status and metadata only. Selection events have stable UUIDs and short deadlines; expired device actions are never executed after reconnection.
 
-Codex runs with private temporary directories, read-only sandbox, ignored user runtime configuration, ephemeral sessions and `--output-schema`. Rust validates `{answer,tool,arguments}` and executes only registered operations. A turn has at most six tool executions and 150 seconds of orchestration; each subprocess retains its 90-second timeout. Switching/closing/deleting cancels pending work or invalidates its selection revision. Capture tools keep the original turn open while the app polls for actions and posts the tool result to `/v1/tool-results`. The server validates photo bytes before continuing Codex with the image. Capture requests are bound to the authenticated owner, device, turn, and selection revision; they expire after 30 seconds. Pending requests exist only while their turn is running and disappear on cancellation, completion, or backend restart. The app reserves action IDs before capture so recovery does not repeat it. Device errors are returned to the model, which must not claim it observed a missing image. These tool waits share the six-tool and 150-second turn limits. The application supplies bounded selected-session history; a new dialog receives no prior-dialog context.
+Codex runs with private temporary directories, read-only sandbox, ignored user runtime configuration, ephemeral sessions and `--output-schema`. Rust validates `{answer,tool,arguments}` and executes only registered operations. A turn has at most six tool executions and 150 seconds of orchestration; each subprocess retains its 90-second timeout. Switching/closing/deleting cancels pending work or invalidates its selection revision. Capture tools keep the original turn open while the app receives an action and returns its result. The server validates photo bytes before continuing Codex with the image. Capture requests are bound to the authenticated owner, device, turn, and selection revision; they expire after 30 seconds. Pending requests exist only while their turn is running and disappear on cancellation, completion, or backend restart. The app reserves action IDs before capture so recovery does not repeat it. Device errors are returned to the model, which must not claim it observed a missing image. These tool waits share the six-tool and 150-second turn limits. The application supplies bounded selected-session history; a new dialog receives no prior-dialog context.
+
+### WebSocket turns
+
+Version 0.4.3 uses `/v1/socket` for normal turns. The upgrade carries the same `Authorization: Bearer …` header as HTTP. It warms asynchronously on wake; offline wake and capture do not wait for the connection. Client messages are JSON:
+
+```json
+{"type":"turn","request":{"id":"…","device_id":"…","session_id":"…","revision":1,"text":"…"}}
+{"type":"tool_result","request":{"id":"…","turn_id":"…","revision":1,"expires_at":1234567890,"result":{}}}
+{"type":"cancel","id":"…"}
+```
+
+The server pushes `{"type":"action","request_id":"…","action":{…}}`, then returns `{"type":"result","request_id":"…","response":{…}}` when the original turn finishes. Failures use `{"type":"error","request_id":"…","error":{"code":"…","message":"…"}}`; malformed input may have a null request ID. Turn, action and receipt payloads retain the HTTP validation and idempotency rules. Each socket accepts one active turn and binds to its first device ID. Disconnecting drops the active turn and its subprocess; reconnecting never automatically resubmits a question or repeats capture. Drafts and local files survive failures.
+
+HTTP endpoints remain available. Payloads above OkHttp's 16 MiB send-queue allowance use HTTP plus action polling, chosen before submission. There is no automatic HTTP retry after a socket send: ambiguous delivery must not repeat a side effect. Deploy the additive backend endpoint before installing the new app; rolling back the app needs no storage migration. This changes phone/backend transport; Codex subprocess transport is unchanged.
 
 ## Verification
 

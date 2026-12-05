@@ -22,6 +22,7 @@ use uuid::Uuid;
 
 mod conversation;
 mod store;
+mod websocket;
 
 const MAX_BODY: usize = 80 * 1024 * 1024;
 
@@ -84,6 +85,11 @@ struct AppState {
     mutation: Arc<std::sync::Mutex<()>>,
     active:
         Arc<std::sync::Mutex<std::collections::HashMap<String, tokio::sync::watch::Sender<bool>>>>,
+    turn_events: Arc<
+        std::sync::Mutex<
+            std::collections::HashMap<String, tokio::sync::mpsc::Sender<serde_json::Value>>,
+        >,
+    >,
     captures:
         Arc<std::sync::Mutex<std::collections::HashMap<String, conversation::PendingCapture>>>,
 }
@@ -104,6 +110,7 @@ pub fn app(config: Config) -> anyhow::Result<Router> {
         store,
         active: Arc::default(),
         captures: Arc::default(),
+        turn_events: Arc::default(),
         mutation: Arc::default(),
         config,
         client: reqwest::Client::builder()
@@ -113,6 +120,7 @@ pub fn app(config: Config) -> anyhow::Result<Router> {
     };
     Ok(Router::new()
         .merge(conversation::routes())
+        .route("/v1/socket", get(websocket::upgrade))
         .route("/v1/ask", post(ask))
         .route_layer(middleware::from_fn_with_state(state.clone(), authorize))
         .route(

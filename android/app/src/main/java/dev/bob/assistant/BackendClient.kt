@@ -1,6 +1,6 @@
 package dev.bob.assistant
 
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.*
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -13,7 +13,9 @@ import kotlin.coroutines.resumeWithException
 
 data class BobAnswer(val transcript: String, val answer: String)
 class BackendClient(private val prefs: BobPreferences) {
-    private val client = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(155, TimeUnit.SECONDS).callTimeout(160, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
+    private val client = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(155, TimeUnit.SECONDS).callTimeout(160, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).pingInterval(15, TimeUnit.SECONDS).build()
+    private val socket = TurnSocket(client, prefs)
+    suspend fun warm() = socket.warm()
     suspend fun ask(wav: ByteArray, frame: VisualFrame): BobAnswer = ask(frame, wav = wav)
     suspend fun ask(transcript: String, frame: VisualFrame): BobAnswer = ask(frame, transcript = transcript)
     private suspend fun ask(frame: VisualFrame, wav: ByteArray? = null, transcript: String? = null): BobAnswer {
@@ -66,9 +68,29 @@ class BackendClient(private val prefs: BobPreferences) {
             })
         }
     }
+    suspend fun turn(payload: JSONObject, action: suspend (JSONObject) -> JSONObject): JSONObject {
+        // OkHttp limits its WebSocket send queue to 16 MiB. Preserve the HTTP
+        // upload path for unusually large valid attachments, before any send.
+        if (payload.toString().toByteArray().size <= 16 * 1024 * 1024 - 1024) return socket.turn(payload, action)
+        return coroutineScope {
+            val response = async { JSONObject(json("/v1/turns", payload)) }
+            val events = launch {
+                val handled = mutableSetOf<String>()
+                while (isActive) {
+                    delay(400)
+                    val request = JSONObject(json("/v1/turns/${payload.getString("id")}/actions?device_id=${prefs.deviceId}&revision=${payload.getLong("revision")}")).optJSONObject("action") ?: continue
+                    if (!handled.add(request.getString("id"))) continue
+                    val result = action(request)
+                    json("/v1/tool-results", JSONObject().put("id", request.getString("id")).put("turn_id", payload.getString("id"))
+                        .put("revision", payload.getLong("revision")).put("expires_at", request.getLong("expires_at")).put("result", result))
+                }
+            }
+            try { response.await() } finally { events.cancelAndJoin() }
+        }
+    }
     suspend fun syncSession(item: LibraryDatabase.Session) = JSONObject(json("/v1/sessions", JSONObject().put("id", item.id).put("title", item.title).put("configuration", item.configuration)))
     suspend fun event(kind: String, selected: String?, revision: Long) = json("/v1/device-events", JSONObject().put("id", UUID.randomUUID().toString()).put("device_id", prefs.deviceId).put("revision", revision).put("selected_session_id", selected ?: JSONObject.NULL).put("kind", kind).put("expires_at", System.currentTimeMillis() / 1000 + 30))
     suspend fun cancel(id: String) = json("/v1/turns/$id/cancel", JSONObject())
     suspend fun transcribe(wav: ByteArray): String = JSONObject(json("/v1/transcribe", JSONObject().put("audio", android.util.Base64.encodeToString(wav, android.util.Base64.NO_WRAP)))).getString("text")
-    fun close() { client.dispatcher.cancelAll(); client.connectionPool.evictAll(); client.dispatcher.executorService.shutdown() }
+    fun close() { socket.close(); client.dispatcher.cancelAll(); client.connectionPool.evictAll(); client.dispatcher.executorService.shutdown() }
 }
