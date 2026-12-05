@@ -1,0 +1,97 @@
+#!/usr/bin/python3
+# Protocol fixture only, included by Rust tests; never launched in production.
+import base64
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import time
+import tomllib
+
+home, work = pathlib.Path(__HOME__), pathlib.Path(__WORK__)
+config = tomllib.loads((home / 'config.toml').read_text())
+assert set(config) == {'account_pool', 'cli_auth_credentials_store'}
+assert config['account_pool']['strategy'] == 'fixture-auth'
+assert not list((home / 'rules').iterdir())
+assert not list((home / 'skills').iterdir())
+assert not (home / 'AGENTS.md').read_text()
+assert 'app-server' in sys.argv and '--strict-config' in sys.argv
+assert 'features.shell_tool=false' in sys.argv
+assert 'features.plugins=false' in sys.argv
+assert 'model_reasoning_effort="none"' in sys.argv
+assert 'thread_unload_delay_secs=0' in sys.argv
+with (work / 'pids').open('a') as file:
+    file.write(str(os.getpid()) + '\n')
+threads = {}
+cleanup_error = False
+
+def send(value):
+    print(json.dumps(value, ensure_ascii=False), flush=True)
+
+for line in sys.stdin:
+    request = json.loads(line)
+    method, params = request['method'], request.get('params', {})
+    if 'id' not in request:
+        continue
+    result = {}
+    if method == 'thread/start':
+        assert params['ephemeral'] and params['sandbox'] == 'read-only'
+        assert params['approvalPolicy'] == 'never' and params['developerInstructions'] == ''
+        assert params['config']['project_doc_max_bytes'] == 0
+        assert 'capture.photo' in params['baseInstructions']
+        assert params['model'] in ('gpt-6.1-terra', 'fixture-override')
+        thread_id = 'thread-' + str(len(threads))
+        threads[thread_id] = 0
+        with (work / 'threads').open('a') as file:
+            file.write(thread_id + '\n')
+        result = {'thread': {'id': thread_id}}
+    elif method == 'turn/start':
+        tid = params['threadId']
+        assert threads[tid] == 0
+        threads[tid] += 1
+        assert params['effort'] == 'none' and params['serviceTier'] == 'fast'
+        assert params['outputSchema']['additionalProperties'] is False
+        payload = json.loads(params['input'][0]['text'])
+        assert len(params['input']) - 1 == payload['expected_images']
+        if payload['expected_images']:
+            decoded = base64.b64decode(params['input'][1]['url'].split(',', 1)[1])
+            assert decoded == (bytes([7]) * 300000 if payload.get('large_image') else b'fixture-jpeg')
+        mode = payload['fixture_mode']
+        cleanup_error = mode == 'cleanup_error'
+        if mode == 'hang':
+            child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])
+            (work / 'descendant').write_text(str(child.pid))
+            time.sleep(60)
+        if mode == 'native':
+            send({'id': 'native-tool', 'method': 'item/commandExecution/requestApproval', 'params': {}})
+            time.sleep(60)
+        if mode == 'invalid':
+            print('invalid-json', flush=True)
+            continue
+        if mode == 'error_event':
+            send({'method': 'error', 'params': {'message': 'fixture untagged error'}})
+            time.sleep(60)
+        if mode == 'oversized_frame':
+            print('x' * 200000, flush=True)
+            continue
+        result = {'turn': {'id': 'turn-' + tid}}
+        if mode != 'early':
+            send({'id': request['id'], 'result': result})
+        if mode == 'echo':
+            send({'method': 'item/completed', 'params': {'threadId': tid, 'turnId': 'turn-' + tid, 'item': {'type': 'userMessage', 'content': params['input']}}})
+        text = json.dumps({'answer': 'Четыре', 'tool': 'none', 'arguments': '{}'}, ensure_ascii=False)
+        if mode == 'oversized':
+            text = 'x' * 16001
+        send({'method': 'item/completed', 'params': {'threadId': 'stale-thread', 'turnId': 'stale-turn', 'item': {'type': 'agentMessage', 'text': 'do not accept'}}})
+        send({'method': 'item/completed', 'params': {'threadId': tid, 'turnId': 'stale-turn', 'item': {'type': 'agentMessage', 'text': 'do not accept'}}})
+        send({'method': 'item/completed', 'params': {'threadId': tid, 'turnId': 'turn-' + tid, 'item': {'type': 'agentMessage', 'text': text}}})
+        send({'method': 'turn/completed', 'params': {'threadId': tid, 'turn': {'id': 'turn-' + tid, 'status': 'failed' if mode == 'failed' else 'completed'}}})
+        if mode != 'early':
+            continue
+    elif method == 'thread/unsubscribe':
+        if cleanup_error:
+            send({'id': request['id'], 'error': {'code': -32603, 'message': 'fixture cleanup failure'}})
+            continue
+        result = {'status': 'unsubscribed'}
+    send({'id': request['id'], 'result': result})

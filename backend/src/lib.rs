@@ -20,11 +20,18 @@ use std::{
 use tokio::{io::AsyncWriteExt, process::Command, sync::Semaphore, time::timeout};
 use uuid::Uuid;
 
+mod codex_server;
 mod conversation;
 mod store;
 mod websocket;
 
 const MAX_BODY: usize = 80 * 1024 * 1024;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum CodexTransport {
+    Exec,
+    AppServer,
+}
 
 #[derive(Clone)]
 pub struct Config {
@@ -34,6 +41,8 @@ pub struct Config {
     pub transcription_url: String,
     pub codex_bin: PathBuf,
     pub codex_model: Option<String>,
+    pub codex_transport: CodexTransport,
+    pub codex_home: PathBuf,
     pub work_root: PathBuf,
     pub transcription_timeout: Duration,
     pub codex_timeout: Duration,
@@ -58,6 +67,16 @@ impl Config {
                 .unwrap_or_else(|_| "codex".into())
                 .into(),
             codex_model: env::var("BOB_CODEX_MODEL").ok().filter(|s| !s.is_empty()),
+            codex_transport: match env::var("BOB_CODEX_TRANSPORT").as_deref() {
+                Ok("app-server") => CodexTransport::AppServer,
+                Ok("exec") | Err(_) => CodexTransport::Exec,
+                _ => anyhow::bail!("BOB_CODEX_TRANSPORT: ожидается exec или app-server"),
+            },
+            codex_home: env::var_os("CODEX_HOME")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| {
+                    PathBuf::from(env::var_os("HOME").unwrap_or_else(|| ".".into())).join(".codex")
+                }),
             work_root: env::var("BOB_WORK_ROOT")
                 .map(PathBuf::from)
                 .unwrap_or_else(|_| {
@@ -81,6 +100,7 @@ struct AppState {
     config: Config,
     client: reqwest::Client,
     busy: Arc<Semaphore>,
+    codex_server: Arc<tokio::sync::Mutex<Option<codex_server::Server>>>,
     store: Arc<store::Store>,
     mutation: Arc<std::sync::Mutex<()>>,
     active:
@@ -117,7 +137,9 @@ pub fn app(config: Config) -> anyhow::Result<Router> {
             .connect_timeout(Duration::from_secs(10))
             .build()?,
         busy: Arc::new(Semaphore::new(1)),
+        codex_server: Arc::default(),
     };
+    codex_server::warm(&state);
     Ok(Router::new()
         .merge(conversation::routes())
         .route("/v1/socket", get(websocket::upgrade))

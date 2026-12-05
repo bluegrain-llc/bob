@@ -1,0 +1,613 @@
+//! Serialized persistent transport. Every model step gets a fresh ephemeral
+//! thread; application-owned history remains the only conversational context.
+use super::*;
+use base64::{Engine, prelude::BASE64_STANDARD};
+use serde_json::{Value, json};
+use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::process::{Child, ChildStdin, ChildStdout};
+
+fn failed() -> ApiError {
+    ApiError::new(
+        StatusCode::BAD_GATEWAY,
+        "agent_failed",
+        "Боб не смог ответить. Проверьте вход в Codex и настройки сервера",
+    )
+}
+fn expired() -> ApiError {
+    ApiError::new(
+        StatusCode::GATEWAY_TIMEOUT,
+        "agent_timeout",
+        "Боб не успел ответить. Повторите вопрос",
+    )
+}
+
+pub(super) struct Server {
+    child: Child,
+    input: ChildStdin,
+    output: BufReader<ChildStdout>,
+    sequence: u64,
+    pending: std::collections::VecDeque<Value>,
+    work_root: PathBuf,
+    max_frame: usize,
+    // Dropped before the temporary mount sources: kill the whole process group
+    // on failure/cancellation, including bwrap and its Codex child.
+    _group: ProcessGroup,
+    _directory: tempfile::TempDir,
+}
+
+impl Server {
+    async fn start(config: &Config) -> Result<Self, ApiError> {
+        let work_root = tokio::fs::canonicalize(&config.work_root)
+            .await
+            .map_err(|_| failed())?;
+        let dir = tempfile::Builder::new()
+            .prefix("runtime-")
+            .tempdir_in(&work_root)
+            .map_err(|_| failed())?;
+        let home = tokio::fs::canonicalize(&config.codex_home)
+            .await
+            .map_err(|_| failed())?;
+        // App-server has no --ignore-user-config flag. Mount the same auth-only
+        // allowlist that exec preserves, without editing the user's config.
+        // Fail closed if it cannot be read/parsed or hidden.
+        let source = tokio::fs::read_to_string(home.join("config.toml"))
+            .await
+            .map_err(|_| failed())?;
+        let config_table: toml::Table = toml::from_str(&source).map_err(|_| failed())?;
+        let mut auth = toml::Table::new();
+        for key in ["account_pool", "cli_auth_credentials_store"] {
+            if let Some(value) = config_table.get(key) {
+                auth.insert(key.into(), value.clone());
+            }
+        }
+        if let Some(value) = config_table
+            .get("features")
+            .and_then(|v| v.get("secret_auth_storage"))
+            .and_then(toml::Value::as_bool)
+        {
+            let mut features = toml::Table::new();
+            features.insert("secret_auth_storage".into(), value.into());
+            auth.insert("features".into(), features.into());
+        }
+        let filtered = dir.path().join("auth-routing.toml");
+        tokio::fs::write(&filtered, toml::to_string(&auth).map_err(|_| failed())?)
+            .await
+            .map_err(|_| failed())?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            tokio::fs::set_permissions(&filtered, std::fs::Permissions::from_mode(0o600))
+                .await
+                .map_err(|_| failed())?;
+        }
+        let empty = dir.path().join("empty");
+        tokio::fs::create_dir(&empty).await.map_err(|_| failed())?;
+        let blank = dir.path().join("blank");
+        tokio::fs::write(&blank, "").await.map_err(|_| failed())?;
+        let mut command = Command::new("bwrap");
+        command
+            .args([
+                "--die-with-parent",
+                "--ro-bind",
+                "/",
+                "/",
+                "--proc",
+                "/proc",
+                "--dev",
+                "/dev",
+            ])
+            // Normal credential refresh and CLI runtime bookkeeping still work.
+            .arg("--bind")
+            .arg(&home)
+            .arg(&home)
+            .arg("--bind")
+            .arg(&work_root)
+            .arg(&work_root)
+            .arg("--ro-bind")
+            .arg(&filtered)
+            .arg(home.join("config.toml"));
+        for name in ["rules", "skills"] {
+            let target = home.join(name);
+            if target.exists() {
+                command.arg("--ro-bind").arg(&empty).arg(target);
+            }
+        }
+        for name in ["AGENTS.md", "AGENTS.override.md"] {
+            let target = home.join(name);
+            if target.exists() {
+                command.arg("--ro-bind").arg(&blank).arg(target);
+            }
+        }
+        command
+            .arg("--")
+            .arg(&config.codex_bin)
+            .args(["app-server", "--strict-config", "--listen", "stdio://"])
+            .args([
+                "-c",
+                "approval_policy=\"never\"",
+                "-c",
+                "sandbox_mode=\"read-only\"",
+                "-c",
+                "project_doc_max_bytes=0",
+                "-c",
+                "thread_unload_delay_secs=0",
+            ]);
+        for setting in include_str!("codex_profile.txt").lines() {
+            command.args(["-c", setting]);
+        }
+        command
+            .current_dir(dir.path())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .env_remove("OPENAI_API_KEY")
+            .env_remove("BOB_BEARER_TOKEN")
+            .env_remove("GEMINI_API_KEY")
+            .env_remove("ANTHROPIC_API_KEY")
+            .kill_on_drop(true)
+            .process_group(0);
+        let mut child = command.spawn().map_err(|_| failed())?;
+        let group = ProcessGroup(child.id().ok_or_else(failed)? as i32);
+        let input = child.stdin.take().ok_or_else(failed)?;
+        let output = BufReader::new(child.stdout.take().ok_or_else(failed)?);
+        let mut server = Self {
+            child,
+            input,
+            output,
+            sequence: 0,
+            pending: std::collections::VecDeque::new(),
+            work_root,
+            max_frame: 128 * 1024,
+            _group: group,
+            _directory: dir,
+        };
+        server.call("initialize", json!({"clientInfo":{"name":"bob_backend","version":env!("CARGO_PKG_VERSION")},"capabilities":{"experimentalApi":true}})).await?;
+        server
+            .send(json!({"method":"initialized","params":{}}))
+            .await?;
+        Ok(server)
+    }
+
+    async fn send(&mut self, message: Value) -> Result<(), ApiError> {
+        let mut bytes = serde_json::to_vec(&message).map_err(|_| failed())?;
+        bytes.push(b'\n');
+        self.input.write_all(&bytes).await.map_err(|_| failed())?;
+        self.input.flush().await.map_err(|_| failed())
+    }
+
+    async fn receive_wire(&mut self) -> Result<Value, ApiError> {
+        let mut line = Vec::new();
+        loop {
+            let available = self.output.fill_buf().await.map_err(|_| failed())?;
+            if available.is_empty() {
+                return Err(failed());
+            }
+            let count = available
+                .iter()
+                .position(|b| *b == b'\n')
+                .map_or(available.len(), |n| n + 1);
+            if line.len() + count > self.max_frame {
+                return Err(failed());
+            }
+            let complete = available[count - 1] == b'\n';
+            line.extend_from_slice(&available[..count]);
+            self.output.consume(count);
+            if complete {
+                break;
+            }
+        }
+        let frame: Value = serde_json::from_slice(&line).map_err(|_| failed())?;
+        if !frame.is_object() {
+            return Err(failed());
+        }
+        // No native tool is delegated to Codex. Rust alone executes Bob tools
+        // after validating the completed structured answer.
+        if frame.get("id").is_some() && frame.get("method").is_some() {
+            return Err(failed());
+        }
+        if frame["method"] == "error" {
+            return Err(failed());
+        }
+        Ok(frame)
+    }
+
+    async fn call(&mut self, method: &str, params: Value) -> Result<Value, ApiError> {
+        self.sequence += 1;
+        let id = self.sequence;
+        self.send(json!({"id":id,"method":method,"params":params}))
+            .await?;
+        loop {
+            let frame = self.receive_wire().await?;
+            if frame["id"].as_u64() == Some(id) {
+                return frame.get("result").cloned().ok_or_else(failed);
+            }
+            if matches!(
+                frame["method"].as_str(),
+                Some("item/completed" | "turn/completed" | "error")
+            ) {
+                if self.pending.len() >= 64 {
+                    return Err(failed());
+                }
+                self.pending.push_back(frame);
+            }
+        }
+    }
+
+    async fn answer(
+        &mut self,
+        config: &Config,
+        prompt: &str,
+        images: &[Vec<u8>],
+    ) -> Result<(String, String), ApiError> {
+        // User-message notifications may echo the complete inline image input.
+        // Bound them by this request's size; ordinary text still has a small
+        // frame budget, and accepted model answers retain the 16 KB limit.
+        self.max_frame = (128 * 1024
+            + prompt.len() * 2
+            + images
+                .iter()
+                .map(|image| image.len().div_ceil(3) * 4)
+                .sum::<usize>())
+        .min(MAX_BODY + 2 * 1024 * 1024);
+        let directory = tempfile::Builder::new()
+            .prefix("request-")
+            .tempdir_in(&self.work_root)
+            .map_err(|_| failed())?;
+        let thread = self.call("thread/start", json!({
+            "model":config.codex_model.as_deref().unwrap_or("gpt-6.1-terra"),
+            "ephemeral":true,"cwd":directory.path(),"sandbox":"read-only","approvalPolicy":"never",
+            "baseInstructions":include_str!("bob_instructions.txt"),"developerInstructions":"",
+            "serviceTier":"fast","config":{"project_doc_max_bytes":0}
+        })).await?;
+        let thread_id = thread["thread"]["id"].as_str().ok_or_else(failed)?;
+        let mut input = vec![json!({"type":"text","text":prompt,"text_elements":[]})];
+        for image in images {
+            input.push(json!({"type":"image","url":format!("data:image/jpeg;base64,{}",BASE64_STANDARD.encode(image))}));
+        }
+        let turn = self.call("turn/start", json!({"threadId":thread_id,"input":input,"effort":"none","serviceTier":"fast","outputSchema":serde_json::from_str::<Value>(include_str!("answer_schema.json")).map_err(|_| failed())?})).await?;
+        let turn_id = turn["turn"]["id"].as_str().ok_or_else(failed)?;
+        let mut answer = None;
+        loop {
+            let frame = match self.pending.pop_front() {
+                Some(frame) => frame,
+                None => self.receive_wire().await?,
+            };
+            let params = &frame["params"];
+            if params["threadId"].as_str() != Some(thread_id)
+                || params["turnId"].as_str().is_some_and(|id| id != turn_id)
+            {
+                continue;
+            }
+            match frame["method"].as_str() {
+                Some("item/completed") if params["item"]["type"] == "agentMessage" => {
+                    let text = params["item"]["text"].as_str().ok_or_else(failed)?;
+                    if text.is_empty() || text.len() > 16_000 {
+                        return Err(failed());
+                    }
+                    answer = Some(text.to_owned());
+                }
+                Some("turn/completed") if params["turn"]["id"].as_str() == Some(turn_id) => {
+                    if params["turn"]["status"] != "completed" {
+                        return Err(failed());
+                    }
+                    break;
+                }
+                Some("error") => return Err(failed()),
+                _ => {}
+            }
+        }
+        let answer = answer.ok_or_else(failed)?;
+        Ok((answer, thread_id.to_owned()))
+    }
+}
+
+pub(super) async fn run(
+    state: &AppState,
+    config: &Config,
+    prompt: &str,
+    images: &[Vec<u8>],
+) -> Result<String, ApiError> {
+    timeout(config.codex_timeout, async {
+        let mut slot = state.codex_server.lock().await;
+        // Taking ownership ensures timeout or future cancellation drops and kills
+        // this runtime, rather than caching a stream with an unfinished answer.
+        let mut server = match slot.take() {
+            Some(mut server) => {
+                if server.child.try_wait().map_err(|_| failed())?.is_none() {
+                    server
+                } else {
+                    drop(server);
+                    Server::start(config).await?
+                }
+            }
+            None => Server::start(config).await?,
+        };
+        let (answer, thread_id) = server.answer(config, prompt, images).await?;
+        // Failed housekeeping must not discard an already completed answer.
+        // Retire the runtime instead; never cache a partially read RPC stream.
+        if matches!(
+            timeout(
+                Duration::from_millis(250),
+                server.call("thread/unsubscribe", json!({"threadId":thread_id}))
+            )
+            .await,
+            Ok(Ok(_))
+        ) {
+            *slot = Some(server);
+        }
+        Ok(answer)
+    })
+    .await
+    .map_err(|_| expired())?
+}
+
+pub(super) fn warm(state: &AppState) {
+    if state.config.codex_transport != CodexTransport::AppServer {
+        return;
+    }
+    let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+        return;
+    };
+    let state = state.clone();
+    runtime.spawn(async move {
+        let Ok(mut slot) = state.codex_server.try_lock() else {
+            return;
+        };
+        if slot.is_some() {
+            return;
+        }
+        // Initialization performs no model turn and receives no dialog data.
+        // A slow/offline initializer cannot hold the next question indefinitely.
+        if let Ok(Ok(server)) = timeout(Duration::from_secs(5), Server::start(&state.config)).await
+        {
+            *slot = Some(server);
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    struct Fixture {
+        _root: tempfile::TempDir,
+        state: AppState,
+    }
+    impl Fixture {
+        fn new() -> Self {
+            let root = tempfile::tempdir().unwrap();
+            let home = root.path().join("codex-home");
+            let work = root.path().join("work");
+            std::fs::create_dir_all(&home).unwrap();
+            std::fs::create_dir_all(&work).unwrap();
+            std::fs::write(home.join("config.toml"), "model='USER_CONFIG_MUST_BE_HIDDEN'\ncli_auth_credentials_store='file'\n[account_pool]\nstrategy='fixture-auth'\n").unwrap();
+            for folder in ["rules", "skills"] {
+                std::fs::create_dir(home.join(folder)).unwrap();
+                std::fs::write(home.join(folder).join("canary"), "DO_NOT_LOAD").unwrap();
+            }
+            std::fs::write(home.join("AGENTS.md"), "USER_INSTRUCTIONS_MUST_BE_HIDDEN").unwrap();
+            let bin = root.path().join("fake-codex");
+            let script = include_str!("../tests/fixtures/codex-server.py")
+                .replace("__HOME__", &json!(home).to_string())
+                .replace("__WORK__", &json!(work).to_string());
+            std::fs::write(&bin, script).unwrap();
+            std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o700)).unwrap();
+            let config = Config {
+                bind: "127.0.0.1:0".into(),
+                bearer_token: "fixture-only-token-00000000000000000".into(),
+                openai_api_key: String::new(),
+                transcription_url: "http://127.0.0.1/unused".into(),
+                codex_bin: bin,
+                codex_model: None,
+                codex_home: home,
+                codex_transport: CodexTransport::AppServer,
+                work_root: work,
+                transcription_timeout: Duration::from_secs(1),
+                codex_timeout: Duration::from_secs(2),
+                request_timeout: Duration::from_secs(5),
+            };
+            let state = AppState {
+                store: Arc::new(
+                    store::Store::open(&root.path().join("fixture.sqlite3"), &[0; 32]).unwrap(),
+                ),
+                config,
+                client: reqwest::Client::new(),
+                busy: Arc::new(Semaphore::new(1)),
+                codex_server: Arc::default(),
+                mutation: Arc::default(),
+                active: Arc::default(),
+                captures: Arc::default(),
+                turn_events: Arc::default(),
+            };
+            Self { _root: root, state }
+        }
+        async fn answer(&self, mode: &str) -> Result<String, ApiError> {
+            run(
+                &self.state,
+                &self.state.config,
+                &json!({"fixture_mode":mode,"expected_images":0}).to_string(),
+                &[],
+            )
+            .await
+        }
+        fn pids(&self) -> Vec<i32> {
+            std::fs::read_to_string(self.state.config.work_root.join("pids"))
+                .unwrap_or_default()
+                .lines()
+                .map(|s| s.parse().unwrap())
+                .collect()
+        }
+    }
+    async fn wait_for(mut condition: impl FnMut() -> bool) {
+        timeout(Duration::from_secs(4), async {
+            while !condition() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+    }
+    fn running(pid: i32) -> bool {
+        std::fs::read_to_string(format!("/proc/{pid}/stat"))
+            .ok()
+            .is_some_and(|s| {
+                s.rsplit_once(") ")
+                    .is_some_and(|(_, tail)| !tail.starts_with('Z'))
+            })
+    }
+    #[tokio::test]
+    async fn reuse_mount_isolation_images_and_early_notifications() {
+        let f = Fixture::new();
+        assert!(f.answer("normal").await.unwrap().contains("Четыре"));
+        let prompt = json!({"fixture_mode":"early","expected_images":1}).to_string();
+        let mut config = f.state.config.clone();
+        config.codex_model = Some("fixture-override".into());
+        assert!(
+            run(&f.state, &config, &prompt, &[b"fixture-jpeg".to_vec()])
+                .await
+                .unwrap()
+                .contains("Четыре")
+        );
+        assert!(f.answer("normal").await.unwrap().contains("Четыре"));
+        assert_eq!(1, f.pids().len());
+        let log = std::fs::read_to_string(f.state.config.work_root.join("threads")).unwrap();
+        let ids: Vec<_> = log.lines().collect();
+        assert_eq!(ids.len(), 3);
+        assert_eq!(
+            ids.iter().collect::<std::collections::HashSet<_>>().len(),
+            3
+        );
+        assert!(
+            std::fs::read_to_string(f.state.config.codex_home.join("config.toml"))
+                .unwrap()
+                .contains("USER_CONFIG_MUST_BE_HIDDEN")
+        );
+        assert!(f.state.config.codex_home.join("rules/canary").exists());
+        assert!(f.state.config.codex_home.join("skills/canary").exists());
+    }
+    #[tokio::test]
+    async fn future_cancellation_kills_runtime_and_descendants_before_retry() {
+        let f = Fixture::new();
+        let state = f.state.clone();
+        let task = tokio::spawn(async move {
+            run(
+                &state,
+                &state.config,
+                &json!({"fixture_mode":"hang","expected_images":0}).to_string(),
+                &[],
+            )
+            .await
+        });
+        let marker = f.state.config.work_root.join("descendant");
+        wait_for(|| marker.exists()).await;
+        let descendant: i32 = std::fs::read_to_string(marker).unwrap().parse().unwrap();
+        let pid = f.pids()[0];
+        task.abort();
+        let _ = task.await;
+        wait_for(|| !running(pid) && !running(descendant)).await;
+        assert!(f.state.codex_server.lock().await.is_none());
+        assert!(f.answer("normal").await.is_ok());
+        assert_eq!(2, f.pids().len());
+    }
+    #[tokio::test]
+    async fn timeout_rejects_late_response_and_restarts_cleanly() {
+        let f = Fixture::new();
+        let e = f.answer("hang").await.unwrap_err();
+        assert_eq!(e.code, "agent_timeout");
+        let pid = f.pids()[0];
+        wait_for(|| !running(pid)).await;
+        assert!(f.state.codex_server.lock().await.is_none());
+        assert!(f.answer("normal").await.is_ok());
+        assert_eq!(2, f.pids().len());
+    }
+    #[tokio::test]
+    async fn protocol_errors_discard_runtime_without_retrying_model_work() {
+        let f = Fixture::new();
+        for mode in [
+            "native",
+            "invalid",
+            "error_event",
+            "failed",
+            "oversized",
+            "oversized_frame",
+        ] {
+            let before = f.pids().len();
+            assert_eq!(
+                f.answer(mode).await.unwrap_err().code,
+                "agent_failed",
+                "{mode}"
+            );
+            assert!(f.state.codex_server.lock().await.is_none());
+            assert_eq!(before + 1, f.pids().len());
+        }
+        assert!(f.answer("normal").await.is_ok());
+    }
+    #[tokio::test]
+    async fn wake_warming_has_no_model_turn_and_reuses_initialized_runtime() {
+        let f = Fixture::new();
+        warm(&f.state);
+        timeout(Duration::from_secs(3), async {
+            loop {
+                if f.state.codex_server.lock().await.is_some() {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert!(!f.state.config.work_root.join("threads").exists());
+        assert!(f.answer("normal").await.is_ok());
+        assert_eq!(1, f.pids().len());
+        {
+            let mut slot = f.state.codex_server.lock().await;
+            let server = slot.as_mut().unwrap();
+            server.child.start_kill().unwrap();
+            server.child.wait().await.unwrap();
+        }
+        assert!(f.answer("normal").await.is_ok());
+        assert_eq!(2, f.pids().len());
+    }
+    #[tokio::test]
+    async fn unreadable_user_configuration_never_launches_unisolated_runtime() {
+        let f = Fixture::new();
+        std::fs::remove_file(f.state.config.codex_home.join("config.toml")).unwrap();
+        assert_eq!(f.answer("normal").await.unwrap_err().code, "agent_failed");
+        assert!(f.pids().is_empty());
+    }
+    #[tokio::test]
+    async fn failed_housekeeping_preserves_completed_answer_and_retires_runtime() {
+        let f = Fixture::new();
+        assert!(f.answer("cleanup_error").await.unwrap().contains("Четыре"));
+        assert!(f.state.codex_server.lock().await.is_none());
+        assert!(f.answer("normal").await.is_ok());
+        assert_eq!(2, f.pids().len());
+    }
+    #[tokio::test]
+    async fn large_image_echo_is_allowed_without_relaxing_model_answer_limit() {
+        let f = Fixture::new();
+        let image = vec![7; 300_000];
+        let payload =
+            |mode| json!({"fixture_mode":mode,"expected_images":1,"large_image":true}).to_string();
+        assert!(
+            run(
+                &f.state,
+                &f.state.config,
+                &payload("echo"),
+                std::slice::from_ref(&image)
+            )
+            .await
+            .unwrap()
+            .contains("Четыре")
+        );
+        assert_eq!(
+            run(&f.state, &f.state.config, &payload("oversized"), &[image])
+                .await
+                .unwrap_err()
+                .code,
+            "agent_failed"
+        );
+        assert!(f.state.codex_server.lock().await.is_none());
+    }
+}

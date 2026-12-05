@@ -1,7 +1,7 @@
 //! LOCAL TEST ONLY: real Codex vision, deterministic Russian STT fixture.
 //! Never exposed on a network interface; no production mock switch exists.
 use axum::{Json, Router, extract::Multipart, routing::post};
-use bob_backend::{Config, app};
+use bob_backend::{CodexTransport, Config, app};
 use std::time::Duration;
 
 #[tokio::main]
@@ -30,6 +30,12 @@ async fn main() -> anyhow::Result<()> {
             .unwrap_or_else(|_| "codex".into())
             .into(),
         codex_model: std::env::var("BOB_CODEX_MODEL").ok(),
+        codex_transport: CodexTransport::Exec,
+        codex_home: std::env::var_os("CODEX_HOME")
+            .map(Into::into)
+            .unwrap_or_else(|| {
+                std::path::PathBuf::from(std::env::var_os("HOME").unwrap()).join(".codex")
+            }),
         work_root: std::env::temp_dir().join("bob-device-test-requests"),
         transcription_timeout: Duration::from_secs(5),
         codex_timeout: Duration::from_secs(90),

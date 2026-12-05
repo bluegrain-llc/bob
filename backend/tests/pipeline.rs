@@ -1,5 +1,5 @@
 use axum::{Json, Router, extract::Multipart, http::StatusCode, routing::post};
-use bob_backend::{AskResponse, Config, app};
+use bob_backend::{AskResponse, CodexTransport, Config, app};
 use reqwest::multipart::{Form, Part};
 use std::{
     io::Cursor,
@@ -79,6 +79,8 @@ impl Fixture {
             transcription_url: upstream_url,
             codex_bin: bin,
             codex_model: None,
+            codex_transport: CodexTransport::Exec,
+            codex_home: root.path().join("codex-home"),
             work_root: root.path().join("requests"),
             transcription_timeout: Duration::from_secs(2),
             codex_timeout: Duration::from_millis(500),
