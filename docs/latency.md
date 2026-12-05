@@ -746,3 +746,43 @@ BOB_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-bob-transports.py \
   --transports app-server-template openai-mini --quality-only \
   --warmup-delay 1.5 --extended-quality
 ```
+
+## Experiment 21: native Realtime audio and turn detection
+
+Test a separate host prototype using the authenticated [Realtime WebSocket interface](https://developers.openai.com/api/docs/guides/realtime), native Russian input/output audio and Bob's common app-tool definitions. Requests use API billing/allowance, not the Codex login or free access. No app action executes, and no real microphone, camera or personal audio is used. Production remains on Codex; this experiment adds no Android Realtime implementation.
+
+The [VAD interface](https://developers.openai.com/api/docs/guides/realtime-vad) supports silence-based and semantic turn detection. Each trial opens a fresh session, streams synthetic PCM16/24 kHz in 20 ms chunks, and observes function requests without executing them. Realtime 2.1 Mini uses minimal reasoning and Marin output. A pass requires a complete correct final answer, no completed function request, and no returned audible response before the full input ends. Cancelled transcript fragments without audio are not audible responses. This is a small synthetic check, not workshop accuracy or production action validation.
+
+An initial six-sample comparison passes all text fixtures. With 200 ms server silence, first non-silent audio arrives 810 ms after speech for 2.1 Mini, 984 ms for 2.1 and 645 ms for older Realtime Mini. Semantic-high samples are 1,187 / 1,444 / 1,228 ms respectively. Single samples do not establish a model ranking.
+
+Short silence interrupts corrections. Across two models and three paused correction/negation fixtures, semantic-high passes 6/6, while server-200 passes only 2/6. Failures include complete photo/video-start function requests before a later cancellation and a spoken photo promise 5,095 ms before the complete utterance ends. No capture executes. The prototype recorded 9/12 passes; stricter auditing corrects that to **8/12**. A separate initial smoke's false failure came from accepting `audio` but not GA `output_audio` content. Raw rows and explicit revised verdicts are retained.
+
+Calibration with 2.1 Mini passes 12/12 text/correction/negation cases across manual commit, server-1200 and semantic-medium. Two unfinished-clause fixtures pass with semantic-high and medium, at 1,319 and 1,536 ms after input ends. These samples do not erase the short-silence failures. Early prototypes sent a chunk at the start of its 20 ms interval; the public runner instead waits until simulated capture makes the complete chunk available. Final timings below use corrected pacing, with measured sender lag of 1–2 ms.
+
+Nine final text trials alternate VAD order over three repeats. Each has the same 3,180 ms input (including 200 ms leading silence), a fresh session and a one-word answer. The metric is host receipt of the first returned 20 ms audio window above RMS 0.006; it excludes phone playback.
+
+| Turn endpoint | First audio after input, samples (ms) | Median | Detection/commit acknowledgment (ms) | Response-created to audio (ms) |
+|---|---|---:|---|---|
+| Manual, known synthetic end | 564 / 600 / 432 | 564 ms | 83 / 77 / 80 | 470 / 502 / 341 |
+| Server silence, 1,200 ms | 1,691 / 1,719 / 1,837 | 1,719 ms | 1,366 / 1,382 / 1,381 | 313 / 337 / 448 |
+| Semantic, high eagerness | 1,816 / 1,281 / 1,388 | 1,388 ms | 903 / 899 / 907 | 909 / 378 / 474 |
+
+Manual mode receives an oracle end signal and excludes real endpointing. Its 432 ms sample does **not** meet the speech-to-answer goal. Automatic modes exceed 500 ms in every final text sample. Semantic-high's median is about 19% below server-1200 here, but it also has a slower sample and no physical-phone validation.
+
+Excluded setup is measured. Connection plus configuration takes 1,146 / 488 / 563 ms for manual, 1,028 / 465 / 473 ms for server-1200, and 976 / 417 / 377 ms for semantic-high. These are cumulative setup intervals; connection time is already included. Counting setup and the question, wall-time medians to first audio are 4,268 / 5,490 / 4,945 ms respectively. Offline fixture preparation adds 148 ms to load the voice and 115 ms to synthesize the text once. A persistent socket might amortize connection setup, but that is untested. Android capture, transport, scheduling/playback and real tool round trips are also absent.
+
+Keep the existing production endpoint and provider. This prototype neither establishes sub-500 ms performance nor validates the app's full action/confirmation/cancellation protocol. All 42 live trials, including failures, remain in `artifacts/bob-realtime-{smoke,model-comparison,corrections,calibration,final-text,unfinished}.jsonl`. `bob-realtime-prototype-audit.jsonl` preserves revised verdicts alongside original ones. Nine offline verdict fixtures cover early audio, complete versus partial calls, cancelled fragments, incomplete/error output and missing audio.
+
+Reproduce in isolated Python 3.12 with `websockets==17.4`, `numpy==2.5.5`, `piper-tts==1.9.0` and `onnxruntime==1.32.0`. Supply local `ru_RU-irina-medium.onnx` and its JSON configuration; measured voice SHA-256 is `8ff38212d23da300bbe3705c645e6e5b9475f0bfde01558eb17813e22acaaaaa`. Audio and voice weights are not committed.
+
+```sh
+python3 scripts/benchmark-bob-realtime.py --self-test
+# Explicit opt-in: API billing/allowance; OPENAI_API_KEY stays private.
+python3 scripts/benchmark-bob-realtime.py --live --voice /path/to/ru_RU-irina-medium.onnx \
+  --cases text --vad manual server_1200 semantic_high --repeats 3
+python3 scripts/benchmark-bob-realtime.py --live --voice /path/to/ru_RU-irina-medium.onnx \
+  --cases photo_cancel video_cancel negative --vad server_200 semantic_high \
+  --models gpt-realtime-2.1-mini gpt-realtime-mini
+python3 scripts/benchmark-bob-realtime.py --live --voice /path/to/ru_RU-irina-medium.onnx \
+  --cases unfinished --vad semantic_high semantic_medium
+```
