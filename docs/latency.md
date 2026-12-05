@@ -226,3 +226,37 @@ python3 scripts/benchmark-bob-providers.py --models gemini_lite gemini_flash --r
 Bob still starts **one `codex exec` per model step**, including two for a photo turn. The phone/backend WebSocket is persistent; it does not make Codex persistent. Current `codex app-server` offers stdio and WebSocket transports, but its CLI lacks the invocation's `--ignore-user-config` and `--ignore-rules` options. An equivalent isolated setup needs verification before replacing production. Prior tiny-prompt app-server probes were not full Bob comparisons and do not establish an end-to-end saving. App-server reuse and direct provider APIs remain experiments, not deployed changes.
 
 Official interfaces: [Claude CLI](https://code.claude.com/docs/en/cli-reference), [Claude thinking/model settings](https://code.claude.com/docs/en/model-config), [Anthropic pricing/access](https://platform.claude.com/docs/en/about-claude/pricing), [Gemini Interactions REST](https://aistudio.google.com/api-reference/interactions-api/create-interaction), [Gemini Flash-Lite pricing](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite#pricing), [Gemini Flash pricing](https://aistudio.google.com/docs/models/gemini-3.6-flash#pricing).
+
+## Experiment 7: persistent isolated Codex runtime
+
+Conversational turns can now use `BOB_CODEX_TRANSPORT=app-server`. The existing `exec` default and `/v1/ask` compatibility path remain available. Codex 0.171.0 stays running behind a serialized stdio JSON-RPC connection. Every model step creates a new ephemeral thread with Bob's instructions, a read-only sandbox, disabled coding tools, the same structured output schema, effort `none` and Fast processing. Selected-dialog history remains in SQLite and is supplied explicitly; no thread is resumed across dialogs or model steps.
+
+The app-server CLI lacks exec's ignore-user-config/rules flags. A Linux `bwrap` mount namespace exposes an auth-only TOML file in place of user configuration and empty user rules/skills/instruction files. It preserves the account-pool/credential-store metadata that exec itself retains, allows normal credential refresh, and leaves host configuration unchanged. Startup fails closed when configuration cannot be parsed or the mount/runtime is unavailable. Explicit `BOB_CODEX_TRANSPORT=exec` plus a backend restart rolls back the transport; failures never silently enable coding tools or retry a model request.
+
+Backend startup and authenticated selection synchronization can initialize the runtime in the background. Initialization receives no dialog content and starts no model turn; its deadline is five seconds. A turn still has a 90-second model-phase bound and the existing six-tool/150-second orchestration limits. Cancellation takes the runtime out of the cache and kills its whole process group. Protocol errors also retire it; a later explicit request starts fresh. Completed threads are unsubscribed with zero unload delay. Failed housekeeping preserves the completed answer and retires the process instead of caching a damaged RPC stream.
+
+Two live comparisons passed on the same machine/account, using Terra/none/Fast and only Russian fixtures plus the synthetic red JPEG:
+
+| Fixture | Standalone exec median (s) | Standalone persistent median (s) | Backend exec median (s) | Backend persistent median (s) |
+|---|---:|---:|---:|---:|
+| Text arithmetic | 4.049 | 2.930 | 4.540 | **2.919** |
+| Photo decision + image answer | 8.896 | 5.853 | 7.793 | **5.900** |
+| Negated capture + arithmetic | 4.405 | 2.684 | 3.922 | **2.827** |
+
+Each cell is the median of three trials, with order reversed on alternating repeats. The standalone prototype's one-time initialization took 1.265 seconds. Its custom app-server harness also consumed about 1,000 fewer input tokens than the CLI fixture, so these savings cannot all be assigned to process startup. The backend comparison ran the actual Rust transport, session/history code, tool validation and photo-result continuation in two separate loopback fixture servers with random credentials and private databases. It waits 1.5 seconds after selection to represent speaking time that can overlap initialization. Photo delivery is synthetic and polled locally every 10 ms; the numbers exclude real microphone endpointing, capture, Tailscale transmission, and speech playback.
+
+The final paired backend medians improved by 36% for text, 24% for the photo workflow and 28% for the negated command. All eighteen core trials and four additional action/context checks passed on the final implementation. A preliminary comparison had shown larger savings (4.832 to 2.651 seconds for text; 9.930 to 5.478 seconds for photos); the table uses the fresh final-source comparison after startup and large-image handling changes. These small controlled samples do not establish production percentiles or a 500 ms audible answer. An implementation smoke also passed text (3.796 s), photo (5.825 s), model-selected video start/stop, history recall and new-dialog isolation; video statuses in this fixture are simulated, not physical recordings. A subsequent validation photo took 9.738 seconds and a runtime-reuse probe took 7.102 seconds; cloud latency remains variable even when the same process is retained. All fixture backend/runtime processes exited after cleanup.
+
+A separate three-pair test restarted the fixture backend for every cold text request: cold samples were 5.113/4.678/4.427 seconds (median 4.678), followed by fresh-dialog requests on the same initialized runtime at 2.631/2.371/3.441 seconds (median 2.631). The 2.047-second difference includes initialization and inference variability; it is not a pure startup timer. Warming is therefore material, and an immediate question after runtime loss can still pay this cost. Background initialization on backend startup was added after this probe to give ordinary deployments more time to prepare before the next question.
+
+Eight new process/protocol tests pass alongside the existing 23 integration tests. They cover mount canaries remaining unchanged on the host, runtime reuse with fresh threads/images, early and stale events, cancellation of descendants, timeout and explicit recovery, malformed/oversized/error replies, unexpected native tool requests, initialization without a model turn, large inline-image echoes, idle-process death, and preserving completed answers after cleanup failure. Formatting, clippy with warnings denied and the release build pass.
+
+```sh
+cargo build --locked --release --manifest-path backend/Cargo.toml
+# Requires Python requests and an authenticated Codex account; makes live Fast calls.
+python3 scripts/benchmark-bob-transports.py > /tmp/bob-transports.jsonl
+```
+
+The physical Samsung disconnected from ADB before the fresh speech/camera timing run. No temporary profiling APK was installed, and the source hooks were removed again. The last physical-phone evidence remains the earlier 0.4.5 exec measurements above; the new app-server transport has **not** yet had an audible end-to-end measurement. Gemini still requires the promised private API key. Background-noise endpoint adaptation remains a separate candidate; no silence policy changed in this experiment.
+
+The thread lifecycle and protocol are documented in the [official app-server interface](https://learn.chatgpt.com/docs/app-server).

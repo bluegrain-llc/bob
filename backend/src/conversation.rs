@@ -183,6 +183,9 @@ async fn event(
     )
     .map_err(storage)?;
     tx.commit().map_err(storage)?;
+    if b.kind == "select" {
+        codex_server::warm(&s);
+    }
     Ok(Json(result))
 }
 #[derive(Deserialize, Serialize)]
@@ -510,13 +513,17 @@ pub(super) async fn run_turn(
         let mut answer = String::new();
         for step in 0..=6 {
             let prompt = json!({"history":history,"question":text,"attachments":references,"tool_results":results,"device_context":b.device_context,"configuration_dialog":config_session,"settings":settings}).to_string();
-            let raw = run_codex_output(
-                &config,
-                &prompt,
-                &images,
-                Some(include_str!("bob_instructions.txt")),
-            )
-            .await?;
+            let raw = if config.codex_transport == CodexTransport::AppServer {
+                codex_server::run(&s, &config, &prompt, &images).await?
+            } else {
+                run_codex_output(
+                    &config,
+                    &prompt,
+                    &images,
+                    Some(include_str!("bob_instructions.txt")),
+                )
+                .await?
+            };
             #[derive(Deserialize)]
             #[serde(deny_unknown_fields)]
             struct Output {
