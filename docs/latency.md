@@ -157,3 +157,72 @@ adb -s <serial> logcat -d -s BobWakePreparation:I
 ```
 
 For a baseline comparison, build the same fixture with the pre-0.4.4 service and select only `prepareWhileSpeakingRemovesFirstTurnSyncWait` with `-e bobExpectPrepared false`. This fixture uses neither a production credential nor a cloud model.
+
+## Full phone measurements and recovery fixes — 0.4.5
+
+Six successful acoustic requests on the Samsung SM-G996B used real Vosk, the live backend and Codex, actual camera acquisition, and Russian TTS. Three text requests measured 5.300/5.811/17.300 seconds from fixture speech end to the first detectable answer audio; three model-requested photo questions measured 11.830/12.230/13.400 seconds. Medians are **5.811 seconds for text** and **12.230 seconds for photos**. These are a small controlled sample, not a field percentile or a 500 ms result.
+
+Temporary profiling hooks used the existing microphone's boot-time PCM timestamps and 10 ms RMS windows to detect speech end and answer audio. This is approximate acoustic onset at a calibrated threshold, not exact perceptual first sound. Hooks and profiler tests were removed from the installed release. Scalar measurements, the temporary patch and fixture sources remain in ignored local artifacts; no user audio or real workshop media was used.
+
+The following stages belong to each median-total sample, so each column adds to its measured total. Codex durations include CLI startup and inference; transport/orchestration is the residual of the phone round trips after subtracting those durations.
+
+| Stage | Text (s) | Photo (s) |
+|---|---:|---:|
+| Waiting for utterance endpoint | 1.241 | 2.354 |
+| Finish local recognition | 0.107 | 0.160 |
+| Phone preparation and response persistence | 0.023 | 0.046 |
+| Codex text answer / photo decision | 4.065 | 4.070 |
+| Dispatch, capture, save and deliver photo result | — | 1.039 |
+| Codex image answer | — | 4.000 |
+| Backend transport and orchestration | 0.162 | 0.332 |
+| Playback startup through detectable audio | 0.213 | 0.229 |
+| **Total** | **5.811** | **12.230** |
+
+Steps outside Codex cost **1.746 seconds for text** and **4.160 seconds for the photo**. Photo acquisition/save itself took 0.942 seconds inside its 1.039-second stage; camera opening took 0.065 seconds. Completing the spoken photo answer and resuming listening took another 5.403 seconds after audio onset, excluded from the initial-response total.
+
+The 17.300-second text outlier spent 12.586 seconds waiting for an endpoint: background energy repeatedly reset the silence clock. Do not assume the configured 1.2 seconds of silence always means 1.2 seconds after the person finishes. Noise-floor calibration remains a candidate for a separate experiment.
+
+Shorter silence endpoints were tested against eleven acoustic fixtures, including commands followed by a negation and questions with pauses. A 300 ms endpoint truncated 10/11 fixtures and would have prematurely accepted six capture commands; 500 ms truncated 6/11 with four premature captures; 700 ms truncated 3/11 with two premature captures. The existing 1.2-second endpoint rejected all six corrected capture requests. No endpoint shortening was deployed.
+
+Profiling also exposed two correctness failures, fixed in 0.4.5:
+
+- Local dialog creation reset coordinator activity to idle while leaving ordinary microphone input paused. Completing an idle local operation now resumes recognition. A physical acoustic regression creates a dialog and asks an ordinary question; all seven wake-preparation fixtures pass together.
+- Codex upgraded from 0.165.0 to 0.171.0 and changed its default to `gpt-6.2-sol`, which rejected effort `none`. The conversational profile now pins the tested `gpt-6.1-terra`; explicit model overrides still take precedence. No fallback silently increases reasoning or drops isolation.
+
+The stable build passes 23 Rust tests, clippy with warnings denied, 11 Android JVM tests, lint and debug/test builds. The live dialog/context/configuration/explicit-attachment regression passed in 79.203 seconds. Full-suite durations are not answer latency measurements.
+
+## Other providers and smaller models — 2026-12-05
+
+`scripts/benchmark-bob-providers.py` sends Bob's production instructions and structured answer schema with synthetic Russian questions and a 64×64 red JPEG. A photo trial must request `capture.photo` and then describe the supplied image. No device actions execute. CLI phases use fresh private directories, disabled native tools and a 90-second bound. Only fixtures go upstream; existing logged-in accounts are used for Codex and Claude. Claude access through the user's CLI is not a free Anthropic API account or proof of zero additional charges.
+
+Three core trials per case/model produced these medians. The photo column sums two model phases and excludes real acquisition, upload, speech recognition and playback. It must not be compared directly with the full-phone 12.230-second result above.
+
+| Model | Text (s) | Photo decision + image answer (s) | Negated capture + text (s) |
+|---|---:|---:|---:|
+| Codex GPT-6.1 Terra, none/Fast | 3.674 | 7.550 | 3.670 |
+| Claude Haiku 5.5, low | **1.829** | **5.209** | **2.135** |
+| Claude Sonnet 5.5, low | 2.635 | 5.519 | 2.475 |
+| Codex GPT-5.6 Luna, low/Fast | 4.039 | 8.940 | 3.716 |
+| Codex GPT-6.2 Sol, low/Fast | 4.583 | 8.096 | 4.054 |
+| Codex GPT-6 Luna, low/Fast | 4.195 | Failed 3/3 camera requests | 3.728 |
+| Claude Haiku 4.5, low | 2.406 | Failed 3/3 camera requests | 2.415 |
+
+Haiku 5.5 reduced the measured text component by 50% and photo model components by 31% relative to this Terra sample. Sonnet reduced them by 28% and 27%. These are separate model/component comparisons, not deployed whole-app improvements. Aliases resolved to `claude-haiku-5-5` and `claude-sonnet-5-5`, using Claude CLI 2.1.336; Codex used 0.171.0. Haiku/Sonnet 5.5 use adaptive thinking and cannot disable it entirely; `low` was requested. The benchmark does not represent identical reasoning budgets across providers.
+
+Claude also reports an internal API duration. Haiku medians were 0.659 seconds for text and 2.780 seconds summed across the photo phases; Sonnet reported 1.517 and 3.141 seconds. The wall-clock medians above include roughly 1.2 seconds of wrapper overhead per CLI phase. Internal API metrics are not independently measured direct-API latency, first-token latency, or audible response time. They motivate a direct API integration experiment rather than prove its final speed.
+
+Seven additional fixture checks cover video start/stop, history recall, new-dialog isolation, session search, exact deletion-preview IDs and a basic alternator question. Haiku 5.5, Sonnet 5.5, Terra, GPT-6.2 Sol and GPT-5.6 Luna passed all seven once; Haiku 4.5 failed video start, video stop and search by claiming those actions were unavailable. These minimal checks do not establish workshop diagnostic quality, destructive-action safety across arbitrary prompts, or production reliability. Capture and configuration regressions still need physical end-to-end verification before switching providers.
+
+Gemini's direct REST adapter targets free-tier-eligible `gemini-3.5-flash-lite` and `gemini-3.6-flash` with minimal thinking, stateless requests, no built-in tools and a fresh HTTPS connection per phase. It reads `GEMINI_API_KEY` from the environment or ignored private `backend/.env`, never from command arguments. Authentication was not available for the initial comparison: the pre-existing Google credentials returned insufficient scope, and no cloud services or billing settings were changed. **No Gemini latency result is claimed.** The adapter's request/response shape is checked locally; live compatibility and quota remain to be verified after key setup. HTTP/quota failures are recorded rather than retried invisibly.
+
+```sh
+python3 scripts/benchmark-bob-providers.py --models terra haiku sonnet --repeats 3
+python3 scripts/benchmark-bob-providers.py --models haiku sonnet \
+  --cases video_start video_stop context isolation search delete mechanical --repeats 1
+# Opt in after configuring a free-tier key privately:
+python3 scripts/benchmark-bob-providers.py --models gemini_lite gemini_flash --repeats 3
+```
+
+Bob still starts **one `codex exec` per model step**, including two for a photo turn. The phone/backend WebSocket is persistent; it does not make Codex persistent. Current `codex app-server` offers stdio and WebSocket transports, but its CLI lacks the invocation's `--ignore-user-config` and `--ignore-rules` options. An equivalent isolated setup needs verification before replacing production. Prior tiny-prompt app-server probes were not full Bob comparisons and do not establish an end-to-end saving. App-server reuse and direct provider APIs remain experiments, not deployed changes.
+
+Official interfaces: [Claude CLI](https://code.claude.com/docs/en/cli-reference), [Claude thinking/model settings](https://code.claude.com/docs/en/model-config), [Anthropic pricing/access](https://platform.claude.com/docs/en/about-claude/pricing), [Gemini Interactions REST](https://aistudio.google.com/api-reference/interactions-api/create-interaction), [Gemini Flash-Lite pricing](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite#pricing), [Gemini Flash pricing](https://aistudio.google.com/docs/models/gemini-3.6-flash#pricing).
