@@ -204,9 +204,9 @@ struct Frame {
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Turn {
-    id: Uuid,
-    device_id: Uuid,
+pub(super) struct Turn {
+    pub(super) id: Uuid,
+    pub(super) device_id: Uuid,
     session_id: Uuid,
     revision: i64,
     text: Option<String>,
@@ -275,6 +275,25 @@ async fn request_capture(
             result: sender,
         },
     );
+    let events = s
+        .turn_events
+        .lock()
+        .unwrap()
+        .get(&format!("{owner}:{turn}"))
+        .cloned();
+    if let Some(events) = events {
+        let action = s
+            .captures
+            .lock()
+            .unwrap()
+            .get(&format!("{owner}:{turn}"))
+            .map(|p| p.action.clone())
+            .ok_or_else(|| storage("capture cancelled"))?;
+        events
+            .send(json!({"type":"action","request_id":turn,"action":action}))
+            .await
+            .map_err(|_| storage("socket disconnected"))?;
+    }
     let received = timeout(Duration::from_secs(30), receiver.changed()).await;
     s.captures
         .lock()
@@ -300,6 +319,7 @@ struct ActiveGuard {
 impl Drop for ActiveGuard {
     fn drop(&mut self) {
         self.state.captures.lock().unwrap().remove(&self.key);
+        self.state.turn_events.lock().unwrap().remove(&self.key);
         self.state.active.lock().unwrap().remove(&self.key);
         let _ = self.state.store.0.lock().unwrap().execute(
             "UPDATE turns SET status='cancelled' WHERE owner=?1 AND id=?2 AND status='running'",
@@ -310,7 +330,15 @@ impl Drop for ActiveGuard {
 async fn turn(
     State(s): State<AppState>,
     Extension(u): Extension<Identity>,
-    Json(mut b): Json<Turn>,
+    Json(b): Json<Turn>,
+) -> Result<Json<Value>, ApiError> {
+    run_turn(s, u, b, None).await
+}
+pub(super) async fn run_turn(
+    s: AppState,
+    u: Identity,
+    mut b: Turn,
+    events: Option<tokio::sync::mpsc::Sender<Value>>,
 ) -> Result<Json<Value>, ApiError> {
     if b.text.is_some() == b.audio.is_some()
         || b.attachments.len() > 4
@@ -376,6 +404,12 @@ async fn turn(
             .lock()
             .unwrap()
             .insert(format!("{}:{id}", u.0), sender);
+        if let Some(events) = events {
+            s.turn_events
+                .lock()
+                .unwrap()
+                .insert(format!("{}:{id}", u.0), events);
+        }
     }
     let _guard = ActiveGuard {
         state: s.clone(),
@@ -667,7 +701,7 @@ async fn turn(
     };
     tokio::select! {result=timeout(Duration::from_secs(150),operation)=>result.map_err(|_|ApiError::new(StatusCode::GATEWAY_TIMEOUT,"turn_timeout","Время диалога истекло"))?, _=receiver.changed()=>Err(storage("cancelled"))}
 }
-async fn cancel(
+pub(super) async fn cancel(
     State(s): State<AppState>,
     Extension(u): Extension<Identity>,
     Path(id): Path<Uuid>,
@@ -1066,9 +1100,9 @@ async fn configuration(
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct ToolResult {
+pub(super) struct ToolResult {
     id: Uuid,
-    turn_id: Uuid,
+    pub(super) turn_id: Uuid,
     revision: i64,
     result: Value,
     expires_at: i64,
@@ -1177,7 +1211,7 @@ fn record_capture_result(s: &AppState, owner: &str, b: &ToolResult) -> Result<bo
     pending.result.send_replace(Some(b.result.clone()));
     Ok(true)
 }
-async fn tool_result(
+pub(super) async fn tool_result(
     State(s): State<AppState>,
     Extension(u): Extension<Identity>,
     Json(b): Json<ToolResult>,

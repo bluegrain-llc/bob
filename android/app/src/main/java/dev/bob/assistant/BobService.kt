@@ -126,7 +126,7 @@ class BobService : LifecycleService() {
         if (interaction.activity != InteractionActivity.IDLE || recording != null) return
         submit(local, clip)
     }
-    private fun wake() { interaction.wake(); ensureDialog(); voice?.setAwake(true); refresh() }
+    private fun wake() { interaction.wake(); ensureDialog(); voice?.setAwake(true); refresh(); scope.launch { runCatching { backend?.warm() } } }
     private fun acceptText(text: String) {
         if (text.startsWith("@") && interaction.mode == ListeningMode.AWAKE && recording == null) {
             cancelWork()
@@ -299,25 +299,17 @@ class BobService : LifecycleService() {
             }
         }
     }
-    /** The model's turn stays open while it requests and receives a fresh image. */
-    private suspend fun requestTurn(payload: JSONObject, message: LibraryDatabase.Message, session: String, revision: Long): JSONObject = coroutineScope {
-        val response = async { JSONObject(backend!!.json("/v1/turns", payload)) }
-        val actions = launch {
-            val handled = mutableSetOf<String>()
-            while (isActive) {
-                delay(400)
-                val action = JSONObject(backend!!.json("/v1/turns/${message.id}/actions?device_id=${prefs.deviceId}&revision=$revision")).optJSONObject("action") ?: continue
-                if (!interaction.accepts(session, revision)) return@launch
-                val id = action.getString("id")
-                if (!handled.add(id)) continue
-                val result = captureForModel(action, message, session, revision)
+    /** Tool requests arrive immediately on the same connection as the model turn. */
+    private suspend fun requestTurn(payload: JSONObject, message: LibraryDatabase.Message, session: String, revision: Long): JSONObject {
+        val handled = mutableSetOf<String>()
+        return backend!!.turn(payload) { action ->
+            check(interaction.accepts(session, revision)) { "Диалог изменился" }
+            check(handled.add(action.getString("id"))) { "Действие уже принято" }
+            captureForModel(action, message, session, revision).also {
                 currentCoroutineContext().ensureActive()
-                if (!interaction.accepts(session, revision)) return@launch
-                backend!!.json("/v1/tool-results", JSONObject().put("id", id).put("turn_id", message.id).put("revision", revision)
-                    .put("expires_at", action.getLong("expires_at")).put("result", result))
+                check(interaction.accepts(session, revision)) { "Диалог изменился" }
             }
         }
-        try { response.await() } finally { actions.cancelAndJoin() }
     }
     private suspend fun captureForModel(action: JSONObject, message: LibraryDatabase.Message, session: String, revision: Long): JSONObject {
         val name = action.getString("name")

@@ -1002,7 +1002,7 @@ fn capture_result_body(
     action: &serde_json::Value,
     result: serde_json::Value,
 ) -> serde_json::Value {
-    serde_json::json!({"id":action["id"],"turn_id":body["id"],"revision":1,"expires_at":action["expires_at"],"result":result})
+    serde_json::json!({"id":action["id"],"turn_id":body["id"],"revision":body["revision"],"expires_at":action["expires_at"],"result":result})
 }
 fn photo_attachment() -> serde_json::Value {
     use base64::Engine;
@@ -1179,5 +1179,246 @@ async fn sleeping_or_switching_cancels_pending_model_capture_without_replay() {
         );
     });
     assert_eq!(response.status(), StatusCode::CONFLICT);
+    f.assert_clean();
+}
+
+use futures_util::{SinkExt, StreamExt};
+use tokio_tungstenite::{
+    MaybeTlsStream, WebSocketStream,
+    tungstenite::{Message as WsMessage, client::IntoClientRequest},
+};
+type TestSocket = WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
+impl Fixture {
+    async fn socket(&self) -> TestSocket {
+        let mut request = format!("{}/v1/socket", self.url.replace("http://", "ws://"))
+            .into_client_request()
+            .unwrap();
+        request.headers_mut().insert(
+            "authorization",
+            format!("Bearer {}", self.config.bearer_token)
+                .parse()
+                .unwrap(),
+        );
+        tokio_tungstenite::connect_async(request).await.unwrap().0
+    }
+}
+async fn ws_send(socket: &mut TestSocket, value: serde_json::Value) {
+    socket
+        .send(WsMessage::Text(value.to_string().into()))
+        .await
+        .unwrap();
+}
+async fn ws_event(socket: &mut TestSocket) -> serde_json::Value {
+    tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            if let WsMessage::Text(text) = socket.next().await.unwrap().unwrap() {
+                return serde_json::from_str(&text).unwrap();
+            }
+        }
+    })
+    .await
+    .unwrap()
+}
+#[tokio::test]
+async fn websocket_auth_capture_image_validation_and_reused_connection() {
+    let f = Fixture::with_key(CAPTURE_TOOLS, Duration::ZERO, StatusCode::OK, "").await;
+    let unauthorized = tokio_tungstenite::connect_async(format!(
+        "{}/v1/socket",
+        f.url.replace("http://", "ws://")
+    ))
+    .await
+    .unwrap_err();
+    assert!(
+        matches!(unauthorized,tokio_tungstenite::tungstenite::Error::Http(r) if r.status()==StatusCode::UNAUTHORIZED)
+    );
+    let device = uuid::Uuid::new_v4();
+    let mut socket = f.socket().await;
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    for question in ["photo", "start", "stop"] {
+        let body = f.capture_body(device, session, question);
+        ws_send(
+            &mut socket,
+            serde_json::json!({"type":"turn","request":body}),
+        )
+        .await;
+        let event = ws_event(&mut socket).await;
+        assert_eq!(event["type"], "action");
+        assert_eq!(event["request_id"], body["id"]);
+        let result = match question {
+            "photo" => serde_json::json!({"attachment":photo_attachment()}),
+            "start" => serde_json::json!({"recording":true}),
+            _ => {
+                serde_json::json!({"recording":false,"media":{"id":uuid::Uuid::new_v4(),"kind":"video","label":"Видео","duration_ms":2000,"status":"ready"}})
+            }
+        };
+        let receipt = capture_result_body(&body, &event["action"], result);
+        if question == "photo" {
+            let mut wrong = receipt.clone();
+            wrong["result"]["attachment"]["frames"][0]["jpeg"] = "invalid".into();
+            ws_send(
+                &mut socket,
+                serde_json::json!({"type":"tool_result","request":wrong}),
+            )
+            .await;
+            let error = ws_event(&mut socket).await;
+            assert_eq!(error["type"], "error");
+            assert_eq!(error["request_id"], body["id"]);
+        }
+        ws_send(
+            &mut socket,
+            serde_json::json!({"type":"tool_result","request":receipt}),
+        )
+        .await;
+        let done = ws_event(&mut socket).await;
+        assert_eq!(done["type"], "result", "{done}");
+        assert_eq!(done["response"]["request_id"], body["id"]);
+        assert!(done["response"]["action"].is_null());
+        // A completed request can be reconciled without recapturing.
+        ws_send(
+            &mut socket,
+            serde_json::json!({"type":"turn","request":body}),
+        )
+        .await;
+        assert_eq!(ws_event(&mut socket).await, done);
+    }
+    let other = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(other, session, 1).await;
+    ws_send(
+        &mut socket,
+        serde_json::json!({"type":"turn","request":f.capture_body(other,session,"photo")}),
+    )
+    .await;
+    assert_eq!(ws_event(&mut socket).await["error"]["code"], "socket_busy");
+    socket.close(None).await.unwrap();
+    f.assert_clean();
+}
+#[tokio::test]
+async fn websocket_cancel_and_disconnect_never_replay_capture_or_leave_codex_running() {
+    let script=CAPTURE_TOOLS.replace("tool={'photo'", "\nif payload['question']=='slow':\n    (pathlib.Path.cwd().parent.parent/'started').write_text('yes')\n    time.sleep(20)\ntool={'photo'");
+    let f = Fixture::with_key(&script, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let mut socket = f.socket().await;
+    let body = f.capture_body(device, session, "photo");
+    ws_send(
+        &mut socket,
+        serde_json::json!({"type":"turn","request":body}),
+    )
+    .await;
+    assert_eq!(ws_event(&mut socket).await["type"], "action");
+    ws_send(
+        &mut socket,
+        serde_json::json!({"type":"cancel","id":body["id"]}),
+    )
+    .await;
+    let next = f.capture_body(device, session, "slow");
+    ws_send(
+        &mut socket,
+        serde_json::json!({"type":"turn","request":next}),
+    )
+    .await;
+    tokio::time::timeout(Duration::from_secs(3), async {
+        while !f.root.path().join("started").exists() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    socket.close(None).await.unwrap();
+    drop(socket);
+    tokio::time::timeout(Duration::from_secs(3), async {
+        loop {
+            let saved: serde_json::Value = reqwest::Client::new()
+                .get(format!(
+                    "{}/v1/turns/{}",
+                    f.url,
+                    next["id"].as_str().unwrap()
+                ))
+                .bearer_auth(&f.config.bearer_token)
+                .send()
+                .await
+                .unwrap()
+                .json()
+                .await
+                .unwrap();
+            if saved["status"] == "cancelled" {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    let mut reconnect = f.socket().await;
+    ws_send(
+        &mut reconnect,
+        serde_json::json!({"type":"turn","request":body}),
+    )
+    .await;
+    assert_eq!(ws_event(&mut reconnect).await["type"], "error");
+    f.assert_clean();
+}
+#[tokio::test]
+async fn websocket_push_removes_device_action_poll_wait() {
+    let f = Fixture::with_key(CAPTURE_TOOLS, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let mut socket = f.socket().await;
+    let mut polling = Vec::new();
+    let mut pushed = Vec::new();
+    let mut revision = 0;
+    for _ in 0..3 {
+        for use_socket in [false, true] {
+            let session = uuid::Uuid::new_v4();
+            f.session(session, false).await;
+            revision += 1;
+            f.select(device, session, revision).await;
+            let mut body = f.capture_body(device, session, "photo");
+            body["revision"] = serde_json::json!(revision);
+            let start = std::time::Instant::now();
+            if use_socket {
+                ws_send(
+                    &mut socket,
+                    serde_json::json!({"type":"turn","request":body}),
+                )
+                .await;
+                let event = ws_event(&mut socket).await;
+                pushed.push(start.elapsed().as_millis());
+                ws_send(&mut socket,serde_json::json!({"type":"tool_result","request":capture_result_body(&body,&event["action"],serde_json::json!({"error":"Fixture: no camera"}))})).await;
+                assert_eq!(ws_event(&mut socket).await["type"], "result");
+            } else {
+                let (response, ()) = tokio::join!(f.post_json("/v1/turns", body.clone()), async {
+                    tokio::time::sleep(Duration::from_millis(400)).await;
+                    let action = f
+                        .capture_action(body["id"].as_str().unwrap(), device, revision)
+                        .await;
+                    polling.push(start.elapsed().as_millis());
+                    assert!(
+                        f.post_json(
+                            "/v1/tool-results",
+                            capture_result_body(
+                                &body,
+                                &action,
+                                serde_json::json!({"error":"Fixture: no camera"})
+                            )
+                        )
+                        .await
+                        .status()
+                        .is_success()
+                    );
+                });
+                assert!(response.status().is_success());
+            }
+        }
+    }
+    println!("action transport: polling_ms={polling:?}; websocket_ms={pushed:?}");
+    polling.sort();
+    pushed.sort();
+    assert!(pushed[1] < polling[1]);
     f.assert_clean();
 }
