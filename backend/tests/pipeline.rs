@@ -19,6 +19,8 @@ mod claude;
 mod deepseek;
 #[path = "fixtures/gemini.rs"]
 mod gemini;
+#[path = "fixtures/openai.rs"]
+mod openai;
 
 struct Fixture {
     root: TempDir,
@@ -360,12 +362,17 @@ async fn agent_timeout_kills_process_tree_and_cleans_media() {
     );
     fixture.assert_clean();
     let child_pid = std::fs::read_to_string(fixture.root.path().join("child.pid")).unwrap();
-    if let Ok(status) = std::fs::read_to_string(format!("/proc/{}/stat", child_pid.trim())) {
-        assert!(
-            status.split_whitespace().nth(2) == Some("Z"),
-            "Agent descendant is still alive"
-        );
-    }
+    // SIGKILL is delivered synchronously, but the descendant can need another
+    // scheduling slice to exit. Still fail if it keeps running past this bound.
+    tokio::time::timeout(Duration::from_millis(500), async {
+        while std::fs::read_to_string(format!("/proc/{}/stat", child_pid.trim()))
+            .is_ok_and(|status| status.split_whitespace().nth(2) != Some("Z"))
+        {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("Agent descendant is still alive");
     assert_eq!(
         fixture.ask(true).await.status(),
         StatusCode::GATEWAY_TIMEOUT

@@ -1,0 +1,414 @@
+//! Stateless Responses API turns with typed native app functions. Results map
+//! to the common envelope; application history and Rust authorization still own
+//! all context and side effects.
+use super::*;
+use base64::{Engine, prelude::BASE64_STANDARD};
+use serde_json::{Value, json};
+
+pub(super) const MODEL: &str = "gpt-5.4-mini";
+
+fn failed() -> ApiError {
+    ApiError::new(
+        StatusCode::BAD_GATEWAY,
+        "agent_failed",
+        "Боб не смог ответить. Проверьте ключ, модель и доступ к OpenAI API на сервере",
+    )
+}
+
+pub(super) async fn run(
+    state: &AppState,
+    config: &Config,
+    prompt: &str,
+    images: &[Vec<u8>],
+) -> Result<String, ApiError> {
+    let ConversationProvider::OpenAi {
+        api_key,
+        endpoint,
+        model,
+        service_tier,
+    } = &config.conversation_provider
+    else {
+        return Err(failed());
+    };
+    if !model_output::valid_model(model, "gpt-")
+        || !["fast", "default"].contains(&service_tier.as_str())
+    {
+        return Err(failed());
+    }
+    timeout(config.codex_timeout, async {
+        let mut input = vec![json!({"type":"input_text","text":prompt})];
+        for image in images {
+            input.push(json!({"type":"input_image","image_url":format!("data:image/jpeg;base64,{}",BASE64_STANDARD.encode(image)),"detail":"auto"}));
+        }
+        let mut body = json!({
+            "model":model,"service_tier":service_tier,"instructions":instructions()?,
+            "input":[{"role":"user","content":input}],"store":false,"stream":false,
+            "max_output_tokens":8192,"parallel_tool_calls":false,
+            "tools":tools(prompt)?,"tool_choice":"required"
+        });
+        // GPT-4.1 has no reasoning parameter. Explicitly configured GPT-5/6
+        // models must accept none; failures never silently increase effort.
+        if model.starts_with("gpt-5") || model.starts_with("gpt-6") {
+            body["reasoning"] = json!({"effort":"none"});
+        }
+        let response = state.client.post(endpoint).bearer_auth(api_key).json(&body).send().await.map_err(|_|failed())?;
+        if response.status() != StatusCode::OK {
+            eprintln!("Боб: OpenAI API вернул HTTP {}",response.status());
+            return Err(failed());
+        }
+        let bytes = model_output::read(response).await.map_err(|_|failed())?;
+        parse(&bytes)
+    }).await.map_err(|_|ApiError::new(StatusCode::GATEWAY_TIMEOUT,"agent_timeout","Боб не успел ответить. Повторите вопрос"))?
+}
+
+#[derive(Deserialize)]
+struct Response {
+    status: String,
+    output: Vec<Output>,
+    #[serde(default)]
+    error: Option<Value>,
+    #[serde(default)]
+    incomplete_details: Option<Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type")]
+enum Output {
+    #[serde(rename = "function_call")]
+    FunctionCall {
+        name: String,
+        status: String,
+        arguments: String,
+        call_id: String,
+    },
+    #[serde(rename = "reasoning")]
+    Reasoning,
+}
+
+fn parse(bytes: &[u8]) -> Result<String, ApiError> {
+    let response: Response = serde_json::from_slice(bytes).map_err(|_| failed())?;
+    if response.status != "completed"
+        || response.error.is_some()
+        || response.incomplete_details.is_some()
+    {
+        return Err(failed());
+    }
+    let mut answer = None;
+    for item in response.output {
+        match item {
+            Output::FunctionCall {
+                name,
+                status,
+                arguments,
+                call_id,
+            } => {
+                if answer.is_some()
+                    || status != "completed"
+                    || call_id.is_empty()
+                    || call_id.len() > 256
+                {
+                    return Err(failed());
+                }
+                answer = Some(convert(&name, &arguments)?);
+            }
+            Output::Reasoning => {}
+        }
+    }
+    answer.ok_or_else(failed)
+}
+
+fn registry() -> Result<Vec<Value>, ApiError> {
+    serde_json::from_str(include_str!("openai_tools.json")).map_err(|_| failed())
+}
+
+fn instructions() -> Result<String, ApiError> {
+    let mut rules = include_str!("bob_instructions.txt").to_owned();
+    let directive = "Используй только JSON по схеме: answer, tool (none для ответа), arguments (JSON-строка объекта).";
+    if rules.matches(directive).count() != 1 {
+        return Err(failed());
+    }
+    rules = rules.replace(directive,"Для ответа без действия вызови bob_answer(answer). Для действия вызови одну соответствующую функцию с её типизированными параметрами.");
+    let start = rules
+        .find("Для capture.photo, capture.video_start и capture.video_stop arguments")
+        .ok_or_else(failed)?;
+    let end = start + rules[start..].find("Видеоинструменты").ok_or_else(failed)?;
+    rules.replace_range(start..end, "Инструменты съёмки не принимают параметров. ");
+    rules = rules.replace(
+        "configuration.propose(settings)",
+        "configuration.propose(settings_json)",
+    );
+    for entry in registry()? {
+        if entry["tool"] != "none" {
+            rules = rules.replace(
+                entry["tool"].as_str().ok_or_else(failed)?,
+                entry["function"]["name"].as_str().ok_or_else(failed)?,
+            );
+        }
+    }
+    Ok(rules)
+}
+
+fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
+    let data: Value = serde_json::from_str(prompt).map_err(|_| failed())?;
+    Ok(registry()?
+        .into_iter()
+        .filter(|entry| {
+            let capability = match entry["tool"].as_str() {
+                Some("capture.photo") => Some("capture_photo"),
+                Some("capture.video_start") => Some("video_start"),
+                Some("capture.video_stop") => Some("video_stop"),
+                _ => None,
+            };
+            capability.is_none_or(|cap| {
+                data["device_context"]["capabilities"][cap] == true
+                    && data["configuration_dialog"] != true
+            })
+        })
+        .map(|entry| entry["function"].clone())
+        .collect())
+}
+
+// Parameters are flat objects of strings/string arrays. Reject duplicate keys
+// before turning them into Value (which would otherwise keep the last value).
+struct Arguments(serde_json::Map<String, Value>);
+impl<'de> Deserialize<'de> for Arguments {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = Arguments;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("unique argument object")
+            }
+            fn visit_map<M: serde::de::MapAccess<'de>>(
+                self,
+                mut map: M,
+            ) -> Result<Self::Value, M::Error> {
+                let mut result = serde_json::Map::new();
+                while let Some((key, value)) = map.next_entry::<String, Value>()? {
+                    if result.insert(key, value).is_some() {
+                        return Err(serde::de::Error::custom("duplicate argument"));
+                    }
+                }
+                Ok(Arguments(result))
+            }
+        }
+        deserializer.deserialize_map(Visitor)
+    }
+}
+
+fn convert(name: &str, raw: &str) -> Result<String, ApiError> {
+    if raw.len() > 32_000 {
+        return Err(failed());
+    }
+    let entry = registry()?
+        .into_iter()
+        .find(|e| e["function"]["name"] == name)
+        .ok_or_else(failed)?;
+    let Arguments(arguments) = serde_json::from_str(raw).map_err(|_| failed())?;
+    let properties = entry["function"]["parameters"]["properties"]
+        .as_object()
+        .ok_or_else(failed)?;
+    if arguments.len() != properties.len() {
+        return Err(failed());
+    }
+    for (key, spec) in properties {
+        let value = arguments.get(key).ok_or_else(failed)?;
+        let length = match spec["type"].as_str() {
+            Some("string") => value.as_str().ok_or_else(failed)?.chars().count(),
+            Some("array") => {
+                let items = value.as_array().ok_or_else(failed)?;
+                if items.iter().any(|x| !x.is_string()) {
+                    return Err(failed());
+                }
+                items.len()
+            }
+            _ => return Err(failed()),
+        };
+        for limit in ["minLength", "minItems"] {
+            if spec[limit]
+                .as_u64()
+                .is_some_and(|min| length < min as usize)
+            {
+                return Err(failed());
+            }
+        }
+        for limit in ["maxLength", "maxItems"] {
+            if spec[limit]
+                .as_u64()
+                .is_some_and(|max| length > max as usize)
+            {
+                return Err(failed());
+            }
+        }
+    }
+    let tool = entry["tool"].as_str().ok_or_else(failed)?;
+    let envelope = if tool == "none" {
+        json!({"answer":arguments["answer"],"tool":"none","arguments":"{}"})
+    } else {
+        let args = if tool == "configuration.propose" {
+            let settings: Value =
+                serde_json::from_str(arguments["settings_json"].as_str().ok_or_else(failed)?)
+                    .map_err(|_| failed())?;
+            if !settings.is_object() {
+                return Err(failed());
+            }
+            json!({"settings":settings})
+        } else {
+            Value::Object(arguments)
+        };
+        json!({"answer":"","tool":tool,"arguments":args.to_string()})
+    };
+    model_output::validate(&envelope.to_string()).map_err(|_| failed())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn native_registry_preserves_every_app_tool_and_validates_parameters() {
+        let entries = registry().unwrap();
+        let schema: Value = serde_json::from_str(include_str!("answer_schema.json")).unwrap();
+        let expected: std::collections::HashSet<_> = schema["properties"]["tool"]["enum"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_str().unwrap())
+            .collect();
+        let actual: std::collections::HashSet<_> = entries
+            .iter()
+            .map(|x| x["tool"].as_str().unwrap())
+            .collect();
+        assert_eq!(expected, actual);
+        assert_eq!(expected.len(), entries.len());
+        let mut names = std::collections::HashSet::new();
+        for entry in &entries {
+            let function = &entry["function"];
+            let name = function["name"].as_str().unwrap();
+            assert!(names.insert(name));
+            assert_eq!(function["strict"], true);
+            assert_eq!(function["parameters"]["additionalProperties"], false);
+            let properties = function["parameters"]["properties"].as_object().unwrap();
+            let required: std::collections::HashSet<_> = function["parameters"]["required"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|x| x.as_str().unwrap())
+                .collect();
+            assert_eq!(
+                properties
+                    .keys()
+                    .map(String::as_str)
+                    .collect::<std::collections::HashSet<_>>(),
+                required
+            );
+            let args: serde_json::Map<String, Value> = properties
+                .iter()
+                .map(|(key, spec)| {
+                    let value = match spec["type"].as_str().unwrap() {
+                        "array" => json!(["11111111-1111-4111-8111-111111111111"]),
+                        "string" => json!(if key == "settings_json" {
+                            "{\"answer_style\":\"кратко\"}"
+                        } else {
+                            "fixture"
+                        }),
+                        _ => panic!("unsupported native schema"),
+                    };
+                    (key.clone(), value)
+                })
+                .collect();
+            let converted: Value =
+                serde_json::from_str(&convert(name, &Value::Object(args).to_string()).unwrap())
+                    .unwrap();
+            assert_eq!(converted["tool"], entry["tool"]);
+            if entry["tool"] == "configuration.propose" {
+                assert_eq!(
+                    serde_json::from_str::<Value>(converted["arguments"].as_str().unwrap())
+                        .unwrap(),
+                    json!({"settings":{"answer_style":"кратко"}})
+                );
+            }
+        }
+        for (name, args) in [
+            ("sessions_search", "{\"id\":\"wrong-key\"}"),
+            ("capture_photo", "{\"extra\":1}"),
+            ("bob_answer", "{\"answer\":null}"),
+            ("sessions_delete_preview", "{\"ids\":[4]}"),
+            ("configuration_propose", "{\"settings_json\":\"[]\"}"),
+            ("sessions_search", "{\"query\":\"a\",\"query\":\"b\"}"),
+        ] {
+            assert!(convert(name, args).is_err(), "{name}");
+        }
+        assert!(convert("not_a_tool", "{}").is_err());
+    }
+    #[test]
+    fn capability_filter_and_native_instructions_do_not_enable_disabled_capture() {
+        let disabled=tools(&json!({"device_context":{"capabilities":{"capture_photo":false,"video_start":false,"video_stop":false}}}).to_string()).unwrap();
+        assert!(
+            disabled
+                .iter()
+                .all(|x| !x["name"].as_str().unwrap().starts_with("capture_"))
+        );
+        let enabled =
+            tools(&json!({"device_context":{"capabilities":{"capture_photo":true}}}).to_string())
+                .unwrap();
+        assert!(enabled.iter().any(|x| x["name"] == "capture_photo"));
+        let configuration=tools(&json!({"configuration_dialog":true,"device_context":{"capabilities":{"capture_photo":true}}}).to_string()).unwrap();
+        assert!(
+            configuration
+                .iter()
+                .all(|x| !x["name"].as_str().unwrap().starts_with("capture_"))
+        );
+        let rules = instructions().unwrap();
+        assert!(rules.contains("sessions_search(query)"));
+        assert!(rules.contains("configuration_propose(settings_json)"));
+        assert!(rules.contains("Удаление всегда сначала preview"));
+        assert!(!rules.contains("Используй только JSON по схеме"));
+    }
+    #[test]
+    fn only_one_complete_native_call_can_request_an_action() {
+        let valid = json!({"status":"completed","error":null,"incomplete_details":null,"output":[{"type":"function_call","name":"capture_photo","status":"completed","arguments":"{}","call_id":"fixture-call"}]});
+        assert_eq!(
+            serde_json::from_str::<Value>(&parse(valid.to_string().as_bytes()).unwrap()).unwrap()["tool"],
+            "capture.photo"
+        );
+        for status in ["incomplete", "in_progress", "failed", "cancelled"] {
+            let mut bad = valid.clone();
+            bad["status"] = json!(status);
+            assert!(parse(bad.to_string().as_bytes()).is_err());
+        }
+        let mut bad = valid.clone();
+        bad["output"]
+            .as_array_mut()
+            .unwrap()
+            .push(valid["output"][0].clone());
+        assert!(parse(bad.to_string().as_bytes()).is_err());
+        for (key, value) in [
+            ("name", json!("capture.photo")),
+            ("status", json!("in_progress")),
+            ("call_id", json!("")),
+            ("arguments", json!("{\"owner\":\"someone\"}")),
+        ] {
+            let mut bad = valid.clone();
+            bad["output"][0][key] = value;
+            assert!(parse(bad.to_string().as_bytes()).is_err());
+        }
+        for item in [
+            json!({"type":"message","role":"assistant","content":[{"type":"refusal","refusal":"no"}]}),
+            json!({"type":"web_search_call"}),
+        ] {
+            let mut bad = valid.clone();
+            bad["output"].as_array_mut().unwrap().push(item);
+            assert!(parse(bad.to_string().as_bytes()).is_err());
+        }
+        for key in ["error", "incomplete_details"] {
+            let mut bad = valid.clone();
+            bad[key] = json!({"reason":"fixture"});
+            assert!(parse(bad.to_string().as_bytes()).is_err());
+        }
+        let duplicate = valid.to_string().replace(
+            "\"status\":\"completed\"",
+            "\"status\":\"failed\",\"status\":\"completed\"",
+        );
+        assert!(parse(duplicate.as_bytes()).is_err());
+    }
+}

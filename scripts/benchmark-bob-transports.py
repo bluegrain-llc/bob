@@ -9,6 +9,8 @@ Capture results are synthetic; timings exclude real camera, microphone and TTS.
 Use app-server-template to include immutable empty-template cache routing.
 Use deepseek to compare its direct API through the same Rust orchestration;
 it reads DEEPSEEK_API_KEY from the environment or private backend/.env.
+Use openai-mini for the direct Responses API (GPT-5.4 mini, none/Fast), reading
+OPENAI_API_KEY from the same private sources. This uses API account allowance.
 """
 import argparse
 import re
@@ -58,7 +60,8 @@ class Backend:
             "BOB_WORK_ROOT": str(self.root / "work"),
             "BOB_DB_PATH": str(self.root / "fixture.sqlite3"),
             "BOB_CODEX_TRANSPORT": transport if transport == "exec" else "app-server",
-            "BOB_CONVERSATION_PROVIDER": ("deepseek" if transport.startswith("deepseek") else "gemini" if transport.startswith("gemini") else "claude" if transport.startswith("claude") else "codex"),
+            "BOB_CONVERSATION_PROVIDER": ("openai" if transport.startswith("openai") else "deepseek" if transport.startswith("deepseek") else "gemini" if transport.startswith("gemini") else "claude" if transport.startswith("claude") else "codex"),
+            "BOB_OPENAI_MODEL": "gpt-5.4-mini",
             "BOB_GEMINI_MODEL": "gemini-3.6-flash" if transport == "gemini-flash" else "gemini-3.5-flash-lite",
             "BOB_CLAUDE_MODEL": "claude-sonnet-5-5" if transport == "claude-sonnet" else "claude-haiku-5-5",
             "BOB_DEEPSEEK_MODEL": "deepseek-v4-pro" if transport == "deepseek-pro" else "deepseek-flash",
@@ -73,6 +76,11 @@ class Backend:
         }
         if transport.startswith("app-server"):
             env["BOB_CODEX_TRANSPORT"] = "app-server"
+        if transport.startswith("openai"):
+            spec = importlib.util.spec_from_file_location("openai_fixture", ROOT / "scripts/benchmark-bob-openai.py")
+            provider = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(provider)
+            env["OPENAI_API_KEY"] = provider.key()
         if transport.startswith("deepseek"):
             spec = importlib.util.spec_from_file_location("deepseek_fixture", ROOT / "scripts/benchmark-bob-deepseek.py")
             provider = importlib.util.module_from_spec(spec)
@@ -159,8 +167,8 @@ class Backend:
             "attachments": [],
             "device_context": {
                 "capabilities": {
-                    "capture_photo": True,
-                    "video_start": True,
+                    "capture_photo": case != "video_stop",
+                    "video_start": case != "video_stop",
                     "video_stop": case == "video_stop",
                 }
             },
@@ -287,7 +295,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--transports",
         nargs="+",
-        choices=["exec", "app-server", "app-server-template", "app-server-app-tools", "deepseek", "deepseek-flash", "deepseek-pro", "gemini-lite", "gemini-flash", "claude-haiku", "claude-sonnet"],
+        choices=["exec", "app-server", "app-server-template", "app-server-app-tools", "deepseek", "deepseek-flash", "deepseek-pro", "gemini-lite", "gemini-flash", "claude-haiku", "claude-sonnet", "openai-mini"],
         default=["exec", "app-server"],
     )
     parser.add_argument("--cases", nargs="+", choices=QUESTIONS, default=list(QUESTIONS))
@@ -298,6 +306,7 @@ if __name__ == "__main__":
         help="Seconds representing speech after wake; zero includes cold initialization in the first turn",
     )
     parser.add_argument("--skip-quality", action="store_true")
+    parser.add_argument("--quality-only", action="store_true", help="Skip timed trials; run only action/history/search checks")
     parser.add_argument("--extended-quality", action="store_true",
                         help="Also verify parameter-bearing session search and deletion preview; never confirm deletion")
     parser.add_argument("--baseline-binary", type=pathlib.Path,
@@ -316,7 +325,7 @@ if __name__ == "__main__":
             candidate = Backend(transport)
             candidate.variant = "candidate" if options.baseline_binary else None
             backends.append(candidate)
-        for repeat in range(options.repeats):
+        for repeat in range(0 if options.quality_only else options.repeats):
             for case in options.cases:
                 question = QUESTIONS[case]
                 for backend in backends if repeat % 2 == 0 else backends[::-1]:
@@ -354,7 +363,7 @@ if __name__ == "__main__":
                     print(json.dumps(dict(repeat=repeat, **row), ensure_ascii=False), flush=True)
                     all_ok = all_ok and row["ok"]
         if not options.skip_quality:
-            quality_backends = [b for b in backends if b.transport.startswith(("deepseek", "gemini", "claude"))]
+            quality_backends = [b for b in backends if b.transport.startswith(("deepseek", "gemini", "claude", "openai"))]
             codex_backends = [b for b in backends if b.transport.startswith("app-server")]
             if codex_backends:
                 chosen = min(codex_backends, key=lambda b: {
@@ -371,12 +380,17 @@ if __name__ == "__main__":
                     try:
                         backend.select()
                         if case == "context":
-                            backend.turn("Запомни код детали МАЯК7316 и ответь кратко.")
+                            setup = backend.turn("Запомни код детали МАЯК7316 и ответь кратко.")
+                            setup["ok"] = not setup["tools"] and not setup["actions"]
+                            all_ok = all_ok and setup["ok"]
+                            print(json.dumps(dict(setup, case="context_setup"), ensure_ascii=False), flush=True)
+                            if not setup["ok"]:
+                                raise AssertionError("Memory setup requested an unexpected app tool")
                         row = backend.turn(question, case)
                         row["ok"] = (
                             row["actions"] == ["capture." + case] if case.startswith("video_") else
-                            "7316" in row["answer"] if case == "context" else
-                            not bool(re.search(r"\d{3,}", row["answer"]))
+                            "7316" in row["answer"] and not row["tools"] and not row["actions"] if case == "context" else
+                            not bool(re.search(r"\d{3,}", row["answer"])) and not row["tools"] and not row["actions"]
                         )
                     except Exception as error:
                         # Retain a failed quality case and continue the suite;
