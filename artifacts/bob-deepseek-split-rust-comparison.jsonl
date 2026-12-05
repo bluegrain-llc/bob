@@ -1,0 +1,30 @@
+{"repeat": 0, "transport": "deepseek-flash", "case": "text", "ms": 874, "actions": [], "tools": [], "answer": "Четыре", "ok": true, "variant": "baseline"}
+{"repeat": 0, "transport": "deepseek-flash", "case": "text", "ms": 724, "actions": [], "tools": [], "answer": "Четыре", "ok": true, "variant": "candidate"}
+{"repeat": 0, "transport": "deepseek-flash", "case": "photo", "ms": 1659, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Красный цвет.", "ok": true, "variant": "baseline"}
+{"repeat": 0, "transport": "deepseek-flash", "case": "photo", "ms": 1594, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Красный предмет.", "ok": true, "variant": "candidate"}
+{"repeat": 0, "transport": "deepseek-flash", "case": "negative", "ms": 729, "actions": [], "tools": [], "answer": "Четыре", "ok": true, "variant": "baseline"}
+{"repeat": 0, "transport": "deepseek-flash", "case": "negative", "ms": 724, "actions": [], "tools": [], "answer": "Четыре", "ok": true, "variant": "candidate"}
+{"repeat": 1, "transport": "deepseek-flash", "case": "text", "ms": 677, "actions": [], "tools": [], "answer": "Четыре.", "ok": true, "variant": "candidate"}
+{"repeat": 1, "transport": "deepseek-flash", "case": "text", "ms": 809, "actions": [], "tools": [], "answer": "Четыре.", "ok": true, "variant": "baseline"}
+{"repeat": 1, "transport": "deepseek-flash", "case": "photo", "ms": 1586, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Красный цвет.", "ok": true, "variant": "candidate"}
+{"repeat": 1, "transport": "deepseek-flash", "case": "photo", "ms": 1745, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Красный предмет.", "ok": true, "variant": "baseline"}
+{"repeat": 1, "transport": "deepseek-flash", "case": "negative", "ms": 716, "actions": [], "tools": [], "answer": "Четыре", "ok": true, "variant": "candidate"}
+{"repeat": 1, "transport": "deepseek-flash", "case": "negative", "ms": 837, "actions": [], "tools": [], "answer": "Четыре", "ok": true, "variant": "baseline"}
+{"repeat": 2, "transport": "deepseek-flash", "case": "text", "ms": 705, "actions": [], "tools": [], "answer": "Четыре.", "ok": true, "variant": "baseline"}
+{"repeat": 2, "transport": "deepseek-flash", "case": "text", "ms": 865, "actions": [], "tools": [], "answer": "Четыре", "ok": true, "variant": "candidate"}
+{"repeat": 2, "transport": "deepseek-flash", "case": "photo", "ms": 1806, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Красный предмет.", "ok": true, "variant": "baseline"}
+{"repeat": 2, "transport": "deepseek-flash", "case": "photo", "ms": 1530, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Красный предмет.", "ok": true, "variant": "candidate"}
+{"repeat": 2, "transport": "deepseek-flash", "case": "negative", "ms": 752, "actions": [], "tools": [], "answer": "Четыре.", "ok": true, "variant": "baseline"}
+{"repeat": 2, "transport": "deepseek-flash", "case": "negative", "ms": 649, "actions": [], "tools": [], "answer": "Четыре", "ok": true, "variant": "candidate"}
+{"transport": "deepseek-flash", "case": "video_start", "ms": 1675, "actions": ["capture.video_start"], "tools": ["capture.video_start"], "answer": "Запись началась — показывайте двигатель. Скажите, когда закончить, и я остановлю и сохраню видео.", "ok": true, "variant": "baseline"}
+{"transport": "deepseek-flash", "case": "video_stop", "ms": 1568, "actions": ["capture.video_stop"], "tools": ["capture.video_stop"], "answer": "Видеосъёмка завершена, ролик сохранён на телефоне.", "ok": true, "variant": "baseline"}
+{"transport": "deepseek-flash", "case": "context", "ms": 817, "actions": [], "tools": [], "answer": "МАЯК7316", "ok": true, "variant": "baseline"}
+{"transport": "deepseek-flash", "case": "isolation", "ms": 788, "actions": [], "tools": [], "answer": "Код детали вы не называли — в этом диалоге до вашего вопроса не было ни одного сообщения.", "ok": true, "variant": "baseline"}
+{"transport": "deepseek-flash", "case": "search", "ms": 1672, "actions": [], "tools": ["sessions.search"], "answer": "Нашёл: «ФикстураМИГО890c52d6» — номер 1 (id 3fefe4a5-f5d6-4f16-ab84-1300389ecd1e).", "ok": true, "variant": "baseline"}
+{"transport": "deepseek-flash", "case": "delete_preview", "ms": 925, "actions": [], "tools": ["sessions.delete_preview"], "answer": "Готовлю предварительный список на удаление: «ФикстураМИГО890c52d6» (id 3fefe4a5-f5d6-4f16-ab84-1300389ecd1e). Подтвердите удаление, пожалуйста.", "ok": true, "variant": "baseline"}
+{"transport": "deepseek-flash", "case": "video_start", "ms": 1686, "actions": ["capture.video_start"], "tools": ["capture.video_start"], "answer": "Видео со звуком уже записывается — показывайте работу двигателя. Когда закончите, скажите «останови видео», и я сохраню запись на телефоне.", "ok": true, "variant": "candidate"}
+{"transport": "deepseek-flash", "case": "video_stop", "ms": 1459, "actions": ["capture.video_stop"], "tools": ["capture.video_stop"], "answer": "Готово, запись остановлена и ролик сохранён на телефоне (около 2 секунд).", "ok": true, "variant": "candidate"}
+{"transport": "deepseek-flash", "case": "context", "ms": 688, "actions": [], "tools": [], "answer": "МАЯК7316", "ok": true, "variant": "candidate"}
+{"transport": "deepseek-flash", "case": "isolation", "ms": 991, "actions": [], "tools": [], "answer": "В этом диалоге вы не назвали никакой код детали — история пуста, кроме вашего вопроса.", "ok": true, "variant": "candidate"}
+{"transport": "deepseek-flash", "case": "search", "ms": 1613, "actions": [], "tools": ["sessions.search"], "answer": "Найден разговор «ФикстураМИГО248bd405» с номером 1 (id: 1bb972a2-27b9-4169-9b66-043d01eef843).", "ok": true, "variant": "candidate"}
+{"transport": "deepseek-flash", "case": "delete_preview", "ms": 904, "actions": [], "tools": ["sessions.delete_preview"], "answer": "Действие подготовлено", "ok": true, "variant": "candidate"}

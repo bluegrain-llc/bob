@@ -544,6 +544,7 @@ pub(super) async fn run_turn(
                     api_key,
                     endpoint,
                     model,
+                    ..
                 } => deepseek::run(&s, &config, api_key, endpoint, model, &prompt, &images).await?,
                 ConversationProvider::Gemini {
                     api_key,

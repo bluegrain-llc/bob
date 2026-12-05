@@ -7,6 +7,8 @@ use serde_json::{Value, json};
 
 pub(super) const MODEL: &str = "deepseek-flash";
 pub(super) const MODELS: &[&str] = &[MODEL, "deepseek-v4-pro"];
+const ENVELOPE_RULE: &str = "Используй только JSON по схеме: answer, tool (none для ответа), arguments (JSON-строка объекта).";
+const SPLIT_RULE: &str = "Для ответа вызови bob_answer(answer). Для одного действия вызови bob_action(tool,arguments); arguments — JSON-строка объекта.";
 fn failed() -> ApiError {
     ApiError::new(
         StatusCode::BAD_GATEWAY,
@@ -35,6 +37,14 @@ pub(super) async fn run(
         ));
     }
     let operation = async {
+        let split = model == MODEL
+            && matches!(
+                config.conversation_provider,
+                ConversationProvider::DeepSeek {
+                    output: DeepSeekOutput::Split,
+                    ..
+                }
+            );
         let mut content = vec![json!({"type":"text","text":prompt})];
         for image in images {
             content.push(json!({"type":"image_url","image_url":{
@@ -55,7 +65,16 @@ pub(super) async fn run(
             "max_tokens":2048,
             "stream":false
         });
-        if model == MODEL {
+        if split {
+            let rules = include_str!("bob_instructions.txt");
+            if rules.matches(ENVELOPE_RULE).count() != 1 {
+                return Err(failed());
+            }
+            body["messages"][0]["content"] = json!(rules.replacen(ENVELOPE_RULE, SPLIT_RULE, 1));
+            body["tools"] = split_tools()?;
+            body["tool_choice"] = json!("required");
+            body["parallel_tool_calls"] = json!(false);
+        } else if model == MODEL {
             body["tools"] = json!([{"type":"function","function":{
                 "name":"bob_response",
                 "description":"Return Bob's answer or requested app action.",
@@ -87,7 +106,9 @@ pub(super) async fn run(
             return Err(failed());
         }
         let bytes = model_output::read(response).await.map_err(|_| failed())?;
-        let parsed = if model == MODEL {
+        let parsed = if split {
+            parse_split(&bytes)
+        } else if model == MODEL {
             parse(&bytes)
         } else {
             parse_json(&bytes)
@@ -106,6 +127,55 @@ pub(super) async fn run(
                 "Боб не успел ответить. Повторите вопрос",
             )
         })?
+}
+
+fn split_tools() -> Result<Value, ApiError> {
+    let schema: Value =
+        serde_json::from_str(include_str!("answer_schema.json")).map_err(|_| failed())?;
+    let actions = schema["properties"]["tool"]["enum"]
+        .as_array()
+        .ok_or_else(failed)?
+        .iter()
+        .filter(|v| *v != "none")
+        .cloned()
+        .collect::<Vec<_>>();
+    Ok(json!([
+        {"type":"function","function":{"name":"bob_answer","description":"Answer the user when no app action is needed.","strict":true,
+            "parameters":{"type":"object","properties":{"answer":{"type":"string"}},"required":["answer"],"additionalProperties":false}}},
+        {"type":"function","function":{"name":"bob_action","description":"Request one app action.","strict":true,
+            "parameters":{"type":"object","properties":{"tool":{"type":"string","enum":actions},"arguments":{"type":"string"}},"required":["tool","arguments"],"additionalProperties":false}}}
+    ]))
+}
+
+fn parse_split(bytes: &[u8]) -> Result<String, ApiError> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Answer {
+        answer: String,
+    }
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Action {
+        tool: String,
+        arguments: String,
+    }
+    let function = response_function(bytes)?;
+    let raw = function["arguments"].as_str().ok_or_else(failed)?;
+    let output = match function["name"].as_str() {
+        Some("bob_answer") => {
+            let answer: Answer = serde_json::from_str(raw).map_err(|_| failed())?;
+            json!({"answer":answer.answer,"tool":"none","arguments":"{}"})
+        }
+        Some("bob_action") => {
+            let action: Action = serde_json::from_str(raw).map_err(|_| failed())?;
+            if action.tool == "none" {
+                return Err(failed());
+            }
+            json!({"answer":"","tool":action.tool,"arguments":action.arguments})
+        }
+        _ => return Err(failed()),
+    };
+    model_output::validate(&output.to_string()).map_err(|_| failed())
 }
 
 fn parse_json(bytes: &[u8]) -> Result<String, ApiError> {
@@ -129,6 +199,14 @@ fn parse_json(bytes: &[u8]) -> Result<String, ApiError> {
 }
 
 fn parse(bytes: &[u8]) -> Result<String, ApiError> {
+    let function = response_function(bytes)?;
+    if function["name"] != "bob_response" {
+        return Err(failed());
+    }
+    model_output::validate(function["arguments"].as_str().ok_or_else(failed)?).map_err(|_| failed())
+}
+
+fn response_function(bytes: &[u8]) -> Result<Value, ApiError> {
     let result: Value = serde_json::from_slice(bytes).map_err(|_| failed())?;
     let choices = result["choices"].as_array().ok_or_else(failed)?;
     if choices.len() != 1 || choices[0]["index"] != 0 || choices[0]["finish_reason"] != "tool_calls"
@@ -149,7 +227,6 @@ fn parse(bytes: &[u8]) -> Result<String, ApiError> {
     let calls = message["tool_calls"].as_array().ok_or_else(failed)?;
     if calls.len() != 1
         || calls[0]["type"] != "function"
-        || calls[0]["function"]["name"] != "bob_response"
         || calls[0]["id"].as_str().is_none_or(|id| id.is_empty())
     {
         eprintln!("Боб: DeepSeek: неверный список функций");
@@ -161,15 +238,100 @@ fn parse(bytes: &[u8]) -> Result<String, ApiError> {
     if raw.len() > 64 * 1024 {
         return Err(failed());
     }
-    model_output::validate(raw).map_err(|_| {
-        eprintln!("Боб: DeepSeek: неверная схема ответа Боба");
-        failed()
-    })
+    Ok(calls[0]["function"].clone())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn split_result(name: &str, raw: &str) -> Value {
+        let mut value = result(json!({}));
+        value["choices"][0]["message"]["tool_calls"][0]["function"] =
+            json!({"name":name,"arguments":raw});
+        value
+    }
+
+    #[test]
+    fn split_functions_preserve_all_actions_and_reject_partial_or_invalid_output() {
+        assert_eq!(
+            include_str!("bob_instructions.txt")
+                .matches(ENVELOPE_RULE)
+                .count(),
+            1
+        );
+        let tools = split_tools().unwrap();
+        assert_eq!(tools.as_array().unwrap().len(), 2);
+        let mut actions: Vec<Value> = serde_json::from_str::<Value>(include_str!(
+            "answer_schema.json"
+        ))
+        .unwrap()["properties"]["tool"]["enum"]
+            .as_array()
+            .unwrap()
+            .clone();
+        actions.retain(|v| v != "none");
+        assert_eq!(
+            tools[1]["function"]["parameters"]["properties"]["tool"]["enum"],
+            json!(actions)
+        );
+        for (name, raw, tool) in [
+            ("bob_answer", r#"{"answer":"Четыре"}"#, "none"),
+            (
+                "bob_action",
+                r#"{"tool":"capture.photo","arguments":"{}"}"#,
+                "capture.photo",
+            ),
+            (
+                "bob_action",
+                r#"{"tool":"sessions.search","arguments":"{\"query\":\"генератор\"}"}"#,
+                "sessions.search",
+            ),
+        ] {
+            let output = parse_split(split_result(name, raw).to_string().as_bytes()).unwrap();
+            assert_eq!(
+                serde_json::from_str::<Value>(&output).unwrap()["tool"],
+                tool
+            );
+        }
+        for (name, raw) in [
+            (
+                "bob_response",
+                r#"{"answer":"ok","tool":"none","arguments":"{}"}"#,
+            ),
+            ("bob_answer", r#"{"answer":null}"#),
+            ("bob_answer", r#"{"answer":"a","answer":"b"}"#),
+            ("bob_answer", r#"{"answer":"ok","tool":"capture.photo"}"#),
+            ("bob_action", r#"{"tool":"none","arguments":"{}"}"#),
+            ("bob_action", r#"{"tool":"shell","arguments":"{}"}"#),
+            ("bob_action", r#"{"tool":"capture.photo","arguments":"[]"}"#),
+            ("bob_action", r#"{"tool":"capture.photo","arguments":{}}"#),
+            (
+                "bob_action",
+                r#"{"tool":"capture.photo","arguments":"{}","answer":"ok"}"#,
+            ),
+        ] {
+            assert!(
+                parse_split(split_result(name, raw).to_string().as_bytes()).is_err(),
+                "{name}: {raw}"
+            );
+        }
+        let good = split_result("bob_answer", r#"{"answer":"Четыре"}"#);
+        for reason in ["stop", "length", "content_filter"] {
+            let mut bad = good.clone();
+            bad["choices"][0]["finish_reason"] = json!(reason);
+            assert!(parse_split(bad.to_string().as_bytes()).is_err());
+        }
+        let mut mixed = good.clone();
+        mixed["choices"][0]["message"]["content"] = json!("outside function");
+        assert!(parse_split(mixed.to_string().as_bytes()).is_err());
+        let mut duplicate = good.clone();
+        duplicate["choices"][0]["message"]["tool_calls"]
+            .as_array_mut()
+            .unwrap()
+            .push(good["choices"][0]["message"]["tool_calls"][0].clone());
+        assert!(parse_split(duplicate.to_string().as_bytes()).is_err());
+        assert!(parse_split(b"{\"choices\":[").is_err());
+    }
 
     fn result(output: Value) -> Value {
         json!({"choices":[{"index":0,"finish_reason":"tool_calls","message":{
