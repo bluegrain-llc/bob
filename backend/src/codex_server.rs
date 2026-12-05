@@ -4,7 +4,7 @@
 use super::*;
 use base64::{Engine, prelude::BASE64_STANDARD};
 use serde_json::{Value, json};
-use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 use tokio::process::{Child, ChildStdin, ChildStdout};
 
 fn failed() -> ApiError {
@@ -86,6 +86,42 @@ impl Server {
         tokio::fs::create_dir(&empty).await.map_err(|_| failed())?;
         let blank = dir.path().join("blank");
         tokio::fs::write(&blank, "").await.map_err(|_| failed())?;
+        let catalog = if let Some(source) = &config.codex_model_catalog {
+            let mut bytes = Vec::new();
+            tokio::fs::File::open(source)
+                .await
+                .map_err(|_| failed())?
+                .take(512 * 1024 + 1)
+                .read_to_end(&mut bytes)
+                .await
+                .map_err(|_| failed())?;
+            if bytes.len() > 512 * 1024 {
+                return Err(failed());
+            }
+            let value: Value = serde_json::from_slice(&bytes).map_err(|_| failed())?;
+            if value["models"]
+                .as_array()
+                .is_none_or(|models| models.is_empty())
+            {
+                return Err(failed());
+            }
+            // Snapshot deployment-owned metadata, never a path supplied by AI.
+            // A runtime uses one immutable catalog even if the host file changes.
+            let path = dir.path().join("model-catalog.json");
+            tokio::fs::write(&path, &bytes)
+                .await
+                .map_err(|_| failed())?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                tokio::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
+                    .await
+                    .map_err(|_| failed())?;
+            }
+            Some(path)
+        } else {
+            None
+        };
         let template = if config.codex_cache_routing == CodexCacheRouting::Template {
             let id = Uuid::new_v4();
             let timestamp = chrono::DateTime::<chrono::Utc>::from_timestamp(store::now(), 0)
@@ -158,6 +194,9 @@ impl Server {
             // conversation store, even though runtime bookkeeping is writable.
             command.arg("--ro-bind").arg(path).arg(path);
         }
+        if let Some(path) = &catalog {
+            command.arg("--ro-bind").arg(path).arg(path);
+        }
         command
             .arg("--")
             .arg(&config.codex_bin)
@@ -175,6 +214,19 @@ impl Server {
         for setting in include_str!("codex_profile.txt").lines() {
             command.args(["-c", setting]);
         }
+        if let Some(path) = &catalog {
+            command.args(["-c", &format!("model_catalog_json={}", json!(path))]);
+            for setting in [
+                "agents.enabled=false",
+                "features.multi_agent_v2=false",
+                "features.goals=false",
+                "skills.include_instructions=false",
+                "tools.experimental_request_user_input.enabled=false",
+                "include_collaboration_mode_instructions=false",
+            ] {
+                command.args(["-c", setting]);
+            }
+        }
         command
             .current_dir(dir.path())
             .stdin(Stdio::piped())
@@ -184,6 +236,7 @@ impl Server {
             .env_remove("BOB_BEARER_TOKEN")
             .env_remove("GEMINI_API_KEY")
             .env_remove("ANTHROPIC_API_KEY")
+            .env_remove("DEEPSEEK_API_KEY")
             .kill_on_drop(true)
             .process_group(0);
         let mut child = command.spawn().map_err(|_| failed())?;
@@ -397,7 +450,12 @@ pub(super) async fn run(
 }
 
 pub(super) fn warm(state: &AppState) {
-    if state.config.codex_transport != CodexTransport::AppServer {
+    if state.config.codex_transport != CodexTransport::AppServer
+        || !matches!(
+            state.config.conversation_provider,
+            ConversationProvider::Codex
+        )
+    {
         return;
     }
     let Ok(runtime) = tokio::runtime::Handle::try_current() else {
@@ -458,6 +516,8 @@ mod tests {
                 codex_home: home,
                 codex_transport: CodexTransport::AppServer,
                 codex_cache_routing: CodexCacheRouting::Thread,
+                codex_model_catalog: None,
+                conversation_provider: ConversationProvider::Codex,
                 work_root: work,
                 transcription_timeout: Duration::from_secs(1),
                 codex_timeout: Duration::from_secs(2),
@@ -789,5 +849,49 @@ mod tests {
                 .unwrap()
                 .contains("CANCELLED_SECRET")
         );
+    }
+
+    #[tokio::test]
+    async fn custom_catalog_is_private_immutable_and_snapshotted_for_the_runtime() {
+        let mut f = Fixture::new();
+        let path = f._root.path().join("deployment-models.json");
+        let original = include_str!("../bob-models.json");
+        std::fs::write(&path, original).unwrap();
+        f.state.config.codex_model_catalog = Some(path.clone());
+        f.state.config.codex_cache_routing = CodexCacheRouting::Template;
+        assert!(f.answer("normal").await.is_ok());
+        let snapshot = std::fs::read_to_string(f.state.config.work_root.join("catalog")).unwrap();
+        let snapshot = PathBuf::from(snapshot.trim());
+        assert_eq!(std::fs::read_to_string(&snapshot).unwrap(), original);
+        std::fs::write(&path, "changed deployment file").unwrap();
+        assert!(f.answer("normal").await.is_ok());
+        assert_eq!(f.pids().len(), 1);
+        assert_eq!(std::fs::read_to_string(&snapshot).unwrap(), original);
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "changed deployment file"
+        );
+        drop(f.state.codex_server.lock().await.take());
+        assert!(!snapshot.exists());
+    }
+
+    #[tokio::test]
+    async fn missing_invalid_empty_and_oversized_catalogs_never_launch_a_runtime() {
+        let mut f = Fixture::new();
+        let path = f._root.path().join("deployment-models.json");
+        f.state.config.codex_model_catalog = Some(path.clone());
+        assert!(f.answer("normal").await.is_err());
+        for content in [
+            "invalid-json".into(),
+            r#"{"models":[]}"#.into(),
+            " ".repeat(512 * 1024 + 1),
+        ] {
+            std::fs::write(&path, content).unwrap();
+            assert!(f.answer("normal").await.is_err());
+            assert!(f.state.codex_server.lock().await.is_none());
+        }
+        assert!(!f.state.config.work_root.join("pids").exists());
+        std::fs::write(&path, include_str!("../bob-models.json")).unwrap();
+        assert!(f.answer("normal").await.is_ok());
     }
 }

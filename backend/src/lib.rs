@@ -22,6 +22,7 @@ use uuid::Uuid;
 
 mod codex_server;
 mod conversation;
+mod deepseek;
 mod store;
 mod websocket;
 
@@ -40,6 +41,12 @@ pub enum CodexCacheRouting {
 }
 
 #[derive(Clone)]
+pub enum ConversationProvider {
+    Codex,
+    DeepSeek { api_key: String, endpoint: String },
+}
+
+#[derive(Clone)]
 pub struct Config {
     pub bind: String,
     pub bearer_token: String,
@@ -49,6 +56,8 @@ pub struct Config {
     pub codex_model: Option<String>,
     pub codex_transport: CodexTransport,
     pub codex_cache_routing: CodexCacheRouting,
+    pub codex_model_catalog: Option<PathBuf>,
+    pub conversation_provider: ConversationProvider,
     pub codex_home: PathBuf,
     pub work_root: PathBuf,
     pub transcription_timeout: Duration,
@@ -83,6 +92,21 @@ impl Config {
                 Ok("template") => CodexCacheRouting::Template,
                 Ok("thread") | Err(_) => CodexCacheRouting::Thread,
                 _ => anyhow::bail!("BOB_CODEX_CACHE_ROUTING: ожидается thread или template"),
+            },
+            codex_model_catalog: env::var_os("BOB_CODEX_MODEL_CATALOG")
+                .filter(|path| !path.is_empty())
+                .map(PathBuf::from),
+            conversation_provider: match env::var("BOB_CONVERSATION_PROVIDER").as_deref() {
+                Ok("codex") | Err(_) => ConversationProvider::Codex,
+                Ok("deepseek") => {
+                    let api_key = env::var("DEEPSEEK_API_KEY").unwrap_or_default();
+                    anyhow::ensure!(!api_key.trim().is_empty(), "Задайте DEEPSEEK_API_KEY");
+                    ConversationProvider::DeepSeek {
+                        api_key,
+                        endpoint: "https://api.deepseek.com/beta/chat/completions".into(),
+                    }
+                }
+                _ => anyhow::bail!("BOB_CONVERSATION_PROVIDER: ожидается codex или deepseek"),
             },
             codex_home: env::var_os("CODEX_HOME")
                 .map(PathBuf::from)
@@ -147,6 +171,8 @@ pub fn app(config: Config) -> anyhow::Result<Router> {
         config,
         client: reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(10))
+            .redirect(reqwest::redirect::Policy::none())
+            .retry(reqwest::retry::never())
             .build()?,
         busy: Arc::new(Semaphore::new(1)),
         codex_server: Arc::default(),
@@ -556,6 +582,9 @@ async fn run_codex_output(
         .stderr(Stdio::null())
         .env_remove("OPENAI_API_KEY")
         .env_remove("BOB_BEARER_TOKEN")
+        .env_remove("GEMINI_API_KEY")
+        .env_remove("ANTHROPIC_API_KEY")
+        .env_remove("DEEPSEEK_API_KEY")
         .kill_on_drop(true)
         .process_group(0);
     let mut child = command.spawn().map_err(|_| failure())?;

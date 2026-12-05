@@ -11,6 +11,9 @@ import time
 import tomllib
 import uuid
 
+assert not any(name in os.environ for name in
+               ('OPENAI_API_KEY', 'BOB_BEARER_TOKEN', 'GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'DEEPSEEK_API_KEY'))
+
 home, work = pathlib.Path(__HOME__), pathlib.Path(__WORK__)
 config = tomllib.loads((home / 'config.toml').read_text())
 assert set(config) == {'account_pool', 'cli_auth_credentials_store'}
@@ -23,6 +26,27 @@ assert 'features.shell_tool=false' in sys.argv
 assert 'features.plugins=false' in sys.argv
 assert 'model_reasoning_effort="none"' in sys.argv
 assert 'thread_unload_delay_secs=0' in sys.argv
+catalog_args = [arg for arg in sys.argv if arg.startswith('model_catalog_json=')]
+if catalog_args:
+    assert len(catalog_args) == 1
+    path = pathlib.Path(json.loads(catalog_args[0].split('=', 1)[1]))
+    assert path.parent == pathlib.Path.cwd()
+    assert path.stat().st_mode & 0o777 == 0o600
+    models = json.loads(path.read_text())['models']
+    assert models and models[0]['slug'] == 'gpt-6.1-terra'
+    assert models[0]['tool_mode'] == 'direct' and models[0]['shell_type'] == 'disabled'
+    assert not models[0]['experimental_supported_tools'] and models[0]['apply_patch_tool_type'] is None
+    for flag in ['agents.enabled=false', 'features.multi_agent_v2=false', 'features.goals=false',
+                 'skills.include_instructions=false', 'tools.experimental_request_user_input.enabled=false',
+                 'include_collaboration_mode_instructions=false']:
+        assert flag in sys.argv
+    try:
+        with path.open('a') as file:
+            file.write('must never change metadata')
+        raise AssertionError('catalog was writable')
+    except OSError as error:
+        assert error.errno == errno.EROFS
+    (work / 'catalog').write_text(str(path))
 with (work / 'pids').open('a') as file:
     file.write(str(os.getpid()) + '\n')
 threads = {}

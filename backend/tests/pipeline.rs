@@ -13,6 +13,9 @@ use std::{
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+#[path = "fixtures/deepseek.rs"]
+mod deepseek;
+
 struct Fixture {
     root: TempDir,
     config: Config,
@@ -37,11 +40,27 @@ impl Fixture {
         upstream_status: StatusCode,
         key: &str,
     ) -> Self {
+        Self::with_provider(
+            script,
+            delay,
+            upstream_status,
+            key,
+            bob_backend::ConversationProvider::Codex,
+        )
+        .await
+    }
+    async fn with_provider(
+        script: &str,
+        delay: Duration,
+        upstream_status: StatusCode,
+        key: &str,
+        conversation_provider: bob_backend::ConversationProvider,
+    ) -> Self {
         let root = tempfile::tempdir().unwrap();
         let bin = root.path().join("codex-test");
         std::fs::write(
             &bin,
-            format!("#!/usr/bin/python3\nimport sys,pathlib,time,os\n{script}\n"),
+            format!("#!/usr/bin/python3\nimport sys,pathlib,time,os\nassert not any(k in os.environ for k in ('OPENAI_API_KEY','BOB_BEARER_TOKEN','GEMINI_API_KEY','ANTHROPIC_API_KEY','DEEPSEEK_API_KEY'))\n{script}\n"),
         )
         .unwrap();
         std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o700)).unwrap();
@@ -79,8 +98,17 @@ impl Fixture {
             transcription_url: upstream_url,
             codex_bin: bin,
             codex_model: None,
-            codex_transport: CodexTransport::Exec,
+            codex_transport: if matches!(
+                &conversation_provider,
+                bob_backend::ConversationProvider::DeepSeek { .. }
+            ) {
+                CodexTransport::AppServer
+            } else {
+                CodexTransport::Exec
+            },
             codex_cache_routing: bob_backend::CodexCacheRouting::Thread,
+            codex_model_catalog: None,
+            conversation_provider,
             codex_home: root.path().join("codex-home"),
             work_root: root.path().join("requests"),
             transcription_timeout: Duration::from_secs(2),
