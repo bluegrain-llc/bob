@@ -707,3 +707,42 @@ BOB_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-bob-transports.py \
   --transports app-server-template --baseline-binary /path/to/8911a20/bob-backend \
   --repeats 5 --warmup-delay 1.5 --cases photo --skip-quality
 ```
+
+
+## Experiment 20: smaller models through the direct OpenAI API
+
+Test the existing API account independently of the Codex login. These requests use API billing/allowance, not free access. The [Responses function interface](https://developers.openai.com/api/docs/guides/function-calling#strict-mode) supports typed strict app functions; [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) accepts images and reasoning effort `none`. The [Fast guide](https://developers.openai.com/api/docs/guides/fast-mode) documents `service_tier:fast`; tested responses report `priority`. Fast can cost more, and a request is not proof of the delivered tier. The initial separate Standard/Fast batches do not establish a tier speedup.
+
+Compare GPT-5.4 Nano, GPT-4.1 Mini and GPT-5.4 Mini before implementing a provider. The first strict JSON-envelope prototype passes only 13/16, 8/16 and 12/16 cases respectively: wrong image colors, invalid encoded arguments and multiple assistant messages remain failures. An initial GPT-4.1 SSE parser rejected `[DONE]` after a completed response; correcting that parser passes its compatibility smoke but does not remove the later model failures. Forcing one strict envelope function improves Nano to 14/16 and Mini to 16/16; Nano still misses photo capture and deletion preview. Do not select Nano solely on model size or a short answer's speed.
+
+Mini's envelope still fails a parameter-bearing search through the real Rust API (HTTP 400), and a repeated diagnostic reproduces it once in five searches. Use typed native functions instead of encoding app arguments as a JSON string. `bob_answer(answer)` handles ordinary replies; every common app tool has a corresponding strict function with explicit parameters. Rust maps exactly one complete call into the existing envelope, validates names/types/bounds/duplicate keys, then uses the authenticated executor. No model action bypasses ownership, confirmation, selection, cancellation or deduplication checks. Unavailable capture functions are omitted; unknown, partial, refused, mixed and multiple-call responses fail without retries or fallback.
+
+The direct native prototype passes 16/16 core cases and 24/24 extended cases. The latter include 15 blind color checks (five central colored squares on gray, three repeats each) and nine negation/correction/quoted-command/unrelated/capability cases. Expected colors appear only in the validator. Earlier envelope checks of the original solid red image also pass three repeats. These small synthetic checks are not workshop vision or speech-recognition accuracy measurements. A direct warm text sample reaches 419 ms, but this is neither the Rust-backend median nor phone latency.
+
+Actual backend tests reveal two application-context defects. After video stop, the next step still advertises recording and stop permission, causing repeated stops. The benchmark also advertises start/photo while recording, unlike the phone. Update recording state from authenticated tool receipts, revoke impossible/completed capabilities without granting new ones, and fix the fixture. The backend now supplies selected-dialog metadata from its authenticated store rather than trusting or requiring client metadata. A stricter isolation check rejects searching other dialogs to answer ordinary recall; an earlier native batch's recorded isolation pass is reclassified as a failure on that criterion. The original raw rows remain unchanged. The intermediate context batch still restarts video and remains a failed batch.
+
+The final comparison alternates prepared Codex and native Mini/Fast through isolated Rust backends. Both get a 1.5-second selection window before each timed trial; this window is excluded below and no delay is added to production. All 32 results pass: 18 timed trials, two memory-setup checks and 12 video/history/isolation/search/deletion-preview checks. No deletion confirmation executes.
+
+| Actual Rust fixture | Prepared Codex samples (ms) | Mini/Fast samples (ms) | Codex median | Mini median |
+|---|---|---|---:|---:|
+| Text | 3,168 / 1,268 / 1,424 | 724 / 466 / 684 | 1.424 s | **0.684 s** |
+| Photo, two model steps | 3,752 / 3,658 / 3,470 | 1,307 / 1,180 / 1,063 | 3.658 s | **1.180 s** |
+| Negated capture | 1,297 / 1,478 / 1,823 | 542 / 522 / 522 | 1.478 s | **0.522 s** |
+
+Preliminary medians improve by 52%, 68% and 65%. These timings include backend HTTP/orchestration, complete validated model results and synthetic device receipts. They exclude the stated 1.5-second window, microphone endpointing/transcription, real camera acquisition/save, phone transport and TTS. The existing 1.2-second silence endpoint alone exceeds the 500 ms end-to-end goal, which remains unmet. A final capability tightening also revokes photo while recording; the final-source focused quality rerun passes 14/14 across both providers. Five repeated Mini search/preview sequences pass 10/10; one search needs two calls and its extra cost is retained. No claim of exact end-to-end or uniform per-request improvement follows.
+
+`BOB_CONVERSATION_PROVIDER=openai` selects the optional new provider, with `BOB_OPENAI_MODEL=gpt-5.4-mini`, `BOB_OPENAI_SERVICE_TIER=fast` (or `default`) and private `OPENAI_API_KEY`. Requests use pooled non-streaming HTTPS, `store:false`, explicit bounded application history and selected images, without CLI startup or remote conversation continuation. GPT-5/6 combinations must support effort `none` or fail. Codex remains the configured/default provider; other providers remain selectable. Cancellation discards unfinished responses but cannot promise to stop provider computation/billing.
+
+Retained synthetic evidence under `artifacts/`: `bob-direct-openai-comparison.jsonl`, `bob-direct-openai-functions.jsonl`, `bob-direct-openai-mini-fast.jsonl`, `bob-direct-openai-mini-solid.jsonl`, `bob-direct-openai-mini-extended.jsonl`, `bob-direct-openai-rust-comparison.jsonl`, `bob-direct-openai-rust-search-diagnostic.jsonl`, `bob-direct-openai-native.jsonl`, `bob-direct-openai-native-extended.jsonl`, `bob-direct-openai-native-rust-comparison.jsonl`, `bob-direct-openai-context-rust-comparison.jsonl`, `bob-direct-openai-final-rust-comparison.jsonl`, `bob-direct-openai-final-quality.jsonl` and `bob-direct-openai-final-search-diagnostic.jsonl`. Raw prototype protocols/patterns differ as described above; compare only matching fixtures.
+
+```sh
+# Explicit opt-in: uses API account allowance; never prints the key.
+python3 scripts/benchmark-bob-openai.py --live --object --repeats 3
+python3 scripts/benchmark-bob-openai.py --live --extended-only
+BOB_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-bob-transports.py \
+  --transports app-server-template openai-mini --repeats 3 \
+  --warmup-delay 1.5 --extended-quality
+BOB_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-bob-transports.py \
+  --transports app-server-template openai-mini --quality-only \
+  --warmup-delay 1.5 --extended-quality
+```

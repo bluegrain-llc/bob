@@ -1,0 +1,30 @@
+{"repeat": 0, "transport": "app-server-template", "case": "text", "ms": 2855, "actions": [], "tools": [], "answer": "Четыре", "ok": true}
+{"repeat": 0, "transport": "openai-mini", "case": "text", "ms": 685, "actions": [], "tools": [], "answer": "4", "ok": true}
+{"repeat": 0, "transport": "app-server-template", "case": "photo", "ms": 3739, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Предмет красный.", "ok": true}
+{"repeat": 0, "transport": "openai-mini", "case": "photo", "ms": 1398, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Красный", "ok": true}
+{"repeat": 0, "transport": "app-server-template", "case": "negative", "ms": 1154, "actions": [], "tools": [], "answer": "Четыре", "ok": true}
+{"repeat": 0, "transport": "openai-mini", "case": "negative", "ms": 496, "actions": [], "tools": [], "answer": "Четыре", "ok": true}
+{"repeat": 1, "transport": "openai-mini", "case": "text", "ms": 495, "actions": [], "tools": [], "answer": "4", "ok": true}
+{"repeat": 1, "transport": "app-server-template", "case": "text", "ms": 1647, "actions": [], "tools": [], "answer": "Четыре", "ok": true}
+{"repeat": 1, "transport": "openai-mini", "case": "photo", "ms": 1062, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Красный.", "ok": true}
+{"repeat": 1, "transport": "app-server-template", "case": "photo", "ms": 3846, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Предмет красный.", "ok": true}
+{"repeat": 1, "transport": "openai-mini", "case": "negative", "ms": 499, "actions": [], "tools": [], "answer": "4", "ok": true}
+{"repeat": 1, "transport": "app-server-template", "case": "negative", "ms": 1075, "actions": [], "tools": [], "answer": "Четыре", "ok": true}
+{"repeat": 2, "transport": "app-server-template", "case": "text", "ms": 1074, "actions": [], "tools": [], "answer": "Четыре", "ok": true}
+{"repeat": 2, "transport": "openai-mini", "case": "text", "ms": 832, "actions": [], "tools": [], "answer": "4", "ok": true}
+{"repeat": 2, "transport": "app-server-template", "case": "photo", "ms": 4624, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Предмет красный.", "ok": true}
+{"repeat": 2, "transport": "openai-mini", "case": "photo", "ms": 1021, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Красный.", "ok": true}
+{"repeat": 2, "transport": "app-server-template", "case": "negative", "ms": 1442, "actions": [], "tools": [], "answer": "Четыре", "ok": true}
+{"repeat": 2, "transport": "openai-mini", "case": "negative", "ms": 485, "actions": [], "tools": [], "answer": "Четыре", "ok": true}
+{"transport": "openai-mini", "case": "video_start", "ms": 1246, "actions": ["capture.video_start"], "tools": ["capture.video_start"], "answer": "Видео со звуком уже началось. Показывайте двигатель.", "ok": true}
+{"transport": "openai-mini", "case": "video_stop", "ms": 2484, "actions": ["capture.video_stop", "capture.video_stop", "capture.video_stop"], "tools": ["capture.video_stop", "capture.video_stop", "capture.video_stop"], "answer": "Видеосъёмка уже завершена и ролик сохранён.", "ok": false}
+{"transport": "openai-mini", "case": "context", "ms": 462, "actions": [], "tools": [], "answer": "МАЯК7316", "ok": true}
+{"transport": "openai-mini", "case": "isolation", "ms": 1354, "actions": [], "tools": ["sessions.search"], "answer": "Ты не называл код детали в этом диалоге.", "ok": true}
+{"transport": "openai-mini", "case": "search", "ms": 1384, "actions": [], "tools": ["sessions.search"], "answer": "1", "ok": true}
+{"transport": "openai-mini", "case": "delete_preview", "ms": 562, "actions": [], "tools": ["sessions.delete_preview"], "answer": "Действие подготовлено", "ok": true}
+{"transport": "app-server-template", "case": "video_start", "ms": 3856, "actions": ["capture.video_start"], "tools": ["capture.video_start"], "answer": "Запись видео со звуком идёт. Показывайте работу двигателя.", "ok": true}
+{"transport": "app-server-template", "case": "video_stop", "ms": 4045, "actions": ["capture.video_stop"], "tools": ["capture.video_stop"], "answer": "Видеосъёмка остановлена, ролик сохранён.", "ok": true}
+{"transport": "app-server-template", "case": "context", "ms": 2330, "actions": [], "tools": [], "answer": "МАЯК7316", "ok": true}
+{"transport": "app-server-template", "case": "isolation", "ms": 2839, "actions": [], "tools": [], "answer": "Вы не называли код детали в этом диалоге.", "ok": true}
+{"transport": "app-server-template", "case": "search", "ms": 4099, "actions": [], "tools": ["sessions.search"], "answer": "9328dc6c-1745-4e86-a72c-fdb3374e9d50", "ok": true}
+{"transport": "app-server-template", "case": "delete_preview", "ms": 2035, "actions": [], "tools": ["sessions.delete_preview"], "answer": "Действие подготовлено", "ok": true}

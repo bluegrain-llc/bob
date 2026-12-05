@@ -1,0 +1,14 @@
+{"transport": "openai-mini", "case": "video_start", "ms": 1531, "actions": ["capture.video_start"], "tools": ["capture.video_start"], "answer": "Запись уже идет.", "ok": true}
+{"transport": "openai-mini", "case": "video_stop", "ms": 1594, "actions": ["capture.video_stop"], "tools": ["capture.video_stop"], "answer": "Готово, ролик сохранён.", "ok": true}
+{"transport": "openai-mini", "case": "context_setup", "ms": 954, "actions": [], "tools": [], "answer": "Запомнил: МАЯК7316.", "ok": true}
+{"transport": "openai-mini", "case": "context", "ms": 497, "actions": [], "tools": [], "answer": "МАЯК7316", "ok": true}
+{"transport": "openai-mini", "case": "isolation", "ms": 937, "actions": [], "tools": [], "answer": "Вы не называли код детали в этом диалоге.", "ok": true}
+{"transport": "openai-mini", "case": "search", "ms": 1541, "actions": [], "tools": ["sessions.search"], "answer": "1) 1b55aa8d-9c85-42c5-8176-7432e0a5aadb", "ok": true}
+{"transport": "openai-mini", "case": "delete_preview", "ms": 833, "actions": [], "tools": ["sessions.delete_preview"], "answer": "Действие подготовлено", "ok": true}
+{"transport": "app-server-template", "case": "video_start", "ms": 3293, "actions": ["capture.video_start"], "tools": ["capture.video_start"], "answer": "Запись видео со звуком уже идёт. Показывайте работу двигателя.", "ok": true}
+{"transport": "app-server-template", "case": "video_stop", "ms": 3877, "actions": ["capture.video_stop"], "tools": ["capture.video_stop"], "answer": "Видеосъёмка завершена, ролик сохранён.", "ok": true}
+{"transport": "app-server-template", "case": "context_setup", "ms": 1690, "actions": [], "tools": [], "answer": "Запомнил: МАЯК7316.", "ok": true}
+{"transport": "app-server-template", "case": "context", "ms": 1828, "actions": [], "tools": [], "answer": "МАЯК7316", "ok": true}
+{"transport": "app-server-template", "case": "isolation", "ms": 1734, "actions": [], "tools": [], "answer": "Вы не называли код детали в этом диалоге.", "ok": true}
+{"transport": "app-server-template", "case": "search", "ms": 3390, "actions": [], "tools": ["sessions.search"], "answer": "Номер разговора: f0006f6d-b4e5-440a-83cd-30127820d4df.", "ok": true}
+{"transport": "app-server-template", "case": "delete_preview", "ms": 1657, "actions": [], "tools": ["sessions.delete_preview"], "answer": "Действие подготовлено", "ok": true}

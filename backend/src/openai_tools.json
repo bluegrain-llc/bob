@@ -1,0 +1,458 @@
+[
+  {
+    "tool": "none",
+    "function": {
+      "type": "function",
+      "name": "bob_answer",
+      "description": "Answer the user when no further app action is needed.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "sessions.search",
+    "function": {
+      "type": "function",
+      "name": "sessions_search",
+      "description": "Search this user’s dialog titles/messages ONLY after an explicit request to find/search dialogs. Never use it for an ordinary question or recall within the selected dialog; use provided history and report missing context honestly. Return numbered matches without switching.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search words or exact title from the user. An empty query lists all dialogs."
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "sessions.create",
+    "function": {
+      "type": "function",
+      "name": "sessions_create",
+      "description": "Create a new dialog and select it when the user asks.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "sessions.switch",
+    "function": {
+      "type": "function",
+      "name": "sessions_switch",
+      "description": "Select a resolved dialog ID ONLY when the user explicitly asks to switch dialogs. Never switch for ordinary recall or factual questions.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "sessions.close",
+    "function": {
+      "type": "function",
+      "name": "sessions_close",
+      "description": "Close the selected dialog while preserving its history.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "sessions.delete_preview",
+    "function": {
+      "type": "function",
+      "name": "sessions_delete_preview",
+      "description": "Preview exact dialog IDs for deletion. Never confirm deletion yourself.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "sessions.delete_confirm",
+    "function": {
+      "type": "function",
+      "name": "sessions_delete_confirm",
+      "description": "Confirm a still-valid exact deletion preview only after explicit human confirmation.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "confirmation_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "confirmation_id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "configuration.start",
+    "function": {
+      "type": "function",
+      "name": "configuration_start",
+      "description": "Enter the separate configuration dialog.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "configuration.read",
+    "function": {
+      "type": "function",
+      "name": "configuration_read",
+      "description": "Read permitted app/user settings in a configuration dialog.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "configuration.propose",
+    "function": {
+      "type": "function",
+      "name": "configuration_propose",
+      "description": "Propose settings for preview in a configuration dialog; does not apply them.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "settings_json": {
+            "type": "string",
+            "description": "JSON object of permitted setting changes; credentials, deployment settings, files and shell are forbidden."
+          }
+        },
+        "required": [
+          "settings_json"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "configuration.apply",
+    "function": {
+      "type": "function",
+      "name": "configuration_apply",
+      "description": "Apply a previewed settings proposal only after the user explicitly asks to apply it.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "proposal_id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "configuration.finish",
+    "function": {
+      "type": "function",
+      "name": "configuration_finish",
+      "description": "Exit configuration and restore the previous ordinary dialog.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "capture.photo",
+    "function": {
+      "type": "function",
+      "name": "capture_photo",
+      "description": "Take a fresh photo only when the question needs the current view. Returns a photo for the same question.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "capture.video_start",
+    "function": {
+      "type": "function",
+      "name": "capture_video_start",
+      "description": "Start camera video with microphone audio when requested. Returns recording status, not video frames.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "capture.video_stop",
+    "function": {
+      "type": "function",
+      "name": "capture_video_stop",
+      "description": "Stop and save a cleaned recording when requested. Returns saved media status, not video frames.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "media.search",
+    "function": {
+      "type": "function",
+      "name": "media_search",
+      "description": "Search the local saved media library. An empty query lists recent items.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "media.rename",
+    "function": {
+      "type": "function",
+      "name": "media_rename",
+      "description": "Rename an identified saved media item.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "media.stage",
+    "function": {
+      "type": "function",
+      "name": "media_stage",
+      "description": "Stage identified saved media for the next explicit send.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "media.unstage",
+    "function": {
+      "type": "function",
+      "name": "media_unstage",
+      "description": "Remove identified saved media from pending attachments.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "media.delete_preview",
+    "function": {
+      "type": "function",
+      "name": "media_delete_preview",
+      "description": "Preview exact media IDs for deletion and require human confirmation.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "messages.send",
+    "function": {
+      "type": "function",
+      "name": "messages_send",
+      "description": "Send explicitly selected saved attachments with the user question. Never upload without the request.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 100
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "ids",
+          "question"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "sleep",
+    "function": {
+      "type": "function",
+      "name": "sleep",
+      "description": "Return Bob to wake-only listening and cancel current work.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  }
+]

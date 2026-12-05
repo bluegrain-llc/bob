@@ -475,17 +475,33 @@ pub(super) async fn run_turn(
             .as_u64()
             .unwrap_or(24_000) as usize;
         let history = s.store.history(&u.0, &session, budget).map_err(storage)?;
-        let config_session: bool = s
+        let selected_dialog: Value = s
             .store
             .0
             .lock()
             .unwrap()
             .query_row(
-                "SELECT configuration FROM sessions WHERE owner=?1 AND id=?2",
+                "SELECT configuration,title,created,closed FROM sessions WHERE owner=?1 AND id=?2",
                 params![u.0, session],
-                |r| r.get(0),
+                |r| Ok(json!({"id":session,"configuration":r.get::<_,bool>(0)?,"title":r.get::<_,String>(1)?,"created":r.get::<_,i64>(2)?,"closed":r.get::<_,Option<i64>>(3)?})),
             )
             .map_err(storage)?;
+        let config_session = selected_dialog["configuration"]
+            .as_bool()
+            .ok_or_else(invalid)?;
+        if b.device_context.is_null() {
+            b.device_context = json!({});
+        }
+        // Selection comes from the authenticated request/store, including clients
+        // which omit this metadata. A model never needs another dialog's history
+        // to identify the selected one.
+        b.device_context
+            .as_object_mut()
+            .ok_or_else(invalid)?
+            .insert("selected_dialog".into(), selected_dialog);
+        if let Some(recording) = b.device_context["recording"].as_bool() {
+            observe_recording(&mut b.device_context, recording);
+        }
         let mut config = s.config.clone();
         if let Some(model) = settings["settings"]["model"].as_str() {
             match &mut config.conversation_provider {
@@ -496,6 +512,9 @@ pub(super) async fn run_turn(
                     model: selected, ..
                 }
                 | ConversationProvider::Claude {
+                    model: selected, ..
+                }
+                | ConversationProvider::OpenAi {
                     model: selected, ..
                 } => *selected = model.to_owned(),
                 ConversationProvider::Codex => config.codex_model = Some(model.to_owned()),
@@ -540,6 +559,9 @@ pub(super) async fn run_turn(
         for step in 0..=6 {
             let prompt = json!({"history":history,"question":text,"attachments":references,"tool_results":results,"device_context":b.device_context,"configuration_dialog":config_session,"settings":settings}).to_string();
             let raw = match &config.conversation_provider {
+                ConversationProvider::OpenAi { .. } => {
+                    openai::run(&s, &config, &prompt, &images).await?
+                }
                 ConversationProvider::DeepSeek {
                     api_key,
                     endpoint,
@@ -670,6 +692,15 @@ pub(super) async fn run_turn(
                 } else {
                     received
                 };
+                if matches!(
+                    output.tool.as_str(),
+                    "capture.video_start" | "capture.video_stop"
+                ) && let Some(recording) = outcome["recording"].as_bool()
+                {
+                    // The initial context predates this authenticated receipt.
+                    // Revoke impossible operations; never grant a new capability.
+                    observe_recording(&mut b.device_context, recording);
+                }
                 s.store
                     .0
                     .lock()
@@ -775,6 +806,26 @@ pub(super) async fn cancel(
         )
         .map_err(storage)?;
     Ok(Json(json!({"cancelled":id})))
+}
+fn observe_recording(context: &mut Value, recording: bool) {
+    context["recording"] = json!(recording);
+    if let Some(capabilities) = context
+        .get_mut("capabilities")
+        .and_then(Value::as_object_mut)
+    {
+        if recording {
+            capabilities.insert("capture_photo".into(), json!(false));
+        }
+        capabilities.insert(
+            if recording {
+                "video_start"
+            } else {
+                "video_stop"
+            }
+            .into(),
+            json!(false),
+        );
+    }
 }
 fn text_arg<'a>(args: &'a Value, name: &str) -> Result<&'a str, ApiError> {
     args[name]
@@ -1125,6 +1176,16 @@ fn validate_settings(s: &AppState, settings: &Value) -> Result<(), ApiError> {
 }
 fn allowed_model(s: &AppState, model: &str) -> bool {
     match &s.config.conversation_provider {
+        ConversationProvider::OpenAi {
+            model: selected, ..
+        } => {
+            model_output::valid_model(model, "gpt-")
+                && (model == selected
+                    || env::var("BOB_ALLOWED_OPENAI_MODELS")
+                        .unwrap_or_default()
+                        .split(',')
+                        .any(|m| m.trim() == model))
+        }
         ConversationProvider::DeepSeek { .. } => deepseek::MODELS.contains(&model),
         ConversationProvider::Gemini {
             model: selected, ..
@@ -1186,6 +1247,18 @@ fn read_settings(s: &AppState, owner: &str) -> Result<Value, ApiError> {
         result["inactive_model_override"] = json!(model);
     }
     match &s.config.conversation_provider {
+        ConversationProvider::OpenAi {
+            model,
+            service_tier,
+            ..
+        } => {
+            result["provider"] = json!("openai");
+            result["requested_service_tier"] = json!(service_tier);
+            result["effective_model"] = result["settings"]
+                .get("model")
+                .cloned()
+                .unwrap_or_else(|| json!(model));
+        }
         ConversationProvider::DeepSeek { model, .. } => {
             result["provider"] = json!("deepseek");
             result["effective_model"] = result["settings"]

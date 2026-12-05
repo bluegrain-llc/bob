@@ -26,6 +26,7 @@ mod conversation;
 mod deepseek;
 mod gemini;
 mod model_output;
+mod openai;
 mod store;
 mod websocket;
 
@@ -46,6 +47,12 @@ pub enum CodexCacheRouting {
 #[derive(Clone)]
 pub enum ConversationProvider {
     Codex,
+    OpenAi {
+        api_key: String,
+        endpoint: String,
+        model: String,
+        service_tier: String,
+    },
     DeepSeek {
         api_key: String,
         endpoint: String,
@@ -101,7 +108,7 @@ impl Config {
         Ok(Self {
             bind: env::var("BOB_BIND").unwrap_or_else(|_| "127.0.0.1:18787".into()),
             bearer_token: token,
-            openai_api_key: key,
+            openai_api_key: key.clone(),
             transcription_url: "https://api.openai.com/v1/audio/transcriptions".into(),
             codex_bin: env::var("BOB_CODEX_BIN")
                 .unwrap_or_else(|_| "codex".into())
@@ -127,6 +134,27 @@ impl Config {
             },
             conversation_provider: match env::var("BOB_CONVERSATION_PROVIDER").as_deref() {
                 Ok("codex") | Err(_) => ConversationProvider::Codex,
+                Ok("openai") => {
+                    anyhow::ensure!(!key.trim().is_empty(), "Задайте OPENAI_API_KEY");
+                    let model =
+                        env::var("BOB_OPENAI_MODEL").unwrap_or_else(|_| openai::MODEL.into());
+                    anyhow::ensure!(
+                        model_output::valid_model(&model, "gpt-"),
+                        "BOB_OPENAI_MODEL: неверное имя модели"
+                    );
+                    let service_tier =
+                        env::var("BOB_OPENAI_SERVICE_TIER").unwrap_or_else(|_| "fast".into());
+                    anyhow::ensure!(
+                        ["fast", "default"].contains(&service_tier.as_str()),
+                        "BOB_OPENAI_SERVICE_TIER: ожидается fast или default"
+                    );
+                    ConversationProvider::OpenAi {
+                        api_key: key.clone(),
+                        endpoint: "https://api.openai.com/v1/responses".into(),
+                        model,
+                        service_tier,
+                    }
+                }
                 Ok("deepseek") => {
                     let api_key = env::var("DEEPSEEK_API_KEY").unwrap_or_default();
                     anyhow::ensure!(!api_key.trim().is_empty(), "Задайте DEEPSEEK_API_KEY");
@@ -182,7 +210,7 @@ impl Config {
                 }
                 _ => {
                     anyhow::bail!(
-                        "BOB_CONVERSATION_PROVIDER: ожидается codex, deepseek, gemini или claude"
+                        "BOB_CONVERSATION_PROVIDER: ожидается codex, openai, deepseek, gemini или claude"
                     )
                 }
             },
