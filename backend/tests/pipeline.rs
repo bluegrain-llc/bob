@@ -433,6 +433,7 @@ args=sys.argv
 assert '--output-schema' in args and '--image' not in args
 assert '--strict-config' in args
 assert 'model_reasoning_effort="none"' in args and 'service_tier="fast"' in args
+assert 'model="gpt-6.1-terra"' in args
 assert '--ignore-user-config' in args and args[args.index('--sandbox')+1]=='read-only'
 rule_flags=[a for a in args if a.startswith('model_instructions_file=')]
 assert len(rule_flags)==1

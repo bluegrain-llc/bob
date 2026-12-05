@@ -14,9 +14,9 @@ Source: [bluegrain-llc/bob](https://github.com/bluegrain-llc/bob).
 
 Requires Rust, a logged-in Codex CLI supporting `--ignore-user-config` and `--ephemeral`, and Tailscale on both devices. An OpenAI API key with access to `gpt-transcribe` is optional and needed only for cloud transcription. Codex is authenticated independently from transcription. The API key stays on Linux.
 
-Conversational turns also require `--strict-config`, `model_instructions_file` and the settings in [Bob's invocation profile](backend/src/codex_profile.txt). The deployed Codex 0.165.0 was verified with this profile. Unsupported settings fail the request; they do not silently restore the coding-agent prompt. The [latency notes](docs/latency.md) include the opt-in live benchmark.
+Conversational turns also require `--strict-config`, `model_instructions_file` and the settings in [Bob's invocation profile](backend/src/codex_profile.txt). Codex 0.171.0 was verified with this profile. Unsupported settings fail the request; they do not silently restore the coding-agent prompt. The [latency notes](docs/latency.md) include phone measurements and opt-in provider comparisons.
 
-The conversation profile explicitly requests reasoning effort `none` and service tier `fast`. The traced Terra default already used `none`; it cannot be reduced further. Fast mode uses the premium processing tier and requires model/account support. The model, transcription provider and credentials are otherwise unchanged.
+The conversation profile explicitly selects `gpt-6.1-terra`, reasoning effort `none`, and service tier `fast`. Pinning the tested model prevents CLI upgrades from selecting a default incompatible with `none`. Fast mode uses the premium processing tier and requires model/account support. Transcription and credentials are unchanged.
 
 ```sh
 python3 scripts/configure.py
@@ -27,7 +27,7 @@ cd backend
 ./target/release/bob-backend
 ```
 
-Configuration generates a random shared bearer token in ignored, private `backend/.env` and copies only that token and the Tailscale endpoint into ignored `android/bob.properties`. The default port is **18787**. The backend binds to the specific Tailscale IP, not all interfaces. Existing keys/tokens are preserved by the configuration script. `BOB_CODEX_MODEL` optionally selects a model supported by your Codex account; the CLI's default is used otherwise.
+Configuration generates a random shared bearer token in ignored, private `backend/.env` and copies only that token and the Tailscale endpoint into ignored `android/bob.properties`. The default port is **18787**. The backend binds to the specific Tailscale IP, not all interfaces. Existing keys/tokens are preserved by the configuration script. `BOB_CODEX_MODEL` optionally overrides the conversational profile's model; an override must support the profile's reasoning and tier settings. The legacy `/v1/ask` path retains its CLI-default behavior.
 
 For persistent operation, adapt [the user systemd service](docs/bob-backend.service.example), place it in `~/.config/systemd/user/`, then enable it with `systemctl --user enable --now bob-backend`. Use a dedicated OS account for a broader deployment: Codex's read-only sandbox prevents writes, but does not isolate the account's readable files. Bob ignores user runtime config/rules and creates an ephemeral Codex subprocess in a private directory. The application's selected SQLite dialog supplies bounded context; Codex sessions are not the history store. Set `BOB_DB_PATH` to a private durable SQLite path. The default is beside `BOB_WORK_ROOT`, whose default is `$XDG_DATA_HOME/bob/requests` or `~/.local/share/bob/requests`.
 

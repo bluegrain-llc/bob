@@ -243,7 +243,7 @@ class BobService : LifecycleService() {
             try {
                 val routed = if (clip == null) CommandRouter.route(local, true) else null
                 if (routed != null) { command(routed, clip); return@launch }
-                if (retry == null && explicitIds == null && localOperation(local)) { if (interaction.activity == InteractionActivity.THINKING) idle(); return@launch }
+                if (retry == null && explicitIds == null && localOperation(local)) { if (interaction.activity in setOf(InteractionActivity.THINKING, InteractionActivity.IDLE)) idle(); return@launch }
                 val session = ensureDialog(); val revision = interaction.revision
                 val transcript = if (clip == null) local else when (prefs.transcriptionEngine) {
                     TranscriptionEngine.VOSK -> if (waking) local else clip.localTranscript!!.getOrThrow()
