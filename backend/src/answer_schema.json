@@ -1,0 +1,44 @@
+{
+  "type": "object",
+  "properties": {
+    "answer": {
+      "type": "string"
+    },
+    "tool": {
+      "type": "string",
+      "enum": [
+        "none",
+        "sessions.search",
+        "sessions.create",
+        "sessions.switch",
+        "sessions.close",
+        "sessions.delete_preview",
+        "sessions.delete_confirm",
+        "configuration.start",
+        "configuration.read",
+        "configuration.propose",
+        "configuration.apply",
+        "configuration.finish",
+        "capture.photo",
+        "capture.video_start",
+        "capture.video_stop",
+        "media.search",
+        "media.rename",
+        "media.stage",
+        "media.unstage",
+        "media.delete_preview",
+        "messages.send",
+        "sleep"
+      ]
+    },
+    "arguments": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "answer",
+    "tool",
+    "arguments"
+  ],
+  "additionalProperties": false
+}

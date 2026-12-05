@@ -427,14 +427,15 @@ impl Drop for ProcessGroup {
 }
 
 async fn run_codex(config: &Config, transcript: &str, image: &[u8]) -> Result<String, ApiError> {
-    run_codex_output(config, transcript, &[image.to_vec()], false).await
+    run_codex_output(config, transcript, &[image.to_vec()], None).await
 }
 async fn run_codex_output(
     config: &Config,
     transcript: &str,
     images: &[Vec<u8>],
-    structured: bool,
+    instructions: Option<&str>,
 ) -> Result<String, ApiError> {
+    let structured = instructions.is_some();
     let failure = || {
         ApiError::new(
             StatusCode::BAD_GATEWAY,
@@ -460,8 +461,16 @@ async fn run_codex_output(
         image_paths.push(path);
     }
     let schema_path = dir.path().join("schema.json");
+    let instructions_path = dir.path().join("bob_instructions.txt");
+    if let Some(instructions) = instructions {
+        tokio::fs::write(&instructions_path, instructions)
+            .await
+            .map_err(|_| failure())?;
+    }
     if structured {
-        tokio::fs::write(&schema_path, serde_json::json!({"type":"object","properties":{"answer":{"type":"string"},"tool":{"type":"string","enum":["none","sessions.search","sessions.create","sessions.switch","sessions.close","sessions.delete_preview","sessions.delete_confirm","configuration.start","configuration.read","configuration.propose","configuration.apply","configuration.finish","capture.photo","capture.video_start","capture.video_stop","media.search","media.rename","media.stage","media.unstage","media.delete_preview","messages.send","sleep"]},"arguments":{"type":"string"}},"required":["answer","tool","arguments"],"additionalProperties":false}).to_string()).await.map_err(|_|failure())?;
+        tokio::fs::write(&schema_path, include_str!("answer_schema.json"))
+            .await
+            .map_err(|_| failure())?;
     }
     let mut command = Command::new(&config.codex_bin);
     command
@@ -485,7 +494,22 @@ async fn run_codex_output(
         command.arg("--image").arg(path);
     }
     if structured {
-        command.arg("--output-schema").arg(schema_path);
+        command
+            .arg("--strict-config")
+            .arg("--output-schema")
+            .arg(schema_path);
+        // Use the supported replacement for the general coding-agent prompt.
+        // Only app-owned rules go here; dialog/user data stays on stdin.
+        command.args([
+            "-c",
+            &format!(
+                "model_instructions_file={}",
+                serde_json::to_string(&instructions_path).map_err(|_| failure())?
+            ),
+        ]);
+        for setting in include_str!("codex_profile.txt").lines() {
+            command.args(["-c", setting]);
+        }
     }
     if let Some(model) = &config.codex_model {
         command.arg("--model").arg(model);
