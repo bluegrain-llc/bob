@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opt-in live comparison of Bob's exec and persistent app-server transports.
+"""Opt-in live comparison of Bob's Codex transports and DeepSeek provider.
 
 Build backend/target/release/bob-backend first. Requires Python requests, bwrap,
 and an authenticated Codex CLI. Uses Fast processing on the existing account.
@@ -7,11 +7,14 @@ Isolated loopback backends get random fixture credentials and private SQLite
 stores; production configuration, conversations and phone data are untouched.
 Capture results are synthetic; timings exclude real camera, microphone and TTS.
 Use app-server-template to include immutable empty-template cache routing.
+Use deepseek to compare its direct API through the same Rust orchestration;
+it reads DEEPSEEK_API_KEY from the environment or private backend/.env.
 """
 import argparse
 import re
 import base64
 import concurrent.futures
+import importlib.util
 import json
 import os
 import pathlib
@@ -54,15 +57,24 @@ class Backend:
             "BOB_BEARER_TOKEN": self.token,
             "BOB_WORK_ROOT": str(self.root / "work"),
             "BOB_DB_PATH": str(self.root / "fixture.sqlite3"),
-            "BOB_CODEX_TRANSPORT": transport,
+            "BOB_CODEX_TRANSPORT": transport if transport == "exec" else "app-server",
+            "BOB_CONVERSATION_PROVIDER": "deepseek" if transport == "deepseek" else "codex",
             "BOB_CODEX_CACHE_ROUTING": (
-                "template" if transport == "app-server-template" else "thread"
+                "template" if transport in ("app-server-template", "app-server-app-tools") else "thread"
+            ),
+            "BOB_CODEX_MODEL_CATALOG": (
+                str(ROOT / "backend/bob-models.json") if transport == "app-server-app-tools" else ""
             ),
             "BOB_CODEX_MODEL": "gpt-6.1-terra",
             "OPENAI_API_KEY": "",
         }
-        if transport == "app-server-template":
+        if transport.startswith("app-server"):
             env["BOB_CODEX_TRANSPORT"] = "app-server"
+        if transport == "deepseek":
+            spec = importlib.util.spec_from_file_location("deepseek_fixture", ROOT / "scripts/benchmark-bob-deepseek.py")
+            provider = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(provider)
+            env["DEEPSEEK_API_KEY"] = provider.api_key()
         self.errors = open(self.root / "server.log", "w")
         self.process = subprocess.Popen(
             [str(ROOT / "backend/target/release/bob-backend")],
@@ -260,7 +272,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--transports",
         nargs="+",
-        choices=["exec", "app-server", "app-server-template"],
+        choices=["exec", "app-server", "app-server-template", "app-server-app-tools", "deepseek"],
         default=["exec", "app-server"],
     )
     parser.add_argument("--cases", nargs="+", choices=QUESTIONS, default=list(QUESTIONS))
@@ -275,6 +287,7 @@ if __name__ == "__main__":
     if not 0 <= options.warmup_delay <= 5:
         parser.error("warmup-delay must be between zero and five seconds")
     backends = []
+    all_ok = True
     try:
         for transport in options.transports:
             backends.append(Backend(transport))
@@ -307,31 +320,38 @@ if __name__ == "__main__":
                             "error": str(e),
                         }
                     print(json.dumps(dict(repeat=repeat, **row), ensure_ascii=False), flush=True)
-        if options.skip_quality or not any(t.startswith("app-server") for t in options.transports):
-            raise SystemExit(0)
-        backend = next(
-            (b for b in backends if b.transport == "app-server-template"),
-            next(b for b in backends if b.transport.startswith("app-server")),
-        )
-        for case, question in [
-            ("video_start", "Сними видео со звуком, я покажу работу двигателя."),
-            ("video_stop", "Теперь закончи видеосъёмку и сохрани ролик."),
-        ]:
-            backend.select()
-            row = backend.turn(question, case)
-            row["ok"] = row["actions"] == ["capture." + case]
-            print(json.dumps(row, ensure_ascii=False), flush=True)
-        backend.select()
-        backend.turn("Запомни код детали МАЯК7316 и ответь кратко.")
-        row = backend.turn("Какой код детали я назвал? Ответь только кодом.", "context")
-        row["ok"] = "7316" in row["answer"]
-        print(json.dumps(row, ensure_ascii=False), flush=True)
-        backend.select()
-        row = backend.turn(
-            "Какой код детали я назвал в этом диалоге? Если не называл, так и скажи.", "isolation"
-        )
-        row["ok"] = not bool(re.search(r"\d{3,}", row["answer"]))
-        print(json.dumps(row, ensure_ascii=False), flush=True)
+                    all_ok = all_ok and row["ok"]
+        if not options.skip_quality:
+            quality_backends = [b for b in backends if b.transport == "deepseek"]
+            codex_backends = [b for b in backends if b.transport.startswith("app-server")]
+            if codex_backends:
+                quality_backends.append(min(codex_backends, key=lambda b: {
+                    "app-server-app-tools": 0, "app-server-template": 1, "app-server": 2
+                }[b.transport]))
+            for backend in quality_backends:
+                for case, question in [
+                    ("video_start", "Сними видео со звуком, я покажу работу двигателя."),
+                    ("video_stop", "Теперь закончи видеосъёмку и сохрани ролик."),
+                ]:
+                    backend.select()
+                    row = backend.turn(question, case)
+                    row["ok"] = row["actions"] == ["capture." + case]
+                    all_ok = all_ok and row["ok"]
+                    print(json.dumps(row, ensure_ascii=False), flush=True)
+                backend.select()
+                backend.turn("Запомни код детали МАЯК7316 и ответь кратко.")
+                row = backend.turn("Какой код детали я назвал? Ответь только кодом.", "context")
+                row["ok"] = "7316" in row["answer"]
+                all_ok = all_ok and row["ok"]
+                print(json.dumps(row, ensure_ascii=False), flush=True)
+                backend.select()
+                row = backend.turn(
+                    "Какой код детали я назвал в этом диалоге? Если не называл, так и скажи.", "isolation"
+                )
+                row["ok"] = not bool(re.search(r"\d{3,}", row["answer"]))
+                all_ok = all_ok and row["ok"]
+                print(json.dumps(row, ensure_ascii=False), flush=True)
     finally:
         for backend in backends:
             backend.close()
+    raise SystemExit(0 if all_ok else 1)

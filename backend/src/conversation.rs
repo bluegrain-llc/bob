@@ -513,7 +513,11 @@ pub(super) async fn run_turn(
         let mut answer = String::new();
         for step in 0..=6 {
             let prompt = json!({"history":history,"question":text,"attachments":references,"tool_results":results,"device_context":b.device_context,"configuration_dialog":config_session,"settings":settings}).to_string();
-            let raw = if config.codex_transport == CodexTransport::AppServer {
+            let raw = if let ConversationProvider::DeepSeek { api_key, endpoint } =
+                &config.conversation_provider
+            {
+                deepseek::run(&s, &config, api_key, endpoint, &prompt, &images).await?
+            } else if config.codex_transport == CodexTransport::AppServer {
                 codex_server::run(&s, &config, &prompt, &images).await?
             } else {
                 run_codex_output(
@@ -969,6 +973,8 @@ fn execute_tool(
                 return Err(storage("config revision"));
             }
             let proposal: Value = serde_json::from_str(&settings).map_err(storage)?;
+            // Deployment policy/provider may have changed since the preview.
+            validate_settings(s, &proposal)?;
             let mut merged: Value = tx
                 .query_row(
                     "SELECT settings FROM configuration WHERE owner=?1",
@@ -1054,14 +1060,7 @@ fn validate_settings(s: &AppState, settings: &Value) -> Result<(), ApiError> {
     }
     for (key, value) in obj {
         let valid = match key.as_str() {
-            "model" => {
-                let allowed = env::var("BOB_ALLOWED_MODELS").unwrap_or_default();
-                value.as_str().is_some_and(|v| {
-                    !v.is_empty()
-                        && (s.config.codex_model.as_deref() == Some(v)
-                            || allowed.split(',').any(|m| m.trim() == v))
-                })
-            }
+            "model" => value.as_str().is_some_and(|value| allowed_model(s, value)),
             "answer_style" => value
                 .as_str()
                 .is_some_and(|v| ["кратко", "подробно"].contains(&v)),
@@ -1083,6 +1082,19 @@ fn validate_settings(s: &AppState, settings: &Value) -> Result<(), ApiError> {
     }
     Ok(())
 }
+fn allowed_model(s: &AppState, model: &str) -> bool {
+    match &s.config.conversation_provider {
+        ConversationProvider::DeepSeek { .. } => model == deepseek::MODEL,
+        ConversationProvider::Codex => {
+            !model.is_empty()
+                && (s.config.codex_model.as_deref() == Some(model)
+                    || env::var("BOB_ALLOWED_MODELS")
+                        .unwrap_or_default()
+                        .split(',')
+                        .any(|m| m.trim() == model))
+        }
+    }
+}
 fn read_settings(s: &AppState, owner: &str) -> Result<Value, ApiError> {
     let saved: Option<(i64, String)> = s
         .store
@@ -1096,11 +1108,43 @@ fn read_settings(s: &AppState, owner: &str) -> Result<Value, ApiError> {
         )
         .optional()
         .map_err(storage)?;
-    Ok(if let Some((revision, settings)) = saved {
+    let mut result = if let Some((revision, settings)) = saved {
         json!({"revision":revision,"settings":serde_json::from_str::<Value>(&settings).map_err(storage)?})
     } else {
         json!({"revision":0,"settings":{}})
-    })
+    };
+    if let Some(model) = result["settings"]["model"].as_str().map(str::to_owned)
+        && !allowed_model(s, &model)
+    {
+        // Preserve deployment/provider-specific overrides in SQLite for rollback,
+        // but never claim an incompatible saved model is currently in use.
+        result["settings"]
+            .as_object_mut()
+            .ok_or_else(invalid)?
+            .remove("model");
+        result["inactive_model_override"] = json!(model);
+    }
+    match &s.config.conversation_provider {
+        ConversationProvider::DeepSeek { .. } => {
+            result["provider"] = json!("deepseek");
+            result["effective_model"] = json!(deepseek::MODEL);
+        }
+        ConversationProvider::Codex => {
+            result["provider"] = json!("codex");
+            result["effective_model"] = result["settings"]
+                .get("model")
+                .cloned()
+                .or_else(|| s.config.codex_model.as_ref().map(|model| json!(model)))
+                .unwrap_or_else(|| {
+                    include_str!("codex_profile.txt")
+                        .lines()
+                        .find_map(|line| line.strip_prefix("model="))
+                        .and_then(|value| serde_json::from_str::<Value>(value).ok())
+                        .unwrap_or(Value::Null)
+                });
+        }
+    }
+    Ok(result)
 }
 async fn configuration(
     State(s): State<AppState>,

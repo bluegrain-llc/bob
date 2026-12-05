@@ -373,3 +373,137 @@ Backend model-phase timers for this exact trial were 3.045 and 2.272 seconds. Su
 Fresh prestarted Claude Haiku 5.5 processes preserve per-request isolation, unlike experiment 9's history-retaining process. Starting each fresh CLI 1.5 seconds before text input / 1.0 second before an image step, then accepting its complete structured result without waiting for CLI exit, passed 34 fixture results. Text median fell from 1,894 to 763 ms; photo from 5,649 to 3,317 ms. Preparation time is excluded to represent overlap with speaking/capture. Accepting strict JSON within an exact single Markdown fence instead of Claude's schema-output wrapper passed 16 further results, with 624 ms text and 2,254 ms photo medians. Unwrapped strict-JSON parsing failed three of sixteen cases. These are private prototypes, not a production Claude adapter or free Anthropic API measurement, and exclude phone costs.
 
 CPU-only llama.cpp b13007 probes of Qwen3.5 0.8B and 2B tested a smaller local model instead of making unsupported speed estimates. Warm arithmetic medians were 576 and 806 ms, but the full Bob action/answer suite passed only 9/16 and 8/16 cases. A shorter action-only router reached 228–415 ms while passing only 3/11 cases, including unsafe capture decisions on negated/unrelated requests. A 2B native-tool variant passed 3/10. These models were rejected; the existing Ollama service and production provider were not changed. Gemini's promised private key remains absent, so no Gemini speed result is claimed.
+
+## Experiment 11: remove native coding tools through model metadata
+
+The older `features.code_mode=false` flag does not override Terra's catalog-selected Code Mode. An isolated metadata profile sets direct tool mode, disables the native shell/Node REPL/patch tools and advertises no experimental tools. Current collaboration/skill flags suppress unused native guidance. Bob's structured app-tool schema and instructions are unchanged: the model still decides when to capture and Rust still authenticates, validates and executes actions.
+
+The optional app-server setting `BOB_CODEX_MODEL_CATALOG` snapshots a deployment-owned JSON catalog into a private 0600 runtime file mounted read-only. Reads are bounded to 512 KiB; missing, invalid, empty and oversized catalogs fail without retrying another profile. The included `backend/bob-models.json` contains Terra metadata for Codex 0.171.0 and no account or app data. It requires revalidation with CLI/model changes; custom deployments should maintain metadata for their selected models. Unset the variable and restart to restore bundled metadata. Conversation settings cannot read or edit the catalog. Default, exec and compatibility behavior remain unchanged.
+
+An unauthenticated loopback Responses fixture confirmed zero native tools in the request while preserving the selected model, Bob instructions, app schema, effort, Fast tier and read-only permissions. The compact checked-in metadata produces the same model request as the full experimental metadata after normalizing generated message IDs and temporary working directories. Arithmetic input fell from about 4,785 to 1,517 tokens; the warm cached prefix was about 1,408 tokens. These are model request measurements, not estimates from file size.
+
+The standalone app-server probe alternated three repeats per case and passed all 25 action/context checks. Text median improved 2,714→2,239 ms, photo 4,596→4,212 ms and negation 2,532→2,084 ms. The actual Rust API comparison also passed all eighteen timed trials and four video/history/isolation checks:
+
+| Fixture | Template samples (ms) | App-tool profile samples (ms) | Previous median | Candidate median |
+|---|---|---|---:|---:|
+| Text | 3,597 / 3,009 / 2,238 | 2,675 / 1,855 / 6,752 | 3,009 ms | **2,675 ms** |
+| Photo | 4,725 / 5,393 / 5,437 | 8,696 / 4,985 / 4,396 | 5,393 ms | **4,985 ms** |
+| Negated capture | 2,441 / 3,950 / 3,224 | 2,265 / 2,345 / 2,216 | 3,224 ms | **2,265 ms** |
+
+These fixtures exclude real microphone, camera, device transport and playback. The first candidate photo and final candidate text were substantially slower than their paired baselines, despite the improved medians. Three repeats do not establish tail latency or a universal gain. Both variants use immutable empty-template forks and Terra/none/Fast. All 37 Rust tests pass, including catalog snapshot isolation, read-only mounting, failure without fallback and the existing cancellation/native-tool rejection suite; clippy passes with warnings denied.
+
+```sh
+python3 scripts/benchmark-bob-transports.py \
+  --transports app-server-template app-server-app-tools --repeats 3
+```
+
+A separate retest of only the six smaller-prompt flags with template routing passed 25 checks but did not improve medians: text 2,220→2,249 ms, photo 4,388→4,458 ms and negation 1,931→1,976 ms. That candidate was rejected. The gain above requires changing the model's native tool metadata as well.
+
+### Phone follow-up for experiment 11
+
+A fresh phone baseline with the catalog disabled completed two trials, then failed with a backend-unavailable error while the host was under heavy memory contention. Its trace and failure events were retained. No candidate phone timing was collected, so experiment 11 has no new physical-phone speed claim and the catalog remains disabled in production. The profiling hooks were removed, the normal APKs restored, and the deployed backend rebuilt without timing hooks. The API improvements above remain preliminary component evidence.
+
+## Experiment 12: DeepSeek API with user-provided authentication
+
+`scripts/benchmark-bob-deepseek.py` reads `DEEPSEEK_API_KEY` from the environment or private `backend/.env`, sends only the same synthetic Russian fixtures/red JPEG, and never executes app tools. The supplied key is stored privately with 0600 permissions and is not printed or committed. All provider API keys are removed from both Codex subprocess paths; the 37-test Rust run also passed with dummy provider secrets present in its parent environment.
+
+Authenticated model discovery exposes `deepseek-flash` (DeepSeek-V4.1-Flash, text/image) and `deepseek-v4-pro` (text only). Pro photo trials are explicitly skipped, not counted as passes. Both use thinking disabled. Flash's image support is documented in the [official vision guide](https://api-docs.deepseek.com/guides/vision/).
+
+The first fresh-HTTPS JSON-mode arithmetic smoke passed in 2,015 ms (first content delta 1,921 ms, uncached prompt). A three-repeat JSON-mode batch during heavy host memory pressure gave Flash text 9,103/8,753/1,699 ms, photo 24,141/5,525/4,317 ms and negation 8,323/1,456/1,435 ms. Flash passed 9/9 checks; Pro returned unparsable JSON on two of three arithmetic requests. These samples are retained but do not establish normal provider latency.
+
+The next run used DeepSeek's [strict function-call mode](https://api-docs.deepseek.com/guides/tool_calls/), with only `bob_response` declared. Its arguments are the unchanged Bob answer/action schema; the function is an output channel and never executes code. The API validates the schema, and the fixture client validates the complete result and action arguments. Thinking remains disabled. HTTPS reuse retains no model conversation state: each request supplies only its explicit fixture payload/history.
+
+| Flow | Flash samples (ms) | Flash median | Pro samples (ms) | Pro median |
+|---|---|---:|---|---:|
+| Text | 1,268 / 1,106 / 984 | **1,106 ms** | 1,487 / 1,217 / 1,524 | 1,487 ms |
+| Photo decision + synthetic image answer | 1,781 / 1,968 / 1,871 | **1,871 ms** | Unsupported | — |
+| Negated capture + arithmetic | 823 / 851 / 780 | **823 ms** | 1,572 / 1,416 / 1,464 | 1,464 ms |
+
+All fifteen supported timed trials and fourteen additional video/history/isolation/search/deletion-preview/mechanical checks passed: Flash 16/16 and Pro 13/13. Three Pro photo trials were skipped. The representative median Flash photo flow spends 1,127 ms choosing capture and 744 ms answering the image. The median text result reached its first structured argument delta at 998 ms and completed at 1,106 ms. The first structured delta is not an audible answer. A separate strict-mode smoke measured 392 ms for fresh DNS/TCP/TLS setup; reused connections report zero setup time. Completion, stream-DONE and return timings were within a few milliseconds in this repeat, so no material stream-cleanup saving was established.
+
+These are direct API component timings, excluding microphone endpointing/recognition, actual camera acquisition/save, phone/backend orchestration and TTS. They are not a physical-phone result or proof of the 500 ms goal. Codex remains the production provider. The existing Codex component measurements use its native harness and either the Rust orchestration or standalone app-server fixture, so cross-provider speed ratios are provisional until measured through the same backend/phone path. DeepSeek account use is not evidence of free API access.
+
+```sh
+python3 scripts/benchmark-bob-deepseek.py --models flash pro \
+  --cases text photo negative --repeats 3 --reuse-connection --output-mode strict-tool
+python3 scripts/benchmark-bob-deepseek.py --models flash pro \
+  --cases video_start video_stop context isolation search delete mechanical \
+  --repeats 1 --reuse-connection --output-mode strict-tool
+```
+
+## Experiment 13: Antigravity CLI after Google sign-in
+
+Installed the official `agy` 1.5.25 Linux CLI, verified its archive checksum, and completed personal Google OAuth. Its authenticated `usage` and `models` commands succeeded. Access and refresh credentials remain in the CLI's private 0600 credential file, outside Git; the one-time code and token values are not included here. Bob's production provider is unchanged. This login is not a Gemini AI Studio API key or evidence of direct Gemini REST access.
+
+The account advertises Gemini 4 Hydrogen at Low, Medium, High and XHigh effort. Tests used `gemini-4-hydrogen-low` with explicit Low effort and credit overages disabled. The initial structured-output arithmetic smoke passed in 9,048 ms, with two native model turns and 13,204 reported input tokens. Its strict permission mode produced no native actions. This was one initial sample, not a paired estimate of schema overhead.
+
+The subsequent single-turn JSON run used Bob's unchanged answer/action schema in the prompt and validated the complete response locally. Every phase started in a fresh empty directory and a new CLI conversation. Explicit permission rules deny commands, file access, URLs and MCP; the CLI still advertises 60 native tools and supplies its coding instructions. Native tools were never invoked. This harness differs from the direct API clients and cannot establish a controlled cross-provider speed ratio.
+
+| Text fixture | Samples | Median |
+|---|---|---:|
+| Arithmetic | 4,023 / 3,903 / 3,674 ms | **3,903 ms** |
+| Negated capture + arithmetic | 8,747 / 3,975 / 4,089 ms | **4,089 ms** |
+
+All six timed checks and seven further video-start/video-stop/context/isolation/search/deletion-preview/mechanical checks passed. The context fixture had a 13,963 ms outlier. At the median arithmetic sample, CLI initialization appeared at 1,773 ms, first JSON text at 3,410 ms, the validated result at 3,588 ms and process return at 3,903 ms. The CLI reported 1,799 ms internal duration and 11,026 input tokens. Its internal duration is not independently measured network/model time; the first JSON delta is not a substantive audible answer.
+
+The [documented streamed CLI input](https://antigravity.google/docs/cli/headless/) accepts only text content blocks. This fixture therefore explicitly skips image trials; it does not establish that the underlying model lacks vision. The [official settings schema](https://antigravity.google/schemas/v1/settings.json) defines the permission rules and credit-overage switch used by the published runner. No phone recognition, real capture or TTS costs are included. These results do not support a production switch for speed, and the 500 ms speech-to-audio goal remains unmet.
+
+```sh
+python3 scripts/benchmark-bob-antigravity.py --cases text negative --repeats 3
+python3 scripts/benchmark-bob-antigravity.py \
+  --cases video_start video_stop context isolation search delete mechanical --repeats 1
+# Optional native structured-output comparison:
+python3 scripts/benchmark-bob-antigravity.py --mode schema --cases text --repeats 1
+```
+
+## Experiment 14: DeepSeek through the same backend orchestration
+
+Add an opt-in `BOB_CONVERSATION_PROVIDER=deepseek` adapter using the tested Flash model and strict `bob_response` output function. It uses the existing application-owned history, authentication, tool executor, capture-result validation and cancellation guards. Requests disable thinking, reuse the backend's HTTPS pool, and have no native coding harness. Complete non-streaming responses are bounded and validated before any action is dispatched. Transport errors, redirects, truncated output and invalid envelopes fail without retries or provider fallback. `/v1/ask` retains Codex; the default conversational provider remains Codex.
+
+The paired fixture runs both providers through the same release Rust backend, authenticated sessions/turns, SQLite and simulated device-result flow. Codex uses template cache routing with the optional model catalog disabled; DeepSeek uses its direct API. Every timed trial gets a newly selected dialog, the same Russian question and synthetic 64-pixel red JPEG. The runner alternates provider order across three repeats. The 1.5-second post-selection preparation allowance is excluded for both; DeepSeek's first HTTPS request remains in its first sample.
+
+| Flow | Codex samples (ms) | Codex median | DeepSeek samples (ms) | DeepSeek median | Reduction |
+|---|---|---:|---|---:|---:|
+| Text | 3,165 / 2,446 / 2,116 | 2,446 | 1,102 / 848 / 746 | **848** | 65.3% |
+| Photo decision + image answer | 3,921 / 4,450 / 4,682 | 4,450 | 1,956 / 1,725 / 1,847 | **1,847** | 58.5% |
+| Negated capture + arithmetic | 1,819 / 2,050 / 3,133 | 2,050 | 809 / 832 / 943 | **832** | 59.4% |
+
+All 26 results pass: eighteen timed trials plus video start/stop, dialog recall and new-dialog isolation for both providers. This is stronger evidence than the earlier comparisons of unlike CLI/API clients, but still a small sample and not a tail-latency guarantee. These times include Rust orchestration and the simulated device round trips, while excluding microphone recognition, actual capture and TTS.
+
+```sh
+cargo build --locked --release --manifest-path backend/Cargo.toml
+python3 scripts/benchmark-bob-transports.py \
+  --transports app-server-template deepseek --repeats 3
+```
+
+Provider selection and credentials remain deployment settings. Configuration exposes the effective provider/model and preserves incompatible saved overrides as inactive for rollback. Applying an older proposal revalidates it against the current provider policy. Rust tests cover selected-history isolation, authenticated photo result handling, unavailable capture capabilities, rejection of invented deletion confirmation, cancelled/deduplicated turns, timeout, oversized/truncated/invalid responses, upstream failure without retries, and incompatible configuration proposals after a provider change. Cancelling a request does not guarantee cancellation of provider-side computation or billing.
+
+### Physical phone and excluded costs
+
+The Samsung RFCR10YX6KV completed three real acoustic text and three photo trials per provider with the same temporary profiling APK, shared microphone, Vosk, CameraX, backend and Android TTS. Two initial Codex attempts failed local transcription because fixture speech was routed to Bluetooth. Cached traces from an earlier run were rejected by comparing their timestamps with the new events. With Bluetooth temporarily disabled, the unchanged test passed for all three variants below. This is a block-per-variant comparison; serving and acoustic conditions can vary.
+
+| Provider/profile | Text samples (ms) | Text median | Photo samples (ms) | Photo median |
+|---|---|---:|---|---:|
+| Codex template, bundled catalog | 4,740 / 4,690 / 3,880 | **4,690** | 7,560 / 8,080 / 7,860 | **7,860** |
+| DeepSeek Flash | 5,001 / 2,750 / 2,800 | **2,800** | 5,130 / 5,290 / 5,269 | **5,269** |
+| Codex template, app-tools catalog | 4,651 / 7,920 / 3,931 | **4,651** | 7,478 / 7,560 / 7,140 | **7,478** |
+
+DeepSeek reduces the measured medians by 40.3% for text and 33.0% for photos. Its first text trial is slower than the Codex median and is retained; these samples do not establish a cold-start or tail guarantee. The app-tools catalog has essentially unchanged text latency, a small photo improvement and a slower text outlier. It remains optional and disabled after testing rather than becoming the production profile.
+
+The representative median DeepSeek photo trial totals **5.269 s**:
+
+| Stage | Time |
+|---|---:|
+| Speech end → silence endpoint | 1.413 s |
+| Finish local transcription | 0.131 s |
+| Prepare phone request | 0.040 s |
+| Capture decision round trip | 1.175 s |
+| Open capture source | 0.060 s |
+| Capture and save | 0.756 s |
+| Close capture, prepare attachment/receipt | 0.014 s |
+| Image answer round trip | 1.243 s |
+| Save response | 0.010 s |
+| TTS request → first audible sound | 0.424 s |
+| Remaining dispatch gaps | 0.004 s |
+
+**2.852 s is outside the two provider round trips**, and another **7.276 s** of answer playback/listening resumption follows the first sound. The provider round trips include backend/network overhead, so they are not pure model execution time. The median text trial spends 1.111 s in its backend round trip and **1.689 s outside it**, with another 1.111 s of playback/resumption excluded. Even removing model latency alone would not achieve the 500 ms end-to-end target.
