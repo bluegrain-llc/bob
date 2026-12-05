@@ -577,3 +577,39 @@ OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python scripts/benchmark-bob-turn-detec
 ```
 
 The [model files](https://huggingface.co/pipecat-ai/smart-turn-v3/tree/f766f81d3cfdf7737ac64aad813d91bbfd56bf93) and [Piper voice card](https://huggingface.co/rhasspy/piper-voices/blob/main/ru/ru_RU/irina/medium/MODEL_CARD) describe their sources. Voice weights, generated audio and downloaded code are not bundled with Bob or committed.
+
+## Experiment 17: separate Claude startup, output protocol and shutdown
+
+The reproducible `benchmark-bob-claude-fresh.py` compares schema output with prompt-constrained JSON and a fresh empty process prepared 1.5 seconds before input. Every model step has its own private process; none retains another step's native history. All 64 synthetic action/answer fixtures pass, including photo, negation, video controls, history/isolation, search and deletion preview. No actual capture or deletion executes. These are existing Claude-login measurements, not free Anthropic API access.
+
+Three-repeat response medians, including successful CLI exit, are:
+
+| Fresh process / protocol | Text | Photo (two model steps) | Negated capture |
+|---|---:|---:|---:|
+| Cold / schema | 2.044 s | 5.573 s | 2.394 s |
+| Cold / JSON | 1.907 s | 4.974 s | 1.640 s |
+| Prepared / schema | 1.588 s | 5.506 s | 1.540 s |
+| Prepared / JSON | 1.322 s | 3.193 s | 1.403 s |
+
+Prepared rows exclude 1.5 seconds per model step: full trial wall medians for prepared JSON are 2.822 s text and 6.195 s photo. The result file records both quantities. Cold JSON photo retains a 20.549 s sample; prepared schema photo retains 21.235 s and video start 18.239 s. Small passing samples do not establish reliable tails or authorize weakening action validation. Production keeps schema output and fresh process startup; no preparation allowance or native history is hidden in the following comparison.
+
+Across all 76 model steps, the median delay from a complete terminal result to process exit is 580.5 ms. Remove that delay by validating the successful terminal result, terminating its single-use process group, draining already-written stdout and reaping the child. The complete stream still must validate: malformed trailing output, duplicate results, partial output and excess bytes fail. A nonzero exit is accepted only for the deliberately stopped process receiving SIGKILL after its validated result; other failures remain errors. Cancellation still discards unfinished output and kills descendants.
+
+Compare the saved running binary from commit `9301659` with this change through actual isolated Rust backends, alternating order and creating a fresh dialog for each timed trial:
+
+| Fixture | Previous samples (ms) | Candidate samples (ms) | Previous median | Candidate median |
+|---|---|---|---:|---:|
+| Text | 2,098 / 1,791 / 1,917 | 2,079 / 1,329 / 1,586 | 1.917 s | **1.586 s** |
+| Photo | 5,567 / 4,888 / 5,440 | 4,465 / 4,025 / 4,214 | 5.440 s | **4.214 s** |
+| Negated capture | 1,979 / 1,855 / 2,086 | 1,475 / 1,398 / 1,441 | 1.979 s | **1.441 s** |
+
+All 30 paired Rust API checks pass, including each variant's model video start/stop, selected-history recall, new-dialog isolation, parameter-bearing session search and deletion preview. No deletion confirmation executes. These preliminary medians improve by 17%, 23% and 27%. The first text pair is almost unchanged, so the result is not a uniform per-request guarantee. The timings include backend HTTP/orchestration and complete validated model steps, without prestarting Claude, but exclude phone silence endpointing, recognition, real camera acquisition/save, phone transport and first audible TTS. The current 1.2-second silence endpoint alone exceeds the 500 ms end-to-end goal. Codex remains the production provider, and this change improves the selectable Claude path only.
+
+Retained artifacts: `artifacts/bob-claude-fresh-isolated.jsonl` and `artifacts/bob-claude-terminal-comparison.jsonl`. Reproduce with a saved previous release binary and the newly built candidate:
+
+```sh
+python3 scripts/benchmark-bob-claude-fresh.py --repeats 3 --extended
+python3 scripts/benchmark-bob-transports.py --transports claude-haiku \
+  --baseline-binary /path/to/previous/bob-backend \
+  --repeats 3 --warmup-delay 0 --extended-quality
+```

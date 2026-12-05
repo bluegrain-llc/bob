@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opt-in live comparison of Bob's Codex transports and DeepSeek provider.
+"""Opt-in live comparison of Bob's Codex transports and configured providers.
 
 Build backend/target/release/bob-backend first. Requires Python requests, bwrap,
 and an authenticated Codex CLI. Uses Fast processing on the existing account.
@@ -40,7 +40,7 @@ def uid():
 
 
 class Backend:
-    def __init__(self, transport):
+    def __init__(self, transport, binary=None):
         self.temp = tempfile.TemporaryDirectory(prefix="bob-live-transport-")
         self.root = pathlib.Path(self.temp.name)
         self.transport = transport
@@ -85,7 +85,7 @@ class Backend:
             env["GEMINI_API_KEY"] = provider.gemini_key()
         self.errors = open(self.root / "server.log", "w")
         self.process = subprocess.Popen(
-            [str(ROOT / "backend/target/release/bob-backend")],
+            [str(binary or ROOT / "backend/target/release/bob-backend")],
             cwd=self.root,
             env=env,
             stdout=subprocess.DEVNULL,
@@ -300,6 +300,8 @@ if __name__ == "__main__":
     parser.add_argument("--skip-quality", action="store_true")
     parser.add_argument("--extended-quality", action="store_true",
                         help="Also verify parameter-bearing session search and deletion preview; never confirm deletion")
+    parser.add_argument("--baseline-binary", type=pathlib.Path,
+                        help="Compare each selected transport against this saved backend binary, alternating order")
     options = parser.parse_args()
     if not 0 <= options.warmup_delay <= 5:
         parser.error("warmup-delay must be between zero and five seconds")
@@ -307,13 +309,20 @@ if __name__ == "__main__":
     all_ok = True
     try:
         for transport in options.transports:
-            backends.append(Backend(transport))
+            if options.baseline_binary:
+                baseline = Backend(transport, options.baseline_binary.resolve())
+                baseline.variant = "baseline"
+                backends.append(baseline)
+            candidate = Backend(transport)
+            candidate.variant = "candidate" if options.baseline_binary else None
+            backends.append(candidate)
         for repeat in range(options.repeats):
             for case in options.cases:
                 question = QUESTIONS[case]
                 for backend in backends if repeat % 2 == 0 else backends[::-1]:
                     if case == "photo" and backend.transport == "deepseek-pro":
                         print(json.dumps({"repeat":repeat,"transport":backend.transport,"case":case,"skipped":True,
+                                          **({"variant":backend.variant} if backend.variant else {}),
                                           "reason":"DeepSeek Pro is text-only; no fallback to Flash"}),flush=True)
                         continue
                     backend.select()
@@ -340,15 +349,18 @@ if __name__ == "__main__":
                             "ok": False,
                             "error": str(e),
                         }
+                    if backend.variant:
+                        row["variant"] = backend.variant
                     print(json.dumps(dict(repeat=repeat, **row), ensure_ascii=False), flush=True)
                     all_ok = all_ok and row["ok"]
         if not options.skip_quality:
             quality_backends = [b for b in backends if b.transport.startswith(("deepseek", "gemini", "claude"))]
             codex_backends = [b for b in backends if b.transport.startswith("app-server")]
             if codex_backends:
-                quality_backends.append(min(codex_backends, key=lambda b: {
+                chosen = min(codex_backends, key=lambda b: {
                     "app-server-app-tools": 0, "app-server-template": 1, "app-server": 2
-                }[b.transport]))
+                }[b.transport]).transport
+                quality_backends.extend(b for b in codex_backends if b.transport == chosen)
             for backend in quality_backends:
                 for case, question in [
                     ("video_start", "Сними видео со звуком, я покажу работу двигателя."),
@@ -372,6 +384,8 @@ if __name__ == "__main__":
                         row = {"transport":backend.transport,"case":case,"ok":False,
                                "error":type(error).__name__ + ": " + str(error)}
                     all_ok = all_ok and row["ok"]
+                    if backend.variant:
+                        row["variant"] = backend.variant
                     print(json.dumps(row, ensure_ascii=False), flush=True)
                 if options.extended_quality:
                     title = "ФикстураМИГО" + uid().replace("-", "")[:8]
@@ -389,6 +403,8 @@ if __name__ == "__main__":
                             row = {"transport":backend.transport,"case":case,"ok":False,
                                    "error":type(error).__name__ + ": " + str(error)}
                         all_ok = all_ok and row["ok"]
+                        if backend.variant:
+                            row["variant"] = backend.variant
                         print(json.dumps(row, ensure_ascii=False), flush=True)
     finally:
         for backend in backends:

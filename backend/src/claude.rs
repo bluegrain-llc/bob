@@ -3,7 +3,7 @@
 use super::*;
 use base64::{Engine, prelude::BASE64_STANDARD};
 use serde_json::{Value, json};
-use tokio::io::AsyncReadExt;
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 
 pub(super) const MODEL: &str = "claude-haiku-5-5";
 
@@ -87,7 +87,8 @@ pub(super) async fn run(
         .kill_on_drop(true)
         .process_group(0);
     let mut child = command.spawn().map_err(|_| failed())?;
-    let _group = ProcessGroup(child.id().ok_or_else(failed)? as i32);
+    let pid = child.id().ok_or_else(failed)? as i32;
+    let _group = ProcessGroup(pid);
     let mut input_pipe = child.stdin.take().ok_or_else(failed)?;
     let output = child.stdout.take().ok_or_else(failed)?;
     let operation = async {
@@ -103,21 +104,55 @@ pub(super) async fn run(
             Ok::<(), ApiError>(())
         };
         let read = async {
+            const LIMIT: usize = 2 * 1024 * 1024;
             let mut bytes = Vec::new();
-            output
-                .take(2 * 1024 * 1024 + 1)
-                .read_to_end(&mut bytes)
-                .await
-                .map_err(|_| failed())?;
-            if bytes.len() > 2 * 1024 * 1024 {
-                return Err(failed());
+            let mut output = BufReader::new(output.take(LIMIT as u64 + 1));
+            let mut stopped = false;
+            loop {
+                let start = bytes.len();
+                let read = output
+                    .read_until(b'\n', &mut bytes)
+                    .await
+                    .map_err(|_| failed())?;
+                if bytes.len() > LIMIT {
+                    return Err(failed());
+                }
+                if read == 0 {
+                    break;
+                }
+                let line = &bytes[start..];
+                if line.iter().all(u8::is_ascii_whitespace) {
+                    continue;
+                }
+                let event: Value = serde_json::from_slice(line).map_err(|_| failed())?;
+                if event["type"] == "result" && !stopped {
+                    // A successful terminal result is the CLI's completion
+                    // boundary. Validate it before ending this single-use CLI;
+                    // graceful CLI shutdown otherwise adds ~600 ms per step.
+                    parse(&bytes)?;
+                    if child
+                        .try_wait()
+                        .map_err(|_| failed())?
+                        .is_some_and(|s| !s.success())
+                    {
+                        return Err(failed());
+                    }
+                    unsafe {
+                        libc::kill(-pid, libc::SIGKILL);
+                    }
+                    stopped = true;
+                }
             }
-            Ok(bytes)
+            Ok((bytes, stopped))
         };
-        let (_, bytes) = tokio::try_join!(write, read)?;
-        if !child.wait().await.map_err(|_| failed())?.success() {
+        let (_, (bytes, stopped)) = tokio::try_join!(write, read)?;
+        let status = child.wait().await.map_err(|_| failed())?;
+        use std::os::unix::process::ExitStatusExt;
+        if !(status.success() || stopped && status.signal() == Some(libc::SIGKILL)) {
             return Err(failed());
         }
+        // Drain already-written bytes before accepting the result. Duplicate
+        // terminal results, malformed trailing output and excess output fail.
         parse(&bytes)
     };
     timeout(config.codex_timeout, operation)
