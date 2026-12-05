@@ -650,3 +650,60 @@ BOB_DEEPSEEK_OUTPUT=split python3 scripts/benchmark-bob-transports.py \
 ```
 
 The image probes require Pillow. Requests use the configured DeepSeek account allowance; they are not evidence of free access. The camera audit found no deliberate warm-up sleep: the service polls first-frame readiness every 100 ms while CameraX starts. A real camera improvement needs the new phone's installation permission; no camera-source change is shipped from this audit.
+
+## Experiment 19: verify upstream transport and prepare empty threads
+
+Bob already uses an upstream Responses WebSocket with the built-in OpenAI provider in Codex 0.171.0. The old `responses_websockets` feature flags are removed. The documented [`supports_websockets` provider capability](https://learn.chatgpt.com/docs/config-file/config-reference) controls the current transport. Setting `model_providers.openai.supports_websockets=false` passed one CLI configuration command but did **not** disable the actual connection; the initial probe using that override was discarded. Do not infer the protocol from accepted flags or from the app-to-backend WebSocket.
+
+The reproducible `benchmark-bob-upstream.py` uses identical custom OpenAI providers differing only in this capability. Its unauthenticated loopback Responses fixture observes actual WebSocket handshakes/frames, SSE requests and deliberate WebSocket rejection/fallback. The wrapper records only fixed connection/fallback event names and timestamps. No headers, request bodies or raw Codex stderr are retained. A matched live comparison through isolated Rust backends passes all 32 checks with every transport label verified and no fallback. Both variants use the same custom provider ID and empty-template routing; this is not a comparison of different models or a guarantee about built-in provider cache behavior.
+
+| Backend fixture | WebSocket samples (ms) | HTTP samples (ms) | WebSocket median | HTTP median |
+|---|---|---|---:|---:|
+| Text | 4,252 / 2,491 / 2,058 | 2,788 / 2,868 / 2,552 | **2.491 s** | 2.788 s |
+| Photo | 5,071 / 4,737 / 4,584 | 5,193 / 5,840 / 5,620 | **4.737 s** | 5.620 s |
+| Negated capture | 2,549 / 2,137 / 2,229 | 2,201 / 2,359 / 3,054 | **2.229 s** | 2.359 s |
+
+Keep WebSocket. The first WebSocket text sample is slower, but instance initialization overlaps that sample and the single pair cannot establish a cold-start transport policy. The separate public-script smoke also passes both transport checks; its one sample per variant is not used in these medians.
+
+The wire fixture also reveals a separate connection per fresh model thread. Creating an empty thread before input opens that connection and sends `generate:false` with no previous response ID; `generate:true` arrives only after the actual question. The [official WebSocket guide](https://developers.openai.com/api/docs/guides/websocket-mode) describes this optional request-state warmup. The local witness uses the installed CLI and real Rust backend rather than assuming that starting a process prepares a request. No output is generated during preparation, but these tests do not establish that upstream preparation has no quota/account cost.
+
+A direct protocol prototype compares fresh-thread creation at input time with creating a unique empty thread and waiting 1.5 seconds before input. It passes all 30 model fixtures. Both variants use persistent app-server processes, unique private working directories, immutable empty metadata and explicit application-owned context. Neither reuses a thread containing model turns.
+
+| Direct protocol fixture | Cold median | Prepared response median | Excluded preparation median | Prepared full-wall median |
+|---|---:|---:|---:|---:|
+| Text | 2.011 s | 1.189 s | 1.506 s | 2.695 s |
+| Photo, two steps | 3.957 s | 3.307 s | 3.010 s | 6.316 s |
+| Negated capture | 2.001 s | 1.549 s | 1.507 s | 3.472 s |
+
+Each photo step in that prototype receives its own preparation allowance, so its response total cannot be treated as a phone result. Full wall time is worse when no preceding activity overlaps preparation. The first prototype samples overlap a separate two-request transport smoke; the later Rust measurements below run without another live benchmark. The public prepared-script smoke passes after packaging the prototype.
+
+`BOB_CODEX_PREPARE_THREAD=true` adds a single optional empty thread to the actual persistent runtime. Startup/wake can prepare it while the user speaks; completing a model step can prepare the next while the device captures or plays speech. Preparation receives only static instructions, model and sandbox settings. A thread is consumed once, has a unique private working directory, and expires after 30 seconds without automatic replenishment. Expired or differently configured model preparation is unsubscribed before user input. Failed preparation, cleanup, cancellation or protocol validation retires the runtime. The five-second background deadline remains; no 1.5-second sleep is added to production. `false` is the default and rollback. Existing bounded schema validation, authenticated tools, confirmations, cancellation and deduplication remain in force.
+
+Compare the saved `8911a20` binary with the prepared candidate through actual isolated Rust APIs, alternating order, creating a new dialog for each timed case. Both receive the same explicit 1.5-second window after selection, representing speech after wake and excluded from the table. That window is 1.5 seconds per trial, not per model step; the backend adds no artificial camera or preparation delay. All 30 checks pass, including each variant's model video start/stop, selected history, new-dialog isolation, parameter-bearing search and deletion preview. No deletion confirmation executes.
+
+| Actual Rust fixture | Previous samples (ms) | Prepared samples (ms) | Previous median | Prepared median |
+|---|---|---|---:|---:|
+| Text | 2,888 / 3,148 / 2,023 | 1,112 / 1,197 / 1,290 | 2.888 s | **1.197 s** |
+| Photo | 3,910 / 3,749 / 6,149 | 6,144 / 3,947 / 4,483 | **3.910 s** | 4.483 s |
+| Negated capture | 1,676 / 1,628 / 1,646 | 1,254 / 1,195 / 1,309 | 1.646 s | **1.254 s** |
+
+Text and negation improve by 59% and 24%; photo regresses by 15% in this batch. Retain that regression and run five more paired photo trials under the same conditions. All ten pass: baseline samples are 6,859 / 4,621 / 4,167 / 4,681 / 4,303 ms; prepared samples are 3,655 / 3,515 / 4,070 / 3,359 / 3,644 ms. Follow-up medians are **4.621→3.644 s**, a 21% improvement. These small samples support the optional experiment, with a clearer text benefit and inconsistent photo tails; they do not prove a uniform photo improvement.
+
+Rust timings include backend HTTP, orchestration, validated model steps and synthetic device tool results. They exclude the stated selection/speech window, actual microphone endpointing/transcription, camera acquisition/save, phone transport and first audible TTS. No replacement-phone timing is available: Xiaomi still rejects the main APK. The existing 1.2-second silence endpoint alone exceeds the 500 ms end-to-end goal, which remains unmet. Provider selection, Terra/none/Fast, dialogs and capture permissions are unchanged.
+
+Retained artifacts under `artifacts/`: `bob-codex-upstream-comparison.jsonl`, `bob-upstream-wire-public-verification.jsonl`, `bob-codex-upstream-public-smoke.jsonl`, `bob-prepared-thread-comparison.jsonl`, `bob-prepared-public-smoke.jsonl`, `bob-prepared-wire-fixture.jsonl`, `bob-prepared-rust-comparison.jsonl`, and `bob-prepared-rust-photo-followup.jsonl`. They contain synthetic fixtures only.
+
+```sh
+# No model API calls: actual CLI/backend against loopback Responses fixtures.
+python3 scripts/benchmark-bob-upstream.py
+BOB_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-bob-upstream.py
+# Existing Codex account allowance, not free API access.
+python3 scripts/benchmark-bob-upstream.py --live --repeats 3
+python3 scripts/benchmark-bob-prepared.py --live --repeats 3
+BOB_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-bob-transports.py \
+  --transports app-server-template --baseline-binary /path/to/8911a20/bob-backend \
+  --repeats 3 --warmup-delay 1.5 --extended-quality
+BOB_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-bob-transports.py \
+  --transports app-server-template --baseline-binary /path/to/8911a20/bob-backend \
+  --repeats 5 --warmup-delay 1.5 --cases photo --skip-quality
+```

@@ -1,0 +1,10 @@
+{"repeat": 0, "transport": "app-server-template", "case": "photo", "ms": 6859, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Предмет красный.", "ok": true, "variant": "baseline"}
+{"repeat": 0, "transport": "app-server-template", "case": "photo", "ms": 3655, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Предмет красный.", "ok": true, "variant": "candidate"}
+{"repeat": 1, "transport": "app-server-template", "case": "photo", "ms": 3515, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Предмет красный.", "ok": true, "variant": "candidate"}
+{"repeat": 1, "transport": "app-server-template", "case": "photo", "ms": 4621, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Красного цвета.", "ok": true, "variant": "baseline"}
+{"repeat": 2, "transport": "app-server-template", "case": "photo", "ms": 4167, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Красного цвета.", "ok": true, "variant": "baseline"}
+{"repeat": 2, "transport": "app-server-template", "case": "photo", "ms": 4070, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Предмет красный.", "ok": true, "variant": "candidate"}
+{"repeat": 3, "transport": "app-server-template", "case": "photo", "ms": 3359, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Красного цвета.", "ok": true, "variant": "candidate"}
+{"repeat": 3, "transport": "app-server-template", "case": "photo", "ms": 4681, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Предмет красный.", "ok": true, "variant": "baseline"}
+{"repeat": 4, "transport": "app-server-template", "case": "photo", "ms": 4303, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Красного цвета.", "ok": true, "variant": "baseline"}
+{"repeat": 4, "transport": "app-server-template", "case": "photo", "ms": 3644, "actions": ["capture.photo"], "tools": ["capture.photo"], "answer": "Предмет красный.", "ok": true, "variant": "candidate"}

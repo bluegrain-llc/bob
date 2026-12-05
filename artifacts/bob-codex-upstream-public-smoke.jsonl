@@ -1,0 +1,2 @@
+{"repeat": 0, "transport": "app-server-template", "case": "text", "ms": 4683, "actions": [], "tools": [], "answer": "Четыре", "mode": "websocket", "websocket_connections": 1, "websocket_attempts": 1, "http_fallbacks": 0, "protocol_verified": true, "ok": true}
+{"repeat": 0, "transport": "app-server-template", "case": "text", "ms": 2856, "actions": [], "tools": [], "answer": "Четыре", "mode": "http", "websocket_connections": 0, "websocket_attempts": 0, "http_fallbacks": 0, "protocol_verified": true, "ok": true}

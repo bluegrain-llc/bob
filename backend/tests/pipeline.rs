@@ -112,6 +112,7 @@ impl Fixture {
             },
             codex_cache_routing: bob_backend::CodexCacheRouting::Thread,
             codex_model_catalog: None,
+            codex_prepare_thread: false,
             conversation_provider,
             codex_home: root.path().join("codex-home"),
             work_root: root.path().join("requests"),

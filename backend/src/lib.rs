@@ -80,6 +80,7 @@ pub struct Config {
     pub codex_transport: CodexTransport,
     pub codex_cache_routing: CodexCacheRouting,
     pub codex_model_catalog: Option<PathBuf>,
+    pub codex_prepare_thread: bool,
     pub conversation_provider: ConversationProvider,
     pub codex_home: PathBuf,
     pub work_root: PathBuf,
@@ -119,6 +120,11 @@ impl Config {
             codex_model_catalog: env::var_os("BOB_CODEX_MODEL_CATALOG")
                 .filter(|path| !path.is_empty())
                 .map(PathBuf::from),
+            codex_prepare_thread: match env::var("BOB_CODEX_PREPARE_THREAD").as_deref() {
+                Ok("true") => true,
+                Ok("false") | Err(_) => false,
+                _ => anyhow::bail!("BOB_CODEX_PREPARE_THREAD: ожидается true или false"),
+            },
             conversation_provider: match env::var("BOB_CONVERSATION_PROVIDER").as_deref() {
                 Ok("codex") | Err(_) => ConversationProvider::Codex,
                 Ok("deepseek") => {
