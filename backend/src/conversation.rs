@@ -488,7 +488,33 @@ pub(super) async fn run_turn(
             .map_err(storage)?;
         let mut config = s.config.clone();
         if let Some(model) = settings["settings"]["model"].as_str() {
-            config.codex_model = Some(model.to_owned());
+            match &mut config.conversation_provider {
+                ConversationProvider::DeepSeek {
+                    model: selected, ..
+                }
+                | ConversationProvider::Gemini {
+                    model: selected, ..
+                }
+                | ConversationProvider::Claude {
+                    model: selected, ..
+                } => *selected = model.to_owned(),
+                ConversationProvider::Codex => config.codex_model = Some(model.to_owned()),
+            }
+        }
+        if let ConversationProvider::DeepSeek { model, .. } = &config.conversation_provider
+            && model != deepseek::MODEL
+        {
+            if b.device_context.is_null() {
+                b.device_context = json!({});
+            }
+            let context = b.device_context.as_object_mut().ok_or_else(invalid)?;
+            context
+                .entry("capabilities")
+                .or_insert_with(|| json!({}))
+                .as_object_mut()
+                .ok_or_else(invalid)?
+                .insert("capture_photo".into(), json!(false));
+            context.insert("vision".into(), json!({"supported":false,"reason":"Выбранная модель DeepSeek не поддерживает изображения"}));
         }
         let mut results = {
             let db = s.store.0.lock().unwrap();
@@ -513,20 +539,34 @@ pub(super) async fn run_turn(
         let mut answer = String::new();
         for step in 0..=6 {
             let prompt = json!({"history":history,"question":text,"attachments":references,"tool_results":results,"device_context":b.device_context,"configuration_dialog":config_session,"settings":settings}).to_string();
-            let raw = if let ConversationProvider::DeepSeek { api_key, endpoint } =
-                &config.conversation_provider
-            {
-                deepseek::run(&s, &config, api_key, endpoint, &prompt, &images).await?
-            } else if config.codex_transport == CodexTransport::AppServer {
-                codex_server::run(&s, &config, &prompt, &images).await?
-            } else {
-                run_codex_output(
-                    &config,
-                    &prompt,
-                    &images,
-                    Some(include_str!("bob_instructions.txt")),
-                )
-                .await?
+            let raw = match &config.conversation_provider {
+                ConversationProvider::DeepSeek {
+                    api_key,
+                    endpoint,
+                    model,
+                } => deepseek::run(&s, &config, api_key, endpoint, model, &prompt, &images).await?,
+                ConversationProvider::Gemini {
+                    api_key,
+                    endpoint,
+                    model,
+                } => gemini::run(&s, &config, api_key, endpoint, model, &prompt, &images).await?,
+                ConversationProvider::Claude { binary, model } => {
+                    claude::run(&config, binary, model, &prompt, &images).await?
+                }
+                ConversationProvider::Codex
+                    if config.codex_transport == CodexTransport::AppServer =>
+                {
+                    codex_server::run(&s, &config, &prompt, &images).await?
+                }
+                ConversationProvider::Codex => {
+                    run_codex_output(
+                        &config,
+                        &prompt,
+                        &images,
+                        Some(include_str!("bob_instructions.txt")),
+                    )
+                    .await?
+                }
             };
             #[derive(Deserialize)]
             #[serde(deny_unknown_fields)]
@@ -1084,7 +1124,27 @@ fn validate_settings(s: &AppState, settings: &Value) -> Result<(), ApiError> {
 }
 fn allowed_model(s: &AppState, model: &str) -> bool {
     match &s.config.conversation_provider {
-        ConversationProvider::DeepSeek { .. } => model == deepseek::MODEL,
+        ConversationProvider::DeepSeek { .. } => deepseek::MODELS.contains(&model),
+        ConversationProvider::Gemini {
+            model: selected, ..
+        } => {
+            model_output::valid_model(model, "gemini-")
+                && (model == selected
+                    || env::var("BOB_ALLOWED_GEMINI_MODELS")
+                        .unwrap_or_default()
+                        .split(',')
+                        .any(|m| m.trim() == model))
+        }
+        ConversationProvider::Claude {
+            model: selected, ..
+        } => {
+            model_output::valid_model(model, "claude-")
+                && (model == selected
+                    || env::var("BOB_ALLOWED_CLAUDE_MODELS")
+                        .unwrap_or_default()
+                        .split(',')
+                        .any(|m| m.trim() == model))
+        }
         ConversationProvider::Codex => {
             !model.is_empty()
                 && (s.config.codex_model.as_deref() == Some(model)
@@ -1125,9 +1185,26 @@ fn read_settings(s: &AppState, owner: &str) -> Result<Value, ApiError> {
         result["inactive_model_override"] = json!(model);
     }
     match &s.config.conversation_provider {
-        ConversationProvider::DeepSeek { .. } => {
+        ConversationProvider::DeepSeek { model, .. } => {
             result["provider"] = json!("deepseek");
-            result["effective_model"] = json!(deepseek::MODEL);
+            result["effective_model"] = result["settings"]
+                .get("model")
+                .cloned()
+                .unwrap_or_else(|| json!(model));
+        }
+        ConversationProvider::Gemini { model, .. } => {
+            result["provider"] = json!("gemini");
+            result["effective_model"] = result["settings"]
+                .get("model")
+                .cloned()
+                .unwrap_or_else(|| json!(model));
+        }
+        ConversationProvider::Claude { model, .. } => {
+            result["provider"] = json!("claude");
+            result["effective_model"] = result["settings"]
+                .get("model")
+                .cloned()
+                .unwrap_or_else(|| json!(model));
         }
         ConversationProvider::Codex => {
             result["provider"] = json!("codex");

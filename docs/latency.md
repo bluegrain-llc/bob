@@ -507,3 +507,73 @@ The representative median DeepSeek photo trial totals **5.269 s**:
 | Remaining dispatch gaps | 0.004 s |
 
 **2.852 s is outside the two provider round trips**, and another **7.276 s** of answer playback/listening resumption follows the first sound. The provider round trips include backend/network overhead, so they are not pure model execution time. The median text trial spends 1.111 s in its backend round trip and **1.689 s outside it**, with another 1.111 s of playback/resumption excluded. Even removing model latency alone would not achieve the 500 ms end-to-end target.
+
+
+## Experiment 15: selectable providers and model quality limits
+
+Keep Codex as the default while allowing deployment configuration to select DeepSeek Flash/Pro, Gemini Interactions API, or the existing Claude CLI login. `BOB_DEEPSEEK_MODEL`, `BOB_GEMINI_MODEL`, and `BOB_CLAUDE_MODEL` select the model for that provider; the permitted per-user overrides are provider-specific. All paths use the same authenticated sessions, bounded SQL history, capture-result checks, confirmation requirements and cancellation guards. The Gemini and Claude adapters share the bounded response/envelope validator with DeepSeek. They do not fall back to Codex or another API account.
+
+DeepSeek Pro is text-only. The backend masks model-requested photo capture, rejects explicit images/video frames before a Pro API call, and explains the missing capability. Local capture remains available. Pro can request video controls because those commands return recording status rather than analyzed frames.
+
+Gemini uses the [Interactions API](https://aistudio.google.com/api-reference/interactions-api/create-interaction), `store:false`, the current API revision, explicit structured output and Minimal effort for Flash Lite/3.6 Flash (Low for the other selected model names). A separate Gemini API key is still absent; request-contract, image flow, history/isolation, cancellation and failure tests use an HTTP fixture. The consumer Antigravity login is not used as an API key. No live Gemini API speed result is claimed. A separate primary-agent CLI experiment reduced its prompt to 3,601 reported input tokens and took 3.793 s for one arithmetic answer, but still advertised 60 native tools. Two synthetic image @-mention probes explicitly could not see the staged JPEG. That CLI remains available to the benchmark script; it is not a verified multimodal backend provider.
+
+Claude starts one fresh local CLI per model step at Low effort, using the existing login. Its native tools, MCP, hooks, user settings, slash commands and native session persistence are disabled. It accepts explicit JPEGs over stdin and only returns a validated successful terminal result. Cancellation/timeout kills its process group, including descendants. Startup and any internal CLI retries remain inside Bob's existing deadlines. This establishes a selectable provider; it does not yet remove its per-step process startup cost.
+
+The initial live Rust model-selection suite retained 22 passing results, one Pro video-start HTTP 502, and three explicit Pro image skips. A separate Claude run passed text (2.548 s), simulated photo (5.351 s), negated capture (1.980 s), video stop and both history checks, but rejected one video-start request with HTTP 400. Later targeted video-start repeats passed for both providers. These repeats do not erase the original failures.
+
+Categorical diagnostics then identified Pro responses with non-object JSON inside the encoded arguments and, in another case, an invalid envelope. Logs contain fixed error categories, not model content, authentication headers or upstream bodies. A stricter argument pattern and a separate schema branch with an exact empty-argument enum were tested. Each still retained a Pro video-start failure. Both experimental schemas were removed; Rust's validation was preserved. A later full forced-function suite retained 13/13 passing Flash checks, 13/13 Claude checks, but only 3/10 passing Pro checks (plus three image skips). Its failures are retained rather than excluded from timing summaries. The benchmark now records failed quality cases and continues the suite instead of losing the remaining cases to an uncaught exception.
+
+Pro now explicitly uses `response_format:json_object`, without native output functions, and includes examples of the unchanged Bob envelope. This is the selected protocol for Pro, not a retry or provider fallback. Complete one-choice, non-truncated output still passes the same local field/type/tool/argument-object validation before the authenticated executor sees it. The new live suite passes all ten supported checks, with three explicit image skips: text samples 1.781/1.319/1.366 s (median 1.366 s), negated capture 1.589/1.167/0.902 s (median 1.167 s), both video controls, context and new-dialog isolation. These small samples do not establish a tail guarantee.
+
+The latest complete Flash strict-function run passes 13/13 checks: text 0.859/0.888/0.837 s (median 0.859 s), simulated photo 1.987/1.662/1.951 s (median 1.951 s), negated capture 0.654/0.816/0.755 s (median 0.755 s), video controls and history/isolation. Claude 2.1.336 with Haiku 5.5 also passes 13/13 in that run: text 2.328/1.830/2.560 s (median 2.328 s), photo 4.923/5.221/5.414 s (median 5.221 s), negated capture 2.045/2.041/1.817 s (median 2.041 s). Each trial starts a new dialog; order alternates, no preparation allowance is excluded, and capture receipts are synthetic. They include backend/orchestration but exclude phone endpointing, actual camera, and TTS. Only successful samples contribute timings; failures are counted separately above.
+
+The extended parameter-bearing tool run passes all 21 checks across Flash, Pro JSON and Claude, including session search and an exact deletion preview. No deletion confirmation is sent or executed.
+
+An isolated Codex template regression smoke passes arithmetic, model-selected photo and negated capture. Its individual timings (3.913/4.502/1.845 s) are smoke results, not a new controlled speed comparison.
+
+```sh
+python3 scripts/benchmark-bob-transports.py \
+  --transports deepseek-flash deepseek-pro claude-haiku --repeats 3 --warmup-delay 0
+python3 scripts/benchmark-bob-transports.py \
+  --transports deepseek-flash deepseek-pro claude-haiku \
+  --repeats 1 --cases text --extended-quality --warmup-delay 0
+# Once GEMINI_API_KEY is configured:
+python3 scripts/benchmark-bob-transports.py \
+  --transports gemini-lite gemini-flash --repeats 3 --warmup-delay 0
+```
+
+The default production provider remains Codex. Configuration/credentials and configured APKs stay private. The replacement Xiaomi is visible to ADB, but its main APK installation is blocked by `INSTALL_FAILED_USER_RESTRICTED`; only the test package is installed. A debug test-server override permits a future USB loopback check without requiring Tailscale first. No replacement-phone latency, audio, camera or recording result has been established.
+
+## Experiment 16: local semantic turn completion
+
+The [Smart Turn 3.2 model](https://github.com/pipecat-ai/smart-turn) supports Russian and analyzes audio rather than the transcript. Test its CPU ONNX classifier as a possible replacement for the fixed silence wait, without changing Bob's endpointing or sending any audio to an API.
+
+Use the 8,679,182-byte CPU checkpoint at Hugging Face revision `f766f81d3cfdf7737ac64aad813d91bbfd56bf93`, SHA-256 `2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f`. The reviewed [Pipecat Whisper feature helper](https://github.com/pipecat-ai/pipecat/blob/3b2dccd843c65d1632631ceac248a5128fb32242/src/pipecat/audio/turn/smart_turn/_whisper_features.py) is pinned to SHA-256 `139b047d10dee42ad5b4894489012e515a882d8f5e2bffe8ad27b30728fc9968`. The runner rejects other weights/helper bytes before loading them.
+
+Seven synthetic Russian cases use local Piper Irina speech with both noise scales zero and length scale one. Speech is resampled to 16 kHz, measured at several silence intervals, then padded at the beginning/truncated to the latest eight seconds as in the reference implementation. ONNX runs with one intra-op and one inter-op thread. The 47 feature-plus-inference probes have a 21.045 ms median; model initialization takes 17.672 ms. TTS synthesis/model download/startup and the entire Android path are excluded. These are host measurements, not phone inference timings.
+
+At 300 ms of silence, the completion probabilities are:
+
+| Synthetic boundary | Intended continuation | Probability of completion |
+|---|---|---:|
+| Arithmetic question ends | None | 0.9801 |
+| «Если у меня генератор» | Incomplete clause | 0.9875 |
+| «Найди разговор про» | Missing search subject | 0.3564 |
+| First look sentence ends | Second question after 600 ms | 0.9875 |
+| Photo command ends | «Нет, не надо» after 700 ms | 0.0232 |
+| Video command ends | «Нет, не надо» after 900 ms | 0.9740 |
+| «Не фотографируй» ends | Arithmetic question after 700 ms | 0.9777 |
+
+A 0.5 or 0.9 threshold cuts off the video cancellation and other continuations. A threshold above the normal question's score cannot separate it from the unfinished clause with the higher score. The detector is rejected for production endpointing. This small synthetic probe cannot characterize general Russian accuracy, but its failures are sufficient to reject using it to authorize early actions in Bob. The existing silence wait remains in place and the 500 ms end-to-end goal remains unmet.
+
+With local copies of the pinned model/helper and the Irina voice/config, reproduce without a phone or cloud API:
+
+```sh
+# Isolated environment: numpy 2.5.5, onnxruntime 1.32.0, piper-tts 1.9.0.
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python scripts/benchmark-bob-turn-detector.py \
+  --model /path/to/smart-turn-v3.2-cpu.onnx \
+  --features /path/to/_whisper_features.py \
+  --voice /path/to/ru_RU-irina-medium.onnx
+```
+
+The [model files](https://huggingface.co/pipecat-ai/smart-turn-v3/tree/f766f81d3cfdf7737ac64aad813d91bbfd56bf93) and [Piper voice card](https://huggingface.co/rhasspy/piper-voices/blob/main/ru/ru_RU/irina/medium/MODEL_CARD) describe their sources. Voice weights, generated audio and downloaded code are not bundled with Bob or committed.

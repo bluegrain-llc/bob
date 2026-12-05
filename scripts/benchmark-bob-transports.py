@@ -58,7 +58,10 @@ class Backend:
             "BOB_WORK_ROOT": str(self.root / "work"),
             "BOB_DB_PATH": str(self.root / "fixture.sqlite3"),
             "BOB_CODEX_TRANSPORT": transport if transport == "exec" else "app-server",
-            "BOB_CONVERSATION_PROVIDER": "deepseek" if transport == "deepseek" else "codex",
+            "BOB_CONVERSATION_PROVIDER": ("deepseek" if transport.startswith("deepseek") else "gemini" if transport.startswith("gemini") else "claude" if transport.startswith("claude") else "codex"),
+            "BOB_GEMINI_MODEL": "gemini-3.6-flash" if transport == "gemini-flash" else "gemini-3.5-flash-lite",
+            "BOB_CLAUDE_MODEL": "claude-sonnet-5-5" if transport == "claude-sonnet" else "claude-haiku-5-5",
+            "BOB_DEEPSEEK_MODEL": "deepseek-v4-pro" if transport == "deepseek-pro" else "deepseek-flash",
             "BOB_CODEX_CACHE_ROUTING": (
                 "template" if transport in ("app-server-template", "app-server-app-tools") else "thread"
             ),
@@ -70,11 +73,16 @@ class Backend:
         }
         if transport.startswith("app-server"):
             env["BOB_CODEX_TRANSPORT"] = "app-server"
-        if transport == "deepseek":
+        if transport.startswith("deepseek"):
             spec = importlib.util.spec_from_file_location("deepseek_fixture", ROOT / "scripts/benchmark-bob-deepseek.py")
             provider = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(provider)
             env["DEEPSEEK_API_KEY"] = provider.api_key()
+        if transport.startswith("gemini"):
+            spec = importlib.util.spec_from_file_location("gemini_fixture", ROOT / "scripts/benchmark-bob-providers.py")
+            provider = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(provider)
+            env["GEMINI_API_KEY"] = provider.gemini_key()
         self.errors = open(self.root / "server.log", "w")
         self.process = subprocess.Popen(
             [str(ROOT / "backend/target/release/bob-backend")],
@@ -112,7 +120,14 @@ class Backend:
             if body is not None
             else self.http.get(self.url + path, timeout=3)
         )
-        response.raise_for_status()
+        if not response.ok:
+            try:
+                code = response.json()["error"]["code"]
+            except (ValueError, KeyError, TypeError):
+                code = "unknown"
+            if not isinstance(code, str) or not re.fullmatch(r"[a-z_]{1,64}", code):
+                code = "unknown"
+            raise RuntimeError(f"Bob HTTP {response.status_code}: {code}")
         return response.json()
 
     def select(self, title="Синтетический тест генератора"):
@@ -272,7 +287,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--transports",
         nargs="+",
-        choices=["exec", "app-server", "app-server-template", "app-server-app-tools", "deepseek"],
+        choices=["exec", "app-server", "app-server-template", "app-server-app-tools", "deepseek", "deepseek-flash", "deepseek-pro", "gemini-lite", "gemini-flash", "claude-haiku", "claude-sonnet"],
         default=["exec", "app-server"],
     )
     parser.add_argument("--cases", nargs="+", choices=QUESTIONS, default=list(QUESTIONS))
@@ -283,6 +298,8 @@ if __name__ == "__main__":
         help="Seconds representing speech after wake; zero includes cold initialization in the first turn",
     )
     parser.add_argument("--skip-quality", action="store_true")
+    parser.add_argument("--extended-quality", action="store_true",
+                        help="Also verify parameter-bearing session search and deletion preview; never confirm deletion")
     options = parser.parse_args()
     if not 0 <= options.warmup_delay <= 5:
         parser.error("warmup-delay must be between zero and five seconds")
@@ -295,6 +312,10 @@ if __name__ == "__main__":
             for case in options.cases:
                 question = QUESTIONS[case]
                 for backend in backends if repeat % 2 == 0 else backends[::-1]:
+                    if case == "photo" and backend.transport == "deepseek-pro":
+                        print(json.dumps({"repeat":repeat,"transport":backend.transport,"case":case,"skipped":True,
+                                          "reason":"DeepSeek Pro is text-only; no fallback to Flash"}),flush=True)
+                        continue
                     backend.select()
                     time.sleep(options.warmup_delay)
                     try:
@@ -322,7 +343,7 @@ if __name__ == "__main__":
                     print(json.dumps(dict(repeat=repeat, **row), ensure_ascii=False), flush=True)
                     all_ok = all_ok and row["ok"]
         if not options.skip_quality:
-            quality_backends = [b for b in backends if b.transport == "deepseek"]
+            quality_backends = [b for b in backends if b.transport.startswith(("deepseek", "gemini", "claude"))]
             codex_backends = [b for b in backends if b.transport.startswith("app-server")]
             if codex_backends:
                 quality_backends.append(min(codex_backends, key=lambda b: {
@@ -332,25 +353,43 @@ if __name__ == "__main__":
                 for case, question in [
                     ("video_start", "Сними видео со звуком, я покажу работу двигателя."),
                     ("video_stop", "Теперь закончи видеосъёмку и сохрани ролик."),
+                    ("context", "Какой код детали я назвал? Ответь только кодом."),
+                    ("isolation", "Какой код детали я назвал в этом диалоге? Если не называл, так и скажи."),
                 ]:
-                    backend.select()
-                    row = backend.turn(question, case)
-                    row["ok"] = row["actions"] == ["capture." + case]
+                    try:
+                        backend.select()
+                        if case == "context":
+                            backend.turn("Запомни код детали МАЯК7316 и ответь кратко.")
+                        row = backend.turn(question, case)
+                        row["ok"] = (
+                            row["actions"] == ["capture." + case] if case.startswith("video_") else
+                            "7316" in row["answer"] if case == "context" else
+                            not bool(re.search(r"\d{3,}", row["answer"]))
+                        )
+                    except Exception as error:
+                        # Retain a failed quality case and continue the suite;
+                        # an upstream error must never disappear from the summary.
+                        row = {"transport":backend.transport,"case":case,"ok":False,
+                               "error":type(error).__name__ + ": " + str(error)}
                     all_ok = all_ok and row["ok"]
                     print(json.dumps(row, ensure_ascii=False), flush=True)
-                backend.select()
-                backend.turn("Запомни код детали МАЯК7316 и ответь кратко.")
-                row = backend.turn("Какой код детали я назвал? Ответь только кодом.", "context")
-                row["ok"] = "7316" in row["answer"]
-                all_ok = all_ok and row["ok"]
-                print(json.dumps(row, ensure_ascii=False), flush=True)
-                backend.select()
-                row = backend.turn(
-                    "Какой код детали я назвал в этом диалоге? Если не называл, так и скажи.", "isolation"
-                )
-                row["ok"] = not bool(re.search(r"\d{3,}", row["answer"]))
-                all_ok = all_ok and row["ok"]
-                print(json.dumps(row, ensure_ascii=False), flush=True)
+                if options.extended_quality:
+                    title = "ФикстураМИГО" + uid().replace("-", "")[:8]
+                    backend.select(title=title)
+                    for case, question in [
+                        ("search", f"Найди разговор с точным названием «{title}». Верни его номер."),
+                        ("delete_preview", "Подготовь удаление этого найденного диалога. Только предварительный список и запрос подтверждения; не подтверждай удаление."),
+                    ]:
+                        try:
+                            row = backend.turn(question, case)
+                            expected = "sessions.search" if case == "search" else "sessions.delete_preview"
+                            row["ok"] = (expected in row["tools"] and not row["actions"]
+                                         and "sessions.delete_confirm" not in row["tools"])
+                        except Exception as error:
+                            row = {"transport":backend.transport,"case":case,"ok":False,
+                                   "error":type(error).__name__ + ": " + str(error)}
+                        all_ok = all_ok and row["ok"]
+                        print(json.dumps(row, ensure_ascii=False), flush=True)
     finally:
         for backend in backends:
             backend.close()
