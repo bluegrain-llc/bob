@@ -613,3 +613,40 @@ python3 scripts/benchmark-bob-transports.py --transports claude-haiku \
   --baseline-binary /path/to/previous/bob-backend \
   --repeats 3 --warmup-delay 0 --extended-quality
 ```
+
+## Experiment 18: shorter DeepSeek function results
+
+DeepSeek supports client-executed [strict function calls](https://api-docs.deepseek.com/guides/tool_calls/) in non-thinking mode. Compare the current forced `bob_response(answer,tool,arguments)` with native app functions and with two smaller output functions. Every variant sends explicit bounded fixture context, uses pooled non-streaming HTTPS, disables thinking and executes no real app action.
+
+The first native-tool prototype passes 29/32 fixtures. It includes one wrong color answer, a baseline deletion request that incorrectly asks to close the dialog, and a native deletion-preview response rejected because the prototype disallowed text beside a tool call. Correct that native parser rule and add a strict `bob_answer` variant: the second run passes 47/48, retaining a wrong white answer for the red image. The full-native plain-text variant passes its 16 checks in that run, but the earlier wrong-color result remains evidence against a broad quality claim. Neither full-native variant is shipped.
+
+Splitting output into `bob_answer(answer)` and `bob_action(tool,arguments)` retains strict typed results and reduces generated fields. Both variants pass all 32 core fixtures (16 each). Direct API medians improve 0.848→0.612 s text, 1.739→1.557 s photo and 0.811→0.721 s negation. Reported text completion tokens fall from 71 to 40; photo totals fall from 149–152 to 97. These samples motivate the implementation; they do not establish a universal speedup.
+
+Additional blind JPEG checks reveal important visual limits. Across five solid colors and three repeats, baseline passes 8/15 and split 10/15. Several black/white images produce appropriate uncertainty about a blank image, but others produce definitely wrong colors. Repeat with an explicit central colored square against a gray background: both protocols pass all 30 checks, 15 each. No expected color appears in the question, metadata or tool result. These synthetic results neither prove workshop vision accuracy nor show that changing the protocol fixes hallucination. Original failures are retained.
+
+`BOB_DEEPSEEK_OUTPUT=split` is therefore opt-in for Flash; `envelope` remains the default and explicit rollback. Pro keeps its separate JSON mode. The split adapter requires exactly one complete strict call with no outside text, maps it to Bob's existing envelope and applies the same bounded validator and authenticated executor. It preserves every app action from the common tool enumeration. Unknown/extra/duplicate fields, invalid encoded arguments, unknown tools, partial output, multiple calls, refusals and excess response bytes fail without retries or protocol/provider fallback. No capture is performed before the model asks for it.
+
+The paired comparison of actual isolated Rust backends uses the saved `e5d614c` binary and the split candidate, alternating order with a fresh dialog for each timed case. All 30 checks pass, including video start/stop, selected history, new-dialog isolation, parameter-bearing search and deletion preview for each binary; no deletion confirmation executes.
+
+| Fixture | Envelope samples (ms) | Split samples (ms) | Envelope median | Split median |
+|---|---|---|---:|---:|
+| Text | 874 / 809 / 705 | 724 / 677 / 865 | 0.809 s | **0.724 s** |
+| Photo | 1,659 / 1,745 / 1,806 | 1,594 / 1,586 / 1,530 | 1.745 s | **1.586 s** |
+| Negated capture | 729 / 837 / 752 | 724 / 716 / 649 | 0.752 s | **0.716 s** |
+
+These preliminary medians improve by 11%, 9% and 5%. The final text candidate is slower than its paired baseline. No preparation is excluded, but microphone endpointing/recognition, real camera acquisition/save, phone transport and TTS are outside these backend timings. The 500 ms end-to-end goal remains unmet. Codex remains the configured production provider, and no replacement-phone performance result is claimed.
+
+Artifacts: `bob-deepseek-native-tools.jsonl` (first prototype), `bob-deepseek-native-tools-v2.jsonl`, `bob-deepseek-split-tools.jsonl` (core plus solid colors), `bob-deepseek-split-vision-objects.jsonl`, and `bob-deepseek-split-rust-comparison.jsonl`, under `artifacts/`. The prototype's initial mixed-text rejection can be reproduced with `--reject-mixed-native`; the corrected behavior is the default.
+
+```sh
+python3 scripts/benchmark-bob-native-tools.py --repeats 3
+python3 scripts/benchmark-bob-native-tools.py --variants envelope split \
+  --repeats 3 --vision-checks --vision-pattern solid
+python3 scripts/benchmark-bob-native-tools.py --variants envelope split \
+  --repeats 3 --vision-only --vision-pattern object
+BOB_DEEPSEEK_OUTPUT=split python3 scripts/benchmark-bob-transports.py \
+  --transports deepseek-flash --baseline-binary /path/to/e5d614c/bob-backend \
+  --repeats 3 --warmup-delay 0 --extended-quality
+```
+
+The image probes require Pillow. Requests use the configured DeepSeek account allowance; they are not evidence of free access. The camera audit found no deliberate warm-up sleep: the service polls first-frame readiness every 100 ms while CameraX starts. A real camera improvement needs the new phone's installation permission; no camera-source change is shipped from this audit.

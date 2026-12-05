@@ -50,6 +50,7 @@ pub enum ConversationProvider {
         api_key: String,
         endpoint: String,
         model: String,
+        output: DeepSeekOutput,
     },
     Gemini {
         api_key: String,
@@ -60,6 +61,12 @@ pub enum ConversationProvider {
         binary: PathBuf,
         model: String,
     },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum DeepSeekOutput {
+    Envelope,
+    Split,
 }
 
 #[derive(Clone)]
@@ -127,6 +134,11 @@ impl Config {
                         api_key,
                         endpoint: "https://api.deepseek.com/beta/chat/completions".into(),
                         model,
+                        output: match env::var("BOB_DEEPSEEK_OUTPUT").as_deref() {
+                            Ok("envelope") | Err(_) => DeepSeekOutput::Envelope,
+                            Ok("split") => DeepSeekOutput::Split,
+                            _ => anyhow::bail!("BOB_DEEPSEEK_OUTPUT: ожидается envelope или split"),
+                        },
                     }
                 }
                 Ok("gemini") => {

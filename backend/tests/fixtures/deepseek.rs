@@ -12,6 +12,7 @@ struct Provider {
     server: tokio::task::JoinHandle<()>,
     endpoint: String,
     model: String,
+    output: bob_backend::DeepSeekOutput,
 }
 impl Drop for Provider {
     fn drop(&mut self) {
@@ -20,9 +21,12 @@ impl Drop for Provider {
 }
 impl Provider {
     async fn new() -> Self {
-        Self::with_model("deepseek-flash").await
+        Self::with_output("deepseek-flash", bob_backend::DeepSeekOutput::Split).await
     }
     async fn with_model(model: &str) -> Self {
+        Self::with_output(model, bob_backend::DeepSeekOutput::Envelope).await
+    }
+    async fn with_output(model: &str, output: bob_backend::DeepSeekOutput) -> Self {
         let requests = Arc::new(Mutex::new(Vec::new()));
         let captured = requests.clone();
         let expected_model = model.to_owned();
@@ -37,11 +41,23 @@ impl Provider {
                 assert_eq!(body["stream"], false);
                 if expected_model == "deepseek-flash" {
                 assert_eq!(body["tools"][0]["function"]["strict"], true);
+                if output == bob_backend::DeepSeekOutput::Split {
+                    assert_eq!(body["tool_choice"], "required");
+                    assert_eq!(body["parallel_tool_calls"], false);
+                    assert_eq!(body["tools"].as_array().unwrap().len(), 2);
+                    assert_eq!(body["tools"][0]["function"]["name"], "bob_answer");
+                    assert_eq!(body["tools"][1]["function"]["name"], "bob_action");
+                    assert_eq!(body["tools"][1]["function"]["strict"], true);
+                    let rules = body["messages"][0]["content"].as_str().unwrap();
+                    assert!(rules.contains("bob_answer(answer)"));
+                    assert!(!rules.contains("Используй только JSON по схеме:"));
+                } else {
                 assert_eq!(body["tool_choice"]["function"]["name"], "bob_response");
-                assert_eq!(body["messages"].as_array().unwrap().len(), 2);
-                assert_eq!(body["messages"][0]["role"], "system");
                 let schema: Value = serde_json::from_str(include_str!("../../src/answer_schema.json")).unwrap();
                 assert_eq!(body["tools"][0]["function"]["parameters"], schema);
+                }
+                assert_eq!(body["messages"].as_array().unwrap().len(), 2);
+                assert_eq!(body["messages"][0]["role"], "system");
                 } else {
                     assert_eq!(body["response_format"], json!({"type":"json_object"}));
                     assert!(body.get("tools").is_none());
@@ -73,6 +89,16 @@ impl Provider {
                 if question == "invalid-arguments" { output["arguments"] = json!("[]"); }
                 let mut result = json!({"choices":[{"index":0,"finish_reason":if question == "truncated" {"length"} else {"tool_calls"},
                     "message":{"role":"assistant","content":null,"tool_calls":[{"id":"call-fixture","type":"function", "function":{"name":"bob_response","arguments":output.to_string()}}]}}]});
+                if expected_model == "deepseek-flash" && body["tool_choice"] == "required" {
+                    let (name, args) = if question == "invalid-arguments" {
+                        ("bob_action",json!({"tool":"capture.photo","arguments":"[]"}))
+                    } else if output["tool"] == "none" {
+                        ("bob_answer",json!({"answer":output["answer"]}))
+                    } else {
+                        ("bob_action",json!({"tool":output["tool"],"arguments":output["arguments"]}))
+                    };
+                    result["choices"][0]["message"]["tool_calls"][0]["function"] = json!({"name":name,"arguments":args.to_string()});
+                }
                 if expected_model != "deepseek-flash" {
                     result["choices"][0]["finish_reason"] = json!(if question == "truncated" { "length" } else { "stop" });
                     result["choices"][0]["message"].as_object_mut().unwrap().remove("tool_calls");
@@ -94,6 +120,7 @@ impl Provider {
             server,
             endpoint,
             model: model.to_owned(),
+            output,
         }
     }
     async fn fixture(&self) -> Fixture {
@@ -106,6 +133,7 @@ impl Provider {
                 api_key: "deepseek-fixture-secret".into(),
                 endpoint: self.endpoint.clone(),
                 model: self.model.clone(),
+                output: self.output,
             },
         )
         .await
@@ -124,8 +152,27 @@ impl Provider {
 }
 
 #[tokio::test]
+async fn deepseek_envelope_protocol_remains_available_without_retries() {
+    let provider = Provider::with_model("deepseek-flash").await;
+    let f = provider.fixture().await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let body = f.turn_body(device, session, 1, "text");
+    for _ in 0..2 {
+        let response = f.post_json("/v1/turns", body.clone()).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.json::<Value>().await.unwrap()["answer"], "Четыре");
+    }
+    assert_eq!(provider.requests.lock().unwrap().len(), 1);
+    f.assert_clean();
+}
+
+#[tokio::test]
 async fn pro_selection_is_explicit_and_never_sends_images_or_captures() {
-    let provider = Provider::with_model("deepseek-v4-pro").await;
+    let provider =
+        Provider::with_output("deepseek-v4-pro", bob_backend::DeepSeekOutput::Split).await;
     let f = provider.fixture().await;
     let device = uuid::Uuid::new_v4();
     let session = uuid::Uuid::new_v4();
