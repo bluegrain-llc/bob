@@ -2,6 +2,8 @@ package dev.bob.assistant
 
 import android.content.Intent
 import android.os.SystemClock
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -18,6 +20,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.Locale
 
 /** Coordinator and real Android sockets, isolated from the production account. */
 class WakePreparationDeviceTest {
@@ -182,6 +185,41 @@ class WakePreparationDeviceTest {
             assertTrue(events.all { it.getLong("revision") == revision && it.getString("selected_session_id") == selected })
             assertTrue(turns.tryReceive().isFailure)
             assertEquals(selected, BobRuntime.state.value.selectedDialog)
+        }
+    }
+    @Test fun newDialogResumesOrdinaryMicrophoneInput() = runBlocking {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("bobWakePreparation") == "true")
+        fixture { _, turns, _, _ ->
+            val manager = context.getSystemService(android.media.AudioManager::class.java)
+            val oldVolume = manager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+            fun volume(value: Int) {
+                android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand("cmd media_session volume --stream 3 --set $value")).use { it.readBytes() }
+            }
+            var speaker: TextToSpeech? = null
+            try {
+                command("Боб, проснись"); waitFor { BobRuntime.state.value.mode == ListeningMode.AWAKE }
+                val previous = BobRuntime.state.value.selectedDialog
+                command("Начни новый диалог про тормоза")
+                waitFor { BobRuntime.state.value.selectedDialog != previous && BobRuntime.state.value.activity == InteractionActivity.IDLE }
+                val ready = CompletableDeferred<Int>()
+                withContext(Dispatchers.Main) { speaker = TextToSpeech(context) { ready.complete(it) } }
+                assertEquals(TextToSpeech.SUCCESS, withTimeout(15_000) { ready.await() })
+                speaker!!.language = Locale.forLanguageTag("ru-RU")
+                speaker!!.voices.firstOrNull { it.name == "ru-ru-x-ruf-local" }?.let { speaker!!.voice = it }
+                speaker!!.setSpeechRate(0.85f)
+                speaker!!.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                volume(12)
+                val done = CompletableDeferred<Unit>()
+                speaker!!.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(id: String?) {}
+                    override fun onDone(id: String?) { done.complete(Unit) }
+                    @Deprecated("Android callback") override fun onError(id: String?) { done.completeExceptionally(IllegalStateException("TTS failed")) }
+                })
+                assertEquals(TextToSpeech.SUCCESS, speaker!!.speak("Сколько будет два плюс два?", TextToSpeech.QUEUE_FLUSH, null, "resume-fixture"))
+                withTimeout(20_000) { done.await(); turns.receive() }
+                waitFor { BobRuntime.state.value.history.any { it.role == "assistant" } }
+                assertTrue(BobRuntime.state.value.history.first { it.role == "user" }.text.contains("два плюс два"))
+            } finally { speaker?.shutdown(); volume(oldVolume) }
         }
     }
 }
