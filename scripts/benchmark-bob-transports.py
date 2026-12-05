@@ -3,9 +3,10 @@
 
 Build backend/target/release/bob-backend first. Requires Python requests, bwrap,
 and an authenticated Codex CLI. Uses Fast processing on the existing account.
-Two isolated loopback backends get random fixture credentials and private SQLite
+Isolated loopback backends get random fixture credentials and private SQLite
 stores; production configuration, conversations and phone data are untouched.
 Capture results are synthetic; timings exclude real camera, microphone and TTS.
+Use app-server-template to include immutable empty-template cache routing.
 """
 import argparse
 import re
@@ -54,9 +55,14 @@ class Backend:
             "BOB_WORK_ROOT": str(self.root / "work"),
             "BOB_DB_PATH": str(self.root / "fixture.sqlite3"),
             "BOB_CODEX_TRANSPORT": transport,
+            "BOB_CODEX_CACHE_ROUTING": (
+                "template" if transport == "app-server-template" else "thread"
+            ),
             "BOB_CODEX_MODEL": "gpt-6.1-terra",
             "OPENAI_API_KEY": "",
         }
+        if transport == "app-server-template":
+            env["BOB_CODEX_TRANSPORT"] = "app-server"
         self.errors = open(self.root / "server.log", "w")
         self.process = subprocess.Popen(
             [str(ROOT / "backend/target/release/bob-backend")],
@@ -252,7 +258,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repeats", type=int, choices=range(1, 11), default=3)
     parser.add_argument(
-        "--transports", nargs="+", choices=["exec", "app-server"], default=["exec", "app-server"]
+        "--transports",
+        nargs="+",
+        choices=["exec", "app-server", "app-server-template"],
+        default=["exec", "app-server"],
     )
     parser.add_argument("--cases", nargs="+", choices=QUESTIONS, default=list(QUESTIONS))
     parser.add_argument(
@@ -298,9 +307,12 @@ if __name__ == "__main__":
                             "error": str(e),
                         }
                     print(json.dumps(dict(repeat=repeat, **row), ensure_ascii=False), flush=True)
-        if options.skip_quality or "app-server" not in options.transports:
+        if options.skip_quality or not any(t.startswith("app-server") for t in options.transports):
             raise SystemExit(0)
-        backend = next(b for b in backends if b.transport == "app-server")
+        backend = next(
+            (b for b in backends if b.transport == "app-server-template"),
+            next(b for b in backends if b.transport.startswith("app-server")),
+        )
         for case, question in [
             ("video_start", "Сними видео со звуком, я покажу работу двигателя."),
             ("video_stop", "Теперь закончи видеосъёмку и сохрани ролик."),

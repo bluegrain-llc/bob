@@ -1,5 +1,6 @@
 //! Serialized persistent transport. Every model step gets a fresh ephemeral
 //! thread; application-owned history remains the only conversational context.
+//! Optional empty-template forks share cache routing, never conversational turns.
 use super::*;
 use base64::{Engine, prelude::BASE64_STANDARD};
 use serde_json::{Value, json};
@@ -29,6 +30,7 @@ pub(super) struct Server {
     pending: std::collections::VecDeque<Value>,
     work_root: PathBuf,
     max_frame: usize,
+    template: Option<PathBuf>,
     // Dropped before the temporary mount sources: kill the whole process group
     // on failure/cancellation, including bwrap and its Codex child.
     _group: ProcessGroup,
@@ -84,6 +86,39 @@ impl Server {
         tokio::fs::create_dir(&empty).await.map_err(|_| failed())?;
         let blank = dir.path().join("blank");
         tokio::fs::write(&blank, "").await.map_err(|_| failed())?;
+        let template = if config.codex_cache_routing == CodexCacheRouting::Template {
+            let id = Uuid::new_v4();
+            let timestamp = chrono::DateTime::<chrono::Utc>::from_timestamp(store::now(), 0)
+                .ok_or_else(failed)?
+                .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+            // Codex 0.171.0's path-based ephemeral fork uses this metadata ID
+            // for cache routing. There are no user messages, images or results
+            // in this file, and a child never becomes another child's source.
+            let name_time = timestamp.replace(':', "-");
+            let path = dir.path().join(format!(
+                "rollout-{}-{id}.jsonl",
+                name_time.trim_end_matches('Z')
+            ));
+            let metadata = json!({"timestamp":timestamp,"type":"session_meta","payload":{
+                "id":id,"session_id":id,"timestamp":timestamp,"cwd":dir.path(),
+                "originator":"bob_backend","cli_version":"0.171.0","source":"cli",
+                "model_provider":"openai","history_mode":"legacy",
+                "base_instructions":{"text":include_str!("bob_instructions.txt")}
+            }});
+            tokio::fs::write(&path, format!("{metadata}\n"))
+                .await
+                .map_err(|_| failed())?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                tokio::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
+                    .await
+                    .map_err(|_| failed())?;
+            }
+            Some(path)
+        } else {
+            None
+        };
         let mut command = Command::new("bwrap");
         command
             .args([
@@ -117,6 +152,11 @@ impl Server {
             if target.exists() {
                 command.arg("--ro-bind").arg(&blank).arg(target);
             }
+        }
+        if let Some(path) = &template {
+            // Codex and any native tool cannot turn the template into a
+            // conversation store, even though runtime bookkeeping is writable.
+            command.arg("--ro-bind").arg(path).arg(path);
         }
         command
             .arg("--")
@@ -158,6 +198,7 @@ impl Server {
             pending: std::collections::VecDeque::new(),
             work_root,
             max_frame: 128 * 1024,
+            template,
             _group: group,
             _directory: dir,
         };
@@ -253,12 +294,26 @@ impl Server {
             .prefix("request-")
             .tempdir_in(&self.work_root)
             .map_err(|_| failed())?;
-        let thread = self.call("thread/start", json!({
+        let mut params = json!({
             "model":config.codex_model.as_deref().unwrap_or("gpt-6.1-terra"),
             "ephemeral":true,"cwd":directory.path(),"sandbox":"read-only","approvalPolicy":"never",
             "baseInstructions":include_str!("bob_instructions.txt"),"developerInstructions":"",
             "serviceTier":"fast","config":{"project_doc_max_bytes":0}
-        })).await?;
+        });
+        let method = if config.codex_cache_routing == CodexCacheRouting::Template {
+            params["threadId"] = json!("");
+            params["path"] = json!(self.template.as_ref().ok_or_else(failed)?);
+            params["excludeTurns"] = json!(true);
+            "thread/fork"
+        } else {
+            "thread/start"
+        };
+        let thread = self.call(method, params).await?;
+        if config.codex_cache_routing == CodexCacheRouting::Template
+            && thread["thread"]["ephemeral"].as_bool() != Some(true)
+        {
+            return Err(failed());
+        }
         let thread_id = thread["thread"]["id"].as_str().ok_or_else(failed)?;
         let mut input = vec![json!({"type":"text","text":prompt,"text_elements":[]})];
         for image in images {
@@ -402,6 +457,7 @@ mod tests {
                 codex_model: None,
                 codex_home: home,
                 codex_transport: CodexTransport::AppServer,
+                codex_cache_routing: CodexCacheRouting::Thread,
                 work_root: work,
                 transcription_timeout: Duration::from_secs(1),
                 codex_timeout: Duration::from_secs(2),
@@ -609,5 +665,129 @@ mod tests {
             "agent_failed"
         );
         assert!(f.state.codex_server.lock().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn template_warming_has_no_turn_and_forks_only_immutable_empty_metadata() {
+        let mut f = Fixture::new();
+        f.state.config.codex_cache_routing = CodexCacheRouting::Template;
+        warm(&f.state);
+        timeout(Duration::from_secs(3), async {
+            while f.state.codex_server.lock().await.is_none() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert!(!f.state.config.work_root.join("templates").exists());
+        assert!(!f.state.config.work_root.join("threads").exists());
+        let first =
+            json!({"fixture_mode":"normal","expected_images":0,"question":"FIRST_DIALOG_CANARY"});
+        assert!(
+            run(&f.state, &f.state.config, &first.to_string(), &[])
+                .await
+                .is_ok()
+        );
+        let mut config = f.state.config.clone();
+        config.codex_model = Some("fixture-override".into());
+        let second =
+            json!({"fixture_mode":"early","expected_images":1,"question":"OTHER_DIALOG_CANARY"});
+        assert!(
+            run(
+                &f.state,
+                &config,
+                &second.to_string(),
+                &[b"fixture-jpeg".to_vec()]
+            )
+            .await
+            .is_ok()
+        );
+        assert!(f.answer("normal").await.is_ok());
+        assert_eq!(f.pids().len(), 1);
+        let entries = std::fs::read_to_string(f.state.config.work_root.join("templates")).unwrap();
+        let templates: Vec<Value> = entries
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert_eq!(templates.len(), 3);
+        assert!(templates.iter().all(|v| v == &templates[0]));
+        let content = std::fs::read_to_string(templates[0]["path"].as_str().unwrap()).unwrap();
+        assert!(!content.contains("DIALOG_CANARY"));
+        let threads = std::fs::read_to_string(f.state.config.work_root.join("threads")).unwrap();
+        assert_eq!(
+            threads
+                .lines()
+                .collect::<std::collections::HashSet<_>>()
+                .len(),
+            3
+        );
+    }
+
+    #[tokio::test]
+    async fn unsupported_template_fork_never_falls_back_to_a_model_turn() {
+        let mut f = Fixture::new();
+        f.state.config.codex_cache_routing = CodexCacheRouting::Template;
+        let marker = f.state.config.work_root.join("fail-fork");
+        std::fs::write(&marker, "fixture").unwrap();
+        assert_eq!(f.answer("normal").await.unwrap_err().code, "agent_failed");
+        assert_eq!(f.pids().len(), 1);
+        assert!(!f.state.config.work_root.join("threads").exists());
+        assert!(f.state.codex_server.lock().await.is_none());
+        std::fs::remove_file(marker).unwrap();
+        assert!(f.answer("normal").await.is_ok());
+        assert_eq!(f.pids().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn non_ephemeral_fork_reply_is_rejected_before_sending_user_data() {
+        let mut f = Fixture::new();
+        f.state.config.codex_cache_routing = CodexCacheRouting::Template;
+        std::fs::write(f.state.config.work_root.join("non-ephemeral"), "fixture").unwrap();
+        assert_eq!(f.answer("normal").await.unwrap_err().code, "agent_failed");
+        assert!(!f.state.config.work_root.join("turns").exists());
+        assert!(f.state.codex_server.lock().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn cancelled_template_child_is_not_retained_by_the_next_runtime() {
+        let mut f = Fixture::new();
+        f.state.config.codex_cache_routing = CodexCacheRouting::Template;
+        let state = f.state.clone();
+        let task = tokio::spawn(async move {
+            run(
+                &state,
+                &state.config,
+                &json!({"fixture_mode":"hang","expected_images":0,"question":"CANCELLED_SECRET"})
+                    .to_string(),
+                &[],
+            )
+            .await
+        });
+        let marker = f.state.config.work_root.join("descendant");
+        wait_for(|| marker.exists()).await;
+        let descendant = std::fs::read_to_string(marker).unwrap().parse().unwrap();
+        let pid = f.pids()[0];
+        let log = f.state.config.work_root.join("templates");
+        let first: Value = serde_json::from_str(
+            std::fs::read_to_string(&log)
+                .unwrap()
+                .lines()
+                .next()
+                .unwrap(),
+        )
+        .unwrap();
+        task.abort();
+        let _ = task.await;
+        wait_for(|| !running(pid) && !running(descendant)).await;
+        assert!(!std::path::Path::new(first["path"].as_str().unwrap()).exists());
+        assert!(f.answer("normal").await.is_ok());
+        let entries = std::fs::read_to_string(log).unwrap();
+        let last: Value = serde_json::from_str(entries.lines().last().unwrap()).unwrap();
+        assert_ne!(first["id"], last["id"]);
+        assert!(
+            !std::fs::read_to_string(last["path"].as_str().unwrap())
+                .unwrap()
+                .contains("CANCELLED_SECRET")
+        );
     }
 }

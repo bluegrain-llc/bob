@@ -80,6 +80,7 @@ impl Fixture {
             codex_bin: bin,
             codex_model: None,
             codex_transport: CodexTransport::Exec,
+            codex_cache_routing: bob_backend::CodexCacheRouting::Thread,
             codex_home: root.path().join("codex-home"),
             work_root: root.path().join("requests"),
             transcription_timeout: Duration::from_secs(2),

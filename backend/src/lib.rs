@@ -33,6 +33,12 @@ pub enum CodexTransport {
     AppServer,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum CodexCacheRouting {
+    Thread,
+    Template,
+}
+
 #[derive(Clone)]
 pub struct Config {
     pub bind: String,
@@ -42,6 +48,7 @@ pub struct Config {
     pub codex_bin: PathBuf,
     pub codex_model: Option<String>,
     pub codex_transport: CodexTransport,
+    pub codex_cache_routing: CodexCacheRouting,
     pub codex_home: PathBuf,
     pub work_root: PathBuf,
     pub transcription_timeout: Duration,
@@ -71,6 +78,11 @@ impl Config {
                 Ok("app-server") => CodexTransport::AppServer,
                 Ok("exec") | Err(_) => CodexTransport::Exec,
                 _ => anyhow::bail!("BOB_CODEX_TRANSPORT: ожидается exec или app-server"),
+            },
+            codex_cache_routing: match env::var("BOB_CODEX_CACHE_ROUTING").as_deref() {
+                Ok("template") => CodexCacheRouting::Template,
+                Ok("thread") | Err(_) => CodexCacheRouting::Thread,
+                _ => anyhow::bail!("BOB_CODEX_CACHE_ROUTING: ожидается thread или template"),
             },
             codex_home: env::var_os("CODEX_HOME")
                 .map(PathBuf::from)

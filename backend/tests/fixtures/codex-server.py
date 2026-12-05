@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 # Protocol fixture only, included by Rust tests; never launched in production.
 import base64
+import errno
 import json
 import os
 import pathlib
@@ -8,6 +9,7 @@ import subprocess
 import sys
 import time
 import tomllib
+import uuid
 
 home, work = pathlib.Path(__HOME__), pathlib.Path(__WORK__)
 config = tomllib.loads((home / 'config.toml').read_text())
@@ -25,6 +27,8 @@ with (work / 'pids').open('a') as file:
     file.write(str(os.getpid()) + '\n')
 threads = {}
 cleanup_error = False
+template_path = None
+template_bytes = None
 
 def send(value):
     print(json.dumps(value, ensure_ascii=False), flush=True)
@@ -35,7 +39,37 @@ for line in sys.stdin:
     if 'id' not in request:
         continue
     result = {}
-    if method == 'thread/start':
+    if method in ('thread/start', 'thread/fork'):
+        if method == 'thread/fork':
+            path = pathlib.Path(params['path'])
+            content = path.read_bytes()
+            assert len(content.splitlines()) == 1
+            header = json.loads(content)
+            assert set(header) == {'timestamp', 'type', 'payload'}
+            assert header['type'] == 'session_meta'
+            meta = header['payload']
+            assert meta['id'] == meta['session_id']
+            uuid.UUID(meta['id'])
+            assert meta['base_instructions']['text'] == params['baseInstructions']
+            assert meta['source'] == 'cli' and meta['history_mode'] == 'legacy'
+            assert meta['model_provider'] == 'openai'
+            assert pathlib.Path(meta['cwd']) == path.parent == pathlib.Path.cwd()
+            assert path.stat().st_mode & 0o777 == 0o600
+            assert params['threadId'] == '' and params['excludeTurns'] is True
+            assert template_path is None or (template_path == str(path) and template_bytes == content)
+            template_path, template_bytes = str(path), content
+            try:
+                with path.open('a') as file:
+                    file.write('must never change source')
+                raise AssertionError('template was writable')
+            except OSError as error:
+                assert error.errno == errno.EROFS
+            assert path.read_bytes() == content
+            with (work / 'templates').open('a') as file:
+                file.write(json.dumps({'id': meta['id'], 'path': str(path)}) + '\n')
+            if (work / 'fail-fork').exists():
+                send({'id': request['id'], 'error': {'code': -32601, 'message': 'unsupported fork fixture'}})
+                continue
         assert params['ephemeral'] and params['sandbox'] == 'read-only'
         assert params['approvalPolicy'] == 'never' and params['developerInstructions'] == ''
         assert params['config']['project_doc_max_bytes'] == 0
@@ -45,8 +79,10 @@ for line in sys.stdin:
         threads[thread_id] = 0
         with (work / 'threads').open('a') as file:
             file.write(thread_id + '\n')
-        result = {'thread': {'id': thread_id}}
+        result = {'thread': {'id': thread_id, 'ephemeral': not (work / 'non-ephemeral').exists()}}
     elif method == 'turn/start':
+        with (work / 'turns').open('a') as file:
+            file.write(params['threadId'] + '\n')
         tid = params['threadId']
         assert threads[tid] == 0
         threads[tid] += 1

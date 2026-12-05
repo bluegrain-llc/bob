@@ -31,6 +31,7 @@ async fn main() -> anyhow::Result<()> {
             .into(),
         codex_model: std::env::var("BOB_CODEX_MODEL").ok(),
         codex_transport: CodexTransport::Exec,
+        codex_cache_routing: bob_backend::CodexCacheRouting::Thread,
         codex_home: std::env::var_os("CODEX_HOME")
             .map(Into::into)
             .unwrap_or_else(|| {

@@ -313,3 +313,63 @@ python3 scripts/benchmark-bob-claude-runtime.py --model haiku --repeats 3
 ```
 
 The published script also passed all seven results of a fresh one-repeat live run after adding deadline enforcement and cumulative-counter handling. Its warm text/photo/negative times were 862/3,214/788 ms; the slower photo repeat illustrates serving variability. No physical-phone validation was possible in these experiments because the Samsung was disconnected.
+
+## Experiment 10: share cache routing without sharing dialogs
+
+`BOB_CODEX_CACHE_ROUTING=template` is an opt-in for the persistent app-server. Codex 0.171.0 uses an ephemeral root fork's metadata session ID for cache routing. Each model step now forks a fresh ephemeral child from one runtime-private, one-line metadata file containing only a UUID, runtime metadata and Bob's static instructions. The source never contains a question, image, tool result or answer. A read-only mount prevents the runtime from appending to it. Children have separate IDs and working directories, receive bounded application-owned history, and never become another child's source. Cancellation removes the runtime/template; the next explicit request creates a new key. Initialization makes no model turn.
+
+The implementation checks that the fork response is ephemeral before sending user input. Unsupported forks and protocol errors fail closed without an automatic retry. The default `thread` route, exec transport and compatibility API remain available. The path-based fork and rollout metadata format depend on Codex 0.171.0; an upgrade needs revalidation. This route also selects a legacy native harness with fewer unused tool/collaboration descriptions: arithmetic input fell from about 7,073 to 4,783 tokens. Its warm cached prefix was about 4,608 tokens. The measured gain therefore cannot be attributed solely to cache routing.
+
+A local unauthenticated Responses fixture checked two child requests: their cache keys matched, while the second contained neither the first question nor its answer. This checks the native request construction without sending app data externally. Four new Rust tests cover an immutable source, unique child IDs/images/model overrides, cancellation and template replacement, unsupported fork rejection, and rejection of non-ephemeral replies before user data is dispatched. All 35 Rust tests, formatting, clippy with warnings denied and the release build pass.
+
+### Actual Rust API comparison
+
+Three alternating repeats per fixture used two isolated loopback backends with private databases, random fixture credentials, Terra/none/Fast, and the same rules/schema. All eighteen timed trials and four video/history/isolation checks passed. The photo is a synthetic red JPEG; video tool statuses are simulated.
+
+| Fixture | Independent-thread samples (ms) | Template samples (ms) | Previous median | Template median |
+|---|---|---|---:|---:|
+| Text | 3,501 / 3,848 / 2,768 | 3,146 / 1,949 / 3,492 | 3,501 ms | **3,146 ms** |
+| Photo decision + image answer | 6,265 / 5,489 / 5,770 | 4,416 / 4,200 / 4,908 | 5,770 ms | **4,416 ms** |
+| Negated capture | 5,408 / 3,414 / 3,008 | 2,605 / 2,207 / 2,892 | 3,414 ms | **2,605 ms** |
+
+A preceding standalone app-server prototype passed all 25 results (three paired repeats plus seven action/context checks); its medians were text 2,837→2,243 ms, photo 5,352→4,759 ms and negation 2,976→2,354 ms. The first cold template request can be slower. Neither comparison establishes p95 or a guaranteed per-request saving.
+
+```sh
+cargo build --locked --release --manifest-path backend/Cargo.toml
+python3 scripts/benchmark-bob-transports.py \
+  --transports app-server app-server-template --repeats 3
+```
+
+### Physical Samsung: speech end through audible answer
+
+The reconnected Samsung SM-G996B used real speaker-to-microphone Russian fixtures, Vosk, actual camera capture/save, deployed WebSocket backend and Android TTS. Temporary hooks timestamped shared-microphone RMS in 10 ms windows and service stages; the first two consecutive windows above a pre-measured noise threshold locate answer onset. This is an acoustic approximation, not a perceptual listening study. Each variant uses three fresh-dialog trials per case. Wake/setup and question playback occur before the measured interval. The normal 0.4.5 APK was restored after profiling; no endpoint, capture policy or transcriber changed.
+
+| Flow | Independent-thread samples (s) | Template samples (s) | Previous median | Template median |
+|---|---|---|---:|---:|
+| Text | 7.330 / 4.450 / 5.009 | 4.661 / 3.821 / 4.440 | 5.009 s | **4.440 s** |
+| Photo | 8.489 / 10.689 / 10.480 | 8.570 / 8.799 / 8.460 | 10.480 s | **8.570 s** |
+
+Text improved 11% and photo 18% by these medians. Baseline and candidate blocks ran sequentially, so network/serving variation can affect the comparison. An earlier unchanged baseline attempt failed on an empty local transcript after four completed samples; its partial trace was retained, and the unchanged baseline was repeated. These measurements do not establish workshop recognition accuracy or the 500 ms goal.
+
+The template photo trial nearest its median has this additive breakdown:
+
+| Stage | Time |
+|---|---:|
+| Speech end → silence endpoint | 1.359 s |
+| Final transcription | 0.155 s |
+| Phone preparation | 0.047 s |
+| Model photo decision + backend/phone round trip | 3.109 s |
+| Dispatch + camera opening | 0.104 s |
+| Capture and local save | 0.867 s |
+| Close camera, prepare attachment and receipt | 0.041 s |
+| Image answer + backend/phone round trip | 2.449 s |
+| Save answer + first audible TTS sound | 0.439 s |
+| **Total** | **8.570 s** |
+
+Backend model-phase timers for this exact trial were 3.045 and 2.272 seconds. Subtracting their sum leaves **3.253 seconds outside model execution**, including endpointing, recognition, transport/orchestration, real photo acquisition and TTS startup. The median-total template text trial was 4.440 seconds: 2.579 seconds in the backend model phase and **1.861 seconds outside it**. Full answer playback and return to listening take an additional 5.40 seconds for this photo answer and 1.08 seconds for text; they are excluded from first-audible latency. The photo view was dark/blurred and the answer reported that limitation. The model still chose capture; no local visual-question bypass was added.
+
+### Other ideas tested and rejected
+
+Fresh prestarted Claude Haiku 5.5 processes preserve per-request isolation, unlike experiment 9's history-retaining process. Starting each fresh CLI 1.5 seconds before text input / 1.0 second before an image step, then accepting its complete structured result without waiting for CLI exit, passed 34 fixture results. Text median fell from 1,894 to 763 ms; photo from 5,649 to 3,317 ms. Preparation time is excluded to represent overlap with speaking/capture. Accepting strict JSON within an exact single Markdown fence instead of Claude's schema-output wrapper passed 16 further results, with 624 ms text and 2,254 ms photo medians. Unwrapped strict-JSON parsing failed three of sixteen cases. These are private prototypes, not a production Claude adapter or free Anthropic API measurement, and exclude phone costs.
+
+CPU-only llama.cpp b13007 probes of Qwen3.5 0.8B and 2B tested a smaller local model instead of making unsupported speed estimates. Warm arithmetic medians were 576 and 806 ms, but the full Bob action/answer suite passed only 9/16 and 8/16 cases. A shorter action-only router reached 228–415 ms while passing only 3/11 cases, including unsafe capture decisions on negated/unrelated requests. A 2B native-tool variant passed 3/10. These models were rejected; the existing Ollama service and production provider were not changed. Gemini's promised private key remains absent, so no Gemini speed result is claimed.
