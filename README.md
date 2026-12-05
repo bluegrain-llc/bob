@@ -12,6 +12,8 @@ Source: [bluegrain-llc/bob](https://github.com/bluegrain-llc/bob).
 
 Requires Rust, a logged-in Codex CLI supporting `--ignore-user-config` and `--ephemeral`, and Tailscale on both devices. An OpenAI API key with access to `gpt-transcribe` is optional and needed only for cloud transcription. Codex is authenticated independently from transcription. The API key stays on Linux.
 
+Conversational turns also require `--strict-config`, `model_instructions_file` and the settings in [Bob's invocation profile](backend/src/codex_profile.txt). The deployed Codex 0.165.0 was verified with this profile. Unsupported settings fail the request; they do not silently restore the coding-agent prompt. The [latency notes](docs/latency.md) include the opt-in live benchmark.
+
 ```sh
 python3 scripts/configure.py
 # Optional cloud transcription: set OPENAI_API_KEY in backend/.env, never in the APK.

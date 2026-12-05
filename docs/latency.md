@@ -77,3 +77,27 @@ adb -s <serial> shell am instrument -w \
 ### Model transport probes
 
 Small isolated probes also used a persistent Codex app-server, a short Russian prompt, fresh ephemeral threads, the same arithmetic question and no tools. Three Terra runs over stdio reached the first text delta in 2.574/2.842/2.606 s; three over local WebSocket took 3.090/3.728/2.985 s. These sequential tiny samples do not establish a transport ranking, but do not support claiming a model speedup from WebSocket alone. A Luna/stdio probe took 2.462/3.478/2.898 s and did not improve the median. No model or service-tier change was deployed from these probes. Their prompts differ from the full Bob orchestration, so comparison to the baseline is exploratory.
+
+## Experiment 3: remove the coding-agent prompt and unused tools
+
+Codex previously received its general coding-agent instructions plus Bob's Russian rules as the user prompt. Conversational turns now use the supported `model_instructions_file` replacement with the same Bob rules. The private temporary file contains only app-owned text. The question, selected history, settings and tool results remain JSON on stdin. The app-tool schema is unchanged. A shared per-invocation profile disables shell, subagents, manual file-image viewing, image generation, sleep, apps, plugins, workflows, Code Mode, planning and web search. Image attachments still reach the model directly. The read-only sandbox, ignored user config/rules, ephemeral working directories, cancellation and execution bounds remain in force. Strict configuration rejects unsupported settings.
+
+`scripts/benchmark-codex-prompts.py` compares the prior coding prompt with this exact profile and schema. It starts a fresh private CLI directory for every phase, alternates order between repeats, uses three repeats per case, checks that ordinary/negated questions do not request capture, and checks that a visual question requests the synthetic red photo and correctly answers after receiving it. It sends only fixture text/image through the existing Codex login; it uses no phone/backend credential.
+
+| Fixture | Previous samples (ms) | Bob profile samples (ms) | Previous median (ms) | Bob median (ms) |
+|---|---|---|---:|---:|
+| Text arithmetic | 4,197 / 7,548 / 3,669 | 3,469 / 3,451 / 3,621 | 4,197 | 3,469 |
+| Model photo decision plus image answer | 10,210 / 9,555 / 6,910 | 7,039 / 8,200 / 6,983 | 9,555 | 7,039 |
+| Negated capture plus arithmetic | 3,747 / 4,180 / 3,853 | 3,417 / 6,220 / 4,074 | 3,853 | 4,074 |
+
+The arithmetic first-phase input fell from about 16,663 to 7,966 tokens. All answers and expected tool choices passed. The text and photo medians improved; the negated case regressed and the samples show substantial serving variation. Three repeats do not establish p95 or guarantee a per-request gain. The photo fixture excludes microphone, camera acquisition, phone transport and TTS, so these are model/CLI component times, not end-to-end response times. The 500 ms target remains unmet.
+
+All 23 Rust tests and clippy passed, including private app-owned rules separated from an instruction-shaped question, normal history isolation, idempotency, capture validation and disconnect cancellation. The physical Samsung live model-capture flow passed (80.234 s total test duration), including real photo delivery, model video controls and cleaned offline spoken stop. The live dialog flow passed (95.802 s total suite duration), covering selected context, new-dialog isolation, configuration preview/application, explicit photo and video questions, and return to sleep. These full test durations are not per-answer latency measurements. A final real-CLI check also accepted the strict profile and answered a negated-capture arithmetic request without capture.
+
+```sh
+python3 scripts/benchmark-codex-prompts.py --model gpt-6.1-terra --profile lean
+```
+
+Exploratory instruction-only runs had smaller, inconsistent gains. An earlier `base_instructions` CLI override was found to be ignored; those timings do not prove that replacement worked. The supported file setting was then verified, and the retained benchmark rejects ignored-setting warnings. `--strict-config` was added afterward as the production guard; it does not change the accepted model request.
+
+Native MCP photo prototypes successfully returned an image within one CLI invocation, but did not improve the initial three photo samples (structured 8.985/6.868/9.459 s; native 8.885/11.555/8.403 s). A subsequent experiment mixing native and JSON capture instructions produced duplicate photo requests and was rejected. Native capture was not shipped from these trials. Separate service-tier probes still took seconds to first text; no paid tier or model change was deployed.
