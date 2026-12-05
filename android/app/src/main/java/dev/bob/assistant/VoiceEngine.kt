@@ -22,6 +22,12 @@ import java.util.concurrent.atomic.AtomicInteger
 
 data class VoiceClip(val wav: ByteArray, val localTranscript: Result<String>? = null, val startSample: Long = 0, val endSample: Long = 0, val command: RoutedCommand? = null)
 
+private sealed interface DecoderEvent {
+    data class Begin(val pcm: ByteArray, val generation: Int, val awake: Boolean) : DecoderEvent
+    data class Audio(val pcm: ByteArray, val generation: Int) : DecoderEvent
+    data class End(val utterance: PendingUtterance, val queuedNanos: Long) : DecoderEvent
+}
+
 private data class PendingUtterance(val wav: ByteArray, val start: Long, val end: Long, val generation: Int, val awake: Boolean, val filming: Boolean, val conversational: Boolean)
 
 class VoiceEngine(
@@ -88,29 +94,55 @@ class VoiceEngine(
                         ready.complete(Unit)
                         val ring = PcmRing()
                         val buffer = ShortArray(1600)
-                        val clips = Channel<PendingUtterance>(2)
+                        // Bound queued PCM without blocking the shared microphone/video reader.
+                        val clips = Channel<DecoderEvent>(128)
+                        fun enqueue(event: DecoderEvent) {
+                            check(clips.trySend(event).isSuccess) { "Телефон не успевает распознавать команды. Повторите запуск" }
+                        }
                         val decoder = launch(Dispatchers.Default) {
                             val recordingControls = RecordingControls()
                             var decodedGeneration = generation.get()
-                            for (pending in clips) {
-                                if (pending.generation != generation.get() || !listening.get()) continue
-                                if (decodedGeneration != pending.generation) { recordingControls.reset(); decodedGeneration = pending.generation }
-                                val pcm = pending.wav.copyOfRange(44, pending.wav.size)
-                                val decoded = runCatching { transcribePcm(model, pcm) { ensureActive() } }
-                                ensureActive()
-                                val text = decoded.getOrNull().orEmpty()
-                                val wakeConfirmed = !pending.awake && WakePhrases.matches(recognizeGrammar(model, pcm, WakePhrases.GRAMMAR)) && CommandRouter.normalized(text).split(' ').contains("проснись")
-                                BobRuntime.voiceDiagnostics?.invoke("decoded: $text; wakeConfirmed=$wakeConfirmed")
-                                val constrained = if (pending.awake) recognizeGrammar(model, pcm, LocalCommandGrammar.GRAMMAR) else ""
-                                val localCommand = LocalCommandGrammar.confirm(text, constrained)
-                                val controlText = if (CommandRouter.normalized(text) in setOf("боб", "бог", "вот") && CommandRouter.normalized(constrained) == "боб") "боб" else text
-                                val recordingControl = if (pending.filming) recordingControls.feed(controlText, pending.start, pending.end) else null
-                                val command = if (wakeConfirmed) RoutedCommand(LocalCommand.WAKE, CommandRouter.normalized(text).substringAfter("проснись").trim()) else recordingControl?.command ?: localCommand ?: CommandRouter.route(text, pending.awake).takeIf { pending.awake }
-                                val control = command?.command in setOf(LocalCommand.SLEEP, LocalCommand.CANCEL, LocalCommand.VIDEO_STOP)
-                                if (pending.generation == generation.get() && (pending.conversational || wakeConfirmed || control)) onClip(VoiceClip(pending.wav, decoded, recordingControl?.start ?: pending.start, pending.end, command))
-                                // A rejected wake candidate releases wake detection without exposing speech.
-                                else if (!pending.awake && pending.generation == generation.get()) onClip(VoiceClip(pending.wav, null, pending.start, pending.end))
-                            }
+                            var activeGeneration = -1
+                            var speech: StreamingSpeechDecoder? = null
+                            try {
+                                for (event in clips) {
+                                    ensureActive()
+                                    when (event) {
+                                        is DecoderEvent.Begin -> {
+                                            speech?.close(); speech = null
+                                            activeGeneration = event.generation
+                                            if (event.generation == generation.get() && listening.get()) {
+                                                speech = StreamingSpeechDecoder(model, event.awake)
+                                                speech.append(event.pcm)
+                                            }
+                                        }
+                                        is DecoderEvent.Audio -> {
+                                            if (event.generation == activeGeneration && event.generation == generation.get() && listening.get()) speech?.append(event.pcm)
+                                        }
+                                        is DecoderEvent.End -> {
+                                            val pending = event.utterance
+                                            val current = speech; speech = null
+                                            if (current == null) continue
+                                            val result = current.use {
+                                                if (pending.generation != activeGeneration || pending.generation != generation.get() || !listening.get()) return@use null
+                                                it.finish()
+                                            } ?: continue
+                                            if (decodedGeneration != pending.generation) { recordingControls.reset(); decodedGeneration = pending.generation }
+                                            val (decoded, constrained) = result
+                                            val text = decoded.getOrNull().orEmpty()
+                                            val wakeConfirmed = !pending.awake && WakePhrases.matches(constrained) && CommandRouter.normalized(text).split(' ').contains("проснись")
+                                            BobRuntime.voiceDiagnostics?.invoke("decoded: $text; wakeConfirmed=$wakeConfirmed; tail_ms=${(android.os.SystemClock.elapsedRealtimeNanos() - event.queuedNanos) / 1_000_000}")
+                                            val localCommand = LocalCommandGrammar.confirm(text, constrained)
+                                            val controlText = if (CommandRouter.normalized(text) in setOf("боб", "бог", "вот") && CommandRouter.normalized(constrained) == "боб") "боб" else text
+                                            val recordingControl = if (pending.filming) recordingControls.feed(controlText, pending.start, pending.end) else null
+                                            val command = if (wakeConfirmed) RoutedCommand(LocalCommand.WAKE, CommandRouter.normalized(text).substringAfter("проснись").trim()) else recordingControl?.command ?: localCommand ?: CommandRouter.route(text, pending.awake).takeIf { pending.awake }
+                                            val control = command?.command in setOf(LocalCommand.SLEEP, LocalCommand.CANCEL, LocalCommand.VIDEO_STOP)
+                                            if (pending.generation == generation.get() && (pending.conversational || wakeConfirmed || control)) onClip(VoiceClip(pending.wav, decoded, recordingControl?.start ?: pending.start, pending.end, command))
+                                            else if (!pending.awake && pending.generation == generation.get()) onClip(VoiceClip(pending.wav, null, pending.start, pending.end))
+                                        }
+                                    }
+                                }
+                            } finally { speech?.close() }
                         }
                         val timestamp = android.media.AudioTimestamp()
                         var audioEpoch = android.os.SystemClock.elapsedRealtimeNanos()
@@ -138,11 +170,13 @@ class VoiceEngine(
                             }
                             val current = clip
                             if (current != null) {
+                                val used = minOf(read, 320_000 - current.samplesAfterTrigger)
+                                enqueue(DecoderEvent.Audio(pcmBytes(buffer, used), seenGeneration))
                                 if (current.append(buffer, read)) {
                                     clip = null
                                     val conversational = awake.get() && !controlsOnly.get() && !filming.get()
                                     if (conversational) controlsOnly.set(true)
-                                    check(clips.trySend(PendingUtterance(current.wav(), clipStart, samplePosition, seenGeneration, awake.get(), filming.get(), conversational)).isSuccess) { "Телефон не успевает распознавать команды. Повторите запуск" }
+                                    enqueue(DecoderEvent.End(PendingUtterance(current.wav(), clipStart, samplePosition, seenGeneration, awake.get(), filming.get(), conversational), android.os.SystemClock.elapsedRealtimeNanos()))
                                     recognizer.reset(); ring.clear()
                                 }
                                 continue
@@ -153,6 +187,7 @@ class VoiceEngine(
                                     val preRoll = ring.snapshot()
                                     clipStart = samplePosition - preRoll.size
                                     clip = ClipRecorder(preRoll, maxOf(250.0, noise * 2.5))
+                                    enqueue(DecoderEvent.Begin(pcmBytes(preRoll), seenGeneration, true))
                                 } else if (energy < noise * 2) noise = noise * 0.98 + energy * 0.02
                                 continue
                             }
@@ -163,6 +198,7 @@ class VoiceEngine(
                                 val preRoll = ring.snapshot()
                                 clipStart = samplePosition - preRoll.size
                                 clip = ClipRecorder(preRoll, maxOf(250.0, noise * 2.5))
+                                enqueue(DecoderEvent.Begin(pcmBytes(preRoll), seenGeneration, awake.get()))
                                 onTrigger()
                             } else if (energy < noise * 2 || noise < 100) noise = noise * 0.98 + energy * 0.02
                         } } finally { clips.close(); withContext(NonCancellable) { decoder.cancelAndJoin() } }

@@ -21,14 +21,14 @@ class PcmRing(private val capacity: Int = 32_000) {
 }
 class ClipRecorder(preRoll: ShortArray, private val threshold: Double) {
     private val output = ByteArrayOutputStream().apply { write(pcmBytes(preRoll)) }
-    private var recorded = 0
+    var samplesAfterTrigger = 0; private set
     private var silence = 0
     fun append(chunk: ShortArray, length: Int): Boolean {
-        val used = minOf(length, 320_000 - recorded)
+        val used = minOf(length, 320_000 - samplesAfterTrigger)
         output.write(pcmBytes(chunk, used))
-        recorded += used
+        samplesAfterTrigger += used
         silence = if (rms(chunk, used) < threshold) silence + used else 0
-        return silence >= 19_200 || recorded >= 320_000
+        return silence >= 19_200 || samplesAfterTrigger >= 320_000
     }
     fun wav(): ByteArray = wav(output.toByteArray())
 }
