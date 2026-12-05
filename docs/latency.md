@@ -746,3 +746,110 @@ BOB_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-bob-transports.py \
   --transports app-server-template openai-mini --quality-only \
   --warmup-delay 1.5 --extended-quality
 ```
+
+## Experiment 21: native Realtime audio and turn detection
+
+Test a separate host prototype using the authenticated [Realtime WebSocket interface](https://developers.openai.com/api/docs/guides/realtime), native Russian input/output audio and Bob's common app-tool definitions. Requests use API billing/allowance, not the Codex login or free access. No app action executes, and no real microphone, camera or personal audio is used. Production remains on Codex; this experiment adds no Android Realtime implementation.
+
+The [VAD interface](https://developers.openai.com/api/docs/guides/realtime-vad) supports silence-based and semantic turn detection. Each trial opens a fresh session, streams synthetic PCM16/24 kHz in 20 ms chunks, and observes function requests without executing them. Realtime 2.1 Mini uses minimal reasoning and Marin output. A pass requires a complete correct final answer, no completed function request, and no returned audible response before the full input ends. Cancelled transcript fragments without audio are not audible responses. This is a small synthetic check, not workshop accuracy or production action validation.
+
+An initial six-sample comparison passes all text fixtures. With 200 ms server silence, first non-silent audio arrives 810 ms after speech for 2.1 Mini, 984 ms for 2.1 and 645 ms for older Realtime Mini. Semantic-high samples are 1,187 / 1,444 / 1,228 ms respectively. Single samples do not establish a model ranking.
+
+Short silence interrupts corrections. Across two models and three paused correction/negation fixtures, semantic-high passes 6/6, while server-200 passes only 2/6. Failures include complete photo/video-start function requests before a later cancellation and a spoken photo promise 5,095 ms before the complete utterance ends. No capture executes. The prototype recorded 9/12 passes; stricter auditing corrects that to **8/12**. A separate initial smoke's false failure came from accepting `audio` but not GA `output_audio` content. Raw rows and explicit revised verdicts are retained.
+
+Calibration with 2.1 Mini passes 12/12 text/correction/negation cases across manual commit, server-1200 and semantic-medium. Two unfinished-clause fixtures pass with semantic-high and medium, at 1,319 and 1,536 ms after input ends. These samples do not erase the short-silence failures. Early prototypes sent a chunk at the start of its 20 ms interval; the public runner instead waits until simulated capture makes the complete chunk available. Final timings below use corrected pacing, with measured sender lag of 1–2 ms.
+
+Nine final text trials alternate VAD order over three repeats. Each has the same 3,180 ms input (including 200 ms leading silence), a fresh session and a one-word answer. The metric is host receipt of the first returned 20 ms audio window above RMS 0.006; it excludes phone playback.
+
+| Turn endpoint | First audio after input, samples (ms) | Median | Detection/commit acknowledgment (ms) | Response-created to audio (ms) |
+|---|---|---:|---|---|
+| Manual, known synthetic end | 564 / 600 / 432 | 564 ms | 83 / 77 / 80 | 470 / 502 / 341 |
+| Server silence, 1,200 ms | 1,691 / 1,719 / 1,837 | 1,719 ms | 1,366 / 1,382 / 1,381 | 313 / 337 / 448 |
+| Semantic, high eagerness | 1,816 / 1,281 / 1,388 | 1,388 ms | 903 / 899 / 907 | 909 / 378 / 474 |
+
+Manual mode receives an oracle end signal and excludes real endpointing. Its 432 ms sample does **not** meet the speech-to-answer goal. Automatic modes exceed 500 ms in every final text sample. Semantic-high's median is about 19% below server-1200 here, but it also has a slower sample and no physical-phone validation.
+
+Excluded setup is measured. Connection plus configuration takes 1,146 / 488 / 563 ms for manual, 1,028 / 465 / 473 ms for server-1200, and 976 / 417 / 377 ms for semantic-high. These are cumulative setup intervals; connection time is already included. Counting setup and the question, wall-time medians to first audio are 4,268 / 5,490 / 4,945 ms respectively. Offline fixture preparation adds 148 ms to load the voice and 115 ms to synthesize the text once. A persistent socket might amortize connection setup, but that is untested. Android capture, transport, scheduling/playback and real tool round trips are also absent.
+
+Keep the existing production endpoint and provider. This prototype neither establishes sub-500 ms performance nor validates the app's full action/confirmation/cancellation protocol. All 42 live trials, including failures, remain in `artifacts/bob-realtime-{smoke,model-comparison,corrections,calibration,final-text,unfinished}.jsonl`. `bob-realtime-prototype-audit.jsonl` preserves revised verdicts alongside original ones. Nine offline verdict fixtures cover early audio, complete versus partial calls, cancelled fragments, incomplete/error output and missing audio.
+
+Reproduce in isolated Python 3.12 with `websockets==17.4`, `numpy==2.5.5`, `piper-tts==1.9.0` and `onnxruntime==1.32.0`. Supply local `ru_RU-irina-medium.onnx` and its JSON configuration; measured voice SHA-256 is `8ff38212d23da300bbe3705c645e6e5b9475f0bfde01558eb17813e22acaaaaa`. Audio and voice weights are not committed.
+
+```sh
+python3 scripts/benchmark-bob-realtime.py --self-test
+# Explicit opt-in: API billing/allowance; OPENAI_API_KEY stays private.
+python3 scripts/benchmark-bob-realtime.py --live --voice /path/to/ru_RU-irina-medium.onnx \
+  --cases text --vad manual server_1200 semantic_high --repeats 3
+python3 scripts/benchmark-bob-realtime.py --live --voice /path/to/ru_RU-irina-medium.onnx \
+  --cases photo_cancel video_cancel negative --vad server_200 semantic_high \
+  --models gpt-realtime-2.1-mini gpt-realtime-mini
+python3 scripts/benchmark-bob-realtime.py --live --voice /path/to/ru_RU-irina-medium.onnx \
+  --cases unfinished --vad semantic_high semantic_medium
+```
+
+### Follow-up: reuse the Realtime socket without retaining dialog content
+
+The [client event interface](https://developers.openai.com/api/reference/resources/realtime/client-events#conversation.item.delete) supports clearing input audio and deleting acknowledged conversation items. Add an explicit `--reuse-session` experiment: keep one socket per model, clear audio and delete all tracked items between fixtures, await every acknowledgment, then revalidate the session configuration. A failed trial retires its socket. Four offline reset fixtures reject errors, wrong deletion acknowledgments and unexpected response creation. This is a benchmark isolation mechanism, not a production conversation implementation.
+
+A two-trial manual smoke passes: connection/configuration falls from 1,200 to 220 ms; first audio after the known end changes from 500 to 460 ms. The subsequent two-model matrix passes 18/18, with two initially fresh sessions and 16 acknowledged resets of three or four items. Automatic modes are reused for all three samples. Manual samples include each model's first fresh session.
+
+| Model | Endpoint | First audio after input, samples (ms) | Median |
+|---|---|---|---:|
+| Realtime 2.1 Mini | Manual oracle | 576 / 521 / 633 | 576 ms |
+| Realtime 2.1 Mini | Server-200 | 903 / 803 / 870 | 870 ms |
+| Realtime 2.1 Mini | Semantic-high | 1,370 / 1,556 / 1,496 | 1,496 ms |
+| Realtime Mini | Manual oracle | 444 / 367 / 369 | 369 ms |
+| Realtime Mini | Server-200 | 691 / 816 / 709 | 709 ms |
+| Realtime Mini | Semantic-high | 1,085 / 1,112 / 1,148 | 1,112 ms |
+
+Reused reset/configuration costs range from 189–241 ms for 2.1 Mini and 188–253 ms for older Mini; reset acknowledgment alone takes 63–90 and 59–80 ms respectively. These setup intervals precede the question and are excluded from response timing. Reuse eliminates a new connection but does not eliminate endpoint/model delays. Every automatic result remains above 500 ms, and the earlier server-200 correction failures still apply. No further correction calls or production integration are justified by these results. The sub-500 ms manual results still require an oracle end signal and exclude phone playback.
+
+Retain `bob-realtime-reuse-smoke.jsonl` and `bob-realtime-reuse-text.jsonl`; the complete experiment now has 62 live synthetic trials, not counting derived audit rows. Reproduce the matrix with the previous voice/dependencies and:
+
+```sh
+python3 scripts/benchmark-bob-realtime.py --live --reuse-session \
+  --voice /path/to/ru_RU-irina-medium.onnx --cases text \
+  --vad manual server_200 semantic_high \
+  --models gpt-realtime-2.1-mini gpt-realtime-mini --repeats 3
+```
+
+## Experiment 22: a small local CPU model
+
+The host already runs Ollama 0.18.2 on a Ryzen 9 9950X3D with 32 logical CPUs and integrated Radeon graphics. The current [Qwen3.5 0.8B vision package](https://ollama.com/library/qwen3.5:0.8b) rejects download with HTTP 412 because it requires a newer runtime. No inference is performed for that package and the shared runtime is not upgraded. This is an availability result, not a vision accuracy or latency result.
+
+Separately test compatible [Qwen3 0.6B](https://ollama.com/library/qwen3:0.6b), whose downloaded model digest is `7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435`, Q4_K_M, 751.63M reported parameters. Local inference uses no external API or credentials. The runtime reports 1,017,908,224 loaded bytes, zero VRAM bytes and 4,096 context tokens. Request eight CPU threads, temperature zero, thinking off and a two-minute keep-alive. The [chat interface](https://docs.ollama.com/api/chat) accepts the existing application schema through `format`; [structured output](https://docs.ollama.com/capabilities/structured-outputs) constrains shape, while the same local validators still check the result. No real tool executes. This text-only model receives photo capability false and is not a photo-answer replacement.
+
+Use unchanged Bob instructions, synthetic Russian questions and explicit fixture history through loopback HTTP. The first text request succeeds in **21,168 ms**, including 447 ms model load, 19,546 ms prompt evaluation (843 tokens) and 1,064 ms generation (23 tokens). These runtime components do not add exactly to wall time because the API also has scheduling/serialization overhead. This is a cold request; its load/prefill cost is retained.
+
+The subsequent quality run retains all nine outcomes:
+
+| Fixture | Wall time (ms) | Result |
+|---|---:|---|
+| Arithmetic | 1,448 | Pass |
+| Negated capture plus arithmetic | 5,408 | Fail: answers 2 instead of 4 |
+| Video start | 6,580 | Fail: no start tool |
+| Video stop | 6,205 | Fail: claims completion without the tool |
+| Selected history recall | 7,544 | Pass |
+| New-dialog isolation | 5,714 | Pass |
+| Session search | 5,319 | Fail: no search tool |
+| Deletion preview | 5,135 | Fail: no preview tool |
+| Alternator explanation | 5,950 | Fail: claims an automotive alternator creates music/sounds |
+
+Only **3/9** quality cases pass. The smaller model is rejected for both latency and correctness on this CPU setup; no provider, prompt or default changes. The 1,448 ms warm arithmetic result is slower than the prior direct cloud Mini backend median and still excludes microphone endpointing, phone transport and audible playback. These are sequential exploratory samples on a shared host, not a controlled hardware ranking. No repetitions or larger local models are justified as a deployment candidate by this failed batch.
+
+Retain `artifacts/bob-local-qwen-smoke.jsonl`, `bob-local-qwen-quality.jsonl`, `bob-local-hardware.json` and `bob-local-vision-unavailable.json`. No weights or generated audio are committed. The runner fixes its endpoint to loopback, rejects remote-model metadata, bounds every phase to 30 seconds, validates complete output and retains failure timings. It does not download a model or alter the shared service automatically.
+
+```sh
+# Explicit download; use an existing compatible local Ollama service.
+ollama pull qwen3:0.6b
+python3 scripts/benchmark-bob-local.py --run --cases text
+python3 scripts/benchmark-bob-local.py --run
+```
+
+## Status after these experiments
+
+The optimization investigation stops on the requested “out of ideas” condition, not on achieving 500 ms. Earlier merged changes establish meaningful backend gains: the final direct Mini/Fast comparison is 684 ms text and 1,180 ms for two model steps with a synthetic photo receipt, versus 1,424 and 3,658 ms for prepared Codex. Those are backend medians with explicit exclusions, not physical-phone answer latency. Codex remains selected and every provider option is retained.
+
+The current production endpoint waits for 1.2 seconds of silence before submitting a turn; even zero-time inference cannot meet a 500 ms speech-end target with that policy. Tested shorter/semantic endpoints either cut off corrections or remain above the target, and warmed native-audio trials do not resolve that tradeoff. More repetitions of the same mechanisms are not a new optimization. A human end signal would change the interaction contract, and GPU hardware or an unconfigured Gemini API account would require new resources; none is silently substituted for the requested result. Live Gemini access remains untested, rather than counted as a failed provider.
+
+No further deployable latency change emerges from experiments 21–22. Preserve failed batches, leave the selected provider/endpoint intact, and retain the new-phone capture checks separately from its unresolved real-voice and untethered-connectivity checks. No sub-500 ms end-to-end claim follows from the oracle/manual samples or any component-only timing.

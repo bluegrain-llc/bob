@@ -171,3 +171,39 @@ Actual CLI/backend loopback wire fixtures pass WebSocket, HTTP and deliberate fa
 All 67 Rust tests pass (27 unit, 40 integration), with formatting, Clippy warnings denied, release build and Python compilation. New fixtures verify strict typed function coverage, capture masking, complete-call/argument validation, malformed/duplicate/unknown/refused/multiple/partial output rejection, bounded responses, explicit history/images, authenticated selected-dialog metadata overriding forged client metadata, cancellation, deduplication, timeout and no retries/CLI startup. Video receipt tests verify current recording state, revocation of completed/impossible capabilities and no newly granted capability. The process-timeout regression now allows a bounded 500 ms for a SIGKILLed descendant to exit its scheduling slice; it still rejects a running child after that bound.
 
 The final live paired Rust comparison passes 32/32 synthetic results, followed by 14/14 focused quality checks on the final capture mask and 10/10 repeated Mini search/deletion-preview checks. Typed native Mini core and extended probes pass 16/16 and 24/24 respectively. Earlier model/protocol/context failures remain recorded, including a previously too-permissive isolation verdict. See [experiment 20](latency.md#experiment-20-smaller-models-through-the-direct-openai-api) for exact medians, raw artifacts, protocol distinctions, excluded costs and billing limits. Codex remains selected; these backend fixtures do not establish replacement-phone functionality or the 500 ms end-to-end goal.
+
+## Realtime audio research
+
+The opt-in host runner completes 42 synthetic Russian API trials. A strict audit retains eight passes out of 12 correction/negation cases: semantic-high passes 6/6, while server-200 passes 2/6 and sometimes requests capture or speaks before a later correction. No app action executes. Final paced text trials pass 9/9, with first non-silent audio medians of 1,719 ms for server-1200, 1,388 ms for semantic-high and 564 ms for oracle manual commit. Manual commit excludes actual endpoint detection. Separate calibration and unfinished-clause checks pass 12/12 and 2/2. Original parser/verdict mistakes and timing exclusions remain explicit in [experiment 21](latency.md#experiment-21-native-realtime-audio-and-turn-detection).
+
+Nine offline verdict fixtures and Python compilation pass. This is a research runner and retained synthetic evidence, not a production provider, phone playback measurement or full app-tool protocol implementation. Codex and the 1.2-second production endpoint remain unchanged; the 500 ms end-to-end goal remains unmet.
+
+The persistent-socket follow-up passes two manual smoke trials and 18 text trials across two models. It acknowledges audio clearing and deletion of all three or four prior items before each reuse; four offline fixtures cover reset acceptance/rejection. Automatic-mode medians remain 709–1,496 ms; the older model's 369 ms manual median excludes real endpoint detection. Connection reuse reduces setup, without meeting the end-to-end goal or removing the earlier short-silence correction failures. The experiment retains 62 live trials in total, and no production integration is deployed.
+
+## Local CPU model research
+
+The loopback-only Ollama probe uses unchanged Bob rules/schema, synthetic Russian fixtures, thinking disabled and an explicitly unavailable photo capability. Qwen3 0.6B passes a cold text smoke but takes 21,168 ms including load/prefill. Its subsequent quality suite passes only 3/9: video/search/deletion-preview actions and the alternator explanation fail, and warm arithmetic takes 1,448 ms. The model is rejected. The current Qwen3.5 vision package cannot be downloaded by installed Ollama 0.18.2 (HTTP 412 requiring a newer runtime); no vision inference is claimed and the shared runtime is unchanged. See [experiment 22](latency.md#experiment-22-a-small-local-cpu-model). Python compilation and Ruff checks pass; no production provider is added.
+
+## Replacement Xiaomi: installation and capture compatibility
+
+The owner installs Bob from Downloads after repeated Xiaomi USB-install denials. Subsequent ADB updates of both APKs succeed. Xiaomi 24116RACCG runs Android 16/API 36; the experimental APK is 0.4.6 (code 10). The unverified wake changes are then reverted and the committed 0.4.5 (code 9) APK restored through a successful debug downgrade. Microphone/camera/notification permissions are granted. No credentials, configured APKs, audio or camera images are committed.
+
+The explicit typed-input variant of `ModelCaptureDeviceTest` passes in 37.566 s against deployed Codex through USB loopback. It verifies model-selected real photo capture, attachment on the same message, a nonempty image answer, model video start/stop, one shared microphone, and ready MP4 tracks containing H.264 and AAC. Sleep and fixture-only local/backend cleanup complete. Typed input isolates capture compatibility: it does not verify acoustic wake, dictation, offline spoken stop or command-audio removal. This duration covers the entire test, not answer latency.
+
+Acoustic fixtures remain unsuccessful. The keyword decoder hears the wake verb and sometimes the name; full recognition returns empty or drops initial words. Bounded synthetic-fixture PCM is inspected in memory without saving or sending it. Re-decoding complete microphone input also loses initial wake words, so this does not establish a streaming-decoder defect. File-based Russian TTS/Vosk and streaming/batch equivalence checks pass (three instrumentation tests, 30.026 s). A real-voice probe times out without confirmed wake; the owner has not confirmed attempting it, so this is not a measured human-speech failure. Wake changes are rejected and reverted; full hands-free photo/video acceptance is incomplete.
+
+The experimental build passes 12 JVM tests. The restored production source passes its 11 JVM tests, build and Android lint. Its combined phone run passes all four tests in 74.306 s: settings persistence, Russian TTS/wake grammar, streaming/batch decoding and typed model-controlled photo/video. The original default acoustic fixture playback is retained; the typed mode bypasses only fixture input and explicitly skips spoken-stop verification. Untethered backend connectivity is unverified: the tested phone uses `adb reverse` and the host USB proxy, with no Tailscale installed. The old Samsung and its settings are untouched.
+
+```sh
+# Capture compatibility only; does not substitute for the default acoustic test.
+adb shell am instrument -w -r \
+  -e class dev.bob.assistant.ModelCaptureDeviceTest \
+  -e bobModelCaptureE2E true -e bobModelCaptureTyped true \
+  -e bobTestServerUrl http://127.0.0.1:18789 \
+  dev.bob.assistant.test/androidx.test.runner.AndroidJUnitRunner
+# Real voice: say the wake phrase near the phone within four minutes.
+adb shell am instrument -w -r \
+  -e class dev.bob.assistant.MicrophoneDeviceTest \
+  -e bobAcousticMic true -e bobHumanWake true \
+  dev.bob.assistant.test/androidx.test.runner.AndroidJUnitRunner
+```

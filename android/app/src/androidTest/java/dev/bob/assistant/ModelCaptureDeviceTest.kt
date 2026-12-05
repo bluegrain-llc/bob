@@ -21,6 +21,9 @@ import java.util.UUID
 class ModelCaptureDeviceTest {
     @Test fun modelTakesPhotoAndControlsVideo() = runBlocking {
         org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("bobModelCaptureE2E") == "true")
+        // Isolate camera/model compatibility when speaker-loop acoustic input fails.
+        // This explicit mode makes no claim about wake/dictation or voice-stop cleanup.
+        val typedInput = InstrumentationRegistry.getArguments().getString("bobModelCaptureTyped") == "true"
         val instrumentation = InstrumentationRegistry.getInstrumentation(); val context = instrumentation.targetContext
         val prefs = BobPreferences(context)
         val oldUrl = prefs.serverUrl; val oldToken = prefs.token; val oldSource = prefs.source
@@ -67,14 +70,14 @@ class ModelCaptureDeviceTest {
                 withTimeout(30_000) { done.await() }
             }
             // Warm the fixture's audio output without waking or capturing.
-            say("Посмотри, что видно перед камерой"); delay(2000)
+            if (!typedInput) { say("Посмотри, что видно перед камерой"); delay(2000) }
             assertEquals(ListeningMode.ASLEEP, BobRuntime.state.value.mode)
             assertTrue(BobRuntime.state.value.media.none { it.id !in beforeMedia })
-            say("Боб, проснись")
+            if (typedInput) command("Боб, проснись") else say("Боб, проснись")
             waitFor(20_000) { BobRuntime.state.value.mode == ListeningMode.AWAKE }
             val question = "Посмотри на что я показываю. Что видно перед камерой?"
             assertNull("This must reach the model, not the local shortcut", CommandRouter.route(question, true))
-            say(question)
+            if (typedInput) command(question) else say(question)
             waitFor { BobRuntime.state.value.media.any { it.id !in beforeMedia && it.type == "photo" } && BobRuntime.state.value.history.any { it.role == "assistant" } && BobRuntime.state.value.activity == InteractionActivity.IDLE }
             val photo = BobRuntime.state.value.media.first { it.id !in beforeMedia && it.type == "photo" }
             assertEquals("ready", photo.status)
@@ -100,6 +103,10 @@ class ModelCaptureDeviceTest {
                 val tracks = (0 until extractor.trackCount).map { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) }
                 assertTrue(tracks.contains("video/avc")); assertTrue(tracks.contains("audio/mp4a-latm"))
             } finally { extractor.release() }
+            if (typedInput) {
+                command("Боб, спи"); waitFor { BobRuntime.state.value.mode == ListeningMode.ASLEEP }
+                return@runBlocking
+            }
             // Model-started recording still accepts the existing offline voice stop.
             command(start)
             waitFor { BobRuntime.state.value.status.startsWith("Запись видео со звуком") }

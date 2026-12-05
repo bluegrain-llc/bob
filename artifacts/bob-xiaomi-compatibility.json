@@ -1,0 +1,16 @@
+{
+  "phone": "Xiaomi 24116RACCG",
+  "android_api": 36,
+  "restored_app_version": "0.4.5",
+  "restored_app_version_code": 9,
+  "app_source_commit": "1513ebf7a49d2e416d823259362756a47f43c5a7",
+  "unit_tests": 11,
+  "unit_failures": 0,
+  "instrumentation_tests": 4,
+  "instrumentation_duration_seconds": 74.306,
+  "typed_capture_input": true,
+  "acoustic_acceptance": false,
+  "untethered_backend_verified": false,
+  "connection": "USB loopback",
+  "configured_apk_committed": false
+}

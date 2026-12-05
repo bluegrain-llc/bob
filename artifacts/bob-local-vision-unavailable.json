@@ -1,0 +1,10 @@
+{
+  "requested_model": "qwen3.5:0.8b",
+  "runtime": "0.18.2",
+  "operation": "ollama pull",
+  "exit_code": 1,
+  "http_status": 412,
+  "reason": "manifest requires newer Ollama",
+  "inference_performed": false,
+  "global_runtime_changed": false
+}
