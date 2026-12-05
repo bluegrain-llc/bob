@@ -14,6 +14,8 @@ Requires Rust, a logged-in Codex CLI supporting `--ignore-user-config` and `--ep
 
 Conversational turns also require `--strict-config`, `model_instructions_file` and the settings in [Bob's invocation profile](backend/src/codex_profile.txt). The deployed Codex 0.165.0 was verified with this profile. Unsupported settings fail the request; they do not silently restore the coding-agent prompt. The [latency notes](docs/latency.md) include the opt-in live benchmark.
 
+The conversation profile explicitly requests reasoning effort `none` and service tier `fast`. The traced Terra default already used `none`; it cannot be reduced further. Fast mode uses the premium processing tier and requires model/account support. The model, transcription provider and credentials are otherwise unchanged.
+
 ```sh
 python3 scripts/configure.py
 # Optional cloud transcription: set OPENAI_API_KEY in backend/.env, never in the APK.

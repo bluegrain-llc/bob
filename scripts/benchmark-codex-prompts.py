@@ -24,7 +24,7 @@ QUESTIONS = {
 }
 
 
-def phase(mode, payload, image, model, profile):
+def phase(mode, payload, image, model, profile, effort=None, tier=None):
     with tempfile.TemporaryDirectory(prefix="bob-prompt-bench-") as directory:
         root = Path(directory)
         (root / "schema.json").write_text(SCHEMA)
@@ -50,6 +50,9 @@ def phase(mode, payload, image, model, profile):
             args += ["--image", str(photo)]
         if model:
             args += ["--model", model]
+        for key, value in [("model_reasoning_effort", effort), ("service_tier", tier)]:
+            if value is not None:
+                args += ["-c", key + "=" + json.dumps(value)]
         started = time.monotonic()
         result = subprocess.run(args + ["-"], input=data, text=True, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, timeout=90, cwd=directory)
@@ -66,20 +69,21 @@ def phase(mode, payload, image, model, profile):
         return json.loads(answer.read_text()), elapsed, usage
 
 
-def trial(mode, case, model, profile):
+def trial(mode, case, model, profile, effort=None, tier=None):
     payload = dict(history=[], question=QUESTIONS[case], attachments=[], tool_results=[],
                    device_context={"capabilities": dict(capture_photo=True, video_start=True, video_stop=False)},
                    configuration_dialog=False, settings={"settings": {}})
     phases = []
     for step in range(2):
-        output, elapsed, usage = phase(mode, payload, step == 1, model, profile)
+        output, elapsed, usage = phase(mode, payload, step == 1, model, profile, effort, tier)
         phases.append(dict(ms=elapsed, usage=usage))
         if output["tool"] == "none":
             if case == "photo":
                 assert step == 1 and "красн" in output["answer"].casefold(), output
             else:
                 assert step == 0 and ("четыре" in output["answer"].casefold() or "4" in output["answer"]), output
-            return dict(mode=mode, profile=profile if mode == "assistant" else None, case=case, total_ms=sum(p["ms"] for p in phases),
+            return dict(mode=mode, profile=profile if mode == "assistant" else None, model=model,
+                        effort=effort, tier=tier, case=case, total_ms=sum(p["ms"] for p in phases),
                         phases=phases, answer=output["answer"])
         assert case == "photo" and step == 0 and output["tool"] == "capture.photo", output
         assert json.loads(output["arguments"]) == {}, output
@@ -97,10 +101,15 @@ if __name__ == "__main__":
     parser.add_argument("--model", help="Same model for both sides; omitted uses the Codex default")
     parser.add_argument("--repeats", type=int, choices=range(1, 11), default=3)
     parser.add_argument("--profile", choices=["instructions", "lean"], default="lean")
+    parser.add_argument("--compare", choices=["prompt", "speed"], default="prompt")
+    parser.add_argument("--effort", choices=["none", "low", "medium", "high", "xhigh", "max", "ultra"], default="none")
+    parser.add_argument("--tier", choices=["default", "fast"], default="default",
+                        help="Fixed tier for prompt comparison; speed comparison pairs default with fast")
     parser.add_argument("--cases", nargs="+", choices=QUESTIONS, default=list(QUESTIONS))
     options = parser.parse_args()
     for repeat in range(options.repeats):
         for case in options.cases:
+            variants = [("coding", options.tier), ("assistant", options.tier)] if options.compare == "prompt" else [("assistant", "default"), ("assistant", "fast")]
             # Reverse order on alternating repeats to reduce systematic warmup bias.
-            for mode in (["coding", "assistant"] if repeat % 2 == 0 else ["assistant", "coding"]):
-                print(json.dumps(dict(repeat=repeat, **trial(mode, case, options.model, options.profile)), ensure_ascii=False), flush=True)
+            for mode, tier in (variants if repeat % 2 == 0 else variants[::-1]):
+                print(json.dumps(dict(repeat=repeat, **trial(mode, case, options.model, options.profile, options.effort, tier)), ensure_ascii=False), flush=True)
