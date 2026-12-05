@@ -103,3 +103,27 @@ Exploratory instruction-only runs had smaller, inconsistent gains. An earlier `b
 Native MCP photo prototypes successfully returned an image within one CLI invocation, but did not improve the initial three photo samples (structured 8.985/6.868/9.459 s; native 8.885/11.555/8.403 s). A subsequent experiment mixing native and JSON capture instructions produced duplicate photo requests and was rejected. Native capture was not shipped from these trials. Separate service-tier probes still took seconds to first text; no paid tier or model change was deployed.
 
 A corrected native prototype then used the same lean CLI profile, native-only photo routing and a schema that excluded JSON capture requests. It answered correctly in three runs: native 6.891/6.137/6.920 s versus structured 7.471/6.851/6.928 s. The medians differ by only 37 ms, smaller than the observed serving variation; this does not justify adding a production MCP bridge for speed. The prototype remains outside the app.
+
+## Experiment 4: explicit minimum effort and Fast mode
+
+At the user's request, conversational CLI invocations now explicitly set `model_reasoning_effort="none"` and `service_tier="fast"`. The traced Terra default already had reasoning disabled, so `none` pins the existing minimum rather than reducing it further. Codex maps `fast` to the priority request tier ([configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)); Fast mode uses premium processing ([official Fast mode guide](https://developers.openai.com/api/docs/guides/fast-mode)). Model/account support is required. This changes the conversation profile, leaving the compatibility `/v1/ask` path and chosen model/transcriber unchanged.
+
+The same full-profile/schema fixture alternated Standard and Fast at effort `none`, reversing order on the middle repeat:
+
+| Fixture | Standard samples (ms) | Fast samples (ms) | Standard median (ms) | Fast median (ms) |
+|---|---|---|---:|---:|
+| Text arithmetic | 4,243 / 3,315 / 3,376 | 3,103 / 3,771 / 3,643 | 3,376 | 3,643 |
+| Photo decision plus image answer | 7,484 / 6,879 / 9,499 | 5,951 / 6,475 / 6,033 | 7,484 | 6,033 |
+| Negated capture plus arithmetic | 3,304 / 4,238 / 5,176 | 3,131 / 4,523 / 2,731 | 4,238 | 3,131 |
+
+All fixture answers and tool choices passed. Photo and negated-capture medians improved; text median regressed. These tiny samples show serving variation and do not prove a universal speedup or the 500 ms end-to-end target. The benchmark now records explicit model, effort and tier, and can reproduce this comparison without changing deployment settings:
+
+```sh
+python3 scripts/benchmark-codex-prompts.py --model gpt-6.1-terra --compare speed --effort none
+```
+
+Verification: 23 Rust tests, clippy and release build passed. A real-CLI check of the updated comparison harness accepted both tiers and rejected capture for a negated request. The physical Samsung model-capture flow passed with the deployed Fast profile (86.502 s total test duration): fresh photo delivered in the same turn, model video start/stop, shared microphone and cleaned offline spoken stop. That full test duration is not a per-answer latency measurement.
+
+The default prompt comparison fixes both sides to Standard and effort `none`, so adding Fast to the production profile does not confound the earlier prompt experiment. `--tier fast` can explicitly change that fixed tier.
+
+Additional rejected probes: starting the same CLI two seconds before supplying stdin gave cold samples 3.529/3.495/3.516 s versus 3.415/4.131/3.517 s after input for prepared processes (medians 3.516/3.517 s); no pre-spawn pool was added. A separate arithmetic model sweep gave medians 3.995 s for Terra/none/Standard, 3.517 s for GPT-5.6 Luna/low/Standard, 3.557 s for GPT-6 Luna/low/Standard, and 4.484 s for GPT-6.1 Sol/low/Ultrafast. Three samples of arithmetic do not establish general assistant quality, and none approached 500 ms, so no model change was deployed.
