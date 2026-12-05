@@ -37,6 +37,7 @@ class LocalTranscriptionDeviceTest {
         val device = UiDevice.getInstance(instrumentation)
         fun tap(label: String) = checkNotNull(device.wait(Until.findObject(By.text(label)), 5000)) { "Missing control: $label" }.click()
         try {
+            BobRuntime.state.value = BobState(needsResume = true)
             prefs.wanted = false; prefs.source = "camera:0"
             activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             tap("Настройки"); tap("Через OpenAI (платно)"); tap("Сохранить")

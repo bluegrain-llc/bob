@@ -1,0 +1,98 @@
+package dev.bob.assistant
+
+import android.content.Context
+import android.media.*
+import android.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import org.vosk.Model
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.time.Instant
+
+/** Called only by an explicit Send action; processing files cannot be attached. */
+object MediaAttachments {
+    suspend fun prepare(context: Context, item: LibraryDatabase.Media, prefs: BobPreferences, backend: BackendClient, frameLimit: Int = 12): JSONObject = withContext(Dispatchers.IO) {
+        check(item.status == "ready") { "Файл ещё не очищен и недоступен для отправки" }
+        val frames = JSONArray(); var width = item.width; var height = item.height
+        if (item.type == "photo") {
+            frames.put(JSONObject().put("timestamp_ms", 0).put("jpeg", Base64.encodeToString(File(item.path).readBytes(), Base64.NO_WRAP)))
+        } else {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(item.path)
+                val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: item.durationMs
+                val sampleTimes = videoSampleTimes(item.path)
+                check(sampleTimes.isNotEmpty()) { "В видео нет кадров" }
+                val selectedTimes = (0 until frameLimit).map { index ->
+                    val target = if (duration <= 1) 0 else index * (duration - 1) * 1000 / maxOf(1, frameLimit - 1)
+                    sampleTimes.minBy { kotlin.math.abs(it - target) }
+                }.distinct()
+                for (timeUs in selectedTimes) {
+                    val bitmap = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)?.fit() ?: error("Не удалось извлечь кадр видео")
+                    width = bitmap.width; height = bitmap.height
+                    val out = ByteArrayOutputStream(); bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)
+                    frames.put(JSONObject().put("timestamp_ms", timeUs / 1000).put("jpeg", Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)))
+                    bitmap.recycle()
+                }
+            } finally { retriever.release() }
+        }
+        val transcript = if (item.type == "video") {
+            val pcm = decodeAudio(item.path)
+            val chunks = (pcm.indices step (20 * 32000)).map { offset -> pcm.copyOfRange(offset, minOf(offset + 20 * 32000, pcm.size)).let { if (it.size < 3200) it.copyOf(3200) else it } }
+            when (prefs.transcriptionEngine) {
+                TranscriptionEngine.VOSK -> Model(VoiceEngine.unpackModel(context)).use { model -> chunks.map { runCatching { transcribePcm(model, it) }.getOrElse { error -> if (error.message?.startsWith("Не расслышал") == true) "" else throw error } }.joinToString(" ") }
+                TranscriptionEngine.ANDROID -> chunks.map { AndroidSpeechTranscriber.transcribe(context, wav(it)) }.joinToString(" ")
+                TranscriptionEngine.OPENAI -> chunks.map { backend.transcribe(wav(it)) }.joinToString(" ")
+            }
+        } else ""
+        JSONObject().put("id", item.id).put("kind", item.type).put("source", JSONObject().put("source_id", item.source).put("captured_at", Instant.ofEpochMilli(item.created).toString()).put("width", width).put("height", height)).put("frames", frames).put("transcript", transcript)
+    }
+    private fun videoSampleTimes(path: String): List<Long> {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(path)
+            val track = (0 until extractor.trackCount).firstOrNull { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true } ?: error("В файле нет видео")
+            extractor.selectTrack(track)
+            val result = mutableListOf<Long>()
+            while (extractor.sampleTime >= 0) {
+                result.add(extractor.sampleTime)
+                check(result.size <= 40_000) { "Слишком много кадров" }
+                extractor.advance()
+            }
+            return result
+        } finally { extractor.release() }
+    }
+    internal fun decodeAudio(path: String): ByteArray {
+        val extractor = MediaExtractor(); var codec: MediaCodec? = null
+        try {
+            extractor.setDataSource(path)
+            val track = (0 until extractor.trackCount).firstOrNull { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true } ?: error("В видео нет звука")
+            extractor.selectTrack(track); val format = extractor.getTrackFormat(track)
+            check(format.getInteger(MediaFormat.KEY_SAMPLE_RATE) == 16000 && format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) == 1)
+            val decoder = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!); codec = decoder
+            decoder.configure(format, null, null, 0); decoder.start()
+            val out = ByteArrayOutputStream(); val info = MediaCodec.BufferInfo(); var inputEnded = false; var ended = false
+            while (!ended) {
+                if (!inputEnded) {
+                    val index = decoder.dequeueInputBuffer(10_000)
+                    if (index >= 0) {
+                        val buffer = decoder.getInputBuffer(index)!!; buffer.clear(); val read = extractor.readSampleData(buffer, 0)
+                        if (read < 0) { decoder.queueInputBuffer(index, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inputEnded = true }
+                        else { decoder.queueInputBuffer(index, 0, read, extractor.sampleTime, 0); extractor.advance() }
+                    }
+                }
+                val index = decoder.dequeueOutputBuffer(info, 10_000)
+                if (index >= 0) {
+                    val buffer = decoder.getOutputBuffer(index)!!; buffer.position(info.offset); buffer.limit(info.offset + info.size)
+                    val bytes = ByteArray(info.size); buffer.get(bytes); out.write(bytes)
+                    check(out.size() <= 122 * 32000) { "Видео превышает две минуты" }
+                    ended = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0; decoder.releaseOutputBuffer(index, false)
+                }
+            }
+            return out.toByteArray()
+        } finally { runCatching { codec?.stop() }; codec?.release(); extractor.release() }
+    }
+}

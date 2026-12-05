@@ -375,3 +375,566 @@ async fn stalled_upload_times_out_and_releases_admission() {
     assert_eq!(fixture.ask(true).await.status(), StatusCode::OK);
     fixture.assert_clean();
 }
+
+impl Fixture {
+    async fn post_json(&self, path: &str, body: serde_json::Value) -> reqwest::Response {
+        reqwest::Client::new()
+            .post(format!("{}{path}", self.url))
+            .bearer_auth(&self.config.bearer_token)
+            .json(&body)
+            .send()
+            .await
+            .unwrap()
+    }
+    async fn session(&self, id: uuid::Uuid, configuration: bool) {
+        assert!(
+            self.post_json(
+                "/v1/sessions",
+                serde_json::json!({"id":id,"title":"Генератор","configuration":configuration})
+            )
+            .await
+            .status()
+            .is_success()
+        );
+    }
+    async fn select(&self, device: uuid::Uuid, session: uuid::Uuid, revision: i64) {
+        assert!(self.post_json("/v1/device-events",serde_json::json!({"id":uuid::Uuid::new_v4(),"device_id":device,"revision":revision,"selected_session_id":session,"kind":"select","expires_at":epoch()+30})).await.status().is_success());
+    }
+    fn turn_body(
+        &self,
+        device: uuid::Uuid,
+        session: uuid::Uuid,
+        revision: i64,
+        text: &str,
+    ) -> serde_json::Value {
+        serde_json::json!({"id":uuid::Uuid::new_v4(),"device_id":device,"session_id":session,"revision":revision,"text":text,"audio":null,"attachments":[]})
+    }
+    fn tool_body(
+        &self,
+        device: uuid::Uuid,
+        session: uuid::Uuid,
+        revision: i64,
+        text: &str,
+        name: &str,
+        args: serde_json::Value,
+    ) -> serde_json::Value {
+        serde_json::json!({"id":uuid::Uuid::new_v4(),"device_id":device,"session_id":session,"revision":revision,"text":text,"name":name,"arguments":args,"expires_at":epoch()+30})
+    }
+}
+fn epoch() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+}
+const CONVERSATION: &str = r#"
+import json
+args=sys.argv
+assert '--output-schema' in args and '--image' not in args
+assert '--ignore-user-config' in args and args[args.index('--sandbox')+1]=='read-only'
+payload=json.loads(sys.stdin.read().split('\n')[-1])
+answer=json.dumps(payload['history'],ensure_ascii=False)
+pathlib.Path(args[args.index('--output-last-message')+1]).write_text(json.dumps({'answer':answer,'tool':'none','arguments':'{}'},ensure_ascii=False),encoding='utf-8')
+"#;
+#[tokio::test]
+async fn dialogs_keep_bounded_history_isolate_new_sessions_and_deduplicate_turns() {
+    let f = Fixture::with_key(CONVERSATION, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let first = uuid::Uuid::new_v4();
+    let second = uuid::Uuid::new_v4();
+    f.session(first, false).await;
+    f.select(device, first, 1).await;
+    let body = f.turn_body(device, first, 1, "Почему гудит генератор?");
+    let a = f.post_json("/v1/turns", body.clone()).await;
+    assert!(a.status().is_success(), "{}", a.text().await.unwrap());
+    let a: serde_json::Value = a.json().await.unwrap();
+    assert_eq!(a["answer"], "[]");
+    let duplicate: serde_json::Value = f
+        .post_json("/v1/turns", body.clone())
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(a, duplicate);
+    let mut reused = body;
+    reused["text"] = serde_json::json!("different");
+    assert_eq!(
+        f.post_json("/v1/turns", reused).await.status(),
+        StatusCode::CONFLICT
+    );
+    let b: serde_json::Value = f
+        .post_json(
+            "/v1/turns",
+            f.turn_body(device, first, 1, "А как проверить подшипник?"),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert!(
+        b["answer"]
+            .as_str()
+            .unwrap()
+            .contains("Почему гудит генератор")
+    );
+    f.session(second, false).await;
+    f.select(device, second, 2).await;
+    let c: serde_json::Value = f
+        .post_json(
+            "/v1/turns",
+            f.turn_body(device, second, 2, "Что с тормозами?"),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(c["answer"], "[]");
+    assert_eq!(
+        f.post_json("/v1/turns", f.turn_body(device, first, 1, "Поздний ответ"))
+            .await
+            .status(),
+        StatusCode::CONFLICT
+    );
+    let matches: serde_json::Value = reqwest::Client::new()
+        .get(format!("{}/v1/sessions?q=подшипник", f.url))
+        .bearer_auth(&f.config.bearer_token)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(matches.as_array().unwrap().len(), 1);
+    assert_eq!(matches[0]["id"], first.to_string());
+    assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 0);
+    f.assert_clean();
+}
+#[tokio::test]
+async fn deletion_requires_exact_confirmation_and_selection_changes_invalidate_it() {
+    let f = Fixture::with_key(CONVERSATION, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let preview = f.tool_body(
+        device,
+        session,
+        1,
+        "Удали текущий диалог",
+        "sessions.delete_preview",
+        serde_json::json!({"ids":[session]}),
+    );
+    let response: serde_json::Value = f
+        .post_json("/v1/tools", preview.clone())
+        .await
+        .json()
+        .await
+        .unwrap();
+    let duplicate: serde_json::Value = f
+        .post_json("/v1/tools", preview)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(response, duplicate);
+    let args = serde_json::json!({"confirmation_id":response["confirmation_id"]});
+    assert_eq!(
+        f.post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Не подтверждаю удаление",
+                "sessions.delete_confirm",
+                args.clone()
+            )
+        )
+        .await
+        .status(),
+        StatusCode::BAD_REQUEST
+    );
+    f.select(device, session, 2).await;
+    assert_eq!(
+        f.post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                2,
+                "Подтверждаю удаление",
+                "sessions.delete_confirm",
+                args
+            )
+        )
+        .await
+        .status(),
+        StatusCode::CONFLICT
+    );
+    let response: serde_json::Value = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                2,
+                "Удали текущий диалог",
+                "sessions.delete_preview",
+                serde_json::json!({"ids":[session]}),
+            ),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let args = serde_json::json!({"confirmation_id":response["confirmation_id"]});
+    assert!(
+        f.post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                2,
+                "Подтверждаю удаление.",
+                "sessions.delete_confirm",
+                args
+            )
+        )
+        .await
+        .status()
+        .is_success()
+    );
+    assert_eq!(
+        reqwest::Client::new()
+            .get(format!("{}/v1/sessions/{session}/messages", f.url))
+            .bearer_auth(&f.config.bearer_token)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::CONFLICT
+    );
+}
+#[tokio::test]
+async fn authenticated_identity_controls_history_configuration_and_tool_targets() {
+    use sha2::{Digest, Sha256};
+    let f = Fixture::with_key(CONVERSATION, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, true).await;
+    f.select(device, session, 1).await;
+    let other_token = "another-user-token-with-at-least-32-characters";
+    let db = rusqlite::Connection::open(f.config.work_root.with_extension("sqlite3")).unwrap();
+    db.execute(
+        "INSERT INTO users VALUES(?1,?2)",
+        rusqlite::params![
+            uuid::Uuid::new_v4().to_string(),
+            Sha256::digest(other_token.as_bytes()).to_vec()
+        ],
+    )
+    .unwrap();
+    let other = reqwest::Client::new();
+    assert_eq!(
+        other
+            .get(format!("{}/v1/sessions/{session}/messages", f.url))
+            .bearer_auth(other_token)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::CONFLICT
+    );
+    let list: serde_json::Value = other
+        .get(format!("{}/v1/sessions", f.url))
+        .bearer_auth(other_token)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(list, serde_json::json!([]));
+    assert_eq!(
+        f.post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Настройка",
+                "configuration.propose",
+                serde_json::json!({"settings":{"shell":"touch bad"}})
+            )
+        )
+        .await
+        .status(),
+        StatusCode::BAD_REQUEST
+    );
+    let proposal:serde_json::Value=f.post_json("/v1/tools",f.tool_body(device,session,1,"Подробные ответы","configuration.propose",serde_json::json!({"settings":{"answer_style":"подробно","context_budget":4000,"tts_rate":0.9}}))).await.json().await.unwrap();
+    let args = serde_json::json!({"proposal_id":proposal["proposal_id"]});
+    assert_eq!(
+        f.post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Может применить настройки",
+                "configuration.apply",
+                args.clone()
+            )
+        )
+        .await
+        .status(),
+        StatusCode::BAD_REQUEST
+    );
+    assert!(
+        f.post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Применить настройки",
+                "configuration.apply",
+                args
+            )
+        )
+        .await
+        .status()
+        .is_success()
+    );
+    let own: serde_json::Value = other
+        .get(format!("{}/v1/configuration", f.url))
+        .bearer_auth(&f.config.bearer_token)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(own["settings"]["answer_style"], "подробно");
+    let settings: serde_json::Value = other
+        .get(format!("{}/v1/configuration", f.url))
+        .bearer_auth(other_token)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(settings["revision"], 0);
+}
+#[tokio::test]
+async fn cancellation_remains_available_while_codex_runs_and_late_answers_are_not_saved() {
+    let script = r#"
+args=sys.argv
+sys.stdin.read()
+(pathlib.Path.cwd().parent.parent/'started').write_text('yes')
+time.sleep(20)
+"#;
+    let f = Fixture::with_key(script, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let body = f.turn_body(device, session, 1, "Долгий вопрос");
+    let id = body["id"].as_str().unwrap().to_owned();
+    let request = f.post_json("/v1/turns", body.clone());
+    let cancellation = async {
+        while !f.root.path().join("started").exists() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert!(
+            f.post_json(&format!("/v1/turns/{id}/cancel"), serde_json::json!({}))
+                .await
+                .status()
+                .is_success()
+        );
+    };
+    let (result, _) = tokio::join!(request, cancellation);
+    assert_eq!(result.status(), StatusCode::CONFLICT);
+    assert_eq!(
+        f.post_json("/v1/turns", body).await.status(),
+        StatusCode::CONFLICT
+    );
+    let history: serde_json::Value = reqwest::Client::new()
+        .get(format!("{}/v1/sessions/{session}/messages", f.url))
+        .bearer_auth(&f.config.bearer_token)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(history, serde_json::json!([]));
+    f.assert_clean();
+}
+
+#[tokio::test]
+async fn tools_cannot_capture_and_model_cannot_confirm_its_own_deletion() {
+    let script = r#"
+import json
+args=sys.argv
+payload=json.loads(sys.stdin.read().split('\n')[-1])
+tool='capture.photo' if payload['question']=='capture' else 'sessions.delete_confirm'
+result={'answer':'Пытаюсь выполнить','tool':tool,'arguments':json.dumps({'confirmation_id':'not-a-real-confirmation'})}
+pathlib.Path(args[args.index('--output-last-message')+1]).write_text(json.dumps(result),encoding='utf-8')
+"#;
+    let f = Fixture::with_key(script, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    for text in ["capture", "delete without confirmation"] {
+        assert_eq!(
+            f.post_json("/v1/turns", f.turn_body(device, session, 1, text))
+                .await
+                .status(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+    let status = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Настройка",
+                "configuration.propose",
+                serde_json::json!({"settings":{"answer_style":"кратко"}}),
+            ),
+        )
+        .await
+        .status();
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let missing: serde_json::Value = reqwest::Client::new()
+        .get(format!("{}/v1/turns/{}", f.url, uuid::Uuid::new_v4()))
+        .bearer_auth(&f.config.bearer_token)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(missing["status"], "missing");
+}
+#[tokio::test]
+async fn orchestration_stops_after_six_tools_and_preserves_no_partial_answer() {
+    let script = r#"
+import json
+args=sys.argv
+sys.stdin.read()
+result={'answer':'Ищу','tool':'sessions.search','arguments':json.dumps({'query':'генератор'})}
+pathlib.Path(args[args.index('--output-last-message')+1]).write_text(json.dumps(result),encoding='utf-8')
+"#;
+    let f = Fixture::with_key(script, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    assert_eq!(
+        f.post_json("/v1/turns", f.turn_body(device, session, 1, "Ищи"))
+            .await
+            .status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    let db = rusqlite::Connection::open(f.config.work_root.with_extension("sqlite3")).unwrap();
+    assert_eq!(
+        db.query_row("SELECT COUNT(*) FROM tools", [], |r| r.get::<_, usize>(0))
+            .unwrap(),
+        6
+    );
+    assert_eq!(
+        db.query_row("SELECT COUNT(*) FROM messages", [], |r| r
+            .get::<_, usize>(0))
+            .unwrap(),
+        0
+    );
+    f.assert_clean();
+}
+
+#[tokio::test]
+async fn conversational_audio_uses_configured_transcription_and_text_does_not() {
+    use base64::Engine;
+    let f = Fixture::new(CONVERSATION, Duration::ZERO, StatusCode::OK).await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let mut wav = Cursor::new(Vec::new());
+    {
+        let mut writer = hound::WavWriter::new(
+            &mut wav,
+            hound::WavSpec {
+                channels: 1,
+                sample_rate: 16000,
+                bits_per_sample: 16,
+                sample_format: hound::SampleFormat::Int,
+            },
+        )
+        .unwrap();
+        for _ in 0..16000 {
+            writer.write_sample(400i16).unwrap();
+        }
+        writer.finalize().unwrap();
+    }
+    let mut body = f.turn_body(device, session, 1, "unused");
+    body["text"] = serde_json::Value::Null;
+    body["audio"] = serde_json::json!(base64::prelude::BASE64_STANDARD.encode(wav.into_inner()));
+    let response = f.post_json("/v1/turns", body).await;
+    assert!(
+        response.status().is_success(),
+        "{}",
+        response.text().await.unwrap()
+    );
+    let response: serde_json::Value = response.json().await.unwrap();
+    assert!(response["transcript"].as_str().unwrap().contains("деталь"));
+    assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 1);
+    assert!(
+        f.post_json(
+            "/v1/turns",
+            f.turn_body(device, session, 1, "Текст без аудио")
+        )
+        .await
+        .status()
+        .is_success()
+    );
+    assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 1);
+    f.assert_clean();
+}
+
+#[tokio::test]
+async fn saved_media_tools_resolve_metadata_without_capture_or_implicit_sends() {
+    let script = r#"
+import json
+args=sys.argv
+payload=json.loads(sys.stdin.read().split('\n')[-1])
+if not payload['tool_results']:
+ result={'answer':'Ищу фото','tool':'media.search','arguments':json.dumps({'query':''})}
+else:
+ items=payload['tool_results'][-1]['result']['items']
+ result={'answer':'Прикрепляю','tool':'media.stage','arguments':json.dumps({'ids':[items[0]['id']]})}
+pathlib.Path(args[args.index('--output-last-message')+1]).write_text(json.dumps(result),encoding='utf-8')
+"#;
+    let f = Fixture::with_key(script, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    let media = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let mut body = f.turn_body(device, session, 1, "Прикрепи сохранённое фото");
+    body["device_context"] = serde_json::json!({"media":[{"id":media,"label":"Разъём генератора","kind":"photo","created":1}]});
+    let response = f.post_json("/v1/turns", body).await;
+    assert!(
+        response.status().is_success(),
+        "{}",
+        response.text().await.unwrap()
+    );
+    let response: serde_json::Value = response.json().await.unwrap();
+    assert_eq!(response["action"]["name"], "media.stage");
+    assert_eq!(response["action"]["arguments"]["ids"][0], media.to_string());
+    assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 0);
+    f.assert_clean();
+}

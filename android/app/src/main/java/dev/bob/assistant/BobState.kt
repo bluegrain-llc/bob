@@ -8,6 +8,16 @@ import kotlinx.coroutines.flow.update
 /** UI state survives activity recreation; durable choices live in private preferences. */
 data class BobState(
     val running: Boolean = false,
+    val mode: ListeningMode = ListeningMode.ASLEEP,
+    val activity: InteractionActivity = InteractionActivity.IDLE,
+    val selectedDialog: String? = null,
+    val sessions: List<LibraryDatabase.Session> = emptyList(),
+    val history: List<LibraryDatabase.Message> = emptyList(),
+    val media: List<LibraryDatabase.Media> = emptyList(),
+    val attachments: List<String> = emptyList(),
+    val needsScreenConsent: Boolean = false,
+    val needsCameraPermission: Boolean = false,
+    val pendingConfirmation: Boolean = false,
     val status: String = "Выберите, что будет видеть Боб",
     val transcript: String = "",
     val answer: String = "",
@@ -17,6 +27,7 @@ data class BobState(
     val audioLevel: Float = 0f,
 )
 object BobRuntime {
+    @Volatile internal var voiceDiagnostics: ((String) -> Unit)? = null
     val state = MutableStateFlow(BobState())
     fun status(text: String) { state.update { it.copy(status = text) } }
 }
@@ -27,6 +38,36 @@ enum class TranscriptionEngine(val label: String, val statusLabel: String) {
 }
 class BobPreferences(context: Context) {
     private val data = context.getSharedPreferences("bob", Context.MODE_PRIVATE)
+    private fun draftKey(session: String?): String {
+        val account = java.security.MessageDigest.getInstance("SHA-256").digest((serverUrl + "\u0000" + token).toByteArray()).joinToString("") { "%02x".format(it) }
+        return "draft:$account:${session ?: "new"}"
+    }
+    fun draft(session: String?) = data.getString(draftKey(session), "") ?: ""
+    fun draft(session: String?, text: String) { data.edit().putString(draftKey(session), text).apply() }
+    var deviceId: String
+        get() = data.getString("device_id", null) ?: java.util.UUID.randomUUID().toString().also { data.edit().putString("device_id", it).commit() }
+        set(value) { data.edit().putString("device_id", value).commit() }
+    var selectedDialog: String?
+        get() = data.getString("selected_dialog", null)
+        set(value) { data.edit().putString("selected_dialog", value).commit() }
+    var selectionRevision: Long
+        get() = data.getLong("selection_revision", 0)
+        set(value) { data.edit().putLong("selection_revision", value).commit() }
+    var previousDialog: String?
+        get() = data.getString("previous_dialog", null)
+        set(value) { data.edit().putString("previous_dialog", value).commit() }
+    var ttsRate: Float
+        get() = data.getFloat("tts_rate", 1f)
+        set(value) { data.edit().putFloat("tts_rate", value).apply() }
+    var ttsVoice: String
+        get() = data.getString("tts_voice", "") ?: ""
+        set(value) { data.edit().putString("tts_voice", value).apply() }
+    var recordingSeconds: Int
+        get() = data.getInt("recording_seconds", 120)
+        set(value) { data.edit().putInt("recording_seconds", value).apply() }
+    var recordingMiB: Int
+        get() = data.getInt("recording_mib", 200)
+        set(value) { data.edit().putInt("recording_mib", value).apply() }
     var source: String
         get() = data.getString("source", "") ?: ""
         set(value) { data.edit().putString("source", value).apply() }

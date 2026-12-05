@@ -80,3 +80,22 @@ Build/install both APKs, specify the device with `adb -s <serial>`, and use Andr
 - `scripts/verify-device-recovery.py --serial <serial>`: opt-in camera interruption, permission revocation/process death, Russian recovery UI, source retention, and restored rights. Requires Bob already listening in camera mode on an unlocked test phone.
 
 Opt-in network/recovery/service tests are skipped by ordinary device test runs. Do not count a skipped opt-in test as verified. The included WAV is synthesized test speech, not a recording of the user.
+
+## 0.4 dialogs and local media — 2026-12-05
+
+The 0.3 service flows above are historical. The current app starts asleep and opens camera/projection acquisition on demand. See [the current behavior and API](dialogs-and-media.md).
+
+Verified during implementation:
+
+- Rust session/turn tests and clippy with warnings denied. Coverage includes authenticated ownership, selected-dialog history and isolation, full-text search, stable IDs, exact deletion confirmation, selection invalidation, cancellation during Codex, six-tool bounds, explicit media staging, and text/cloud-transcription separation. The `/v1/ask` compatibility suite still passes.
+- Android JVM tests and lint. Tests cover wake/control rejection, PCM endpointing, selection/confirmation invalidation, sample-preserving muting, and controls split across recognition endpoints.
+- Connected Samsung SM-G996B: `InteractionDeviceTest` with an unreachable backend and OpenAI selected for conversational transcription. Local wake, photo, and camera video with one microphone work without a transcription/backend request. H.264 and AAC tracks survive finalization; earlier narration remains, the command tail is silent, and Vosk finds none of the stop-command words in cleaned audio. A second clip separates «Боб» from «останови запись» by 2.4 seconds and passes the same check. Private intermediates disappear after cleanup; recovery rejects and removes a simulated interrupted recording. Test volume and settings are restored.
+- Eight connected provider/settings tests: native Russian wake confirmation/rejections, Vosk dictation and segment isolation, settings save/cancel/recreation, actual local/cloud multipart bytes for the compatibility API, native-model silence, Android model availability, repeated on-device recognition, silence recovery, and no second microphone in Android recognition.
+- `DialogDeviceTest` against live Codex: wake-plus-text, follow-up context, new-dialog isolation, search/switch/close/reopen, configuration isolation and speech-rate application, explicit saved-photo and cleaned-video sending, timestamped video-frame/transcript preparation, activity recreation, and removal of fixture dialogs/media.
+- Live backend probe: structured Codex output, conversational follow-up context, isolated new dialog, and exact confirmed deletion.
+
+A repeated slow-stop test exposed a one-word name decoding as «гоп». Recording control tracking now retains the sample interval of an uncertain isolated prefix until a complete control follows, so cleanup includes that prefix without using it to trigger recording actions. The regression has a JVM test and the acoustic recording test was rerun.
+
+The phone's CameraX Preview encoder uses monotonic timestamps while AudioRecord reports boot time. The recorder converts the camera clock using the acquisition-time offset and retains elapsed frame spacing. Recognition decoding runs off the microphone reader so recording PCM continues during Vosk work.
+
+These checks do not establish workshop-noise accuracy, support for every USB camera/codec, acoustic synchronization accuracy on other phones, or a physical screen-capture consent run for the new on-demand UI. The existing direct ScreenSource tests remain separate from the new service flow. Full Stop interrupts unfinished recordings; they remain unavailable and are marked failed on recovery.

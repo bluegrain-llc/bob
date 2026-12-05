@@ -1,5 +1,7 @@
 # Acceptance audit
 
+The table below records acceptance of the 0.3 prototype. The implemented 0.4 dialog/media release replaces its independent-request and always-open capture behavior. Current behavior, automated evidence and remaining hardware limits are recorded in [dialogs and media](dialogs-and-media.md) and [0.4 verification](verification.md#04-dialogs-and-local-media--2026-12-05).
+
 The user requested the Bob prototype in the supplied plan and subsequently specified a Rust backend. Rust replaces the original Node.js/TypeScript choice. After accepting that prototype, the user requested full Russian question transcription locally and explicitly asked to make it configurable. Android 0.3.0 defaults to local Vosk dictation and offers Android on-device recognition (Android 13+ with a compatible service and Russian model) and OpenAI as saved, explicit alternatives. Runtime results and known limits are recorded in [verification.md](verification.md).
 
 “Verified” below applies to the stated scope. Synthesized acoustic speech, a black camera view, or an emulator result does not establish natural human speech or real-part recognition.

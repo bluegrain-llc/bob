@@ -10,6 +10,7 @@ import android.media.AudioRecordingConfiguration
 import android.media.MediaRecorder
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
@@ -19,7 +20,9 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
-data class VoiceClip(val wav: ByteArray, val localTranscript: Result<String>? = null)
+data class VoiceClip(val wav: ByteArray, val localTranscript: Result<String>? = null, val startSample: Long = 0, val endSample: Long = 0, val command: RoutedCommand? = null)
+
+private data class PendingUtterance(val wav: ByteArray, val start: Long, val end: Long, val generation: Int, val awake: Boolean, val filming: Boolean, val conversational: Boolean)
 
 class VoiceEngine(
     private val context: Context,
@@ -31,10 +34,20 @@ class VoiceEngine(
     private val onHypothesis: (String) -> Unit = {},
     private val localTranscription: Boolean = false,
     private val onTranscribing: () -> Unit = {},
+    private val dialogMode: Boolean = false,
+    private val onPcm: (ShortArray, Int, Long) -> Unit = { _, _, _ -> },
 ) : AutoCloseable {
     private var job: Job? = null
     @Volatile private var audio: AudioRecord? = null
     private val listening = AtomicBoolean(true)
+    private val awake = AtomicBoolean(false)
+    private val controlsOnly = AtomicBoolean(false)
+    private val filming = AtomicBoolean(false)
+    @Volatile var samplePosition: Long = 0; private set
+    @Volatile var sampleTimeNanos: Long = 0; private set
+    fun setAwake(value: Boolean) { awake.set(value); generation.incrementAndGet() }
+    fun controlsOnly(value: Boolean) { controlsOnly.set(value); generation.incrementAndGet() }
+    fun filming(value: Boolean) { filming.set(value); generation.incrementAndGet() }
     private val generation = AtomicInteger(0)
     private val closed = AtomicBoolean(false)
 
@@ -58,7 +71,7 @@ class VoiceEngine(
                         check(minBuffer > 0) { "Микрофон не поддерживает запись 16 кГц" }
                         val input = AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
                             .setAudioFormat(AudioFormat.Builder().setSampleRate(16000).setChannelMask(AudioFormat.CHANNEL_IN_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-                            .setBufferSizeInBytes(maxOf(minBuffer * 2, 6400)).build()
+                            .setBufferSizeInBytes(maxOf(minBuffer * 2, 64000)).build()
                         recorder = input
                         audio = input
                         ensureActive()
@@ -75,62 +88,84 @@ class VoiceEngine(
                         ready.complete(Unit)
                         val ring = PcmRing()
                         val buffer = ShortArray(1600)
+                        val clips = Channel<PendingUtterance>(2)
+                        val decoder = launch(Dispatchers.Default) {
+                            val recordingControls = RecordingControls()
+                            var decodedGeneration = generation.get()
+                            for (pending in clips) {
+                                if (pending.generation != generation.get() || !listening.get()) continue
+                                if (decodedGeneration != pending.generation) { recordingControls.reset(); decodedGeneration = pending.generation }
+                                val pcm = pending.wav.copyOfRange(44, pending.wav.size)
+                                val decoded = runCatching { transcribePcm(model, pcm) { ensureActive() } }
+                                ensureActive()
+                                val text = decoded.getOrNull().orEmpty()
+                                val wakeConfirmed = !pending.awake && WakePhrases.matches(recognizeGrammar(model, pcm, WakePhrases.GRAMMAR)) && CommandRouter.normalized(text).split(' ').contains("проснись")
+                                BobRuntime.voiceDiagnostics?.invoke("decoded: $text; wakeConfirmed=$wakeConfirmed")
+                                val constrained = if (pending.awake) recognizeGrammar(model, pcm, LocalCommandGrammar.GRAMMAR) else ""
+                                val localCommand = LocalCommandGrammar.confirm(text, constrained)
+                                val controlText = if (CommandRouter.normalized(text) in setOf("боб", "бог", "вот") && CommandRouter.normalized(constrained) == "боб") "боб" else text
+                                val recordingControl = if (pending.filming) recordingControls.feed(controlText, pending.start, pending.end) else null
+                                val command = if (wakeConfirmed) RoutedCommand(LocalCommand.WAKE, CommandRouter.normalized(text).substringAfter("проснись").trim()) else recordingControl?.command ?: localCommand ?: CommandRouter.route(text, pending.awake).takeIf { pending.awake }
+                                val control = command?.command in setOf(LocalCommand.SLEEP, LocalCommand.CANCEL, LocalCommand.VIDEO_STOP)
+                                if (pending.generation == generation.get() && (pending.conversational || wakeConfirmed || control)) onClip(VoiceClip(pending.wav, decoded, recordingControl?.start ?: pending.start, pending.end, command))
+                                // A rejected wake candidate releases wake detection without exposing speech.
+                                else if (!pending.awake && pending.generation == generation.get()) onClip(VoiceClip(pending.wav, null, pending.start, pending.end))
+                            }
+                        }
+                        val timestamp = android.media.AudioTimestamp()
+                        var audioEpoch = android.os.SystemClock.elapsedRealtimeNanos()
                         var clip: ClipRecorder? = null
+                        var clipStart = 0L
                         var seenGeneration = generation.get()
-                        var carry = ""
-                        var carryUntil = 0L
                         var noise = 100.0
                         var zeroReads = 0
-                        while (isActive && !closed.get()) {
+                        try { while (isActive && !closed.get()) {
                             val read = input.read(buffer, 0, buffer.size, AudioRecord.READ_BLOCKING)
                             check(read >= 0) { "Микрофон недоступен. Проверьте разрешение и нажмите «Продолжить»" }
-                            if (read == 0) {
-                                if (++zeroReads > 100) error("Микрофон перестал передавать звук")
-                                continue
-                            }
+                            if (read == 0) { if (++zeroReads > 100) error("Микрофон перестал передавать звук"); continue }
                             zeroReads = 0
-                            onAudioLevel(if (listening.get()) (rms(buffer, read) / 5000.0).coerceIn(0.0, 1.0).toFloat() else 0f)
+                            val offset = samplePosition
+                            samplePosition += read
+                            if (input.getTimestamp(timestamp, android.media.AudioTimestamp.TIMEBASE_BOOTTIME) == AudioRecord.SUCCESS) audioEpoch = timestamp.nanoTime - timestamp.framePosition * 1_000_000_000L / 16000
+                            sampleTimeNanos = audioEpoch + offset * 1_000_000_000L / 16000
+                            onPcm(buffer, read, offset)
+                            val energy = rms(buffer, read)
+                            onAudioLevel(if (listening.get()) (energy / 5000.0).coerceIn(0.0, 1.0).toFloat() else 0f)
                             if (!listening.get()) { ring.clear(); clip = null; continue }
                             if (seenGeneration != generation.get()) {
                                 seenGeneration = generation.get()
-                                recognizer.reset(); ring.clear(); clip = null; carry = ""
+                                recognizer.reset(); ring.clear(); clip = null
                             }
                             val current = clip
                             if (current != null) {
                                 if (current.append(buffer, read)) {
-                                    listening.set(false)
                                     clip = null
-                                    val wav = current.wav()
-                                    val transcript = if (localTranscription) {
-                                        onTranscribing()
-                                        try {
-                                            Result.success(transcribePcm(model, wav.copyOfRange(44, wav.size)) { ensureActive() })
-                                        } catch (e: Exception) {
-                                            ensureActive()
-                                            Result.failure(IllegalStateException(e.russianMessage("Не удалось распознать вопрос на телефоне. Повторите вопрос или выберите OpenAI в настройках"), e))
-                                        }
-                                    } else null
-                                    onClip(VoiceClip(wav, transcript))
+                                    val conversational = awake.get() && !controlsOnly.get() && !filming.get()
+                                    if (conversational) controlsOnly.set(true)
+                                    check(clips.trySend(PendingUtterance(current.wav(), clipStart, samplePosition, seenGeneration, awake.get(), filming.get(), conversational)).isSuccess) { "Телефон не успевает распознавать команды. Повторите запуск" }
+                                    recognizer.reset(); ring.clear()
                                 }
                                 continue
                             }
                             ring.add(buffer, read)
-                            val ended = recognizer.acceptWaveForm(buffer, read)
-                            val text = JSONObject(if (ended) recognizer.result else recognizer.partialResult)
-                                .optString(if (ended) "text" else "partial")
-                            onHypothesis(text)
-                            val now = android.os.SystemClock.elapsedRealtime()
-                            val candidate = if (now <= carryUntil) "$carry $text" else text
-                            if (WakePhrases.matches(candidate)) {
-                                clip = ClipRecorder(ring.snapshot(), maxOf(250.0, noise * 2.5))
-                                carry = ""
-                                onTrigger()
-                            } else {
-                                val energy = rms(buffer, read)
-                                if (energy < noise * 2 || noise < 100) noise = noise * 0.98 + energy * 0.02
-                                if (ended) { carry = text.split(' ').takeLast(2).joinToString(" "); carryUntil = now + 2000 }
+                            if (dialogMode && awake.get()) {
+                                if (energy > maxOf(250.0, noise * 2.5)) {
+                                    val preRoll = ring.snapshot()
+                                    clipStart = samplePosition - preRoll.size
+                                    clip = ClipRecorder(preRoll, maxOf(250.0, noise * 2.5))
+                                } else if (energy < noise * 2) noise = noise * 0.98 + energy * 0.02
+                                continue
                             }
-                        }
+                            val ended = recognizer.acceptWaveForm(buffer, read)
+                            val text = JSONObject(if (ended) recognizer.result else recognizer.partialResult).optString(if (ended) "text" else "partial")
+                            onHypothesis(text)
+                            if (WakePhrases.matches(text)) {
+                                val preRoll = ring.snapshot()
+                                clipStart = samplePosition - preRoll.size
+                                clip = ClipRecorder(preRoll, maxOf(250.0, noise * 2.5))
+                                onTrigger()
+                            } else if (energy < noise * 2 || noise < 100) noise = noise * 0.98 + energy * 0.02
+                        } } finally { clips.close(); withContext(NonCancellable) { decoder.cancelAndJoin() } }
                     }
                 }
             } catch (e: Exception) {
@@ -200,3 +235,14 @@ internal fun transcribePcm(model: Model, pcm: ByteArray, checkCancellation: () -
             check(it.isNotBlank()) { "Не расслышал вопрос на телефоне. Повторите его или выберите OpenAI в настройках" }
         }
     }
+
+/** Full-utterance grammar confirmation rejects transient wake hypotheses from look phrases. */
+internal fun recognizeGrammar(model: Model, pcm: ByteArray, grammar: String): String = Recognizer(model, 16000f, grammar).use { decoder ->
+    val segments = mutableListOf<String>()
+    for (offset in pcm.indices step 3200) {
+        val chunk = pcm.copyOfRange(offset, minOf(offset + 3200, pcm.size))
+        if (decoder.acceptWaveForm(chunk, chunk.size)) segments.add(JSONObject(decoder.result).optString("text"))
+    }
+    segments.add(JSONObject(decoder.finalResult).optString("text"))
+    segments.joinToString(" ")
+}

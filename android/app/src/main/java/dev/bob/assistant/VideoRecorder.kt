@@ -1,0 +1,243 @@
+package dev.bob.assistant
+
+import android.content.Context
+import android.media.*
+import android.util.Size
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.LifecycleOwner
+import kotlinx.coroutines.*
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** CameraX supplies a codec surface; microphone PCM comes exclusively from VoiceEngine. */
+@androidx.annotation.OptIn(markerClass = [ExperimentalCamera2Interop::class])
+class VideoRecorder(private val context: Context, private val owner: LifecycleOwner, private val library: LocalLibrary,
+    private val sourceId: String, private val session: String?, private val scope: CoroutineScope,
+    private val limitSeconds: Int, private val limitMiB: Int, private val onLimit: () -> Unit) {
+    private val item = LibraryDatabase.Media().apply {
+        id = UUID.randomUUID().toString(); type = "video"; label = "Видео"; created = System.currentTimeMillis(); source = sourceId; this.session = this@VideoRecorder.session
+    }
+    private val dir = File(library.root, item.id).apply { mkdirs() }
+    private val pcmFile = File(dir, "microphone.pcm")
+    private var pcm: FileOutputStream? = null
+    private val rawVideo = File(dir, "video.mp4")
+    private var codec: MediaCodec? = null
+    private var preview: Preview? = null
+    private var drain: Deferred<Unit>? = null
+    private var startNano = 0L
+    private var startBootNano = 0L
+    @Volatile private var firstVideoUs: Long? = null
+    @Volatile private var audioStartNano = 0L
+    private var writtenSamples = 0L
+    private var firstSample: Long? = null
+    private var mutedFrom: Long? = null
+    private val limitReached = AtomicBoolean(false)
+    @Volatile private var captureFailed = false
+    private var accepting = false
+    private var timer: Job? = null
+    private var orientationHint = 0
+
+    suspend fun start() {
+        check(sourceId.startsWith("camera:")) { "Запись видео экрана пока не поддерживается" }
+        // Refuse a device without AAC rather than silently producing a silent movie.
+        val audioFormat = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, 16000, 1).apply {
+            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC); setInteger(MediaFormat.KEY_BIT_RATE, 64000)
+        }
+        check(MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(audioFormat) != null) { "Устройство не поддерживает видео со звуком AAC" }
+        item.path = File(dir, "clean.mp4").absolutePath; library.index.save(item)
+        try {
+            val provider = CameraSource.provider(context)
+            val info = provider.availableCameraInfos.firstOrNull { "camera:${Camera2CameraInfo.from(it).cameraId}" == sourceId }
+                ?: error("Выбранная камера недоступна")
+            val selector = CameraSelector.Builder().addCameraFilter { it.filter { candidate -> candidate == info } }.build()
+            val useCase = Preview.Builder().setResolutionSelector(ResolutionSelector.Builder()
+                .setResolutionStrategy(ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER)).build()).build()
+            orientationHint = info.getSensorRotationDegrees(useCase.targetRotation)
+            preview = useCase
+            val ready = CompletableDeferred<Unit>()
+            useCase.setSurfaceProvider { request ->
+                if (ready.isCompleted) { request.willNotProvideSurface(); return@setSurfaceProvider }
+                try {
+                    val size = request.resolution
+                    check(size.width.toLong() * size.height <= 1280L * 720) { "Камера не поддерживает запись 720p" }
+                    item.width = size.width; item.height = size.height; library.index.save(item)
+                    val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+                    codec = encoder
+                    val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, size.width, size.height).apply {
+                        setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+                        setInteger(MediaFormat.KEY_BIT_RATE, 4_000_000); setInteger(MediaFormat.KEY_FRAME_RATE, 30); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+                    }
+                    encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                    val surface = encoder.createInputSurface()
+                    startNano = System.nanoTime()
+                    startBootNano = android.os.SystemClock.elapsedRealtimeNanos()
+                    pcm = FileOutputStream(pcmFile); accepting = true
+                    encoder.start()
+                    drain = scope.async(Dispatchers.IO) { val context = currentCoroutineContext(); drainVideo(encoder) { context.ensureActive() } }
+                    request.provideSurface(surface, ContextCompat.getMainExecutor(context)) { surface.release() }
+                    ready.complete(Unit)
+                } catch (e: Exception) { request.willNotProvideSurface(); ready.completeExceptionally(e) }
+            }
+            provider.bindToLifecycle(owner, selector, useCase)
+            withTimeout(10_000) { ready.await() }
+            timer = scope.launch { delay(limitSeconds * 1000L); if (limitReached.compareAndSet(false, true)) onLimit() }
+        } catch (e: Exception) { BobRuntime.voiceDiagnostics?.invoke("video failed: ${e.message}"); abort(); throw e }
+    }
+    @Synchronized fun append(samples: ShortArray, length: Int, offset: Long, sampleTimeNanos: Long) {
+        if (!accepting) return
+        if (firstSample == null) { firstSample = offset; audioStartNano = sampleTimeNanos }
+        val used = minOf(length.toLong(), limitSeconds * 16000L - writtenSamples).coerceAtLeast(0).toInt()
+        try { pcm?.write(pcmBytes(samples, used)); writtenSamples += used }
+        catch (_: Exception) { captureFailed = true; accepting = false; if (limitReached.compareAndSet(false, true)) scope.launch { onLimit() } }
+        if (writtenSamples >= limitSeconds * 16000L && limitReached.compareAndSet(false, true)) scope.launch { onLimit() }
+        if (rawVideo.length() + pcmFile.length() > limitMiB * 1024L * 1024L && limitReached.compareAndSet(false, true)) scope.launch { onLimit() }
+    }
+    private fun drainVideo(encoder: MediaCodec, checkCancellation: () -> Unit) {
+        val mux = MediaMuxer(rawVideo.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        val buffer = MediaCodec.BufferInfo(); var track = -1; var started = false
+        try {
+            while (true) {
+                val index = encoder.dequeueOutputBuffer(buffer, 10_000)
+                if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    track = mux.addTrack(encoder.outputFormat); mux.setOrientationHint(orientationHint); mux.start(); started = true
+                } else if (index >= 0) {
+                    if (buffer.size > 0 && buffer.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+                        check(started)
+                        if (firstVideoUs == null) firstVideoUs = buffer.presentationTimeUs
+                        // Camera timestamps are monotonic. Keep their elapsed spacing intact.
+                        val frameBootUs = bootVideoTime(buffer.presentationTimeUs)
+                        val epochUs = minOf(bootVideoTime(firstVideoUs!!), audioStartNano.takeIf { it > 0 }?.div(1000) ?: frameBootUs)
+                        if (frameBootUs - epochUs <= limitSeconds * 1_000_000L) {
+                            buffer.presentationTimeUs -= firstVideoUs!!
+                            mux.writeSampleData(track, encoder.getOutputBuffer(index)!!, buffer)
+                        }
+                    }
+                    val end = buffer.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                    encoder.releaseOutputBuffer(index, false)
+                    if (end) break
+                }
+                checkCancellation()
+            }
+        } finally { try { if (started) mux.stop() } finally { mux.release() } }
+    }
+    suspend fun finish(controlStartSample: Long? = null): LibraryDatabase.Media {
+        timer?.cancel()
+        synchronized(this) {
+            accepting = false
+            if (controlStartSample != null) mutedFrom = ControlAudioCleanup.startSample(controlStartSample, firstSample ?: controlStartSample)
+            pcm?.fd?.sync(); pcm?.close(); pcm = null
+            File(dir, "cleanup.json").writeText(org.json.JSONObject().put("mute_from", mutedFrom).put("samples", writtenSamples).toString())
+        }
+        try {
+            codec?.signalEndOfInputStream()
+            withTimeout(10_000) { drain?.await() }
+            preview?.let { CameraSource.provider(context).unbind(it) }; preview = null
+            codec?.stop(); codec?.release(); codec = null
+            check(!captureFailed) { "Не удалось записать звук. Видео не сохранено" }
+            check(writtenSamples > 0 && rawVideo.length() > 0) { "Не удалось записать видео со звуком" }
+            withContext(Dispatchers.IO) {
+                val audio = File(dir, "clean.m4a")
+                encodeAudio(audio)
+                muxClean(rawVideo, audio, File(item.path))
+                java.io.RandomAccessFile(item.path, "rw").use { it.fd.sync() }
+            }
+            item.mutedFrom = mutedFrom ?: -1
+            item.durationMs = writtenSamples * 1000 / 16000
+            check(File(item.path).length() > 0) { "Не удалось сохранить очищенное видео" }
+            check(File(item.path).length() <= limitMiB * 1024L * 1024L) { "Видео превысило ограничение размера" }
+            item.status = "ready"; library.index.save(item)
+            listOf(rawVideo, pcmFile, File(dir, "clean.m4a"), File(dir, "cleanup.json")).forEach { it.delete() }
+            return item
+        } catch (e: Exception) { BobRuntime.voiceDiagnostics?.invoke("video failed: ${e.message}"); abort(); throw e }
+    }
+    private fun encodeAudio(target: File) {
+        val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+        val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, 16000, 1).apply {
+            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+            setInteger(MediaFormat.KEY_BIT_RATE, 64000); setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 8192)
+        }
+        val mux = MediaMuxer(target.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        var started = false
+        try {
+            encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); encoder.start()
+            pcmFile.inputStream().use { input ->
+                val info = MediaCodec.BufferInfo(); var inputEnded = false; var outputEnded = false; var offset = 0L; var track = -1
+                while (!outputEnded) {
+                    if (!inputEnded) {
+                        val index = encoder.dequeueInputBuffer(10_000)
+                        if (index >= 0) {
+                            val buffer = encoder.getInputBuffer(index)!!; buffer.clear()
+                            val bytes = ByteArray(minOf(buffer.remaining(), 8192).let { it - it % 2 })
+                            val read = input.read(bytes)
+                            if (read < 0) { encoder.queueInputBuffer(index, 0, 0, offset * 1_000_000 / 16000, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inputEnded = true }
+                            else {
+                                check(read % 2 == 0) { "Повреждена аудиозапись" }
+                                val shorts = ShortArray(read / 2); ByteBuffer.wrap(bytes, 0, read).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(shorts)
+                                ControlAudioCleanup.mute(shorts, offset, mutedFrom)
+                                buffer.put(pcmBytes(shorts)); encoder.queueInputBuffer(index, 0, read, offset * 1_000_000 / 16000, 0); offset += shorts.size
+                            }
+                        }
+                    }
+                    val index = encoder.dequeueOutputBuffer(info, 10_000)
+                    if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { track = mux.addTrack(encoder.outputFormat); mux.start(); started = true }
+                    else if (index >= 0) {
+                        if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) { check(started); mux.writeSampleData(track, encoder.getOutputBuffer(index)!!, info) }
+                        outputEnded = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                        encoder.releaseOutputBuffer(index, false)
+                    }
+                }
+            }
+        } finally {
+            runCatching { encoder.stop() }; encoder.release()
+            try { if (started) mux.stop() } finally { mux.release() }
+        }
+    }
+    private fun bootVideoTime(timestampUs: Long): Long {
+        // Validate the epoch once at the first frame, then retain the same conversion.
+        val first = firstVideoUs ?: timestampUs
+        val firstMonoDistance = kotlin.math.abs(first - startNano / 1000)
+        val firstBootDistance = kotlin.math.abs(first - startBootNano / 1000)
+        check(minOf(firstMonoDistance, firstBootDistance) < 5_000_000) { "Неизвестные временные метки камеры" }
+        return timestampUs + if (firstMonoDistance < firstBootDistance) (startBootNano - startNano) / 1000 else 0
+    }
+    private fun muxClean(video: File, audio: File, target: File) {
+        val mux = MediaMuxer(target.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        val sources = listOf(video, audio).map { file -> MediaExtractor().apply { setDataSource(file.absolutePath); selectTrack(0) } }
+        var started = false
+        try {
+            val tracks = sources.map { mux.addTrack(it.getTrackFormat(0)) }
+            mux.setOrientationHint(orientationHint); mux.start(); started = true
+            val buffer = ByteBuffer.allocate(2 * 1024 * 1024); val info = MediaCodec.BufferInfo()
+            val videoEpochUs = bootVideoTime(checkNotNull(firstVideoUs))
+            val audioEpochUs = audioStartNano / 1000
+            check(kotlin.math.abs(audioEpochUs - videoEpochUs) < 5_000_000) { "Камера не поддерживает синхронизацию со звуком" }
+            val epochUs = minOf(videoEpochUs, audioEpochUs)
+            val audioDelayUs = audioEpochUs - epochUs
+            val videoDelayUs = videoEpochUs - epochUs
+            while (true) {
+                val next = sources.indices.filter { sources[it].sampleTime >= 0 }.minByOrNull { sources[it].sampleTime + if (it == 1) audioDelayUs else videoDelayUs } ?: break
+                val extractor = sources[next]; buffer.clear(); val size = extractor.readSampleData(buffer, 0)
+                if (size < 0) break
+                info.set(0, size, extractor.sampleTime + if (next == 1) audioDelayUs else videoDelayUs, if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+                mux.writeSampleData(tracks[next], buffer, info); extractor.advance()
+            }
+        } finally { try { if (started) mux.stop() } finally { mux.release(); sources.forEach { it.release() } } }
+    }
+    suspend fun abort() {
+        timer?.cancel(); synchronized(this) { accepting = false; runCatching { pcm?.close() }; pcm = null }
+        runCatching { codec?.signalEndOfInputStream() }
+        withContext(NonCancellable) { runCatching { withTimeout(3000) { drain?.await() } }; preview?.let { runCatching { CameraSource.provider(context).unbind(it) } } }
+        preview = null; runCatching { codec?.stop() }; runCatching { codec?.release() }; codec = null
+        item.status = "failed"; library.index.save(item); dir.deleteRecursively()
+    }
+}

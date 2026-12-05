@@ -20,6 +20,7 @@ class AndroidSpeechDeviceTest {
         val previousWanted = prefs.wanted
         var activity: android.app.Activity? = null
         try {
+            BobRuntime.state.value = BobState(needsResume = true)
             prefs.wanted = false
             activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             instrumentation.runOnMainSync { activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }

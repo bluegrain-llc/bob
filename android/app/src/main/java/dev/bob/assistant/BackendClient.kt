@@ -49,5 +49,26 @@ class BackendClient(private val prefs: BobPreferences) {
             })
         }
     }
+    suspend fun json(path: String, body: JSONObject? = null): String {
+        val request = Request.Builder().url(prefs.serverUrl.trimEnd('/') + path).header("Authorization", "Bearer ${prefs.token}")
+        if (body != null) request.post(body.toString().toRequestBody("application/json".toMediaType()))
+        return suspendCancellableCoroutine { continuation ->
+            val call = client.newCall(request.build()); continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) { if (continuation.isActive) continuation.resumeWithException(IOException("Сервер недоступен. Файлы и черновик сохранены", e)) }
+                override fun onResponse(call: Call, response: Response) {
+                    try { response.use {
+                        val raw = it.body?.string() ?: error("Сервер вернул пустой ответ")
+                        if (!it.isSuccessful) error(runCatching { JSONObject(raw).getJSONObject("error").getString("message") }.getOrDefault("Ошибка сервера: ${it.code}"))
+                        if (continuation.isActive) continuation.resume(raw)
+                    } } catch (e: Exception) { if (continuation.isActive) continuation.resumeWithException(e) }
+                }
+            })
+        }
+    }
+    suspend fun syncSession(item: LibraryDatabase.Session) = JSONObject(json("/v1/sessions", JSONObject().put("id", item.id).put("title", item.title).put("configuration", item.configuration)))
+    suspend fun event(kind: String, selected: String?, revision: Long) = json("/v1/device-events", JSONObject().put("id", UUID.randomUUID().toString()).put("device_id", prefs.deviceId).put("revision", revision).put("selected_session_id", selected ?: JSONObject.NULL).put("kind", kind).put("expires_at", System.currentTimeMillis() / 1000 + 30))
+    suspend fun cancel(id: String) = json("/v1/turns/$id/cancel", JSONObject())
+    suspend fun transcribe(wav: ByteArray): String = JSONObject(json("/v1/transcribe", JSONObject().put("audio", android.util.Base64.encodeToString(wav, android.util.Base64.NO_WRAP)))).getString("text")
     fun close() { client.dispatcher.cancelAll(); client.connectionPool.evictAll(); client.dispatcher.executorService.shutdown() }
 }

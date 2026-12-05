@@ -29,6 +29,11 @@ class RussianSpeaker(private val context: Context) : AutoCloseable {
         engine.voice = voice
         engine.setAudioAttributes(BobSpeechAudio.attributes)
     }
+    fun configure(voice: String, rate: Float) {
+        val engine = checkNotNull(tts)
+        if (voice.isNotEmpty()) engine.voice = checkNotNull(engine.voices.firstOrNull { it.name == voice && it.locale.language == "ru" }) { "Русский голос недоступен" }
+        check(engine.setSpeechRate(rate) == TextToSpeech.SUCCESS) { "Не удалось применить скорость голоса" }
+    }
     suspend fun speak(text: String) {
         val engine = checkNotNull(tts)
         check(audioManager.getStreamVolume(BobSpeechAudio.volumeStream) > 0 && !audioManager.isStreamMute(BobSpeechAudio.volumeStream)) { "Громкость ответа выключена. Прибавьте звук кнопкой громкости и повторите вопрос" }

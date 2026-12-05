@@ -7,8 +7,8 @@ import java.nio.ByteOrder
 
 class AudioCoreTest {
     @Test fun recognizesOnlyCompleteWakePhrases() {
-        listOf("Боб, смотри, что это за деталь?", "боб посмотри на это", "ну БОБ СМОТРИ").forEach { assertTrue(it, WakePhrases.matches(it)) }
-        listOf("смотри что это", "посмотри сюда", "боб", "бобик смотри", "боб посмотрим", "смотри боб", "боб не смотри").forEach { assertFalse(it, WakePhrases.matches(it)) }
+        listOf("Боб, проснись, что это за деталь?", "боб проснись", "ну БОБ ПРОСНИСЬ").forEach { assertTrue(it, WakePhrases.matches(it)) }
+        listOf("смотри что это", "посмотри сюда", "боб", "бобик смотри", "боб посмотрим", "смотри боб", "боб не смотри", "Боб смотри", "боб не проснись").forEach { assertFalse(it, WakePhrases.matches(it)) }
     }
     @Test fun twoSecondPrerollKeepsChronologicalSamples() {
         val ring = PcmRing()

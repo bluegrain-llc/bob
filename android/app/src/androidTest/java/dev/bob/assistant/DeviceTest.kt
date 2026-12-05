@@ -19,7 +19,7 @@ import java.util.Locale
 /** Exercises installed Russian TTS and the actual bundled native model on hardware. */
 class DeviceTest {
     private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
-    @Test fun russianTtsAndBothWakePhrases() = runBlocking {
+    @Test fun russianTtsAndWakeOnlyGrammar() = runBlocking {
         val ready = CompletableDeferred<Int>()
         lateinit var engine: TextToSpeech
         withContext(Dispatchers.Main) { engine = TextToSpeech(context) { ready.complete(it) } }
@@ -28,7 +28,7 @@ class DeviceTest {
             assertTrue("Install Russian voice data on device", engine.setLanguage(Locale.forLanguageTag("ru-RU")) >= TextToSpeech.LANG_AVAILABLE)
             val modelPath = VoiceEngine.unpackModel(context)
             Model(modelPath).use { model ->
-                listOf("Боб, смотри, что это за деталь?" to true, "Боб, посмотри, что это за деталь?" to true, "Смотри, что это за деталь?" to false, "Вот смотри, что это за деталь?" to false, "Посмотри на эту деталь" to false, "Боб не смотри сюда" to false).forEachIndexed { index, (sentence, expected) ->
+                listOf("Боб, проснись, что это за деталь?" to true, "Боб, проснись" to true, "Боб, смотри, что это за деталь?" to false, "Боб, посмотри, что это за деталь?" to false, "Смотри, что это за деталь?" to false, "Вот смотри, что это за деталь?" to false, "Посмотри на эту деталь" to false, "Боб не смотри сюда" to false).forEachIndexed { index, (sentence, expected) ->
                     val file = File(context.cacheDir, "speech-$index.wav")
                     val done = CompletableDeferred<Unit>()
                     engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -54,6 +54,10 @@ class DeviceTest {
                         heard += final
                         triggered = triggered || WakePhrases.matches(final)
                     }
+                    val full = transcribePcm(model, pcmBytes(audio))
+                    val confirmed = recognizeGrammar(model, pcmBytes(audio), WakePhrases.GRAMMAR)
+                    triggered = WakePhrases.matches(confirmed) && CommandRouter.normalized(full).split(' ').contains("проснись")
+                    Log.i("BobDeviceTest", "Full=$full, confirmed=$confirmed")
                     Log.i("BobDeviceTest", "$sentence => ${heard.distinct()} / triggered=$triggered")
                     assertEquals("$sentence recognized as ${heard.distinct()}", expected, triggered)
                     file.delete()

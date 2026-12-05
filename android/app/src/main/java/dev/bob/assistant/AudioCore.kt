@@ -6,10 +6,9 @@ import java.nio.ByteOrder
 import kotlin.math.sqrt
 
 object WakePhrases {
-    // Keep ordinary look-phrases and unknown speech as explicit rejection alternatives.
-    const val GRAMMAR = """["боб смотри", "боб посмотри", "смотри", "посмотри", "вот смотри", "вот посмотри", "боб не смотри", "боб не посмотри", "[unk]"]"""
-    private val phrase = Regex("(?:^|\\s)боб\\s+(?:смотри|посмотри)(?=\\s|$)")
-    fun matches(text: String) = phrase.containsMatchIn(text.lowercase().replace(Regex("[^а-яёa-z\\s]"), " ").replace('ё', 'е'))
+    const val GRAMMAR = """["боб проснись", "боб не проснись", "проснись", "смотри", "посмотри", "боб смотри", "боб посмотри", "боб не смотри", "боб не посмотри", "боб спи", "боб сделай фото", "[unk]"]"""
+    private val phrase = Regex("(?:^|\\s)боб\\s+проснись(?=\\s|$)")
+    fun matches(text: String) = phrase.containsMatchIn(CommandRouter.normalized(text))
 }
 /** PCM ring and endpointing use sample counts, independent of recognition/CPU timing. */
 class PcmRing(private val capacity: Int = 32_000) {
@@ -45,3 +44,15 @@ fun wav(pcm: ByteArray): ByteArray = ByteBuffer.allocate(44 + pcm.size).order(By
     putShort(1); putShort(1); putInt(16000); putInt(32000); putShort(2); putShort(16)
     put("data".toByteArray()); putInt(pcm.size); put(pcm)
 }.array()
+
+/** A constrained pass can repair Bob's name, but cannot erase negation or extra words. */
+object LocalCommandGrammar {
+    const val GRAMMAR = """["боб", "боб спи", "спи", "боб засни", "засни", "боб отмена", "отмена", "боб отмени", "отмени", "боб сделай фото", "сделай фото", "боб сфотографируй", "сфотографируй", "боб начни запись видео", "начни запись видео", "боб запиши видео", "запиши видео", "боб останови запись", "останови запись", "боб останови запись видео", "останови запись видео", "боб закончи запись", "закончи запись", "боб настройка", "настройка", "боб не сделай фото", "боб не начинай запись видео", "боб не спи", "не делай фото", "не начинай запись видео", "[unk]"]"""
+    fun confirm(raw: String, constrained: String): RoutedCommand? {
+        val full = CommandRouter.normalized(raw)
+        val candidate = CommandRouter.normalized(constrained)
+        fun body(text: String) = text.split(' ').let { words -> if (words.firstOrNull() in setOf("боб", "бог", "вот")) words.drop(1).joinToString(" ") else text }
+        if (body(full) != body(candidate)) return null
+        return CommandRouter.route(candidate, true)?.takeIf { it.command !in setOf(LocalCommand.WAKE, LocalCommand.LOOK) }
+    }
+}
