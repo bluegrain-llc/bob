@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Generate a private bearer token and optional debug-APK defaults. Never prints secrets."""
+import argparse
+import ipaddress
+import os
+from pathlib import Path
+import secrets
+import shlex
+import subprocess
+
+parser = argparse.ArgumentParser()
+parser.add_argument('--bind', help='Tailscale IPv4, without a port; auto-detected by default')
+parser.add_argument('--port', type=int, default=18787)
+args = parser.parse_args()
+root = Path(__file__).resolve().parents[1]
+address = args.bind or subprocess.check_output(['tailscale', 'ip', '-4'], text=True).strip().splitlines()[0]
+assert 1 <= args.port <= 65535
+address = str(ipaddress.IPv4Address(address))
+assert ipaddress.IPv4Address(address) in ipaddress.IPv4Network('100.64.0.0/10'), 'Use the Linux Tailscale IPv4'
+env = root / 'backend' / '.env'
+values = {}
+if env.exists():
+    for line in env.read_text().splitlines():
+        if '=' in line and not line.startswith('#'):
+            key, raw = line.split('=', 1)
+            parsed = shlex.split(raw, comments=True)
+            values[key] = parsed[0] if parsed else ''
+values.setdefault('BOB_BEARER_TOKEN', secrets.token_urlsafe(36))
+if not values.get('OPENAI_API_KEY'):
+    values['OPENAI_API_KEY'] = os.getenv('OPENAI_API_KEY', '')
+values['BOB_BIND'] = f'{address}:{args.port}'
+values['BOB_CODEX_BIN'] = subprocess.check_output(['which', 'codex'], text=True).strip()
+# dotenv single-quoted values avoid expansion and keep spaces in paths.
+with env.open('w') as output:
+    os.chmod(env, 0o600)
+    for key, value in values.items():
+        assert '\n' not in value and "'" not in value
+        output.write(f"{key}='{value.strip(chr(39))}'\n")
+props = root / 'android' / 'bob.properties'
+with props.open('w') as output:
+    os.chmod(props, 0o600)
+    output.write(f'serverUrl=http://{address}:{args.port}\nbearerToken={values["BOB_BEARER_TOKEN"].strip(chr(39))}\n')
+print(f'Configured Bob for http://{address}:{args.port}. Secret files have mode 0600.')
+print('Local transcription needs no OpenAI key. Set OPENAI_API_KEY in backend/.env only for cloud transcription.' if not values.get('OPENAI_API_KEY') else 'An OpenAI key is configured for optional cloud transcription; its validity has not been checked.')

@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Non-exported harnesses used only by instrumented capture tests. -->
+        <activity android:name=".CaptureHarnessActivity" android:exported="false" />
+        <service android:name=".CaptureHarnessService" android:exported="false" android:foregroundServiceType="mediaProjection" />
+    </application>
+</manifest>

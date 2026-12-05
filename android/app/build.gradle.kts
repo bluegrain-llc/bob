@@ -1,0 +1,53 @@
+import java.util.Properties
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+val bob = Properties().apply { rootProject.file("bob.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
+fun configString(key: String) = "\"" + bob.getProperty(key, "").replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+android {
+    namespace = "dev.bob.assistant"
+    compileSdk = 36
+    defaultConfig {
+        applicationId = "dev.bob.assistant"
+        minSdk = 30
+        targetSdk = 35
+        versionCode = 3
+        versionName = "0.3.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "DEFAULT_SERVER_URL", configString("serverUrl"))
+        buildConfigField("String", "DEFAULT_BEARER_TOKEN", configString("bearerToken"))
+    }
+    buildFeatures { compose = true; buildConfig = true }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = "17" }
+    packaging {
+        resources.excludes += "META-INF/DEPENDENCIES"
+        resources.pickFirsts += setOf("META-INF/AL2.0", "META-INF/LGPL2.1")
+    }
+    testOptions { unitTests.isReturnDefaultValues = true }
+}
+dependencies {
+    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.lifecycle:lifecycle-service:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("androidx.camera:camera-core:1.4.2")
+    implementation("androidx.camera:camera-camera2:1.4.2")
+    implementation("androidx.camera:camera-lifecycle:1.4.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("com.alphacephei:vosk-android:0.3.75@aar")
+    implementation("net.java.dev.jna:jna:5.18.1@aar")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+}
+
+// A fresh checkout must fetch the exact model before packaging an APK.
+tasks.named("preBuild") { doFirst { check(file("src/main/assets/vosk-model-small-ru-0.22/am/final.mdl").exists()) { "Run ../scripts/fetch-model.sh before building Bob" } } }
