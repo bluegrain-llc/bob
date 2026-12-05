@@ -260,3 +260,56 @@ python3 scripts/benchmark-bob-transports.py > /tmp/bob-transports.jsonl
 The physical Samsung disconnected from ADB before the fresh speech/camera timing run. No temporary profiling APK was installed, and the source hooks were removed again. The last physical-phone evidence remains the earlier 0.4.5 exec measurements above; the new app-server transport has **not** yet had an audible end-to-end measurement. Gemini still requires the promised private API key. Background-noise endpoint adaptation remains a separate candidate; no silence policy changed in this experiment.
 
 The thread lifecycle and protocol are documented in the [official app-server interface](https://learn.chatgpt.com/docs/app-server).
+
+## Experiment 8: remove more Codex prompt overhead (not deployed)
+
+A local, unauthenticated loopback Responses fixture captured synthetic model requests from Codex 0.171.0. It received no authentication header and made no external model call. Despite the legacy disable flags in Bob's profile, Terra's model catalog still selected Code Mode and exposed JavaScript execution and collaboration descriptions. This explains much of the remaining prompt overhead; disabling an older feature flag does not prove that the current model request has no native tools.
+
+An isolated app-server comparison added these current settings, preserving Bob's instructions, schema, model, effort, Fast tier and environment/permission information:
+
+```toml
+agents.enabled = false
+features.multi_agent_v2 = false
+features.goals = false
+skills.include_instructions = false
+tools.experimental_request_user_input.enabled = false
+include_collaboration_mode_instructions = false
+```
+
+The arithmetic request fell from 7,071 to 3,107 input tokens. This did not remove every native tool: the catalog still supplied Code Mode, file-patch, resource and clock descriptions. No catalog or runtime security policy was modified to force their removal.
+
+Three alternating repeats of each fixture, plus seven behavior checks, all passed (25 results). Each photo result includes the model's capture decision and its answer from the synthetic red JPEG.
+
+| Fixture | Current samples (ms) | Smaller-prompt samples (ms) | Current median | Smaller-prompt median |
+|---|---|---|---:|---:|
+| Text | 2,297 / 2,517 / 2,174 | 2,346 / 3,198 / 2,456 | 2,297 ms | 2,456 ms |
+| Photo | 5,461 / 5,316 / 4,636 | 6,079 / 5,412 / 8,562 | 5,316 ms | 6,079 ms |
+| Negated capture | 2,459 / 2,546 / 3,088 | 3,872 / 2,603 / 2,930 | 2,546 ms | 2,930 ms |
+
+The current text prompt had 4,992 cached input tokens; the smaller prompt had zero on its first two text samples and 2,048 on its third. Serving variability and cache differences limit this small comparison. It establishes no latency benefit, so the candidate was not deployed. Additional checks covered video start/stop, selected history, new-dialog isolation, search, deletion preview and a mechanical question. These remain model-component fixtures, with no physical microphone, camera or playback.
+
+## Experiment 9: persistent Claude CLI (comparison only)
+
+`scripts/benchmark-bob-claude-runtime.py` compares fresh Claude CLI invocations with one running `claude --print --input-format stream-json --output-format stream-json` process. Both use the same Bob rules, structured-output schema, synthetic text/red JPEG fixtures, pinned `claude-haiku-5-5`, low effort, existing local login, disabled native tools/customizations and no on-disk session persistence. Complete structured results are validated; partial JSON is not treated as an answer. Each phase has a 90-second deadline, failure stops the run and teardown kills the fixture process group.
+
+The first persistent text turn took about 1.74 s including most CLI initialization. It is excluded from the warm comparison below. Three alternating repeats per case then passed, as did that first turn (19 results):
+
+| Fixture | Fresh-process samples (ms) | Warm-process samples (ms) | Fresh median | Warm median |
+|---|---|---|---:|---:|
+| Text | 1,856 / 2,081 / 1,994 | 929 / 794 / 798 | 1,994 ms | **798 ms** |
+| Model photo decision plus synthetic image answer | 5,315 / 5,272 / 5,641 | 1,831 / 1,491 / 1,708 | 5,315 ms | **1,708 ms** |
+| Negated capture | 1,844 / 2,162 / 2,208 | 732 / 824 / 959 | 2,162 ms | **824 ms** |
+
+This shows a useful direction for Claude, with a material comparison limit: **the running Claude process retains native conversation history between requests**. The fresh process has no such history; Codex production uses fresh ephemeral threads with bounded application-owned context. This probe therefore does not establish dialog isolation, bounded long-running context, cancellation recovery or a safe production replacement. A production adapter would need those behaviors before use. CLI API-duration and usage counters accumulate across turns; the public script reports API-duration differences and labels cumulative fields explicitly. Wall-clock results above do not use those counters.
+
+These timings exclude microphone endpointing/transcription, phone transport, real camera capture/save, image transfer and TTS. Even the 732 ms fastest complete warm result exceeds 500 ms before those steps. The last physical-phone trace still has a 1.2-second silence endpoint and roughly 0.2-second playback startup. Production continues using Codex's persistent app-server with Terra/none/Fast; no Claude provider switch or app change was deployed.
+
+The existing Claude login is subscription access, not evidence of a free Anthropic API. The documented [`--bare` shortcut](https://code.claude.com/docs/en/headless#start-faster-with-bare-mode) cannot use that OAuth login and requires separate API authentication, so it was not tested. Gemini still requires the separately configured free-tier key; no Gemini result is inferred from these measurements.
+
+Reproduce with fixture data only (requires the installed authenticated Claude CLI and uses its account allowance):
+
+```sh
+python3 scripts/benchmark-bob-claude-runtime.py --model haiku --repeats 3
+```
+
+The published script also passed all seven results of a fresh one-repeat live run after adding deadline enforcement and cumulative-counter handling. Its warm text/photo/negative times were 862/3,214/788 ms; the slower photo repeat illustrates serving variability. No physical-phone validation was possible in these experiments because the Samsung was disconnected.
