@@ -64,6 +64,10 @@ for line in sys.stdin:
         continue
     result = {}
     if method in ('thread/start', 'thread/fork'):
+        if (work / 'hang-prepare').exists():
+            child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])
+            (work / 'prepare-descendant').write_text(str(child.pid))
+            time.sleep(60)
         if method == 'thread/fork':
             path = pathlib.Path(params['path'])
             content = path.read_bytes()
@@ -101,6 +105,8 @@ for line in sys.stdin:
         assert params['model'] in ('gpt-6.1-terra', 'fixture-override')
         thread_id = 'thread-' + str(len(threads))
         threads[thread_id] = 0
+        with (work / 'thread-details').open('a') as file:
+            file.write(json.dumps({'id': thread_id, 'model': params['model'], 'cwd': params['cwd']}) + '\n')
         with (work / 'threads').open('a') as file:
             file.write(thread_id + '\n')
         result = {'thread': {'id': thread_id, 'ephemeral': not (work / 'non-ephemeral').exists()}}
@@ -150,7 +156,9 @@ for line in sys.stdin:
         if mode != 'early':
             continue
     elif method == 'thread/unsubscribe':
-        if cleanup_error:
+        with (work / 'unsubscribed').open('a') as file:
+            file.write(params['threadId'] + '\n')
+        if cleanup_error or (work / 'fail-unsubscribe').exists():
             send({'id': request['id'], 'error': {'code': -32603, 'message': 'fixture cleanup failure'}})
             continue
         result = {'status': 'unsubscribed'}

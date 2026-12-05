@@ -22,6 +22,15 @@ fn expired() -> ApiError {
     )
 }
 
+const PREPARED_TTL: Duration = Duration::from_secs(30);
+
+struct PreparedThread {
+    id: String,
+    model: String,
+    created: std::time::Instant,
+    _directory: tempfile::TempDir,
+}
+
 pub(super) struct Server {
     child: Child,
     input: ChildStdin,
@@ -31,6 +40,7 @@ pub(super) struct Server {
     work_root: PathBuf,
     max_frame: usize,
     template: Option<PathBuf>,
+    prepared: Option<PreparedThread>,
     // Dropped before the temporary mount sources: kill the whole process group
     // on failure/cancellation, including bwrap and its Codex child.
     _group: ProcessGroup,
@@ -252,6 +262,7 @@ impl Server {
             work_root,
             max_frame: 128 * 1024,
             template,
+            prepared: None,
             _group: group,
             _directory: dir,
         };
@@ -327,22 +338,7 @@ impl Server {
         }
     }
 
-    async fn answer(
-        &mut self,
-        config: &Config,
-        prompt: &str,
-        images: &[Vec<u8>],
-    ) -> Result<(String, String), ApiError> {
-        // User-message notifications may echo the complete inline image input.
-        // Bound them by this request's size; ordinary text still has a small
-        // frame budget, and accepted model answers retain the 16 KB limit.
-        self.max_frame = (128 * 1024
-            + prompt.len() * 2
-            + images
-                .iter()
-                .map(|image| image.len().div_ceil(3) * 4)
-                .sum::<usize>())
-        .min(MAX_BODY + 2 * 1024 * 1024);
+    async fn create_thread(&mut self, config: &Config) -> Result<PreparedThread, ApiError> {
         let directory = tempfile::Builder::new()
             .prefix("request-")
             .tempdir_in(&self.work_root)
@@ -362,12 +358,66 @@ impl Server {
             "thread/start"
         };
         let thread = self.call(method, params).await?;
-        if config.codex_cache_routing == CodexCacheRouting::Template
-            && thread["thread"]["ephemeral"].as_bool() != Some(true)
-        {
+        if thread["thread"]["ephemeral"].as_bool() != Some(true) {
             return Err(failed());
         }
-        let thread_id = thread["thread"]["id"].as_str().ok_or_else(failed)?;
+        let thread_id = thread["thread"]["id"]
+            .as_str()
+            .filter(|id| !id.is_empty())
+            .ok_or_else(failed)?;
+        Ok(PreparedThread {
+            id: thread_id.to_owned(),
+            model: config
+                .codex_model
+                .as_deref()
+                .unwrap_or("gpt-6.1-terra")
+                .to_owned(),
+            created: std::time::Instant::now(),
+            _directory: directory,
+        })
+    }
+
+    async fn retire_prepared(&mut self) -> Result<(), ApiError> {
+        if let Some(thread) = self.prepared.take() {
+            timeout(
+                Duration::from_millis(250),
+                self.call("thread/unsubscribe", json!({"threadId":thread.id})),
+            )
+            .await
+            .map_err(|_| failed())??;
+        }
+        Ok(())
+    }
+
+    async fn answer(
+        &mut self,
+        config: &Config,
+        prompt: &str,
+        images: &[Vec<u8>],
+    ) -> Result<(String, String), ApiError> {
+        // User-message notifications may echo the complete inline image input.
+        // Bound them by this request's size; ordinary text still has a small
+        // frame budget, and accepted model answers retain the 16 KB limit.
+        self.max_frame = (128 * 1024
+            + prompt.len() * 2
+            + images
+                .iter()
+                .map(|image| image.len().div_ceil(3) * 4)
+                .sum::<usize>())
+        .min(MAX_BODY + 2 * 1024 * 1024);
+        let model = config.codex_model.as_deref().unwrap_or("gpt-6.1-terra");
+        if self.prepared.as_ref().is_some_and(|thread| {
+            !config.codex_prepare_thread
+                || thread.model != model
+                || thread.created.elapsed() >= PREPARED_TTL
+        }) {
+            self.retire_prepared().await?;
+        }
+        let thread = match self.prepared.take() {
+            Some(thread) => thread,
+            None => self.create_thread(config).await?,
+        };
+        let thread_id = thread.id.as_str();
         let mut input = vec![json!({"type":"text","text":prompt,"text_elements":[]})];
         for image in images {
             input.push(json!({"type":"image","url":format!("data:image/jpeg;base64,{}",BASE64_STANDARD.encode(image))}));
@@ -443,6 +493,10 @@ pub(super) async fn run(
         ) {
             *slot = Some(server);
         }
+        drop(slot);
+        if config.codex_prepare_thread {
+            warm_for(state, config.clone());
+        }
         Ok(answer)
     })
     .await
@@ -450,11 +504,12 @@ pub(super) async fn run(
 }
 
 pub(super) fn warm(state: &AppState) {
-    if state.config.codex_transport != CodexTransport::AppServer
-        || !matches!(
-            state.config.conversation_provider,
-            ConversationProvider::Codex
-        )
+    warm_for(state, state.config.clone());
+}
+
+fn warm_for(state: &AppState, config: Config) {
+    if config.codex_transport != CodexTransport::AppServer
+        || !matches!(config.conversation_provider, ConversationProvider::Codex)
     {
         return;
     }
@@ -463,16 +518,72 @@ pub(super) fn warm(state: &AppState) {
     };
     let state = state.clone();
     runtime.spawn(async move {
-        let Ok(mut slot) = state.codex_server.try_lock() else {
+        let prepared_id =
+            {
+                let Ok(mut slot) = state.codex_server.try_lock() else {
+                    return;
+                };
+                if let Some(server) = slot.as_mut() {
+                    let model = config.codex_model.as_deref().unwrap_or("gpt-6.1-terra");
+                    if !config.codex_prepare_thread
+                        || (server.prepared.as_ref().is_some_and(|p| {
+                            p.model == model && p.created.elapsed() < PREPARED_TTL
+                        }) && server.child.try_wait().is_ok_and(|status| status.is_none()))
+                    {
+                        return;
+                    }
+                }
+                // Own the runtime during initialization/preparation. Cancellation,
+                // timeout or protocol errors retire it rather than cache unread RPCs.
+                let result = timeout(Duration::from_secs(5), async {
+                    let mut server = match slot.take() {
+                        Some(mut server) => {
+                            if server.child.try_wait().map_err(|_| failed())?.is_none() {
+                                server
+                            } else {
+                                drop(server);
+                                Server::start(&config).await?
+                            }
+                        }
+                        None => Server::start(&config).await?,
+                    };
+                    if config.codex_prepare_thread {
+                        let model = config.codex_model.as_deref().unwrap_or("gpt-6.1-terra");
+                        if server.prepared.as_ref().is_some_and(|p| {
+                            p.model != model || p.created.elapsed() >= PREPARED_TTL
+                        }) {
+                            server.retire_prepared().await?;
+                        }
+                        if server.prepared.is_none() {
+                            server.prepared = Some(server.create_thread(&config).await?);
+                        }
+                    }
+                    Ok::<_, ApiError>(server)
+                })
+                .await;
+                let Ok(Ok(server)) = result else {
+                    return;
+                };
+                let id = server.prepared.as_ref().map(|p| p.id.clone());
+                *slot = Some(server);
+                id
+            };
+        let Some(id) = prepared_id else {
             return;
         };
-        if slot.is_some() {
+        // Expire unused empty threads too. This task owns no user input and
+        // cannot generate/replay a model turn or execute an application action.
+        tokio::time::sleep(PREPARED_TTL).await;
+        let mut slot = state.codex_server.lock().await;
+        if !slot.as_ref().is_some_and(|s| {
+            s.prepared
+                .as_ref()
+                .is_some_and(|p| p.id == id && p.created.elapsed() >= PREPARED_TTL)
+        }) {
             return;
         }
-        // Initialization performs no model turn and receives no dialog data.
-        // A slow/offline initializer cannot hold the next question indefinitely.
-        if let Ok(Ok(server)) = timeout(Duration::from_secs(5), Server::start(&state.config)).await
-        {
+        let mut server = slot.take().unwrap();
+        if server.retire_prepared().await.is_ok() {
             *slot = Some(server);
         }
     });
@@ -517,6 +628,7 @@ mod tests {
                 codex_transport: CodexTransport::AppServer,
                 codex_cache_routing: CodexCacheRouting::Thread,
                 codex_model_catalog: None,
+                codex_prepare_thread: false,
                 conversation_provider: ConversationProvider::Codex,
                 work_root: work,
                 transcription_timeout: Duration::from_secs(1),
@@ -685,6 +797,231 @@ mod tests {
         assert!(f.answer("normal").await.is_ok());
         assert_eq!(2, f.pids().len());
     }
+    async fn prepared(f: &Fixture) -> String {
+        timeout(Duration::from_secs(4), async {
+            loop {
+                if let Some(id) = f
+                    .state
+                    .codex_server
+                    .lock()
+                    .await
+                    .as_ref()
+                    .and_then(|s| s.prepared.as_ref())
+                    .map(|p| p.id.clone())
+                {
+                    return id;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn prepared_thread_is_empty_single_use_and_replenished_without_history() {
+        let mut f = Fixture::new();
+        f.state.config.codex_prepare_thread = true;
+        f.state.config.codex_cache_routing = CodexCacheRouting::Template;
+        warm(&f.state);
+        let first = prepared(&f).await;
+        assert!(!f.state.config.work_root.join("turns").exists());
+        warm(&f.state);
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        assert_eq!(first, prepared(&f).await);
+        assert_eq!(
+            std::fs::read_to_string(f.state.config.work_root.join("threads"))
+                .unwrap()
+                .lines()
+                .count(),
+            1
+        );
+        assert!(f.answer("normal").await.is_ok());
+        let next = prepared(&f).await;
+        assert_ne!(first, next);
+        assert_eq!(
+            std::fs::read_to_string(f.state.config.work_root.join("turns"))
+                .unwrap()
+                .trim(),
+            first
+        );
+        assert!(
+            std::fs::read_to_string(f.state.config.work_root.join("unsubscribed"))
+                .unwrap()
+                .lines()
+                .any(|id| id == first)
+        );
+        assert!(f.answer("early").await.is_ok());
+        prepared(&f).await;
+        let turns = std::fs::read_to_string(f.state.config.work_root.join("turns")).unwrap();
+        assert_eq!(turns.lines().collect::<Vec<_>>(), [first, next]);
+        let details: Vec<Value> =
+            std::fs::read_to_string(f.state.config.work_root.join("thread-details"))
+                .unwrap()
+                .lines()
+                .map(|s| serde_json::from_str(s).unwrap())
+                .collect();
+        assert_eq!(details.len(), 3);
+        assert_eq!(
+            details
+                .iter()
+                .map(|p| p["cwd"].as_str().unwrap())
+                .collect::<std::collections::HashSet<_>>()
+                .len(),
+            3
+        );
+    }
+
+    #[tokio::test]
+    async fn expired_or_mismatched_preparation_never_receives_user_input() {
+        let mut f = Fixture::new();
+        f.state.config.codex_prepare_thread = true;
+        warm(&f.state);
+        let first = prepared(&f).await;
+        let mut config = f.state.config.clone();
+        config.codex_model = Some("fixture-override".into());
+        assert!(
+            run(
+                &f.state,
+                &config,
+                &json!({"fixture_mode":"normal","expected_images":0}).to_string(),
+                &[]
+            )
+            .await
+            .is_ok()
+        );
+        let second = prepared(&f).await;
+        {
+            let mut slot = f.state.codex_server.lock().await;
+            slot.as_mut().unwrap().prepared.as_mut().unwrap().created -= PREPARED_TTL;
+        }
+        assert!(
+            run(
+                &f.state,
+                &config,
+                &json!({"fixture_mode":"normal","expected_images":0}).to_string(),
+                &[]
+            )
+            .await
+            .is_ok()
+        );
+        prepared(&f).await;
+        let turns = std::fs::read_to_string(f.state.config.work_root.join("turns")).unwrap();
+        assert!(turns.lines().all(|id| id != first && id != second));
+        let retired =
+            std::fs::read_to_string(f.state.config.work_root.join("unsubscribed")).unwrap();
+        assert!(retired.lines().any(|id| id == first));
+        assert!(retired.lines().any(|id| id == second));
+    }
+
+    #[tokio::test]
+    async fn failed_preparation_cleanup_retires_runtime_before_user_input() {
+        let mut f = Fixture::new();
+        f.state.config.codex_prepare_thread = true;
+        warm(&f.state);
+        prepared(&f).await;
+        std::fs::write(f.state.config.work_root.join("fail-unsubscribe"), "fixture").unwrap();
+        let mut config = f.state.config.clone();
+        config.codex_model = Some("fixture-override".into());
+        assert!(
+            run(&f.state, &config, "must not be sent", &[])
+                .await
+                .is_err()
+        );
+        assert!(!f.state.config.work_root.join("turns").exists());
+        assert!(f.state.codex_server.lock().await.is_none());
+        std::fs::remove_file(f.state.config.work_root.join("fail-unsubscribe")).unwrap();
+        assert!(f.answer("normal").await.is_ok());
+        assert_eq!(f.pids().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn cancelled_prepared_turn_kills_runtime_and_descendants() {
+        let mut f = Fixture::new();
+        f.state.config.codex_prepare_thread = true;
+        warm(&f.state);
+        prepared(&f).await;
+        let state = f.state.clone();
+        let task = tokio::spawn(async move {
+            run(
+                &state,
+                &state.config,
+                &json!({"fixture_mode":"hang","expected_images":0}).to_string(),
+                &[],
+            )
+            .await
+        });
+        let marker = f.state.config.work_root.join("descendant");
+        wait_for(|| marker.exists()).await;
+        let descendant = std::fs::read_to_string(marker).unwrap().parse().unwrap();
+        let pid = f.pids()[0];
+        task.abort();
+        let _ = task.await;
+        wait_for(|| !running(pid) && !running(descendant)).await;
+        assert!(f.state.codex_server.lock().await.is_none());
+        assert!(f.answer("normal").await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn unused_preparation_expires_without_a_model_turn_or_replenishment() {
+        let mut f = Fixture::new();
+        f.state.config.codex_prepare_thread = true;
+        warm(&f.state);
+        let id = prepared(&f).await;
+        timeout(PREPARED_TTL + Duration::from_secs(3), async {
+            loop {
+                let empty = f
+                    .state
+                    .codex_server
+                    .lock()
+                    .await
+                    .as_ref()
+                    .is_some_and(|s| s.prepared.is_none());
+                if empty {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert!(!f.state.config.work_root.join("turns").exists());
+        assert_eq!(
+            std::fs::read_to_string(f.state.config.work_root.join("threads"))
+                .unwrap()
+                .lines()
+                .count(),
+            1
+        );
+        assert_eq!(
+            std::fs::read_to_string(f.state.config.work_root.join("unsubscribed"))
+                .unwrap()
+                .trim(),
+            id
+        );
+        assert!(f.answer("normal").await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn cancelled_preparation_kills_runtime_without_sending_user_input() {
+        let mut f = Fixture::new();
+        f.state.config.codex_prepare_thread = true;
+        std::fs::write(f.state.config.work_root.join("hang-prepare"), "fixture").unwrap();
+        let state = f.state.clone();
+        let task = tokio::spawn(async move {
+            let mut server = Server::start(&state.config).await.unwrap();
+            server.prepared = Some(server.create_thread(&state.config).await.unwrap());
+        });
+        let marker = f.state.config.work_root.join("prepare-descendant");
+        wait_for(|| marker.exists()).await;
+        let descendant = std::fs::read_to_string(marker).unwrap().parse().unwrap();
+        let pid = f.pids()[0];
+        task.abort();
+        let _ = task.await;
+        wait_for(|| !running(pid) && !running(descendant)).await;
+        assert!(!f.state.config.work_root.join("turns").exists());
+    }
+
     #[tokio::test]
     async fn unreadable_user_configuration_never_launches_unisolated_runtime() {
         let f = Fixture::new();

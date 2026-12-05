@@ -33,6 +33,7 @@ async fn main() -> anyhow::Result<()> {
         codex_transport: CodexTransport::Exec,
         codex_cache_routing: bob_backend::CodexCacheRouting::Thread,
         codex_model_catalog: None,
+        codex_prepare_thread: false,
         conversation_provider: bob_backend::ConversationProvider::Codex,
         codex_home: std::env::var_os("CODEX_HOME")
             .map(Into::into)
