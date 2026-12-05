@@ -4,7 +4,9 @@
 Requires websockets 17.4, numpy 2.5.5, piper-tts 1.9.0 and a local Piper voice.
 --live uses the API account billing/allowance via private OPENAI_API_KEY; it does
 not use Codex authentication. No app action, microphone, camera or upload of real
-user data occurs. Every trial has a fresh, fixture-only session. Capture requests
+user data occurs. By default every trial has a fresh, fixture-only session.
+--reuse-session acknowledges input/audio deletion before the next fixture.
+Capture requests
 are observed, never executed. Ordinary answers use native audio; app functions
 use the common registry as hints, without a claim of Realtime strict output.
 
@@ -19,6 +21,7 @@ No retries, provider fallback, raw authenticated logs or saved output audio.
 import argparse
 import asyncio
 import base64
+import contextlib
 import hashlib
 import importlib.metadata
 import importlib.util
@@ -151,7 +154,82 @@ def rules_and_tools():
     return rules, tools
 
 
-async def trial(model, vad, name, raw, metadata):
+class TrackedSocket:
+    """Track server-acknowledged items so reuse cannot inherit a previous fixture."""
+
+    def __init__(self, ws):
+        self.ws = ws
+        self.items = set()
+        self.reused = False
+        self.cleared_items = 0
+
+    async def send(self, value):
+        await self.ws.send(value)
+
+    async def recv(self):
+        raw = await self.ws.recv()
+        event = json.loads(raw)
+        if event["type"] in ["conversation.item.added", "conversation.item.created"]:
+            self.items.add(event["item"]["id"])
+        elif event["type"] == "conversation.item.deleted":
+            self.items.discard(event["item_id"])
+        return raw
+
+    async def reset(self):
+        # No more responses are requested here; the previous trial must be terminal.
+        expected = self.items.copy()
+        if not expected:
+            raise RuntimeError("No acknowledged conversation items to reset")
+        self.cleared_items = len(expected)
+        await self.send(json.dumps({"type": "input_audio_buffer.clear"}))
+        for item_id in expected:
+            await self.send(
+                json.dumps({"type": "conversation.item.delete", "item_id": item_id})
+            )
+        cleared_audio = False
+        async with asyncio.timeout(5):
+            while expected or not cleared_audio:
+                event = json.loads(await self.recv())
+                if event["type"] == "error":
+                    raise RuntimeError("Session reset rejected")
+                if event["type"] == "input_audio_buffer.cleared":
+                    cleared_audio = True
+                if event["type"] == "conversation.item.deleted":
+                    if event["item_id"] not in expected:
+                        raise RuntimeError("Unexpected item deletion acknowledgment")
+                    expected.remove(event["item_id"])
+                if event["type"] == "response.created":
+                    raise RuntimeError("Unexpected response during reset")
+        if self.items:
+            raise RuntimeError("Session reset left conversation items")
+        self.reused = True
+
+
+def connect(model):
+    return websockets.connect(
+        "wss://api.openai.com/v1/realtime?model=" + model,
+        additional_headers={"Authorization": "Bearer " + credentials.key()},
+        open_timeout=15,
+        close_timeout=3,
+        max_size=4 * 1024 * 1024,
+        compression=None,
+    )
+
+
+@contextlib.asynccontextmanager
+async def open_socket(model, pool):
+    if pool is None:
+        async with connect(model) as ws:
+            yield TrackedSocket(ws)
+    else:
+        if model not in pool:
+            pool[model] = TrackedSocket(await connect(model))
+        else:
+            await pool[model].reset()
+        yield pool[model]
+
+
+async def trial(model, vad, name, raw, metadata, pool=None):
     begin = time.monotonic()
     events = []
     responses = {}
@@ -171,21 +249,16 @@ async def trial(model, vad, name, raw, metadata):
         )
 
     async with asyncio.timeout(50):
-        async with websockets.connect(
-            "wss://api.openai.com/v1/realtime?model=" + model,
-            additional_headers={"Authorization": "Bearer " + credentials.key()},
-            open_timeout=15,
-            close_timeout=3,
-            max_size=4 * 1024 * 1024,
-            compression=None,
-        ) as ws:
-            connect_ms = round((time.monotonic() - begin) * 1000)
+        async with open_socket(model, pool) as ws:
+            acquisition_ms = round((time.monotonic() - begin) * 1000)
+            connect_ms = 0 if ws.reused else acquisition_ms
 
             async def send(event):
                 await ws.send(json.dumps(event, ensure_ascii=False))
 
-            created = json.loads(await ws.recv())
-            assert created["type"] == "session.created", created["type"]
+            if not ws.reused:
+                created = json.loads(await ws.recv())
+                assert created["type"] == "session.created", created["type"]
             rules, tools = rules_and_tools()
             turn = (
                 {
@@ -442,6 +515,9 @@ async def trial(model, vad, name, raw, metadata):
                 feeder.cancel()
                 await asyncio.gather(feeder, return_exceptions=True)
     row = {
+        "session_reused": ws.reused,
+        "cleared_items": ws.cleared_items,
+        "connection_or_reset_ms": acquisition_ms,
         "connect_ms": connect_ms,
         "configuration_ready_ms": ready_ms,
         "accepted_vad": updated["audio"]["input"]["turn_detection"],
@@ -587,7 +663,54 @@ def self_test():
     assert not evaluate(extra)["ok"]
     assert not evaluate(dict(good, error={"code": "fixture"}))["ok"]
     assert not evaluate(dict(good, first_non_silent_after_end_ms=None))["ok"]
-    print(json.dumps({"ok": True, "offline_verdict_fixtures": 9}))
+
+    async def reset_checks():
+        class FixtureSocket:
+            def __init__(self, events):
+                self.events = iter(events)
+                self.sent = []
+
+            async def recv(self):
+                return json.dumps(next(self.events))
+
+            async def send(self, value):
+                self.sent.append(json.loads(value))
+
+        native = FixtureSocket(
+            [
+                {"type": "input_audio_buffer.cleared"},
+                {"type": "conversation.item.deleted", "item_id": "previous_answer"},
+                {"type": "conversation.item.deleted", "item_id": "previous_question"},
+            ]
+        )
+        tracked = TrackedSocket(native)
+        tracked.items = {"previous_question", "previous_answer"}
+        await tracked.reset()
+        assert not tracked.items and tracked.reused and tracked.cleared_items == 2
+        assert {
+            e.get("item_id")
+            for e in native.sent
+            if e["type"] == "conversation.item.delete"
+        } == {"previous_question", "previous_answer"}
+        for event in [
+            {"type": "error"},
+            {"type": "conversation.item.deleted", "item_id": "wrong_item"},
+            {"type": "response.created"},
+        ]:
+            tracked = TrackedSocket(FixtureSocket([event]))
+            tracked.items = {"previous_question"}
+            try:
+                await tracked.reset()
+                raise AssertionError("Unacknowledged isolation was accepted")
+            except RuntimeError:
+                assert not tracked.reused
+
+    asyncio.run(reset_checks())
+    print(
+        json.dumps(
+            {"ok": True, "offline_verdict_fixtures": 9, "offline_reset_fixtures": 4}
+        )
+    )
 
 
 async def main(options):
@@ -609,34 +732,42 @@ async def main(options):
         },
     }
     passed = True
-    for repeat in range(options.repeats):
-        for name in options.cases:
-            raw, metadata = audio_fixtures[name]
-            for vad in options.vad if repeat % 2 == 0 else options.vad[::-1]:
-                for model in options.models:
-                    try:
-                        row = await trial(model, vad, name, raw, metadata)
-                    except Exception as error:  # noqa: BLE001 - retain failures without logging authenticated exception details
-                        row = {
-                            "ok": False,
-                            "error_type": type(error).__name__,
-                        }  # never log authenticated exception/request objects
-                    passed &= row["ok"]
-                    print(
-                        json.dumps(
-                            dict(
-                                repeat=repeat,
-                                case=name,
-                                model=model,
-                                vad=vad,
-                                fixture_synthesis_ms=fixture_costs[name],
-                                metadata=run_metadata,
-                                **row,
+    pool = {} if options.reuse_session else None
+    try:
+        for repeat in range(options.repeats):
+            for name in options.cases:
+                raw, metadata = audio_fixtures[name]
+                for vad in options.vad if repeat % 2 == 0 else options.vad[::-1]:
+                    for model in options.models:
+                        try:
+                            row = await trial(model, vad, name, raw, metadata, pool)
+                        except Exception as error:  # noqa: BLE001 - retain failures without logging authenticated exception details
+                            row = {
+                                "ok": False,
+                                "error_type": type(error).__name__,
+                            }  # never log authenticated exception/request objects
+                        passed &= row["ok"]
+                        if not row["ok"] and pool is not None and model in pool:
+                            # An unsuccessful trial never leaves a socket for the next one.
+                            await pool.pop(model).ws.close()
+                        print(
+                            json.dumps(
+                                dict(
+                                    repeat=repeat,
+                                    case=name,
+                                    model=model,
+                                    vad=vad,
+                                    fixture_synthesis_ms=fixture_costs[name],
+                                    metadata=run_metadata,
+                                    **row,
+                                ),
+                                ensure_ascii=False,
                             ),
-                            ensure_ascii=False,
-                        ),
-                        flush=True,
-                    )
+                            flush=True,
+                        )
+    finally:
+        if pool is not None:
+            await asyncio.gather(*(s.ws.close() for s in pool.values()))
     return 0 if passed else 1
 
 
@@ -645,6 +776,11 @@ if __name__ == "__main__":
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--voice", type=pathlib.Path)
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument(
+        "--reuse-session",
+        action="store_true",
+        help="Reuse socket, acknowledging audio/history deletion between fixtures",
+    )
     parser.add_argument(
         "--cases",
         nargs="+",
