@@ -127,3 +127,33 @@ Verification: 23 Rust tests, clippy and release build passed. A real-CLI check o
 The default prompt comparison fixes both sides to Standard and effort `none`, so adding Fast to the production profile does not confound the earlier prompt experiment. `--tier fast` can explicitly change that fixed tier.
 
 Additional rejected probes: starting the same CLI two seconds before supplying stdin gave cold samples 3.529/3.495/3.516 s versus 3.415/4.131/3.517 s after input for prepared processes (medians 3.516/3.517 s); no pre-spawn pool was added. A separate arithmetic model sweep gave medians 3.995 s for Terra/none/Standard, 3.517 s for GPT-5.6 Luna/low/Standard, 3.557 s for GPT-6 Luna/low/Standard, and 4.484 s for GPT-6.1 Sol/low/Ultrafast. Three samples of arithmetic do not establish general assistant quality, and none approached 500 ms, so no model change was deployed.
+
+## Experiment 5: prepare the dialog while the user speaks
+
+Android 0.4.4 synchronizes the selected dialog on wake, independently of the existing socket warming. Previously session creation and selection synchronization waited for the first completed question. A question joins the same mutex, so preparation and the turn cannot duplicate selection. Preparation has a five-second deadline, is cancelled by cancellation or selection changes, and checks the selection revision before sending the event. Failure leaves local commands available and lets an explicit question retry synchronization. Startup remains asleep and does not connect; preparation does not send speech, start a model turn, or open capture.
+
+`WakePreparationDeviceTest` runs the actual service and Android sockets against an isolated local fixture account. Both versions wait a fixed 1.5 seconds between wake and question submission to represent time spent speaking. The server delays session and selection responses by 250 ms each; its model fixture answers immediately. The measurement starts at text submission and ends when the server receives the turn, excluding recognition, model inference, capture and TTS.
+
+| Sample | Previous synchronization (ms) | Prepared on wake (ms) |
+|---|---:|---:|
+| 1 | 559 | 59 |
+| 2 | 597 | 71 |
+| 3 | 588 | 48 |
+| Median | **588** | **59** |
+
+This controlled comparison demonstrates that synchronization can leave the first question's critical path when the user speaks long enough to overlap it. It does not establish a fixed 529 ms saving on a real network, a follow-up-turn improvement, or the 500 ms end-to-end target. Wake-plus-question still waits for required synchronization; correctness is retained rather than submitting against an unselected dialog. An earlier build without the preparation deadline measured 15/42/34 ms after preparation; the table uses the final bounded implementation. The first baseline attempt completed one sample, then failed to relaunch an already-open activity; the fixture now clears its activity task between samples, and the complete baseline passed.
+
+All six physical-phone fixture tests passed: five ran together, and the additional switch-during-preparation test passed separately. Coverage includes duplicate-free wake-plus-question, sleep and dialog switching during held session creation, a failed preparation followed by a successful question, and timeout releasing the mutex while the original response is still held. All 11 JVM tests, lint and APK builds passed.
+
+The live model-capture flow passed on the same Samsung and deployed Fast backend (75.332 s total suite duration), including fresh photo delivery into the original turn and model-controlled video. The offline acoustic regression initially failed because the recognizer heard «бог ночные запись видео» instead of the video-start command. An unchanged repeat passed in 62.979 s: local photo/video, one microphone, normal and separated-name spoken-stop cleanup, and recording recovery. Matching was not loosened. Full-suite durations are not response latency measurements.
+
+The live dialog regression also passed (72.818 s total): wake-plus-question, follow-up context, isolated new dialogs, search/switch/close/reopen, separate configuration, activity recreation, and explicit saved-photo/video sending.
+
+```sh
+adb -s <serial> shell am instrument -w \
+  -e class dev.bob.assistant.WakePreparationDeviceTest -e bobWakePreparation true \
+  dev.bob.assistant.test/androidx.test.runner.AndroidJUnitRunner
+adb -s <serial> logcat -d -s BobWakePreparation:I
+```
+
+For a baseline comparison, build the same fixture with the pre-0.4.4 service and select only `prepareWhileSpeakingRemovesFirstTurnSyncWait` with `-e bobExpectPrepared false`. This fixture uses neither a production credential nor a cloud model.

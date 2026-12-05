@@ -29,6 +29,7 @@ class BobService : LifecycleService() {
     private var backend: BackendClient? = null
     @Volatile private var recording: VideoRecorder? = null
     private var turn: Job? = null
+    private var preparation: Job? = null
     private var requestId: String? = null
     private var queuedSend: Pair<String, List<String>>? = null
     private var syncedRevision: Long? = null
@@ -100,6 +101,7 @@ class BobService : LifecycleService() {
         BobRuntime.status(message ?: if (recording != null) "Запись видео со звуком. Скажите: «Боб, останови запись»" else if (interaction.mode == ListeningMode.ASLEEP) "Спит. Скажите: «Боб, проснись»" else "Слушает. Задайте вопрос или скажите: «Боб, спи»")
     }
     private fun cancelWork() {
+        preparation?.cancel(); preparation = null
         queuedSend = null; turn?.cancel(); turn = null
         val pending = requestId; requestId = null
         if (pending != null) scope.launch { runCatching { backend?.cancel(pending) } }
@@ -126,7 +128,14 @@ class BobService : LifecycleService() {
         if (interaction.activity != InteractionActivity.IDLE || recording != null) return
         submit(local, clip)
     }
-    private fun wake() { interaction.wake(); ensureDialog(); voice?.setAwake(true); refresh(); scope.launch { runCatching { backend?.warm() } } }
+    private fun wake() {
+        interaction.wake(); ensureDialog(); voice?.setAwake(true); refresh()
+        val revision = interaction.revision
+        // Prepare independently: neither a slow backend nor the socket handshake
+        // may delay local commands. A turn joins the same synchronization mutex.
+        scope.launch { runCatching { backend?.warm() } }
+        preparation = scope.launch { runCatching { withTimeout(5000) { syncSelection(expectedRevision = revision) } } }
+    }
     private fun acceptText(text: String) {
         if (text.startsWith("@") && interaction.mode == ListeningMode.AWAKE && recording == null) {
             cancelWork()
@@ -215,10 +224,14 @@ class BobService : LifecycleService() {
         try { recorder.start() } catch (e: Exception) { recording = null; throw e }
         interaction.activity(InteractionActivity.RECORDING); voice?.controlsOnly(false); voice?.filming(true); refresh(); BobRuntime.status("Запись видео со звуком. Скажите: «Боб, останови запись»")
     }
-    private suspend fun syncSelection(kind: String = "select") = syncMutex.withLock {
+    private suspend fun syncSelection(kind: String = "select", expectedRevision: Long? = null) = syncMutex.withLock {
+        if (expectedRevision != null && (interaction.mode != ListeningMode.AWAKE || interaction.revision != expectedRevision)) return@withLock
         if (syncedRevision == interaction.revision && kind == "select") return@withLock
         val revision = interaction.revision; val selected = interaction.selected
-        library.index.sessions().filter { !it.synced }.forEach { item -> backend!!.syncSession(item); item.synced = true; library.index.save(item) }
+        library.index.sessions().filter { !it.synced }.forEach { item ->
+            backend!!.syncSession(item); item.synced = true; library.index.save(item)
+            if (interaction.revision != revision) return@withLock
+        }
         backend!!.event(kind, selected, revision)
         if (interaction.revision == revision) syncedRevision = revision
     }
@@ -459,6 +472,7 @@ class BobService : LifecycleService() {
     }
     private fun select(id: String?) {
         val item = id?.let { checkNotNull(library.index.session(it)) { "Диалог не найден" } }
+        preparation?.cancel(); preparation = null
         item?.let { it.closed = false; library.index.save(it) }
         interaction.select(id); remoteConfirmation = null; sessionMatches = emptyList(); mediaMatches = emptyList(); refresh()
         scope.launch { runCatching {

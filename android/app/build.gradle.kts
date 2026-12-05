@@ -13,8 +13,8 @@ android {
         applicationId = "dev.bob.assistant"
         minSdk = 30
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.4.3"
+        versionCode = 8
+        versionName = "0.4.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "DEFAULT_SERVER_URL", configString("serverUrl"))
         buildConfigField("String", "DEFAULT_BEARER_TOKEN", configString("bearerToken"))

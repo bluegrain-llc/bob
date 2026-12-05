@@ -1,0 +1,187 @@
+package dev.bob.assistant
+
+import android.content.Intent
+import android.os.SystemClock
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+
+/** Coordinator and real Android sockets, isolated from the production account. */
+class WakePreparationDeviceTest {
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private val context get() = instrumentation.targetContext
+    private fun command(text: String) {
+        context.startService(Intent(context, BobService::class.java).setAction(BobService.COMMAND).putExtra(BobService.TEXT, text))
+    }
+    private suspend fun waitFor(check: () -> Boolean) = withTimeout(30_000) { while (!check()) delay(20) }
+    private suspend fun stopped() {
+        context.stopService(Intent(context, BobService::class.java))
+        waitFor { !BobRuntime.state.value.running }; delay(500)
+    }
+    private suspend fun fixture(holdSession: Boolean = false, failFirstSession: Boolean = false,
+        block: suspend (MockWebServer, Channel<Long>, CopyOnWriteArrayList<JSONObject>, CountDownLatch) -> Unit) {
+        stopped()
+        val prefs = BobPreferences(context)
+        val oldUrl = prefs.serverUrl; val oldToken = prefs.token; val oldWanted = prefs.wanted
+        val oldSelected = prefs.selectedDialog; val oldRevision = prefs.selectionRevision
+        val oldEngine = prefs.transcriptionEngine
+        val server = MockWebServer()
+        val turns = Channel<Long>(8)
+        val events = CopyOnWriteArrayList<JSONObject>()
+        val sessionGate = CountDownLatch(1)
+        val sessions = AtomicInteger()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
+                "/v1/socket" -> MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+                    override fun onMessage(webSocket: WebSocket, text: String) {
+                        val frame = JSONObject(text)
+                        if (frame.getString("type") != "turn") return
+                        check(turns.trySend(SystemClock.elapsedRealtimeNanos()).isSuccess)
+                        val payload = frame.getJSONObject("request")
+                        webSocket.send(JSONObject().put("type", "result").put("request_id", payload.getString("id"))
+                            .put("response", JSONObject().put("request_id", payload.getString("id"))
+                                .put("session_id", payload.getString("session_id")).put("revision", payload.getLong("revision"))
+                                .put("transcript", payload.getString("text")).put("answer", "Четыре")).toString())
+                    }
+                    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(code, null) }
+                })
+                "/v1/sessions" -> {
+                    if (holdSession) check(sessionGate.await(15, TimeUnit.SECONDS))
+                    val failed = failFirstSession && sessions.incrementAndGet() == 1
+                    MockResponse().setResponseCode(if (failed) 503 else 200).setBody("{}").setBodyDelay(250, TimeUnit.MILLISECONDS)
+                }
+                "/v1/device-events" -> {
+                    events.add(JSONObject(request.body.readUtf8()))
+                    MockResponse().setBody("{}").setBodyDelay(250, TimeUnit.MILLISECONDS)
+                }
+                else -> MockResponse().setResponseCode(404)
+            }
+        }
+        server.start()
+        try {
+            prefs.serverUrl = server.url("/").toString(); prefs.token = "wake-preparation-fixture-only"
+            prefs.wanted = true; prefs.selectedDialog = null; prefs.transcriptionEngine = TranscriptionEngine.VOSK
+            BobRuntime.state.value = BobState()
+            instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            waitFor { BobRuntime.state.value.running && BobRuntime.state.value.status.startsWith("Спит") }
+            assertEquals("Asleep startup must not connect", 0, server.requestCount)
+            block(server, turns, events, sessionGate)
+        } finally {
+            sessionGate.countDown(); stopped()
+            LocalLibrary(context, prefs).use { local -> local.index.sessions().forEach { local.deleteSession(it.id) } }
+            prefs.serverUrl = oldUrl; prefs.token = oldToken; prefs.wanted = oldWanted; prefs.selectedDialog = oldSelected
+            prefs.selectionRevision = maxOf(oldRevision, prefs.selectionRevision + 1); prefs.transcriptionEngine = oldEngine
+            turns.close(); server.close()
+        }
+    }
+    @Test fun prepareWhileSpeakingRemovesFirstTurnSyncWait() = runBlocking {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("bobWakePreparation") == "true")
+        val expectPrepared = InstrumentationRegistry.getArguments().getString("bobExpectPrepared", "true") == "true"
+        repeat(3) { sample -> fixture { _, turns, events, _ ->
+            command("Боб, проснись")
+            waitFor { BobRuntime.state.value.mode == ListeningMode.AWAKE }
+            // Fixed speaking interval, identical before/after; no model or camera is involved.
+            delay(1500)
+            assertEquals(expectPrepared, events.any { it.getString("kind") == "select" })
+            val started = SystemClock.elapsedRealtimeNanos()
+            command("Сколько будет два плюс два?")
+            val received = withTimeout(10_000) { turns.receive() }
+            android.util.Log.i("BobWakePreparation", "prepared=$expectPrepared sample=$sample submit_to_model_ms=${(received - started) / 1_000_000}")
+            waitFor { BobRuntime.state.value.activity == InteractionActivity.IDLE && BobRuntime.state.value.history.any { it.role == "assistant" } }
+            assertEquals(1, events.count { it.getString("kind") == "select" })
+            assertNull(BobRuntime.state.value.preview)
+        } }
+    }
+    @Test fun sleepInvalidatesPreparationDuringSessionCreation() = runBlocking {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("bobWakePreparation") == "true")
+        fixture(holdSession = true) { server, turns, events, sessionGate ->
+            command("Боб, проснись")
+            waitFor { server.requestCount >= 2 } // socket + held session request
+            command("Боб, спи")
+            waitFor { BobRuntime.state.value.mode == ListeningMode.ASLEEP }
+            val revision = BobPreferences(context).selectionRevision
+            sessionGate.countDown()
+            waitFor { events.any { it.getString("kind") == "sleep" } }
+            delay(500)
+            assertFalse("Stale preparation must not select after sleep", events.any { it.getString("kind") == "select" })
+            assertTrue(events.all { it.getLong("revision") == revision })
+            assertTrue(turns.tryReceive().isFailure)
+            assertEquals(ListeningMode.ASLEEP, BobRuntime.state.value.mode)
+        }
+    }
+    @Test fun wakePlusQuestionJoinsPreparationWithoutDuplicateSelection() = runBlocking {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("bobWakePreparation") == "true")
+        fixture(holdSession = true) { server, turns, events, sessionGate ->
+            command("Боб, проснись, сколько будет два плюс два?")
+            waitFor { server.requestCount >= 2 && BobRuntime.state.value.activity == InteractionActivity.THINKING }
+            assertTrue(turns.tryReceive().isFailure)
+            sessionGate.countDown()
+            withTimeout(10_000) { turns.receive() }
+            waitFor { BobRuntime.state.value.history.any { it.role == "assistant" } }
+            assertEquals(1, events.count { it.getString("kind") == "select" })
+            assertTrue(BobRuntime.state.value.history.first { it.role == "user" }.text.contains("два плюс два"))
+        }
+    }
+    @Test fun failedPreparationCanSynchronizeOnExplicitQuestion() = runBlocking {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("bobWakePreparation") == "true")
+        fixture(failFirstSession = true) { server, turns, events, _ ->
+            command("Боб, проснись")
+            waitFor { server.requestCount >= 2 }
+            delay(500)
+            assertTrue(events.isEmpty()); assertTrue(turns.tryReceive().isFailure)
+            assertEquals(InteractionActivity.IDLE, BobRuntime.state.value.activity)
+            command("Сколько будет два плюс два?")
+            withTimeout(10_000) { turns.receive() }
+            waitFor { BobRuntime.state.value.history.any { it.role == "assistant" } }
+            assertEquals(1, events.count { it.getString("kind") == "select" })
+        }
+    }
+    @Test fun preparationTimeoutReleasesSynchronizationForNextQuestion() = runBlocking {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("bobWakePreparation") == "true")
+        fixture(holdSession = true) { server, turns, events, sessionGate ->
+            command("Боб, проснись")
+            waitFor { server.requestCount >= 2 }
+            delay(5500)
+            command("Сколько будет два плюс два?")
+            // The original response is still held. A new request proves that
+            // preparation released the mutex instead of keeping the turn queued.
+            waitFor { server.requestCount >= 3 }
+            assertTrue(events.isEmpty()); assertTrue(turns.tryReceive().isFailure)
+            sessionGate.countDown()
+            withTimeout(10_000) { turns.receive() }
+            waitFor { BobRuntime.state.value.history.any { it.role == "assistant" } }
+            assertEquals(1, events.count { it.getString("kind") == "select" })
+        }
+    }
+    @Test fun switchingDialogsCancelsHeldPreparation() = runBlocking {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("bobWakePreparation") == "true")
+        fixture(holdSession = true) { server, turns, events, sessionGate ->
+            command("Боб, проснись")
+            waitFor { server.requestCount >= 2 }
+            val previous = BobRuntime.state.value.selectedDialog
+            command("Начни новый диалог про тормоза")
+            waitFor { BobRuntime.state.value.selectedDialog != previous && server.requestCount >= 3 }
+            val selected = BobRuntime.state.value.selectedDialog
+            val revision = BobPreferences(context).selectionRevision
+            sessionGate.countDown()
+            waitFor { events.any { it.getString("kind") == "select" } }
+            delay(500)
+            assertTrue(events.all { it.getLong("revision") == revision && it.getString("selected_session_id") == selected })
+            assertTrue(turns.tryReceive().isFailure)
+            assertEquals(selected, BobRuntime.state.value.selectedDialog)
+        }
+    }
+}
