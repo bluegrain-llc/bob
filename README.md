@@ -2,6 +2,8 @@
 
 Android 11+ (Kotlin / Compose / CameraX / foreground service) and a Rust backend (Axum / Tokio / SQLite). After setup Bob starts **Спит**, with local wake detection and closed capture resources. Say **«Боб, проснись»**, then ask follow-up questions without repeating his name. **«Боб, спи»** cancels conversational work and preserves the selected dialog. **Остановить** shuts down the microphone and service.
 
+Waking prepares dialog synchronization and the WebSocket in the background while you speak. Local commands stay available when the backend is slow or offline. Preparation expires after five seconds and is cancelled when the dialog changes or work is cancelled.
+
 Dialogs and messages persist. Photos and camera videos with microphone audio are saved in a private local library; direct local capture uploads nothing. Say **«Боб, сделай фото»**, **«Боб, начни запись видео»**, or **«Боб, останови запись»**. Local Vosk routes these commands before the selected conversational transcriber, even without a backend connection. Sending is explicit: **«Отправь последнее фото и объясни, что это»**. While awake, the model can use `capture.photo` when it needs visual context: **«Посмотри, на что я показываю»** causes a fresh photo to be captured and returned to the model before it answers. Model tools `capture.video_start` and `capture.video_stop` control local recording too. The old **«Боб, смотри, что это за деталь?»** shortcut remains available.
 
 See [dialogs, media, configuration, and API details](docs/dialogs-and-media.md) and [verification](docs/verification.md).
