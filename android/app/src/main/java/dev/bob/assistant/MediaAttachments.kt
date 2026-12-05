@@ -12,7 +12,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.Instant
 
-/** Called only by an explicit Send action; processing files cannot be attached. */
+/** Used by explicit Send and the model's fresh-photo tool; processing files cannot be attached. */
 object MediaAttachments {
     suspend fun prepare(context: Context, item: LibraryDatabase.Media, prefs: BobPreferences, backend: BackendClient, frameLimit: Int = 12): JSONObject = withContext(Dispatchers.IO) {
         check(item.status == "ready") { "Файл ещё не очищен и недоступен для отправки" }

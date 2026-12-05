@@ -12,6 +12,8 @@ Bob has two listening modes: **Спит** and **Слушает**. Thinking, spea
 | «Удали текущий диалог» | Preview exact targets; ask for confirmation |
 | «Удали закрытые диалоги старше месяца» | Preview a fixed list of old closed dialogs |
 | «Боб, сделай фото» | Save camera/screen photo locally |
+| «Посмотри, на что я показываю» | Model requests a fresh photo and answers using it |
+| «Сними видео со звуком» | Model starts local video recording |
 | «Боб, начни запись видео» | Start camera video with shared microphone audio |
 | «Боб, останови запись» | Stop, silence the command, encode audio and save |
 | «Покажи последние фото» | Numbered local library results |
@@ -21,6 +23,10 @@ Bob has two listening modes: **Спит** and **Слушает**. Thinking, spea
 | «Отправь последнее фото и объясни, что это» | Explicitly send the selected attachment |
 | «Боб, настройка» | Enter separate configuration context |
 | «Заверши настройку» | Return to the prior dialog |
+
+The model has `capture.photo()`, `capture.video_start()`, and `capture.video_stop()` tools. Natural visual requests go through the model; they do not depend on matching a capture phrase. A model photo request saves a fresh local photo and returns that image to the same model turn before it answers. This authorizes transmission of that fresh photo for the question; unrelated saved media is not attached automatically. Direct local photo/video commands still save without uploading and work offline.
+
+Video start/stop tools return status and saved-media metadata. They do not upload or analyze the video. Send a saved video explicitly for analysis. Ordinary speech while filming remains video audio. Use the local spoken stop/sleep/cancel controls during filming, or enter a natural stop request in the text field for the model. The model does not speak while filming. Camera permissions and screen-sharing consent still apply.
 
 Say **«Подтверждаю удаление»** within 30 seconds after the exact deletion preview. Cancellation, sleep and dialog switching invalidate it. Session deletion leaves local media intact. Ambiguous targets need clarification. The session/library tabs expose selection, capture, attachment staging and deletion through the same coordinator. Drafts need an explicit send; recovered responses never replay device actions.
 
@@ -52,6 +58,7 @@ All `/v1/*` endpoints require a bearer token. SQLite maps the initial configured
 | `GET /v1/sessions/{id}/messages` | User-owned history |
 | `POST /v1/device-events` | `{id,device_id,revision,selected_session_id,kind,expires_at}`; select/sleep/cancel |
 | `POST /v1/turns` | `{id,device_id,session_id,revision,text,audio,attachments,device_context}` |
+| `GET /v1/turns/{id}/actions?device_id=...&revision=...` | Poll this running turn for a short-lived capture request |
 | `GET /v1/turns/{id}` | Reconcile missing/running/cancelled/complete without replay |
 | `POST /v1/turns/{id}/cancel` | Cancel the subprocess while other work runs |
 | `POST /v1/tools` | Explicit device-originated session/configuration operations |
@@ -59,9 +66,9 @@ All `/v1/*` endpoints require a bearer token. SQLite maps the initial configured
 | `GET /v1/configuration` | This authenticated user's backend revision and settings |
 | `POST /v1/transcribe` | Explicitly requested WAV transcription for sent media |
 
-A turn supplies exactly one of `text` or base64 16 kHz mono PCM16 WAV `audio`. Attachments contain `{id,kind,source,frames:[{timestamp_ms,jpeg}],transcript}`; JPEG fields are base64. Photos have one frame; videos have up to 12, with at most 12 frames total and four attachments per turn. Uploaded images are validated before Codex sees them. Files are not implicitly captured or attached by AI. Selection events have stable UUIDs and short deadlines; expired device actions are never executed after reconnection.
+A turn supplies exactly one of `text` or base64 16 kHz mono PCM16 WAV `audio`. Attachments contain `{id,kind,source,frames:[{timestamp_ms,jpeg}],transcript}`; JPEG fields are base64. Photos have one frame; videos have up to 12, with at most 12 frames total and four attachments per turn. Uploaded images are validated before Codex sees them. The fresh-photo tool can capture and return one photo for the current question. Existing saved files require explicit sending. Video tools return status and metadata only. Selection events have stable UUIDs and short deadlines; expired device actions are never executed after reconnection.
 
-Codex runs with private temporary directories, read-only sandbox, ignored user runtime configuration, ephemeral sessions and `--output-schema`. Rust validates `{answer,tool,arguments}` and executes only registered operations. A turn has at most six tool executions and 150 seconds of orchestration; each subprocess retains its 90-second timeout. Switching/closing/deleting cancels pending work or invalidates its selection revision. The application supplies bounded selected-session history; a new dialog receives no prior-dialog context.
+Codex runs with private temporary directories, read-only sandbox, ignored user runtime configuration, ephemeral sessions and `--output-schema`. Rust validates `{answer,tool,arguments}` and executes only registered operations. A turn has at most six tool executions and 150 seconds of orchestration; each subprocess retains its 90-second timeout. Switching/closing/deleting cancels pending work or invalidates its selection revision. Capture tools keep the original turn open while the app polls for actions and posts the tool result to `/v1/tool-results`. The server validates photo bytes before continuing Codex with the image. Capture requests are bound to the authenticated owner, device, turn, and selection revision; they expire after 30 seconds. Pending requests exist only while their turn is running and disappear on cancellation, completion, or backend restart. The app reserves action IDs before capture so recovery does not repeat it. Device errors are returned to the model, which must not claim it observed a missing image. These tool waits share the six-tool and 150-second turn limits. The application supplies bounded selected-session history; a new dialog receives no prior-dialog context.
 
 ## Verification
 
@@ -81,3 +88,5 @@ The physical test uses a deliberately disconnected loopback backend, Russian spe
 The earlier `ServiceDeviceTest`, `NetworkDeviceTest`, and screen-recovery acoustic flows describe the 0.3 independent-image pipeline; their service interaction assumptions must be updated before using them with the new asleep-first UI. Direct provider, source and `/v1/ask` compatibility tests remain useful.
 
 `DialogDeviceTest` with `-e bobDialogE2E true` exercises the live dialog/configuration/photo flow using the packaged endpoint and credential. It creates only fixture dialogs/media and removes them afterward. It restores device preferences. Use `DialogDeviceTest#restorePackagedConnection` with `-e bobRestoreConnection true` after local HTTP fixture tests if those left a temporary connection selected.
+
+`ModelCaptureDeviceTest` with `-e bobModelCaptureE2E true` exercises live model-selected capture on the physical phone: acoustic wake followed by an ordinary look request, fresh-photo delivery in the same turn, model video start/stop, and local spoken stop of a model-started video. It restores settings and volume and removes only fixture dialogs/media.

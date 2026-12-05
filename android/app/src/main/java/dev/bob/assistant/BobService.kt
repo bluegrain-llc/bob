@@ -91,9 +91,13 @@ class BobService : LifecycleService() {
     }
     private fun staged() = library.index.media().filter { it.staged && it.stagedSession == interaction.selected }
     private fun idle(message: String? = null) {
-        interaction.activity(InteractionActivity.IDLE); voice?.controlsOnly(false); voice?.setAwake(interaction.mode == ListeningMode.AWAKE); voice?.resume(); refresh()
+        interaction.activity(if (recording == null) InteractionActivity.IDLE else InteractionActivity.RECORDING)
+        // Filming already suppresses dictation. Preserve in-flight local controls
+        // when the model finishes a turn after starting a recording.
+        if (recording == null) { voice?.controlsOnly(false); voice?.setAwake(interaction.mode == ListeningMode.AWAKE); voice?.resume() }
+        refresh()
         if (interaction.mode == ListeningMode.ASLEEP) BobRuntime.state.update { it.copy(needsScreenConsent = false, needsCameraPermission = false) }
-        BobRuntime.status(message ?: if (interaction.mode == ListeningMode.ASLEEP) "Спит. Скажите: «Боб, проснись»" else "Слушает. Задайте вопрос или скажите: «Боб, спи»")
+        BobRuntime.status(message ?: if (recording != null) "Запись видео со звуком. Скажите: «Боб, останови запись»" else if (interaction.mode == ListeningMode.ASLEEP) "Спит. Скажите: «Боб, проснись»" else "Слушает. Задайте вопрос или скажите: «Боб, спи»")
     }
     private fun cancelWork() {
         queuedSend = null; turn?.cancel(); turn = null
@@ -138,7 +142,7 @@ class BobService : LifecycleService() {
         }
         val command = CommandRouter.route(text, interaction.mode == ListeningMode.AWAKE)
         if (command != null) { command(command, null); return }
-        if (interaction.mode == ListeningMode.AWAKE && interaction.activity == InteractionActivity.IDLE) submit(text)
+        if (interaction.mode == ListeningMode.AWAKE && interaction.activity in setOf(InteractionActivity.IDLE, InteractionActivity.RECORDING)) submit(text)
     }
     private fun command(command: RoutedCommand, clip: VoiceClip?) {
         when (command.command) {
@@ -219,8 +223,8 @@ class BobService : LifecycleService() {
         if (interaction.revision == revision) syncedRevision = revision
     }
     private fun submit(local: String, clip: VoiceClip? = null, waking: Boolean = false, explicitIds: List<String>? = null, retry: LibraryDatabase.Message? = null) {
-        if (interaction.activity != InteractionActivity.IDLE || interaction.mode != ListeningMode.AWAKE) return
-        interaction.activity(InteractionActivity.THINKING); voice?.controlsOnly(true); refresh()
+        if (interaction.activity !in setOf(InteractionActivity.IDLE, InteractionActivity.RECORDING) || interaction.mode != ListeningMode.AWAKE) return
+        interaction.activity(InteractionActivity.THINKING); if (recording == null) voice?.controlsOnly(true); refresh()
         turn = scope.launch {
             var draft: LibraryDatabase.Message? = null
             try {
@@ -268,7 +272,7 @@ class BobService : LifecycleService() {
                     payloadFile.parentFile?.mkdirs()
                     payloadFile.outputStream().use { it.write(payload.toString().toByteArray()); it.fd.sync() }
                 }
-                val response = JSONObject(backend!!.json("/v1/turns", payload))
+                val response = requestTurn(payload, message, session, revision)
                 if (!interaction.accepts(session, revision) || response.getLong("revision") != revision || response.getString("session_id") != session || response.getString("request_id") != message.id) return@launch
                 requestId = null; payloadFile.delete()
                 message.text = response.getString("transcript"); message.status = "sent"; library.index.save(message)
@@ -294,6 +298,72 @@ class BobService : LifecycleService() {
                 refresh()
             }
         }
+    }
+    /** The model's turn stays open while it requests and receives a fresh image. */
+    private suspend fun requestTurn(payload: JSONObject, message: LibraryDatabase.Message, session: String, revision: Long): JSONObject = coroutineScope {
+        val response = async { JSONObject(backend!!.json("/v1/turns", payload)) }
+        val actions = launch {
+            val handled = mutableSetOf<String>()
+            while (isActive) {
+                delay(400)
+                val action = JSONObject(backend!!.json("/v1/turns/${message.id}/actions?device_id=${prefs.deviceId}&revision=$revision")).optJSONObject("action") ?: continue
+                if (!interaction.accepts(session, revision)) return@launch
+                val id = action.getString("id")
+                if (!handled.add(id)) continue
+                val result = captureForModel(action, message, session, revision)
+                currentCoroutineContext().ensureActive()
+                if (!interaction.accepts(session, revision)) return@launch
+                backend!!.json("/v1/tool-results", JSONObject().put("id", id).put("turn_id", message.id).put("revision", revision)
+                    .put("expires_at", action.getLong("expires_at")).put("result", result))
+            }
+        }
+        try { response.await() } finally { actions.cancelAndJoin() }
+    }
+    private suspend fun captureForModel(action: JSONObject, message: LibraryDatabase.Message, session: String, revision: Long): JSONObject {
+        val name = action.getString("name")
+        check(name in setOf("capture.photo", "capture.video_start", "capture.video_stop") && action.getJSONObject("arguments").length() == 0) { "Неизвестное действие устройства" }
+        check(action.getLong("revision") == revision && interaction.accepts(session, revision)
+            && action.getLong("expires_at") >= System.currentTimeMillis() / 1000) { "Запрос съёмки истёк" }
+        val id = action.getString("id")
+        library.index.action(id)?.let { return JSONObject(it.result) }
+        // Reserve before opening the camera. A recovered turn never repeats capture.
+        library.index.save(LibraryDatabase.Action().apply { this.id = id; result = JSONObject().put("error", "Съёмка была прервана. Повторите вопрос").toString() })
+        val result = try {
+            when (name) {
+                "capture.video_start" -> {
+                    check(recording == null) { "Видео уже записывается" }
+                    startVideo()
+                    // Keep a second conversational turn out until this model
+                    // receives the tool result. Local voice stop stays enabled.
+                    interaction.activity(InteractionActivity.THINKING); refresh()
+                    JSONObject().put("recording", true)
+                }
+                "capture.video_stop" -> {
+                    val current = checkNotNull(recording) { "Нет активной записи видео" }
+                    recording = null; voice?.filming(false); voice?.controlsOnly(true); interaction.activity(InteractionActivity.FINALIZING); refresh()
+                    BobRuntime.status("Очищаю и сохраняю видео…")
+                    val item = current.finish()
+                    JSONObject().put("recording", false).put("media", JSONObject().put("id", item.id).put("kind", "video")
+                        .put("label", item.label).put("duration_ms", item.durationMs).put("status", item.status))
+                }
+                else -> {
+                    check(recording == null) { "Во время видео фото недоступно" }
+                    val item = photo()
+                    check(interaction.accepts(session, revision)) { "Диалог изменился" }
+                    val attachment = MediaAttachments.prepare(this, item, prefs, backend!!)
+                    message.attachments = JSONArray((JSONArray(message.attachments).strings() + item.id).distinct()).toString()
+                    library.index.save(message); refresh(); BobRuntime.status("Фото сделано. Готовлю ответ…")
+                    JSONObject().put("attachment", attachment)
+                }
+            }
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            JSONObject().put("error", e.russianMessage("Не удалось выполнить съёмку. Проверьте разрешения и источник").take(500))
+        }
+        // Store a compact receipt. JPEG bytes are kept in the private library;
+        // an interrupted action must never re-upload or recapture on recovery.
+        library.index.updateAction(id, JSONObject().put("error", "Этот запрос съёмки уже выполнен. Задайте новый вопрос").toString())
+        return result
     }
     private fun queueMessage(question: String, ids: List<String>) {
         val selected = interaction.selected; val revision = interaction.revision
@@ -419,11 +489,16 @@ class BobService : LifecycleService() {
         val mediaRequest = Regex("фото|видео|медиа|сним").containsMatchIn(text.lowercase())
         val ids = if (mediaRequest) library.index.media().take(100).map { it.id } else mediaMatches.take(100)
         return JSONObject()
+        .put("capabilities", JSONObject().put("capture_photo", captureEnabled() && recording == null)
+            .put("video_start", captureEnabled() && recording == null && prefs.source.startsWith("camera:"))
+            .put("video_stop", captureEnabled() && recording != null))
+        .put("recording", recording != null)
         .put("selected_dialog", interaction.selected?.let { library.index.session(it) }?.let { library.sessionJson(it) } ?: JSONObject.NULL)
         .put("sessions", JSONArray(sessionMatches.take(100).mapNotNull { library.index.session(it) }.map { library.sessionJson(it) }))
         .put("media", JSONArray((ids + staged().map { it.id }).distinct().mapNotNull { library.index.media(it) }.map { library.mediaJson(it) }))
         .put("settings", appSettings())
     }
+    private fun captureEnabled() = interaction.mode == ListeningMode.AWAKE && interaction.selected?.let { library.index.session(it)?.configuration } != true
     private fun appSettings() = JSONObject().put("transcription_provider", prefs.transcriptionEngine.name).put("tts_rate", prefs.ttsRate).put("tts_voice", prefs.ttsVoice).put("source", prefs.source).put("recording_seconds", prefs.recordingSeconds).put("recording_mib", prefs.recordingMiB)
     private suspend fun executeAction(action: JSONObject, userText: String): JSONObject {
         check(action.getLong("expires_at") >= System.currentTimeMillis() / 1000 && action.getLong("revision") == interaction.revision) { "Действие устройства истекло" }

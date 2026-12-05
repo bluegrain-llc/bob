@@ -772,7 +772,7 @@ time.sleep(20)
 }
 
 #[tokio::test]
-async fn tools_cannot_capture_and_model_cannot_confirm_its_own_deletion() {
+async fn unsupported_capture_is_rejected_and_model_cannot_confirm_its_own_deletion() {
     let script = r#"
 import json
 args=sys.argv
@@ -936,5 +936,248 @@ pathlib.Path(args[args.index('--output-last-message')+1]).write_text(json.dumps(
     assert_eq!(response["action"]["name"], "media.stage");
     assert_eq!(response["action"]["arguments"]["ids"][0], media.to_string());
     assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 0);
+    f.assert_clean();
+}
+
+const CAPTURE_TOOLS: &str = r#"
+import json
+args=sys.argv
+payload=json.loads(sys.stdin.read().split('\n')[-1])
+tool={'photo':'capture.photo','start':'capture.video_start','stop':'capture.video_stop'}[payload['question']]
+schema=json.loads(pathlib.Path(args[args.index('--output-schema')+1]).read_text())
+assert tool in schema['properties']['tool']['enum']
+results=[r for r in payload['tool_results'] if r['tool']==tool]
+if not results:
+    assert '--image' not in args
+    output={'answer':'','tool':tool,'arguments':'{}'}
+else:
+    result=results[-1]['result']
+    assert ('--image' in args)==('attachment' in result)
+    output={'answer':json.dumps(result,ensure_ascii=False),'tool':'none','arguments':'{}'}
+pathlib.Path(args[args.index('--output-last-message')+1]).write_text(json.dumps(output),encoding='utf-8')
+"#;
+impl Fixture {
+    async fn capture_action(
+        &self,
+        id: &str,
+        device: uuid::Uuid,
+        revision: i64,
+    ) -> serde_json::Value {
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                let body: serde_json::Value = reqwest::Client::new()
+                    .get(format!(
+                        "{}/v1/turns/{id}/actions?device_id={device}&revision={revision}",
+                        self.url
+                    ))
+                    .bearer_auth(&self.config.bearer_token)
+                    .send()
+                    .await
+                    .unwrap()
+                    .json()
+                    .await
+                    .unwrap();
+                if !body["action"].is_null() {
+                    return body["action"].clone();
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap()
+    }
+    fn capture_body(
+        &self,
+        device: uuid::Uuid,
+        session: uuid::Uuid,
+        question: &str,
+    ) -> serde_json::Value {
+        let mut body = self.turn_body(device, session, 1, question);
+        body["device_context"] = serde_json::json!({"capabilities":{"capture_photo":true,"video_start":true,"video_stop":true}});
+        body
+    }
+}
+fn capture_result_body(
+    body: &serde_json::Value,
+    action: &serde_json::Value,
+    result: serde_json::Value,
+) -> serde_json::Value {
+    serde_json::json!({"id":action["id"],"turn_id":body["id"],"revision":1,"expires_at":action["expires_at"],"result":result})
+}
+fn photo_attachment() -> serde_json::Value {
+    use base64::Engine;
+    let mut jpeg = Cursor::new(Vec::new());
+    image::RgbImage::from_pixel(32, 24, image::Rgb([230, 20, 20]))
+        .write_to(&mut jpeg, image::ImageFormat::Jpeg)
+        .unwrap();
+    serde_json::json!({"id":uuid::Uuid::new_v4(),"kind":"photo","source":{"source_id":"camera:0","captured_at":"2026-12-05T00:00:00Z","width":32,"height":24},"frames":[{"timestamp_ms":0,"jpeg":base64::prelude::BASE64_STANDARD.encode(jpeg.into_inner())}],"transcript":""})
+}
+#[tokio::test]
+async fn model_photo_tool_waits_for_valid_device_image_then_answers_in_same_turn() {
+    use sha2::{Digest, Sha256};
+    let f = Fixture::with_key(CAPTURE_TOOLS, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let body = f.capture_body(device, session, "photo");
+    let operation = f.post_json("/v1/turns", body.clone());
+    let deliver = async {
+        let action = f
+            .capture_action(body["id"].as_str().unwrap(), device, 1)
+            .await;
+        assert_eq!(action["name"], "capture.photo");
+        let attachment = photo_attachment();
+        let result =
+            capture_result_body(&body, &action, serde_json::json!({"attachment":attachment}));
+        let mut wrong = result.clone();
+        wrong["id"] = serde_json::json!(uuid::Uuid::new_v4());
+        assert_eq!(
+            f.post_json("/v1/tool-results", wrong).await.status(),
+            StatusCode::CONFLICT
+        );
+        let mut expired = result.clone();
+        expired["expires_at"] = serde_json::json!(epoch() - 1);
+        assert_eq!(
+            f.post_json("/v1/tool-results", expired).await.status(),
+            StatusCode::BAD_REQUEST
+        );
+        let mut invalid = result.clone();
+        invalid["result"]["attachment"]["frames"][0]["jpeg"] = "not-jpeg".into();
+        assert_eq!(
+            f.post_json("/v1/tool-results", invalid).await.status(),
+            StatusCode::BAD_REQUEST
+        );
+        let other_token = "capture-other-owner-token-00000000000000000";
+        let db = rusqlite::Connection::open(f.config.work_root.with_extension("sqlite3")).unwrap();
+        db.execute(
+            "INSERT INTO users VALUES(?1,?2)",
+            rusqlite::params![
+                uuid::Uuid::new_v4().to_string(),
+                Sha256::digest(other_token.as_bytes()).to_vec()
+            ],
+        )
+        .unwrap();
+        let hidden: serde_json::Value = reqwest::Client::new()
+            .get(format!(
+                "{}/v1/turns/{}/actions?device_id={device}&revision=1",
+                f.url,
+                body["id"].as_str().unwrap()
+            ))
+            .bearer_auth(other_token)
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert!(hidden["action"].is_null());
+        assert_eq!(
+            reqwest::Client::new()
+                .post(format!("{}/v1/tool-results", f.url))
+                .bearer_auth(other_token)
+                .json(&result)
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::CONFLICT
+        );
+        assert!(
+            f.post_json("/v1/tool-results", result.clone())
+                .await
+                .status()
+                .is_success()
+        );
+        result
+    };
+    let (response, receipt) = tokio::join!(operation, deliver);
+    assert_eq!(response.status(), StatusCode::OK);
+    let response: serde_json::Value = response.json().await.unwrap();
+    assert!(response["action"].is_null());
+    assert!(
+        response["answer"]
+            .as_str()
+            .unwrap()
+            .contains("Свежий снимок получен")
+    );
+    let replay: serde_json::Value = f.post_json("/v1/turns", body).await.json().await.unwrap();
+    assert_eq!(response, replay);
+    assert_eq!(
+        f.post_json("/v1/tool-results", receipt).await.status(),
+        StatusCode::CONFLICT
+    );
+    f.assert_clean();
+}
+#[tokio::test]
+async fn model_video_tools_receive_recording_and_clean_saved_status_and_capture_errors() {
+    let f = Fixture::with_key(CAPTURE_TOOLS, Duration::ZERO, StatusCode::OK, "").await;
+    for (question, result) in [
+        ("start", serde_json::json!({"recording":true})),
+        (
+            "stop",
+            serde_json::json!({"recording":false,"media":{"id":uuid::Uuid::new_v4(),"kind":"video","label":"Видео","duration_ms":2000,"status":"ready"}}),
+        ),
+        (
+            "photo",
+            serde_json::json!({"error":"Нет разрешения камеры"}),
+        ),
+    ] {
+        let device = uuid::Uuid::new_v4();
+        let session = uuid::Uuid::new_v4();
+        f.session(session, false).await;
+        f.select(device, session, 1).await;
+        let body = f.capture_body(device, session, question);
+        let (response, _) = tokio::join!(f.post_json("/v1/turns", body.clone()), async {
+            let action = f
+                .capture_action(body["id"].as_str().unwrap(), device, 1)
+                .await;
+            assert!(
+                f.post_json(
+                    "/v1/tool-results",
+                    capture_result_body(&body, &action, result.clone())
+                )
+                .await
+                .status()
+                .is_success()
+            );
+        });
+        assert_eq!(response.status(), StatusCode::OK);
+        let response: serde_json::Value = response.json().await.unwrap();
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(response["answer"].as_str().unwrap())
+                .unwrap(),
+            result
+        );
+    }
+}
+#[tokio::test]
+async fn sleeping_or_switching_cancels_pending_model_capture_without_replay() {
+    let f = Fixture::with_key(CAPTURE_TOOLS, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let body = f.capture_body(device, session, "photo");
+    let (response, _) = tokio::join!(f.post_json("/v1/turns", body.clone()), async {
+        let action = f
+            .capture_action(body["id"].as_str().unwrap(), device, 1)
+            .await;
+        f.select(device, session, 2).await;
+        assert_eq!(
+            f.post_json(
+                "/v1/tool-results",
+                capture_result_body(
+                    &body,
+                    &action,
+                    serde_json::json!({"attachment":photo_attachment()})
+                )
+            )
+            .await
+            .status(),
+            StatusCode::CONFLICT
+        );
+    });
+    assert_eq!(response.status(), StatusCode::CONFLICT);
     f.assert_clean();
 }

@@ -1,0 +1,130 @@
+package dev.bob.assistant
+
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.*
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.vosk.Model
+import java.util.Locale
+import java.util.UUID
+
+/** Live model-selected tools, actual acoustic input, CameraX and shared microphone. */
+class ModelCaptureDeviceTest {
+    @Test fun modelTakesPhotoAndControlsVideo() = runBlocking {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("bobModelCaptureE2E") == "true")
+        val instrumentation = InstrumentationRegistry.getInstrumentation(); val context = instrumentation.targetContext
+        val prefs = BobPreferences(context)
+        val oldUrl = prefs.serverUrl; val oldToken = prefs.token; val oldSource = prefs.source
+        val oldSelection = prefs.selectedDialog; val oldRevision = prefs.selectionRevision
+        val oldWanted = prefs.wanted; val oldEngine = prefs.transcriptionEngine
+        val manager = context.getSystemService(AudioManager::class.java)
+        val oldVolume = manager.getStreamVolume(AudioManager.STREAM_MUSIC)
+        fun volume(value: Int) { android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand("cmd media_session volume --stream 3 --set $value")).use { it.readBytes() } }
+        fun command(text: String) { context.startService(Intent(context, BobService::class.java).setAction(BobService.COMMAND).putExtra(BobService.TEXT, text)) }
+        suspend fun waitFor(timeout: Long = 160_000, predicate: () -> Boolean) {
+            try { withTimeout(timeout) { while (!predicate()) delay(100) } }
+            catch (e: TimeoutCancellationException) { throw AssertionError("${BobRuntime.state.value.status}; heard=${BobRuntime.state.value.transcript}; answer=${BobRuntime.state.value.answer}", e) }
+        }
+        context.stopService(Intent(context, BobService::class.java)); delay(1000)
+        prefs.serverUrl = BuildConfig.DEFAULT_SERVER_URL; prefs.token = BuildConfig.DEFAULT_BEARER_TOKEN
+        val before = LocalLibrary(context, prefs).use { it.index.sessions().map { s -> s.id }.toSet() }
+        val beforeMedia = LocalLibrary(context, prefs).use { it.index.media().map { m -> m.id }.toSet() }
+        val client = BackendClient(prefs)
+        var fixture: TextToSpeech? = null
+        try {
+            prefs.source = "camera:0"; prefs.selectedDialog = null; prefs.wanted = true; prefs.transcriptionEngine = TranscriptionEngine.VOSK
+            BobRuntime.voiceDiagnostics = { android.util.Log.i("BobModelCaptureVoice", it) }
+            BobRuntime.state.value = BobState()
+            instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            waitFor(45_000) { BobRuntime.state.value.status.startsWith("Спит") }
+            volume(12)
+            val ready = CompletableDeferred<Int>()
+            withContext(Dispatchers.Main) { fixture = TextToSpeech(context) { ready.complete(it) } }
+            assertEquals(TextToSpeech.SUCCESS, withTimeout(15_000) { ready.await() })
+            fixture!!.language = Locale.forLanguageTag("ru-RU")
+            fixture!!.voices.firstOrNull { it.name == "ru-ru-x-ruf-local" }?.let { fixture!!.voice = it }
+            fixture!!.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            fixture!!.setSpeechRate(0.85f)
+            suspend fun say(text: String) {
+                val done = CompletableDeferred<Unit>()
+                fixture!!.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(id: String?) {}
+                    override fun onDone(id: String?) { done.complete(Unit) }
+                    @Deprecated("Android callback") override fun onError(id: String?) { done.completeExceptionally(IllegalStateException("Fixture TTS failed")) }
+                })
+                assertEquals(TextToSpeech.SUCCESS, fixture!!.speak(text, TextToSpeech.QUEUE_FLUSH, null, "model-capture-fixture"))
+                withTimeout(30_000) { done.await() }
+            }
+            // Warm the fixture's audio output without waking or capturing.
+            say("Посмотри, что видно перед камерой"); delay(2000)
+            assertEquals(ListeningMode.ASLEEP, BobRuntime.state.value.mode)
+            assertTrue(BobRuntime.state.value.media.none { it.id !in beforeMedia })
+            say("Боб, проснись")
+            waitFor(20_000) { BobRuntime.state.value.mode == ListeningMode.AWAKE }
+            val question = "Посмотри на что я показываю. Что видно перед камерой?"
+            assertNull("This must reach the model, not the local shortcut", CommandRouter.route(question, true))
+            say(question)
+            waitFor { BobRuntime.state.value.media.any { it.id !in beforeMedia && it.type == "photo" } && BobRuntime.state.value.history.any { it.role == "assistant" } && BobRuntime.state.value.activity == InteractionActivity.IDLE }
+            val photo = BobRuntime.state.value.media.first { it.id !in beforeMedia && it.type == "photo" }
+            assertEquals("ready", photo.status)
+            assertTrue(BobRuntime.state.value.history.first { it.role == "user" }.attachments.contains(photo.id))
+            assertTrue(BobRuntime.state.value.answer.isNotBlank())
+            val start = "Сними видео со звуком, я покажу работу двигателя"
+            assertNull(CommandRouter.route(start, true))
+            var replies = BobRuntime.state.value.history.count { it.role == "assistant" }
+            command(start)
+            waitFor { BobRuntime.state.value.activity == InteractionActivity.RECORDING && BobRuntime.state.value.history.count { it.role == "assistant" } > replies }
+            assertEquals("Video must share Bob's microphone", 1, manager.activeRecordingConfigurations.count { it.clientAudioSessionId > 0 })
+            delay(1500)
+            val stop = "Теперь закончи видеосъёмку и сохрани ролик"
+            assertNull(CommandRouter.route(stop, true))
+            replies = BobRuntime.state.value.history.count { it.role == "assistant" }
+            command(stop)
+            waitFor { BobRuntime.state.value.activity == InteractionActivity.IDLE && BobRuntime.state.value.history.count { it.role == "assistant" } > replies && BobRuntime.state.value.media.any { it.id !in beforeMedia && it.type == "video" } }
+            val video = BobRuntime.state.value.media.first { it.id !in beforeMedia && it.type == "video" }
+            assertEquals("ready", video.status)
+            val extractor = MediaExtractor()
+            try {
+                extractor.setDataSource(video.path)
+                val tracks = (0 until extractor.trackCount).map { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) }
+                assertTrue(tracks.contains("video/avc")); assertTrue(tracks.contains("audio/mp4a-latm"))
+            } finally { extractor.release() }
+            // Model-started recording still accepts the existing offline voice stop.
+            command(start)
+            waitFor { BobRuntime.state.value.status.startsWith("Запись видео со звуком") }
+            say("Проверяем генератор здесь красный провод"); delay(2000); say("Боб, останови запись")
+            waitFor(45_000) { BobRuntime.state.value.activity == InteractionActivity.IDLE && BobRuntime.state.value.media.count { it.id !in beforeMedia && it.type == "video" } == 2 }
+            val spokenStopVideo = BobRuntime.state.value.media.first { it.id !in beforeMedia && it.type == "video" }
+            assertTrue(spokenStopVideo.mutedFrom >= 0)
+            val cleaned = Model(VoiceEngine.unpackModel(context)).use { transcribePcm(it, MediaAttachments.decodeAudio(spokenStopVideo.path)) }
+            assertTrue("Earlier narration must remain: $cleaned", cleaned.contains("генератор"))
+            assertFalse(cleaned, Regex("(?:боб|бог|останови|запись)").containsMatchIn(cleaned))
+            command("Боб, спи"); waitFor { BobRuntime.state.value.mode == ListeningMode.ASLEEP }
+        } finally {
+            fixture?.shutdown(); BobRuntime.voiceDiagnostics = null
+            val selected = BobRuntime.state.value.selectedDialog; val revision = prefs.selectionRevision
+            val created = LocalLibrary(context, prefs).use { it.index.sessions().map { s -> s.id }.filter { it !in before } }
+            if (selected != null && created.isNotEmpty()) runCatching {
+                client.event("sleep", selected, revision)
+                fun body(name: String, args: JSONObject, text: String) = JSONObject().put("id", UUID.randomUUID().toString()).put("device_id", prefs.deviceId).put("session_id", selected).put("revision", revision).put("name", name).put("arguments", args).put("text", text).put("expires_at", System.currentTimeMillis() / 1000 + 30)
+                val preview = JSONObject(client.json("/v1/tools", body("sessions.delete_preview", JSONObject().put("ids", JSONArray(created)), "Удали тестовые диалоги")))
+                client.json("/v1/tools", body("sessions.delete_confirm", JSONObject().put("confirmation_id", preview.getString("confirmation_id")), "Подтверждаю удаление"))
+            }
+            context.stopService(Intent(context, BobService::class.java)); delay(1000)
+            LocalLibrary(context, prefs).use { local -> created.forEach { local.deleteSession(it) }; local.index.media().filter { it.id !in beforeMedia }.forEach { local.deleteMedia(it.id) } }
+            client.close(); volume(oldVolume)
+            prefs.serverUrl = oldUrl; prefs.token = oldToken; prefs.source = oldSource; prefs.selectedDialog = oldSelection
+            prefs.selectionRevision = maxOf(oldRevision, revision + 1); prefs.wanted = oldWanted; prefs.transcriptionEngine = oldEngine
+            BobRuntime.state.value = BobState(needsResume = true)
+        }
+    }
+}

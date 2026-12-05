@@ -99,3 +99,15 @@ A repeated slow-stop test exposed a one-word name decoding as «гоп». Record
 The phone's CameraX Preview encoder uses monotonic timestamps while AudioRecord reports boot time. The recorder converts the camera clock using the acquisition-time offset and retains elapsed frame spacing. Recognition decoding runs off the microphone reader so recording PCM continues during Vosk work.
 
 These checks do not establish workshop-noise accuracy, support for every USB camera/codec, acoustic synchronization accuracy on other phones, or a physical screen-capture consent run for the new on-demand UI. The existing direct ScreenSource tests remain separate from the new service flow. Full Stop interrupts unfinished recordings; they remain unavailable and are marked failed on recovery.
+
+## 0.4.1 model-controlled capture — 2026-12-05
+
+The model now has `capture.photo`, `capture.video_start`, and `capture.video_stop` tools. A fresh-photo result returns to the same running turn as a validated image before Codex answers. Video tools return recording/save status; video analysis still requires explicit sending. The original offline local commands remain available.
+
+Verified:
+
+- All 19 Rust tests pass; clippy passes with warnings denied. New coverage includes model-requested photo delivery and continuation with an image, video start/stop results, capture failures, invalid image rejection, authenticated ownership, expired/stale result rejection, cancellation, and duplicate-turn recovery.
+- All 11 Android JVM tests, lint, and debug/test APK builds pass.
+- `ModelCaptureDeviceTest` passes on the connected Samsung SM-G996B against live Codex. Synthesized Russian speech goes through the physical speaker/microphone: asleep look requests do nothing; wake followed by «Посмотри на что я показываю. Что видно перед камерой?» reaches the model without a local capture match. The model requests a fresh photo, receives it, and answers. The test also verifies model-selected video start/stop, H.264/AAC tracks, one shared microphone, and local spoken stop of another model-started recording. Earlier narration remains in decoded audio and none of «Боб, останови запись» remains. Fixture dialogs/media are removed and settings/volume restored.
+
+A first run exposed a recognition reset when the model completed its recording-start reply while a local stop utterance was in flight. Finishing model work now preserves recognition while filming; a second conversational turn waits for the current model result. The final acoustic regression passes. A separate fixture run missed the short wake name, and a silence-only cleaned clip could not be transcribed; the final fixture warms speaker output while asleep and records narration before the stop check. These are controlled hardware checks, not a field recognition accuracy measurement. The photographed test view was dark and blurred; the model described that limitation rather than identifying a part.

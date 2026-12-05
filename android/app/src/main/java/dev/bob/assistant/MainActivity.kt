@@ -150,7 +150,7 @@ class MainActivity : ComponentActivity() {
             } else {
                 Text("Источник: " + if (prefs.source == "screen") "экран" else cameras.firstOrNull { it.first == prefs.source }?.second.orEmpty().ifEmpty { "камера ${prefs.source.substringAfter(':')}" })
                 state.preview?.let { Image(it.asImageBitmap(), "Изображение выбранной камеры", Modifier.fillMaxWidth().heightIn(max = 280.dp)) }
-                Text("Скажите «Боб, проснись», затем говорите без обращения. «Боб, спи» завершает общение. Фото и видео сохраняются на телефоне; отправка — отдельная команда.")
+                Text("Скажите «Боб, проснись», затем говорите без обращения. «Боб, спи» завершает общение. Для ответа о том, что вы показываете, Боб может сделать и отправить модели свежее фото. Видео сохраняется на телефоне; его отправка — отдельная команда.")
                 if (state.needsCameraPermission && state.running) OutlinedButton(onClick = { cameraPermissionPending = true; permissions.launch(arrayOf(Manifest.permission.CAMERA)) }) { Text("Доступ к камере") }
                 if (state.needsScreenConsent && state.running) OutlinedButton(onClick = { requestScreenConsent() }) { Text("Доступ к экрану") }
                 when (page) {
@@ -195,7 +195,7 @@ class MainActivity : ComponentActivity() {
                         }
                         var text by remember(state.selectedDialog) { mutableStateOf(prefs.draft(state.selectedDialog)) }
                         OutlinedTextField(text, { text = it; prefs.draft(state.selectedDialog, it) }, label = { Text("Вопрос или команда") }, modifier = Modifier.fillMaxWidth())
-                        Button(enabled = state.mode == ListeningMode.AWAKE && text.isNotBlank() && state.activity == InteractionActivity.IDLE, onClick = { command(text); text = ""; prefs.draft(state.selectedDialog, "") }) { Text("Отправить") }
+                        Button(enabled = state.mode == ListeningMode.AWAKE && text.isNotBlank() && state.activity in setOf(InteractionActivity.IDLE, InteractionActivity.RECORDING), onClick = { command(text); text = ""; prefs.draft(state.selectedDialog, "") }) { Text("Отправить") }
                         TextButton(enabled = state.mode == ListeningMode.AWAKE, onClick = { command("Боб, настройка") }) { Text("Настройка голосом") }
                     }
                 }

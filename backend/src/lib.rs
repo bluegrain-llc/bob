@@ -84,6 +84,8 @@ struct AppState {
     mutation: Arc<std::sync::Mutex<()>>,
     active:
         Arc<std::sync::Mutex<std::collections::HashMap<String, tokio::sync::watch::Sender<bool>>>>,
+    captures:
+        Arc<std::sync::Mutex<std::collections::HashMap<String, conversation::PendingCapture>>>,
 }
 
 pub fn app(config: Config) -> anyhow::Result<Router> {
@@ -101,6 +103,7 @@ pub fn app(config: Config) -> anyhow::Result<Router> {
     let state = AppState {
         store,
         active: Arc::default(),
+        captures: Arc::default(),
         mutation: Arc::default(),
         config,
         client: reqwest::Client::builder()
@@ -450,7 +453,7 @@ async fn run_codex_output(
     }
     let schema_path = dir.path().join("schema.json");
     if structured {
-        tokio::fs::write(&schema_path, serde_json::json!({"type":"object","properties":{"answer":{"type":"string"},"tool":{"type":"string","enum":["none","sessions.search","sessions.create","sessions.switch","sessions.close","sessions.delete_preview","sessions.delete_confirm","configuration.start","configuration.read","configuration.propose","configuration.apply","configuration.finish","media.search","media.rename","media.stage","media.unstage","media.delete_preview","messages.send","sleep"]},"arguments":{"type":"string"}},"required":["answer","tool","arguments"],"additionalProperties":false}).to_string()).await.map_err(|_|failure())?;
+        tokio::fs::write(&schema_path, serde_json::json!({"type":"object","properties":{"answer":{"type":"string"},"tool":{"type":"string","enum":["none","sessions.search","sessions.create","sessions.switch","sessions.close","sessions.delete_preview","sessions.delete_confirm","configuration.start","configuration.read","configuration.propose","configuration.apply","configuration.finish","capture.photo","capture.video_start","capture.video_stop","media.search","media.rename","media.stage","media.unstage","media.delete_preview","messages.send","sleep"]},"arguments":{"type":"string"}},"required":["answer","tool","arguments"],"additionalProperties":false}).to_string()).await.map_err(|_|failure())?;
     }
     let mut command = Command::new(&config.codex_bin);
     command
