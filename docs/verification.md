@@ -242,3 +242,24 @@ Android debug/test builds, lint and all 13 JVM tests pass. Isolated configuratio
 After the fresh [provider comparison](latency.md#experiment-23-antigravity-acp-and-a-fresh-deepseek-comparison), the owner selects DeepSeek Flash. The private environment is updated to `BOB_CONVERSATION_PROVIDER=deepseek` and `BOB_DEEPSEEK_MODEL=deepseek-flash`, with all provider credentials/options retained and no per-user model override. The restarted process confirms those settings and public health succeeds. Both HTTPS shutdown and typed model-controlled capture pass against DeepSeek (2/2, 82.860 s total). Capture checks require two distinct photos attached to their own messages, model video start/stop, one shared microphone and H.264/AAC output. Whole-test duration is not response latency; acoustic recognition and spoken-stop cleanup are not exercised by typed input. Normal Bob is reopened after instrumentation teardown.
 
 The new persistent Antigravity ACP benchmark passes Python compilation, Ruff lint/format and 5/5 packaged smoke fixtures. Core timing and blind-image results are retained separately. No application provider for Antigravity is silently added; it remains a research route using the existing Google login.
+
+
+### Reported errors after switching to DeepSeek Flash
+
+Inspect the actual Xiaomi before restarting it: Bob is awake and shows «Не расслышал вопрос на телефоне. Повторите его или выберите OpenAI в настройках». This is the local Vosk empty-transcript error, raised before submitting a model request. The deployed backend is active, with no upstream error in the inspected journal or failed stored turns. This identifies the observed error, not every possible cause of the owner's report.
+
+The default acoustic model-capture test fails in 33.932 s. The constrained wake detector hears «Боб, проснись», but full recognition produces empty text and Bob remains asleep; wake waiting expires after 20 s. This uses the phone's speaker as input and cannot establish a human-speech failure by itself. Retain the failure rather than counting typed capture success as voice acceptance.
+
+The separate typed model-capture plus streaming-decoder run passes 2/2 in 96.314 s through the public endpoint with DeepSeek Flash. It requires two distinct photos attached to their own messages, video start/stop, a shared microphone and ready H.264/AAC. Streaming matches batch recognition; batch decoding takes 1,230/1,198/1,220 ms versus 109/112/112 ms after the streaming endpoint. A fresh decoder recognizes speech after the silence-failure fixture.
+
+Add an explicit `bobModelCaptureHuman=true` variant, mutually exclusive with typed input. It waits up to three minutes for the owner instead of playing the wake/question through the phone speaker. The owner confirms speaking while this test is live. The full test passes 1/1 in 100.667 s: actual acoustic wake and question, model-requested photo and answer, then typed repeated-photo and video controls. Wake/question decoding tails are 57/59 ms. These are decoder tails and whole-test duration, not end-to-end response latency. The local empty-transcript error also appears after a completed answer during this run. Recognition remains an intermittent limitation; no production speech setting or provider is changed and no fix to that recognition failure is claimed.
+
+Retain [the numeric report](../artifacts/bob-reported-unresponsive-check.json), without microphone audio or personal images. Fixtures remove only their own dialogs/media and restore settings/selection. Reopen normal Bob after instrumentation. The human variant does not exercise acoustic video stop or command-audio cleanup.
+
+```sh
+adb -s PHONE shell am instrument -w -r \
+  -e class dev.bob.assistant.ModelCaptureDeviceTest \
+  -e bobModelCaptureE2E true -e bobModelCaptureHuman true \
+  dev.bob.assistant.test/androidx.test.runner.AndroidJUnitRunner
+# While HUMAN READY is logged, say the wake phrase and a visual question.
+```
