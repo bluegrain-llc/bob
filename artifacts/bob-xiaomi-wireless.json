@@ -1,0 +1,19 @@
+{
+  "phone": "Xiaomi 24116RACCG",
+  "android_api": 36,
+  "app_version": "0.4.5",
+  "human_wake_test": "passed",
+  "test_duration_seconds_including_human_wait": 161.636,
+  "audio_saved_or_uploaded": false,
+  "test_exit_reason": "USER REQUESTED / FORCE STOP: finished inst; status 0",
+  "wireless_debugging": "paired TLS",
+  "wireless_main_apk_install": "passed",
+  "wireless_screen_control": "passed",
+  "wireless_backend_health_http": 200,
+  "backend_path": "ADB Wi-Fi reverse to existing workstation proxy",
+  "direct_phone_to_backend_verified": false,
+  "regular_foreground_service_running": true,
+  "normal_mode": "asleep",
+  "source": "rear camera",
+  "credentials_or_pairing_code_committed": false
+}
