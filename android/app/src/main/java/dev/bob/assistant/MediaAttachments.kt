@@ -1,6 +1,8 @@
 package dev.bob.assistant
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.*
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
@@ -18,7 +20,20 @@ object MediaAttachments {
         check(item.status == "ready") { "Файл ещё не очищен и недоступен для отправки" }
         val frames = JSONArray(); var width = item.width; var height = item.height
         if (item.type == "photo") {
-            frames.put(JSONObject().put("timestamp_ms", 0).put("jpeg", Base64.encodeToString(File(item.path).readBytes(), Base64.NO_WRAP)))
+            var jpeg = File(item.path).readBytes()
+            // Keep the original in the library. Only the model-bound camera
+            // copy is smaller; screen captures retain text/detail resolution.
+            if (item.source.startsWith("camera:")) {
+                val bitmap = checkNotNull(BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)) { "Не удалось прочитать фото" }
+                val scaled = bitmap.fit(960)
+                try {
+                    val compressed = ByteArrayOutputStream().use { out -> scaled.compress(Bitmap.CompressFormat.JPEG, 75, out); out.toByteArray() }
+                    if (compressed.size < jpeg.size) {
+                        jpeg = compressed; width = scaled.width; height = scaled.height
+                    }
+                } finally { if (scaled !== bitmap) scaled.recycle(); bitmap.recycle() }
+            }
+            frames.put(JSONObject().put("timestamp_ms", 0).put("jpeg", Base64.encodeToString(jpeg, Base64.NO_WRAP)))
         } else {
             val retriever = MediaMetadataRetriever()
             try {

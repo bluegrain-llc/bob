@@ -5,12 +5,11 @@ import androidx.room.Room
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.security.MessageDigest
 import java.util.UUID
 
 class LocalLibrary(context: Context, prefs: BobPreferences) : AutoCloseable {
     // Changing server credentials opens another private index; AI cannot select an owner.
-    private val owner = MessageDigest.getInstance("SHA-256").digest((prefs.serverUrl + "\u0000" + prefs.token).toByteArray()).joinToString("") { "%02x".format(it) }.take(24)
+    private val owner = prefs.accountKey.take(24)
     val root = File(context.filesDir, "library/$owner").apply { mkdirs() }
     private val db = Room.databaseBuilder(context, LibraryDatabase::class.java, "library-$owner.db").allowMainThreadQueries().build()
     val index = db.index()

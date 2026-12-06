@@ -535,29 +535,37 @@ pub(super) async fn run_turn(
                 .insert("capture_photo".into(), json!(false));
             context.insert("vision".into(), json!({"supported":false,"reason":"Выбранная модель DeepSeek не поддерживает изображения"}));
         }
-        let mut results = {
+        let previous_results = {
             let db = s.store.0.lock().unwrap();
-            let mut statement=db.prepare("SELECT t.name,t.result FROM tools t JOIN turns r ON t.owner=r.owner AND t.turn_id=r.id WHERE r.owner=?1 AND r.session=?2 ORDER BY t.rowid DESC LIMIT 12").map_err(storage)?;
+            let mut statement=db.prepare("SELECT t.name,t.result,t.turn_id FROM tools t JOIN turns r ON t.owner=r.owner AND t.turn_id=r.id WHERE r.owner=?1 AND r.session=?2 AND r.status='complete' ORDER BY t.rowid DESC LIMIT 12").map_err(storage)?;
             let mut rows = statement
                 .query_map(params![u.0, session], |r| {
-                    Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                    ))
                 })
                 .map_err(storage)?
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(storage)?;
             rows.reverse();
             rows.into_iter()
-                .filter_map(|(name, result)| {
+                .filter_map(|(name, result, turn_id)| {
                     serde_json::from_str::<Value>(&result)
                         .ok()
-                        .map(|v| json!({"tool":name,"result":v}))
+                        .map(|v| json!({"turn_id":turn_id,"tool":name,"result":v}))
                 })
                 .collect::<Vec<_>>()
         };
+        // A previous capture receipt is metadata, not a current image. Keep it
+        // available for follow-up references without presenting it as a tool
+        // already executed in this turn.
+        let mut results = Vec::new();
         let mut action = Value::Null;
         let mut answer = String::new();
         for step in 0..=6 {
-            let prompt = json!({"history":history,"question":text,"attachments":references,"tool_results":results,"device_context":b.device_context,"configuration_dialog":config_session,"settings":settings}).to_string();
+            let prompt = json!({"history":history,"question":text,"attachments":references,"previous_tool_results":previous_results,"tool_results":results,"device_context":b.device_context,"configuration_dialog":config_session,"settings":settings}).to_string();
             let raw = match &config.conversation_provider {
                 ConversationProvider::OpenAi { .. } => {
                     openai::run(&s, &config, &prompt, &images).await?

@@ -92,5 +92,14 @@ class BackendClient(private val prefs: BobPreferences) {
     suspend fun event(kind: String, selected: String?, revision: Long) = json("/v1/device-events", JSONObject().put("id", UUID.randomUUID().toString()).put("device_id", prefs.deviceId).put("revision", revision).put("selected_session_id", selected ?: JSONObject.NULL).put("kind", kind).put("expires_at", System.currentTimeMillis() / 1000 + 30))
     suspend fun cancel(id: String) = json("/v1/turns/$id/cancel", JSONObject())
     suspend fun transcribe(wav: ByteArray): String = JSONObject(json("/v1/transcribe", JSONObject().put("audio", android.util.Base64.encodeToString(wav, android.util.Base64.NO_WRAP)))).getString("text")
-    fun close() { socket.close(); client.dispatcher.cancelAll(); client.connectionPool.evictAll(); client.dispatcher.executorService.shutdown() }
+    fun close() {
+        socket.close(); client.dispatcher.cancelAll()
+        // Closing a pooled TLS socket can write close_notify. Service teardown
+        // runs on the main thread; perform transport cleanup independently of
+        // the service's cancelled scope.
+        CoroutineScope(Dispatchers.IO).launch {
+            try { client.connectionPool.evictAll() }
+            finally { client.dispatcher.executorService.shutdown() }
+        }
+    }
 }

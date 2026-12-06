@@ -33,7 +33,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.update
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 class MainActivity : ComponentActivity() {
     private lateinit var prefs: BobPreferences
@@ -293,23 +292,18 @@ class MainActivity : ComponentActivity() {
                     TranscriptionEngine.ANDROID -> "Встроенное офлайн-распознавание Android. Аудио остаётся на устройстве; вопрос и снимок отправляются на сервер для ответа."
                     TranscriptionEngine.OPENAI -> "Аудиовопрос отправляется в OpenAI через сервер. Это платное распознавание; ключ остаётся на сервере."
                 })
-                Text("Подключите телефон к Tailscale. Укажите адрес Linux-сервера и общий токен. Ключ OpenAI остаётся на сервере.")
-                OutlinedTextField(url, { url = it }, label = { Text("Адрес: http://100.x.x.x:18787") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                Text("Укажите HTTPS-адрес сервера и токен. Для публичного HTTPS-адреса Tailscale на телефоне не нужен. Для частного HTTP-адреса 100.x.x.x подключите Tailscale. Ключи AI остаются на сервере.")
+                OutlinedTextField(url, { url = it }, label = { Text("Адрес сервера (HTTPS)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                 OutlinedTextField(token, { token = it }, label = { Text("Токен доступа") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             }
         }, confirmButton = { TextButton(onClick = {
-            val parsed = url.trim().toHttpUrlOrNull()
-            val isTailnet = parsed?.host?.let { host ->
-                val pieces = host.split('.').mapNotNull { it.toIntOrNull() }
-                pieces.size == 4 && pieces[0] == 100 && pieces[1] in 64..127 && pieces.all { it in 0..255 }
-            } == true
-            val local = parsed?.host in listOf("127.0.0.1", "localhost", "::1")
+            val parsed = ServerAddress.normalize(url)
             if (transcriptionEngine == TranscriptionEngine.ANDROID && androidAvailability?.ready != true) error = androidAvailability?.message ?: "Дождитесь проверки русского языка Android"
-            else if (parsed == null || parsed.encodedPath != "/" || parsed.query != null || parsed.fragment != null || parsed.username.isNotEmpty() || parsed.password.isNotEmpty() || (parsed.scheme != "https" && !isTailnet && !local)) error = "Используйте HTTPS или HTTP-адрес Tailscale (100.64–127.x.x) без пути и пароля"
+            else if (parsed == null) error = "Используйте HTTPS или HTTP-адрес Tailscale (100.64–127.x.x), без параметров, фрагмента и пароля"
             else if (token.trim().length < 32) error = "Токен должен содержать не менее 32 символов"
             else {
-                prefs.serverUrl = url; prefs.token = token; prefs.transcriptionEngine = transcriptionEngine; showSettings = false
+                prefs.serverUrl = parsed; prefs.token = token; prefs.transcriptionEngine = transcriptionEngine; showSettings = false
                 if (selected.isNotEmpty() && prefs.wanted) requestStart()
             }
         }) { Text("Сохранить") } }, dismissButton = { TextButton(onClick = { showSettings = false }) { Text("Отмена") } })

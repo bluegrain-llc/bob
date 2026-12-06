@@ -38,9 +38,10 @@ enum class TranscriptionEngine(val label: String, val statusLabel: String) {
 }
 class BobPreferences(context: Context) {
     private val data = context.getSharedPreferences("bob", Context.MODE_PRIVATE)
+    init { ServerAddress.migrate(data, BuildConfig.DEFAULT_SERVER_URL, BuildConfig.PREVIOUS_SERVER_URLS.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()) }
+    internal val accountKey: String get() = ServerAddress.accountKey(data, serverUrl, token)
     private fun draftKey(session: String?): String {
-        val account = java.security.MessageDigest.getInstance("SHA-256").digest((serverUrl + "\u0000" + token).toByteArray()).joinToString("") { "%02x".format(it) }
-        return "draft:$account:${session ?: "new"}"
+        return "draft:$accountKey:${session ?: "new"}"
     }
     fun draft(session: String?) = data.getString(draftKey(session), "") ?: ""
     fun draft(session: String?, text: String) { data.edit().putString(draftKey(session), text).apply() }

@@ -24,6 +24,8 @@ class ModelCaptureDeviceTest {
         // Isolate camera/model compatibility when speaker-loop acoustic input fails.
         // This explicit mode makes no claim about wake/dictation or voice-stop cleanup.
         val typedInput = InstrumentationRegistry.getArguments().getString("bobModelCaptureTyped") == "true"
+        val humanInput = InstrumentationRegistry.getArguments().getString("bobModelCaptureHuman") == "true"
+        require(!typedInput || !humanInput) { "Choose typed or human input, not both" }
         val instrumentation = InstrumentationRegistry.getInstrumentation(); val context = instrumentation.targetContext
         val prefs = BobPreferences(context)
         val oldUrl = prefs.serverUrl; val oldToken = prefs.token; val oldSource = prefs.source
@@ -70,22 +72,35 @@ class ModelCaptureDeviceTest {
                 withTimeout(30_000) { done.await() }
             }
             // Warm the fixture's audio output without waking or capturing.
-            if (!typedInput) { say("Посмотри, что видно перед камерой"); delay(2000) }
+            if (!typedInput && !humanInput) { say("Посмотри, что видно перед камерой"); delay(2000) }
             assertEquals(ListeningMode.ASLEEP, BobRuntime.state.value.mode)
             assertTrue(BobRuntime.state.value.media.none { it.id !in beforeMedia })
-            if (typedInput) command("Боб, проснись") else say("Боб, проснись")
-            waitFor(20_000) { BobRuntime.state.value.mode == ListeningMode.AWAKE }
+            if (humanInput) android.util.Log.i("BobModelCaptureVoice", "HUMAN READY: say wake phrase followed by a visual question; no audio saved")
+            else if (typedInput) command("Боб, проснись") else say("Боб, проснись")
+            waitFor(if (humanInput) 180_000 else 20_000) { BobRuntime.state.value.mode == ListeningMode.AWAKE }
             val question = "Посмотри на что я показываю. Что видно перед камерой?"
             assertNull("This must reach the model, not the local shortcut", CommandRouter.route(question, true))
-            if (typedInput) command(question) else say(question)
+            if (!humanInput) { if (typedInput) command(question) else say(question) }
             waitFor { BobRuntime.state.value.media.any { it.id !in beforeMedia && it.type == "photo" } && BobRuntime.state.value.history.any { it.role == "assistant" } && BobRuntime.state.value.activity == InteractionActivity.IDLE }
             val photo = BobRuntime.state.value.media.first { it.id !in beforeMedia && it.type == "photo" }
             assertEquals("ready", photo.status)
             assertTrue(BobRuntime.state.value.history.first { it.role == "user" }.attachments.contains(photo.id))
             assertTrue(BobRuntime.state.value.answer.isNotBlank())
+            // This follow-up used to replay the old receipt without any image.
+            // It must reach the model and acquire a distinct, attached photo.
+            val again = "Посмотри ещё раз"
+            assertNull(CommandRouter.route(again, true))
+            var replies = BobRuntime.state.value.history.count { it.role == "assistant" }
+            command(again)
+            waitFor { BobRuntime.state.value.media.any { it.id !in beforeMedia && it.type == "photo" && it.id != photo.id }
+                && BobRuntime.state.value.history.count { it.role == "assistant" } > replies && BobRuntime.state.value.activity == InteractionActivity.IDLE }
+            val secondPhoto = BobRuntime.state.value.media.first { it.id !in beforeMedia && it.type == "photo" && it.id != photo.id }
+            assertTrue(secondPhoto.created > photo.created)
+            assertTrue(BobRuntime.state.value.history.last { it.role == "user" }.attachments.contains(secondPhoto.id))
+            assertTrue(BobRuntime.state.value.answer.isNotBlank())
             val start = "Сними видео со звуком, я покажу работу двигателя"
             assertNull(CommandRouter.route(start, true))
-            var replies = BobRuntime.state.value.history.count { it.role == "assistant" }
+            replies = BobRuntime.state.value.history.count { it.role == "assistant" }
             command(start)
             waitFor { BobRuntime.state.value.activity == InteractionActivity.RECORDING && BobRuntime.state.value.history.count { it.role == "assistant" } > replies }
             assertEquals("Video must share Bob's microphone", 1, manager.activeRecordingConfigurations.count { it.clientAudioSessionId > 0 })
@@ -103,7 +118,9 @@ class ModelCaptureDeviceTest {
                 val tracks = (0 until extractor.trackCount).map { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) }
                 assertTrue(tracks.contains("video/avc")); assertTrue(tracks.contains("audio/mp4a-latm"))
             } finally { extractor.release() }
-            if (typedInput) {
+            if (typedInput || humanInput) {
+                // The human variant verifies acoustic wake/question and normal
+                // post-answer capture controls, not an acoustic stop command.
                 command("Боб, спи"); waitFor { BobRuntime.state.value.mode == ListeningMode.ASLEEP }
                 return@runBlocking
             }

@@ -1,0 +1,66 @@
+{
+  "provider": "deepseek",
+  "model": "deepseek-flash",
+  "android_version": "0.4.7",
+  "transport": "public HTTPS/WSS, wireless ADB only for tests, no reverse proxy",
+  "reported_error": {
+    "component": "local Vosk transcription",
+    "message": "Не расслышал вопрос на телефоне. Повторите его или выберите OpenAI в настройках",
+    "observed_before_test": true,
+    "also_observed_after_live_answer": true,
+    "backend_request_required": false
+  },
+  "speaker_loop": {
+    "passed": false,
+    "total_seconds": 33.932,
+    "failure": "Wake keyword recognizer detected phrase; full utterance decoder returned empty; awake transition timed out at 20 seconds."
+  },
+  "typed_capture_and_streaming": {
+    "passed": 2,
+    "tests": 2,
+    "total_seconds": 96.314,
+    "checks": [
+      "two distinct model-selected photos attached to corresponding messages",
+      "model video start and stop",
+      "one microphone",
+      "ready H.264/AAC video",
+      "streaming recognition matches batch and recovers after silence"
+    ],
+    "batch_decode_ms": [
+      1230,
+      1198,
+      1220
+    ],
+    "streaming_tail_ms": [
+      109,
+      112,
+      112
+    ]
+  },
+  "human_voice_capture": {
+    "passed": 1,
+    "tests": 1,
+    "total_seconds": 100.667,
+    "human_confirmed_spoken": true,
+    "wake_decode_tail_ms": 57,
+    "question_decode_tail_ms": 59,
+    "checks": [
+      "actual human acoustic wake and question",
+      "model-selected photo and answer",
+      "typed follow-up captures distinct fresh photo",
+      "typed model video controls",
+      "ready video with microphone audio"
+    ]
+  },
+  "conclusions": [
+    "Captured local-recognition error happens before the model, not a DeepSeek failure.",
+    "One successful human attempt does not resolve intermittent live-recognition failures.",
+    "Speaker-loop failure is not a substitute for a human-speech result.",
+    "No production speech/provider setting is changed by these tests."
+  ],
+  "exclusions": [
+    "No end-to-end answer latency measurement",
+    "No acoustic video stop/cleanup verification in typed or human variant",
+    "No retained microphone audio or personal photo"
+  ]
+}

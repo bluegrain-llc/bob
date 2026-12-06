@@ -1191,6 +1191,49 @@ async fn model_photo_tool_waits_for_valid_device_image_then_answers_in_same_turn
     f.assert_clean();
 }
 #[tokio::test]
+async fn repeated_photo_question_gets_new_capture_instead_of_previous_receipt() {
+    let script = CAPTURE_TOOLS.replace(
+        "tool={'photo'",
+        "previous=payload['previous_tool_results']\nif payload['history']:\n    assert len(previous)==1 and previous[0]['tool']=='capture.photo'\n    assert previous[0]['turn_id']==payload['history'][0]['id']\nelse:\n    assert not previous\ntool={'photo'",
+    );
+    let f = Fixture::with_key(&script, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let mut attachment_ids = Vec::new();
+    for _ in 0..2 {
+        let body = f.capture_body(device, session, "photo");
+        let operation = f.post_json("/v1/turns", body.clone());
+        let attachment = photo_attachment();
+        attachment_ids.push(attachment["id"].clone());
+        let deliver = async {
+            let action = f
+                .capture_action(body["id"].as_str().unwrap(), device, 1)
+                .await;
+            assert_eq!(action["name"], "capture.photo");
+            let receipt =
+                capture_result_body(&body, &action, serde_json::json!({"attachment":attachment}));
+            assert_eq!(
+                f.post_json("/v1/tool-results", receipt).await.status(),
+                StatusCode::OK
+            );
+        };
+        let (response, ()) = tokio::join!(operation, deliver);
+        assert_eq!(response.status(), StatusCode::OK);
+        let answer: serde_json::Value = response.json().await.unwrap();
+        assert!(
+            answer["answer"]
+                .as_str()
+                .unwrap()
+                .contains(attachment_ids.last().unwrap().as_str().unwrap())
+        );
+    }
+    assert_ne!(attachment_ids[0], attachment_ids[1]);
+    f.assert_clean();
+}
+
+#[tokio::test]
 async fn model_video_tools_receive_recording_and_clean_saved_status_and_capture_errors() {
     let f = Fixture::with_key(CAPTURE_TOOLS, Duration::ZERO, StatusCode::OK, "").await;
     for (question, result) in [
