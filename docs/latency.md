@@ -846,10 +846,44 @@ python3 scripts/benchmark-bob-local.py --run --cases text
 python3 scripts/benchmark-bob-local.py --run
 ```
 
-## Status after these experiments
+## Status after experiments 1–22
 
 The optimization investigation stops on the requested “out of ideas” condition, not on achieving 500 ms. Earlier merged changes establish meaningful backend gains: the final direct Mini/Fast comparison is 684 ms text and 1,180 ms for two model steps with a synthetic photo receipt, versus 1,424 and 3,658 ms for prepared Codex. Those are backend medians with explicit exclusions, not physical-phone answer latency. Codex remains selected and every provider option is retained.
 
 The current production endpoint waits for 1.2 seconds of silence before submitting a turn; even zero-time inference cannot meet a 500 ms speech-end target with that policy. Tested shorter/semantic endpoints either cut off corrections or remain above the target, and warmed native-audio trials do not resolve that tradeoff. More repetitions of the same mechanisms are not a new optimization. A human end signal would change the interaction contract, and GPU hardware or an unconfigured Gemini API account would require new resources; none is silently substituted for the requested result. Live Gemini access remains untested, rather than counted as a failed provider.
 
 No further deployable latency change emerges from experiments 21–22. Preserve failed batches, leave the selected provider/endpoint intact, and retain the new-phone capture checks separately from its unresolved real-voice and untethered-connectivity checks. No sub-500 ms end-to-end claim follows from the oracle/manual samples or any component-only timing.
+
+
+## Experiment 23: Antigravity ACP and a fresh DeepSeek comparison
+
+Recheck the existing Antigravity Google login, rather than substituting the Gemini API. Antigravity CLI 1.5.25 works without a Gemini API key. Its persistent ACP process advertises image support; select `gemini-4-hydrogen-low` explicitly because a new session otherwise defaults to High. Each model phase gets a fresh session, no MCP servers or default customizations, denied native actions and disabled Google One credit overages. The process reports free-tier access. Synthetic fixtures request Bob tool envelopes; no real application tool executes.
+
+Use the same synthetic Russian text, negated capture and two-step photo questions for the Rust backend candidates. Codex uses the prepared app-server template with reasoning disabled and Fast mode; DeepSeek Flash and Pro use their direct APIs through Bob's existing strict production envelope. Three samples per case produce these medians:
+
+| Route | Text | Photo, two model steps | Negated capture |
+|---|---:|---:|---:|
+| DeepSeek Flash | 873 ms | 1,791 ms | 925 ms |
+| Codex prepared app-server | 1,142 ms | 3,180 ms | 1,086 ms |
+| DeepSeek Pro | 1,363 ms | Unsupported: text only | 1,197 ms |
+| Gemini Hydrogen Low, persistent Antigravity ACP | 1,798 ms | 4,625 ms | 2,211 ms |
+| Gemini Hydrogen Low, fresh Antigravity CLI | 5,186 ms | Not tested by this CLI harness | 4,302 ms |
+
+Flash has 24% lower text and 44% lower simulated-photo latency than Codex in this small recheck. These are exploratory medians, not a controlled model-only ranking: ACP uses a different harness. The photo fixture supplies a synthetic JPEG between two model responses, without opening a camera. All rows exclude microphone input, silence endpointing, transcription, real camera capture, phone/public-network transport and TTS/playback. Rust trials additionally exclude a 1.5-second preparation allowance before submission, including for non-Codex candidates. ACP reports preparation separately: initialize is 66 ms, the first session takes 944 ms, and later sessions take 6–10 ms per phase. Fresh CLI rows include spawning a process per model phase. None establishes phone speech-to-answer latency.
+
+The Rust recheck passes 44/45 strict checks: Flash 16/16, Codex 16/16 and Pro 12/13, with three unsupported Pro photo trials skipped. Pro's search fixture returns the correct selected dialog ID from supplied metadata but omits the required `sessions.search` call; retain this strict failure rather than counting it as a search pass. The remaining fixtures cover context recall/isolation, negation, model video start/stop, deletion preview and a mechanical explanation. Deletions are never confirmed.
+
+Fresh Antigravity CLI passes 6/6 timing fixtures and 7/7 additional quality fixtures. Persistent ACP passes 9/9 core fixtures, including three successful photo flows, and independently recognizes blue, green and yellow synthetic images in 3/3 blind checks. The packaged runner passes a further 5/5 smoke checks. This supersedes the earlier CLI-only image limitation: Antigravity does accept images through ACP. No native file, shell or network action executes. A failed case is retained and stops the ACP runner without a retry.
+
+Retain the complete synthetic rows in `artifacts/bob-provider-recheck.jsonl`, `bob-antigravity-recheck.jsonl`, `bob-antigravity-quality-recheck.jsonl`, `bob-antigravity-acp-recheck.jsonl`, `bob-antigravity-acp-colors.jsonl` and `bob-antigravity-acp-packaged-smoke.jsonl`. No user media or credentials are included. The ACP runner requires Python 3.11+, installed `agy`, its existing login and optional Pillow for blind colors.
+
+```sh
+BOB_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-bob-transports.py \
+  --transports app-server-template deepseek-flash deepseek-pro \
+  --cases text photo negative --repeats 3 --extended-quality
+python3 scripts/benchmark-bob-antigravity.py --cases text negative --repeats 3
+python3 scripts/benchmark-bob-antigravity-acp.py \
+  --cases text photo negative --repeats 3 --blind-colors
+```
+
+Following the owner's explicit selection, the deployed private backend configuration now selects `deepseek` / `deepseek-flash`, retaining the strict envelope and all alternative providers. Restart and public health checks succeed. The Xiaomi passes authenticated HTTPS shutdown and model-selected fresh/repeated photos plus video start/stop through the public endpoint (2/2 tests, 82.860 s total). That is whole-test duration with typed fixture input, not answer latency or an acoustic-recognition result. DeepSeek uses the existing API account's billing; it is not free-tier Antigravity access. Normal Bob is reopened after instrumentation.
