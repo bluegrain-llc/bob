@@ -207,3 +207,9 @@ adb shell am instrument -w -r \
   -e bobAcousticMic true -e bobHumanWake true \
   dev.bob.assistant.test/androidx.test.runner.AndroidJUnitRunner
 ```
+
+### Follow-up: real voice and wireless operation
+
+The owner repeats the phrase while the real-voice probe is live. It passes (one test, 161.636 s including waiting for the owner); this proves acceptance of a human wake phrase, not full question preservation, answer latency or an acoustic camera round trip. No audio is saved or sent. The app closes at test completion because Android finishes instrumentation: the recorded exit is `USER REQUESTED / FORCE STOP`, description `finished inst`, status 0. This is test teardown rather than an application crash.
+
+The owner enables Android's [paired wireless debugging](https://developer.android.com/tools/adb#connect-to-a-device-over-wi-fi). TLS pairing, reinstalling Bob's main APK and screen control all succeed through the explicit wireless transport. A separate reverse mapping (phone loopback port 18790 to the existing host proxy on 18789) returns backend health HTTP 200 over Wi-Fi. Bob's settings now use that wireless-only loopback port, the rear camera and its retained credential; ordinary Bob runs as a foreground service in asleep mode after testing. USB is no longer required for this local setup. The workstation and wireless ADB connection are still required for the backend proxy; direct phone-to-backend connectivity through Tailscale remains unconfigured. Pairing codes, credentials and configured APKs are not committed.
