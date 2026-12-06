@@ -8,6 +8,9 @@ import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.ImageProxy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import android.util.Size
@@ -15,10 +18,11 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -27,20 +31,44 @@ class CameraSource private constructor(
     override val id: String,
     private val provider: ProcessCameraProvider,
     private val analysis: ImageAnalysis,
+    private val imageCapture: ImageCapture,
     private val executor: java.util.concurrent.ExecutorService,
-    private val latest: AtomicReference<PreviewFrame?>,
     private val orientation: android.view.OrientationEventListener,
 ) : VisualSource {
-    override suspend fun capture(): VisualFrame {
-        val frame = latest.get() ?: error("Камера ещё не передала изображение")
-        return withContext(Dispatchers.Default) { frame.jpeg(id) }
+    override suspend fun capture(): VisualFrame = withContext(Dispatchers.Main) {
+        // Still capture runs CameraX's AF/AE/AWB preparation. The first preview
+        // frame after opening the camera can have a badly wrong exposure.
+        withTimeout(8000) {
+            suspendCancellableCoroutine { continuation ->
+                imageCapture.takePicture(Dispatchers.Default.asExecutor(), object : ImageCapture.OnImageCapturedCallback() {
+                    override fun onCaptureSuccess(image: ImageProxy) {
+                        val result = runCatching {
+                            check(continuation.isActive) { "Съёмка отменена" }
+                            val bitmap = image.toBitmap()
+                            var rotated: Bitmap? = null
+                            var fitted: Bitmap? = null
+                            try {
+                                val rotation = Matrix().apply { postRotate(image.imageInfo.rotationDegrees.toFloat()) }
+                                rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, rotation, true)
+                                fitted = rotated.fit()
+                                PreviewFrame(fitted).jpeg(id)
+                            } finally { listOfNotNull(fitted, rotated, bitmap).distinct().forEach { it.recycle() } }
+                        }
+                        image.close()
+                        if (continuation.isActive) continuation.resumeWith(result)
+                    }
+                    override fun onError(exception: ImageCaptureException) {
+                        if (continuation.isActive) continuation.resumeWithException(exception)
+                    }
+                })
+            }
+        }
     }
     override fun close() {
         orientation.disable()
         analysis.clearAnalyzer()
-        provider.unbind(analysis)
+        provider.unbind(analysis, imageCapture)
         executor.shutdown()
-        latest.set(null)
     }
     companion object {
         suspend fun provider(context: Context): ProcessCameraProvider = suspendCancellableCoroutine { continuation ->
@@ -72,7 +100,11 @@ class CameraSource private constructor(
                 .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build())
                 .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
-            val latest = AtomicReference<PreviewFrame?>(null)
+            val imageCapture = ImageCapture.Builder()
+                .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build())
+                .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                .setFlashMode(ImageCapture.FLASH_MODE_OFF)
+                .build()
             val executor = Executors.newSingleThreadExecutor()
             var lastFrame = 0L
             analysis.setAnalyzer(executor) { proxy ->
@@ -83,14 +115,13 @@ class CameraSource private constructor(
                         val padded = proxy.toBitmap()
                         val rotation = Matrix().apply { postRotate(proxy.imageInfo.rotationDegrees.toFloat()) }
                         val bitmap = Bitmap.createBitmap(padded, 0, 0, padded.width, padded.height, rotation, true).fit()
-                        latest.set(PreviewFrame(bitmap))
                         onFrame(bitmap)
                     }
                 } catch (_: Exception) { onLost() }
                 finally { proxy.close() }
             }
             try {
-                val camera = provider.bindToLifecycle(owner, selector, analysis)
+                val camera = provider.bindToLifecycle(owner, selector, analysis, imageCapture)
                 camera.cameraInfo.cameraState.observe(owner) { if (it.error != null) onLost() }
                 val orientation = object : android.view.OrientationEventListener(context) {
                     override fun onOrientationChanged(degrees: Int) {
@@ -101,11 +132,12 @@ class CameraSource private constructor(
                             in 225..314 -> android.view.Surface.ROTATION_90
                             else -> android.view.Surface.ROTATION_0
                         }
+                        imageCapture.targetRotation = analysis.targetRotation
                     }
                 }
                 if (orientation.canDetectOrientation()) orientation.enable()
-                return CameraSource(id, provider, analysis, executor, latest, orientation)
-            } catch (e: Exception) { analysis.clearAnalyzer(); executor.shutdown(); throw e }
+                return CameraSource(id, provider, analysis, imageCapture, executor, orientation)
+            } catch (e: Exception) { analysis.clearAnalyzer(); provider.unbind(analysis, imageCapture); executor.shutdown(); throw e }
         }
     }
 }

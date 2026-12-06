@@ -1,0 +1,80 @@
+{
+  "scope": "Synthetic printed-label readability and host-to-live-backend timing; excludes camera, phone network, speech, TTS. Three samples each do not establish a latency improvement.",
+  "rows": [
+    {
+      "trial": 0,
+      "variant": "original",
+      "jpeg_bytes": 33340,
+      "width": 1280,
+      "height": 960,
+      "backend_ms": 3540,
+      "answer": "8K0 903 016; 14 В; 180 А; 739152",
+      "pass_quality": true
+    },
+    {
+      "trial": 0,
+      "variant": "smaller",
+      "jpeg_bytes": 18372,
+      "width": 960,
+      "height": 720,
+      "backend_ms": 1717,
+      "answer": "8K0 903 016\n14 В\n180 А\n739152",
+      "pass_quality": true
+    },
+    {
+      "trial": 1,
+      "variant": "smaller",
+      "jpeg_bytes": 18205,
+      "width": 960,
+      "height": 720,
+      "backend_ms": 1994,
+      "answer": "A14 526 780, 14 В, 180 А, 739152",
+      "pass_quality": true
+    },
+    {
+      "trial": 1,
+      "variant": "original",
+      "jpeg_bytes": 33147,
+      "width": 1280,
+      "height": 960,
+      "backend_ms": 2128,
+      "answer": "A14 526 780, 14 В, 180 А, 739152",
+      "pass_quality": true
+    },
+    {
+      "trial": 2,
+      "variant": "original",
+      "jpeg_bytes": 33073,
+      "width": 1280,
+      "height": 960,
+      "backend_ms": 1993,
+      "answer": "B37 418 209\n14 В\n180 А\n739152",
+      "pass_quality": true
+    },
+    {
+      "trial": 2,
+      "variant": "smaller",
+      "jpeg_bytes": 18274,
+      "width": 960,
+      "height": 720,
+      "backend_ms": 1770,
+      "answer": "B37 418 209\n14 В\n180 А\n739152",
+      "pass_quality": true
+    }
+  ],
+  "fixture": "Gray 1280x960 synthetic label, DejaVu Sans 52/44/32/22 px. Part code varies per pair; 14V, 180A and serial 739152. Original JPEG quality 85 versus maximum edge 960 and quality 75. Fresh isolated dialog for each image; order alternates.",
+  "summary": {
+    "original": {
+      "median_backend_ms": 2128,
+      "median_jpeg_bytes": 33147,
+      "quality_passes": 3,
+      "samples": 3
+    },
+    "smaller": {
+      "median_backend_ms": 1770,
+      "median_jpeg_bytes": 18274,
+      "quality_passes": 3,
+      "samples": 3
+    }
+  }
+}

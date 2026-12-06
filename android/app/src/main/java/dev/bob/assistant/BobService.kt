@@ -188,7 +188,7 @@ class BobService : LifecycleService() {
         BobRuntime.status("Делаю фото…")
         val capture = openSource()
         try {
-            var frame: VisualFrame? = null
+            var frame: VisualFrame? = if (capture is CameraSource) capture.capture() else null
             repeat(30) { if (frame == null) { frame = runCatching { capture.capture() }.getOrNull(); if (frame == null) delay(100) } }
             return withContext(Dispatchers.IO) { library.savePhoto(checkNotNull(frame) { "Источник не передал фото" }, interaction.selected) }
         } finally { capture.close(); if (source === capture) source = null; BobRuntime.state.update { it.copy(preview = null) } }

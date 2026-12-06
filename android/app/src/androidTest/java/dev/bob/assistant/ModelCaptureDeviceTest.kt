@@ -83,9 +83,21 @@ class ModelCaptureDeviceTest {
             assertEquals("ready", photo.status)
             assertTrue(BobRuntime.state.value.history.first { it.role == "user" }.attachments.contains(photo.id))
             assertTrue(BobRuntime.state.value.answer.isNotBlank())
+            // This follow-up used to replay the old receipt without any image.
+            // It must reach the model and acquire a distinct, attached photo.
+            val again = "Посмотри ещё раз"
+            assertNull(CommandRouter.route(again, true))
+            var replies = BobRuntime.state.value.history.count { it.role == "assistant" }
+            command(again)
+            waitFor { BobRuntime.state.value.media.any { it.id !in beforeMedia && it.type == "photo" && it.id != photo.id }
+                && BobRuntime.state.value.history.count { it.role == "assistant" } > replies && BobRuntime.state.value.activity == InteractionActivity.IDLE }
+            val secondPhoto = BobRuntime.state.value.media.first { it.id !in beforeMedia && it.type == "photo" && it.id != photo.id }
+            assertTrue(secondPhoto.created > photo.created)
+            assertTrue(BobRuntime.state.value.history.last { it.role == "user" }.attachments.contains(secondPhoto.id))
+            assertTrue(BobRuntime.state.value.answer.isNotBlank())
             val start = "Сними видео со звуком, я покажу работу двигателя"
             assertNull(CommandRouter.route(start, true))
-            var replies = BobRuntime.state.value.history.count { it.role == "assistant" }
+            replies = BobRuntime.state.value.history.count { it.role == "assistant" }
             command(start)
             waitFor { BobRuntime.state.value.activity == InteractionActivity.RECORDING && BobRuntime.state.value.history.count { it.role == "assistant" } > replies }
             assertEquals("Video must share Bob's microphone", 1, manager.activeRecordingConfigurations.count { it.clientAudioSessionId > 0 })

@@ -1,0 +1,110 @@
+{
+  "device": "Xiaomi 24116RACCG",
+  "capture": "CameraX ImageCapture MAXIMIZE_QUALITY, flash off",
+  "samples": [
+    {
+      "sample": 0,
+      "capture_ms": 2185,
+      "first_preview_white_fraction": 0.22381944444444443,
+      "still_white_fraction": 0.15973234953703705,
+      "saved_bytes": 98161,
+      "variants": [
+        {
+          "edge": 1280,
+          "quality": 85,
+          "bytes": 98165,
+          "encode_ms": 10.637538
+        },
+        {
+          "edge": 1280,
+          "quality": 75,
+          "bytes": 82201,
+          "encode_ms": 8.557538
+        },
+        {
+          "edge": 960,
+          "quality": 80,
+          "bytes": 91072,
+          "encode_ms": 9.026385
+        },
+        {
+          "edge": 960,
+          "quality": 75,
+          "bytes": 82201,
+          "encode_ms": 8.458461
+        }
+      ]
+    },
+    {
+      "sample": 1,
+      "capture_ms": 1157,
+      "first_preview_white_fraction": 0.03681712962962963,
+      "still_white_fraction": 0.03286747685185185,
+      "saved_bytes": 114836,
+      "variants": [
+        {
+          "edge": 1280,
+          "quality": 85,
+          "bytes": 114827,
+          "encode_ms": 10.867769
+        },
+        {
+          "edge": 1280,
+          "quality": 75,
+          "bytes": 96973,
+          "encode_ms": 9.124923
+        },
+        {
+          "edge": 960,
+          "quality": 80,
+          "bytes": 106729,
+          "encode_ms": 9.280539
+        },
+        {
+          "edge": 960,
+          "quality": 75,
+          "bytes": 96973,
+          "encode_ms": 9.141231
+        }
+      ]
+    },
+    {
+      "sample": 2,
+      "capture_ms": 1139,
+      "first_preview_white_fraction": 0.06779947916666666,
+      "still_white_fraction": 0.032928240740740744,
+      "saved_bytes": 116223,
+      "variants": [
+        {
+          "edge": 1280,
+          "quality": 85,
+          "bytes": 116194,
+          "encode_ms": 10.799307
+        },
+        {
+          "edge": 1280,
+          "quality": 75,
+          "bytes": 97938,
+          "encode_ms": 9.112693
+        },
+        {
+          "edge": 960,
+          "quality": 80,
+          "bytes": 107500,
+          "encode_ms": 9.267077
+        },
+        {
+          "edge": 960,
+          "quality": 75,
+          "bytes": 97938,
+          "encode_ms": 8.897
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "White-pixel fractions compare the first preview and prepared still in each cold-open; the scene is not a calibrated chart.",
+    "Encoding costs exclude network and model inference.",
+    "No personal images or transcripts are retained in this artifact."
+  ]
+}
