@@ -58,4 +58,10 @@ dependencies {
 }
 
 // A fresh checkout must fetch the exact model before packaging an APK.
-tasks.named("preBuild") { doFirst { check(file("src/main/assets/vosk-model-small-ru-0.22/am/final.mdl").exists()) { "Run ../scripts/fetch-model.sh before building Bob" } } }
+tasks.named("preBuild") {
+    // Capture the file at configuration time, not the Gradle script at execution.
+    val acousticModel = layout.projectDirectory.file("src/main/assets/vosk-model-small-ru-0.22/am/final.mdl").asFile
+    doFirst {
+        check(acousticModel.isFile) { "Run ../scripts/fetch-model.sh before building Bob" }
+    }
+}
