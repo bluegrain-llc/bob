@@ -630,6 +630,7 @@ mod tests {
                 codex_model_catalog: None,
                 codex_prepare_thread: false,
                 conversation_provider: ConversationProvider::Codex,
+                gemini_live: None,
                 work_root: work,
                 transcription_timeout: Duration::from_secs(1),
                 codex_timeout: Duration::from_secs(2),

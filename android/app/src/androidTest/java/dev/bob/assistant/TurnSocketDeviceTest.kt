@@ -128,6 +128,23 @@ class TurnSocketDeviceTest {
             assertTrue(result.await().exceptionOrNull() is IOException)
         } }
     }
+    @Test fun voiceChunksStayOrderedAndLateAudioCannotReachAnotherTurn(): Unit = runBlocking {
+        Fixture().use { f -> withTimeout(15_000) {
+            f.connection()
+            val payload = f.payload()
+            val heard = mutableListOf<String>()
+            val first = async { f.socket.turn(payload, voiceEvent = { heard.add(it.getString("type")) }) { error("No capture expected") } }
+            val (ws, _) = f.next()
+            for (type in listOf("voice_text", "audio", "audio")) ws.send(JSONObject().put("type", type).put("request_id", payload.getString("id")).toString())
+            f.result(ws, payload); first.await()
+            assertEquals(listOf("voice_text", "audio", "audio"), heard)
+            val next = f.payload()
+            val second = async { f.socket.turn(next, voiceEvent = { error("Late audio reached another turn") }) { error("No capture expected") } }
+            f.next()
+            ws.send(JSONObject().put("type", "audio").put("request_id", payload.getString("id")).toString())
+            f.result(ws, next); second.await()
+        } }
+    }
     @Test fun oversizedPayloadUsesHttpBeforeSubmittingAnything() = runBlocking {
         Fixture().use { f -> withTimeout(15_000) {
             val client = BackendClient(f.prefs)
