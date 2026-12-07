@@ -54,6 +54,19 @@ The native/settings device tests passed individually, as did payload inspection 
 | Android 16, 16 KB native model | Passed: bundled model loads, native recognition runs, and silence does not activate Bob |
 | Missing Russian TTS engine | Passed on disposable emulator with its TTS package temporarily disabled: Russian setup error, retained source, stopped service, no camera preview or active microphone. TTS package restored afterward |
 
+## Reusing Android verification work
+
+Android builds enable Gradle's local task-output and configuration caches. Repeat
+the same verification command to reuse its task graph; clean rebuilds can restore
+unchanged compilation, unit-test and lint outputs from the local build cache.
+Changes to `bob.properties` invalidate the cached configuration, and
+`-PbobDistribution=true` still generates empty connection defaults. The model
+presence check runs on every build, including when configuration is reused.
+
+Use `--no-build-cache --no-configuration-cache` to compare an uncached build or
+diagnose cache behavior. Device and live-provider checks remain separate from
+JVM tests and lint.
+
 ## Known limits
 
 Acoustic fixtures are synthesized Russian speech played through the phone's speaker into its actual microphone, without injecting audio into VoiceEngine. The installed offline voice `ru-ru-x-ruf-local`, audible media volume, and padded PCM fixtures produced the passing microphone and service tests above. Earlier runs with media muted or the generic `ru-RU-language` pronunciation did not activate Bob. Two additional service-test runs also missed activation with «что видно на изображении?», despite earlier passes with that wording; the network-recovery test subsequently passed using «что это за деталь?». Acoustic coupling is sensitive to voice, phrasing, and device placement; these runs do not establish a field accuracy rate.
