@@ -7,11 +7,15 @@ import kotlinx.coroutines.flow.update
 
 /** UI state survives activity recreation; durable choices live in private preferences. */
 data class BobState(
+    val navigationRequest: NavigationRequest? = null,
     val running: Boolean = false,
     val mode: ListeningMode = ListeningMode.ASLEEP,
     val activity: InteractionActivity = InteractionActivity.IDLE,
     val selectedDialog: String? = null,
     val sessions: List<LibraryDatabase.Session> = emptyList(),
+    val dialogPreviews: Map<String, String> = emptyMap(),
+    val dialogSearchQuery: String = "",
+    val dialogSearchMatches: List<String> = emptyList(),
     val history: List<LibraryDatabase.Message> = emptyList(),
     val media: List<LibraryDatabase.Media> = emptyList(),
     val attachments: List<String> = emptyList(),
@@ -25,7 +29,10 @@ data class BobState(
     val voiceMissing: Boolean = false,
     val preview: Bitmap? = null,
     val audioLevel: Float = 0f,
+    val photoSource: String = "",
+    val videoSource: String = "",
 )
+data class NavigationRequest(val destination: String, val id: String = java.util.UUID.randomUUID().toString())
 object BobRuntime {
     @Volatile internal var voiceDiagnostics: ((String) -> Unit)? = null
     val state = MutableStateFlow(BobState())
@@ -38,7 +45,17 @@ enum class TranscriptionEngine(val label: String, val statusLabel: String) {
 }
 class BobPreferences(context: Context) {
     private val data = context.getSharedPreferences("bob", Context.MODE_PRIVATE)
-    init { ServerAddress.migrate(data, BuildConfig.DEFAULT_SERVER_URL, BuildConfig.PREVIOUS_SERVER_URLS.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()) }
+    init {
+        ServerAddress.migrate(data, BuildConfig.DEFAULT_SERVER_URL, BuildConfig.PREVIOUS_SERVER_URLS.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet())
+        if (!data.contains("video_source")) {
+            val previous = data.getString("source", "").orEmpty()
+            data.edit().putString("video_source", previous.takeIf { it.startsWith("camera:") }.orEmpty()).apply()
+        }
+        val previous = data.getString("source", "").orEmpty()
+        if (!BuildConfig.HEADSET_ENABLED && previous.startsWith("headset:")) {
+            data.edit().putString("parked_headset_source", previous).putString("source", "camera:0").apply()
+        }
+    }
     internal val accountKey: String get() = ServerAddress.accountKey(data, serverUrl, token)
     private fun draftKey(session: String?): String {
         return "draft:$accountKey:${session ?: "new"}"
@@ -71,7 +88,25 @@ class BobPreferences(context: Context) {
         set(value) { data.edit().putInt("recording_mib", value).apply() }
     var source: String
         get() = data.getString("source", "") ?: ""
-        set(value) { data.edit().putString("source", value).apply() }
+        set(value) {
+            require(BuildConfig.HEADSET_ENABLED || !value.startsWith("headset:")) { "Поддержка гарнитуры отключена" }
+            data.edit().putString("source", value).apply()
+        }
+    // Keep the existing key and accessor for older app versions and configuration actions.
+    var photoSource: String
+        get() = source
+        set(value) { source = value }
+    var videoSource: String
+        get() = data.getString("video_source", "").orEmpty()
+        set(value) {
+            require(value.isEmpty() || supportsVideo(value)) { "Этот источник не поддерживает видео" }
+            data.edit().putString("video_source", value).apply()
+        }
+    fun setCaptureSources(photo: String, video: String) {
+        require(photo == "screen" || supportsVideo(photo) || BuildConfig.HEADSET_ENABLED && Regex("headset:(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}").matches(photo)) { "Выберите источник фото" }
+        require(video.isEmpty() || supportsVideo(video)) { "Этот источник не поддерживает видео" }
+        data.edit().putString("source", photo).putString("video_source", video).apply()
+    }
     var wanted: Boolean
         get() = data.getBoolean("wanted", false)
         set(value) { data.edit().putBoolean("wanted", value).apply() }

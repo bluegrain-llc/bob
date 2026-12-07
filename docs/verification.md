@@ -2,7 +2,7 @@
 
 The implementation is built and installed. The live Rust backend runs as the enabled user service `bob-backend.service`, bound to this Linux machine's Tailscale IPv4 on port 18787. The phone's existing Tailscale connection is active. Secrets are in ignored private configuration; the OpenAI key is never compiled into Android.
 
-Current artifact: Android **0.4.5**, `artifacts/bob-debug.apk`, SHA-256 `d3ea08d0854e94b7426d21814367c67635b933b29bf2c6e0ff668cf2ae851c5b`. Configured APKs contain a private bearer token and are excluded from the public source repository. Build the APK with your own configuration. All 11 JVM tests, lint and debug/test builds passed. All seven physical-phone wake-preparation fixtures passed together, including ordinary acoustic input after creating a new dialog. The live dialog/context/configuration/explicit-attachment regression passed on the stable build. Six successful profiling requests exercised real model-selected photo delivery and TTS; temporary profiling hooks are absent from the installed APK. Rust's 23 tests, formatting, clippy and the release build pass with the pinned model profile. [Latency notes](latency.md) give stage measurements, provider comparisons, rejected shorter endpoints and limits. The earlier human acceptance used the original cloud transcription path; later local paths have the additional automated phone coverage below. See [the requirement-by-requirement acceptance audit](acceptance.md) for scope.
+Current installed artifact: Android **0.4.13**, `artifacts/bob-debug.apk`, SHA-256 `fdfccb10a908ccb23221692e580e5dbe0eabf1da0e227abb0d966dad6f43c427`. The phone installation matches the built APK. All 23 JVM tests, Android lint and debug/test builds pass. Three continuous-listening/service/headset cases pass on both an isolated API 35 emulator and the physical Xiaomi; an additional physical playback-echo check passes. Configured APKs contain a private bearer token and remain Git-ignored. Dated sections below distinguish recorded-input, emulator and physical-phone coverage.
 
 ## Android speech-recognition choice — 0.3.0
 
@@ -199,7 +199,7 @@ The experimental build passes 12 JVM tests. The restored production source passe
 adb shell am instrument -w -r \
   -e class dev.bob.assistant.ModelCaptureDeviceTest \
   -e bobModelCaptureE2E true -e bobModelCaptureTyped true \
-  -e bobTestServerUrl http://127.0.0.1:18789 \
+  -e bobTestServerUrl http://100.64.0.1:18787 \
   dev.bob.assistant.test/androidx.test.runner.AndroidJUnitRunner
 # Real voice: say the wake phrase near the phone within four minutes.
 adb shell am instrument -w -r \
@@ -231,7 +231,7 @@ The final 0.4.6 APK (version code 10, SHA-256 `bcb0d6207aa1811748952bb709fc0ec5c
 
 ### Public HTTPS endpoint and DeepSeek Flash (0.4.7)
 
-Deploy the authenticated backend at `https://dkropachev-ai-rig.tail62c9f9.ts.net/bob` through an additional persistent Tailscale Funnel path. Existing public routes remain unchanged. Health returns 200 and unauthenticated session access returns 401 through a public ingress IP, avoiding the workstation's private MagicDNS shortcut. Authenticated HTTPS and WSS complete a synthetic arithmetic turn; its fixture dialog is removed through the normal exact-target confirmation flow. The phone no longer needs Tailscale or an ADB reverse proxy to reach Bob. Wireless ADB remains available for deployment and testing.
+Deploy the authenticated backend at its configured public path (redacted here as `https://example.com/bob`) through an additional persistent Tailscale Funnel path. Existing public routes remain unchanged. Health returns 200 and unauthenticated session access returns 401 through a public ingress IP, avoiding the workstation's private MagicDNS shortcut. Authenticated HTTPS and WSS complete a synthetic arithmetic turn; its fixture dialog is removed through the normal exact-target confirmation flow. The phone no longer needs Tailscale or an ADB reverse proxy to reach Bob. Wireless ADB remains available for deployment and testing.
 
 Version 0.4.7 (code 11) accepts HTTPS base paths in settings. Deployment-declared old URLs migrate once to the configured public URL, preserving the original account namespace for local media/history/drafts; arbitrary server or credential changes remain isolated. Before and after upgrading the Xiaomi, the index contains the same one dialog, 16 messages and six media entries. Credential hash, selected dialog, source, drafts and service preference are unchanged. The configuration script preserves an existing public URL on rerun and can explicitly set a new `--server-url`; only aliases for the same backend should be listed.
 
@@ -263,3 +263,110 @@ adb -s PHONE shell am instrument -w -r \
   dev.bob.assistant.test/androidx.test.runner.AndroidJUnitRunner
 # While HUMAN READY is logged, say the wake phrase and a visual question.
 ```
+
+### Deleted selection reported after a Wi-Fi change (0.4.8)
+
+Inspect the Xiaomi before restarting Bob. Its selected dialog is marked synchronized locally but absent from the authenticated backend. The backend's retained event audit records the live model-capture fixture deleting that exact dialog at 22:59:13 local time. This establishes a stale deleted selection; the Wi-Fi change itself does not establish the cause. The generic `state_conflict` error concealed the missing dialog.
+
+Selection events and turns now report `session_not_found` explicitly. Bob archives the local dialog, preserves its history and drafts, clears its selection and explains that the next explicit question starts a new dialog. It does not resurrect the deleted ID or replay the failed question. Errors invalidate cached selection synchronization. Recovery checks the request revision before changing the current selection. Model-capture and dialog fixture cleanup now stops the service before remote deletion, uses a newer cleanup revision, and avoids restoring a removed local selection. Offline interaction fixture teardown also preserves monotonically increasing revisions.
+
+The first live repair passes 1/1 in 9.315 s: the unavailable selection clears, all existing messages remain and a new dialog receives a live arithmetic answer. The final installed 0.4.8 build passes 8/8 device checks in 27.439 s, including wake-time HTTP recovery, cached-selection socket recovery, draft/history preservation, another live answer, socket reuse, cancellation, disconnect/reconnect and upload routing. An initial combined run had a separate settings-write failure in the socket test fixture; its isolated preferences now use the target UID's context, and the final rerun passes. Rust's 41 integration tests, Android's 13 JVM tests, lint, Clippy with warnings denied and release/debug builds pass. Normal Bob is reopened after instrumentation. These checks do not exercise switching between two different Wi-Fi networks or change speech recognition. See [the numeric report](../artifacts/bob-selection-recovery.json).
+
+
+### E12 Bluetooth photos and disabled headset video (0.4.9)
+
+Install official GlassX, bind the already paired E12, then close GlassX so Bob can connect directly. The camera protocol and native Wi-Fi import are verified on the owner's Xiaomi. Earlier native capture produced a real 3200×2400 photo and preserved all pre-existing headset originals. Headset video support is subsequently removed at the owner's request: the UI disables video, local commands reject it, and AI receives no video-start capability for that source. Phone-camera video remains available.
+
+The requested 640×480 Bluetooth target is not achieved. The resolution diagnostic passes its baseline check in 35.867 s but records only a 320×180 JPEG from `22/31`; stored-image retrieval and the adjacent alternate photo mode time out without an image. This passing diagnostic is not evidence of 640×480 support. Production saves actual dimensions and does not upscale. All normal headset photos now use Bluetooth, including direct local photo commands; no Wi-Fi request or transfer occurs in those paths. Native Wi-Fi import remains an explicit opt-in diagnostic.
+
+The final installed 0.4.9 APK passes the typed live headset model-capture test in 49.387 s: two distinct fresh photos attach to their respective questions before Codex Terra Fast answers, a third local photo saves, headset video-start is rejected, and the active Android network is unchanged. The phone's Wi-Fi network ID is 8 before and after. Every captured image is 320×180. This checks typed AI operation, not acoustic wake/speech recognition. Fixture settings, volume and selection are restored, and only fixture dialogs/media are removed. Normal Bob is reopened with the headset selected and asleep.
+
+All 18 JVM tests, Android lint, debug/test builds, 28 Rust unit tests, 41 Rust integration tests and Clippy with warnings denied pass. Temporary Wi-Fi logging and legacy TCP debugging are removed after verification. See [the metadata-only report](../artifacts/bob-headset-photo.json); no photos, headset addresses, Wi-Fi names or credentials are committed.
+
+### Separate photo and video configuration (0.4.10)
+
+The persistent **«Конфигурация»** button opens separate photo and video selectors while Bob is running or stopped. Photo selection also controls fresh AI-requested images. Video accepts a phone/external camera or disabled; E12 and screen recording remain unavailable. Existing installations preserve their photo source and migrate a previous camera selection to the video setting once. Later source changes remain independent. Capture settings are applied together and the service rejects changes during an active action or recording.
+
+All 18 JVM tests, Android lint and debug/test builds pass. Four device tests pass together in 27.299 s on the Xiaomi. They check migration/persistence, rejected unsupported video choices without partial preference changes, real selector interaction and activity recreation, a front-camera photo (`camera:1`, 720×960), a rear-camera video (`camera:0`) with video and audio tracks, refusal to change sources while recording, and refusal to record after video is disabled. The fixtures use local commands with an unavailable loopback backend; this run does not retest AI answers or acoustic command recognition. Only fixture media/dialogs are deleted and original preferences are restored.
+
+Version 0.4.10 (code 14) is installed and its APK hash matches the built artifact: `a0a666899009c2523445755cdb97e82a5a8b231a35f9afe96c59da6fda86f793`. The configured APK remains private and Git-ignored. No Wi-Fi setting is changed. Normal Bob is reopened on the configuration page. See [the metadata-only verification report](../artifacts/bob-capture-source-settings.json). Reproduce with `CaptureSourceSettingsDeviceTest` and `-e bobCaptureSourcesE2E true`; it requires an unlocked phone with two cameras and granted camera/microphone permissions.
+
+
+## Photo follow-ups and parked headset (2026-12-06, 0.4.12)
+
+Follow-up turns previously retained attachment metadata without image bytes and could only request a fresh capture. In addition, the local «Боб, смотри / посмотри…» prefix captured before the model decided whether a new view was needed. Photo questions now reach the model and can use `media.view_photo(id)` to reopen the relevant ready photo in the current dialog. Explicitly attached/staged photos are also eligible; unrelated other-dialog photos, failed items and videos are excluded. The server checks capability, inventory eligibility and the returned image ID. Historical capture receipts alone do not supply pixels. Fresh capture remains available for requested/implied new views. A missing saved photo returns an error without substituting a new shot.
+
+All 72 Rust tests and 19 JVM tests pass, as do formatting, clippy, the release backend build, Android lint and debug/test APK builds. New integration fixtures exercise repeated reads of the same photo, rejection of a mismatched returned image ID, disabled/unlisted/unreadable photo requests and a missing-file error without replacement capture. Native provider tool filtering distinguishes reading a saved photo from fresh capture.
+
+On the Xiaomi, the live configured AI receives a local phone-camera photo for three follow-up questions, including «Боб, посмотри ещё раз на это фото». All three attach the same ID, preserve the original file hash and save zero additional photos. A subsequent explicit new-shot request captures and attaches a second image. The active network is unchanged. This is a typed-input fixture with microphone muting restored in cleanup; it does not retest acoustic recognition. Only fixture dialogs/media are removed. The metadata-only report is [bob-photo-reuse.json](../artifacts/bob-photo-reuse.json).
+
+Headset support is parked at the user's request. `BuildConfig.HEADSET_ENABLED=false` blocks device discovery, source selection, Bluetooth capture and native Wi-Fi import. Discovery/pairing controls are hidden. Headset-specific manifest permissions and the connected-device service declaration are retained outside the active build in `android/parked/headset/AndroidManifest.xml`. Implementation, diagnostics, protocol tests and research artifacts remain available in source. Existing headset choices migrate to `camera:0`, with the previous choice archived privately; separate video settings remain independent. App settings and AI cannot enable the feature. Previously saved headset photos can still be analyzed as ordinary saved images.
+
+Eight device cases pass across the scoped runs: preference migration/independence, atomic rejection of invalid selections, inability to reselect a parked headset, direct Bluetooth/Wi-Fi entry-point rejection, absence of headset permissions, current-dialog photo eligibility, live photo reuse/fresh capture, and the source-selector photo/video fixture. The initial combined run passed seven cases and failed the selector fixture in landscape because it could not reach off-screen controls. The selector fixture passes in portrait in 25.489 s, including front-camera photo, rear-camera video/audio, activity recreation, rejection of changes while recording and disabled-video rejection. No landscape selector coverage is claimed. Original orientation settings are restored. The installed APK hash matches the built artifact; the normal app uses the phone camera with video disabled. No Wi-Fi setting is changed. See [bob-headset-disabled.json](../artifacts/bob-headset-disabled.json).
+
+
+## Continuous Vosk and immediate ask submission (2026-12-06, 0.4.13)
+
+Vosk remains active during replies, model/photo work and video recording. Completed ordinary utterances while awake use the same submission path as idle asks; no extra «Боб» prefix is required. New asks cancel an active AI/reply turn, retain its draft/history, wait for cancelled resource cleanup and start the replacement. Successive replacements retain that cleanup barrier. Typed asks use the same path and remain enabled during replies/capture. Video continues while asks are sent, with answers on screen during recording. Video finalization is protected from interruption so a new ask cannot discard the clip being saved. Sleep/local stop controls retain their existing behavior.
+
+The shared microphone adapter requests `VOICE_COMMUNICATION` and Android acoustic echo cancellation when the effect is available, otherwise it uses `VOICE_RECOGNITION`. One input still feeds recognition and video PCM. The effect is released with the recorder. A reply-text echo guard filters normalized copies/fragments of active/recent output and retains a reference for an utterance that spans reply completion; corrections, negation and distinct commands remain eligible. Repeating awake/resume state does not reset a partial question. TTS uses unique utterance IDs and a single completion guard so delayed callbacks from an interrupted reply cannot complete/stop the next reply. See [Android's echo-canceler API](https://developer.android.com/reference/android/media/audiofx/AcousticEchoCanceler) for the platform effect; availability is not proof of acoustic effectiveness.
+
+All 23 JVM tests pass, including four echo-guard cases. Android lint and debug/test APK builds pass. `ContinuousVoiceDeviceTest` passes using real streaming Vosk and the production endpointing/PCM loop with recorded Russian speech: it checks delivery during playback/video mode, uninterrupted PCM delivery, reply-echo filtering, a full utterance spanning reply completion, and one microphone instance. Its first successful isolated run took 11.048 s.
+
+`ContinuousAskDeviceTest` passes against local WebSocket model fixtures using the real service, Android TTS callbacks, CameraX and MediaCodec. It checks three questions interrupting long replies, a question during photo acquisition, subsequent usable video capture, an AI request with `recording=true`, safe finalization when another question arrives, and a saved MP4 with both audio/video tracks. Its first successful isolated run took 10.290 s. The empty emulator uses a silent test-APK TTS engine, not a natural Russian voice. Emulator setup requires microphone/camera/notification permissions and launching/selecting the test engine once. The standalone engine uses Java and default-category registration; the fixture enumerates camera IDs. The three final cases pass together in 20.770 s, including the parked-headset entry-point/permission check.
+
+These fixtures verify recognition delivery and submission/lifecycle behavior, not live human double-talk or physical echo cancellation. The phone's mDNS entry still advertises 192.168.0.7:45633, but that endpoint refuses connections and a bounded debugging-port scan found no open port. No phone network/Bluetooth setting was changed. Headset support remains parked/disabled. Phone installation and acoustic acceptance remain pending wireless-debugging reconnection. The APK and [metadata-only report](../artifacts/bob-continuous-voice.json) are ready for that step.
+
+
+## Physical continuous-listening installation (2026-12-06, 0.4.13)
+
+The phone reappeared over USB. Installed 0.4.13 and verified its APK SHA-256 against the built artifact. The three continuous-listening, real-service/camera/video and parked-headset cases pass together on Xiaomi 24116RACCG (API 36) in 24.021 s. This uses the phone's normal Russian TTS engine and real camera/microphone; the recorded-input Vosk case still supplies its speech PCM through the test microphone interface.
+
+An additional `ContinuousAskDeviceTest` run with `bobPlaybackEchoCheck=true` passes in 32.473 s. The phone speaks a full multi-sentence response, then the test waits for recognition's tail and confirms that no extra AI request or user message was created by playback. Android reports acoustic echo cancellation available and enabled. The same run verifies reply/photo interruption, AI submission while video remains recording and a saved audio/video MP4 when an ask arrives during finalization. These are local model-response fixtures, not a live-human overlap acceptance test.
+
+Preferences are restored, headset support stays disabled, and no Wi-Fi/Bluetooth setting is changed. The test APK is removed and normal Bob is reopened asleep. The previous debugging-port failure is resolved by the USB connection; phone installation is complete. [The report](../artifacts/bob-continuous-voice.json) now records physical installation, the playback check and remaining human-overlap coverage limits.
+
+
+## Direct USB camera capture — 2026-12-06
+
+Bob 0.4.14 (code 18) adds direct UVC capture through UVCAndroid 1.0.13. The connected Xiaomi 24116RACCG (Android 16/API 36) sees a Generic HD camera, USB vendor/product 13468:1041, with VideoControl and VideoStreaming interfaces. Android does not expose it as a CameraX camera. It now appears as `USB: HD camera (13468:1041)` in both selectors, using the retained source ID `usb:13468:1041`. Android camera permission and per-device USB consent are required. Identical vendor/product models are intentionally rejected when connected together rather than choosing a device ambiguously.
+
+The installed APK passes `UsbCameraDeviceTest#usbPhotosAndVideoUseTheConnectedCamera`: two consecutive local JPEG captures, a short H.264/AAC MP4 through the real Bob service and phone microphone, then another JPEG after recording closes. The final run also backgrounds and resumes the activity while video continues, and confirms exactly one active microphone. This camera negotiates 640×480. Fixture media and dialogs use an isolated local account and are deleted afterward; normal settings are restored. Bob is reopened with this USB camera selected for both photo and video.
+
+The final combined run passes the USB test and four source-settings persistence/validation cases in 16.5 s; the separate opt-in two-phone-camera UI case is skipped. An initial USB service run timed out while ambient speech was reaching the recognizer; subsequent runs with retained state diagnostics passed (14.814 s and 16.5 s combined). Typed capture commands verify the actual service path but do not establish acoustic recognition quality or spoken-stop audio removal. Physical unplug/replug, different camera models and other resolutions are unverified.
+
+Android debug/test APK builds, all 25 JVM tests and lint pass. The backend passes 29 unit tests and 44 integration tests; the additional USB validation test also checks a real JPEG and rejects malformed/out-of-range USB identifiers. Rust formatting, Clippy with warnings denied and the release build pass. The running backend is updated and its configured health endpoint returns HTTP 200. USB-photo AI analysis uses the existing image attachment pipeline; no live model question is part of this local hardware run.
+
+To repeat with a connected and consented UVC camera:
+
+```sh
+adb -s PHONE shell am instrument -w -r \
+  -e class dev.bob.assistant.UsbCameraDeviceTest \
+  -e bobUsbE2E true \
+  dev.bob.assistant.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Build artifacts and phone evidence remain private under ignored `artifacts/`; no configured APK, credentials or camera images are committed.
+
+
+## Native На ходу redesign — 2026-12-06, 0.5.0
+
+Version 0.5.0 (code 19) implements the approved conversation-first design in native Compose. The horizontally snapping action strip centers an 88 dp action among 56 dp neighbors and shows its short Russian voice phrase. Moving focus does not execute an action. Configuration, Dialogs, Media, file details and Devices use the same light/dark system; keyboard entry, Back, rotation, local thumbnails, playback, explicit attachment/sending and exact-item confirmations use real application paths. Photo and video sources remain independent. OBD-II is clearly marked unavailable; no adapter integration is claimed.
+
+The final debug/test APK builds, all 27 JVM tests and Android lint pass (zero lint errors; existing warnings remain). Seven physical-phone cases pass together in 85.877 s on Xiaomi 24116RACCG, Android 16/API 36. They cover the native interaction fixture, source preference/migration/atomic validation cases, a front-camera photo, a rear-camera H.264/AAC recording, and connected USB-camera JPEG/video captures. Source changes during recording and disabled-video capture are rejected. The later design-only acceptance passes in 48.331 s and verifies that applying speech settings cannot interrupt recording. Final category-scoped settings validation is compiled and lint-checked after that run.
+
+All five page captures pass separately at the phone's normal scale, system dark mode and 130% font scale. The resulting actual-device screenshots and photo detail capture were visually inspected. The test records, dialog text and generated sample image are synthetic fixtures, never production seed content. Tests restore the original account/preferences and remove fixture media. Phone night mode, font scale and heads-up notification settings are restored after screenshots. The configured APK remains in ignored private artifacts.
+
+Short-command unit checks cover exact matching, asleep/negation guards and a split «Боб, стоп видео» audio boundary. Hardware acceptance submits typed local commands; it does not establish live-human acoustic recognition, spoken-stop audio removal, tablet layouts, other camera compatibility or physical unplug/replug recovery. Bluetooth headset support remains parked. No network or Bluetooth setting is changed. Metadata-only evidence is in [bob-native-design.json](../artifacts/bob-native-design.json).
+
+
+### Faster action-strip switching (0.5.0 refinement)
+
+The bottom strip now updates focus and its short caption while moving. Neighbor taps and release snaps use a 140 ms decelerating tween without an inertial approach; circle resizing uses 100 ms. A moving strip cannot activate an action. Android Remove animations selects zero-duration transitions. Native debug/test builds and lint pass. Physical-phone motion fixtures pass with animations enabled (12.876 s) and disabled (11.803 s). Captured normal/reduced frame sequences verify the neighboring voice-to-keyboard focus transition. The fixture also swipes and checks that the conversation stays open; its semantic swipe-caption assertion was removed because UIAutomator returned a cached caption while the native recording showed the new one. No display frame-rate guarantee is claimed. Preferences, animator scale and orientation control are restored; normal Bob is reopened. A later review caught and corrected a one-frame size mismatch with animations disabled: reduced mode now uses direct dp targets and scrollBy. Android rejected the test-helper reinstall (`INSTALL_FAILED_USER_RESTRICTED`), so final normal/reduced evidence comes from direct focus taps in the installed app. Only the action strip is exported; full recordings stay private. The final build and lint pass, and the installed APK hash matches; see [bob-rail-speed.json](../artifacts/bob-rail-speed.json).
+
+
+### Phone orientation and 0.5.0 release
+
+Phones now request portrait in MainActivity before the Compose UI is shown; the sw600dp resource leaves large-screen orientation unspecified. The installed Xiaomi stays at 1080×2400 for display rotation requests 0, 1 and 3. The phone rotation policy is restored afterward. This checks fullscreen phone behavior, not Android multi-window or tablets. Android build, lint and 27 JVM tests pass. The release verification also passes all 73 Rust tests, formatting and Clippy with warnings denied.
+
+`scripts/build-distribution-apk.sh` creates a debug-signed preview with empty server/token/previous-endpoint defaults, even if private bob.properties exists. The script verifies the generated constants and scans APK DEX files for the configured private connection values before copying the asset. The configured APK and phone evidence remain private and ignored. Release users enter their own server and token.

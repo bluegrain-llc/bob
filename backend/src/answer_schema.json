@@ -22,6 +22,7 @@
         "capture.photo",
         "capture.video_start",
         "capture.video_stop",
+        "media.view_photo",
         "media.search",
         "media.rename",
         "media.stage",

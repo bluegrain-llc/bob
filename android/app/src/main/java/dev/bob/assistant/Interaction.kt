@@ -4,7 +4,7 @@ import java.util.UUID
 
 enum class ListeningMode { ASLEEP, AWAKE }
 enum class InteractionActivity { IDLE, THINKING, SPEAKING, RECORDING, FINALIZING }
-enum class LocalCommand { WAKE, SLEEP, CANCEL, PHOTO, VIDEO_START, VIDEO_STOP, LOOK, CONFIGURATION }
+enum class LocalCommand { WAKE, SLEEP, CANCEL, PHOTO, VIDEO_START, VIDEO_STOP, CONFIGURATION, TEXT, DEVICES, DIALOGS, MEDIA, SETTINGS }
 data class RoutedCommand(val command: LocalCommand, val remainder: String = "")
 
 /** Match entire commands. Embedded, hypothetical and negated requests are ordinary speech. */
@@ -18,14 +18,18 @@ object CommandRouter {
         val command = when (plain) {
             "спи", "засни" -> LocalCommand.SLEEP
             "отмена", "отмени" -> LocalCommand.CANCEL
-            "сделай фото", "сфотографируй" -> LocalCommand.PHOTO
-            "начни запись видео", "запиши видео" -> LocalCommand.VIDEO_START
-            "останови запись", "останови запись видео", "закончи запись" -> LocalCommand.VIDEO_STOP
+            "фото", "сделай фото", "сфотографируй" -> LocalCommand.PHOTO
+            "видео", "начни запись видео", "запиши видео" -> LocalCommand.VIDEO_START
+            "стоп видео", "останови запись", "останови запись видео", "закончи запись" -> LocalCommand.VIDEO_STOP
             "настройка", "настройки" -> LocalCommand.CONFIGURATION
+            "текст" -> LocalCommand.TEXT
+            "устройства" -> LocalCommand.DEVICES
+            "диалоги" -> LocalCommand.DIALOGS
+            "медиа" -> LocalCommand.MEDIA
+            "конфигурация" -> LocalCommand.SETTINGS
             else -> null
         }
         if (command != null) return RoutedCommand(command)
-        if (words.startsWith("боб смотри ") || words.startsWith("боб посмотри ")) return RoutedCommand(LocalCommand.LOOK, plain.substringAfter(' '))
         return null
     }
     fun stripWake(text: String) = text.replace(Regex("(?i)^\\s*боб[ ,.!]*проснись[ ,.!]*"), "").trim()
@@ -75,7 +79,7 @@ class RecordingControls {
     private var until = 0L
     private var uncertainStart: Long? = null
     private var uncertainUntil = 0L
-    private val phrases = listOf("боб останови запись", "боб останови запись видео", "боб закончи запись", "боб спи", "боб отмена", "останови запись", "останови запись видео", "спи", "отмена")
+    private val phrases = listOf("боб стоп видео", "стоп видео", "боб останови запись", "боб останови запись видео", "боб закончи запись", "боб спи", "боб отмена", "останови запись", "останови запись видео", "спи", "отмена")
     fun reset() { pending = ""; first = 0; until = 0; uncertainStart = null; uncertainUntil = 0 }
     fun feed(text: String, start: Long, end: Long): Match? {
         val words = CommandRouter.normalized(text)

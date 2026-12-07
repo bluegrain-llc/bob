@@ -155,6 +155,7 @@ fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
         .filter(|entry| {
             let capability = match entry["tool"].as_str() {
                 Some("capture.photo") => Some("capture_photo"),
+                Some("media.view_photo") => Some("view_photo"),
                 Some("capture.video_start") => Some("video_start"),
                 Some("capture.video_stop") => Some("video_stop"),
                 _ => None,
@@ -352,11 +353,29 @@ mod tests {
             tools(&json!({"device_context":{"capabilities":{"capture_photo":true}}}).to_string())
                 .unwrap();
         assert!(enabled.iter().any(|x| x["name"] == "capture_photo"));
+        assert!(enabled.iter().all(|x| x["name"] != "media_view_photo"));
+        let reading = tools(
+            &json!({"device_context":{"capabilities":{"view_photo":true,"capture_photo":false}}})
+                .to_string(),
+        )
+        .unwrap();
+        assert!(reading.iter().any(|x| x["name"] == "media_view_photo"));
+        assert!(reading.iter().all(|x| x["name"] != "capture_photo"));
         let configuration=tools(&json!({"configuration_dialog":true,"device_context":{"capabilities":{"capture_photo":true}}}).to_string()).unwrap();
         assert!(
             configuration
                 .iter()
                 .all(|x| !x["name"].as_str().unwrap().starts_with("capture_"))
+        );
+        let configuration = tools(
+            &json!({"configuration_dialog":true,"device_context":{"capabilities":{"view_photo":true}}})
+                .to_string(),
+        )
+        .unwrap();
+        assert!(
+            configuration
+                .iter()
+                .all(|x| x["name"] != "media_view_photo")
         );
         let rules = instructions().unwrap();
         assert!(rules.contains("sessions_search(query)"));

@@ -1,0 +1,206 @@
+---
+name: Bob Android
+description: Russian-first native workshop conversation with focused cobalt actions.
+colors:
+  primary: "#2458D5"
+  on-primary: "#FFFFFF"
+  primary-container: "#E8EFFF"
+  on-primary-container: "#15376F"
+  surface: "#FFFFFF"
+  on-surface: "#192941"
+  on-surface-variant: "#59677B"
+  surface-container: "#F2F5FA"
+  surface-container-low: "#F8FAFF"
+  outline-variant: "#E4E9F0"
+  error: "#A52C3C"
+  media-viewer: "#121B27"
+  dark-primary: "#AFC6FF"
+  dark-on-primary: "#082D78"
+  dark-primary-container: "#25457C"
+  dark-on-primary-container: "#DFE9FF"
+  dark-surface: "#111821"
+  dark-on-surface: "#E2E8F3"
+  dark-on-surface-variant: "#B7C3D7"
+  dark-surface-container: "#202A38"
+  dark-surface-container-low: "#18212E"
+  dark-outline-variant: "#3D495C"
+  dark-error: "#FFB3BC"
+typography:
+  title-large:
+    fontFamily: "Roboto, sans-serif"
+  title-medium:
+    fontFamily: "Roboto, sans-serif"
+  body-large:
+    fontFamily: "Roboto, sans-serif"
+  body-medium:
+    fontFamily: "Roboto, sans-serif"
+  body-small:
+    fontFamily: "Roboto, sans-serif"
+  label-large:
+    fontFamily: "Roboto, sans-serif"
+  label-medium:
+    fontFamily: "Roboto, sans-serif"
+  label-small:
+    fontFamily: "Roboto, sans-serif"
+rounded:
+  bubble-tail: "4dp"
+  thumbnail: "12dp"
+  container: "16dp"
+  composer: "28dp"
+spacing:
+  detail: "4dp"
+  compact: "8dp"
+  control: "12dp"
+  content: "16dp"
+  page: "24dp"
+  group: "32dp"
+components:
+  action-focused:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    size: "88dp"
+  action-neighbor:
+    backgroundColor: "{colors.surface-container}"
+    textColor: "{colors.on-surface-variant}"
+    size: "56dp"
+  icon-button:
+    size: "48dp"
+  composer:
+    backgroundColor: "{colors.surface-container}"
+    textColor: "{colors.on-surface}"
+    rounded: "{rounded.composer}"
+  dialog-selected:
+    backgroundColor: "{colors.primary-container}"
+    rounded: "{rounded.container}"
+    padding: "12dp"
+  search-field:
+    backgroundColor: "{colors.surface-container}"
+    rounded: "{rounded.composer}"
+  primary-button:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    rounded: "{rounded.container}"
+  media-thumbnail:
+    backgroundColor: "{colors.surface-container}"
+    rounded: "{rounded.thumbnail}"
+---
+
+# Design System: Bob Android
+
+## Overview
+
+**Creative North Star: "На ходу"**
+
+Bob places Russian conversation on a quiet native Android canvas. Cobalt identifies the action in focus; white space and restrained tonal containers keep answers readable while capture, device and management operations remain available through focused controls.
+
+This system records the Compose implementation in `android/app/src/main/java/dev/bob/assistant/BobUi.kt` and `MainActivity.kt`. Approved browser prototypes establish the direction; native source establishes these tokens. Dimensions use Android dp and type uses sp through Material 3, not browser pixels.
+
+**Key Characteristics:**
+- Conversation before management controls.
+- Cobalt focus with pale tonal selection.
+- Center-focused circular actions with short Russian voice hints.
+- Native app bars, dialogs, menus and form controls.
+- Real local media with explicit attachment and sending actions.
+
+## Colors
+
+A single cobalt accent sits against white and blue-gray neutral surfaces. The frontmatter records explicit source values; use the matching native semantic role at runtime.
+
+### Primary
+
+Cobalt (`primary`) fills the focused action and primary buttons; `on-primary` supplies their content. Pale cobalt (`primary-container`) marks the current dialog and user messages, with `on-primary-container` available for contrasting content. Material secondary and secondary-container roles intentionally reuse this same accent family rather than introducing another hue.
+
+### Neutral
+
+Paper (`surface`) supplies the background and surface roles. Ink (`on-surface`) carries primary content; muted slate (`on-surface-variant`) carries metadata and secondary hints. Cool containers (`surface-container`, `surface-container-low`) and `outline-variant` provide restrained grouping. Error color is reserved for errors; confirmation and recording banners currently inherit Material 3 error-container defaults.
+
+The `dark-*` entries are the explicit dark scheme selected by `isSystemInDarkTheme()`. Background and surface share the same value in each scheme. Material roles not explicitly assigned in `BobLight` or `BobDark`, including error containers, remain library defaults; they are not independently specified here.
+
+**The Semantic Color Rule.** Use `MaterialTheme.colorScheme` roles so both source schemes remain connected to the same components.
+
+## Typography
+
+**Display Font:** No custom display face.
+**Body Font:** Android system sans-serif, normally Roboto.
+**Label/Mono Font:** The same native sans-serif family.
+
+The application calls `MaterialTheme` without a custom `Typography`, inheriting the Material 3 default type scale. The frontmatter names observed roles and the Android family convention; it does not freeze inherited font metrics or Android font substitution into an app-owned scale.
+
+### Hierarchy
+
+- **Title large:** Page bars and asset titles. Page bars explicitly use semibold (`600`); asset titles retain the inherited weight.
+- **Title medium:** Empty states and form section titles where used.
+- **Body large:** Conversation, setting names, dialog titles, composer and focused action phrase. Setting names, dialog titles and action phrases explicitly use medium (`500`).
+- **Body medium / small:** Previews, explanatory text and compact recovery messages.
+- **Label large / medium / small:** Section titles, filters through native defaults, status, timestamps and attachment information.
+
+**The Native Type Rule.** Extend the inherited Material 3 roles; retain sp-based scaling and Russian text rather than adding a decorative type hierarchy.
+
+## Layout
+
+The app fills the available window inside system-bar and IME insets. Main content normally uses the page spacing token for horizontal insets. Conversation messages have page-sized gaps; configuration groups use the group token. Rows expose labels and current values in one vertical hierarchy.
+
+Phones request fixed portrait orientation in `MainActivity.onCreate` through the default orientation resource. The `sw600dp` resource restores unspecified orientation for larger screens; see [Android’s orientation guidance](https://developer.android.com/develop/adaptive-apps/cookbook/orientation-restriction). Turning a phone does not switch its app layout. At widths of at least `840dp`, `MainActivity` adds a Material `NavigationRail`. Smaller widths use the page bar, overflow navigation and the conversation's scrolling action strip. Management pages and asset detail provide Back in the page bar. This is an implemented breakpoint, not evidence of tablet usability testing.
+
+The conversation uses a lazy vertical list with automatic scrolling to recent content. User bubbles cap their width at `320dp`; assistant answers use the content width. Media uses an adaptive grid with `150dp` minimum cells, control-sized horizontal gaps and page-sized vertical gaps. Thumbnails are square. Asset detail uses a flexible media region above metadata in a scrollable viewport capped at `280dp` and the attachment action.
+
+The app bar is at least `72dp` tall, icon-button targets are `48dp`, and settings rows are at least `80dp` tall. Primary capture/new-dialog controls request a minimum `56dp` height. These are source dimensions, not a statement of complete accessibility validation.
+
+## Elevation & Depth
+
+Content is flat and grouped by space and tonal color. Custom conversation, setting and library surfaces add no app-defined shadows. Compose Material menus, dialogs, chips, buttons and navigation retain their native component defaults; no custom shadow vocabulary is specified.
+
+## Shapes
+
+Circular filled icon actions are the signature. The action strip focuses an `88dp` circle between `56dp` neighbors; each item occupies an `80dp` slot in a `104dp` row. The composer and search field use the composer radius. Selected dialogs and explicitly shaped primary controls use the container radius; media thumbnails use the thumbnail radius. User bubbles use `16dp` on three corners and the bubble-tail radius on the lower trailing corner.
+
+Icons are authored vector drawables in `android/app/src/main/res/drawable/ui_*.xml`, with rounded strokes from the approved prototype vocabulary. `BobIcon` has a `24dp` default. Use the native drawable set consistently.
+
+## Components
+
+### Buttons
+
+Primary capture and new-dialog controls pair a native vector icon and short Russian label. Their explicitly shaped variants use the primary-button tokens and a minimum `56dp` height. Text buttons reveal secondary actions. Other buttons, including the full-width asset attachment button, retain their Material default shape unless the source explicitly overrides it. Enabled state reflects the operation's runtime availability; retain the native disabled treatment.
+
+### Chips
+
+Material `FilterChip` controls provide dialog open/completed and media type filters. They inherit theme colors, shape and selection treatment. Filters affect the local list and do not initiate capture or sending.
+
+### Cards / Containers
+
+Assistant messages sit directly on the surface. User text receives a pale accent bubble with content-sized padding. Current dialogs receive a tonal rounded background; other dialog rows remain on the surface. Media tiles use the actual locally saved file or extracted video frame, with an unavailable-image vector fallback. Video thumbnails crop to the tile and show a duration overlay; full previews fit the image against the dark `media-viewer` surface in either theme.
+
+### Inputs / Fields
+
+The composer is a tonal pill holding Back and a multiline `BasicTextField`, followed by a separate circular send button. It persists the current dialog draft and sends only when the app is awake and the text is nonblank. Dialog search uses a rounded `OutlinedTextField`, a tonal resting fill, a transparent resting border and cobalt focused border. Setting and naming dialogs use native outlined fields. No custom focus-ring, hover or error geometry is defined.
+
+### Navigation
+
+The native page bar carries the current title, concise listening/activity state on the conversation, Back on management pages, and an overflow or device action. The expanded navigation rail has conversation, dialogs, media, devices and configuration destinations. Configuration groups use flat icon/title/value rows and reveal focused native dialogs.
+
+### Focused action strip
+
+The conversation action strip uses a center-snapping horizontal `LazyRow`. Photo, video, voice, typing, devices, media and dialogs share one ordered strip. Scrolling changes focus without executing an action. Tapping a neighboring action scrolls it into focus; tapping the focused action activates it. Focus and the short caption update as the nearest icon crosses the center. Neighbor taps and release snaps use a 140 ms decelerating tween without an inertial approach; the focused circle changes size in 100 ms. Android Remove animations makes these transitions immediate. A moving strip cannot execute an action. A short action label and voice hint appear below the strip, including `«Боб, фото»`. Voice action copy changes with stopped, asleep and awake states.
+
+### Media detail and confirmations
+
+Attachment staging, sending for analysis, renaming and deletion are distinct actions. Secondary operations live in a native menu. Deletion and upload show an explicit native confirmation with item context. Production media comes from local files; the generated sample is limited to preview and instrumentation-test assets.
+
+## Do's and Don'ts
+
+### Do:
+
+- **Do** use semantic native color roles and the inherited Material 3 type scale.
+- **Do** keep the short Russian focused hint beside the current action state.
+- **Do** retain page insets, quiet rows and native progressive disclosure.
+- **Do** distinguish local attachment from sending and identify the item before deletion.
+- **Do** use real local media in production and native vector icons for controls.
+
+### Don't:
+
+- **Don't** execute an action merely because the strip scrolls into focus.
+- **Don't** add another permanent management toolbar to the main conversation.
+- **Don't** replace native dimensions with browser prototype pixels.
+- **Don't** present generated preview media as a user's saved capture.
+
+Source limitations: this record describes source, not complete rendered verification. Tablet behavior, TalkBack, large-font layouts, dark-theme rendering and workshop acoustic performance require separate checks. Inherited Material defaults are intentionally not recast as custom app tokens.

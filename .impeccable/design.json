@@ -1,0 +1,251 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-07T02:54:39.185620+00:00",
+  "title": "Design System: Bob Android",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Cobalt Focus"
+      },
+      "on-primary": {
+        "role": "neutral",
+        "displayName": "Cobalt Content"
+      },
+      "primary-container": {
+        "role": "primary",
+        "displayName": "Pale Cobalt Selection"
+      },
+      "on-primary-container": {
+        "role": "primary",
+        "displayName": "Deep Cobalt Content"
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Paper"
+      },
+      "on-surface": {
+        "role": "neutral",
+        "displayName": "Ink"
+      },
+      "on-surface-variant": {
+        "role": "neutral",
+        "displayName": "Muted Slate"
+      },
+      "surface-container": {
+        "role": "neutral",
+        "displayName": "Cool Container"
+      },
+      "surface-container-low": {
+        "role": "neutral",
+        "displayName": "Quiet Container"
+      },
+      "outline-variant": {
+        "role": "neutral",
+        "displayName": "Quiet Outline"
+      },
+      "error": {
+        "role": "error",
+        "displayName": "Error"
+      },
+      "media-viewer": {
+        "role": "neutral",
+        "displayName": "Media Viewer"
+      },
+      "dark-primary": {
+        "role": "primary",
+        "displayName": "Dark Cobalt Focus"
+      },
+      "dark-on-primary": {
+        "role": "primary",
+        "displayName": "Dark Cobalt Content"
+      },
+      "dark-primary-container": {
+        "role": "primary",
+        "displayName": "Dark Selection"
+      },
+      "dark-on-primary-container": {
+        "role": "primary",
+        "displayName": "Dark Selection Content"
+      },
+      "dark-surface": {
+        "role": "neutral",
+        "displayName": "Dark Surface"
+      },
+      "dark-on-surface": {
+        "role": "neutral",
+        "displayName": "Dark Ink"
+      },
+      "dark-on-surface-variant": {
+        "role": "neutral",
+        "displayName": "Dark Muted Slate"
+      },
+      "dark-surface-container": {
+        "role": "neutral",
+        "displayName": "Dark Container"
+      },
+      "dark-surface-container-low": {
+        "role": "neutral",
+        "displayName": "Dark Quiet Container"
+      },
+      "dark-outline-variant": {
+        "role": "neutral",
+        "displayName": "Dark Outline"
+      },
+      "dark-error": {
+        "role": "error",
+        "displayName": "Dark Error"
+      }
+    },
+    "typographyMeta": {
+      "title-large": {
+        "displayName": "Title Large",
+        "purpose": "Inherited Material 3 native role; Android system sans-serif. Metrics remain library defaults in sp."
+      },
+      "title-medium": {
+        "displayName": "Title Medium",
+        "purpose": "Inherited Material 3 native role; Android system sans-serif. Metrics remain library defaults in sp."
+      },
+      "body-large": {
+        "displayName": "Body Large",
+        "purpose": "Inherited Material 3 native role; Android system sans-serif. Metrics remain library defaults in sp."
+      },
+      "body-medium": {
+        "displayName": "Body Medium",
+        "purpose": "Inherited Material 3 native role; Android system sans-serif. Metrics remain library defaults in sp."
+      },
+      "body-small": {
+        "displayName": "Body Small",
+        "purpose": "Inherited Material 3 native role; Android system sans-serif. Metrics remain library defaults in sp."
+      },
+      "label-large": {
+        "displayName": "Label Large",
+        "purpose": "Inherited Material 3 native role; Android system sans-serif. Metrics remain library defaults in sp."
+      },
+      "label-medium": {
+        "displayName": "Label Medium",
+        "purpose": "Inherited Material 3 native role; Android system sans-serif. Metrics remain library defaults in sp."
+      },
+      "label-small": {
+        "displayName": "Label Small",
+        "purpose": "Inherited Material 3 native role; Android system sans-serif. Metrics remain library defaults in sp."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "focused-action-size",
+        "value": "100ms tween; LinearOutSlowInEasing; instant when Android animations are disabled",
+        "purpose": "Focus follows the center during scrolling; neighbor taps and release settle in 140ms without an inertial approach."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "expanded-navigation",
+        "value": "840dp"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Focused Action",
+      "kind": "custom",
+      "refersTo": "action-focused",
+      "description": "Native Compose FilledIconButton within ActionRail. Centered 88dp circle; tap activates; neighboring actions scroll to focus. No HTML renderer is supplied.",
+      "html": "",
+      "css": ""
+    },
+    {
+      "name": "Neighbor Action",
+      "kind": "custom",
+      "refersTo": "action-neighbor",
+      "description": "Native Compose FilledIconButton within center-snapping LazyRow. 56dp circle; tapping focuses without executing.",
+      "html": "",
+      "css": ""
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "primary-button",
+      "description": "Native Compose capture/new-dialog button with icon, short Russian label, minimum 56dp height and explicit 16dp shape.",
+      "html": "",
+      "css": ""
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "search-field",
+      "description": "Native Compose OutlinedTextField with 28dp shape, tonal resting fill and primary focused border.",
+      "html": "",
+      "css": ""
+    },
+    {
+      "name": "Composer",
+      "kind": "input",
+      "refersTo": "composer",
+      "description": "Native Compose tonal 28dp Surface around BasicTextField, Back control and separate send action; draft is dialog-scoped.",
+      "html": "",
+      "css": ""
+    },
+    {
+      "name": "Selected Dialog",
+      "kind": "card",
+      "refersTo": "dialog-selected",
+      "description": "Native Compose selected dialog row with pale primary-container background, 16dp shape and 12dp content padding.",
+      "html": "",
+      "css": ""
+    },
+    {
+      "name": "Media Thumbnail",
+      "kind": "card",
+      "refersTo": "media-thumbnail",
+      "description": "Native Compose image from actual local file or video frame, square Crop preview and 12dp clipping; full preview uses Fit.",
+      "html": "",
+      "css": ""
+    },
+    {
+      "name": "Icon Button",
+      "kind": "button",
+      "refersTo": "icon-button",
+      "description": "Native Compose IconButton with 48dp target and authored 24dp vector drawable.",
+      "html": "",
+      "css": ""
+    }
+  ],
+  "narrative": {
+    "northStar": "На ходу",
+    "overview": "Bob places Russian conversation on a quiet native Android canvas. Cobalt identifies the action in focus; white space and restrained tonal containers keep answers readable while capture, device and management operations remain available through focused controls.\n\nThis system records the Compose implementation in `android/app/src/main/java/dev/bob/assistant/BobUi.kt` and `MainActivity.kt`. Approved browser prototypes establish the direction; native source establishes these tokens. Dimensions use Android dp and type uses sp through Material 3, not browser pixels.",
+    "keyCharacteristics": [
+      "Conversation before management controls.",
+      "Cobalt focus with pale tonal selection.",
+      "Center-focused circular actions with short Russian voice hints.",
+      "Native app bars, dialogs, menus and form controls.",
+      "Real local media with explicit attachment and sending actions."
+    ],
+    "rules": [
+      {
+        "name": "The Semantic Color Rule",
+        "body": "Use `MaterialTheme.colorScheme` roles so both source schemes remain connected to the same components.",
+        "section": "colors"
+      },
+      {
+        "name": "The Native Type Rule",
+        "body": "Extend the inherited Material 3 roles; retain sp-based scaling and Russian text rather than adding a decorative type hierarchy.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do use semantic native color roles and the inherited Material 3 type scale.",
+      "Do keep the short Russian focused hint beside the current action state.",
+      "Do retain page insets, quiet rows and native progressive disclosure.",
+      "Do distinguish local attachment from sending and identify the item before deletion.",
+      "Do use real local media in production and native vector icons for controls."
+    ],
+    "donts": [
+      "Don't execute an action merely because the strip scrolls into focus.",
+      "Don't add another permanent management toolbar to the main conversation.",
+      "Don't replace native dimensions with browser prototype pixels.",
+      "Don't present generated preview media as a user's saved capture."
+    ]
+  }
+}

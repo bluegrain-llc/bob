@@ -27,11 +27,26 @@ class ModelCaptureDeviceTest {
         val humanInput = InstrumentationRegistry.getArguments().getString("bobModelCaptureHuman") == "true"
         require(!typedInput || !humanInput) { "Choose typed or human input, not both" }
         val instrumentation = InstrumentationRegistry.getInstrumentation(); val context = instrumentation.targetContext
+        val testSource = InstrumentationRegistry.getArguments().getString("bobTestSource") ?: "camera:0"
+        if (testSource.startsWith("headset:")) {
+            org.junit.Assume.assumeTrue("Headset support is parked", BuildConfig.HEADSET_ENABLED)
+            org.junit.Assume.assumeTrue("Headset fixture requires Bluetooth enabled",
+                context.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter?.isEnabled == true)
+        }
         val prefs = BobPreferences(context)
-        val oldUrl = prefs.serverUrl; val oldToken = prefs.token; val oldSource = prefs.source
+        val oldUrl = prefs.serverUrl; val oldToken = prefs.token; val oldSource = prefs.source; val oldVideoSource = prefs.videoSource
         val oldSelection = prefs.selectedDialog; val oldRevision = prefs.selectionRevision
         val oldWanted = prefs.wanted; val oldEngine = prefs.transcriptionEngine
         val manager = context.getSystemService(AudioManager::class.java)
+        val photoReuseOnly = InstrumentationRegistry.getArguments().getString("bobPhotoReuseOnly") == "true"
+        val oldMicrophoneMute = manager.isMicrophoneMute
+        var fixtureMuted = false
+        fun microphoneMute(value: Boolean) {
+            instrumentation.uiAutomation.adoptShellPermissionIdentity(android.Manifest.permission.MODIFY_AUDIO_SETTINGS)
+            try { manager.isMicrophoneMute = value } finally { instrumentation.uiAutomation.dropShellPermissionIdentity() }
+        }
+        val networkManager = context.getSystemService(android.net.ConnectivityManager::class.java)
+        val initialNetwork = networkManager.activeNetwork
         val oldVolume = manager.getStreamVolume(AudioManager.STREAM_MUSIC)
         fun volume(value: Int) { android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand("cmd media_session volume --stream 3 --set $value")).use { it.readBytes() } }
         fun command(text: String) { context.startService(Intent(context, BobService::class.java).setAction(BobService.COMMAND).putExtra(BobService.TEXT, text)) }
@@ -48,7 +63,13 @@ class ModelCaptureDeviceTest {
         val client = BackendClient(prefs)
         var fixture: TextToSpeech? = null
         try {
-            prefs.source = "camera:0"; prefs.selectedDialog = null; prefs.wanted = true; prefs.transcriptionEngine = TranscriptionEngine.VOSK
+            // This variant tests typed model/image behavior. Ambient speech must
+            // not create unrelated turns or interrupt its capture commands.
+            if (typedInput && photoReuseOnly) {
+                fixtureMuted = true; microphoneMute(true)
+                assertTrue("Typed photo fixture requires a muted microphone", manager.isMicrophoneMute)
+            }
+            prefs.source = testSource; prefs.videoSource = prefs.source.takeIf { it.startsWith("camera:") }.orEmpty(); prefs.selectedDialog = null; prefs.wanted = true; prefs.transcriptionEngine = TranscriptionEngine.VOSK
             BobRuntime.voiceDiagnostics = { android.util.Log.i("BobModelCaptureVoice", it) }
             BobRuntime.state.value = BobState()
             instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -78,6 +99,36 @@ class ModelCaptureDeviceTest {
             if (humanInput) android.util.Log.i("BobModelCaptureVoice", "HUMAN READY: say wake phrase followed by a visual question; no audio saved")
             else if (typedInput) command("Боб, проснись") else say("Боб, проснись")
             waitFor(if (humanInput) 180_000 else 20_000) { BobRuntime.state.value.mode == ListeningMode.AWAKE }
+            if (photoReuseOnly) {
+                command("Боб, сделай фото")
+                waitFor { BobRuntime.state.value.activity == InteractionActivity.IDLE && BobRuntime.state.value.media.any { it.id !in beforeMedia && it.type == "photo" } }
+                val existing = BobRuntime.state.value.media.single { it.id !in beforeMedia && it.type == "photo" }
+                val originalHash = java.security.MessageDigest.getInstance("SHA-256").digest(java.io.File(existing.path).readBytes()).toList()
+                var replies = BobRuntime.state.value.history.count { it.role == "assistant" }
+                for (followup in listOf("Что изображено на фото, которое ты только что сделал?", "Опиши видимые цвета и формы подробнее", "Боб, посмотри ещё раз на это фото и опиши его")) {
+                    assertNull("Photo questions must reach the model", CommandRouter.route(followup, true))
+                    command(followup)
+                    waitFor { BobRuntime.state.value.activity == InteractionActivity.IDLE && BobRuntime.state.value.history.count { it.role == "assistant" } > replies }
+                    replies = BobRuntime.state.value.history.count { it.role == "assistant" }
+                    val photos = BobRuntime.state.value.media.filter { it.id !in beforeMedia && it.type == "photo" }
+                    assertEquals("Follow-up must not trigger another shutter: $followup", listOf(existing.id), photos.map { it.id })
+                    val questionRow = BobRuntime.state.value.history.last { it.role == "user" }
+                    assertTrue("The model must receive the existing image", JSONArray(questionRow.attachments).strings().contains(existing.id))
+                    assertEquals(originalHash, java.security.MessageDigest.getInstance("SHA-256").digest(java.io.File(existing.path).readBytes()).toList())
+                }
+                command("Теперь сделай новый снимок того, что перед камерой, и опиши его")
+                waitFor { BobRuntime.state.value.activity == InteractionActivity.IDLE && BobRuntime.state.value.history.count { it.role == "assistant" } > replies && BobRuntime.state.value.media.count { it.id !in beforeMedia && it.type == "photo" } == 2 }
+                val fresh = BobRuntime.state.value.media.first { it.id !in beforeMedia && it.type == "photo" && it.id != existing.id }
+                assertTrue(JSONArray(BobRuntime.state.value.history.last { it.role == "user" }.attachments).strings().contains(fresh.id))
+                assertEquals(initialNetwork, networkManager.activeNetwork)
+                java.io.File(context.filesDir, "photo-reuse-model.json").writeText(JSONObject()
+                    .put("status", "passed").put("local_photos", 1).put("followup_questions", 3)
+                    .put("extra_photos_during_followups", 0).put("same_photo_attached_to_all_questions", true)
+                    .put("original_photo_unchanged", true).put("explicit_fresh_request_captures_new_photo", true)
+                    .put("active_network_unchanged", true).toString())
+                command("Боб, спи"); waitFor { BobRuntime.state.value.mode == ListeningMode.ASLEEP }
+                return@runBlocking
+            }
             val question = "Посмотри на что я показываю. Что видно перед камерой?"
             assertNull("This must reach the model, not the local shortcut", CommandRouter.route(question, true))
             if (!humanInput) { if (typedInput) command(question) else say(question) }
@@ -98,12 +149,32 @@ class ModelCaptureDeviceTest {
             assertTrue(secondPhoto.created > photo.created)
             assertTrue(BobRuntime.state.value.history.last { it.role == "user" }.attachments.contains(secondPhoto.id))
             assertTrue(BobRuntime.state.value.answer.isNotBlank())
+            if (prefs.source.startsWith("headset:")) {
+                assertEquals(320, photo.width); assertEquals(180, photo.height)
+                assertEquals(320, secondPhoto.width); assertEquals(180, secondPhoto.height)
+                val videosBefore = BobRuntime.state.value.media.count { it.type == "video" }
+                command("Боб, начни запись видео")
+                waitFor(10_000) { BobRuntime.state.value.activity == InteractionActivity.IDLE && BobRuntime.state.value.status.contains("видео недоступно") }
+                assertEquals(videosBefore, BobRuntime.state.value.media.count { it.type == "video" })
+                val photosBefore = BobRuntime.state.value.media.filter { it.type == "photo" }.map { it.id }.toSet()
+                command("Боб, сделай фото")
+                waitFor(30_000) { BobRuntime.state.value.activity == InteractionActivity.IDLE && BobRuntime.state.value.media.any { it.type == "photo" && it.id !in photosBefore } }
+                val localPhoto = BobRuntime.state.value.media.single { it.type == "photo" && it.id !in photosBefore }
+                assertEquals(320, localPhoto.width); assertEquals(180, localPhoto.height)
+                assertNotNull("Wi-Fi must be connected before this live test", initialNetwork)
+                assertEquals("Bluetooth photo capture must leave the phone's network alone", initialNetwork, networkManager.activeNetwork)
+                java.io.File(context.filesDir, "headset-model.json").writeText(JSONObject()
+                    .put("model_photos", 2).put("local_photos", 1).put("width", photo.width).put("height", photo.height)
+                    .put("distinct_model_photos", true).put("headset_video_rejected", true).put("active_network_unchanged", true).toString())
+                command("Боб, спи"); waitFor { BobRuntime.state.value.mode == ListeningMode.ASLEEP }
+                return@runBlocking
+            }
             val start = "Сними видео со звуком, я покажу работу двигателя"
             assertNull(CommandRouter.route(start, true))
             replies = BobRuntime.state.value.history.count { it.role == "assistant" }
             command(start)
             waitFor { BobRuntime.state.value.activity == InteractionActivity.RECORDING && BobRuntime.state.value.history.count { it.role == "assistant" } > replies }
-            assertEquals("Video must share Bob's microphone", 1, manager.activeRecordingConfigurations.count { it.clientAudioSessionId > 0 })
+            assertEquals("Bob must retain exactly one phone microphone owner", 1, manager.activeRecordingConfigurations.count { it.clientAudioSessionId > 0 })
             delay(1500)
             val stop = "Теперь закончи видеосъёмку и сохрани ролик"
             assertNull(CommandRouter.route(stop, true))
@@ -136,21 +207,30 @@ class ModelCaptureDeviceTest {
             assertFalse(cleaned, Regex("(?:боб|бог|останови|запись)").containsMatchIn(cleaned))
             command("Боб, спи"); waitFor { BobRuntime.state.value.mode == ListeningMode.ASLEEP }
         } finally {
-            fixture?.shutdown(); BobRuntime.voiceDiagnostics = null
-            val selected = BobRuntime.state.value.selectedDialog; val revision = prefs.selectionRevision
-            val created = LocalLibrary(context, prefs).use { it.index.sessions().map { s -> s.id }.filter { it !in before } }
-            if (selected != null && created.isNotEmpty()) runCatching {
-                client.event("sleep", selected, revision)
-                fun body(name: String, args: JSONObject, text: String) = JSONObject().put("id", UUID.randomUUID().toString()).put("device_id", prefs.deviceId).put("session_id", selected).put("revision", revision).put("name", name).put("arguments", args).put("text", text).put("expires_at", System.currentTimeMillis() / 1000 + 30)
-                val preview = JSONObject(client.json("/v1/tools", body("sessions.delete_preview", JSONObject().put("ids", JSONArray(created)), "Удали тестовые диалоги")))
-                client.json("/v1/tools", body("sessions.delete_confirm", JSONObject().put("confirmation_id", preview.getString("confirmation_id")), "Подтверждаю удаление"))
+            try {
+                fixture?.shutdown(); BobRuntime.voiceDiagnostics = null
+                // Stop the real service before deleting its fixture dialog. Otherwise
+                // listening/preparation can still save or select that deleted dialog.
+                context.stopService(Intent(context, BobService::class.java))
+                withTimeout(10_000) { while (BobRuntime.state.value.running) delay(20) }
+                val selected = prefs.selectedDialog
+                val revision = prefs.selectionRevision + 1; prefs.selectionRevision = revision
+                val created = LocalLibrary(context, prefs).use { it.index.sessions().map { s -> s.id }.filter { it !in before } }
+                if (selected != null && created.isNotEmpty()) runCatching {
+                    client.event("sleep", selected, revision)
+                    fun body(name: String, args: JSONObject, text: String) = JSONObject().put("id", UUID.randomUUID().toString()).put("device_id", prefs.deviceId).put("session_id", selected).put("revision", revision).put("name", name).put("arguments", args).put("text", text).put("expires_at", System.currentTimeMillis() / 1000 + 30)
+                    val preview = JSONObject(client.json("/v1/tools", body("sessions.delete_preview", JSONObject().put("ids", JSONArray(created)), "Удали тестовые диалоги")))
+                    client.json("/v1/tools", body("sessions.delete_confirm", JSONObject().put("confirmation_id", preview.getString("confirmation_id")), "Подтверждаю удаление"))
+                }
+                LocalLibrary(context, prefs).use { local -> created.forEach { local.deleteSession(it) }; local.index.media().filter { it.id !in beforeMedia }.forEach { local.deleteMedia(it.id) } }
+                client.close(); volume(oldVolume)
+                prefs.serverUrl = oldUrl; prefs.token = oldToken; prefs.source = oldSource; prefs.videoSource = oldVideoSource
+                prefs.selectedDialog = LocalLibrary(context, prefs).use { local -> oldSelection?.takeIf { local.index.session(it) != null && it !in created } }
+                prefs.selectionRevision = maxOf(oldRevision, revision + 1); prefs.wanted = oldWanted; prefs.transcriptionEngine = oldEngine
+                BobRuntime.state.value = BobState(needsResume = true)
+            } finally {
+                if (fixtureMuted) microphoneMute(oldMicrophoneMute)
             }
-            context.stopService(Intent(context, BobService::class.java)); delay(1000)
-            LocalLibrary(context, prefs).use { local -> created.forEach { local.deleteSession(it) }; local.index.media().filter { it.id !in beforeMedia }.forEach { local.deleteMedia(it.id) } }
-            client.close(); volume(oldVolume)
-            prefs.serverUrl = oldUrl; prefs.token = oldToken; prefs.source = oldSource; prefs.selectedDialog = oldSelection
-            prefs.selectionRevision = maxOf(oldRevision, revision + 1); prefs.wanted = oldWanted; prefs.transcriptionEngine = oldEngine
-            BobRuntime.state.value = BobState(needsResume = true)
         }
     }
 }

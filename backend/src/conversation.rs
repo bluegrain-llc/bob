@@ -7,7 +7,12 @@ use store::now;
 
 #[derive(Clone)]
 pub(crate) struct Identity(pub String);
-fn storage(_: impl std::fmt::Display) -> ApiError {
+#[track_caller]
+fn storage(error: impl std::fmt::Display) -> ApiError {
+    eprintln!(
+        "conversation state failure at {}: {error}",
+        std::panic::Location::caller()
+    );
     ApiError::new(
         StatusCode::CONFLICT,
         "state_conflict",
@@ -16,6 +21,13 @@ fn storage(_: impl std::fmt::Display) -> ApiError {
 }
 fn invalid() -> ApiError {
     ApiError::invalid()
+}
+fn missing_session() -> ApiError {
+    ApiError::new(
+        StatusCode::NOT_FOUND,
+        "session_not_found",
+        "Диалог удалён на сервере. История и черновики сохранены на телефоне. Следующий вопрос начнёт новый диалог",
+    )
 }
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
@@ -118,12 +130,17 @@ async fn event(
     }
     let selected = b.selected_session_id.map(|v| v.to_string());
     if let Some(id) = &selected {
-        tx.query_row(
-            "SELECT id FROM sessions WHERE owner=?1 AND id=?2",
-            params![u.0, id],
-            |r| r.get::<_, String>(0),
-        )
-        .map_err(storage)?;
+        let exists = tx
+            .query_row(
+                "SELECT id FROM sessions WHERE owner=?1 AND id=?2",
+                params![u.0, id],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()
+            .map_err(storage)?;
+        if exists.is_none() {
+            return Err(missing_session());
+        }
     }
     let old = tx
         .query_row(
@@ -268,6 +285,7 @@ async fn request_capture(
     revision: i64,
     action: Value,
 ) -> Result<Value, ApiError> {
+    let wait_seconds = (action["expires_at"].as_i64().unwrap_or(0) - now()).clamp(1, 90) as u64;
     let (sender, mut receiver) = tokio::sync::watch::channel(None);
     s.captures.lock().unwrap().insert(
         format!("{owner}:{turn}"),
@@ -297,7 +315,7 @@ async fn request_capture(
             .await
             .map_err(|_| storage("socket disconnected"))?;
     }
-    let received = timeout(Duration::from_secs(30), receiver.changed()).await;
+    let received = timeout(Duration::from_secs(wait_seconds), receiver.changed()).await;
     s.captures
         .lock()
         .unwrap()
@@ -359,6 +377,16 @@ pub(super) async fn run_turn(
     let (sender, mut receiver) = tokio::sync::watch::channel(false);
     {
         let db = s.store.0.lock().unwrap();
+        let exists: bool = db
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sessions WHERE owner=?1 AND id=?2)",
+                params![u.0, session],
+                |r| r.get(0),
+            )
+            .map_err(storage)?;
+        if !exists {
+            return Err(missing_session());
+        }
         let selected: (i64, Option<String>) = db
             .query_row(
                 "SELECT revision,selected FROM devices WHERE owner=?1 AND id=?2",
@@ -533,6 +561,10 @@ pub(super) async fn run_turn(
                 .as_object_mut()
                 .ok_or_else(invalid)?
                 .insert("capture_photo".into(), json!(false));
+            context["capabilities"]
+                .as_object_mut()
+                .ok_or_else(invalid)?
+                .insert("view_photo".into(), json!(false));
             context.insert("vision".into(), json!({"supported":false,"reason":"Выбранная модель DeepSeek не поддерживает изображения"}));
         }
         let previous_results = {
@@ -624,6 +656,7 @@ pub(super) async fn run_turn(
             }
             let capture_capability = match output.tool.as_str() {
                 "capture.photo" => Some("capture_photo"),
+                "media.view_photo" => Some("view_photo"),
                 "capture.video_start" => Some("video_start"),
                 "capture.video_stop" => Some("video_stop"),
                 _ => None,
@@ -635,8 +668,18 @@ pub(super) async fn run_turn(
                     "Съёмка недоступна на этом устройстве",
                 ));
             }
-            if output.tool == "capture.photo" && (references.len() >= 4 || images.len() >= 12) {
-                results.push(json!({"tool":"capture.photo","result":{"error":"Съёмка сейчас недоступна на телефоне или достигнут предел вложений"}}));
+            if output.tool == "media.view_photo"
+                && references
+                    .iter()
+                    .any(|reference| reference["id"] == args["id"])
+            {
+                results.push(json!({"tool":output.tool,"result":{"message":"Это фото уже приложено в текущем ходе. Ответь по нему без новой съёмки"}}));
+                continue;
+            }
+            if matches!(output.tool.as_str(), "capture.photo" | "media.view_photo")
+                && (references.len() >= 4 || images.len() >= 12)
+            {
+                results.push(json!({"tool":output.tool,"result":{"error":"Достигнут предел вложений. Используй уже приложенные изображения"}}));
                 continue;
             }
             let result = {
@@ -676,17 +719,21 @@ pub(super) async fn run_turn(
                 )
                 .map_err(storage)?;
             if capture_capability.is_some() {
-                let received = request_capture(
-                    &s,
-                    &u.0,
-                    &id,
-                    &device,
-                    b.revision,
-                    result["device_action"].clone(),
-                )
-                .await?;
-                let outcome = if output.tool == "capture.photo"
-                    && received.get("attachment").is_some()
+                let mut action = result["device_action"].clone();
+                // Headset Bluetooth setup and photo transfer can outlast 30 seconds.
+                // Keep ordinary actions short; all captures still die with the turn.
+                if output.tool == "capture.photo"
+                    && b.device_context["settings"]["source"]
+                        .as_str()
+                        .is_some_and(valid_headset_source)
+                {
+                    action["expires_at"] = json!(now() + 90);
+                }
+                let received = request_capture(&s, &u.0, &id, &device, b.revision, action).await?;
+                let outcome = if matches!(
+                    output.tool.as_str(),
+                    "capture.photo" | "media.view_photo"
+                ) && received.get("attachment").is_some()
                 {
                     let photo = photo_result(&received)?.ok_or_else(invalid)?;
                     images.push(
@@ -696,7 +743,12 @@ pub(super) async fn run_turn(
                     );
                     let reference = json!({"id":photo.id,"kind":"photo","source":photo.source,"timestamps_ms":[0],"transcript":""});
                     references.push(reference.clone());
-                    json!({"attachment":reference,"message":"Свежий снимок получен. Ответь на исходный вопрос по изображению"})
+                    let message = if output.tool == "capture.photo" {
+                        "Свежий снимок получен. Ответь на исходный вопрос по изображению"
+                    } else {
+                        "Существующее фото получено без новой съёмки. Ответь на исходный вопрос по этому изображению"
+                    };
+                    json!({"attachment":reference,"message":message})
                 } else {
                     received
                 };
@@ -900,6 +952,20 @@ fn execute_tool(
         }
     }
     match name {
+        "media.view_photo" if turn_id.is_some() && !is_config => {
+            let id = text_arg(args, "id")?;
+            if args.as_object().is_none_or(|args| args.len() != 1)
+                || Uuid::parse_str(id).is_err()
+                || !media.as_array().is_some_and(|items| {
+                    items.iter().any(|item| {
+                        item["id"] == id && item["kind"] == "photo" && item["can_view"] == true
+                    })
+                })
+            {
+                return Err(invalid());
+            }
+            Ok(device_action(name, args, revision))
+        }
         "capture.photo" | "capture.video_start" | "capture.video_stop"
             if turn_id.is_some()
                 && !is_config
@@ -1407,6 +1473,13 @@ fn record_capture_result(s: &AppState, owner: &str, b: &ToolResult) -> Result<bo
         Some("capture.photo") => {
             photo_result(&b.result)?;
         }
+        Some("media.view_photo") => {
+            if let Some(photo) = photo_result(&b.result)?
+                && json!(photo.id) != pending.action["arguments"]["id"]
+            {
+                return Err(invalid());
+            }
+        }
         Some("capture.video_start") => {
             video_result(&b.result, true)?;
         }
@@ -1430,7 +1503,7 @@ pub(super) async fn tool_result(
     Json(b): Json<ToolResult>,
 ) -> Result<Json<Value>, ApiError> {
     if b.expires_at < now()
-        || b.expires_at > now() + 30
+        || b.expires_at > now() + 90
         || b.result.to_string().len() > 9 * 1024 * 1024
     {
         return Err(invalid());
@@ -1448,6 +1521,9 @@ pub(super) async fn tool_result(
         || response["action"]["expires_at"].as_i64().unwrap_or(0) < now()
     {
         return Err(storage("device action"));
+    }
+    if b.expires_at > now() + 30 {
+        return Err(invalid());
     }
     db.execute(
         "INSERT OR IGNORE INTO tools VALUES(?1,?2,?3,'device.result','{}',?4)",
@@ -1540,7 +1616,9 @@ async fn direct_tool(
                 params![u.0, session],
                 |r| r.get(0),
             )
+            .optional()
             .map_err(storage)?
+            .ok_or_else(missing_session)?
     };
     let result = execute_tool(
         &s,

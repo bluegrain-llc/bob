@@ -79,17 +79,19 @@ class DialogDeviceTest {
             command("Боб, спи"); waitFor { BobRuntime.state.value.mode == ListeningMode.ASLEEP }
             assertEquals(first, prefs.selectedDialog)
         } finally {
-            val selected = BobRuntime.state.value.selectedDialog
-            val revision = prefs.selectionRevision
+            context.stopService(Intent(context, BobService::class.java))
+            withTimeout(10_000) { while (BobRuntime.state.value.running) delay(20) }
+            val selected = prefs.selectedDialog
+            val revision = prefs.selectionRevision + 1; prefs.selectionRevision = revision
             val created = LocalLibrary(context, prefs).use { it.index.sessions().map { session -> session.id }.filter { it !in before } }
             if (created.isNotEmpty() && selected != null) {
                 fun body(name: String, args: JSONObject, text: String) = JSONObject().put("id", UUID.randomUUID().toString()).put("device_id", prefs.deviceId).put("session_id", selected).put("revision", revision).put("name", name).put("arguments", args).put("text", text).put("expires_at", System.currentTimeMillis() / 1000 + 30)
                 runCatching {
+                    client.event("sleep", selected, revision)
                     val preview = JSONObject(client.json("/v1/tools", body("sessions.delete_preview", JSONObject().put("ids", JSONArray(created)), "Удали тестовые диалоги")))
                     client.json("/v1/tools", body("sessions.delete_confirm", JSONObject().put("confirmation_id", preview.getString("confirmation_id")), "Подтверждаю удаление"))
                 }
             }
-            context.stopService(Intent(context, BobService::class.java)); delay(1000)
             LocalLibrary(context, prefs).use { local -> created.forEach { local.deleteSession(it) }; local.index.media().filter { it.id !in beforeMedia }.forEach { local.deleteMedia(it.id) } }
             client.close(); prefs.serverUrl = originalUrl; prefs.token = originalToken; prefs.source = originalSource; prefs.selectedDialog = originalSelection; prefs.wanted = originalWanted; prefs.selectionRevision = maxOf(originalRevision, revision + 1); prefs.transcriptionEngine = originalEngine; prefs.ttsRate = originalRate
             BobRuntime.state.value = BobState(needsResume = true)

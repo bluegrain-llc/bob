@@ -3,11 +3,6 @@ package dev.bob.assistant
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.media.AudioFormat
-import android.media.AudioManager
-import android.media.AudioRecord
-import android.media.AudioRecordingConfiguration
-import android.media.MediaRecorder
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -28,9 +23,9 @@ private sealed interface DecoderEvent {
     data class End(val utterance: PendingUtterance, val queuedNanos: Long) : DecoderEvent
 }
 
-private data class PendingUtterance(val wav: ByteArray, val start: Long, val end: Long, val generation: Int, val awake: Boolean, val filming: Boolean, val conversational: Boolean)
+private data class PendingUtterance(val wav: ByteArray, val start: Long, val end: Long, val generation: Int, val awake: Boolean, val filming: Boolean, val playback: SpeechEchoGuard.Playback?)
 
-class VoiceEngine(
+internal class VoiceEngine(
     private val context: Context,
     private val scope: CoroutineScope,
     private val onTrigger: () -> Unit,
@@ -42,23 +37,26 @@ class VoiceEngine(
     private val onTranscribing: () -> Unit = {},
     private val dialogMode: Boolean = false,
     private val onPcm: (ShortArray, Int, Long) -> Unit = { _, _, _ -> },
+    private val microphone: () -> VoiceMicrophone = { AndroidVoiceMicrophone(context) {
+        onError("Android отключил звук микрофона. Проверьте доступ к микрофону и другие приложения, затем нажмите «Продолжить»")
+    } },
 ) : AutoCloseable {
     private var job: Job? = null
-    @Volatile private var audio: AudioRecord? = null
+    @Volatile private var audio: VoiceMicrophone? = null
     private val listening = AtomicBoolean(true)
     private val awake = AtomicBoolean(false)
-    private val controlsOnly = AtomicBoolean(false)
     private val filming = AtomicBoolean(false)
+    private val playback = SpeechEchoGuard()
     @Volatile var samplePosition: Long = 0; private set
     @Volatile var sampleTimeNanos: Long = 0; private set
-    fun setAwake(value: Boolean) { awake.set(value); generation.incrementAndGet() }
-    fun controlsOnly(value: Boolean) { controlsOnly.set(value); generation.incrementAndGet() }
-    fun filming(value: Boolean) { filming.set(value); generation.incrementAndGet() }
+    fun setAwake(value: Boolean) { if (awake.getAndSet(value) != value) generation.incrementAndGet() }
+    fun filming(value: Boolean) { filming.set(value) }
+    fun playback(text: String?) { if (text == null) playback.end() else playback.begin(text) }
     private val generation = AtomicInteger(0)
     private val closed = AtomicBoolean(false)
 
     fun pause() { listening.set(false) }
-    fun resume() { generation.incrementAndGet(); listening.set(true) }
+    fun resume() { if (!listening.getAndSet(true)) generation.incrementAndGet() }
 
     suspend fun start() {
         val modelPath = unpackModel(context)
@@ -66,31 +64,16 @@ class VoiceEngine(
         val ready = CompletableDeferred<Unit>()
         // This coroutine owns all native resources, including partial initialization failures.
         job = scope.launch(Dispatchers.IO) {
-            var recorder: AudioRecord? = null
-            var callback: AudioManager.AudioRecordingCallback? = null
+            var recorder: VoiceMicrophone? = null
             try {
                 Model(modelPath).use { model ->
                     ensureActive()
                     Recognizer(model, 16000f, WakePhrases.GRAMMAR).use { recognizer ->
                         ensureActive()
-                        val minBuffer = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-                        check(minBuffer > 0) { "Микрофон не поддерживает запись 16 кГц" }
-                        val input = AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
-                            .setAudioFormat(AudioFormat.Builder().setSampleRate(16000).setChannelMask(AudioFormat.CHANNEL_IN_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-                            .setBufferSizeInBytes(maxOf(minBuffer * 2, 64000)).build()
-                        recorder = input
-                        audio = input
+                        val input = microphone()
+                        recorder = input; audio = input
                         ensureActive()
-                        check(input.state == AudioRecord.STATE_INITIALIZED) { "Не удалось открыть микрофон" }
-                        callback = object : AudioManager.AudioRecordingCallback() {
-                            override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>?) {
-                                if (!closed.get() && configs.orEmpty().any { it.clientAudioSessionId == input.audioSessionId && it.isClientSilenced }) {
-                                    onError("Android отключил звук микрофона. Проверьте доступ к микрофону и другие приложения, затем нажмите «Продолжить»")
-                                }
-                            }
-                        }.also { input.registerAudioRecordingCallback(ContextCompat.getMainExecutor(context), it) }
-                        input.startRecording()
-                        check(input.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "Микрофон занят другим приложением" }
+                        input.start()
                         ready.complete(Unit)
                         val ring = PcmRing()
                         val buffer = ShortArray(1600)
@@ -130,6 +113,10 @@ class VoiceEngine(
                                             if (decodedGeneration != pending.generation) { recordingControls.reset(); decodedGeneration = pending.generation }
                                             val (decoded, constrained) = result
                                             val text = decoded.getOrNull().orEmpty()
+                                            if (playback.isEcho(text, pending.playback)) {
+                                                BobRuntime.voiceDiagnostics?.invoke("playback_echo_ignored")
+                                                continue
+                                            }
                                             val wakeConfirmed = !pending.awake && WakePhrases.matches(constrained) && CommandRouter.normalized(text).split(' ').contains("проснись")
                                             BobRuntime.voiceDiagnostics?.invoke("decoded: $text; wakeConfirmed=$wakeConfirmed; tail_ms=${(android.os.SystemClock.elapsedRealtimeNanos() - event.queuedNanos) / 1_000_000}")
                                             val localCommand = LocalCommandGrammar.confirm(text, constrained)
@@ -137,28 +124,28 @@ class VoiceEngine(
                                             val recordingControl = if (pending.filming) recordingControls.feed(controlText, pending.start, pending.end) else null
                                             val command = if (wakeConfirmed) RoutedCommand(LocalCommand.WAKE, CommandRouter.normalized(text).substringAfter("проснись").trim()) else recordingControl?.command ?: localCommand ?: CommandRouter.route(text, pending.awake).takeIf { pending.awake }
                                             val control = command?.command in setOf(LocalCommand.SLEEP, LocalCommand.CANCEL, LocalCommand.VIDEO_STOP)
-                                            if (pending.generation == generation.get() && (pending.conversational || wakeConfirmed || control)) onClip(VoiceClip(pending.wav, decoded, recordingControl?.start ?: pending.start, pending.end, command))
+                                            if (pending.generation == generation.get() && (pending.awake || wakeConfirmed || control)) onClip(VoiceClip(pending.wav, decoded, recordingControl?.start ?: pending.start, pending.end, command))
                                             else if (!pending.awake && pending.generation == generation.get()) onClip(VoiceClip(pending.wav, null, pending.start, pending.end))
                                         }
                                     }
                                 }
                             } finally { speech?.close() }
                         }
-                        val timestamp = android.media.AudioTimestamp()
                         var audioEpoch = android.os.SystemClock.elapsedRealtimeNanos()
                         var clip: ClipRecorder? = null
                         var clipStart = 0L
+                        var clipPlayback: SpeechEchoGuard.Playback? = null
                         var seenGeneration = generation.get()
                         var noise = 100.0
                         var zeroReads = 0
                         try { while (isActive && !closed.get()) {
-                            val read = input.read(buffer, 0, buffer.size, AudioRecord.READ_BLOCKING)
+                            val read = input.read(buffer)
                             check(read >= 0) { "Микрофон недоступен. Проверьте разрешение и нажмите «Продолжить»" }
                             if (read == 0) { if (++zeroReads > 100) error("Микрофон перестал передавать звук"); continue }
                             zeroReads = 0
                             val offset = samplePosition
                             samplePosition += read
-                            if (input.getTimestamp(timestamp, android.media.AudioTimestamp.TIMEBASE_BOOTTIME) == AudioRecord.SUCCESS) audioEpoch = timestamp.nanoTime - timestamp.framePosition * 1_000_000_000L / 16000
+                            input.timestamp()?.let { (frame, nanos) -> audioEpoch = nanos - frame * 1_000_000_000L / 16000 }
                             sampleTimeNanos = audioEpoch + offset * 1_000_000_000L / 16000
                             onPcm(buffer, read, offset)
                             val energy = rms(buffer, read)
@@ -174,9 +161,7 @@ class VoiceEngine(
                                 enqueue(DecoderEvent.Audio(pcmBytes(buffer, used), seenGeneration))
                                 if (current.append(buffer, read)) {
                                     clip = null
-                                    val conversational = awake.get() && !controlsOnly.get() && !filming.get()
-                                    if (conversational) controlsOnly.set(true)
-                                    enqueue(DecoderEvent.End(PendingUtterance(current.wav(), clipStart, samplePosition, seenGeneration, awake.get(), filming.get(), conversational), android.os.SystemClock.elapsedRealtimeNanos()))
+                                    enqueue(DecoderEvent.End(PendingUtterance(current.wav(), clipStart, samplePosition, seenGeneration, awake.get(), filming.get(), clipPlayback), android.os.SystemClock.elapsedRealtimeNanos()))
                                     recognizer.reset(); ring.clear()
                                 }
                                 continue
@@ -186,6 +171,7 @@ class VoiceEngine(
                                 if (energy > maxOf(250.0, noise * 2.5)) {
                                     val preRoll = ring.snapshot()
                                     clipStart = samplePosition - preRoll.size
+                                    clipPlayback = playback.snapshot()
                                     clip = ClipRecorder(preRoll, maxOf(250.0, noise * 2.5))
                                     enqueue(DecoderEvent.Begin(pcmBytes(preRoll), seenGeneration, true))
                                 } else if (energy < noise * 2) noise = noise * 0.98 + energy * 0.02
@@ -197,6 +183,7 @@ class VoiceEngine(
                             if (WakePhrases.matches(text)) {
                                 val preRoll = ring.snapshot()
                                 clipStart = samplePosition - preRoll.size
+                                clipPlayback = playback.snapshot()
                                 clip = ClipRecorder(preRoll, maxOf(250.0, noise * 2.5))
                                 enqueue(DecoderEvent.Begin(pcmBytes(preRoll), seenGeneration, awake.get()))
                                 onTrigger()
@@ -209,9 +196,7 @@ class VoiceEngine(
                 if (!closed.get() && e !is CancellationException) onError(e.russianMessage("Микрофон или русская модель недоступны. Нажмите «Продолжить»"))
             } finally {
                 val input = recorder
-                callback?.let { listener -> runCatching { input?.unregisterAudioRecordingCallback(listener) } }
-                runCatching { input?.stop() }
-                input?.release()
+                input?.close()
                 if (audio === input) audio = null
                 onAudioLevel(0f)
             }

@@ -10,8 +10,15 @@ import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -37,17 +44,20 @@ import kotlinx.coroutines.flow.update
 class MainActivity : ComponentActivity() {
     private lateinit var prefs: BobPreferences
     private var cameras by mutableStateOf<List<Pair<String, String>>>(emptyList())
+    private var headsets by mutableStateOf<List<Pair<String, String>>>(emptyList())
+    private var headsetPermissionPending = false
     private var selected by mutableStateOf("")
     private var showSettings by mutableStateOf(false)
-    private var sourcePicker by mutableStateOf(false)
+    private var selectedVideo by mutableStateOf("")
     private var cameraPermissionPending = false
     private var initialLaunch = true
     private var page by mutableStateOf("dialog")
     private var viewing by mutableStateOf<LibraryDatabase.Media?>(null)
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (cameraPermissionPending) { cameraPermissionPending = false; listCameras(); BobRuntime.state.update { it.copy(needsCameraPermission = false) } }
+        if (headsetPermissionPending) { headsetPermissionPending = false; listHeadsets() }
+        else if (cameraPermissionPending) { cameraPermissionPending = false; listCameras(); BobRuntime.state.update { it.copy(needsCameraPermission = false) } }
         else if (hasRequiredPermissions()) startChosen()
-        else BobRuntime.status("Разрешите микрофон и выбранную камеру в настройках Android, затем нажмите «Продолжить»")
+        else { queuedCommand = null; BobRuntime.status("Разрешите микрофон и доступ к выбранному источнику в настройках Android, затем нажмите «Продолжить»") }
     }
     private val projection = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK && result.data != null) {
@@ -58,17 +68,32 @@ class MainActivity : ComponentActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestedOrientation = resources.getInteger(R.integer.bob_screen_orientation)
         volumeControlStream = BobSpeechAudio.volumeStream
         prefs = BobPreferences(this)
         selected = prefs.source
-        sourcePicker = selected.isEmpty()
+        selectedVideo = prefs.videoSource
+        page = savedInstanceState?.getString("bob-page") ?: if (selected.isEmpty()) "devices" else "dialog"
+        typing = savedInstanceState?.getBoolean("bob-typing") ?: false
         showSettings = prefs.serverUrl.isBlank() || prefs.token.isBlank()
-        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF5EEAD4))) { Surface(Modifier.fillMaxSize()) { BobScreen() } } }
+        enableEdgeToEdge()
+        setContent { BobTheme { BobScreen() } }
         listCameras()
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("bob-page", page); outState.putBoolean("bob-typing", typing)
+        super.onSaveInstanceState(outState)
     }
     override fun onResume() {
         super.onResume()
-        selected = prefs.source
+        selected = prefs.photoSource
+        selectedVideo = prefs.videoSource
+        listHeadsets()
+        listCameras()
+        if (!BobRuntime.state.value.running) LocalLibrary(this, prefs).use { library ->
+            val id = prefs.selectedDialog?.takeIf { library.index.session(it) != null }
+            BobRuntime.state.update { it.copy(sessions = library.index.sessions(), media = library.index.media(), selectedDialog = id, history = id?.let { library.index.messages(it) }.orEmpty(), dialogPreviews = library.index.sessions().associate { it.id to library.index.messages(it.id).lastOrNull()?.text.orEmpty().take(160) }) }
+        }
         // Rotation and background/foreground transitions attach to the same running service.
         if (initialLaunch) {
             initialLaunch = false
@@ -76,12 +101,15 @@ class MainActivity : ComponentActivity() {
             if (!state.running && selected.isNotEmpty() && !showSettings && !state.needsResume) requestStart()
         }
     }
-    private fun hasRequiredPermissions(): Boolean = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    private fun hasRequiredPermissions(): Boolean = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
+        (!prefs.source.startsWith("headset:") || headsetPermissions().all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED })
     private fun requestStart() {
-        if (prefs.serverUrl.isBlank() || prefs.token.isBlank()) { showSettings = true; return }
+        if (prefs.serverUrl.isBlank() || prefs.token.isBlank()) { queuedCommand = null; showSettings = true; return }
+        if (selected.isEmpty()) { queuedCommand = null; navigate("devices"); return }
         prefs.wanted = true
         val needed = mutableListOf(Manifest.permission.RECORD_AUDIO)
         if (Build.VERSION.SDK_INT >= 33) needed += Manifest.permission.POST_NOTIFICATIONS
+        if (prefs.source.startsWith("headset:")) needed += headsetPermissions()
         val missing = needed.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) permissions.launch(missing.toTypedArray()) else startChosen()
     }
@@ -105,141 +133,275 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) { BobRuntime.status("Откройте Боба и нажмите «Продолжить», чтобы разрешить запись") }
     }
     private fun stop() {
+        queuedCommand = null
         prefs.wanted = false
         stopService(Intent(this, BobService::class.java))
         BobRuntime.state.update { it.copy(running = false, needsResume = true, status = "Боб остановлен") }
     }
-    private fun choose(source: String) { selected = source; prefs.source = source; sourcePicker = false; requestStart() }
+    private fun headsetPermissions(): List<String> = buildList {
+        if (BuildConfig.HEADSET_ENABLED && Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)
+    }
+    private fun listHeadsets() { headsets = HeadsetConnection.devices(this) }
+    private fun requestHeadsets() {
+        if (!BuildConfig.HEADSET_ENABLED) return
+        val missing = headsetPermissions().filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) { headsetPermissionPending = true; permissions.launch(missing.toTypedArray()) }
+        else listHeadsets()
+    }
     private fun listCameras() {
         lifecycleScope.launch {
-            try { cameras = CameraSource.cameras(this@MainActivity) }
+            try { cameras = CameraSource.cameras(this@MainActivity) + UsbCameraSource.cameras(this@MainActivity) }
             catch (_: Exception) { BobRuntime.status("Не удалось получить список камер. Подключите камеру и повторите") }
+        }
+    }
+    private var setting by mutableStateOf<String?>(null)
+    private var settingsRevision by mutableIntStateOf(0)
+    private var typing by mutableStateOf(false)
+    private var queuedCommand: String? = null
+
+    private fun navigate(destination: String) {
+        viewing = null
+        if (destination == "typing") { page = "dialog"; typing = true } else { page = destination; typing = false }
+        if (destination == "devices") { listCameras(); listHeadsets() }
+    }
+    private fun awakeCommand(text: String) {
+        val state = BobRuntime.state.value
+        if (!state.running) { queuedCommand = text; requestStart() }
+        else {
+            if (state.mode == ListeningMode.ASLEEP) command("Боб, проснись")
+            command(text)
+        }
+    }
+    private fun railAction(action: String) {
+        when (action) {
+            "voice" -> if (!BobRuntime.state.value.running) requestStart() else command(if (BobRuntime.state.value.mode == ListeningMode.ASLEEP) "Боб, проснись" else "Боб, спи")
+            "photo" -> awakeCommand("Боб, фото")
+            "video" -> awakeCommand(if (BobRuntime.state.value.activity == InteractionActivity.RECORDING) "Боб, стоп видео" else "Боб, видео")
+            else -> navigate(action)
         }
     }
     @Composable private fun BobScreen() {
         val state by BobRuntime.state.collectAsStateWithLifecycle()
-        Column(Modifier.fillMaxSize().systemBarsPadding()) {
-        Column(Modifier.weight(1f).fillMaxWidth().padding(20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Боб", style = MaterialTheme.typography.headlineLarge)
-            if (state.running) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { page = "dialog" }) { Text("Разговор") }
-                    TextButton(onClick = { page = "sessions" }) { Text("Диалоги") }
-                    TextButton(onClick = { page = "media" }) { Text("Медиа") }
-                }
-                Text(if (state.mode == ListeningMode.ASLEEP) "Спит" else "Слушает", style = MaterialTheme.typography.titleLarge)
-                state.sessions.firstOrNull { it.id == state.selectedDialog }?.let { Text("Диалог: ${it.title}") }
-                if (state.activity == InteractionActivity.RECORDING || state.activity == InteractionActivity.FINALIZING) Text(if (state.activity == InteractionActivity.RECORDING) "● Запись видео со звуком" else "Очистка видео…")
-                if (state.attachments.isNotEmpty()) Text("Вложения: " + state.attachments.joinToString())
-                if (state.mode == ListeningMode.ASLEEP) OutlinedButton(onClick = { command("Боб, проснись") }) { Text("Разбудить") }
-                else OutlinedButton(onClick = { command("Боб, спи") }) { Text("Усыпить") }
-            }
-            Text(state.status, style = MaterialTheme.typography.titleMedium)
-            if (state.pendingConfirmation) Button(onClick = { command("Подтверждаю удаление") }) { Text("Подтвердить удаление") }
-            if (sourcePicker) {
-                Text("Что будет видеть Боб?")
-                Button(onClick = { choose("screen") }, modifier = Modifier.fillMaxWidth()) { Text("Экран") }
-                cameras.forEach { (id, label) -> OutlinedButton(onClick = { choose(id) }, modifier = Modifier.fillMaxWidth()) { Text(label) } }
-                if (cameras.isEmpty()) Text("Для поиска камер разрешите доступ. Поддерживаются камеры, доступные через Android CameraX.")
-                OutlinedButton(onClick = {
-                    if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                        cameraPermissionPending = true; permissions.launch(arrayOf(Manifest.permission.CAMERA))
-                    } else listCameras()
-                }) { Text("Найти камеры") }
-            } else {
-                Text("Источник: " + if (prefs.source == "screen") "экран" else cameras.firstOrNull { it.first == prefs.source }?.second.orEmpty().ifEmpty { "камера ${prefs.source.substringAfter(':')}" })
-                state.preview?.let { Image(it.asImageBitmap(), "Изображение выбранной камеры", Modifier.fillMaxWidth().heightIn(max = 280.dp)) }
-                Text("Скажите «Боб, проснись», затем говорите без обращения. «Боб, спи» завершает общение. Для ответа о том, что вы показываете, Боб может сделать и отправить модели свежее фото. Видео сохраняется на телефоне; его отправка — отдельная команда.")
-                if (state.needsCameraPermission && state.running) OutlinedButton(onClick = { cameraPermissionPending = true; permissions.launch(arrayOf(Manifest.permission.CAMERA)) }) { Text("Доступ к камере") }
-                if (state.needsScreenConsent && state.running) OutlinedButton(onClick = { requestScreenConsent() }) { Text("Доступ к экрану") }
-                when (page) {
-                    "sessions" -> {
-                        var query by remember { mutableStateOf("") }
-                        OutlinedTextField(query, { query = it }, label = { Text("Поиск диалогов") })
-                        TextButton(enabled = state.mode == ListeningMode.AWAKE, onClick = { command("Найди разговор про $query") }) { Text("Найти") }
-                        Button(enabled = state.mode == ListeningMode.AWAKE, onClick = { command("Начни новый диалог") }) { Text("Новый диалог") }
-                        state.sessions.filter { !it.configuration }.forEach { item ->
-                            Column {
-                                Text(item.title + " · " + java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date(item.created)) + if (item.closed) " · закрыт" else "")
-                                TextButton(enabled = state.mode == ListeningMode.AWAKE, onClick = { command("@select:${item.id}") }) { Text("Открыть") }
-                            }
-                        }
-                        TextButton(enabled = state.mode == ListeningMode.AWAKE && state.selectedDialog != null, onClick = { command("Заверши этот диалог") }) { Text("Завершить текущий") }
-                        TextButton(enabled = state.mode == ListeningMode.AWAKE && state.selectedDialog != null, onClick = { command("Удали текущий диалог") }) { Text("Удалить текущий…") }
-                    }
-                    "media" -> {
-                        Row {
-                            TextButton(enabled = state.mode == ListeningMode.AWAKE, onClick = { command("Боб, сделай фото") }) { Text("Фото") }
-                            TextButton(enabled = state.mode == ListeningMode.AWAKE, onClick = { command(if (state.activity == InteractionActivity.RECORDING) "Боб, останови запись" else "Боб, начни запись видео") }) { Text(if (state.activity == InteractionActivity.RECORDING) "Закончить запись" else "Видео") }
-                        }
-                        state.media.forEach { item ->
-                            Text(item.label + " · " + java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date(item.created)) + if (item.type == "video") " · ${item.durationMs / 1000} с" else "")
-                            var label by remember(item.id) { mutableStateOf(item.label) }
-                            OutlinedTextField(label, { label = it }, label = { Text("Подпись") })
-                            TextButton(enabled = state.mode == ListeningMode.AWAKE && label.isNotBlank(), onClick = { command("@rename:${item.id}:$label") }) { Text("Переименовать") }
-                            Row {
-                                TextButton(onClick = { viewing = item }) { Text("Открыть") }
-                                TextButton(enabled = state.mode == ListeningMode.AWAKE, onClick = { command("@stage:${item.id}") }) { Text(if (item.staged) "Открепить" else "Прикрепить") }
-                                TextButton(enabled = state.mode == ListeningMode.AWAKE, onClick = { command("@delete:${item.id}") }) { Text("Удалить…") }
-                            }
-                        }
-                    }
-                    else -> {
-                        state.history.forEach { message ->
-                            Text((if (message.role == "assistant") "Боб: " else "Вы: ") + message.text)
-                            if (message.status in listOf("draft", "interrupted")) {
-                                Text("Черновик сохранён")
-                                TextButton(enabled = state.mode == ListeningMode.AWAKE, onClick = { command("@retry:${message.id}") }) { Text("Отправить черновик") }
-                            }
-                        }
-                        var text by remember(state.selectedDialog) { mutableStateOf(prefs.draft(state.selectedDialog)) }
-                        OutlinedTextField(text, { text = it; prefs.draft(state.selectedDialog, it) }, label = { Text("Вопрос или команда") }, modifier = Modifier.fillMaxWidth())
-                        Button(enabled = state.mode == ListeningMode.AWAKE && text.isNotBlank() && state.activity in setOf(InteractionActivity.IDLE, InteractionActivity.RECORDING), onClick = { command(text); text = ""; prefs.draft(state.selectedDialog, "") }) { Text("Отправить") }
-                        TextButton(enabled = state.mode == ListeningMode.AWAKE, onClick = { command("Боб, настройка") }) { Text("Настройка голосом") }
-                    }
-                }
-                Text("Распознавание: ${prefs.transcriptionEngine.statusLabel}")
-                if (state.transcript.isNotEmpty()) { Text("Вы сказали", style = MaterialTheme.typography.labelLarge); Text(state.transcript) }
-                if (state.answer.isNotEmpty()) { Text("Ответ Боба", style = MaterialTheme.typography.labelLarge); Text(state.answer) }
-                if (state.running) {
-                    Text("Микрофон", style = MaterialTheme.typography.labelSmall)
-                    LinearProgressIndicator(progress = { state.audioLevel }, modifier = Modifier.fillMaxWidth())
-                }
-                if (state.voiceMissing) {
-                    Text("Android → Настройки → Синтез речи → Установить голосовые данные → Русский (Россия). После установки нажмите «Продолжить».")
-                    OutlinedButton(onClick = {
-                        runCatching { startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) }.onFailure {
-                            runCatching { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }.onFailure { BobRuntime.status("Откройте настройки синтеза речи Android вручную") }
-                        }
-                    }) { Text("Установить русский голос") }
-                }
-                if (!state.running) TextButton(onClick = { sourcePicker = true; listCameras() }) { Text("Изменить источник") }
-            }
-            if (!state.running) TextButton(onClick = { showSettings = true }) { Text("Настройки") }
+        val snackbar = remember { SnackbarHostState() }
+        var more by remember { mutableStateOf(false) }
+        var deleteDialog by remember { mutableStateOf<LibraryDatabase.Session?>(null) }
+        androidx.activity.compose.BackHandler(viewing != null || page != "dialog" || typing) {
+            if (viewing != null) viewing = null else if (typing) typing = false else navigate("dialog")
         }
-        if (!sourcePicker && selected.isNotEmpty()) {
-            Button(onClick = { if (state.running) stop() else requestStart() }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
-                Text(if (state.running) "Остановить" else "Продолжить")
+        LaunchedEffect(state.photoSource, state.videoSource, state.running) {
+            if (state.running) { selected = state.photoSource; selectedVideo = state.videoSource }
+        }
+        LaunchedEffect(state.navigationRequest) {
+            state.navigationRequest?.let { request ->
+                navigate(request.destination)
+                BobRuntime.state.update { if (it.navigationRequest?.id == request.id) it.copy(navigationRequest = null) else it }
             }
         }
+        LaunchedEffect(state.running, state.status) {
+            if (state.running && (state.status.startsWith("Спит") || state.status.startsWith("Слушает"))) {
+                queuedCommand?.let { queued -> queuedCommand = null; awakeCommand(queued) }
+            }
         }
-        viewing?.let { item ->
-            AlertDialog(onDismissRequest = { viewing = null }, title = { Text(item.label) }, text = {
-                if (item.type == "photo") {
-                    val bitmap = remember(item.path) { android.graphics.BitmapFactory.decodeFile(item.path) }
-                    bitmap?.let { Image(it.asImageBitmap(), item.label, Modifier.fillMaxWidth()) }
-                } else {
-                    androidx.compose.ui.viewinterop.AndroidView(factory = { context -> android.widget.VideoView(context).apply {
-                        setVideoPath(item.path)
-                        setMediaController(android.widget.MediaController(context).also { it.setAnchorView(this) })
-                        setOnPreparedListener { start() }
-                    } }, modifier = Modifier.fillMaxWidth().height(280.dp), onRelease = { it.stopPlayback() })
+        LaunchedEffect(state.running, state.needsResume) {
+            if (!state.running && state.needsResume) queuedCommand = null
+        }
+        LaunchedEffect(state.status) {
+            val normal = listOf("Спит", "Слушает", "Загрузка", "Делаю фото", "Запись видео", "Очищаю", "Думаю", "Говорю")
+            if (state.status.isNotBlank() && normal.none { state.status.startsWith(it) } && !state.pendingConfirmation && !state.needsResume) {
+                snackbar.currentSnackbarData?.dismiss()
+                snackbar.showSnackbar(state.status)
+            }
+        }
+        Surface(Modifier.fillMaxSize()) {
+            BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+                val expanded = maxWidth >= 840.dp
+                Row(Modifier.fillMaxSize()) {
+                    if (expanded) NavigationRail {
+                        listOf("dialog" to "Разговор", "sessions" to "Диалоги", "media" to "Медиа", "devices" to "Устройства", "configuration" to "Конфигурация").forEachIndexed { index, (id, label) ->
+                            NavigationRailItem(selected = page == id, onClick = { navigate(id) }, icon = { BobIcon(listOf(R.drawable.ui_chat, R.drawable.ui_history, R.drawable.ui_media, R.drawable.ui_devices, R.drawable.ui_settings)[index], label) }, label = { Text(label) })
+                        }
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        val current = state.sessions.firstOrNull { it.id == state.selectedDialog }
+                        val title = if (viewing != null) "Медиа" else when (page) {
+                            "sessions" -> "Диалоги"; "media" -> "Медиа"; "configuration" -> "Конфигурация"; "devices" -> "Устройства"; else -> current?.title ?: "Боб"
+                        }
+                        PageBar(title, if (page != "dialog" || viewing != null) ({ if (viewing != null) viewing = null else navigate("dialog") }) else null,
+                            if (page == "dialog" && viewing == null) "Боб · " + if (!state.running) "Остановлен" else when (state.activity) { InteractionActivity.THINKING -> "Думает"; InteractionActivity.SPEAKING -> "Отвечает"; InteractionActivity.RECORDING -> "Записывает видео"; InteractionActivity.FINALIZING -> "Сохраняет видео"; else -> if (state.mode == ListeningMode.AWAKE) "Слушает" else "Спит" } else null) {
+                            if (viewing == null) Box {
+                                BobIconButton(if (page == "devices") R.drawable.ui_plus else R.drawable.ui_more, if (page == "devices") "Добавить устройство" else "Действия Боба", { if (page == "devices") setting = "add-device" else more = true })
+                                DropdownMenu(more, { more = false }) {
+                                    listOf("sessions" to "Диалоги", "media" to "Медиа", "devices" to "Устройства", "configuration" to "Конфигурация").forEach { (id, label) -> DropdownMenuItem({ Text(label) }, { more = false; navigate(id) }) }
+                                    HorizontalDivider()
+                                    DropdownMenuItem({ Text(if (state.running) "Остановить" else "Продолжить") }, { more = false; if (state.running) stop() else requestStart() })
+                                    if (state.running) DropdownMenuItem({ Text(if (state.mode == ListeningMode.AWAKE) "Боб, спи" else "Разбудить") }, { more = false; railAction("voice") })
+                                }
+                            }
+                        }
+                        if (state.pendingConfirmation) Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text(state.answer, style = MaterialTheme.typography.bodyMedium)
+                                Row { TextButton(onClick = { command("Подтверждаю удаление") }) { Text("Подтвердить удаление") }; TextButton(onClick = { command("Боб, отмена") }) { Text("Отмена") } }
+                            }
+                        }
+                        if (state.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
+                            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(if (state.activity == InteractionActivity.RECORDING) "Запись видео со звуком" else "Сохранение видео…", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                TextButton(onClick = { command("Боб, стоп видео") }, enabled = state.activity == InteractionActivity.RECORDING) { Text("Завершить") }
+                            }
+                        }
+                        if (state.needsCameraPermission || state.needsScreenConsent || state.needsResume || !state.running && page !in listOf("configuration", "devices") || state.running && state.mode == ListeningMode.ASLEEP && (page in listOf("sessions", "media") || typing)) {
+                            Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(when { state.needsCameraPermission -> "Нужен доступ к камере"; state.needsScreenConsent -> "Нужен доступ к экрану"; !state.running -> if (state.needsResume) state.status else "Боб остановлен"; else -> "Разбудите Боба для действий" }, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                TextButton(onClick = { when { state.needsCameraPermission -> requestCameras(); state.needsScreenConsent -> requestScreenConsent(); state.running -> command("Боб, проснись"); else -> requestStart() } }) { Text(if (state.running && state.mode == ListeningMode.ASLEEP) "Разбудить" else "Продолжить") }
+                            }
+                        }
+                        if (state.voiceMissing) TextButton(onClick = { runCatching { startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) } }) { Text("Установить русский голос") }
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            val item = viewing?.let { saved -> state.media.firstOrNull { it.id == saved.id } }
+                            if (viewing != null && item != null) MediaDetails(item, state) else when (page) {
+                                "configuration" -> Configuration(prefs, settingsRevision) { key -> if (key == "devices") navigate("devices") else if (key == "voice-config") { navigate("dialog"); awakeCommand("Боб, настройка") } else setting = key }
+                                "devices" -> DevicesScreen(state)
+                                "sessions" -> Dialogs(state, { id -> navigate("dialog"); awakeCommand("@select:$id") }, { title -> navigate("dialog"); awakeCommand("@new:$title") }, { id -> awakeCommand("@close-session:$id") }, { id -> deleteDialog = state.sessions.firstOrNull { it.id == id } }, { query -> awakeCommand("Найди разговор про $query") })
+                                "media" -> MediaLibrary(state, { viewing = it }, { video -> railAction(if (video) "video" else "photo") })
+                                else -> Conversation(state, ::awakeCommand)
+                            }
+                        }
+                        if (viewing == null && page == "dialog") {
+                            if (typing) Composer(state, prefs, { typing = false }, ::awakeCommand) else ActionRail(state, ::railAction)
+                        }
+                    }
                 }
-            }, confirmButton = { TextButton(onClick = { viewing = null }) { Text("Закрыть") } })
+                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (page == "dialog" && !typing) 204.dp else 16.dp))
+            }
         }
+        deleteDialog?.let { item -> AlertDialog(onDismissRequest = { deleteDialog = null }, title = { Text("Удалить диалог?") }, text = { Text("«${item.title}»\n\nПереписка будет удалена. Фото и видео останутся в медиа.") }, confirmButton = { TextButton(onClick = { deleteDialog = null; awakeCommand("@delete-session:${item.id}") }) { Text("Продолжить") } }, dismissButton = { TextButton(onClick = { deleteDialog = null }) { Text("Отмена") } }) }
         if (showSettings) SettingsDialog()
+        setting?.let { key -> if (key in listOf("recognition", "server")) FocusedSettings(key) else SettingSheet(key, state) }
     }
-    @Composable private fun SettingsDialog() {
+
+    @Composable private fun DevicesScreen(state: BobState) {
+        var picking by remember { mutableStateOf<String?>(null) }
+        val editable = !state.running || state.activity == InteractionActivity.IDLE
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
+            SectionTitle("Камеры")
+            if (cameras.isEmpty()) Text("Подключите камеру или разрешите доступ к камерам телефона.", style = MaterialTheme.typography.bodyMedium)
+            cameras.forEach { (id, label) -> SettingRow(if (id.startsWith("usb:")) R.drawable.ui_video else R.drawable.ui_phone, label, if (id.startsWith("usb:")) "USB · Подключена" else "Доступна", { picking = "photo" }) }
+            Spacer(Modifier.height(24.dp))
+            SettingRow(R.drawable.ui_photo, "Источник фото", sourceLabel(selected), { picking = "photo" }, editable)
+            SettingRow(R.drawable.ui_video, "Источник видео", sourceLabel(selectedVideo), { picking = "video" }, editable)
+            if (!editable) Text("Дождитесь завершения текущего действия, затем измените источники.", style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { requestCameras() }) { Text("Найти камеры") }
+            if (selected.startsWith("usb:") || selectedVideo.startsWith("usb:")) TextButton(onClick = { if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestCameras() else runCatching { listOf(selected, selectedVideo).filter { it.startsWith("usb:") }.distinct().forEach { UsbCameraSource.requestPermission(this@MainActivity, it) } }.onFailure { BobRuntime.status(it.message ?: "USB-камера недоступна") } }) { Text("Доступ к USB-камере") }
+            Spacer(Modifier.height(32.dp)); SectionTitle("Диагностика")
+            SettingRow(R.drawable.ui_obd, "OBD-II", "Подключение пока недоступно", { setting = "obd" })
+            Text("Запись экрана недоступна. Звук видео — с микрофона телефона.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 24.dp))
+        }
+        picking?.let { target ->
+            var chosen by remember(target) { mutableStateOf(if (target == "photo") selected else selectedVideo) }
+            val choices = if (target == "photo") listOf("screen" to "Экран") + cameras + headsets else listOf("" to "Отключено") + cameras
+            AlertDialog(onDismissRequest = { picking = null }, title = { Text(if (target == "photo") "Источник фото" else "Источник видео") }, text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    choices.forEach { (id, label) -> Row(Modifier.fillMaxWidth().selectable(chosen == id, enabled = editable, role = Role.RadioButton, onClick = { chosen = id }).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { RadioButton(chosen == id, null); Text(label) } }
+                    if (target == "video") Text("Экран — видео недоступно", style = MaterialTheme.typography.bodySmall)
+                }
+            }, confirmButton = { TextButton(onClick = { saveCaptureSources(if (target == "photo") chosen else selected, if (target == "video") chosen else selectedVideo); picking = null }, enabled = editable && (target == "video" || chosen.isNotEmpty())) { Text("Сохранить источники") } }, dismissButton = { TextButton(onClick = { picking = null }) { Text("Отмена") } })
+        }
+    }
+
+    @Composable private fun MediaDetails(item: LibraryDatabase.Media, state: BobState) {
+        var more by remember { mutableStateOf(false) }; var action by remember { mutableStateOf<String?>(null) }
+        var label by remember(item.id, item.label) { mutableStateOf(item.label) };var play by remember(item.id) { mutableStateOf(false) }
+        val usable = state.running && state.mode == ListeningMode.AWAKE && state.activity !in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)
+        val stagedTarget = state.sessions.firstOrNull { it.id == item.stagedSession }
+        val target = state.sessions.firstOrNull { it.id == state.selectedDialog && !it.closed && !it.configuration }
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth().background(androidx.compose.ui.graphics.Color(0xFF121B27))) {
+                if (play && item.type == "video") androidx.compose.ui.viewinterop.AndroidView(factory = { context -> android.widget.VideoView(context).apply { setVideoPath(item.path); setMediaController(android.widget.MediaController(context).also { it.setAnchorView(this) }); setOnPreparedListener { start() } } }, onRelease = { it.stopPlayback() }, modifier = Modifier.fillMaxSize())
+                else { MediaThumbnail(item, Modifier.fillMaxSize(), true); if (item.type == "video") FilledIconButton(onClick = { play = true }, modifier = Modifier.align(Alignment.Center).size(64.dp)) { BobIcon(R.drawable.ui_play, "Воспроизвести видео") } }
+            }
+            Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState()).padding(24.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(item.label, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    Box { BobIconButton(R.drawable.ui_more, "Действия с файлом", { more = true }); DropdownMenu(more, { more = false }) { listOf("rename" to "Переименовать", "send" to "Отправить Бобу…", "delete" to "Удалить…").forEach { (id, title) -> DropdownMenuItem({ Text(title) }, { more = false; action = id }, enabled = usable) } } }
+                }
+                Text((if (item.type == "video") "Видео · ${durationLabel(item.durationMs)}" else "Фото") + " · ${sourceLabel(item.source)} · ${dateLabel(item.created)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (item.staged) "Прикреплено к «${stagedTarget?.title ?: "сохранённому диалогу"}»" else target?.let { "В диалог «${it.title}»" } ?: "Сначала выберите диалог", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 20.dp))
+            }
+            Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
+                Button(onClick = { if (target == null && !item.staged) action = "pick" else awakeCommand("@stage:${item.id}") }, enabled = usable, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { BobIcon(R.drawable.ui_attach); Spacer(Modifier.width(12.dp)); Text(if (item.staged) "Открепить от диалога" else "Прикрепить к диалогу") }
+                Text("Прикрепление не отправляет файл", style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (action == "rename") AlertDialog(onDismissRequest = { action = null }, title = { Text("Переименовать") }, text = { OutlinedTextField(label, { label = it.take(160) }, label = { Text("Название") }) }, confirmButton = { TextButton(enabled = usable && label.isNotBlank(), onClick = { awakeCommand("@rename:${item.id}:${label.trim()}"); action = null }) { Text("Сохранить") } }, dismissButton = { TextButton(onClick = { action = null }) { Text("Отмена") } })
+        if (action == "delete") AlertDialog(onDismissRequest = { action = null }, title = { Text("Удалить файл?") }, text = { Text("«${item.label}»\n${dateLabel(item.created)}\n\nФайл будет удалён с телефона.") }, confirmButton = { TextButton(enabled = usable, onClick = { action = null; viewing = null; awakeCommand("@delete:${item.id}") }) { Text("Продолжить") } }, dismissButton = { TextButton(onClick = { action = null }) { Text("Отмена") } })
+        if (action == "pick" || action == "send" && target == null) AlertDialog(onDismissRequest = { action = null }, title = { Text("Выберите диалог") }, text = { Text("Откройте или создайте диалог перед прикреплением и отправкой.") }, confirmButton = { TextButton(onClick = { action = null; navigate("sessions") }) { Text("Диалоги") } }, dismissButton = { TextButton(onClick = { action = null }) { Text("Отмена") } })
+        if (action == "send" && target != null) AlertDialog(onDismissRequest = { action = null }, title = { Text("Отправить на анализ?") }, text = { Text("«${item.label}»\nВ диалог «${target.title}».\n\n" + if (item.type == "video") "Боб получит отдельные кадры и расшифровку звука." else "Фото будет отправлено Бобу.") }, confirmButton = { TextButton(enabled = usable, onClick = { action = null; navigate("dialog"); awakeCommand("@send:${item.id}:${target.id}") }) { Text("Отправить") } }, dismissButton = { TextButton(onClick = { action = null }) { Text("Отмена") } })
+    }
+
+    private fun sourceLabel(id: String): String = when {
+        id.isEmpty() -> "Отключено"
+        id == "screen" -> "Экран"
+        else -> (cameras + headsets).firstOrNull { it.first == id }?.second
+            ?: if (id.startsWith("usb:")) "USB-камера (${id.removePrefix("usb:")})" else if (id.startsWith("headset:")) "Гарнитура E12 (${id.removePrefix("headset:")})" else "Камера ${id.removePrefix("camera:")}"
+    }
+    private fun requestCameras() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            cameraPermissionPending = true; permissions.launch(arrayOf(Manifest.permission.CAMERA))
+        } else listCameras()
+    }
+    private fun saveCaptureSources(photo: String, video: String) {
+        if (BobRuntime.state.value.running) {
+            startService(Intent(this, BobService::class.java).setAction(BobService.CAPTURE_SOURCES)
+                .putExtra(BobService.PHOTO_SOURCE, photo).putExtra(BobService.VIDEO_SOURCE, video))
+        } else {
+            prefs.setCaptureSources(photo, video)
+            selected = photo; selectedVideo = video
+            BobRuntime.state.update { it.copy(photoSource = photo, videoSource = video, status = "Источники фото и видео сохранены") }
+        }
+    }
+    @Composable private fun FocusedSettings(kind: String) { SettingsDialog(kind) }
+    @Composable private fun SettingSheet(key: String, state: BobState) {
+        var rate by remember { mutableFloatStateOf(prefs.ttsRate) }
+        var seconds by remember { mutableIntStateOf(prefs.recordingSeconds) }
+        var mib by remember { mutableIntStateOf(prefs.recordingMiB) }
+        val title = when(key) { "tts" -> "Голос Боба"; "limits" -> "Ограничения видео"; "obd" -> "OBD-II"; else -> "Добавить устройство" }
+        AlertDialog(onDismissRequest={setting=null},title={Text(title)},text={
+            Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                when(key) {
+                    "tts" -> {
+                        Text("Русский · Системный голос Android")
+                        Text("Скорость речи: ${"%.1f".format(rate)}×")
+                        Slider(value=rate,onValueChange={rate=it},valueRange=0.5f..2f,steps=14)
+                        TextButton(onClick={runCatching { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }.onFailure { BobRuntime.status("Откройте настройки синтеза речи Android") }}){Text("Голос в настройках Android")}
+                        if(state.running)Text("Боб остановится перед применением.",style=MaterialTheme.typography.bodySmall)
+                    }
+                    "limits" -> {
+                        Text("Запись остановится при достижении любого ограничения.")
+                        Text("Длительность: $seconds секунд")
+                        Slider(seconds.toFloat(),{seconds=it.toInt()},valueRange=5f..120f,steps=114)
+                        Text("Размер файла: $mib МБ")
+                        Slider(mib.toFloat(),{mib=it.toInt()},valueRange=5f..200f,steps=194)
+                        if(state.activity!=InteractionActivity.IDLE)Text("Дождитесь завершения текущего действия.",style=MaterialTheme.typography.bodySmall)
+                    }
+                    "obd" -> Text("Подключение диагностических адаптеров пока недоступно. Поддерживаемые модели и способы подключения ещё не определены.")
+                    else -> {
+                        SettingRow(R.drawable.ui_video,"Подключить камеру","USB или камера телефона",{setting=null;requestCameras()})
+                        SettingRow(R.drawable.ui_obd,"Подключить OBD-II","Пока недоступно",{setting="obd"})
+                    }
+                }
+            }
+        },confirmButton={
+            TextButton(enabled=(key!="limits"||state.activity==InteractionActivity.IDLE)&&(key!="tts"||state.activity !in setOf(InteractionActivity.RECORDING,InteractionActivity.FINALIZING)),onClick={
+                if (key == "tts" && BobRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@TextButton
+                when(key) { "tts"->{if(state.running)stop();prefs.ttsRate=rate};"limits"->{prefs.recordingSeconds=seconds;prefs.recordingMiB=mib} }
+                settingsRevision++;setting=null
+            }){Text(if(key in listOf("tts","limits"))if(key=="tts"&&state.running)"Остановить и применить" else "Применить" else "Закрыть")}
+        },dismissButton={if(key in listOf("tts","limits"))TextButton(onClick={setting=null}){Text("Отмена")}})
+    }
+
+    @Composable private fun SettingsDialog(kind: String? = null) {
+        val liveState by BobRuntime.state.collectAsStateWithLifecycle()
         var url by remember { mutableStateOf(prefs.serverUrl) }
         var token by remember { mutableStateOf(prefs.token) }
         var transcriptionEngine by remember { mutableStateOf(prefs.transcriptionEngine) }
@@ -271,8 +433,9 @@ class MainActivity : ComponentActivity() {
             }
         }
         var error by remember { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { showSettings = false }, title = { Text("Настройки Боба") }, text = {
+        AlertDialog(onDismissRequest = { showSettings = false; setting = null }, title = { Text(if (kind == "server") "Сервер" else if (kind == "recognition") "Распознавание речи" else "Настройки Боба") }, text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (kind != "server") {
                 Text("Распознавание речи", style = MaterialTheme.typography.titleMedium)
                 TranscriptionEngine.entries.forEach { engine ->
                     val enabled = engine != TranscriptionEngine.ANDROID || androidAvailability?.let { it.ready || it.canDownload } == true
@@ -292,20 +455,34 @@ class MainActivity : ComponentActivity() {
                     TranscriptionEngine.ANDROID -> "Встроенное офлайн-распознавание Android. Аудио остаётся на устройстве; вопрос и снимок отправляются на сервер для ответа."
                     TranscriptionEngine.OPENAI -> "Аудиовопрос отправляется в OpenAI через сервер. Это платное распознавание; ключ остаётся на сервере."
                 })
+                }
+                if (kind != "recognition") {
                 Text("Укажите HTTPS-адрес сервера и токен. Для публичного HTTPS-адреса Tailscale на телефоне не нужен. Для частного HTTP-адреса 100.x.x.x подключите Tailscale. Ключи AI остаются на сервере.")
                 OutlinedTextField(url, { url = it }, label = { Text("Адрес сервера (HTTPS)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                 OutlinedTextField(token, { token = it }, label = { Text("Токен доступа") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                }
+                if (liveState.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) Text("Сначала завершите и сохраните видео.", style = MaterialTheme.typography.bodySmall)
+                else if (liveState.running) Text("Боб остановится перед применением.", style = MaterialTheme.typography.bodySmall)
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             }
-        }, confirmButton = { TextButton(onClick = {
+        }, confirmButton = { TextButton(enabled = liveState.activity !in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING), onClick = {
+            if (BobRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@TextButton
             val parsed = ServerAddress.normalize(url)
-            if (transcriptionEngine == TranscriptionEngine.ANDROID && androidAvailability?.ready != true) error = androidAvailability?.message ?: "Дождитесь проверки русского языка Android"
-            else if (parsed == null) error = "Используйте HTTPS или HTTP-адрес Tailscale (100.64–127.x.x), без параметров, фрагмента и пароля"
-            else if (token.trim().length < 32) error = "Токен должен содержать не менее 32 символов"
+            if (kind != "server" && transcriptionEngine == TranscriptionEngine.ANDROID && androidAvailability?.ready != true) error = androidAvailability?.message ?: "Дождитесь проверки русского языка Android"
+            else if (kind != "recognition" && parsed == null) error = "Используйте HTTPS или HTTP-адрес Tailscale (100.64–127.x.x), без параметров, фрагмента и пароля"
+            else if (kind != "recognition" && token.trim().length < 32) error = "Токен должен содержать не менее 32 символов"
             else {
-                prefs.serverUrl = parsed; prefs.token = token; prefs.transcriptionEngine = transcriptionEngine; showSettings = false
-                if (selected.isNotEmpty() && prefs.wanted) requestStart()
+                if (BobRuntime.state.value.running) stop()
+                if (kind != "recognition") { prefs.serverUrl = requireNotNull(parsed); prefs.token = token }
+                if (kind != "server") prefs.transcriptionEngine = transcriptionEngine
+                showSettings = false; setting = null; settingsRevision++
+                if (kind == "server" || kind == null) {
+                    LocalLibrary(this@MainActivity, prefs).use { library ->
+                        val selectedId = prefs.selectedDialog?.takeIf { library.index.session(it) != null }
+                        BobRuntime.state.update { it.copy(sessions = library.index.sessions(), media = library.index.media(), selectedDialog = selectedId, history = selectedId?.let { id -> library.index.messages(id) }.orEmpty(), answer = "", transcript = "", attachments = emptyList()) }
+                    }
+                }
             }
-        }) { Text("Сохранить") } }, dismissButton = { TextButton(onClick = { showSettings = false }) { Text("Отмена") } })
+        }) { Text(if (liveState.running) "Остановить и сохранить" else "Сохранить") } }, dismissButton = { TextButton(onClick = { showSettings = false; setting = null }) { Text("Отмена") } })
     }
 }

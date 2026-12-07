@@ -1,0 +1,4 @@
+<resources>
+    <!-- ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED: preserve large-screen rotation. -->
+    <integer name="bob_screen_orientation">-1</integer>
+</resources>

@@ -40,5 +40,15 @@ class LocalLibrary(context: Context, prefs: BobPreferences) : AutoCloseable {
     fun context(): JSONObject = JSONObject().put("sessions", JSONArray(index.sessions().take(100).map { sessionJson(it) })).put("media", JSONArray(index.media().take(100).map { mediaJson(it) }))
     fun sessionJson(item: LibraryDatabase.Session) = JSONObject().put("id", item.id).put("title", item.title).put("created", item.created).put("closed", item.closed).put("configuration", item.configuration)
     fun mediaJson(item: LibraryDatabase.Media) = JSONObject().put("id", item.id).put("kind", item.type).put("label", item.label).put("created", item.created).put("source", item.source).put("duration_ms", item.durationMs).put("staged", item.staged)
+    /** Only this dialog's photos, explicitly attached photos, and its staged photos are eligible. */
+    fun questionPhotos(session: String?): List<LibraryDatabase.Media> {
+        if (session == null) return emptyList()
+        val attached = index.messages(session).takeLast(100).flatMap { message ->
+            val ids = org.json.JSONArray(message.attachments)
+            (0 until ids.length()).map { ids.getString(it) }
+        }.toSet()
+        return index.media().filter { it.type == "photo" &&
+            (it.session == session || it.id in attached || it.staged && it.stagedSession == session) }
+    }
     override fun close() = db.close()
 }

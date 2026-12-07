@@ -12,6 +12,11 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 data class BobAnswer(val transcript: String, val answer: String)
+internal class BackendException(val code: String, message: String) : IOException(message) {
+    companion object {
+        fun from(error: JSONObject) = BackendException(error.optString("code"), error.optString("message", "Ошибка сервера"))
+    }
+}
 class BackendClient(private val prefs: BobPreferences) {
     private val client = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(155, TimeUnit.SECONDS).callTimeout(160, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).pingInterval(15, TimeUnit.SECONDS).build()
     private val socket = TurnSocket(client, prefs)
@@ -61,7 +66,8 @@ class BackendClient(private val prefs: BobPreferences) {
                 override fun onResponse(call: Call, response: Response) {
                     try { response.use {
                         val raw = it.body?.string() ?: error("Сервер вернул пустой ответ")
-                        if (!it.isSuccessful) error(runCatching { JSONObject(raw).getJSONObject("error").getString("message") }.getOrDefault("Ошибка сервера: ${it.code}"))
+                        if (!it.isSuccessful) throw runCatching { BackendException.from(JSONObject(raw).getJSONObject("error")) }
+                            .getOrDefault(BackendException("http_error", "Ошибка сервера: ${it.code}"))
                         if (continuation.isActive) continuation.resume(raw)
                     } } catch (e: Exception) { if (continuation.isActive) continuation.resumeWithException(e) }
                 }

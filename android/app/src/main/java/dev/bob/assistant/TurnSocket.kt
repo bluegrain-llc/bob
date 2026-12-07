@@ -88,7 +88,7 @@ internal class TurnSocket(private val client: OkHttpClient, private val prefs: B
                             check(connection.send(JSONObject().put("type", "tool_result").put("request", receipt).toString())) { "Не удалось передать результат. Файл сохранён" }
                         }
                         "result" -> { complete = true; return@withTimeout message.getJSONObject("response") }
-                        "error" -> throw IOException(message.getJSONObject("error").getString("message"))
+                        "error" -> throw BackendException.from(message.getJSONObject("error"))
                         else -> error("Неизвестное событие сервера")
                     }
                 }

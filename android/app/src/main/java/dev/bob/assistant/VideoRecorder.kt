@@ -19,7 +19,7 @@ import java.nio.ByteOrder
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** CameraX supplies a codec surface; microphone PCM comes exclusively from VoiceEngine. */
+/** CameraX or UVC supplies a codec surface; microphone PCM comes exclusively from VoiceEngine. */
 @androidx.annotation.OptIn(markerClass = [ExperimentalCamera2Interop::class])
 class VideoRecorder(private val context: Context, private val owner: LifecycleOwner, private val library: LocalLibrary,
     private val sourceId: String, private val session: String?, private val scope: CoroutineScope,
@@ -33,6 +33,8 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
     private val rawVideo = File(dir, "video.mp4")
     private var codec: MediaCodec? = null
     private var preview: Preview? = null
+    private var usb: UsbCameraSource? = null
+    private var usbSurface: android.view.Surface? = null
     private var drain: Deferred<Unit>? = null
     private var startNano = 0L
     private var startBootNano = 0L
@@ -48,7 +50,7 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
     private var orientationHint = 0
 
     suspend fun start() {
-        check(sourceId.startsWith("camera:")) { "Запись видео экрана пока не поддерживается" }
+        check(supportsVideo(sourceId)) { "Запись видео из этого источника не поддерживается" }
         // Refuse a device without AAC rather than silently producing a silent movie.
         val audioFormat = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, 16000, 1).apply {
             setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC); setInteger(MediaFormat.KEY_BIT_RATE, 64000)
@@ -56,42 +58,63 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
         check(MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(audioFormat) != null) { "Устройство не поддерживает видео со звуком AAC" }
         item.path = File(dir, "clean.mp4").absolutePath; library.index.save(item)
         try {
-            val provider = CameraSource.provider(context)
-            val info = provider.availableCameraInfos.firstOrNull { "camera:${Camera2CameraInfo.from(it).cameraId}" == sourceId }
-                ?: error("Выбранная камера недоступна")
-            val selector = CameraSelector.Builder().addCameraFilter { it.filter { candidate -> candidate == info } }.build()
-            val useCase = Preview.Builder().setResolutionSelector(ResolutionSelector.Builder()
-                .setResolutionStrategy(ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER)).build()).build()
-            orientationHint = info.getSensorRotationDegrees(useCase.targetRotation)
-            preview = useCase
-            val ready = CompletableDeferred<Unit>()
-            useCase.setSurfaceProvider { request ->
-                if (ready.isCompleted) { request.willNotProvideSurface(); return@setSurfaceProvider }
-                try {
-                    val size = request.resolution
-                    check(size.width.toLong() * size.height <= 1280L * 720) { "Камера не поддерживает запись 720p" }
-                    item.width = size.width; item.height = size.height; library.index.save(item)
-                    val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-                    codec = encoder
-                    val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, size.width, size.height).apply {
-                        setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-                        setInteger(MediaFormat.KEY_BIT_RATE, 4_000_000); setInteger(MediaFormat.KEY_FRAME_RATE, 30); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            if (sourceId.startsWith("usb:")) {
+                val camera = UsbCameraSource.open(context, sourceId) {
+                    captureFailed = true
+                    if (limitReached.compareAndSet(false, true)) scope.launch { onLimit() }
+                }
+                usb = camera
+                val surface = prepareEncoder(camera.width, camera.height)
+                usbSurface = surface
+                camera.addSurface(surface)
+                withTimeout(8000) {
+                    while (firstVideoUs == null) {
+                        if (drain?.isCompleted == true) drain?.await()
+                        delay(20)
                     }
-                    encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-                    val surface = encoder.createInputSurface()
-                    startNano = System.nanoTime()
-                    startBootNano = android.os.SystemClock.elapsedRealtimeNanos()
-                    pcm = FileOutputStream(pcmFile); accepting = true
-                    encoder.start()
-                    drain = scope.async(Dispatchers.IO) { val context = currentCoroutineContext(); drainVideo(encoder) { context.ensureActive() } }
-                    request.provideSurface(surface, ContextCompat.getMainExecutor(context)) { surface.release() }
-                    ready.complete(Unit)
-                } catch (e: Exception) { request.willNotProvideSurface(); ready.completeExceptionally(e) }
+                }
+            } else {
+                val provider = CameraSource.provider(context)
+                val info = provider.availableCameraInfos.firstOrNull { "camera:${Camera2CameraInfo.from(it).cameraId}" == sourceId }
+                    ?: error("Выбранная камера недоступна")
+                val selector = CameraSelector.Builder().addCameraFilter { it.filter { candidate -> candidate == info } }.build()
+                val useCase = Preview.Builder().setResolutionSelector(ResolutionSelector.Builder()
+                    .setResolutionStrategy(ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER)).build()).build()
+                orientationHint = info.getSensorRotationDegrees(useCase.targetRotation)
+                preview = useCase
+                val ready = CompletableDeferred<Unit>()
+                useCase.setSurfaceProvider { request ->
+                    if (ready.isCompleted) { request.willNotProvideSurface(); return@setSurfaceProvider }
+                    try {
+                        val size = request.resolution
+                        check(size.width.toLong() * size.height <= 1280L * 720) { "Камера не поддерживает запись 720p" }
+                        val surface = prepareEncoder(size.width, size.height)
+                        request.provideSurface(surface, ContextCompat.getMainExecutor(context)) { surface.release() }
+                        ready.complete(Unit)
+                    } catch (e: Exception) { request.willNotProvideSurface(); ready.completeExceptionally(e) }
+                }
+                provider.bindToLifecycle(owner, selector, useCase)
+                withTimeout(10_000) { ready.await() }
             }
-            provider.bindToLifecycle(owner, selector, useCase)
-            withTimeout(10_000) { ready.await() }
             timer = scope.launch { delay(limitSeconds * 1000L); if (limitReached.compareAndSet(false, true)) onLimit() }
         } catch (e: Exception) { BobRuntime.voiceDiagnostics?.invoke("video failed: ${e.message}"); abort(); throw e }
+    }
+    private fun prepareEncoder(width: Int, height: Int): android.view.Surface {
+        item.width = width; item.height = height; library.index.save(item)
+        val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+        codec = encoder
+        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
+            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+            setInteger(MediaFormat.KEY_BIT_RATE, 4_000_000); setInteger(MediaFormat.KEY_FRAME_RATE, 30); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+        }
+        encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        val surface = encoder.createInputSurface()
+        startNano = System.nanoTime()
+        startBootNano = android.os.SystemClock.elapsedRealtimeNanos()
+        pcm = FileOutputStream(pcmFile); accepting = true
+        encoder.start()
+        drain = scope.async(Dispatchers.IO) { val context = currentCoroutineContext(); drainVideo(encoder) { context.ensureActive() } }
+        return surface
     }
     @Synchronized fun append(samples: ShortArray, length: Int, offset: Long, sampleTimeNanos: Long) {
         if (!accepting) return
@@ -139,10 +162,12 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
             File(dir, "cleanup.json").writeText(org.json.JSONObject().put("mute_from", mutedFrom).put("samples", writtenSamples).toString())
         }
         try {
+            usb?.close(); usb = null
             codec?.signalEndOfInputStream()
             withTimeout(10_000) { drain?.await() }
             preview?.let { CameraSource.provider(context).unbind(it) }; preview = null
             codec?.stop(); codec?.release(); codec = null
+            usbSurface?.release(); usbSurface = null
             check(!captureFailed) { "Не удалось записать звук. Видео не сохранено" }
             check(writtenSamples > 0 && rawVideo.length() > 0) { "Не удалось записать видео со звуком" }
             withContext(Dispatchers.IO) {
@@ -235,9 +260,11 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
     }
     suspend fun abort() {
         timer?.cancel(); synchronized(this) { accepting = false; runCatching { pcm?.close() }; pcm = null }
+        usb?.close(); usb = null
         runCatching { codec?.signalEndOfInputStream() }
         withContext(NonCancellable) { runCatching { withTimeout(3000) { drain?.await() } }; preview?.let { runCatching { CameraSource.provider(context).unbind(it) } } }
         preview = null; runCatching { codec?.stop() }; runCatching { codec?.release() }; codec = null
+        usbSurface?.release(); usbSurface = null
         item.status = "failed"; library.index.save(item); dir.deleteRecursively()
     }
 }

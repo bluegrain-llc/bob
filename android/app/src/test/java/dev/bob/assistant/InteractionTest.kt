@@ -4,6 +4,29 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class InteractionTest {
+    @Test fun shortActionPhrasesAreExactAndDoNotRunWhileAsleep() {
+        val phrases = mapOf("фото" to LocalCommand.PHOTO, "видео" to LocalCommand.VIDEO_START,
+            "стоп видео" to LocalCommand.VIDEO_STOP, "текст" to LocalCommand.TEXT,
+            "устройства" to LocalCommand.DEVICES, "диалоги" to LocalCommand.DIALOGS,
+            "медиа" to LocalCommand.MEDIA, "конфигурация" to LocalCommand.SETTINGS)
+        phrases.forEach { (phrase, expected) ->
+            assertEquals(expected, CommandRouter.route("Боб, $phrase", true)!!.command)
+            assertNull(CommandRouter.route("Боб, $phrase", false))
+            assertNull(CommandRouter.route("Боб, не $phrase", true))
+            assertNull(CommandRouter.route("Если скажу Боб $phrase", true))
+            assertNull(CommandRouter.route("Боб $phrase потом", true))
+        }
+        assertEquals(LocalCommand.PHOTO, LocalCommandGrammar.confirm("бог фото", "боб фото")!!.command)
+        assertNull(LocalCommandGrammar.confirm("боб не фото", "боб фото"))
+    }
+    @Test fun shortVideoStopTracksSplitRecognitionAndPreservesCleanupBoundary() {
+        val controls = RecordingControls()
+        assertNull(controls.feed("Боб", 100, 1000))
+        assertNull(controls.feed("стоп", 1500, 2500))
+        val stop = controls.feed("видео", 3000, 4000)!!
+        assertEquals(LocalCommand.VIDEO_STOP, stop.command.command)
+        assertEquals(100L, stop.start)
+    }
     @Test fun asleepAcceptsOnlyWakeAndPreservesQuestion() {
         listOf("сделай фото", "Боб смотри что это", "Боб спи", "почему гудит генератор").forEach { assertNull(CommandRouter.route(it, false)) }
         val wake = CommandRouter.route("Боб, проснись! Почему гудит генератор?", false)!!
@@ -14,6 +37,12 @@ class InteractionTest {
         assertEquals(LocalCommand.PHOTO, CommandRouter.route("Боб, сделай фото", true)!!.command)
         assertEquals(LocalCommand.VIDEO_START, CommandRouter.route("Боб, начни запись видео", true)!!.command)
         assertEquals(LocalCommand.VIDEO_STOP, CommandRouter.route("Боб, останови запись", true)!!.command)
+    }
+    @Test fun lookQuestionsReachTheModelWithoutAnAutomaticCapture() {
+        listOf("Боб, посмотри ещё раз на это фото", "Боб, смотри, что написано на снимке?",
+            "Боб, посмотри на то, что сейчас перед камерой", "Опиши видимые цвета и формы подробнее")
+            .forEach { assertNull(it, CommandRouter.route(it, true)) }
+        assertEquals(LocalCommand.PHOTO, CommandRouter.route("Боб, сделай фото", true)!!.command)
     }
     @Test fun sleepAndSelectionRejectLateResponsesAndInvalidateConfirmations() {
         val bob = InteractionCoordinator("one"); bob.wake(); val rev = bob.revision

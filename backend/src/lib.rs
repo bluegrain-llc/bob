@@ -499,6 +499,29 @@ fn validate_audio(audio: &[u8]) -> Result<(), ApiError> {
     Ok(())
 }
 
+fn valid_headset_source(source: &str) -> bool {
+    source.strip_prefix("headset:").is_some_and(|address| {
+        let parts: Vec<_> = address.split(':').collect();
+        parts.len() == 6
+            && parts
+                .iter()
+                .all(|part| part.len() == 2 && part.bytes().all(|byte| byte.is_ascii_hexdigit()))
+    })
+}
+
+fn valid_usb_source(source: &str) -> bool {
+    source.strip_prefix("usb:").is_some_and(|address| {
+        let parts: Vec<_> = address.split(':').collect();
+        parts.len() == 2
+            && parts.iter().all(|part| {
+                !part.is_empty()
+                    && part.len() <= 5
+                    && part.bytes().all(|byte| byte.is_ascii_digit())
+                    && part.parse::<u16>().is_ok()
+            })
+    })
+}
+
 fn validate_image(jpeg: &[u8], source: &SourceMetadata) -> Result<(), ApiError> {
     // Read dimensions before decoding, imposing allocation and pixel limits on untrusted JPEGs.
     let decoder = image::ImageReader::with_format(Cursor::new(jpeg), image::ImageFormat::Jpeg);
@@ -509,7 +532,10 @@ fn validate_image(jpeg: &[u8], source: &SourceMetadata) -> Result<(), ApiError> 
         || width != source.width
         || height != source.height
         || source.source_id.len() > 128
-        || !(source.source_id == "screen" || source.source_id.starts_with("camera:"))
+        || !(source.source_id == "screen"
+            || source.source_id.starts_with("camera:")
+            || valid_usb_source(&source.source_id)
+            || valid_headset_source(&source.source_id))
         || source.source_id == "camera:"
         || source.source_id.chars().any(char::is_control)
         || chrono::DateTime::parse_from_rfc3339(&source.captured_at).is_err()
@@ -739,4 +765,50 @@ async fn run_codex_output(
                 "Боб не успел ответить. Повторите вопрос",
             )
         })?
+}
+
+#[cfg(test)]
+mod headset_source_tests {
+    use super::*;
+    #[test]
+    fn usb_images_use_validated_vendor_and_product_ids() {
+        assert!(valid_usb_source("usb:13468:1041"));
+        let mut jpeg = Cursor::new(Vec::new());
+        image::RgbImage::from_pixel(32, 24, image::Rgb([20, 40, 60]))
+            .write_to(&mut jpeg, image::ImageFormat::Jpeg)
+            .unwrap();
+        let mut metadata = SourceMetadata {
+            source_id: "usb:13468:1041".into(),
+            captured_at: "2026-12-06T00:00:00Z".into(),
+            width: 32,
+            height: 24,
+        };
+        assert!(validate_image(jpeg.get_ref(), &metadata).is_ok());
+        for invalid in [
+            "usb:",
+            "usb:1",
+            "usb:1:2:3",
+            "usb:-1:2",
+            "usb:65536:1",
+            "usb:a:2",
+            "usb:000001:2",
+        ] {
+            assert!(!valid_usb_source(invalid));
+            metadata.source_id = invalid.into();
+            assert!(validate_image(jpeg.get_ref(), &metadata).is_err());
+        }
+    }
+    #[test]
+    fn headset_images_use_validated_device_identifiers() {
+        assert!(valid_headset_source("headset:AA:BB:CC:DD:EE:FF"));
+        for invalid in [
+            "headset:",
+            "headset:arbitrary",
+            "headset:C3:01:02:00:F7",
+            "headset:C3:01:02:00:F7:GG",
+            "headset:AA:BB:CC:DD:EE:FF:01",
+        ] {
+            assert!(!valid_headset_source(invalid));
+        }
+    }
 }

@@ -8,6 +8,8 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import kotlinx.coroutines.*
 import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -40,29 +42,37 @@ class RussianSpeaker(private val context: Context) : AutoCloseable {
         try {
             withTimeout(90_000) {
                 suspendCancellableCoroutine<Unit> { continuation ->
+                    val completed = AtomicBoolean(false)
+                    fun finish(error: Exception? = null) {
+                        if (completed.compareAndSet(false, true) && continuation.isActive) {
+                            if (error == null) continuation.resume(Unit)
+                            else { engine.stop(); continuation.resumeWithException(error) }
+                        }
+                    }
                     val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
                         .setAudioAttributes(BobSpeechAudio.attributes)
                         .setOnAudioFocusChangeListener { change ->
                             if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-                                engine.stop()
-                                if (continuation.isActive) continuation.resumeWithException(IllegalStateException("Озвучивание прервано"))
+                                finish(IllegalStateException("Озвучивание прервано"))
                             }
                         }.build()
                     focus = request
                     if (audioManager.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-                        continuation.resumeWithException(IllegalStateException("Звук занят другим приложением")); return@suspendCancellableCoroutine
+                        finish(IllegalStateException("Звук занят другим приложением")); return@suspendCancellableCoroutine
                     }
                     val chunks = text.chunked(TextToSpeech.getMaxSpeechInputLength() - 1)
-                    val lastId = "bob-${chunks.lastIndex}"
+                    val prefix = "bob-${UUID.randomUUID()}-"
+                    val lastId = "$prefix${chunks.lastIndex}"
                     engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) {}
-                        override fun onDone(utteranceId: String?) { if (utteranceId == lastId && continuation.isActive) continuation.resume(Unit) }
-                        @Deprecated("Android callback") override fun onError(utteranceId: String?) { if (continuation.isActive) continuation.resumeWithException(IllegalStateException("Не удалось произнести ответ. Проверьте русский голос")) }
+                        override fun onDone(utteranceId: String?) { if (utteranceId == lastId) finish() }
+                        @Deprecated("Android callback") override fun onError(utteranceId: String?) { if (utteranceId?.startsWith(prefix) == true) finish(IllegalStateException("Не удалось произнести ответ. Проверьте русский голос")) }
                     })
-                    continuation.invokeOnCancellation { engine.stop() }
+                    continuation.invokeOnCancellation { completed.set(true); engine.stop() }
                     chunks.forEachIndexed { index, chunk ->
-                        if (engine.speak(chunk, if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "bob-$index") == TextToSpeech.ERROR && continuation.isActive) {
-                            continuation.resumeWithException(IllegalStateException("Ошибка русского синтеза речи"))
+                        if (completed.get() || !continuation.isActive) return@suspendCancellableCoroutine
+                        if (engine.speak(chunk, if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "$prefix$index") == TextToSpeech.ERROR) {
+                            finish(IllegalStateException("Ошибка русского синтеза речи"))
                         }
                     }
                 }

@@ -47,12 +47,32 @@ fun wav(pcm: ByteArray): ByteArray = ByteBuffer.allocate(44 + pcm.size).order(By
 
 /** A constrained pass can repair Bob's name, but cannot erase negation or extra words. */
 object LocalCommandGrammar {
-    const val GRAMMAR = """["боб", "боб спи", "спи", "боб засни", "засни", "боб отмена", "отмена", "боб отмени", "отмени", "боб сделай фото", "сделай фото", "боб сфотографируй", "сфотографируй", "боб начни запись видео", "начни запись видео", "боб запиши видео", "запиши видео", "боб останови запись", "останови запись", "боб останови запись видео", "останови запись видео", "боб закончи запись", "закончи запись", "боб настройка", "настройка", "боб не сделай фото", "боб не начинай запись видео", "боб не спи", "не делай фото", "не начинай запись видео", "[unk]"]"""
+    const val GRAMMAR = """["боб", "боб фото", "фото", "боб видео", "видео", "боб стоп видео", "стоп видео", "боб текст", "текст", "боб устройства", "устройства", "боб диалоги", "диалоги", "боб медиа", "медиа", "боб конфигурация", "конфигурация", "боб не фото", "боб не видео", "боб спи", "спи", "боб засни", "засни", "боб отмена", "отмена", "боб отмени", "отмени", "боб сделай фото", "сделай фото", "боб сфотографируй", "сфотографируй", "боб начни запись видео", "начни запись видео", "боб запиши видео", "запиши видео", "боб останови запись", "останови запись", "боб останови запись видео", "останови запись видео", "боб закончи запись", "закончи запись", "боб настройка", "настройка", "боб не сделай фото", "боб не начинай запись видео", "боб не спи", "не делай фото", "не начинай запись видео", "[unk]"]"""
     fun confirm(raw: String, constrained: String): RoutedCommand? {
         val full = CommandRouter.normalized(raw)
         val candidate = CommandRouter.normalized(constrained)
         fun body(text: String) = text.split(' ').let { words -> if (words.firstOrNull() in setOf("боб", "бог", "вот")) words.drop(1).joinToString(" ") else text }
         if (body(full) != body(candidate)) return null
-        return CommandRouter.route(candidate, true)?.takeIf { it.command !in setOf(LocalCommand.WAKE, LocalCommand.LOOK) }
+        return CommandRouter.route(candidate, true)?.takeIf { it.command != LocalCommand.WAKE }
     }
+}
+
+/** Reject recognized playback without imposing another wake phrase on the user. */
+internal class SpeechEchoGuard(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
+    data class Playback(val words: List<String>, val until: Long)
+    @Volatile private var playback: Playback? = null
+    fun begin(text: String) { playback = Playback(words(text), Long.MAX_VALUE) }
+    fun end() { playback = playback?.copy(until = now() + 1500) }
+    fun snapshot(): Playback? = playback?.takeIf { it.until >= now() }
+    fun isEcho(text: String, heardDuring: Playback?): Boolean {
+        val candidate = words(text)
+        val spoken = heardDuring?.words ?: return false
+        if (candidate.isEmpty()) return true
+        if (candidate.size > spoken.size) return false
+        // Preserve corrections and negation; new words are not treated as echo.
+        return (0..spoken.size - candidate.size).any { offset ->
+            candidate.indices.all { index -> candidate[index] == spoken[offset + index] }
+        }
+    }
+    private fun words(text: String) = CommandRouter.normalized(text).split(' ').filter { it.isNotEmpty() }
 }

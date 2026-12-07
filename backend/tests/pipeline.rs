@@ -695,6 +695,32 @@ async fn deletion_requires_exact_confirmation_and_selection_changes_invalidate_i
             .status(),
         StatusCode::CONFLICT
     );
+    // A cached phone selection must distinguish deletion from a revision race.
+    let missing_turn = f
+        .post_json(
+            "/v1/turns",
+            f.turn_body(device, session, 2, "Повтори ответ"),
+        )
+        .await;
+    assert_eq!(missing_turn.status(), StatusCode::NOT_FOUND);
+    assert_eq!(
+        missing_turn.json::<serde_json::Value>().await.unwrap()["error"]["code"],
+        "session_not_found"
+    );
+    let missing_event = f
+        .post_json(
+            "/v1/device-events",
+            serde_json::json!({
+                "id":uuid::Uuid::new_v4(),"device_id":device,"revision":3,
+                "selected_session_id":session,"kind":"select","expires_at":epoch()+30
+            }),
+        )
+        .await;
+    assert_eq!(missing_event.status(), StatusCode::NOT_FOUND);
+    assert_eq!(
+        missing_event.json::<serde_json::Value>().await.unwrap()["error"]["code"],
+        "session_not_found"
+    );
 }
 #[tokio::test]
 async fn authenticated_identity_controls_history_configuration_and_tool_targets() {
@@ -1101,14 +1127,17 @@ async fn model_photo_tool_waits_for_valid_device_image_then_answers_in_same_turn
     let session = uuid::Uuid::new_v4();
     f.session(session, false).await;
     f.select(device, session, 1).await;
-    let body = f.capture_body(device, session, "photo");
+    let mut body = f.capture_body(device, session, "photo");
+    body["device_context"]["settings"] = serde_json::json!({"source":"headset:AA:BB:CC:DD:EE:FF"});
     let operation = f.post_json("/v1/turns", body.clone());
     let deliver = async {
         let action = f
             .capture_action(body["id"].as_str().unwrap(), device, 1)
             .await;
         assert_eq!(action["name"], "capture.photo");
-        let attachment = photo_attachment();
+        assert!(action["expires_at"].as_u64().unwrap() > epoch() + 30);
+        let mut attachment = photo_attachment();
+        attachment["source"]["source_id"] = "headset:AA:BB:CC:DD:EE:FF".into();
         let result =
             capture_result_body(&body, &action, serde_json::json!({"attachment":attachment}));
         let mut wrong = result.clone();
@@ -1544,5 +1573,144 @@ async fn websocket_push_removes_device_action_poll_wait() {
     polling.sort();
     pushed.sort();
     assert!(pushed[1] < polling[1]);
+    f.assert_clean();
+}
+
+const STORED_PHOTO_TOOL: &str = r#"
+import json
+payload=json.loads(sys.stdin.read().split('\n')[-1])
+args=sys.argv
+results=payload['tool_results']
+if not results:
+    photo=payload['device_context']['recent_photo']['id']
+    output={'answer':'','tool':'media.view_photo','arguments':json.dumps({'id':photo})}
+else:
+    result=results[-1]['result']
+    assert results[-1]['tool']=='media.view_photo'
+    assert ('--image' in args)==('attachment' in result)
+    output={'answer':json.dumps(result,ensure_ascii=False),'tool':'none','arguments':'{}'}
+pathlib.Path(args[args.index('--output-last-message')+1]).write_text(json.dumps(output),encoding='utf-8')
+"#;
+
+#[tokio::test]
+async fn followup_reads_same_photo_without_capture_and_rejects_wrong_image_id() {
+    let f = Fixture::with_key(STORED_PHOTO_TOOL, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let attachment = photo_attachment();
+    for _ in 0..2 {
+        let mut body = f.turn_body(device, session, 1, "Что на сделанном фото?");
+        body["device_context"] = serde_json::json!({
+            "capabilities":{"capture_photo":true,"view_photo":true},
+            "recent_photo":{"id":attachment["id"]},
+            "media":[{"id":attachment["id"],"kind":"photo","can_view":true}]
+        });
+        let deliver = async {
+            let action = f
+                .capture_action(body["id"].as_str().unwrap(), device, 1)
+                .await;
+            assert_eq!(action["name"], "media.view_photo");
+            assert_eq!(action["arguments"]["id"], attachment["id"]);
+            let mut wrong = attachment.clone();
+            wrong["id"] = serde_json::json!(uuid::Uuid::new_v4());
+            assert_eq!(
+                f.post_json(
+                    "/v1/tool-results",
+                    capture_result_body(&body, &action, serde_json::json!({"attachment":wrong}))
+                )
+                .await
+                .status(),
+                StatusCode::BAD_REQUEST
+            );
+            assert_eq!(
+                f.post_json(
+                    "/v1/tool-results",
+                    capture_result_body(
+                        &body,
+                        &action,
+                        serde_json::json!({"attachment":attachment})
+                    )
+                )
+                .await
+                .status(),
+                StatusCode::OK
+            );
+        };
+        let (response, ()) = tokio::join!(f.post_json("/v1/turns", body.clone()), deliver);
+        assert_eq!(response.status(), StatusCode::OK);
+        let answer: serde_json::Value = response.json().await.unwrap();
+        assert!(
+            answer["answer"]
+                .as_str()
+                .unwrap()
+                .contains(attachment["id"].as_str().unwrap())
+        );
+        assert!(
+            answer["answer"]
+                .as_str()
+                .unwrap()
+                .contains("без новой съёмки")
+        );
+    }
+    f.assert_clean();
+}
+
+#[tokio::test]
+async fn stored_photo_read_requires_capability_and_eligible_inventory() {
+    let f = Fixture::with_key(STORED_PHOTO_TOOL, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let photo = uuid::Uuid::new_v4();
+    for (enabled, listed, eligible) in [
+        (false, true, true),
+        (true, false, true),
+        (true, true, false),
+    ] {
+        let mut body = f.turn_body(device, session, 1, "Что на фото?");
+        body["device_context"] = serde_json::json!({"capabilities":{"view_photo":enabled},"recent_photo":{"id":photo},"media":if listed {vec![serde_json::json!({"id":photo,"kind":"photo","can_view":eligible})]} else {vec![]}});
+        assert_eq!(
+            f.post_json("/v1/turns", body).await.status(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+    f.assert_clean();
+}
+
+#[tokio::test]
+async fn missing_saved_photo_returns_error_without_substituting_a_capture() {
+    let f = Fixture::with_key(STORED_PHOTO_TOOL, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let photo = uuid::Uuid::new_v4();
+    let mut body = f.turn_body(device, session, 1, "Прочитай надпись на старом фото");
+    body["device_context"] = serde_json::json!({"capabilities":{"view_photo":true,"capture_photo":true},"recent_photo":{"id":photo},"media":[{"id":photo,"kind":"photo","can_view":true}]});
+    let deliver = async {
+        let action = f
+            .capture_action(body["id"].as_str().unwrap(), device, 1)
+            .await;
+        assert_eq!(action["name"], "media.view_photo");
+        assert_eq!(
+            f.post_json(
+                "/v1/tool-results",
+                capture_result_body(
+                    &body,
+                    &action,
+                    serde_json::json!({"error":"Фото удалено; прикрепите нужный снимок"})
+                )
+            )
+            .await
+            .status(),
+            StatusCode::OK
+        );
+    };
+    let (response, ()) = tokio::join!(f.post_json("/v1/turns", body.clone()), deliver);
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(response.text().await.unwrap().contains("Фото удалено"));
     f.assert_clean();
 }

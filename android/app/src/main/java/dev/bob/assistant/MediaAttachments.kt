@@ -14,7 +14,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.Instant
 
-/** Used by explicit Send and the model's fresh-photo tool; processing files cannot be attached. */
+/** Used by explicit Send and model photo tools; processing files cannot be attached. */
 object MediaAttachments {
     suspend fun prepare(context: Context, item: LibraryDatabase.Media, prefs: BobPreferences, backend: BackendClient, frameLimit: Int = 12): JSONObject = withContext(Dispatchers.IO) {
         check(item.status == "ready") { "Файл ещё не очищен и недоступен для отправки" }
@@ -23,7 +23,7 @@ object MediaAttachments {
             var jpeg = File(item.path).readBytes()
             // Keep the original in the library. Only the model-bound camera
             // copy is smaller; screen captures retain text/detail resolution.
-            if (item.source.startsWith("camera:")) {
+            if (supportsVideo(item.source) || item.source.startsWith("headset:")) {
                 val bitmap = checkNotNull(BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)) { "Не удалось прочитать фото" }
                 val scaled = bitmap.fit(960)
                 try {

@@ -28,7 +28,7 @@ class InteractionDeviceTest {
         org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("bobInteractionE2E") == "true")
         stop(); delay(1000)
         val prefs = BobPreferences(context)
-        val oldUrl = prefs.serverUrl; val oldToken = prefs.token; val oldSource = prefs.source; val oldWanted = prefs.wanted; val oldSelected = prefs.selectedDialog; val oldRevision = prefs.selectionRevision; val oldEngine = prefs.transcriptionEngine
+        val oldUrl = prefs.serverUrl; val oldToken = prefs.token; val oldSource = prefs.source; val oldVideoSource = prefs.videoSource; val oldWanted = prefs.wanted; val oldSelected = prefs.selectedDialog; val oldRevision = prefs.selectionRevision; val oldEngine = prefs.transcriptionEngine
         val manager = context.getSystemService(android.media.AudioManager::class.java)
         val oldVolume = manager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
         fun volume(value: Int) { android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand("cmd media_session volume --stream 3 --set $value")).use { it.readBytes() } }
@@ -40,7 +40,7 @@ class InteractionDeviceTest {
             prefs.serverUrl = "http://127.0.0.1:9"; prefs.token = "offline-interaction-test-no-backend-token"; prefs.wanted = true; prefs.selectedDialog = null
             prefs.transcriptionEngine = TranscriptionEngine.OPENAI
             LocalLibrary(context, prefs).use { local -> local.recover(); local.index.media().forEach { local.deleteMedia(it.id) }; local.index.sessions().forEach { local.deleteSession(it.id) } }
-            prefs.source = withContext(Dispatchers.Main) { CameraSource.cameras(context).first().first }
+            prefs.source = withContext(Dispatchers.Main) { CameraSource.cameras(context).first().first }; prefs.videoSource = prefs.source
             BobRuntime.state.value = BobState()
             instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             waitFor(60_000) { BobRuntime.state.value.running && BobRuntime.state.value.status.startsWith("Спит") }
@@ -125,7 +125,7 @@ class InteractionDeviceTest {
             }
         } finally {
             fixture?.shutdown(); stop(); delay(1000); volume(oldVolume); BobRuntime.voiceDiagnostics = null
-            prefs.serverUrl = oldUrl; prefs.token = oldToken; prefs.source = oldSource; prefs.wanted = oldWanted; prefs.selectedDialog = oldSelected; prefs.selectionRevision = oldRevision; prefs.transcriptionEngine = oldEngine
+            prefs.serverUrl = oldUrl; prefs.token = oldToken; prefs.source = oldSource; prefs.videoSource = oldVideoSource; prefs.wanted = oldWanted; prefs.selectedDialog = oldSelected; prefs.selectionRevision = maxOf(oldRevision, prefs.selectionRevision + 1); prefs.transcriptionEngine = oldEngine
             BobRuntime.state.value = BobState(needsResume = true, status = "Проверка завершена. Нажмите «Продолжить»")
         }
     }

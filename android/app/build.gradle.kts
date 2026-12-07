@@ -5,7 +5,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 val bob = Properties().apply { rootProject.file("bob.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
-fun configString(key: String) = "\"" + bob.getProperty(key, "").replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+val distributionBuild = providers.gradleProperty("bobDistribution").orNull == "true"
+fun configString(key: String) = "\"" + (if (distributionBuild) "" else bob.getProperty(key, "")).replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 android {
     namespace = "dev.bob.assistant"
     compileSdk = 36
@@ -13,8 +14,10 @@ android {
         applicationId = "dev.bob.assistant"
         minSdk = 30
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.4.7"
+        versionCode = 19
+        versionName = "0.5.0"
+        // Parked until explicitly re-enabled in source; no runtime setting enables it.
+        buildConfigField("boolean", "HEADSET_ENABLED", "false")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "DEFAULT_SERVER_URL", configString("serverUrl"))
         buildConfigField("String", "PREVIOUS_SERVER_URLS", configString("previousServerUrls"))
@@ -30,6 +33,7 @@ android {
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 dependencies {
+    implementation("com.herohan:UVCAndroid:1.0.13")
     implementation("androidx.room:room-runtime:2.6.1")
     annotationProcessor("androidx.room:room-compiler:2.6.1")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))

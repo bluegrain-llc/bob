@@ -20,6 +20,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import java.util.Locale
 
 /** Coordinator and real Android sockets, isolated from the production account. */
@@ -34,7 +35,7 @@ class WakePreparationDeviceTest {
         context.stopService(Intent(context, BobService::class.java))
         waitFor { !BobRuntime.state.value.running }; delay(500)
     }
-    private suspend fun fixture(holdSession: Boolean = false, failFirstSession: Boolean = false,
+    private suspend fun fixture(holdSession: Boolean = false, failFirstSession: Boolean = false, deleteAfterFirstTurn: Boolean = false, deleteOnFirstSelection: Boolean = false,
         block: suspend (MockWebServer, Channel<Long>, CopyOnWriteArrayList<JSONObject>, CountDownLatch) -> Unit) {
         stopped()
         val prefs = BobPreferences(context)
@@ -46,6 +47,7 @@ class WakePreparationDeviceTest {
         val events = CopyOnWriteArrayList<JSONObject>()
         val sessionGate = CountDownLatch(1)
         val sessions = AtomicInteger()
+        val deletedSession = AtomicReference<String?>(null)
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
                 "/v1/socket" -> MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
@@ -54,10 +56,16 @@ class WakePreparationDeviceTest {
                         if (frame.getString("type") != "turn") return
                         check(turns.trySend(SystemClock.elapsedRealtimeNanos()).isSuccess)
                         val payload = frame.getJSONObject("request")
+                        if (payload.getString("session_id") == deletedSession.get()) {
+                            webSocket.send(JSONObject().put("type", "error").put("request_id", payload.getString("id"))
+                                .put("error", JSONObject().put("code", "session_not_found").put("message", "Диалог удалён на сервере")).toString())
+                            return
+                        }
                         webSocket.send(JSONObject().put("type", "result").put("request_id", payload.getString("id"))
                             .put("response", JSONObject().put("request_id", payload.getString("id"))
                                 .put("session_id", payload.getString("session_id")).put("revision", payload.getLong("revision"))
                                 .put("transcript", payload.getString("text")).put("answer", "Четыре")).toString())
+                        if (deleteAfterFirstTurn) deletedSession.compareAndSet(null, payload.getString("session_id"))
                     }
                     override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(code, null) }
                 })
@@ -67,8 +75,11 @@ class WakePreparationDeviceTest {
                     MockResponse().setResponseCode(if (failed) 503 else 200).setBody("{}").setBodyDelay(250, TimeUnit.MILLISECONDS)
                 }
                 "/v1/device-events" -> {
-                    events.add(JSONObject(request.body.readUtf8()))
-                    MockResponse().setBody("{}").setBodyDelay(250, TimeUnit.MILLISECONDS)
+                    val event = JSONObject(request.body.readUtf8()); events.add(event)
+                    if (deleteOnFirstSelection && event.getString("kind") == "select") deletedSession.compareAndSet(null, event.getString("selected_session_id"))
+                    if (event.optString("selected_session_id") == deletedSession.get()) MockResponse().setResponseCode(404)
+                        .setBody("""{"error":{"code":"session_not_found","message":"Диалог удалён на сервере"}}""")
+                    else MockResponse().setBody("{}").setBodyDelay(250, TimeUnit.MILLISECONDS)
                 }
                 else -> MockResponse().setResponseCode(404)
             }
@@ -88,6 +99,72 @@ class WakePreparationDeviceTest {
             prefs.serverUrl = oldUrl; prefs.token = oldToken; prefs.wanted = oldWanted; prefs.selectedDialog = oldSelected
             prefs.selectionRevision = maxOf(oldRevision, prefs.selectionRevision + 1); prefs.transcriptionEngine = oldEngine
             turns.close(); server.close()
+        }
+    }
+    @Test fun deletedSelectionDuringWakeCanRecoverWithoutRestart() = runBlocking {
+        fixture(deleteOnFirstSelection = true) { _, turns, events, _ ->
+            command("Боб, проснись")
+            waitFor { events.isNotEmpty() && BobRuntime.state.value.selectedDialog == null }
+            assertTrue(BobRuntime.state.value.status.contains("удалён"))
+            assertEquals(ListeningMode.AWAKE, BobRuntime.state.value.mode)
+            assertTrue(turns.tryReceive().isFailure)
+            command("Сколько будет два плюс два?")
+            turns.receive()
+            waitFor { BobRuntime.state.value.activity == InteractionActivity.IDLE && BobRuntime.state.value.history.any { it.role == "assistant" } }
+        }
+    }
+    /** Explicit repair check: preserves the owner's archived dialog and recovered selection. */
+    @Test fun installedDeletedDialogRecoversAndAnswersLiveQuestion() = runBlocking {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("bobSelectionRecoveryLive") == "true")
+        val prefs = BobPreferences(context)
+        val deleted = checkNotNull(prefs.selectedDialog)
+        val expectDeleted = InstrumentationRegistry.getArguments().getString("bobExpectDeletedSelection", "true") == "true"
+        val before = LocalLibrary(context, prefs).use { it.index.messages(deleted).size }
+        assertTrue(before > 0)
+        instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        waitFor { BobRuntime.state.value.running && BobRuntime.state.value.status.startsWith("Спит") }
+        command("Боб, проснись")
+        if (expectDeleted) {
+            waitFor { BobRuntime.state.value.selectedDialog == null && BobRuntime.state.value.status.contains("удалён") }
+            LocalLibrary(context, prefs).use { local ->
+                assertEquals(before, local.index.messages(deleted).size)
+                assertTrue(local.index.session(deleted)!!.closed)
+            }
+        } else {
+            waitFor { BobRuntime.state.value.mode == ListeningMode.AWAKE }
+        }
+        val replies = BobRuntime.state.value.history.count { it.role == "assistant" }
+        command("Сколько будет два плюс два? Ответь одним числом.")
+        withTimeout(150_000) { while (BobRuntime.state.value.activity != InteractionActivity.IDLE || BobRuntime.state.value.history.count { it.role == "assistant" } <= replies) delay(100) }
+        if (expectDeleted) assertNotEquals(deleted, BobRuntime.state.value.selectedDialog)
+        else assertEquals(deleted, BobRuntime.state.value.selectedDialog)
+        assertTrue(BobRuntime.state.value.answer.contains("4") || BobRuntime.state.value.answer.contains("Четыре", true))
+        command("Боб, спи")
+        waitFor { BobRuntime.state.value.mode == ListeningMode.ASLEEP }
+    }
+    @Test fun deletedCachedSelectionPreservesDraftAndNextQuestionStartsNewDialog() = runBlocking {
+        fixture(deleteAfterFirstTurn = true) { _, turns, events, _ ->
+            command("Боб, проснись")
+            waitFor { events.any { it.getString("kind") == "select" } }
+            command("Сколько будет два плюс два?")
+            turns.receive()
+            waitFor { BobRuntime.state.value.activity == InteractionActivity.IDLE && BobRuntime.state.value.history.any { it.role == "assistant" } }
+            val deleted = BobRuntime.state.value.selectedDialog!!
+            command("Повтори ответ")
+            turns.receive()
+            waitFor { BobRuntime.state.value.selectedDialog == null && BobRuntime.state.value.activity == InteractionActivity.IDLE }
+            assertTrue(BobRuntime.state.value.status.contains("удалён"))
+            LocalLibrary(context, BobPreferences(context)).use { local ->
+                assertTrue(local.index.session(deleted)!!.closed)
+                assertTrue(local.index.messages(deleted).any { it.text == "Повтори ответ" && it.status == "draft" })
+                assertTrue(local.index.messages(deleted).any { it.role == "assistant" })
+            }
+            // The failed question was not replayed; only this explicit question sends.
+            assertTrue(turns.tryReceive().isFailure)
+            command("Сколько будет два плюс два?")
+            turns.receive()
+            waitFor { BobRuntime.state.value.activity == InteractionActivity.IDLE && BobRuntime.state.value.history.any { it.role == "assistant" } }
+            assertNotEquals(deleted, BobRuntime.state.value.selectedDialog)
         }
     }
     @Test fun prepareWhileSpeakingRemovesFirstTurnSyncWait() = runBlocking {

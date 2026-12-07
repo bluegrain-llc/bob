@@ -18,7 +18,12 @@ class TurnSocketDeviceTest {
     private class Fixture : AutoCloseable {
         val server = MockWebServer()
         val client = OkHttpClient()
-        val prefs = BobPreferences(InstrumentationRegistry.getInstrumentation().context)
+        // Instrumentation runs with the target UID, which cannot write the
+        // test APK's data directory. Use separate preferences under that UID.
+        val prefs = BobPreferences(object : android.content.ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
+            override fun getSharedPreferences(name: String, mode: Int): android.content.SharedPreferences =
+                super.getSharedPreferences("turn-socket-test-$name", mode)
+        })
         private val oldUrl = prefs.serverUrl
         private val oldToken = prefs.token
         val incoming = Channel<Pair<WebSocket, JSONObject>>(16)

@@ -52,6 +52,22 @@ class BobService : LifecycleService() {
         when (intent?.action) {
             STOP -> { prefs.wanted = false; BobRuntime.status("Боб остановлен"); stopSelf(); return START_NOT_STICKY }
             COMMAND -> { if (BobRuntime.state.value.running) acceptText(intent.getStringExtra(TEXT).orEmpty()); return START_NOT_STICKY }
+            CAPTURE_SOURCES -> {
+                if (!BobRuntime.state.value.running || interaction.activity != InteractionActivity.IDLE || recording != null || turn?.isActive == true) {
+                    BobRuntime.status("Дождитесь завершения текущего действия, затем сохраните источники")
+                } else {
+                    runCatching {
+                        val photo = intent.getStringExtra(PHOTO_SOURCE).orEmpty()
+                        val video = intent.getStringExtra(VIDEO_SOURCE).orEmpty()
+                        prefs.setCaptureSources(photo, video)
+                        source?.close(); source = null; screenData = null
+                        startForeground(1, notification(), captureServiceTypes())
+                        BobRuntime.state.update { it.copy(preview = null, needsCameraPermission = false, needsScreenConsent = false) }
+                        refresh(); BobRuntime.status("Источники фото и видео сохранены")
+                    }.onFailure { BobRuntime.status(it.message ?: "Не удалось сохранить источники") }
+                }
+                return START_NOT_STICKY
+            }
             SCREEN_CONSENT -> {
                 screenData = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(PROJECTION, Intent::class.java) else @Suppress("DEPRECATION") intent.getParcelableExtra(PROJECTION)
                 BobRuntime.state.update { it.copy(needsScreenConsent = false) }
@@ -61,9 +77,7 @@ class BobService : LifecycleService() {
         if (starting || BobRuntime.state.value.running) return START_NOT_STICKY
         starting = true
         try {
-            val cameraAllowed = prefs.source.startsWith("camera:") && androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            val initialTypes = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or if (cameraAllowed) ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else 0
-            startForeground(1, notification(), initialTypes)
+            startForeground(1, notification(), captureServiceTypes())
             BobRuntime.state.update { it.copy(running = true, needsResume = false, voiceMissing = false, mode = ListeningMode.ASLEEP, status = "Загрузка русской модели…") }
             wakeLock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bob:listening").apply { acquire() }
             scope.launch {
@@ -88,14 +102,15 @@ class BobService : LifecycleService() {
         prefs.selectedDialog = interaction.selected; prefs.selectionRevision = interaction.revision
         BobRuntime.state.update { it.copy(mode = interaction.mode, activity = interaction.activity, selectedDialog = interaction.selected,
             pendingConfirmation = interaction.confirmation != null, sessions = library.index.sessions(), history = interaction.selected?.let { id -> library.index.messages(id) }.orEmpty(),
-            media = library.index.media(), attachments = staged().map { item -> item.label }) }
+            media = library.index.media(), attachments = staged().map { item -> item.label }, photoSource = prefs.photoSource, videoSource = prefs.videoSource) }
+        val previews = library.index.sessions().associate { it.id to library.index.messages(it.id).lastOrNull()?.text.orEmpty().take(160) }
+        BobRuntime.state.update { it.copy(dialogPreviews = previews) }
     }
     private fun staged() = library.index.media().filter { it.staged && it.stagedSession == interaction.selected }
     private fun idle(message: String? = null) {
         interaction.activity(if (recording == null) InteractionActivity.IDLE else InteractionActivity.RECORDING)
-        // Filming already suppresses dictation. Preserve in-flight local controls
-        // when the model finishes a turn after starting a recording.
-        if (recording == null) { voice?.controlsOnly(false); voice?.setAwake(interaction.mode == ListeningMode.AWAKE); voice?.resume() }
+        // Keep the same decoder alive across playback, capture and answer boundaries.
+        voice?.setAwake(interaction.mode == ListeningMode.AWAKE); voice?.resume()
         refresh()
         if (interaction.mode == ListeningMode.ASLEEP) BobRuntime.state.update { it.copy(needsScreenConsent = false, needsCameraPermission = false) }
         BobRuntime.status(message ?: if (recording != null) "Запись видео со звуком. Скажите: «Боб, останови запись»" else if (interaction.mode == ListeningMode.ASLEEP) "Спит. Скажите: «Боб, проснись»" else "Слушает. Задайте вопрос или скажите: «Боб, спи»")
@@ -125,8 +140,7 @@ class BobService : LifecycleService() {
             submit(question, clip, waking = true); return
         }
         if (routed != null) { command(routed, clip); return }
-        if (interaction.activity != InteractionActivity.IDLE || recording != null) return
-        submit(local, clip)
+        acceptAsk(local, clip)
     }
     private fun wake() {
         interaction.wake(); ensureDialog(); voice?.setAwake(true); refresh()
@@ -141,46 +155,107 @@ class BobService : LifecycleService() {
             cancelWork()
             val id = text.substringAfter(':').substringBefore(':')
             when (text.substringBefore(':')) {
+                "@new" -> { select(library.newSession(text.substringAfter(':').take(160).ifBlank { "Новый диалог" }).id); idle() }
                 "@select" -> { select(id); idle() }
                 "@stage" -> { library.index.media(id)?.let { stage(listOf(id), !it.staged) }; idle() }
                 "@rename" -> { library.index.media(id)?.let { item -> item.label = text.substringAfter(':').substringAfter(':').take(160); library.index.save(item); report("Название сохранено") }; idle() }
                 "@delete" -> { library.index.media(id)?.let { interaction.preview("media", listOf(id), System.currentTimeMillis()); report("Удалить ${it.label}, ${date(it.created)}? Скажите «Подтверждаю удаление» в течение 30 секунд") }; idle() }
                 "@retry" -> { interaction.selected?.let { library.index.messages(it).firstOrNull { m -> m.id == id } }?.let { draft -> idle(); submit(draft.text, explicitIds = JSONArray(draft.attachments).strings(), retry = draft) } }
+                "@send" -> {
+                    val selected = interaction.selected?.let { library.index.session(it) }
+                    val expectedDialog = text.substringAfter(':').substringAfter(':', "")
+                    if (selected == null || selected.id != expectedDialog || selected.closed || selected.configuration || library.index.media(id) == null) idle("Выберите обычный диалог и доступный файл перед отправкой")
+                    else { idle(); submit("Опиши, что видно на ${if (library.index.media(id)?.type == "video") "кадрах видео" else "фото"}", explicitIds = listOf(id)) }
+                }
+                "@close-session", "@delete-session" -> {
+                    val operation = text.substringBefore(':')
+                    interaction.activity(InteractionActivity.THINKING); refresh()
+                    turn = scope.launch {
+                        try {
+                            val item = checkNotNull(library.index.session(id)) { "Диалог не найден" }
+                            if (operation == "@delete-session") previewSessions(listOf(id), "Удали диалог ${item.title}")
+                            else {
+                                val previous = interaction.selected
+                                if (previous != id) select(id)
+                                val closingRevision = interaction.revision
+                                try { directTool("sessions.close", JSONObject(), "Заверши диалог ${item.title}") }
+                                catch (e: Exception) { if (previous != id && interaction.revision == closingRevision) select(previous); throw e }
+                                item.closed = true; library.index.save(item)
+                                select(previous?.takeIf { it != id })
+                                report("Диалог завершён: ${item.title}")
+                            }
+                            idle()
+                        } catch (e: Exception) { currentCoroutineContext().ensureActive(); idle(e.russianMessage("Не удалось изменить диалог. Проверьте подключение")) }
+                    }
+                }
             }
             return
         }
         val command = CommandRouter.route(text, interaction.mode == ListeningMode.AWAKE)
         if (command != null) { command(command, null); return }
-        if (interaction.mode == ListeningMode.AWAKE && interaction.activity in setOf(InteractionActivity.IDLE, InteractionActivity.RECORDING)) submit(text)
+        if (interaction.mode == ListeningMode.AWAKE) acceptAsk(text)
+    }
+    private fun acceptAsk(text: String, clip: VoiceClip? = null) {
+        if (interaction.activity in setOf(InteractionActivity.IDLE, InteractionActivity.RECORDING)) {
+            submit(text, clip); return
+        }
+        val previous = turn
+        cancelWork()
+        interaction.activity(InteractionActivity.THINKING); refresh()
+        // Wait for cancelled camera/model/TTS work to release its resources.
+        // Chained replacements retain this join even when another ask arrives.
+        val replacement = scope.launch(start = CoroutineStart.LAZY) {
+            withContext(NonCancellable) { previous?.join() }
+            ensureActive()
+            if (turn !== currentCoroutineContext()[Job]) return@launch
+            idle()
+            submit(text, clip)
+        }
+        turn = replacement
+        replacement.start()
     }
     private fun command(command: RoutedCommand, clip: VoiceClip?) {
         when (command.command) {
-            LocalCommand.WAKE -> { if (interaction.mode == ListeningMode.ASLEEP) wake(); if (command.remainder.isNotEmpty()) submit(command.remainder) else idle() }
+            LocalCommand.TEXT, LocalCommand.DEVICES, LocalCommand.DIALOGS, LocalCommand.MEDIA, LocalCommand.SETTINGS -> {
+                val destination = when (command.command) {
+                    LocalCommand.TEXT -> "typing"; LocalCommand.DEVICES -> "devices"; LocalCommand.DIALOGS -> "sessions"; LocalCommand.MEDIA -> "media"; else -> "configuration"
+                }
+                BobRuntime.state.update { it.copy(navigationRequest = NavigationRequest(destination)) }
+            }
+            LocalCommand.WAKE -> {
+                if (interaction.mode == ListeningMode.ASLEEP) wake()
+                if (command.remainder.isNotEmpty()) acceptAsk(command.remainder)
+                else if (turn?.isActive != true) idle()
+            }
             LocalCommand.SLEEP, LocalCommand.CANCEL, LocalCommand.VIDEO_STOP -> {
                 cancelWork()
                 if (command.command == LocalCommand.SLEEP) interaction.sleep()
                 val current = recording; recording = null; voice?.filming(false)
                 if (current != null) {
                     interaction.activity(InteractionActivity.FINALIZING); refresh(); BobRuntime.status("Очищаю и сохраняю видео…")
-                    turn = scope.launch { try { current.finish(clip?.startSample); idle("Видео очищено и сохранено на телефоне") }
+                    turn = scope.launch { try { withContext(NonCancellable) { current.finish(clip?.startSample) }; idle("Видео очищено и сохранено на телефоне") }
                         catch (e: Exception) { currentCoroutineContext().ensureActive(); idle(e.russianMessage("Не удалось очистить видео. Файл недоступен")) } }
                 } else { source?.close(); source = null; screenData = null; idle() }
                 scope.launch { runCatching { syncSelection(if (interaction.mode == ListeningMode.ASLEEP) "sleep" else "cancel") } }
             }
             else -> {
                 if (recording != null || interaction.activity == InteractionActivity.FINALIZING) return
-                cancelWork(); interaction.activity(InteractionActivity.THINKING); voice?.controlsOnly(true); refresh()
-                turn = scope.launch {
+                val previous = turn
+                cancelWork(); interaction.activity(InteractionActivity.THINKING); refresh()
+                val work = scope.launch(start = CoroutineStart.LAZY) {
+                    withContext(NonCancellable) { previous?.join() }
+                    ensureActive()
+                    if (turn !== currentCoroutineContext()[Job]) return@launch
                     try {
                         when (command.command) {
                             LocalCommand.PHOTO -> { val item = photo(); idle("Фото сохранено: ${item.label}") }
-                            LocalCommand.LOOK -> { val item = photo(); stage(listOf(item.id), true); idle(); submit(command.remainder) }
                             LocalCommand.VIDEO_START -> startVideo()
                             LocalCommand.CONFIGURATION -> { startConfiguration(); idle("Настройка. Предложите изменения; затем скажите «Применить настройки»") }
                             else -> Unit
                         }
                     } catch (e: Exception) { currentCoroutineContext().ensureActive(); idle(e.russianMessage("Действие не выполнено. Проверьте разрешения")) }
                 }
+                turn = work; work.start()
             }
         }
     }
@@ -188,15 +263,15 @@ class BobService : LifecycleService() {
         BobRuntime.status("Делаю фото…")
         val capture = openSource()
         try {
-            var frame: VisualFrame? = if (capture is CameraSource) capture.capture() else null
+            var frame: VisualFrame? = if (capture is CameraSource || capture is HeadsetSource || capture is UsbCameraSource) capture.capture() else null
             repeat(30) { if (frame == null) { frame = runCatching { capture.capture() }.getOrNull(); if (frame == null) delay(100) } }
             return withContext(Dispatchers.IO) { library.savePhoto(checkNotNull(frame) { "Источник не передал фото" }, interaction.selected) }
         } finally { capture.close(); if (source === capture) source = null; BobRuntime.state.update { it.copy(preview = null) } }
     }
     private suspend fun openSource(): VisualSource {
         source?.close(); source = null
-        if (prefs.source.startsWith("camera:")) requireCamera()
-        val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or if (prefs.source == "screen") ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+        if (supportsVideo(prefs.source)) requireCamera()
+        val types = captureServiceTypes() or if (prefs.photoSource == "screen") ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0
         if (prefs.source == "screen" && screenData == null) {
             BobRuntime.state.update { it.copy(needsScreenConsent = true) }
             error("Разрешите снимок экрана кнопкой «Доступ к экрану», затем повторите команду")
@@ -205,24 +280,33 @@ class BobService : LifecycleService() {
         return (if (prefs.source == "screen") {
             val projection = getSystemService(MediaProjectionManager::class.java).getMediaProjection(android.app.Activity.RESULT_OK, screenData!!); screenData = null
             ScreenSource(this, checkNotNull(projection)) { scope.launch { source?.close(); source = null; BobRuntime.status("Трансляция экрана завершена") } }
-        } else CameraSource.open(this, this, prefs.source, onFrame = { bitmap -> BobRuntime.state.update { it.copy(preview = bitmap) } }, onLost = { BobRuntime.status("Камера недоступна") })).also { source = it }
+        } else if (prefs.source.startsWith("usb:")) UsbCameraSource.open(this, prefs.source) { BobRuntime.status("USB-камера недоступна. Подключите её и повторите команду") } else if (prefs.source.startsWith("headset:")) HeadsetSource(this, prefs.source) else CameraSource.open(this, this, prefs.source, onFrame = { bitmap -> BobRuntime.state.update { it.copy(preview = bitmap) } }, onLost = { BobRuntime.status("Камера недоступна") })).also { source = it }
     }
     private fun requireCamera() {
         if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             BobRuntime.state.update { it.copy(needsCameraPermission = true) }; error("Разрешите камеру кнопкой «Доступ к камере», затем повторите команду")
         }
     }
+    private fun captureServiceTypes(): Int {
+        var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        if ((supportsVideo(prefs.photoSource) || supportsVideo(prefs.videoSource)) &&
+            androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+        }
+        if (prefs.photoSource.startsWith("headset:") && HeadsetConnection.hasPermission(this)) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        return types
+    }
     private suspend fun startVideo() {
+        check(supportsVideo(prefs.videoSource)) { "Видео отключено. Выберите камеру для видео в разделе «Конфигурация»" }
         requireCamera()
-        check(prefs.source.startsWith("camera:")) { "Запись видео экрана пока не поддерживается" }
         source?.close(); source = null
         startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
-        val recorder = VideoRecorder(this, this, library, prefs.source, interaction.selected, scope, prefs.recordingSeconds, prefs.recordingMiB) {
+        val recorder = VideoRecorder(this, this, library, prefs.videoSource, interaction.selected, scope, prefs.recordingSeconds, prefs.recordingMiB) {
             command(RoutedCommand(LocalCommand.VIDEO_STOP), null)
         }
+        recorder.start()
         recording = recorder
-        try { recorder.start() } catch (e: Exception) { recording = null; throw e }
-        interaction.activity(InteractionActivity.RECORDING); voice?.controlsOnly(false); voice?.filming(true); refresh(); BobRuntime.status("Запись видео со звуком. Скажите: «Боб, останови запись»")
+        interaction.activity(InteractionActivity.RECORDING); voice?.filming(true); refresh(); BobRuntime.status("Запись видео со звуком. Скажите: «Боб, останови запись»")
     }
     private suspend fun syncSelection(kind: String = "select", expectedRevision: Long? = null) = syncMutex.withLock {
         if (expectedRevision != null && (interaction.mode != ListeningMode.AWAKE || interaction.revision != expectedRevision)) return@withLock
@@ -232,19 +316,34 @@ class BobService : LifecycleService() {
             backend!!.syncSession(item); item.synced = true; library.index.save(item)
             if (interaction.revision != revision) return@withLock
         }
-        backend!!.event(kind, selected, revision)
+        try { backend!!.event(kind, selected, revision) }
+        catch (e: BackendException) {
+            if (interaction.revision == revision && e.code == "session_not_found") recoverMissingSession()
+            throw e
+        }
         if (interaction.revision == revision) syncedRevision = revision
+    }
+    private fun recoverMissingSession() {
+        if (interaction.selected == null) return
+        // Keep the local history, drafts and media as an archive. Recreating a
+        // deleted server ID would undo deletion and silently lose model history.
+        interaction.selected?.let { library.index.session(it)?.let { item -> item.closed = true; library.index.save(item) } }
+        interaction.select(null); syncedRevision = null; remoteConfirmation = null
+        refresh()
+        idle("Диалог удалён на сервере. История и черновики сохранены. Следующий вопрос начнёт новый диалог")
     }
     private fun submit(local: String, clip: VoiceClip? = null, waking: Boolean = false, explicitIds: List<String>? = null, retry: LibraryDatabase.Message? = null) {
         if (interaction.activity !in setOf(InteractionActivity.IDLE, InteractionActivity.RECORDING) || interaction.mode != ListeningMode.AWAKE) return
-        interaction.activity(InteractionActivity.THINKING); if (recording == null) voice?.controlsOnly(true); refresh()
+        interaction.activity(InteractionActivity.THINKING); refresh()
         turn = scope.launch {
             var draft: LibraryDatabase.Message? = null
+            var requestRevision = interaction.revision
             try {
                 val routed = if (clip == null) CommandRouter.route(local, true) else null
                 if (routed != null) { command(routed, clip); return@launch }
                 if (retry == null && explicitIds == null && localOperation(local)) { if (interaction.activity in setOf(InteractionActivity.THINKING, InteractionActivity.IDLE)) idle(); return@launch }
                 val session = ensureDialog(); val revision = interaction.revision
+                requestRevision = revision
                 val transcript = if (clip == null) local else when (prefs.transcriptionEngine) {
                     TranscriptionEngine.VOSK -> if (waking) local else clip.localTranscript!!.getOrThrow()
                     TranscriptionEngine.ANDROID -> AndroidSpeechTranscriber.transcribe(this@BobService, clip.wav).let { if (waking) CommandRouter.stripWake(it) else it }
@@ -297,14 +396,16 @@ class BobService : LifecycleService() {
                 BobRuntime.state.update { it.copy(transcript = message.text, answer = actionResult?.optString("message")?.takeIf { it.isNotEmpty() } ?: response.getString("answer")) }
                 refresh()
                 if (interaction.mode == ListeningMode.AWAKE && recording == null && queuedSend == null) {
-                    interaction.activity(InteractionActivity.SPEAKING); voice?.pause(); refresh()
-                    speaker?.speak(BobRuntime.state.value.answer); delay(500)
+                    interaction.activity(InteractionActivity.SPEAKING); voice?.playback(BobRuntime.state.value.answer); refresh()
+                    try { speaker?.speak(BobRuntime.state.value.answer) } finally { voice?.playback(null) }
                 }
                 val send = queuedSend; queuedSend = null
                 idle()
                 if (send != null) queueMessage(send.first, send.second)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
+                syncedRevision = null
+                if (e is BackendException && e.code == "session_not_found" && interaction.revision == requestRevision) recoverMissingSession()
                 idle(e.russianMessage("Не удалось ответить. Файлы и черновик сохранены"))
             } finally {
                 draft?.let { if (it.status == "sending") { it.status = "draft"; library.index.save(it) } }
@@ -326,7 +427,9 @@ class BobService : LifecycleService() {
     }
     private suspend fun captureForModel(action: JSONObject, message: LibraryDatabase.Message, session: String, revision: Long): JSONObject {
         val name = action.getString("name")
-        check(name in setOf("capture.photo", "capture.video_start", "capture.video_stop") && action.getJSONObject("arguments").length() == 0) { "Неизвестное действие устройства" }
+        val arguments = action.getJSONObject("arguments")
+        check(if (name == "media.view_photo") arguments.length() == 1 && arguments.optString("id").isNotBlank()
+            else name in setOf("capture.photo", "capture.video_start", "capture.video_stop") && arguments.length() == 0) { "Неизвестное действие устройства" }
         check(action.getLong("revision") == revision && interaction.accepts(session, revision)
             && action.getLong("expires_at") >= System.currentTimeMillis() / 1000) { "Запрос съёмки истёк" }
         val id = action.getString("id")
@@ -335,19 +438,26 @@ class BobService : LifecycleService() {
         library.index.save(LibraryDatabase.Action().apply { this.id = id; result = JSONObject().put("error", "Съёмка была прервана. Повторите вопрос").toString() })
         val result = try {
             when (name) {
+                "media.view_photo" -> {
+                    val item = checkNotNull(library.questionPhotos(session).firstOrNull { it.id == arguments.getString("id") }) { "Это фото недоступно в текущем диалоге. Прикрепите нужное фото" }
+                    BobRuntime.status("Смотрю сделанное фото…")
+                    val attachment = MediaAttachments.prepare(this, item, prefs, backend!!)
+                    message.attachments = JSONArray((JSONArray(message.attachments).strings() + item.id).distinct()).toString()
+                    library.index.save(message); refresh()
+                    JSONObject().put("attachment", attachment)
+                }
                 "capture.video_start" -> {
                     check(recording == null) { "Видео уже записывается" }
                     startVideo()
-                    // Keep a second conversational turn out until this model
-                    // receives the tool result. Local voice stop stays enabled.
+                    // The model still owns this turn; a new utterance may replace it.
                     interaction.activity(InteractionActivity.THINKING); refresh()
                     JSONObject().put("recording", true)
                 }
                 "capture.video_stop" -> {
                     val current = checkNotNull(recording) { "Нет активной записи видео" }
-                    recording = null; voice?.filming(false); voice?.controlsOnly(true); interaction.activity(InteractionActivity.FINALIZING); refresh()
+                    recording = null; voice?.filming(false); interaction.activity(InteractionActivity.FINALIZING); refresh()
                     BobRuntime.status("Очищаю и сохраняю видео…")
-                    val item = current.finish()
+                    val item = withContext(NonCancellable) { current.finish() }
                     JSONObject().put("recording", false).put("media", JSONObject().put("id", item.id).put("kind", "video")
                         .put("label", item.label).put("duration_ms", item.durationMs).put("status", item.status))
                 }
@@ -397,6 +507,7 @@ class BobService : LifecycleService() {
                 val query = words.substringAfter("про ", "").trim()
                 val remoteMatches = runCatching { synchronizeSessions(query) }.getOrDefault(emptyList())
                 val items = library.index.sessions().filter { !it.configuration && (it.id in remoteMatches || query.isBlank() || it.title.contains(query, true) || library.index.messages(it.id).any { m -> m.text.contains(query, true) }) }
+                BobRuntime.state.update { it.copy(dialogSearchQuery = query, dialogSearchMatches = items.map { item -> item.id }) }
                 sessionMatches = items.map { it.id }; report(items.mapIndexed { i, item -> "${i + 1}. ${item.title}, ${date(item.created)}${if (item.closed) ", закрыт" else ""}" }.joinToString("\n").ifEmpty { "Разговоры не найдены" })
             }
             words.startsWith("переключись на ") -> {
@@ -494,18 +605,23 @@ class BobService : LifecycleService() {
     private fun deviceContext(text: String): JSONObject {
         val mediaRequest = Regex("фото|видео|медиа|сним").containsMatchIn(text.lowercase())
         val ids = if (mediaRequest) library.index.media().take(100).map { it.id } else mediaMatches.take(100)
+        val photos = library.questionPhotos(interaction.selected)
+        val photoIds = photos.map { it.id }.toSet()
         return JSONObject()
         .put("capabilities", JSONObject().put("capture_photo", captureEnabled() && recording == null)
-            .put("video_start", captureEnabled() && recording == null && prefs.source.startsWith("camera:"))
+            .put("view_photo", captureEnabled() && photos.isNotEmpty())
+            .put("video_start", captureEnabled() && recording == null && supportsVideo(prefs.videoSource))
             .put("video_stop", captureEnabled() && recording != null))
         .put("recording", recording != null)
         .put("selected_dialog", interaction.selected?.let { library.index.session(it) }?.let { library.sessionJson(it) } ?: JSONObject.NULL)
         .put("sessions", JSONArray(sessionMatches.take(100).mapNotNull { library.index.session(it) }.map { library.sessionJson(it) }))
-        .put("media", JSONArray((ids + staged().map { it.id }).distinct().mapNotNull { library.index.media(it) }.map { library.mediaJson(it) }))
+        .put("recent_photo", photos.firstOrNull()?.let { library.mediaJson(it) } ?: JSONObject.NULL)
+        .put("media", JSONArray((photos.take(20).map { it.id } + staged().map { it.id } + ids).distinct().take(100).mapNotNull { library.index.media(it) }
+            .map { library.mediaJson(it).put("can_view", it.id in photoIds) }))
         .put("settings", appSettings())
     }
     private fun captureEnabled() = interaction.mode == ListeningMode.AWAKE && interaction.selected?.let { library.index.session(it)?.configuration } != true
-    private fun appSettings() = JSONObject().put("transcription_provider", prefs.transcriptionEngine.name).put("tts_rate", prefs.ttsRate).put("tts_voice", prefs.ttsVoice).put("source", prefs.source).put("recording_seconds", prefs.recordingSeconds).put("recording_mib", prefs.recordingMiB)
+    private fun appSettings() = JSONObject().put("transcription_provider", prefs.transcriptionEngine.name).put("tts_rate", prefs.ttsRate).put("tts_voice", prefs.ttsVoice).put("source", prefs.photoSource).put("photo_source", prefs.photoSource).put("video_source", prefs.videoSource).put("recording_seconds", prefs.recordingSeconds).put("recording_mib", prefs.recordingMiB)
     private suspend fun executeAction(action: JSONObject, userText: String): JSONObject {
         check(action.getLong("expires_at") >= System.currentTimeMillis() / 1000 && action.getLong("revision") == interaction.revision) { "Действие устройства истекло" }
         val id = action.getString("id"); library.index.action(id)?.let { return JSONObject(it.result) }
@@ -563,7 +679,7 @@ class BobService : LifecycleService() {
                     "transcription_provider" -> { val value = TranscriptionEngine.valueOf(settings.getString(key)); if (value == TranscriptionEngine.ANDROID) check(AndroidSpeechTranscriber.availability(this).ready) { "Русский язык Android недоступен" }; prefs.transcriptionEngine = value }
                     "tts_rate" -> { val value = settings.getDouble(key).toFloat(); require(value in 0.5f..2f); prefs.ttsRate = value }
                     "tts_voice" -> { speaker?.configure(settings.getString(key), prefs.ttsRate); prefs.ttsVoice = settings.getString(key) }
-                    "source" -> { val value = settings.getString(key); check(value == "screen" || CameraSource.cameras(this).any { it.first == value }) { "Источник недоступен" }; prefs.source = value }
+                    "source" -> { val value = settings.getString(key); check(value == "screen" || (CameraSource.cameras(this) + UsbCameraSource.cameras(this) + HeadsetConnection.devices(this)).any { it.first == value }) { "Источник недоступен" }; prefs.source = value }
                     "recording_seconds" -> { val value = settings.getInt(key); require(value in 5..120); prefs.recordingSeconds = value }
                     "recording_mib" -> { val value = settings.getInt(key); require(value in 5..200); prefs.recordingMiB = value }
                     "model", "answer_style", "context_budget" -> Unit
@@ -607,6 +723,9 @@ class BobService : LifecycleService() {
         const val STOP = "dev.bob.assistant.STOP"
         const val COMMAND = "dev.bob.assistant.COMMAND"
         const val SCREEN_CONSENT = "dev.bob.assistant.SCREEN_CONSENT"
+        const val CAPTURE_SOURCES = "dev.bob.assistant.CAPTURE_SOURCES"
+        const val PHOTO_SOURCE = "photo_source"
+        const val VIDEO_SOURCE = "video_source"
         const val TEXT = "text"
         const val PROJECTION = "projection"
     }
