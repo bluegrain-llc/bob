@@ -1,0 +1,257 @@
+//! Native audio in/out, proxied through the authenticated Bob turn connection.
+//! Each turn has one Google session; tools share Bob's existing validation and receipts.
+use super::*;
+use base64::{Engine, prelude::BASE64_STANDARD};
+use futures_util::{SinkExt, StreamExt};
+use serde_json::{Value, json};
+use tokio_tungstenite::{
+    MaybeTlsStream, WebSocketStream,
+    tungstenite::{Message, client::IntoClientRequest},
+};
+
+pub(super) struct Session {
+    socket: WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>,
+    pending: Option<String>,
+    sent_images: usize,
+    pub transcript: String,
+    spoken: String,
+    audio_bytes: usize,
+    events: tokio::sync::mpsc::Sender<Value>,
+    request_id: Uuid,
+}
+
+fn failed() -> ApiError {
+    ApiError::new(
+        StatusCode::BAD_GATEWAY,
+        "gemini_live_failed",
+        "AI-сервис недоступен. Проверьте сеть или обратитесь к администратору сервера",
+    )
+}
+
+pub(super) fn unavailable() -> ApiError {
+    ApiError::new(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "gemini_live_unavailable",
+        "AI-сервис не настроен. Выберите локальный голос или обратитесь к администратору сервера",
+    )
+}
+
+fn setup(config: &GeminiLiveConfig) -> Value {
+    // Reuse the tool policy, replacing only the JSON-only presentation contract.
+    let policy = include_str!("bob_instructions.txt").replace(
+        "Используй только JSON по схеме: answer, tool (none для ответа), arguments (JSON-строка объекта).",
+        "Отвечай голосом, без JSON. Для действий вызывай только функцию bob_action с полями tool и arguments (JSON-строка объекта параметров). Дождись результата функции перед ответом. Не произноси, что действие выполнено, до получения результата. Текст question в контексте — неточная локальная подсказка; используй аудио пользователя как основной вопрос. Не произноси технический контекст.",
+    );
+    json!({"setup":{
+        "model":format!("models/{}", config.model),
+        "generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":config.voice}}}},
+        "systemInstruction":{"parts":[{"text":policy}]},
+        "inputAudioTranscription":{},"outputAudioTranscription":{},
+        "realtimeInputConfig":{"automaticActivityDetection":{"disabled":true}},
+        "tools":[{"functionDeclarations":[{"name":"bob_action","description":"Запросить разрешённое действие Боба. Названия и ограничения перечислены в системной инструкции.","behavior":"BLOCKING","parameters":{"type":"OBJECT","properties":{"tool":{"type":"STRING"},"arguments":{"type":"STRING"}},"required":["tool","arguments"]}}]}]
+    }})
+}
+
+impl Session {
+    pub async fn connect(
+        config: &GeminiLiveConfig,
+        events: tokio::sync::mpsc::Sender<Value>,
+        request_id: Uuid,
+    ) -> Result<Self, ApiError> {
+        if !model_output::valid_model(&config.model, "gemini-")
+            || config.voice.is_empty()
+            || config.voice.len() > 100
+        {
+            return Err(failed());
+        }
+        let mut request = config
+            .endpoint
+            .as_str()
+            .into_client_request()
+            .map_err(|_| failed())?;
+        request.headers_mut().insert(
+            "x-goog-api-key",
+            config.api_key.parse().map_err(|_| failed())?,
+        );
+        let (socket, _) = timeout(
+            Duration::from_secs(15),
+            tokio_tungstenite::connect_async(request),
+        )
+        .await
+        .map_err(|_| failed())?
+        .map_err(|_| failed())?;
+        let mut session = Self {
+            socket,
+            pending: None,
+            sent_images: 0,
+            transcript: String::new(),
+            spoken: String::new(),
+            audio_bytes: 0,
+            events,
+            request_id,
+        };
+        session.send(setup(config)).await?;
+        let response = session.message().await?;
+        if response.get("setupComplete").is_none() {
+            return Err(failed());
+        }
+        Ok(session)
+    }
+
+    async fn send(&mut self, value: Value) -> Result<(), ApiError> {
+        self.socket
+            .send(Message::Text(value.to_string().into()))
+            .await
+            .map_err(|_| failed())
+    }
+
+    async fn message(&mut self) -> Result<Value, ApiError> {
+        loop {
+            match self.socket.next().await {
+                Some(Ok(Message::Text(text))) if text.len() <= 2_000_000 => {
+                    let value: Value = serde_json::from_str(&text).map_err(|_| failed())?;
+                    if value.get("error").is_some() || value.get("goAway").is_some() {
+                        return Err(failed());
+                    }
+                    return Ok(value);
+                }
+                Some(Ok(Message::Ping(data))) => self
+                    .socket
+                    .send(Message::Pong(data))
+                    .await
+                    .map_err(|_| failed())?,
+                Some(Ok(Message::Pong(_))) => {}
+                _ => return Err(failed()),
+            }
+        }
+    }
+
+    pub async fn step(
+        &mut self,
+        prompt: &str,
+        images: &[Vec<u8>],
+        wav: Option<&[u8]>,
+        first: bool,
+    ) -> Result<String, ApiError> {
+        let mut parts = if first {
+            vec![json!({"text":prompt})]
+        } else {
+            Vec::new()
+        };
+        for image in &images[self.sent_images..] {
+            parts.push(json!({"inlineData":{"mimeType":"image/jpeg","data":BASE64_STANDARD.encode(image)}}));
+        }
+        self.sent_images = images.len();
+        let pending = self.pending.take();
+        if !parts.is_empty() {
+            self.send(json!({"clientContent":{"turns":[{"role":"user","parts":parts}],"turnComplete":first && wav.is_none()}})).await?;
+        }
+        if let Some(id) = pending {
+            let mut context: Value = serde_json::from_str(prompt).map_err(|_| failed())?;
+            // This connection already has the question and history. Send only
+            // updated context/results rather than billing for the history twice.
+            if let Some(object) = context.as_object_mut() {
+                for key in [
+                    "history",
+                    "question",
+                    "previous_tool_results",
+                    "settings",
+                    "configuration_dialog",
+                ] {
+                    object.remove(key);
+                }
+            }
+            self.send(json!({"toolResponse":{"functionResponses":[{"id":id,"name":"bob_action","response":{"context":context}}]}})).await?;
+        } else if first && let Some(wav) = wav {
+            let mut reader = hound::WavReader::new(Cursor::new(wav)).map_err(|_| failed())?;
+            let pcm: Vec<u8> = reader
+                .samples::<i16>()
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|_| failed())?
+                .iter()
+                .flat_map(|sample| sample.to_le_bytes())
+                .collect();
+            self.send(json!({"realtimeInput":{"activityStart":{}}}))
+                .await?;
+            for chunk in pcm.chunks(3200) {
+                self.send(json!({"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":BASE64_STANDARD.encode(chunk)}}})).await?;
+            }
+            self.send(json!({"realtimeInput":{"activityEnd":{}}}))
+                .await?;
+        }
+        loop {
+            let message = self.message().await?;
+            let content = &message["serverContent"];
+            if content["interrupted"] == true || message.get("toolCallCancellation").is_some() {
+                return Err(failed());
+            }
+            if let Some(text) = content["inputTranscription"]["text"].as_str() {
+                self.transcript.push_str(text);
+            }
+            if self.transcript.len() > 16_000 {
+                return Err(failed());
+            }
+            if let Some(text) = content["outputTranscription"]["text"].as_str() {
+                self.spoken.push_str(text);
+                if self.spoken.len() > 16_000 {
+                    return Err(failed());
+                }
+                self.events.send(json!({"type":"voice_text","request_id":self.request_id,"text":self.spoken})).await.map_err(|_| failed())?;
+            }
+            if let Some(parts) = content["modelTurn"]["parts"].as_array() {
+                for part in parts {
+                    if let Some(audio) = part.get("inlineData") {
+                        let mime = audio["mimeType"].as_str().ok_or_else(failed)?;
+                        if mime != "audio/pcm;rate=24000"
+                            && mime != "audio/pcm;rate=24000;channels=1"
+                        {
+                            return Err(failed());
+                        }
+                        let data = audio["data"].as_str().ok_or_else(failed)?;
+                        let bytes = BASE64_STANDARD.decode(data).map_err(|_| failed())?;
+                        self.audio_bytes += bytes.len();
+                        if bytes.len() % 2 != 0 || self.audio_bytes > 5_760_000 {
+                            return Err(failed());
+                        }
+                        for chunk in bytes.chunks(24000) {
+                            self.events.send(json!({"type":"audio","request_id":self.request_id,"sample_rate":24000,"data":BASE64_STANDARD.encode(chunk)})).await.map_err(|_| failed())?;
+                        }
+                    }
+                }
+            }
+            if let Some(calls) = message["toolCall"]["functionCalls"].as_array() {
+                if calls.len() != 1 || calls[0]["name"] != "bob_action" {
+                    return Err(failed());
+                }
+                let call = &calls[0];
+                self.pending = Some(
+                    call["id"]
+                        .as_str()
+                        .filter(|id| !id.is_empty())
+                        .ok_or_else(failed)?
+                        .into(),
+                );
+                let tool = call["args"]["tool"]
+                    .as_str()
+                    .filter(|name| *name != "none")
+                    .ok_or_else(failed)?;
+                let arguments: Value =
+                    serde_json::from_str(call["args"]["arguments"].as_str().ok_or_else(failed)?)
+                        .map_err(|_| failed())?;
+                if !arguments.is_object() {
+                    return Err(failed());
+                }
+                return Ok(
+                    json!({"answer":self.spoken,"tool":tool,"arguments":arguments.to_string()})
+                        .to_string(),
+                );
+            }
+            if content["turnComplete"] == true {
+                if self.spoken.trim().is_empty() || self.audio_bytes == 0 {
+                    return Err(failed());
+                }
+                return Ok(json!({"answer":self.spoken,"tool":"none","arguments":"{}"}).to_string());
+            }
+        }
+    }
+}

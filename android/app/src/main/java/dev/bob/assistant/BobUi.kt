@@ -231,8 +231,8 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
     @Suppress("UNUSED_VARIABLE") val refresh=revision
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=24.dp,vertical=12.dp)) {
         SectionTitle("Голос")
-        SettingRow(R.drawable.ui_mic,"Распознавание речи",prefs.transcriptionEngine.label,{onSetting("recognition")})
-        SettingRow(R.drawable.ui_chat,"Голос Боба","Русский · ${prefs.ttsRate}×",{onSetting("tts")})
+        if (prefs.voiceProvider == VoiceProvider.LOCAL) SettingRow(R.drawable.ui_mic,"Распознавание речи",prefs.transcriptionEngine.label,{onSetting("recognition")})
+        SettingRow(R.drawable.ui_chat,"Голос Боба",if (prefs.voiceProvider == VoiceProvider.GEMINI_LIVE) "AI-сервис · Платно" else "Локальный · Русский · ${prefs.ttsRate}×",{onSetting("tts")})
         Spacer(Modifier.height(32.dp));SectionTitle("Съёмка")
         SettingRow(R.drawable.ui_devices,"Камеры и устройства","Источники фото и видео",{onSetting("devices")})
         SettingRow(R.drawable.ui_video,"Ограничения видео","${prefs.recordingSeconds} секунд · ${prefs.recordingMiB} МБ",{onSetting("limits")})

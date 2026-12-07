@@ -1,0 +1,338 @@
+use super::*;
+use base64::{Engine, prelude::BASE64_STANDARD};
+use serde_json::{Value, json};
+use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
+
+impl Fixture {
+    async fn get_json(&self, path: &str) -> Value {
+        reqwest::Client::new()
+            .get(format!("{}{path}", self.url))
+            .bearer_auth(&self.config.bearer_token)
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap()
+    }
+}
+
+struct LiveProvider {
+    endpoint: String,
+    task: tokio::task::JoinHandle<()>,
+    disconnected: tokio::sync::oneshot::Receiver<()>,
+}
+impl Drop for LiveProvider {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+impl LiveProvider {
+    async fn new(mode: &'static str) -> Self {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint = format!("ws://{}", listener.local_addr().unwrap());
+        let (done, disconnected) = tokio::sync::oneshot::channel();
+        let task = tokio::spawn(async move {
+            let (tcp, _) = listener.accept().await.unwrap();
+            let mut socket = tokio_tungstenite::accept_hdr_async(
+                MaybeTlsStream::Plain(tcp),
+                |request: &Request, response: Response| {
+                    assert_eq!(request.headers()["x-goog-api-key"], "live-fixture-secret");
+                    assert!(request.uri().query().is_none());
+                    Ok(response)
+                },
+            )
+            .await
+            .unwrap();
+            let setup = ws_event(&mut socket).await;
+            assert_eq!(setup["setup"]["model"], "models/gemini-4-live");
+            assert_eq!(
+                setup["setup"]["generationConfig"]["responseModalities"],
+                json!(["AUDIO"])
+            );
+            assert_eq!(
+                setup["setup"]["realtimeInputConfig"]["automaticActivityDetection"]["disabled"],
+                true
+            );
+            ws_send(&mut socket, json!({"setupComplete":{}})).await;
+            let context = ws_event(&mut socket).await;
+            assert_eq!(context["clientContent"]["turns"][0]["role"], "user");
+            if context["clientContent"]["turnComplete"] != true {
+                assert!(
+                    ws_event(&mut socket).await["realtimeInput"]
+                        .get("activityStart")
+                        .is_some()
+                );
+                let mut total = 0;
+                loop {
+                    let event = ws_event(&mut socket).await;
+                    if event["realtimeInput"].get("activityEnd").is_some() {
+                        break;
+                    }
+                    let audio = &event["realtimeInput"]["audio"];
+                    assert_eq!(audio["mimeType"], "audio/pcm;rate=16000");
+                    let pcm = BASE64_STANDARD
+                        .decode(audio["data"].as_str().unwrap())
+                        .unwrap();
+                    assert!(!pcm.starts_with(b"RIFF"));
+                    assert!(
+                        pcm.chunks_exact(2)
+                            .all(|sample| sample == 400_i16.to_le_bytes())
+                    );
+                    total += pcm.len();
+                }
+                assert_eq!(total, 32_000);
+            }
+            ws_send(
+                &mut socket,
+                json!({"serverContent":{"inputTranscription":{"text":"Что это за деталь?"}}}),
+            )
+            .await;
+            if ["photo", "denied"].contains(&mode) {
+                ws_send(&mut socket, json!({"toolCall":{"functionCalls":[{"id":"capture-one","name":"bob_action","args":{"tool":"capture.photo","arguments":"{}"}}]}})).await;
+                if mode == "photo" {
+                    let context = ws_event(&mut socket).await;
+                    assert_eq!(context["clientContent"]["turnComplete"], false);
+                    assert_eq!(
+                        context["clientContent"]["turns"][0]["parts"][0]["inlineData"]["mimeType"],
+                        "image/jpeg"
+                    );
+                    let receipt = ws_event(&mut socket).await;
+                    assert_eq!(
+                        receipt["toolResponse"]["functionResponses"][0]["id"],
+                        "capture-one"
+                    );
+                    assert!(receipt.to_string().contains("Свежий снимок получен"));
+                }
+            }
+            if mode == "create" {
+                ws_send(&mut socket, json!({"toolCall":{"functionCalls":[{"id":"create-one","name":"bob_action","args":{"tool":"sessions.create","arguments":"{\"title\":\"Тормоза\"}"}}]}})).await;
+                let receipt = ws_event(&mut socket).await;
+                assert_eq!(
+                    receipt["toolResponse"]["functionResponses"][0]["id"],
+                    "create-one"
+                );
+                assert!(receipt.to_string().contains("ещё не применено"));
+            }
+            if !["cancel", "denied"].contains(&mode) {
+                ws_send(&mut socket, json!({"serverContent":{"outputTranscription":{"text":"Это генератор."},"modelTurn":{"parts":[{"inlineData":{"mimeType":if mode == "bad-rate" {"audio/pcm;rate=16000"} else {"audio/pcm;rate=24000"},"data":BASE64_STANDARD.encode([0_u8;4800])}}]}}})).await;
+                if mode != "disconnect" {
+                    ws_send(&mut socket, json!({"serverContent":{"turnComplete":true}})).await;
+                }
+            }
+            if mode != "disconnect" {
+                // A cancelled/finished Bob turn drops the upstream session; no replay.
+                while let Some(Ok(message)) = socket.next().await {
+                    if matches!(message, WsMessage::Close(_)) {
+                        break;
+                    }
+                }
+            }
+            let _ = done.send(());
+        });
+        Self {
+            endpoint,
+            task,
+            disconnected,
+        }
+    }
+    async fn fixture(&self) -> Fixture {
+        let mut fixture = Fixture::with_key(
+            "raise Exception('no provider fallback')",
+            Duration::ZERO,
+            StatusCode::OK,
+            "",
+        )
+        .await;
+        fixture.server.abort();
+        fixture.config.gemini_live = Some(bob_backend::GeminiLiveConfig {
+            api_key: "live-fixture-secret".into(),
+            endpoint: self.endpoint.clone(),
+            model: "gemini-4-live".into(),
+            voice: "Kore".into(),
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        fixture.url = format!("http://{}", listener.local_addr().unwrap());
+        let app = app(fixture.config.clone()).unwrap();
+        fixture.server = tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+        fixture
+    }
+}
+
+fn voice_body(f: &Fixture, device: uuid::Uuid, session: uuid::Uuid, audio: bool) -> Value {
+    let mut body = f.capture_body(device, session, "Что это?");
+    body["voice_provider"] = json!("GEMINI_LIVE");
+    body["transcript_hint"] = json!("неточная локальная подсказка");
+    if audio {
+        let mut wav = Cursor::new(Vec::new());
+        let mut writer = hound::WavWriter::new(
+            &mut wav,
+            hound::WavSpec {
+                channels: 1,
+                sample_rate: 16000,
+                bits_per_sample: 16,
+                sample_format: hound::SampleFormat::Int,
+            },
+        )
+        .unwrap();
+        for _ in 0..16000 {
+            writer.write_sample(400_i16).unwrap();
+        }
+        writer.finalize().unwrap();
+        body["text"] = Value::Null;
+        body["audio"] = json!(BASE64_STANDARD.encode(wav.into_inner()));
+    }
+    body
+}
+
+#[tokio::test]
+async fn audio_in_out_capture_receipts_transcripts_and_history_use_only_live() {
+    let provider = LiveProvider::new("photo").await;
+    let f = provider.fixture().await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let config = f.get_json("/v1/voice").await;
+    assert_eq!(config["gemini_live"]["available"], true);
+    assert!(!config.to_string().contains("secret"));
+    let mut socket = f.socket().await;
+    let body = voice_body(&f, device, session, true);
+    ws_send(&mut socket, json!({"type":"turn","request":body})).await;
+    let action = ws_event(&mut socket).await;
+    assert_eq!(action["type"], "action");
+    ws_send(&mut socket, json!({"type":"tool_result","request":capture_result_body(&body, &action["action"], json!({"attachment":photo_attachment()}))})).await;
+    assert_eq!(ws_event(&mut socket).await["type"], "voice_text");
+    let audio = ws_event(&mut socket).await;
+    assert_eq!(audio["type"], "audio");
+    assert_eq!(audio["sample_rate"], 24000);
+    assert_eq!(
+        BASE64_STANDARD
+            .decode(audio["data"].as_str().unwrap())
+            .unwrap()
+            .len(),
+        4800
+    );
+    let result = ws_event(&mut socket).await;
+    assert_eq!(result["type"], "result", "{result}");
+    assert_eq!(result["response"]["transcript"], "Что это за деталь?");
+    assert_eq!(result["response"]["answer"], "Это генератор.");
+    assert_eq!(result["response"]["voice_provider"], "GEMINI_LIVE");
+    assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 0);
+    let messages = f
+        .get_json(&format!("/v1/sessions/{session}/messages"))
+        .await;
+    assert!(messages.to_string().contains("Что это за деталь?"));
+    assert!(messages.to_string().contains("Это генератор."));
+    // Reconciliation returns text/history without replaying audio or camera work.
+    ws_send(&mut socket, json!({"type":"turn","request":body})).await;
+    assert_eq!(ws_event(&mut socket).await, result);
+}
+
+#[tokio::test]
+async fn missing_live_credentials_and_http_audio_never_fall_back() {
+    let f = Fixture::with_key(
+        "raise Exception('no fallback')",
+        Duration::ZERO,
+        StatusCode::OK,
+        "",
+    )
+    .await;
+    assert_eq!(
+        f.get_json("/v1/voice").await["gemini_live"]["available"],
+        false
+    );
+    let body = voice_body(&f, uuid::Uuid::new_v4(), uuid::Uuid::new_v4(), true);
+    let response = f.post_json("/v1/turns", body).await;
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn invalid_audio_and_connection_failure_leave_no_completed_answer() {
+    for mode in ["bad-rate", "disconnect", "denied"] {
+        let provider = LiveProvider::new(mode).await;
+        let f = provider.fixture().await;
+        let device = uuid::Uuid::new_v4();
+        let session = uuid::Uuid::new_v4();
+        f.session(session, false).await;
+        f.select(device, session, 1).await;
+        let mut socket = f.socket().await;
+        let mut body = voice_body(&f, device, session, false);
+        body["device_context"]["capabilities"]["capture_photo"] = json!(false);
+        ws_send(&mut socket, json!({"type":"turn","request":body})).await;
+        loop {
+            let event = ws_event(&mut socket).await;
+            assert_ne!(event["type"], "result");
+            assert_ne!(event["type"], "action");
+            assert!(!event.to_string().contains("live-fixture-secret"));
+            if event["type"] == "error" {
+                break;
+            }
+        }
+        assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 0);
+        assert!(
+            !f.get_json(&format!("/v1/sessions/{session}/messages"))
+                .await
+                .to_string()
+                .contains("Это генератор.")
+        );
+    }
+}
+
+#[tokio::test]
+async fn cancelling_a_voice_turn_drops_google_and_does_not_replay() {
+    let mut provider = LiveProvider::new("cancel").await;
+    let f = provider.fixture().await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let mut socket = f.socket().await;
+    let body = voice_body(&f, device, session, false);
+    ws_send(&mut socket, json!({"type":"turn","request":body})).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    ws_send(&mut socket, json!({"type":"cancel","id":body["id"]})).await;
+    tokio::time::timeout(Duration::from_secs(3), &mut provider.disconnected)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_ne!(
+        f.get_json(&format!("/v1/turns/{}", body["id"].as_str().unwrap()))
+            .await["status"],
+        "complete"
+    );
+    assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn typed_input_gets_native_audio_and_deferred_actions_keep_their_receipts() {
+    let provider = LiveProvider::new("create").await;
+    let f = provider.fixture().await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let mut body = voice_body(&f, device, session, false);
+    body["text"] = json!("Создай новый диалог про тормоза");
+    assert_eq!(
+        f.post_json("/v1/turns", body.clone()).await.status(),
+        StatusCode::BAD_REQUEST
+    );
+    let mut socket = f.socket().await;
+    ws_send(&mut socket, json!({"type":"turn","request":body})).await;
+    assert_eq!(ws_event(&mut socket).await["type"], "voice_text");
+    assert_eq!(ws_event(&mut socket).await["type"], "audio");
+    let result = ws_event(&mut socket).await;
+    assert_eq!(result["type"], "result", "{result}");
+    assert_eq!(
+        result["response"]["transcript"],
+        "Создай новый диалог про тормоза"
+    );
+    assert!(!result["response"]["action"].is_null());
+    assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 0);
+}

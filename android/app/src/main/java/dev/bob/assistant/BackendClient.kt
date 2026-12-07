@@ -74,10 +74,11 @@ class BackendClient(private val prefs: BobPreferences) {
             })
         }
     }
-    suspend fun turn(payload: JSONObject, action: suspend (JSONObject) -> JSONObject): JSONObject {
+    suspend fun turn(payload: JSONObject, voiceEvent: (JSONObject) -> Unit = {}, action: suspend (JSONObject) -> JSONObject): JSONObject {
         // OkHttp limits its WebSocket send queue to 16 MiB. Preserve the HTTP
         // upload path for unusually large valid attachments, before any send.
-        if (payload.toString().toByteArray().size <= 16 * 1024 * 1024 - 1024) return socket.turn(payload, action)
+        if (payload.toString().toByteArray().size <= 16 * 1024 * 1024 - 1024) return socket.turn(payload, voiceEvent, action)
+        check(payload.optString("voice_provider") != VoiceProvider.GEMINI_LIVE.name) { "Для голоса AI-сервиса уменьшите число или размер вложений" }
         return coroutineScope {
             val response = async { JSONObject(json("/v1/turns", payload)) }
             val events = launch {

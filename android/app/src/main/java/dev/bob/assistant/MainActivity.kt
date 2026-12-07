@@ -1,5 +1,7 @@
 package dev.bob.assistant
 
+import org.json.JSONObject
+
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -365,6 +367,21 @@ class MainActivity : ComponentActivity() {
     }
     @Composable private fun FocusedSettings(kind: String) { SettingsDialog(kind) }
     @Composable private fun SettingSheet(key: String, state: BobState) {
+        var voiceProvider by remember { mutableStateOf(prefs.voiceProvider) }
+        var liveAvailable by remember { mutableStateOf<Boolean?>(null) }
+        var liveStatus by remember { mutableStateOf("Проверяю доступ к AI-сервису…") }
+        LaunchedEffect(key) {
+            if (key == "tts") {
+                val client = BackendClient(prefs)
+                try {
+                    liveAvailable = JSONObject(client.json("/v1/voice")).getJSONObject("gemini_live").getBoolean("available")
+                    liveStatus = if (liveAvailable == true) "AI-сервис настроен на сервере" else "AI-сервис не настроен. Обратитесь к администратору сервера"
+                } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    liveStatus = e.russianMessage("Не удалось проверить AI-сервис. Проверьте подключение к серверу")
+                } finally { client.close() }
+            }
+        }
         var rate by remember { mutableFloatStateOf(prefs.ttsRate) }
         var seconds by remember { mutableIntStateOf(prefs.recordingSeconds) }
         var mib by remember { mutableIntStateOf(prefs.recordingMiB) }
@@ -373,10 +390,22 @@ class MainActivity : ComponentActivity() {
             Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                 when(key) {
                     "tts" -> {
+                        VoiceProvider.entries.forEach { provider ->
+                            Row(Modifier.fillMaxWidth().selectable(selected = voiceProvider == provider, role = Role.RadioButton, onClick = { voiceProvider = provider }), verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(selected = voiceProvider == provider, onClick = null)
+                                Text(provider.label)
+                            }
+                        }
+                        if (voiceProvider == VoiceProvider.GEMINI_LIVE) {
+                            Text("AI-сервис распознаёт речь, готовит ответ и говорит. Аудио отправляется через сервер. Использование платное; требуется интернет.")
+                            Text(liveStatus, color = if (liveAvailable == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Пробуждение и команды устройства работают на телефоне.", style = MaterialTheme.typography.bodySmall)
+                        } else {
                         Text("Русский · Системный голос Android")
                         Text("Скорость речи: ${"%.1f".format(rate)}×")
                         Slider(value=rate,onValueChange={rate=it},valueRange=0.5f..2f,steps=14)
                         TextButton(onClick={runCatching { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }.onFailure { BobRuntime.status("Откройте настройки синтеза речи Android") }}){Text("Голос в настройках Android")}
+                        }
                         if(state.running)Text("Боб остановится перед применением.",style=MaterialTheme.typography.bodySmall)
                     }
                     "limits" -> {
@@ -395,9 +424,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
         },confirmButton={
-            TextButton(enabled=(key!="limits"||state.activity==InteractionActivity.IDLE)&&(key!="tts"||state.activity !in setOf(InteractionActivity.RECORDING,InteractionActivity.FINALIZING)),onClick={
+            TextButton(enabled=(key!="limits"||state.activity==InteractionActivity.IDLE)&&(key!="tts"||state.activity !in setOf(InteractionActivity.RECORDING,InteractionActivity.FINALIZING))&&(key!="tts"||voiceProvider!=VoiceProvider.GEMINI_LIVE||liveAvailable==true),onClick={
                 if (key == "tts" && BobRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@TextButton
-                when(key) { "tts"->{if(state.running)stop();prefs.ttsRate=rate};"limits"->{prefs.recordingSeconds=seconds;prefs.recordingMiB=mib} }
+                when(key) { "tts"->{if(state.running)stop();prefs.ttsRate=rate;prefs.voiceProvider=voiceProvider};"limits"->{prefs.recordingSeconds=seconds;prefs.recordingMiB=mib} }
                 settingsRevision++;setting=null
             }){Text(if(key in listOf("tts","limits"))if(key=="tts"&&state.running)"Остановить и применить" else "Применить" else "Закрыть")}
         },dismissButton={if(key in listOf("tts","limits"))TextButton(onClick={setting=null}){Text("Отмена")}})

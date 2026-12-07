@@ -43,6 +43,10 @@ enum class TranscriptionEngine(val label: String, val statusLabel: String) {
     ANDROID("Android (на устройстве)", "Android (на устройстве)"),
     OPENAI("Через OpenAI (платно)", "через OpenAI"),
 }
+enum class VoiceProvider(val label: String) {
+    LOCAL("Локальный голос"),
+    GEMINI_LIVE("AI-сервис (платно)"),
+}
 class BobPreferences(context: Context) {
     private val data = context.getSharedPreferences("bob", Context.MODE_PRIVATE)
     init {
@@ -77,6 +81,9 @@ class BobPreferences(context: Context) {
     var ttsRate: Float
         get() = data.getFloat("tts_rate", 1f)
         set(value) { data.edit().putFloat("tts_rate", value).apply() }
+    var voiceProvider: VoiceProvider
+        get() = VoiceProvider.entries.firstOrNull { it.name == data.getString("voice_provider", null) } ?: VoiceProvider.LOCAL
+        set(value) { data.edit().putString("voice_provider", value.name).apply() }
     var ttsVoice: String
         get() = data.getString("tts_voice", "") ?: ""
         set(value) { data.edit().putString("tts_voice", value).apply() }

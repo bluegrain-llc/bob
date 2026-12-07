@@ -94,6 +94,8 @@ HTTP endpoints remain available. Payloads above OkHttp's 16 MiB send-queue allow
 
 ## Verification
 
+Gemini Live has mock Google WebSocket tests for original PCM input, speech/text in the same response, existing photo receipts, deferred device actions, correct transcripts/history, cancellation, missing credentials, invalid audio and upstream disconnects. `GeminiLiveDeviceTest` checks saved provider choices, short-reply AudioTrack playback/cancellation, the Local/Google settings states, and a real service turn without Android TTS followed by sleep cancellation. `TurnSocketDeviceTest` checks ordered audio events and rejects audio from an older turn. These fixtures do not establish real Google voice quality, account/model access or workshop acoustic performance; those need a Gemini API key and a live phone check.
+
 Run backend tests and clippy, Android JVM tests and lint, then the opt-in physical-phone test:
 
 ```sh
@@ -161,3 +163,15 @@ Exact awake-only voice shortcuts navigate to text, devices, dialogs, media and c
 Dialogs show last-message previews, open/completed filters and title filtering. Explicit search also finds matches in cached and server messages. Close and delete actions identify the row's actual dialog; deletion uses the existing expiring server preview/confirmation. Media details retain the actual staged dialog, and explicit sends are bound to the conversation named in confirmation. Actual local images/video are loaded for viewing; generated design samples exist only in browser and instrumentation fixtures.
 
 Source changes continue through the existing atomic service operation. Speech/server changes explicitly stop Bob after save; applying them is blocked during video recording/finalization. Configuration shows errors and Android speech availability/download states rather than substituting a paid provider.
+
+## Gemini Live voice (0.6.0)
+
+**Конфигурация → Голос Боба** selects `LOCAL` (existing recognizer/AI/Android TTS) or **AI-сервис (платно)** (`GEMINI_LIVE`, Google audio recognition, reasoning and native audio output). The choice is a durable phone preference, separate from the recognizer choice retained for Local mode. Gemini mode skips Android TTS initialization. It leaves wake detection, command routing, microphone/video sharing, interruption and recording cleanup on the phone.
+
+Authenticated `GET /v1/voice` reports `gemini_live.available` and the deployment model, without returning credentials. Availability means a server key is configured, not that Google has accepted a model request. Configure `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) and optionally `BOB_GEMINI_LIVE_MODEL` / `BOB_GEMINI_LIVE_VOICE`, then restart the backend. The normal conversational provider remains available for Local mode. API credentials never enter the APK, URL query, model context or response errors.
+
+A Live turn uses `/v1/socket` with the normal request plus `voice_provider:"GEMINI_LIVE"` and optional `transcript_hint`. Supply either typed `text` or a validated 16 kHz mono PCM16 WAV in `audio`. The hint is approximate local recognition; Google receives the original question audio and its transcript supplies voice history. The backend opens one Google WebSocket for this turn, sends raw PCM with explicit activity boundaries, supplies bounded SQLite history and validates the same images, tools, capabilities, revisions and receipts as other providers. Function calls cannot execute arbitrary code. The Google connection closes on completion, cancellation, timeout or disconnect; another explicit question starts a new session without replaying audio or camera work.
+
+Alongside existing `action` events, the server streams `{"type":"voice_text","request_id":"…","text":"accumulated spoken text"}` and `{"type":"audio","request_id":"…","sample_rate":24000,"data":"base64 PCM16 mono"}` before `result`. Audio totals are limited to 120 seconds per turn. Android queues bounded PCM, uses assistant volume/audio focus and waits for the final samples to play. Sleep, Stop, selection changes and a completed replacement utterance discard queued speech. Video suppresses speech playback. Completed answers and transcripts persist normally; replay/status reconciliation restores text without repeating audio. Errors retain drafts and files and never fall back to another provider.
+
+Live turns require WebSocket transport. Oversized attachments that exceed the app's 16 MiB send allowance are rejected before submission, with a request to reduce them, rather than silently losing speech through HTTP. Gemini is used for completed questions, not an always-open full-duplex microphone. Existing video-attachment transcription continues to use the selected clip recognizer; Google Live does not replace that separate file-processing path.

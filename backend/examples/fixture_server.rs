@@ -35,6 +35,7 @@ async fn main() -> anyhow::Result<()> {
         codex_model_catalog: None,
         codex_prepare_thread: false,
         conversation_provider: bob_backend::ConversationProvider::Codex,
+        gemini_live: None,
         codex_home: std::env::var_os("CODEX_HOME")
             .map(Into::into)
             .unwrap_or_else(|| {

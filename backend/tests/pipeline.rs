@@ -19,6 +19,8 @@ mod claude;
 mod deepseek;
 #[path = "fixtures/gemini.rs"]
 mod gemini;
+#[path = "fixtures/gemini_live.rs"]
+mod gemini_live;
 #[path = "fixtures/openai.rs"]
 mod openai;
 
@@ -116,6 +118,7 @@ impl Fixture {
             codex_model_catalog: None,
             codex_prepare_thread: false,
             conversation_provider,
+            gemini_live: None,
             codex_home: root.path().join("codex-home"),
             work_root: root.path().join("requests"),
             transcription_timeout: Duration::from_secs(2),
