@@ -742,10 +742,24 @@ mod tests {
     #[tokio::test]
     async fn timeout_rejects_late_response_and_restarts_cleanly() {
         let f = Fixture::new();
-        let e = f.answer("hang").await.unwrap_err();
+        let answer = f.answer("hang");
+        tokio::pin!(answer);
+        let marker = f.state.config.work_root.join("descendant");
+        // Complete real subprocess startup before advancing the request clock.
+        tokio::select! {
+            result = &mut answer => panic!("Hanging request completed before clock advancement: {result:?}"),
+            () = wait_for(|| marker.exists()) => {}
+        }
+        let descendant = std::fs::read_to_string(marker).unwrap().parse().unwrap();
+        tokio::time::pause();
+        // Poll once without letting Tokio auto-advance an idle paused runtime.
+        assert!(futures_util::FutureExt::now_or_never(answer.as_mut()).is_none());
+        tokio::time::advance(f.state.config.codex_timeout).await;
+        let e = answer.await.unwrap_err();
+        tokio::time::resume();
         assert_eq!(e.code, "agent_timeout");
         let pid = f.pids()[0];
-        wait_for(|| !running(pid)).await;
+        wait_for(|| !running(pid) && !running(descendant)).await;
         assert!(f.state.codex_server.lock().await.is_none());
         assert!(f.answer("normal").await.is_ok());
         assert_eq!(2, f.pids().len());
