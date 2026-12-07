@@ -1,3 +1,8 @@
+Current release: ten must-have nameplates and 54 checkpoint cards, including
+Mitsubishi Montero 2000/2005 and Chevrolet Traverse 2010/2015/2020/2025.
+See [the cutoff guide](../docs/obd-cutoff.md) for current scope and limits.
+The detailed research milestones below retain their original counts.
+
 # Concrete US source coverage matrix
 
 Older Toyota cards now also expose six selected engine-labelled ToCOM US
@@ -7,7 +12,7 @@ source defects preserved. They add no executable metric, installed-module
 binding or completed configuration. See [the plan](COVERAGE-PLAN.md).
 
 These are named planning/source cards, not confirmed vehicle compatibility.
-The eight initial nameplates have 48 explicit year checkpoints and 407 retained
+The original eight nameplates have 48 explicit year checkpoints and 407 retained
 EPA configuration rows. The older-first MY2000/MY2005 batch has 16 cards and
 130 rows. Intervening years and unlisted production variants are not inferred.
 Physical validation is deferred to live connections and user reports. There is

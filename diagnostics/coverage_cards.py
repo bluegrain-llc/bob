@@ -218,8 +218,12 @@ def build(root):
     cards, summaries = [], []
     for cohort in plan['cohorts']:
         cohort_rows = 0
+        cohort_cards = 0
         for dataset in plan['initial_nameplates']:
             for year in cohort['model_years']:
+                if year not in plan.get('nameplate_model_years', {}).get(dataset, cohort['model_years']):
+                    continue
+                cohort_cards += 1
                 configurations = []
                 for r in epa:
                     d = r['definition']
@@ -278,7 +282,7 @@ def build(root):
                         'percentage_target': None, 'healthy_assessment': None,
                         'build_input_digest': input_digest, 'limits': LIMITS}
                 cards.append(card)
-        summaries.append({'cohort': cohort['id'], 'cards': len(plan['initial_nameplates']) * len(cohort['model_years']),
+        summaries.append({'cohort': cohort['id'], 'cards': cohort_cards,
                           'EPA_configuration_rows': cohort_rows})
     report = {'status': 'named_source_matrices_prepared_not_vehicle_support', 'plan_id': plan['id'],
               'card_count': len(cards), 'cohorts': summaries,

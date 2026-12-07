@@ -11,7 +11,7 @@ performed while preparing this handoff.
 The shareable debug-signed preview is built with empty server/token defaults:
 
 ```sh
-adb install -r artifacts/releases/bob-0.6.0-preview.apk
+adb install -r artifacts/releases/bob-0.7.0-preview.apk
 adb shell am start -n dev.bob.assistant/.MainActivity
 ```
 
@@ -70,12 +70,12 @@ validation will come from these live connections and problem reports.
 
 ## What this cutoff contains
 
-- 71 registered source families; 62,293 core definitions and 86,126 separate
+- 71 registered source families; 62,293 core definitions and 86,138 separate
   reference records in the prepared local snapshot. These are not compatible
   vehicle counts.
-- 48 US planning cards across eight nameplates and six checkpoint years from
-  2000 through 2025, containing 407 retained EPA configuration rows. Complete
-  installed engine/ECU binding remains unestablished for all 48.
+- 54 US planning cards across ten must-have nameplates and six checkpoint years from
+  2000 through 2025, containing 419 retained EPA configuration rows. Complete
+  installed engine/ECU binding remains unestablished for all 54.
 - Native catalog/reference lookup, Toyota P5 supplied-response arithmetic,
   regional source vehicle/install/category/route lookup and VIN11 candidates.
 - Explicit Wi-Fi/TCP phone captures, owner-scoped upload/raw lookup and native
@@ -86,6 +86,25 @@ validation will come from these live connections and problem reports.
 There is no flash, coding, active-test or fault-clearing executor in this cutoff.
 Full DiagZone parity, additional modules and exact engine/ECU coverage remain
 backlog work. The 80% target is retired.
+
+## Must-have Montero and Traverse
+
+The must-have list includes Mitsubishi Montero and Chevrolet Traverse. Montero
+has 2000/2005 checkpoint cards; the retained EPA snapshot lists US configurations
+for 2000–2006. Montero Sport and foreign-market Pajero/Shogun definitions remain
+separate. No Montero-specific OBDb snapshot or OEM request binding is established.
+
+Traverse has 2010/2015/2020/2025 cards and a retained OBDb snapshot with 130
+commands and 133 signals. Source-year examples remain distinct from engine/ECU
+fitment. AI/helper catalog, read-plan and card queries can inspect available
+evidence; the phone still acquires its six standard quantities.
+
+Try asking for **Mitsubishi Montero 2000** and **Chevrolet Traverse 2015**, then
+ask which engine/ECU bindings and OEM quantities are missing. Follow-up work is
+tracked in [#50](https://github.com/bluegrain-llc/bob/issues/50) and
+[#51](https://github.com/bluegrain-llc/bob/issues/51). Physical validation remains
+deferred to live users. OBDb definitions retain CC-BY-SA-4.0 attribution and
+share-alike terms; see each retained source provenance and LICENSE.
 
 ## Source packs and a fresh checkout
 
@@ -125,7 +144,7 @@ the merge/formatting changes do not retain every earlier implementation hash.
 
 ## Remaining work and parked prototype
 
-[The backlog](obd-backlog.md) links four GitHub epics and sixteen native
+[The backlog](obd-backlog.md) links four GitHub epics and eighteen native
 sub-issues. Start with source-pack reproducibility, selected-ECU acquisition,
 live reports and the older-card recipe gaps. Later programming work remains
 separate from ordinary diagnostic reads.

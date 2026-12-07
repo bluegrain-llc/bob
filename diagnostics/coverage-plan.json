@@ -1,12 +1,12 @@
 {
-  "id": "US-concrete-coverage-v1",
+  "id": "US-concrete-coverage-v2",
   "status": "named_source_matrices_prepared_functional_and_configuration_gaps_open",
   "region": "US",
   "model_year_from": 2000,
   "model_year_through": 2026,
   "percentage_target": null,
   "physical_validation_required_for_data_preparation": false,
-  "planning_basis": "Eight initial mainstream US nameplates selected from the existing research scope; not a claim these are the statistically top eight. Explicit year checkpoints are small preparation batches, not coverage of intervening years.",
+  "planning_basis": "Ten must-have US nameplates: eight initial mainstream priorities plus user-requested Mitsubishi Montero and Chevrolet Traverse. Checkpoint years are preparation batches, not coverage of intervening years. The two added nameplates are restricted to checkpoint years present in the retained EPA snapshot.",
   "initial_nameplates": [
     "Ford-F-150",
     "Chevrolet-Silverado",
@@ -15,7 +15,9 @@
     "Toyota-Corolla",
     "Toyota-RAV4",
     "Honda-Civic",
-    "Honda-CR-V"
+    "Honda-CR-V",
+    "Mitsubishi-Montero",
+    "Chevrolet-Traverse"
   ],
   "cohorts": [
     {
@@ -24,7 +26,7 @@
         2000,
         2005
       ],
-      "nameplate_year_cards": 16,
+      "nameplate_year_cards": 18,
       "priority": 1
     },
     {
@@ -33,7 +35,7 @@
         2010,
         2015
       ],
-      "nameplate_year_cards": 16,
+      "nameplate_year_cards": 18,
       "priority": 2
     },
     {
@@ -42,7 +44,7 @@
         2020,
         2025
       ],
-      "nameplate_year_cards": 16,
+      "nameplate_year_cards": 18,
       "priority": 3
     }
   ],
@@ -241,5 +243,17 @@
     "key/security operations",
     "ECU firmware writes"
   ],
-  "next_deliverable": "Attach exact sourced OEM and module items to older-first configurations. Common DTC interpretation and frame00 formula binding are implemented; automate same-ECU/frame/route support/cause/quantity joins and direct native freeze-frame formula execution separately. Four core source issues, legacy0A and manufacturer additional frames remain explicit. All48 checkpoint matrices are materialized; physical validation remains deferred."
+  "next_deliverable": "Attach exact sourced OEM and module items to older-first configurations. Common DTC interpretation and frame00 formula binding are implemented; automate same-ECU/frame/route support/cause/quantity joins and direct native freeze-frame formula execution separately. Four core source issues, legacy0A and manufacturer additional frames remain explicit. All54 checkpoint matrices are materialized; physical validation remains deferred.",
+  "nameplate_model_years": {
+    "Mitsubishi-Montero": [
+      2000,
+      2005
+    ],
+    "Chevrolet-Traverse": [
+      2010,
+      2015,
+      2020,
+      2025
+    ]
+  }
 }

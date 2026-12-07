@@ -7,7 +7,7 @@ Feature scope is frozen at the VIN candidate milestone. The 80% target is retire
 | Priority | Epic | Child issues |
 | --- | --- | --- |
 | P1 | [Make live OBD acquisition usable on Android](https://github.com/bluegrain-llc/bob/issues/45) | [#29](https://github.com/bluegrain-llc/bob/issues/29), [#30](https://github.com/bluegrain-llc/bob/issues/30), [#31](https://github.com/bluegrain-llc/bob/issues/31), [#32](https://github.com/bluegrain-llc/bob/issues/32) |
-| P1 | [Prepare concrete US vehicle coverage from model year 2000](https://github.com/bluegrain-llc/bob/issues/46) | [#33](https://github.com/bluegrain-llc/bob/issues/33), [#34](https://github.com/bluegrain-llc/bob/issues/34), [#35](https://github.com/bluegrain-llc/bob/issues/35), [#36](https://github.com/bluegrain-llc/bob/issues/36) |
+| P1 | [Prepare concrete US vehicle coverage from model year 2000](https://github.com/bluegrain-llc/bob/issues/46) | [#33](https://github.com/bluegrain-llc/bob/issues/33), [#34](https://github.com/bluegrain-llc/bob/issues/34), [#35](https://github.com/bluegrain-llc/bob/issues/35), [#36](https://github.com/bluegrain-llc/bob/issues/36), [#50](https://github.com/bluegrain-llc/bob/issues/50), [#51](https://github.com/bluegrain-llc/bob/issues/51) |
 | P2 | [Complete evidence-based AI diagnostics and observation history](https://github.com/bluegrain-llc/bob/issues/47) | [#37](https://github.com/bluegrain-llc/bob/issues/37), [#38](https://github.com/bluegrain-llc/bob/issues/38), [#39](https://github.com/bluegrain-llc/bob/issues/39), [#40](https://github.com/bluegrain-llc/bob/issues/40) |
 | P2/P3 | [Deliver reproducible source packs and scoped advanced OBD functions](https://github.com/bluegrain-llc/bob/issues/48) | [#41](https://github.com/bluegrain-llc/bob/issues/41), [#42](https://github.com/bluegrain-llc/bob/issues/42), [#43](https://github.com/bluegrain-llc/bob/issues/43), [#44](https://github.com/bluegrain-llc/bob/issues/44) |
 
@@ -24,12 +24,15 @@ Users can connect a supported adapter, collect supported data for one ECU, retai
 
 ### Prepare concrete US vehicle coverage from model year 2000
 
-Prepare named engine/ECU/module read recipes for the initial eight US nameplates at 2000/2005/2010/2015/2020/2025, older cars first, then expand the US cohort using explicit source evidence.
+Prepare named engine/ECU/module read recipes for the ten must-have US nameplates at applicable checkpoints from 2000/2005/2010/2015/2020/2025, older cars first, then expand the US cohort using explicit source evidence.
 
 - [Bind Ford F-150 and Explorer recipes to named US configurations](https://github.com/bluegrain-llc/bob/issues/33) — P1.
 - [Bind Chevrolet Silverado recipes to named US controller configurations](https://github.com/bluegrain-llc/bob/issues/34) — P1.
 - [Finish Toyota P3/P4 interpretation and exact Camry/Corolla/RAV4 bindings](https://github.com/bluegrain-llc/bob/issues/35) — P1.
 - [Prepare exact Honda Civic and CR-V engine/CVT diagnostic recipes](https://github.com/bluegrain-llc/bob/issues/36) — P1.
+
+- [Prepare Mitsubishi Montero US engine and ECU diagnostic recipes](https://github.com/bluegrain-llc/bob/issues/50) — P1; US 2000–2006, first checkpoints 2000/2005.
+- [Bind Chevrolet Traverse definitions to exact US engine and ECU configurations](https://github.com/bluegrain-llc/bob/issues/51) — P1; US 2009 onward, checkpoints 2010/2015/2020/2025.
 
 ### Complete evidence-based AI diagnostics and observation history
 
@@ -53,6 +56,6 @@ Make preparation reproducible, preserve source reuse boundaries, expand named mo
 
 Start source-pack reproducibility (#41), selected-ECU acquisition (#29), live reports (#32) and the older configuration recipes (#33–36). Bluetooth and USB reuse the acquisition contract. Identity (#37) and native freeze/fault analysis (#38–39) feed versioned observations (#40). Broader modules (#42) and app research (#43) supply additional recipes. Programming (#44) remains a separate dry-run-first, explicitly authorized controller workflow.
 
-Each issue contains observable acceptance criteria. The vehicle epic covers F-150, Explorer, Silverado, Camry, Corolla, RAV4, Civic and CR-V at 2000/2005/2010/2015/2020/2025, with 2000/2005 first. Prepare exact source/engine/ECU/function evidence; record unresolved or unsupported cases without converting source inventories into vehicle coverage. Expand to adjacent years and additional popular US nameplates through the source-pack issue.
+Each issue contains observable acceptance criteria. The vehicle epic covers F-150, Explorer, Silverado, Camry, Corolla, RAV4, Civic and CR-V at 2000/2005/2010/2015/2020/2025, with 2000/2005 first. Montero and Traverse are also must-have, with their applicable years and source gaps defined in #50/#51. Prepare exact source/engine/ECU/function evidence; record unresolved or unsupported cases without converting source inventories into vehicle coverage. Expand to adjacent years and additional popular US nameplates through the source-pack issue.
 
 The parked Toyota P3/P4 prototype belongs to #35 and is excluded from the cutoff runtime. See [the cutoff guide](obd-cutoff.md) for its local archive and testing instructions.

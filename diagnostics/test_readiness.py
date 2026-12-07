@@ -167,7 +167,7 @@ class ReadinessTests(unittest.TestCase):
         catalog.save(self.root / "coverage.json", coverage)
         result = readiness.build(self.root)
         self.assertEqual(result["counts"]["all_read_plan_candidates_checked"], 1)
-        self.assertEqual(result["priority_nameplate_years_audited"], 3402)
+        self.assertEqual(result["priority_nameplate_years_audited"], 3429)
         self.assertIsNone(result["catalog_ready"]["numerator"])
         self.assertEqual(readiness.query(self.root, "Honda-Civic", 2000)["gate_counts"]["source_year_claim"], {"pass": 1})
         empty = readiness.query(self.root, "Honda-Civic", 2001)

@@ -18,16 +18,16 @@
   "MCP_tools_owner": 60,
   "source_families": 71,
   "core_definitions": 62293,
-  "reference_records": 86126,
-  "named_cards": 48,
-  "EPA_configuration_rows": 407,
+  "reference_records": 86138,
+  "named_cards": 54,
+  "EPA_configuration_rows": 419,
   "complete_installed_engine_ECU_bindings": 0,
   "coverage_card_input_hashes_checked": 124,
   "readiness_input_hashes_checked": 371,
-  "context_input_hash_checks": 3402,
+  "context_input_hash_checks": 3429,
   "APK": {
-    "path": "artifacts/releases/bob-0.6.0-preview.apk",
-    "sha256": "58f185f70902c6d0c9f5a2d226665d721fb4e2302307a735cfe00c9fb555ac8e",
+    "path": "artifacts/releases/bob-0.7.0-preview.apk",
+    "sha256": "730a66c65718eae88681ba155c98a8574028479048536667bca93438170ad54b",
     "bytes": 127234972,
     "distribution_defaults": "empty_and_packaged_private_values_checked_by_build_script"
   },
@@ -60,7 +60,9 @@
     41,
     42,
     43,
-    44
+    44,
+    50,
+    51
   ],
   "limits": "Prepared local source snapshot, generated/simulator checks and software integration. No model-wide coverage percentage or new installed-ECU binding. Raw source databases and owner records are excluded from Git; optional packs need separate preparation. Physical validation is deferred to live users.",
   "verification_logs_sha256": {
@@ -225,7 +227,7 @@
     "backend/tests/fixtures/latency-red.jpg": "ad7c20fbbad300772e4f8e7258d2c8442f9ebdf6aca12247e5429c496ae01db2",
     "backend/tests/fixtures/openai.rs": "c6a915e3791307fe135064d93062bad3e5ea1844fe718b59a19fced5aa8ffaa1",
     "backend/tests/pipeline.rs": "72a1e5b5ef1464fc1eb146668a9fbceae7af9e8c13b732959b00b520abb3eeec",
-    "diagnostics/COVERAGE-MATRIX.md": "41e5b8ece282b7439231e1a8eaf01b793c9ee6aff027aa00e31537cd9cd48965",
+    "diagnostics/COVERAGE-MATRIX.md": "cb841f0a1fe0e419396f597df724844e3cf5ee3fa473e45ccecb9b745254f250",
     "diagnostics/COVERAGE-PLAN.md": "0370d86685c02fe62b1284700ed90b47b915b4df706eb726682730648224aa15",
     "diagnostics/NOTICE-BETSY.txt": "6fd499835ee32cba5fbce7ce39364f300ee8c1a5978733301a397c04f2f81248",
     "diagnostics/NOTICE-CAN-Monitor-Sources.txt": "33f1bd9b2180317e9fb0bb0a0a5cbcc97f781ebd69d3191cbdd5fc6039d316b8",
@@ -252,8 +254,8 @@
     "diagnostics/catalog.py": "0f7c7496a7bd37d37ebd57369fa379d42aa8025851e043786fb67ab795c9e689",
     "diagnostics/chrysler.py": "d040026082a2804674f851625d692ba53ec8efeef0572a4539ce7fb73a28e5da",
     "diagnostics/commands.py": "67ef1b415e8ee29cb5d2d1491caba88f1a9e125ac0431c496156fd7ceec369d0",
-    "diagnostics/coverage-plan.json": "3c6ce04eb024f01ae277910c1930f2aa45fd9032545bede8347cd8e6a6c9b986",
-    "diagnostics/coverage_cards.py": "69e0fdea9f8d130923413cf59a37e6e81479e20364bbcbfb3268ff523049761d",
+    "diagnostics/coverage-plan.json": "35544556f8108f3bf31c94595c7eb35bc55d1d8fc23e1877e3686dc507e3fc0e",
+    "diagnostics/coverage_cards.py": "b5293434b00b7492ecea2ff71fd2ba3e368bb6c79577272a9ed6a280b0bbc3dc",
     "diagnostics/decode.py": "52e6afd272f55c0b79d8d5763435b1cee42e88a1ae62980eb783f37e36930347",
     "diagnostics/elm-parameter-reviews.json": "60f283a5590e60a1f5bc2817527e6a624001e41843bb7efe6cb8d810c945d383",
     "diagnostics/elm.py": "4d6e301c549bd0e328d96a9e107d1e596d2a00d81518bbc4ba5ac8dc53241182",
@@ -301,7 +303,7 @@
     "diagnostics/readiness.py": "11dd7469f034e943b50db28954527e7c9d66414f0ad0867ec5b1582f04786378",
     "diagnostics/references.py": "1081f89e02267ed5f19a51668b787f00972336087639b88f0e77b18d535de568",
     "diagnostics/requirements-data.txt": "322934c83c00ac56c42c2faaa4bb2758a0c3c17107133ef1499db43910ec65c7",
-    "diagnostics/scope.json": "583a2e950cefa362c389f1e5a77a7874b33842a33be15a7bc7b5b44c5fe2be8a",
+    "diagnostics/scope.json": "eaaf772ecc41b813c516580734554d0579bf98dd4c36b6714b2e0de9d37e6e00",
     "diagnostics/sources.json": "51b060960d07f15a5440514331a3b16732be6d474c5b8d1d246dc7ddf7fb739e",
     "diagnostics/ssm.py": "1240c7c832c41040d7b9f6d75bed3c8debeffaca9fdd84529ecdfe1606a2b5cd",
     "diagnostics/standard-core-reviews.json": "6dbd6b31bbf85e47c9e2e86d41f67525e0a990cbbb79c0a07847e3ce38358a19",
@@ -314,7 +316,7 @@
     "diagnostics/test_capture_metrics.py": "bcfe8cb338956d62e554c4e668c3a5e59bb2c42378887fe26c1131d92cd1ce22",
     "diagnostics/test_captures.py": "3d7bac49b44f406b2aac2d5862313c842d8e81b966413fbdec6a2ef488fda217",
     "diagnostics/test_chrysler.py": "eeb4f84fbea851afd2d4ee50151184bad88b28ae6beb4c3ba3fe8b02d1149271",
-    "diagnostics/test_coverage_cards.py": "438e0eeda47603be972378a13b63dfa66dd7eb3540d6dd11e8f4f6d7c7cbd905",
+    "diagnostics/test_coverage_cards.py": "e05f83c523fdcc2a706424b4023167c3596d4cff1e7b2e0a8d0f7f2a7ed01655",
     "diagnostics/test_diagnostics.py": "8927a34c80cb6020f2fe98a1f6ef2f7bdf8df642a78b600006094b6d00a5deaa",
     "diagnostics/test_elm.py": "6cbef644bcec5f02a2fe5c97bafd3aebd0cc0b2ea842f27f939c2fbc8d2d6509",
     "diagnostics/test_elm_parameters.py": "de4860c09f48ca2cd490e603f311636f45a74b077bef2a10bf4692e92ea40080",
@@ -338,7 +340,7 @@
     "diagnostics/test_oem_cohorts.py": "3175d2c80cc6bd58933752319ca06410d925a1fb758bae2f08f41b680e36c4be",
     "diagnostics/test_plan_metrics.py": "b39fc64b51029c42e52886c249319d8c0e1669a5c2016ccf06c9ff32e1f3d8d9",
     "diagnostics/test_reader_apps.py": "a655206a781652ec07185049cc4c28da7ae678806f7cb63a5d2479face15fad3",
-    "diagnostics/test_readiness.py": "c454dda4d942961a6ef0d007d19a094ab60fedf92ad74e668ef9fea05eb80fd8",
+    "diagnostics/test_readiness.py": "cb20a0993f30539f05817436018a745c57785baac26e32539c7911ca6e367291",
     "diagnostics/test_ssm.py": "47267884463b773ed8a8fd13f1e442557899eceee6bf9c1149f8152af36a2511",
     "diagnostics/test_standard_obd.py": "5f74ef7eb57bc86986648fbf6066ee14f588364e97fa12df44d726c9d0d188b4",
     "diagnostics/test_subaru_calibrations.py": "10b9f9965f4f96ef6a5c86c79d86549a933d935b429421dacfcf1fa4a0acd2a4",
@@ -370,12 +372,24 @@
     "diagnostics/vendor_readers.py": "416515bb6304921c4ef1c8893af9ffde1781cb8f4163d7cfd47b5efb25aa6312",
     "diagnostics/xgauge-reviews.json": "617564e5bc2f309870a251978036496b1da3fd101bcc92e052031ec580c3da05",
     "diagnostics/xgauge.py": "245c83f441f9dbfb30b460641b4dca7cf414697c3cc7397bc9d72b43440e842b",
-    "diagnostics/year_filters.py": "e92c16b228dc634580a3f1abfdd420b49d54399adee7530f0e5466275b461c82"
+    "diagnostics/year_filters.py": "e92c16b228dc634580a3f1abfdd420b49d54399adee7530f0e5466275b461c82",
+    "android/app/build.gradle.kts": "0d4d5626bc5951d4c458c33e0e0bc4d6e9e9683066318f5274349ea4af2afba2"
   },
   "backend_binary": {
     "path": "artifacts/obd-cutoff/bob-backend-linux-x86_64",
     "sha256": "2e88fb1dd00d321a951501ae2f8a844266bfac42a7737527955dc2da42d56fca",
     "bytes": 12778480,
     "target": "Linux x86_64"
+  },
+  "release_version": "0.7.0",
+  "release_recheck_logs_sha256": {
+    "artifacts/obd-cutoff/release-card-build.json": "ec38c204aef70548b7ff1d31f78785a30f2bb75ae73cf29f6c9a57b804795a1c",
+    "artifacts/obd-cutoff/release-reference-build.log": "3cb83a8eae970215f808f33483438becc24fdd47dd81ea9fcc27923ad553d6c0",
+    "artifacts/obd-cutoff/release-android-checks.log": "7a1c2e770c191e59c566511e145883a8b6045bb0ffbf20c2f0527669412e1ef6",
+    "artifacts/obd-cutoff/release-cards-tests.log": "f6ad5e435eaec7d4afec28fb976862d255c3b17c3ac4ea55f5851234399fae7d",
+    "artifacts/obd-cutoff/release-readiness-build.log": "b2110a1f1f8eb168abefec105b39e7917373ca04cba69290270ae0ec037b1cdd",
+    "artifacts/obd-cutoff/release-android-build.log": "4cc7e19a46b98157efaca15674071654b5fc797d74b6029dd8a1baee962afeee",
+    "artifacts/obd-cutoff/release-context-build.log": "feb5224b229a5d1d9e822a82325dedb5a746af20ae58d202438c8307166b009c",
+    "artifacts/obd-cutoff/release-python-tests.log": "58d118a50fd3b3374782ee7c51b9fde580a72af6923b4997403743281f5d2b47"
   }
 }
