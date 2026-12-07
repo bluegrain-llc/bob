@@ -143,7 +143,8 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
         RailAction("voice",R.drawable.ui_mic,if(!state.running)"Запустить Боба" else if(state.mode==ListeningMode.ASLEEP)"Разбудить Боба" else "Режим сна",if(!state.running)"Нажмите, чтобы включить микрофон" else if(state.mode==ListeningMode.ASLEEP)"Боб, проснись" else "Боб, спи"),
         RailAction("typing",R.drawable.ui_keyboard,"Написать вопрос","Боб, текст"))
     val list=rememberLazyListState(initialFirstVisibleItemIndex=2)
-    var focused by rememberSaveable { mutableIntStateOf(2) }
+    var savedFocus by rememberSaveable { mutableIntStateOf(2) }
+    val focused=savedFocus.takeIf { it in actions.indices } ?: 2
     val scope=rememberCoroutineScope()
     val animationsEnabled=ValueAnimator.areAnimatorsEnabled()
     val settleMillis=if(animationsEnabled)140 else 0
@@ -157,7 +158,7 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
     }
     LaunchedEffect(list) {
         snapshotFlow { list.layoutInfo.let { info -> val center=(info.viewportStartOffset+info.viewportEndOffset)/2;info.visibleItemsInfo.minByOrNull { abs(it.offset+it.size/2-center) }?.index } }
-            .distinctUntilChanged().collect { it?.let { focused=it } }
+            .distinctUntilChanged().collect { it?.let { savedFocus=it } }
     }
     val action=actions[focused]
     var hintVisible by remember(action) { mutableStateOf(true) }
