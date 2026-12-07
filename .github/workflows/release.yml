@@ -1,0 +1,170 @@
+name: Signed release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and verify artifacts without publishing (main or a version tag)
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - '.github/workflows/**'
+      - 'scripts/release.py'
+      - 'scripts/sign-android-release.py'
+      - 'scripts/test_release.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signed-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tooling:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts -p 'test_release.py' -v
+
+  prepare:
+    if: github.event_name != 'pull_request'
+    needs: tooling
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.metadata.outputs.version }}
+      tag: ${{ steps.metadata.outputs.tag }}
+      commit: ${{ steps.metadata.outputs.commit }}
+      publish: ${{ steps.metadata.outputs.publish }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a main commit and a matching version tag
+        id: metadata
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          args=()
+          if [[ "$DRY_RUN" == true ]]; then args+=(--dry-run); fi
+          python3 scripts/release.py metadata --ref "$GITHUB_REF" "${args[@]}" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  android-checks:
+    needs: prepare
+    uses: ./.github/workflows/android.yml
+
+  backend-checks:
+    needs: prepare
+    uses: ./.github/workflows/backend.yml
+
+  build:
+    needs: [prepare, android-checks, backend-checks]
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 40
+    env:
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: '1.93.0'
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: backend -> target
+      - name: Install release build tools
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Restore the pinned English speech model
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: android/app/src/main/assets/vosk-model-small-en-us-0.15
+          key: vosk-en-us-${{ hashFiles('scripts/fetch-model.sh') }}
+      - name: Build release APK and bundle
+        run: |
+          scripts/fetch-model.sh
+          android/gradlew -p android assembleRelease bundleRelease lintRelease \
+            -PgarageaidDistribution=true --max-workers=2 --console=plain
+      - name: Rebuild the backend with verified public catalog evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source_dir="$RUNNER_TEMP/garageaid-catalog-source"
+          mkdir -p "$source_dir" artifacts/releases
+          gh release download v0.8.0 --repo "$GITHUB_REPOSITORY" \
+            --pattern 'garageaid-obd-montero-traverse-0.8.0-linux-x86_64.tar.gz' --dir "$source_dir"
+          (cd "$source_dir" && echo 'b62a0fa112e65685d08bc5c933638254e36b6b08eb4b2a5238aa124e12b0ccd7  garageaid-obd-montero-traverse-0.8.0-linux-x86_64.tar.gz' | sha256sum --check)
+          tar -xzf "$source_dir/garageaid-obd-montero-traverse-0.8.0-linux-x86_64.tar.gz" \
+            -C "$source_dir" --no-same-owner --no-same-permissions ./catalog
+          python3 -m venv "$RUNNER_TEMP/garageaid-data-python"
+          "$RUNNER_TEMP/garageaid-data-python/bin/pip" install -r diagnostics/requirements-data.txt
+          GARAGEAID_PYTHON="$RUNNER_TEMP/garageaid-data-python/bin/python" \
+            scripts/build-obd-priority-bundle.sh "$source_dir/catalog" \
+            "artifacts/releases/garageaid-obd-montero-traverse-$RELEASE_VERSION-linux-x86_64.tar.gz"
+          verify_dir="$RUNNER_TEMP/garageaid-catalog-verification"
+          mkdir -p "$verify_dir"
+          tar -xzf "artifacts/releases/garageaid-obd-montero-traverse-$RELEASE_VERSION-linux-x86_64.tar.gz" \
+            -C "$verify_dir" ./catalog
+          "$RUNNER_TEMP/garageaid-data-python/bin/python" -m diagnostics.vehicle_pack verify --root "$verify_dir/catalog"
+          GARAGEAID_TEST_VEHICLE_PACK="$verify_dir/catalog" \
+            cargo test --locked --manifest-path backend/Cargo.toml \
+            released_priority_pack_serves_native_queries_and_standard_analysis -- --ignored
+      - name: Sign and verify Android artifacts
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS }}
+          ANDROID_SIGNING_CERT_SHA256: ${{ vars.ANDROID_SIGNING_CERT_SHA256 }}
+        run: python3 scripts/sign-android-release.py --version "$RELEASE_VERSION"
+      - name: Checksum release downloads
+        working-directory: artifacts/releases
+        run: sha256sum ./*.apk ./*.aab ./*.tar.gz > SHA256SUMS
+      - name: Retain verified release artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: signed-release
+          path: artifacts/releases/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: [prepare, build]
+    if: needs.prepare.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          persist-credentials: false
+      - name: Download verified artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name signed-release --dir artifacts/releases
+      - name: Publish the complete release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          RELEASE_COMMIT: ${{ needs.prepare.outputs.commit }}
+        run: python3 scripts/release.py publish --tag "$RELEASE_TAG" --commit "$RELEASE_COMMIT"
