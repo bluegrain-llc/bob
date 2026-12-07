@@ -1,5 +1,5 @@
 //! Existing Claude CLI login, with native tools/customizations disabled. Each
-//! step is ephemeral and receives only Bob's bounded application-owned context.
+//! step is ephemeral and receives only GarageAid's bounded application-owned context.
 use super::*;
 use base64::{Engine, prelude::BASE64_STANDARD};
 use serde_json::{Value, json};
@@ -11,7 +11,7 @@ fn failed() -> ApiError {
     ApiError::new(
         StatusCode::BAD_GATEWAY,
         "agent_failed",
-        "Боб не смог ответить. Проверьте вход в Claude CLI и настройки сервера",
+        "GarageAid could not answer. Check the Claude CLI login and server settings",
     )
 }
 
@@ -65,7 +65,7 @@ pub(super) async fn run(
             "--no-chrome",
             "--no-session-persistence",
             "--system-prompt",
-            include_str!("bob_instructions.txt"),
+            include_str!("garageaid_instructions.txt"),
             "--json-schema",
             include_str!("answer_schema.json"),
             "--output-format",
@@ -79,6 +79,7 @@ pub(super) async fn run(
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .env_remove("OPENAI_API_KEY")
+        .env_remove("GARAGEAID_BEARER_TOKEN")
         .env_remove("BOB_BEARER_TOKEN")
         .env_remove("GEMINI_API_KEY")
         .env_remove("ANTHROPIC_API_KEY")
@@ -161,7 +162,7 @@ pub(super) async fn run(
             ApiError::new(
                 StatusCode::GATEWAY_TIMEOUT,
                 "agent_timeout",
-                "Боб не успел ответить. Повторите вопрос",
+                "GarageAid timed out. Repeat your question",
             )
         })?
 }

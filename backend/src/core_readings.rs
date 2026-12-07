@@ -16,7 +16,7 @@ fn unavailable() -> ApiError {
     ApiError::new(
         StatusCode::SERVICE_UNAVAILABLE,
         "standard_source_unavailable",
-        "Источники стандартных OBD-величин недоступны или не прошли проверку. Исходная запись сохранена",
+        "Standard OBD sources are unavailable or failed verification. The original capture is saved",
     )
 }
 fn sha(data: &[u8]) -> String {

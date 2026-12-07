@@ -11,14 +11,14 @@ fn failed() -> ApiError {
     ApiError::new(
         StatusCode::BAD_GATEWAY,
         "agent_failed",
-        "Боб не смог ответить. Проверьте вход в Codex и настройки сервера",
+        "GarageAid could not answer. Check the Codex login and server settings",
     )
 }
 fn expired() -> ApiError {
     ApiError::new(
         StatusCode::GATEWAY_TIMEOUT,
         "agent_timeout",
-        "Боб не успел ответить. Повторите вопрос",
+        "GarageAid timed out. Repeat your question",
     )
 }
 
@@ -147,9 +147,9 @@ impl Server {
             ));
             let metadata = json!({"timestamp":timestamp,"type":"session_meta","payload":{
                 "id":id,"session_id":id,"timestamp":timestamp,"cwd":dir.path(),
-                "originator":"bob_backend","cli_version":"0.171.0","source":"cli",
+                "originator":"garageaid_backend","cli_version":"0.171.0","source":"cli",
                 "model_provider":"openai","history_mode":"legacy",
-                "base_instructions":{"text":include_str!("bob_instructions.txt")}
+                "base_instructions":{"text":include_str!("garageaid_instructions.txt")}
             }});
             tokio::fs::write(&path, format!("{metadata}\n"))
                 .await
@@ -243,6 +243,7 @@ impl Server {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .env_remove("OPENAI_API_KEY")
+            .env_remove("GARAGEAID_BEARER_TOKEN")
             .env_remove("BOB_BEARER_TOKEN")
             .env_remove("GEMINI_API_KEY")
             .env_remove("ANTHROPIC_API_KEY")
@@ -266,7 +267,7 @@ impl Server {
             _group: group,
             _directory: dir,
         };
-        server.call("initialize", json!({"clientInfo":{"name":"bob_backend","version":env!("CARGO_PKG_VERSION")},"capabilities":{"experimentalApi":true}})).await?;
+        server.call("initialize", json!({"clientInfo":{"name":"garageaid_backend","version":env!("CARGO_PKG_VERSION")},"capabilities":{"experimentalApi":true}})).await?;
         server
             .send(json!({"method":"initialized","params":{}}))
             .await?;
@@ -305,7 +306,7 @@ impl Server {
         if !frame.is_object() {
             return Err(failed());
         }
-        // No native tool is delegated to Codex. Rust alone executes Bob tools
+        // No native tool is delegated to Codex. Rust alone executes GarageAid tools
         // after validating the completed structured answer.
         if frame.get("id").is_some() && frame.get("method").is_some() {
             return Err(failed());
@@ -346,7 +347,7 @@ impl Server {
         let mut params = json!({
             "model":config.codex_model.as_deref().unwrap_or("gpt-6.1-terra"),
             "ephemeral":true,"cwd":directory.path(),"sandbox":"read-only","approvalPolicy":"never",
-            "baseInstructions":include_str!("bob_instructions.txt"),"developerInstructions":"",
+            "baseInstructions":include_str!("garageaid_instructions.txt"),"developerInstructions":"",
             "serviceTier":"fast","config":{"project_doc_max_bytes":0}
         });
         let method = if config.codex_cache_routing == CodexCacheRouting::Template {
@@ -689,7 +690,7 @@ mod tests {
     #[tokio::test]
     async fn reuse_mount_isolation_images_and_early_notifications() {
         let f = Fixture::new();
-        assert!(f.answer("normal").await.unwrap().contains("Четыре"));
+        assert!(f.answer("normal").await.unwrap().contains("Four"));
         let prompt = json!({"fixture_mode":"early","expected_images":1}).to_string();
         let mut config = f.state.config.clone();
         config.codex_model = Some("fixture-override".into());
@@ -697,9 +698,9 @@ mod tests {
             run(&f.state, &config, &prompt, &[b"fixture-jpeg".to_vec()])
                 .await
                 .unwrap()
-                .contains("Четыре")
+                .contains("Four")
         );
-        assert!(f.answer("normal").await.unwrap().contains("Четыре"));
+        assert!(f.answer("normal").await.unwrap().contains("Four"));
         assert_eq!(1, f.pids().len());
         let log = std::fs::read_to_string(f.state.config.work_root.join("threads")).unwrap();
         let ids: Vec<_> = log.lines().collect();
@@ -1068,7 +1069,7 @@ mod tests {
     #[tokio::test]
     async fn failed_housekeeping_preserves_completed_answer_and_retires_runtime() {
         let f = Fixture::new();
-        assert!(f.answer("cleanup_error").await.unwrap().contains("Четыре"));
+        assert!(f.answer("cleanup_error").await.unwrap().contains("Four"));
         assert!(f.state.codex_server.lock().await.is_none());
         assert!(f.answer("normal").await.is_ok());
         assert_eq!(2, f.pids().len());
@@ -1088,7 +1089,7 @@ mod tests {
             )
             .await
             .unwrap()
-            .contains("Четыре")
+            .contains("Four")
         );
         assert_eq!(
             run(&f.state, &f.state.config, &payload("oversized"), &[image])
@@ -1228,7 +1229,7 @@ mod tests {
     async fn custom_catalog_is_private_immutable_and_snapshotted_for_the_runtime() {
         let mut f = Fixture::new();
         let path = f._root.path().join("deployment-models.json");
-        let original = include_str!("../bob-models.json");
+        let original = include_str!("../garageaid-models.json");
         std::fs::write(&path, original).unwrap();
         f.state.config.codex_model_catalog = Some(path.clone());
         f.state.config.codex_cache_routing = CodexCacheRouting::Template;
@@ -1264,7 +1265,7 @@ mod tests {
             assert!(f.state.codex_server.lock().await.is_none());
         }
         assert!(!f.state.config.work_root.join("pids").exists());
-        std::fs::write(&path, include_str!("../bob-models.json")).unwrap();
+        std::fs::write(&path, include_str!("../garageaid-models.json")).unwrap();
         assert!(f.answer("normal").await.is_ok());
     }
 }

@@ -19,7 +19,7 @@ fn unavailable() -> ApiError {
     ApiError::new(
         StatusCode::SERVICE_UNAVAILABLE,
         "diagnostic_catalog_unavailable",
-        "Диагностический каталог недоступен или не собран. Подключение к автомобилю не выполнялось",
+        "The diagnostics catalog is unavailable or has not been built. No vehicle connection was made",
     )
 }
 
@@ -297,9 +297,9 @@ mod tests {
     #[test]
     #[ignore = "requires the explicit redistributable vehicle pack"]
     fn released_priority_pack_serves_native_queries_and_standard_analysis() {
-        let root = std::env::var_os("BOB_TEST_VEHICLE_PACK")
+        let root = crate::environment::var_os("GARAGEAID_TEST_VEHICLE_PACK")
             .map(std::path::PathBuf::from)
-            .expect("set BOB_TEST_VEHICLE_PACK to the verified release pack");
+            .expect("set GARAGEAID_TEST_VEHICLE_PACK to the verified release pack");
         for (dataset, first, last) in [
             ("Mitsubishi-Montero", 2000, 2006),
             ("Chevrolet-Traverse", 2009, 2026),

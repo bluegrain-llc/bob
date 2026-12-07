@@ -1,4 +1,4 @@
-//! Stateless provider adapter. Only complete, validated Bob envelopes reach the
+//! Stateless provider adapter. Only complete, validated GarageAid envelopes reach the
 //! existing authenticated tool executor. Dropping this future cancels the HTTP
 //! exchange; it cannot resume or replay app actions after cancellation.
 use super::*;
@@ -7,13 +7,13 @@ use serde_json::{Value, json};
 
 pub(super) const MODEL: &str = "deepseek-flash";
 pub(super) const MODELS: &[&str] = &[MODEL, "deepseek-v4-pro"];
-const ENVELOPE_RULE: &str = "Используй только JSON по схеме: answer, tool (none для ответа), arguments (JSON-строка объекта).";
-const SPLIT_RULE: &str = "Для ответа вызови bob_answer(answer). Для одного действия вызови bob_action(tool,arguments); arguments — JSON-строка объекта.";
+const ENVELOPE_RULE: &str = "Use only JSON with this schema: answer, tool (none for an answer), arguments (a JSON object encoded as a string).";
+const SPLIT_RULE: &str = "For an answer call garageaid_answer(answer). For one action call garageaid_action(tool,arguments); arguments is a JSON object encoded as a string.";
 fn failed() -> ApiError {
     ApiError::new(
         StatusCode::BAD_GATEWAY,
         "agent_failed",
-        "Боб не смог ответить. Проверьте доступ к DeepSeek на сервере и повторите вопрос",
+        "GarageAid could not answer. Check server access to DeepSeek and repeat your question",
     )
 }
 
@@ -33,7 +33,7 @@ pub(super) async fn run(
         return Err(ApiError::new(
             StatusCode::UNPROCESSABLE_ENTITY,
             "model_vision_unsupported",
-            "Выбранная модель DeepSeek не поддерживает изображения. Выберите deepseek-flash; файл сохранён на телефоне",
+            "The selected DeepSeek model does not support images. Choose deepseek-flash; your file is saved on the phone",
         ));
     }
     let operation = async {
@@ -57,7 +57,7 @@ pub(super) async fn run(
         let mut body = json!({
             "model":model,
             "messages":[
-                {"role":"system","content":format!("{}\nJSON Schema:\n{}",include_str!("bob_instructions.txt"),include_str!("answer_schema.json"))},
+                {"role":"system","content":format!("{}\nJSON Schema:\n{}",include_str!("garageaid_instructions.txt"),include_str!("answer_schema.json"))},
                 {"role":"user","content":content}
             ],
             "thinking":{"type":"disabled"},
@@ -66,7 +66,7 @@ pub(super) async fn run(
             "stream":false
         });
         if split {
-            let rules = include_str!("bob_instructions.txt");
+            let rules = include_str!("garageaid_instructions.txt");
             if rules.matches(ENVELOPE_RULE).count() != 1 {
                 return Err(failed());
             }
@@ -76,19 +76,20 @@ pub(super) async fn run(
             body["parallel_tool_calls"] = json!(false);
         } else if model == MODEL {
             body["tools"] = json!([{"type":"function","function":{
-                "name":"bob_response",
-                "description":"Return Bob's answer or requested app action.",
+                "name":"garageaid_response",
+                "description":"Return GarageAid's answer or requested app action.",
                 "strict":true,
                 "parameters":serde_json::from_str::<Value>(include_str!("answer_schema.json")).map_err(|_|failed())?
             }}]);
-            body["tool_choice"] = json!({"type":"function","function":{"name":"bob_response"}});
+            body["tool_choice"] =
+                json!({"type":"function","function":{"name":"garageaid_response"}});
         } else {
             // Pro's forced function responses can violate the encoded argument
             // shape. Use explicit JSON output, with the same complete local
             // envelope validation and tool authorization; never retry/fallback.
             body["response_format"] = json!({"type":"json_object"});
             body["messages"][0]["content"] = json!(format!(
-                "{}\nПримеры JSON: {{\"answer\":\"Четыре\",\"tool\":\"none\",\"arguments\":\"{{}}\"}}; {{\"answer\":\"\",\"tool\":\"capture.video_start\",\"arguments\":\"{{}}\"}}. Никаких других полей, null или Markdown.",
+                "{}\nJSON examples: {{\"answer\":\"Four\",\"tool\":\"none\",\"arguments\":\"{{}}\"}}; {{\"answer\":\"\",\"tool\":\"capture.video_start\",\"arguments\":\"{{}}\"}}. No other fields, null, or Markdown.",
                 body["messages"][0]["content"].as_str().ok_or_else(failed)?
             ));
         }
@@ -102,7 +103,7 @@ pub(super) async fn run(
             .map_err(|_| failed())?;
         if response.status() != StatusCode::OK {
             // Do not echo upstream bodies, authentication headers or SDK errors.
-            eprintln!("Боб: DeepSeek вернул HTTP {}", response.status());
+            eprintln!("GarageAid: DeepSeek returned HTTP {}", response.status());
             return Err(failed());
         }
         let bytes = model_output::read(response).await.map_err(|_| failed())?;
@@ -114,7 +115,7 @@ pub(super) async fn run(
             parse_json(&bytes)
         };
         if parsed.is_err() {
-            eprintln!("Боб: DeepSeek вернул недопустимый структурированный ответ");
+            eprintln!("GarageAid: DeepSeek returned an invalid structured response");
         }
         parsed
     };
@@ -124,7 +125,7 @@ pub(super) async fn run(
             ApiError::new(
                 StatusCode::GATEWAY_TIMEOUT,
                 "agent_timeout",
-                "Боб не успел ответить. Повторите вопрос",
+                "GarageAid timed out. Repeat your question",
             )
         })?
 }
@@ -140,9 +141,9 @@ fn split_tools() -> Result<Value, ApiError> {
         .cloned()
         .collect::<Vec<_>>();
     Ok(json!([
-        {"type":"function","function":{"name":"bob_answer","description":"Answer the user when no app action is needed.","strict":true,
+        {"type":"function","function":{"name":"garageaid_answer","description":"Answer the user when no app action is needed.","strict":true,
             "parameters":{"type":"object","properties":{"answer":{"type":"string"}},"required":["answer"],"additionalProperties":false}}},
-        {"type":"function","function":{"name":"bob_action","description":"Request one app action.","strict":true,
+        {"type":"function","function":{"name":"garageaid_action","description":"Request one app action.","strict":true,
             "parameters":{"type":"object","properties":{"tool":{"type":"string","enum":actions},"arguments":{"type":"string"}},"required":["tool","arguments"],"additionalProperties":false}}}
     ]))
 }
@@ -162,11 +163,11 @@ fn parse_split(bytes: &[u8]) -> Result<String, ApiError> {
     let function = response_function(bytes)?;
     let raw = function["arguments"].as_str().ok_or_else(failed)?;
     let output = match function["name"].as_str() {
-        Some("bob_answer") => {
+        Some("garageaid_answer") => {
             let answer: Answer = serde_json::from_str(raw).map_err(|_| failed())?;
             json!({"answer":answer.answer,"tool":"none","arguments":"{}"})
         }
-        Some("bob_action") => {
+        Some("garageaid_action") => {
             let action: Action = serde_json::from_str(raw).map_err(|_| failed())?;
             if action.tool == "none" {
                 return Err(failed());
@@ -200,7 +201,7 @@ fn parse_json(bytes: &[u8]) -> Result<String, ApiError> {
 
 fn parse(bytes: &[u8]) -> Result<String, ApiError> {
     let function = response_function(bytes)?;
-    if function["name"] != "bob_response" {
+    if function["name"] != "garageaid_response" {
         return Err(failed());
     }
     model_output::validate(function["arguments"].as_str().ok_or_else(failed)?).map_err(|_| failed())
@@ -211,7 +212,7 @@ fn response_function(bytes: &[u8]) -> Result<Value, ApiError> {
     let choices = result["choices"].as_array().ok_or_else(failed)?;
     if choices.len() != 1 || choices[0]["index"] != 0 || choices[0]["finish_reason"] != "tool_calls"
     {
-        eprintln!("Боб: DeepSeek: неполный или неоднозначный результат функции");
+        eprintln!("GarageAid: DeepSeek: incomplete or ambiguous function result");
         return Err(failed());
     }
     let message = &choices[0]["message"];
@@ -221,7 +222,7 @@ fn response_function(bytes: &[u8]) -> Result<Value, ApiError> {
             .get("refusal")
             .is_some_and(|value| !value.is_null() && value != "")
     {
-        eprintln!("Боб: DeepSeek: текст вне функции или отказ");
+        eprintln!("GarageAid: DeepSeek: text outside a function or refusal");
         return Err(failed());
     }
     let calls = message["tool_calls"].as_array().ok_or_else(failed)?;
@@ -229,7 +230,7 @@ fn response_function(bytes: &[u8]) -> Result<Value, ApiError> {
         || calls[0]["type"] != "function"
         || calls[0]["id"].as_str().is_none_or(|id| id.is_empty())
     {
-        eprintln!("Боб: DeepSeek: неверный список функций");
+        eprintln!("GarageAid: DeepSeek: invalid function list");
         return Err(failed());
     }
     let raw = calls[0]["function"]["arguments"]
@@ -255,7 +256,7 @@ mod tests {
     #[test]
     fn split_functions_preserve_all_actions_and_reject_partial_or_invalid_output() {
         assert_eq!(
-            include_str!("bob_instructions.txt")
+            include_str!("garageaid_instructions.txt")
                 .matches(ENVELOPE_RULE)
                 .count(),
             1
@@ -275,15 +276,15 @@ mod tests {
             json!(actions)
         );
         for (name, raw, tool) in [
-            ("bob_answer", r#"{"answer":"Четыре"}"#, "none"),
+            ("garageaid_answer", r#"{"answer":"Four"}"#, "none"),
             (
-                "bob_action",
+                "garageaid_action",
                 r#"{"tool":"capture.photo","arguments":"{}"}"#,
                 "capture.photo",
             ),
             (
-                "bob_action",
-                r#"{"tool":"sessions.search","arguments":"{\"query\":\"генератор\"}"}"#,
+                "garageaid_action",
+                r#"{"tool":"sessions.search","arguments":"{\"query\":\"alternator\"}"}"#,
                 "sessions.search",
             ),
         ] {
@@ -295,18 +296,27 @@ mod tests {
         }
         for (name, raw) in [
             (
-                "bob_response",
+                "garageaid_response",
                 r#"{"answer":"ok","tool":"none","arguments":"{}"}"#,
             ),
-            ("bob_answer", r#"{"answer":null}"#),
-            ("bob_answer", r#"{"answer":"a","answer":"b"}"#),
-            ("bob_answer", r#"{"answer":"ok","tool":"capture.photo"}"#),
-            ("bob_action", r#"{"tool":"none","arguments":"{}"}"#),
-            ("bob_action", r#"{"tool":"shell","arguments":"{}"}"#),
-            ("bob_action", r#"{"tool":"capture.photo","arguments":"[]"}"#),
-            ("bob_action", r#"{"tool":"capture.photo","arguments":{}}"#),
+            ("garageaid_answer", r#"{"answer":null}"#),
+            ("garageaid_answer", r#"{"answer":"a","answer":"b"}"#),
             (
-                "bob_action",
+                "garageaid_answer",
+                r#"{"answer":"ok","tool":"capture.photo"}"#,
+            ),
+            ("garageaid_action", r#"{"tool":"none","arguments":"{}"}"#),
+            ("garageaid_action", r#"{"tool":"shell","arguments":"{}"}"#),
+            (
+                "garageaid_action",
+                r#"{"tool":"capture.photo","arguments":"[]"}"#,
+            ),
+            (
+                "garageaid_action",
+                r#"{"tool":"capture.photo","arguments":{}}"#,
+            ),
+            (
+                "garageaid_action",
                 r#"{"tool":"capture.photo","arguments":"{}","answer":"ok"}"#,
             ),
         ] {
@@ -315,7 +325,7 @@ mod tests {
                 "{name}: {raw}"
             );
         }
-        let good = split_result("bob_answer", r#"{"answer":"Четыре"}"#);
+        let good = split_result("garageaid_answer", r#"{"answer":"Four"}"#);
         for reason in ["stop", "length", "content_filter"] {
             let mut bad = good.clone();
             bad["choices"][0]["finish_reason"] = json!(reason);
@@ -336,7 +346,7 @@ mod tests {
     fn result(output: Value) -> Value {
         json!({"choices":[{"index":0,"finish_reason":"tool_calls","message":{
             "role":"assistant","content":null,"tool_calls":[{"id":"call-fixture","type":"function",
-            "function":{"name":"bob_response","arguments":output.to_string()}}]
+            "function":{"name":"garageaid_response","arguments":output.to_string()}}]
         }}]})
     }
 
@@ -359,7 +369,7 @@ mod tests {
     }
 
     #[test]
-    fn accepts_only_one_complete_validated_bob_envelope() {
+    fn accepts_only_one_complete_validated_garageaid_envelope() {
         let valid = result(json!({"answer":"","tool":"capture.photo","arguments":"{}"}));
         assert!(parse(valid.to_string().as_bytes()).is_ok());
         for field in [

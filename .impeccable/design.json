@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-12-07T02:54:39.185620+00:00",
-  "title": "Design System: Bob Android",
+  "title": "Design System: GarageAid Android",
   "extensions": {
     "colorMeta": {
       "primary": {
@@ -214,7 +214,7 @@
   ],
   "narrative": {
     "northStar": "На ходу",
-    "overview": "Bob places Russian conversation on a quiet native Android canvas. Cobalt identifies the action in focus; white space and restrained tonal containers keep answers readable while capture, device and management operations remain available through focused controls.\n\nThis system records the Compose implementation in `android/app/src/main/java/dev/bob/assistant/BobUi.kt` and `MainActivity.kt`. Approved browser prototypes establish the direction; native source establishes these tokens. Dimensions use Android dp and type uses sp through Material 3, not browser pixels.",
+    "overview": "GarageAid places Russian conversation on a quiet native Android canvas. Cobalt identifies the action in focus; white space and restrained tonal containers keep answers readable while capture, device and management operations remain available through focused controls.\n\nThis system records the Compose implementation in `android/app/src/main/java/com/bluegrain/garageaid/GarageAidUi.kt` and `MainActivity.kt`. Approved browser prototypes establish the direction; native source establishes these tokens. Dimensions use Android dp and type uses sp through Material 3, not browser pixels.",
     "keyCharacteristics": [
       "Conversation before management controls.",
       "Cobalt focus with pale tonal selection.",

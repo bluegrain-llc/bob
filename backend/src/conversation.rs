@@ -16,7 +16,7 @@ fn storage(error: impl std::fmt::Display) -> ApiError {
     ApiError::new(
         StatusCode::CONFLICT,
         "state_conflict",
-        "Состояние изменилось или объект недоступен. Обновите список",
+        "The state changed or the item is unavailable. Refresh the list",
     )
 }
 fn invalid() -> ApiError {
@@ -26,7 +26,7 @@ fn missing_session() -> ApiError {
     ApiError::new(
         StatusCode::NOT_FOUND,
         "session_not_found",
-        "Диалог удалён на сервере. История и черновики сохранены на телефоне. Следующий вопрос начнёт новый диалог",
+        "The server dialog was deleted. History and drafts are saved on your phone. Your next question will start a new dialog",
     )
 }
 pub(crate) fn routes() -> Router<AppState> {
@@ -334,10 +334,10 @@ async fn request_capture(
         Ok(receiver
             .borrow_and_update()
             .clone()
-            .unwrap_or(json!({"error":"Результат устройства не получен"})))
+            .unwrap_or(json!({"error":"No device result received"})))
     } else {
         Ok(
-            json!({"error":"Телефон не выполнил действие вовремя. Не утверждай, что съёмка выполнена"}),
+            json!({"error":"The phone did not complete the action in time. Do not claim capture succeeded"}),
         )
     }
 }
@@ -391,7 +391,7 @@ pub(super) async fn run_turn(
         return Err(ApiError::new(
             StatusCode::BAD_REQUEST,
             "voice_socket_required",
-            "Для AI-сервиса используйте голосовое соединение приложения",
+            "Use the app voice connection for the AI service",
         ));
     }
     let live_events = events.clone();
@@ -493,7 +493,7 @@ pub(super) async fn run_turn(
                 b.transcript_hint
                     .take()
                     .filter(|text| !text.trim().is_empty())
-                    .unwrap_or_else(|| "Голосовой вопрос".into())
+                    .unwrap_or_else(|| "Voice question".into())
             } else {
                 transcribe(&s, bytes).await?
             }
@@ -603,7 +603,7 @@ pub(super) async fn run_turn(
                 .as_object_mut()
                 .ok_or_else(invalid)?
                 .insert("view_photo".into(), json!(false));
-            context.insert("vision".into(), json!({"supported":false,"reason":"Выбранная модель DeepSeek не поддерживает изображения"}));
+            context.insert("vision".into(), json!({"supported":false,"reason":"The selected DeepSeek model does not support images"}));
         }
         let previous_results = {
             let db = s.store.0.lock().unwrap();
@@ -693,7 +693,7 @@ pub(super) async fn run_turn(
                             &config,
                             &prompt,
                             &images,
-                            Some(include_str!("bob_instructions.txt")),
+                            Some(include_str!("garageaid_instructions.txt")),
                         )
                         .await?
                     }
@@ -715,7 +715,7 @@ pub(super) async fn run_turn(
                 return Err(ApiError::new(
                     StatusCode::UNPROCESSABLE_ENTITY,
                     "tool_limit",
-                    "Достигнут предел действий. Уточните запрос",
+                    "Action limit reached. Clarify your request",
                 ));
             }
             let args: Value = serde_json::from_str(&output.arguments).map_err(|_| invalid())?;
@@ -733,7 +733,7 @@ pub(super) async fn run_turn(
                 return Err(ApiError::new(
                     StatusCode::BAD_REQUEST,
                     "tool_not_allowed",
-                    "Съёмка недоступна на этом устройстве",
+                    "Capture is unavailable on this device",
                 ));
             }
             if output.tool == "media.view_photo"
@@ -741,13 +741,13 @@ pub(super) async fn run_turn(
                     .iter()
                     .any(|reference| reference["id"] == args["id"])
             {
-                results.push(json!({"tool":output.tool,"result":{"message":"Это фото уже приложено в текущем ходе. Ответь по нему без новой съёмки"}}));
+                results.push(json!({"tool":output.tool,"result":{"message":"This photo is already attached in the current turn. Answer from it without capturing again"}}));
                 continue;
             }
             if matches!(output.tool.as_str(), "capture.photo" | "media.view_photo")
                 && (references.len() >= 4 || images.len() >= 12)
             {
-                results.push(json!({"tool":output.tool,"result":{"error":"Достигнут предел вложений. Используй уже приложенные изображения"}}));
+                results.push(json!({"tool":output.tool,"result":{"error":"Attachment limit reached. Use the images already attached"}}));
                 continue;
             }
             let result = {
@@ -812,9 +812,9 @@ pub(super) async fn run_turn(
                     let reference = json!({"id":photo.id,"kind":"photo","source":photo.source,"timestamps_ms":[0],"transcript":""});
                     references.push(reference.clone());
                     let message = if output.tool == "capture.photo" {
-                        "Свежий снимок получен. Ответь на исходный вопрос по изображению"
+                        "Fresh photo received. Answer the original question using the image"
                     } else {
-                        "Существующее фото получено без новой съёмки. Ответь на исходный вопрос по этому изображению"
+                        "Existing photo received without a new capture. Answer the original question using this image"
                     };
                     json!({"attachment":reference,"message":message})
                 } else {
@@ -844,7 +844,7 @@ pub(super) async fn run_turn(
             if result.get("device_action").is_some() {
                 action = result["device_action"].clone();
                 if let Some(live) = live.as_mut() {
-                    let context = json!({"tool_result":result,"status":"Действие подготовлено, но ещё не применено на устройстве. Кратко сообщи об этом голосом. Больше не вызывай инструменты в этом ходе."}).to_string();
+                    let context = json!({"tool_result":result,"status":"The action is prepared but has not yet been applied on the device. Say this briefly. Do not call more tools in this turn."}).to_string();
                     let spoken: Output =
                         serde_json::from_str(&live.step(&context, &images, None, false).await?)
                             .map_err(storage)?;
@@ -858,7 +858,7 @@ pub(super) async fn run_turn(
             results.push(json!({"tool":output.tool,"result":result}));
         }
         if answer.trim().is_empty() {
-            answer = "Действие подготовлено".into();
+            answer = "Action prepared".into();
         }
         let response = json!({"request_id":b.id,"session_id":b.session_id,"revision":b.revision,"transcript":text,"answer":answer,"action":action,"voice_provider":if live_requested { "GEMINI_LIVE" } else { "LOCAL" }});
         let mut db = s.store.0.lock().unwrap();
@@ -923,7 +923,7 @@ pub(super) async fn run_turn(
         tx.commit().map_err(storage)?;
         Ok(Json(response))
     };
-    tokio::select! {result=timeout(Duration::from_secs(150),operation)=>result.map_err(|_|ApiError::new(StatusCode::GATEWAY_TIMEOUT,"turn_timeout","Время диалога истекло"))?, _=receiver.changed()=>Err(storage("cancelled"))}
+    tokio::select! {result=timeout(Duration::from_secs(150),operation)=>result.map_err(|_|ApiError::new(StatusCode::GATEWAY_TIMEOUT,"turn_timeout","Dialog timed out"))?, _=receiver.changed()=>Err(storage("cancelled"))}
 }
 pub(super) async fn cancel(
     State(s): State<AppState>,
@@ -1125,7 +1125,15 @@ fn execute_tool(
         }
         "sessions.delete_confirm" => {
             let normalized = spoken(user_text);
-            if !["подтверждаю удаление", "боб подтверждаю удаление"].contains(&normalized.as_str())
+            if ![
+                "confirm deletion",
+                "garage aid confirm deletion",
+                "max confirm deletion",
+                "sam confirm deletion",
+                "jack confirm deletion",
+                "bob confirm deletion",
+            ]
+            .contains(&normalized.as_str())
             {
                 return Err(invalid());
             }
@@ -1212,8 +1220,7 @@ fn execute_tool(
             )
         }
         "configuration.apply" if is_config => {
-            if spoken(user_text).trim_start_matches("боб ") != "применить настройки"
-            {
+            if without_helper_name(&spoken(user_text)) != "apply settings" {
                 return Err(invalid());
             }
             let mut db = s.store.0.lock().unwrap();
@@ -1283,7 +1290,7 @@ fn execute_tool(
                 })
                 .unwrap_or_default();
             Ok(
-                json!({"items":items,"inventory_limit":100,"instruction":"Метаданные последних локальных файлов; исходные файлы не отправлены. Для последнего фото/видео используй пустой query и выбери по типу и времени."}),
+                json!({"items":items,"inventory_limit":100,"instruction":"Metadata of recent local files; original files have not been sent. For the latest photo or video use an empty query and choose by type and time."}),
             )
         }
         "media.rename" | "media.stage" | "media.unstage" | "media.delete_preview" => {
@@ -1291,8 +1298,8 @@ fn execute_tool(
         }
         "messages.send" if sending_allowed => {
             let words = spoken(user_text);
-            let words = words.strip_prefix("боб ").unwrap_or(&words);
-            if !["отправь ", "перешли ", "пошли ", "передай "]
+            let words = without_helper_name(&words);
+            if !["send ", "forward ", "send ", "send "]
                 .iter()
                 .any(|prefix| words.starts_with(prefix))
             {
@@ -1308,7 +1315,7 @@ fn execute_tool(
         _ => Err(ApiError::new(
             StatusCode::BAD_REQUEST,
             "tool_not_allowed",
-            "Это действие недоступно",
+            "This action is unavailable",
         )),
     }
 }
@@ -1322,7 +1329,7 @@ fn validate_settings(s: &AppState, settings: &Value) -> Result<(), ApiError> {
             "model" => value.as_str().is_some_and(|value| allowed_model(s, value)),
             "answer_style" => value
                 .as_str()
-                .is_some_and(|v| ["кратко", "подробно"].contains(&v)),
+                .is_some_and(|v| ["brief", "detailed"].contains(&v)),
             "context_budget" => value.as_u64().is_some_and(|v| (2000..=60_000).contains(&v)),
             "transcription_provider" => value
                 .as_str()
@@ -1348,7 +1355,7 @@ fn allowed_model(s: &AppState, model: &str) -> bool {
         } => {
             model_output::valid_model(model, "gpt-")
                 && (model == selected
-                    || env::var("BOB_ALLOWED_OPENAI_MODELS")
+                    || crate::environment::var("GARAGEAID_ALLOWED_OPENAI_MODELS")
                         .unwrap_or_default()
                         .split(',')
                         .any(|m| m.trim() == model))
@@ -1359,7 +1366,7 @@ fn allowed_model(s: &AppState, model: &str) -> bool {
         } => {
             model_output::valid_model(model, "gemini-")
                 && (model == selected
-                    || env::var("BOB_ALLOWED_GEMINI_MODELS")
+                    || crate::environment::var("GARAGEAID_ALLOWED_GEMINI_MODELS")
                         .unwrap_or_default()
                         .split(',')
                         .any(|m| m.trim() == model))
@@ -1369,7 +1376,7 @@ fn allowed_model(s: &AppState, model: &str) -> bool {
         } => {
             model_output::valid_model(model, "claude-")
                 && (model == selected
-                    || env::var("BOB_ALLOWED_CLAUDE_MODELS")
+                    || crate::environment::var("GARAGEAID_ALLOWED_CLAUDE_MODELS")
                         .unwrap_or_default()
                         .split(',')
                         .any(|m| m.trim() == model))
@@ -1377,7 +1384,7 @@ fn allowed_model(s: &AppState, model: &str) -> bool {
         ConversationProvider::Codex => {
             !model.is_empty()
                 && (s.config.codex_model.as_deref() == Some(model)
-                    || env::var("BOB_ALLOWED_MODELS")
+                    || crate::environment::var("GARAGEAID_ALLOWED_MODELS")
                         .unwrap_or_default()
                         .split(',')
                         .any(|m| m.trim() == model))
@@ -1771,4 +1778,11 @@ async fn turn_status(
         }
         None => json!({"status":"missing"}),
     }))
+}
+
+fn without_helper_name(text: &str) -> &str {
+    ["garage aid ", "max ", "sam ", "jack ", "bob "]
+        .iter()
+        .find_map(|name| text.strip_prefix(name))
+        .unwrap_or(text)
 }

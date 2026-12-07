@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opt-in physical Bob recovery test; restores this app's camera rights in finally.
+"""Opt-in physical GarageAid recovery test; restores this app's camera rights in finally.
 Does not alter other packages or read/write authentication secrets.
 """
 import argparse
@@ -14,7 +14,7 @@ parser.add_argument('--adb', default='adb')
 parser.add_argument('--serial', required=True)
 args = parser.parse_args()
 adb = [args.adb, '-s', args.serial]
-package = 'dev.bob.assistant'
+package = 'com.bluegrain.garageaid'
 activity = package + '/.MainActivity'
 results = {}
 
@@ -36,8 +36,8 @@ def foreground():
     return 'isForeground=true' in shell('dumpsys', 'activity', 'services', package)
 
 def window():
-    shell('uiautomator', 'dump', '/sdcard/bob-recovery-window.xml')
-    return ET.fromstring(shell('cat', '/sdcard/bob-recovery-window.xml'))
+    shell('uiautomator', 'dump', '/sdcard/garageaid-recovery-window.xml')
+    return ET.fromstring(shell('cat', '/sdcard/garageaid-recovery-window.xml'))
 
 def text():
     return '\n'.join(n.get('text', '') for n in window().iter('node'))
@@ -48,12 +48,12 @@ def tap_node(node):
 
 def preferences():
     # Parse in memory; do not print the token or the raw XML.
-    tree = ET.fromstring(call('exec-out', 'run-as', package, 'cat', 'shared_prefs/bob.xml'))
+    tree = ET.fromstring(call('exec-out', 'run-as', package, 'cat', 'shared_prefs/garageaid.xml'))
     return {n.get('name'): n.text or n.get('value') for n in tree if n.get('name') in {'source', 'wanted'}}
 
 initial = preferences()
 assert initial.get('source', '').startswith('camera:'), 'Choose a camera before this opt-in test'
-assert initial.get('wanted') == 'true', 'Start Bob before this opt-in test'
+assert initial.get('wanted') == 'true', 'Start GarageAid before this opt-in test'
 ops = shell('cmd', 'appops', 'get', package, 'CAMERA')
 uid_match = re.search(r'Uid mode: CAMERA: (\w+)', ops)
 uid_mode = uid_match.group(1) if uid_match else 'default'

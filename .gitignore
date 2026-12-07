@@ -15,6 +15,7 @@ artifacts/*
 *.jks
 *.keystore
 .idea/
+android/garageaid.properties
 android/bob.properties
 
 __pycache__/
@@ -23,3 +24,12 @@ __pycache__/
 *.sqlite3
 *.sqlite3-shm
 *.sqlite3-wal
+
+android/app/src/main/assets/vosk-model-small-en-us-0.15/
+
+# Private Android signing keys and registration proofs
+*.jks
+*.keystore
+*.p12
+android/signing.properties
+android/app/src/main/assets/adi-registration.properties

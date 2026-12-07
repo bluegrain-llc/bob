@@ -5,7 +5,7 @@ fn invalid() -> ApiError {
     ApiError::new(
         StatusCode::BAD_GATEWAY,
         "agent_failed",
-        "Сервис ИИ вернул неполный или неверный ответ. Повторите вопрос",
+        "The AI service returned an incomplete or invalid answer. Repeat your question",
     )
 }
 
@@ -41,13 +41,13 @@ pub(super) fn validate(raw: &str) -> Result<String, ApiError> {
     }
     let output: Envelope = serde_json::from_str(raw).map_err(|error| {
         // Only a parser category, never model content or the parser's message.
-        eprintln!("Боб: схема ответа: {:?}", error.classify());
+        eprintln!("GarageAid: response schema: {:?}", error.classify());
         invalid()
     })?;
     let schema: Value =
         serde_json::from_str(include_str!("answer_schema.json")).map_err(|_| invalid())?;
     if output.answer.len() > 32_000 || output.arguments.len() > 32_000 {
-        eprintln!("Боб: схема ответа: превышен размер поля");
+        eprintln!("GarageAid: response schema: field size exceeded");
         return Err(invalid());
     }
     if !schema["properties"]["tool"]["enum"]
@@ -56,17 +56,17 @@ pub(super) fn validate(raw: &str) -> Result<String, ApiError> {
         .iter()
         .any(|tool| tool == &output.tool)
     {
-        eprintln!("Боб: схема ответа: неизвестный инструмент");
+        eprintln!("GarageAid: response schema: unknown tool");
         return Err(invalid());
     }
     if !serde_json::from_str::<Value>(&output.arguments)
         .map_err(|_| {
-            eprintln!("Боб: схема ответа: неверный JSON аргументов");
+            eprintln!("GarageAid: response schema: invalid arguments JSON");
             invalid()
         })?
         .is_object()
     {
-        eprintln!("Боб: схема ответа: аргументы не объект");
+        eprintln!("GarageAid: response schema: arguments are not an object");
         return Err(invalid());
     }
     Ok(raw.to_owned())

@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
-        <activity android:name="dev.bob.assistant.FixtureSpeechActivity" android:exported="true" />
-        <service android:name="dev.bob.assistant.FixtureSpeechService" android:exported="true">
+        <activity android:name="com.bluegrain.garageaid.FixtureSpeechActivity" android:exported="true" />
+        <service android:name="com.bluegrain.garageaid.FixtureSpeechService" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.TTS_SERVICE" />
                 <category android:name="android.intent.category.DEFAULT" />

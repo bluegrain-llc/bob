@@ -1,4 +1,4 @@
-# Proposed interaction model: dormant Bob, dialogs, and tools
+# Proposed interaction model: dormant GarageAid, dialogs, and tools
 
 Status: implementation plan, not implemented behavior. The installed 0.3.0 app still uses the existing independent-question flow.
 
@@ -6,15 +6,15 @@ This replaces the independent-request model described in the original prototype.
 
 ## 1. Everyday flow
 
-1. Open Bob. After first-run microphone permissions and setup, Bob enters **Спит**. There is no camera or screen-sharing prompt at this stage.
+1. Open GarageAid. After first-run microphone permissions and setup, GarageAid enters **Спит**. There is no camera or screen-sharing prompt at this stage.
 2. Only the local phrase **«Боб, проснись»** activates him. Ordinary speech, «смотри», and the old look commands do not activate him while asleep. Nothing is sent to AI in this state.
-3. Bob resumes the selected open dialog, or creates and selects a new one if none is available. A short tone and visible status indicate readiness. A spoken acknowledgment is optional.
+3. GarageAid resumes the selected open dialog, or creates and selects a new one if none is available. A short tone and visible status indicate readiness. A spoken acknowledgment is optional.
 4. Speak normally: each complete utterance becomes a message in that dialog. No repeated wake phrase is required. **«Боб, проснись, давай обсудим двигатель»** preserves the words immediately following the activation phrase as the first message.
-5. Ask Bob to search or switch dialogs, create or close them, change settings, or capture media. Bob can ask a short clarification when the target is ambiguous.
+5. Ask GarageAid to search or switch dialogs, create or close them, change settings, or capture media. GarageAid can ask a short clarification when the target is ambiguous.
 6. Photos and videos are saved in the app's media library. Capturing does not itself send their contents to AI. Say what to attach and what to ask about it.
 7. **«Боб, спи»** returns to local wake-only listening. The dialog remains saved and selected for the next wake-up.
 
-No default silence timeout changes the mode: Bob stays awake until put to sleep, stopped, or interrupted by Android. An optional inactivity timeout can be configured later. Existing installed users start asleep after upgrading; the previous setting to listen must not start sending ordinary speech to a dialog unexpectedly.
+No default silence timeout changes the mode: GarageAid stays awake until put to sleep, stopped, or interrupted by Android. An optional inactivity timeout can be configured later. Existing installed users start asleep after upgrading; the previous setting to listen must not start sending ordinary speech to a dialog unexpectedly.
 
 ## 2. Separate listening mode, work, and session lifecycle
 
@@ -23,7 +23,7 @@ These are separate state dimensions, rather than one enum containing every possi
 | Dimension | Values | Meaning |
 |---|---|---|
 | Listening mode | `DORMANT`, `ACTIVE`, `STOPPED` | Wake phrase only; conversational input; or microphone/service off |
-| Current work | `READY`, `RECORDING_UTTERANCE`, `THINKING`, `SPEAKING`, `TAKING_PHOTO`, `RECORDING_VIDEO`, `FINALIZING_VIDEO`, `AWAITING_CONFIRMATION`, `NEEDS_ATTENTION` | What Bob is doing now |
+| Current work | `READY`, `RECORDING_UTTERANCE`, `THINKING`, `SPEAKING`, `TAKING_PHOTO`, `RECORDING_VIDEO`, `FINALIZING_VIDEO`, `AWAITING_CONFIRMATION`, `NEEDS_ATTENTION` | What GarageAid is doing now |
 | Selected session | None, ordinary dialog, configuration dialog | Where the next conversational message goes |
 | Stored session lifecycle | `OPEN`, `CLOSED`, `DELETED` | Available for continued conversation, saved but ended, or excluded pending physical removal |
 
@@ -37,20 +37,20 @@ stateDiagram-v2
     Finalizing --> Active: Saved locally
     Active --> Dormant: Боб, спи
     Recording --> Dormant: Боб, спи / finalize and save recording
-    Dormant --> Stopped: Остановить Боба
-    Active --> Stopped: Остановить Боба
+    Dormant --> Stopped: Остановить GarageAid
+    Active --> Stopped: Остановить GarageAid
     Stopped --> Dormant: User resumes from visible app
 ```
 
 - Sleep immediately stops conversational uploads, cancels in-flight AI work and playback, and invalidates pending remote device commands. During video it first requests a local stop, finishes saving, and then remains dormant. A failed save is reported visibly.
-- Full **Остановить Боба** releases microphone, camera/projection and playback. Wake words cannot work while fully stopped. The notification and screen always expose this control.
-- Closing a dialog saves it as `CLOSED` and clears the selection, while Bob remains awake. The next ordinary question creates a new dialog; management commands can still search or select an existing one.
+- Full **Остановить GarageAid** releases microphone, camera/projection and playback. Wake words cannot work while fully stopped. The notification and screen always expose this control.
+- Closing a dialog saves it as `CLOSED` and clears the selection, while GarageAid remains awake. The next ordinary question creates a new dialog; management commands can still search or select an existing one.
 - Switching to a closed dialog reopens it. Switching and creating a dialog preserve the previous dialog without deleting it.
 - Sleep never closes or deletes a dialog. Restarting after process death starts dormant with the selected dialog remembered; it never silently resumes an unfinished upload or recording.
 
 ## 3. Russian command vocabulary
 
-These phrases are examples and canonical local controls. Session and media requests can also use ordinary Russian wording once Bob is awake. Tool arguments use IDs after resolving spoken names; titles alone never identify a destructive target.
+These phrases are examples and canonical local controls. Session and media requests can also use ordinary Russian wording once GarageAid is awake. Tool arguments use IDs after resolving spoken names; titles alone never identify a destructive target.
 
 | Intent | Example | Result |
 |---|---|---|
@@ -78,7 +78,7 @@ These phrases are examples and canonical local controls. Session and media reque
 
 While dormant, only the wake intent is enabled. During video recording, the local recording-stop, sleep and cancel controls take precedence; ordinary speech is recorded as video audio and is not separately sent as chat messages. During recording, cancel stops and saves the clip; deleting that clip is a separate explicit action. A new photo/video command while recording is rejected with a short status instead of starting another capture.
 
-«Боб, стоп» is intentionally not the canonical command: it can mean stop speech, stop filming, close a dialog, or stop the whole app. Bob asks for clarification unless the current state makes the target explicit. The dedicated recording-stop and sleep phrases remain unambiguous.
+«Боб, стоп» is intentionally not the canonical command: it can mean stop speech, stop filming, close a dialog, or stop the whole app. GarageAid asks for clarification unless the current state makes the target explicit. The dedicated recording-stop and sleep phrases remain unambiguous.
 
 ## 4. Session tools and semantics
 
@@ -105,7 +105,7 @@ Use application-owned conversation IDs and durable history as the source of trut
 
 Selection-changing tools terminate the old dialog's current tool loop. Cancel its pending response/playback, commit the new selection with a revision, acknowledge the change, and route subsequent speech to the new selection. A compound command such as «Открой новый диалог и объясни…» forwards the remaining question to the new dialog. Late old-turn responses cannot appear in the newly selected chat.
 
-Deletion asks a short confirmation identifying the session or exact count/date range. Ambiguous names and unspecified «старые» require clarification before preview. A confirmation is bound to user, target IDs, operation and revision, expires after 30 seconds, and can be canceled. It does not survive sleep, switching dialogs, or restart. Logical deletion immediately removes items from search and future prompts; an idempotent cleanup job removes owned messages, summaries, search entries and temporary remote attachments. This describes deletion from Bob's storage, not third-party retention guarantees.
+Deletion asks a short confirmation identifying the session or exact count/date range. Ambiguous names and unspecified «старые» require clarification before preview. A confirmation is bound to user, target IDs, operation and revision, expires after 30 seconds, and can be canceled. It does not survive sleep, switching dialogs, or restart. Logical deletion immediately removes items from search and future prompts; an idempotent cleanup job removes owned messages, summaries, search entries and temporary remote attachments. This describes deletion from GarageAid's storage, not third-party retention guarantees.
 
 Deleting a dialog keeps its locally saved media by default. An explicit request to delete associated media produces a separate count/preview and removes only unreferenced owned files. Deleting the current dialog does not immediately create an unwanted empty replacement; the next ordinary question does.
 
@@ -131,14 +131,14 @@ Photos can use the saved camera or screen source. Open the required capture reso
 
 Video audio and local stop recognition share one microphone owner. Do not independently enable a second recorder microphone. Introduce an audio router that feeds PCM to the local control detector and an AAC recording path, with synchronized video/audio timestamps and a single final MP4. A first engineering spike must validate the chosen CameraX/encoding/muxing implementation on the physical phone, including audio sync and Android microphone ownership, before building the rest of video capture. A failed capability check must not silently produce a video without sound.
 
-Bob does not speak while filming; tones and visual indicators acknowledge start/stop. The local detector remains available without the backend. The initial limit is 2 minutes or 200 MiB per recording, whichever is reached first, with a visible warning and automatic finalization. Limits are configurable within server/app ceilings.
+GarageAid does not speak while filming; tones and visual indicators acknowledge start/stop. The local detector remains available without the backend. The initial limit is 2 minutes or 200 MiB per recording, whichever is reached first, with a visible warning and automatic finalization. Limits are configurable within server/app ceilings.
 
 ### Remove recording-control speech from the saved audio
 
-Confirmed requirement: the voice command that ends a recording must not be audible in its saved video. This includes the full phrase starting with «Боб», not just the words after recognition triggers. Apply the same rule when «Боб, спи» or «Боб, отмена» ends filming.
+Confirmed requirement: the voice command that ends a recording must not be audible in its saved video. This includes the full phrase starting with «GarageAid», not just the words after recognition triggers. Apply the same rule when «Боб, спи» or «Боб, отмена» ends filming.
 
 - Timestamp microphone PCM by sample index on the recording clock. The local control detector returns the control utterance's start/end span against that same stream; detection time alone is not the start of the spoken command.
-- Retain enough speech-boundary/pre-roll information to include the beginning of «Боб». Add a small guard around the detected span. If word boundaries are uncertain, remove the entire final control utterance from its speech onset through recording end rather than risk retaining a command fragment.
+- Retain enough speech-boundary/pre-roll information to include the beginning of «GarageAid». Add a small guard around the detected span. If word boundaries are uncertain, remove the entire final control utterance from its speech onset through recording end rather than risk retaining a command fragment.
 - Sanitize audio during finalization, before the library entry becomes `READY`. Replace the control interval with silence, preserving its duration and all video frames so later audio/video alignment is unchanged. Do not merely drop AAC packets or cut the audio timeline; codec-frame boundaries can leave fragments and timeline cuts cause drift.
 - Keep intermediate audio/video app-private and in `FINALIZING`; they cannot be played from the library, attached, uploaded, sampled, or transcribed for AI. Only the sanitized MP4 is exposed. Remove intermediates after successful finalization. On a crash, resume sanitization from persisted control markers or mark the item failed; never publish an unsanitized intermediate as a completed video.
 - If sanitization fails, keep the item unavailable with a Russian retry/error status. Do not silently save or send a clip containing the command. Recordings stopped by a UI action or a duration/storage limit have no spoken command to remove.
@@ -156,7 +156,7 @@ Initial allowlist:
 
 Provider credentials and connection-token replacement use protected settings controls, not spoken chat. `config.get` never exposes secrets. Configuring a disabled/unavailable recognizer explains what must be installed instead of silently changing provider. Changing the active transcription engine takes effect at an utterance boundary, after any recording has finished.
 
-Changes are drafts until Bob reads/displays a concise preview and the user says **«Применить настройки»**. Canceling or leaving discards the draft. Validate both app and backend portions first; store a proposal/revision and apply acknowledgments. If one side disconnects, display **«Настройки применены не полностью»** and reconcile on reconnect instead of claiming all changes succeeded. Never overwrite a newer revision during recovery. Returning from configuration does not insert configuration conversation into the ordinary dialog's context.
+Changes are drafts until GarageAid reads/displays a concise preview and the user says **«Применить настройки»**. Canceling or leaving discards the draft. Validate both app and backend portions first; store a proposal/revision and apply acknowledgments. If one side disconnects, display **«Настройки применены не полностью»** and reconcile on reconnect instead of claiming all changes succeeded. Never overwrite a newer revision during recovery. Returning from configuration does not insert configuration conversation into the ordinary dialog's context.
 
 ## 7. Android and backend structure
 
@@ -186,7 +186,7 @@ Proposed API groups: `/v1/sessions`, `/v1/sessions/{id}/messages`, `/v1/turns/{i
 
 Each message, capture command and tool call has a stable idempotency ID. Persist a turn before executing its tools. A reconnect can retrieve the same result; it must not create duplicate messages/photos/videos or repeat a deletion. Device commands require the matching active interaction revision and a live, unexpired request. Never execute an old capture command just because the phone reconnected. A local sleep/cancel event wins over remote in-flight work. Network loss leaves media capture usable; failed chat messages remain visibly unsent rather than being replayed after a later wake without user intent.
 
-During AI thinking, accept reserved local controls and at most one visibly pending conversational utterance; apply it to the same selected-session revision only. Further speech gets a visible busy indicator until that utterance is handled. During TTS, suppress ordinary dictation to avoid Bob hearing his own answers; keep reserved interruption detection only when acoustic echo handling is proven reliable. This requires an explicit physical-phone echo/barge-in acceptance gate, not just enabling a second recognizer. UI Sleep/Stop always works. If a device cannot distinguish controls reliably during playback, expose that limitation and keep the UI controls; do not claim reliable voice interruption on that device.
+During AI thinking, accept reserved local controls and at most one visibly pending conversational utterance; apply it to the same selected-session revision only. Further speech gets a visible busy indicator until that utterance is handled. During TTS, suppress ordinary dictation to avoid GarageAid hearing his own answers; keep reserved interruption detection only when acoustic echo handling is proven reliable. This requires an explicit physical-phone echo/barge-in acceptance gate, not just enabling a second recognizer. UI Sleep/Stop always works. If a device cannot distinguish controls reliably during playback, expose that limitation and keep the UI controls; do not claim reliable voice interruption on that device.
 
 ## 8. Implementation order
 
@@ -207,8 +207,8 @@ During AI thinking, accept reserved local controls and at most one visibly pendi
 - Delete requires the exact preview confirmation; timeouts, negation, canceled confirmation, changed selection and reconnect cannot delete unintended data. Deleted messages disappear from search and future context.
 - Capturing alone uploads no media. Files survive app restart; listing, renaming, staging, unstaging and deletion work by voice/UI. Sending a selected attachment with a question uploads exactly those items once, and failed sends preserve drafts/files.
 - Record audible video while the same microphone recognizes local stop. Check start/stop synchronization, final audio/video sync, local stop with backend disconnected, sleep while recording, limits, low storage, process death and camera loss. Verify no second microphone owner.
-- Listen to the final exported MP4: neither «Боб» nor any part of the recording-stop/sleep/cancel command is audible, including slow phrases and commands crossing audio-buffer or encoder-frame boundaries. Confirm ordinary speech before the command is retained, video timing and audio sync are unchanged, and AI receives only sanitized media/audio. Test uncertain timestamps, cleanup failure and a crash during finalization; none may expose an unsanitized completed clip.
-- TTS containing Bob's own command phrases cannot trigger sleep, capture, deletion or a new message. Test actual speech interruption on the phone; report unsupported acoustic behavior explicitly.
+- Listen to the final exported MP4: neither «GarageAid» nor any part of the recording-stop/sleep/cancel command is audible, including slow phrases and commands crossing audio-buffer or encoder-frame boundaries. Confirm ordinary speech before the command is retained, video timing and audio sync are unchanged, and AI receives only sanitized media/audio. Test uncertain timestamps, cleanup failure and a crash during finalization; none may expose an unsanitized completed clip.
+- TTS containing GarageAid's own command phrases cannot trigger sleep, capture, deletion or a new message. Test actual speech interruption on the phone; report unsupported acoustic behavior explicitly.
 - Switching, deleting or sleeping during an AI turn cancels tool/playback work; a late response never enters another dialog. Restart and reconnect do not replay captures or destructive operations.
 - Configuration changes affect only the current user; drafts/cancel change nothing; revision conflicts and partial app/backend apply recover honestly. Configuration text never leaks into the ordinary dialog context.
 - Permissions and screen-sharing consent remain Android-controlled. Denial/revocation retains source/session/library state and gives Russian recovery instructions. Full Stop releases all resources.

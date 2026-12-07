@@ -29,7 +29,7 @@ impl Provider {
                 assert_eq!(body["stream"], false);
                 assert!(body.get("previous_interaction_id").is_none());
                 assert!(body.get("tools").is_none());
-                assert_eq!(body["system_instruction"], include_str!("../../src/bob_instructions.txt"));
+                assert_eq!(body["system_instruction"], include_str!("../../src/garageaid_instructions.txt"));
                 assert_eq!(body["response_format"]["schema"], serde_json::from_str::<Value>(include_str!("../../src/answer_schema.json")).unwrap());
                 let payload: Value = serde_json::from_str(body["input"][0]["text"].as_str().unwrap()).unwrap();
                 captured.lock().unwrap().push(body.clone());
@@ -39,7 +39,7 @@ impl Provider {
                     return (StatusCode::TOO_MANY_REQUESTS, "private upstream detail gemini-fixture-secret").into_response();
                 }
                 if question == "oversized" { return Body::from("x".repeat(2 * 1024 * 1024 + 1)).into_response(); }
-                let mut output = json!({"answer":"Четыре","tool":"none","arguments":"{}"});
+                let mut output = json!({"answer":"Four","tool":"none","arguments":"{}"});
                 if question == "photo" {
                     if payload["tool_results"].as_array().unwrap().is_empty() {
                         output = json!({"answer":"","tool":"capture.photo","arguments":"{}"});
@@ -71,7 +71,7 @@ impl Provider {
             Duration::ZERO,
             StatusCode::OK,
             "",
-            bob_backend::ConversationProvider::Gemini {
+            garageaid_backend::ConversationProvider::Gemini {
                 api_key: "gemini-fixture-secret".into(),
                 endpoint: self.endpoint.clone(),
                 model: "gemini-3.5-flash-lite".into(),

@@ -3,7 +3,7 @@
     "tool": "none",
     "function": {
       "type": "function",
-      "name": "bob_answer",
+      "name": "garageaid_answer",
       "description": "Answer the user when no further app action is needed.",
       "strict": true,
       "parameters": {
@@ -467,7 +467,7 @@
     "function": {
       "type": "function",
       "name": "sleep",
-      "description": "Return Bob to wake-only listening and cancel current work.",
+      "description": "Return GarageAid to wake-only listening and cancel current work.",
       "strict": true,
       "parameters": {
         "type": "object",

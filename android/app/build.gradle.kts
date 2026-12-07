@@ -4,24 +4,36 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
-val bob = Properties().apply { rootProject.file("bob.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
-val distributionBuild = providers.gradleProperty("bobDistribution").orNull == "true"
-fun configString(key: String) = "\"" + (if (distributionBuild) "" else bob.getProperty(key, "")).replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+val garageaid = Properties().apply {
+    val file = rootProject.file("garageaid.properties").takeIf { it.exists() }
+        ?: rootProject.file("bob.properties")
+    file.takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+val distributionBuild = providers.gradleProperty("garageaidDistribution").orNull == "true"
+fun configString(key: String) = "\"" + (if (distributionBuild) "" else garageaid.getProperty(key, "")).replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 android {
-    namespace = "dev.bob.assistant"
+    namespace = "com.bluegrain.garageaid"
     compileSdk = 36
     defaultConfig {
-        applicationId = "dev.bob.assistant"
+        applicationId = "com.bluegrain.garageaid"
         minSdk = 30
-        targetSdk = 35
-        versionCode = 23
-        versionName = "0.7.1"
+        targetSdk = 36
+        versionCode = 24
+        versionName = "0.8.0"
         // Parked until explicitly re-enabled in source; no runtime setting enables it.
         buildConfigField("boolean", "HEADSET_ENABLED", "false")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "DEFAULT_SERVER_URL", configString("serverUrl"))
         buildConfigField("String", "PREVIOUS_SERVER_URLS", configString("previousServerUrls"))
         buildConfigField("String", "DEFAULT_BEARER_TOKEN", configString("bearerToken"))
+    }
+    buildTypes {
+        getByName("release") {
+            // Play recipients configure their own server; deployment secrets never ship.
+            buildConfigField("String", "DEFAULT_SERVER_URL", "\"\"")
+            buildConfigField("String", "PREVIOUS_SERVER_URLS", "\"\"")
+            buildConfigField("String", "DEFAULT_BEARER_TOKEN", "\"\"")
+        }
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
@@ -60,9 +72,9 @@ dependencies {
 // Only asset packaging needs the model; JVM tests and lint work without it.
 val verifySpeechModel by tasks.registering {
     // Capture the file at configuration time, not the Gradle script at execution.
-    val acousticModel = layout.projectDirectory.file("src/main/assets/vosk-model-small-ru-0.22/am/final.mdl").asFile
+    val acousticModel = layout.projectDirectory.file("src/main/assets/vosk-model-small-en-us-0.15/am/final.mdl").asFile
     doLast {
-        check(acousticModel.isFile) { "Run ../scripts/fetch-model.sh before building Bob" }
+        check(acousticModel.isFile) { "Run ../scripts/fetch-model.sh before building GarageAid" }
     }
 }
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {

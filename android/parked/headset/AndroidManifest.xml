@@ -11,6 +11,6 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <application>
-        <service android:name="dev.bob.assistant.BobService" android:foregroundServiceType="microphone|camera|mediaProjection|connectedDevice" />
+        <service android:name="com.bluegrain.garageaid.GarageAidService" android:foregroundServiceType="microphone|camera|mediaProjection|connectedDevice" />
     </application>
 </manifest>

@@ -1,5 +1,5 @@
 ---
-name: Bob Android
+name: GarageAid Android
 description: Russian-first native workshop conversation with focused cobalt actions.
 colors:
   primary: "#2458D5"
@@ -85,15 +85,15 @@ components:
     rounded: "{rounded.thumbnail}"
 ---
 
-# Design System: Bob Android
+# Design System: GarageAid Android
 
 ## Overview
 
 **Creative North Star: "На ходу"**
 
-Bob places Russian conversation on a quiet native Android canvas. Cobalt identifies the action in focus; white space and restrained tonal containers keep answers readable while capture, device and management operations remain available through focused controls.
+GarageAid places Russian conversation on a quiet native Android canvas. Cobalt identifies the action in focus; white space and restrained tonal containers keep answers readable while capture, device and management operations remain available through focused controls.
 
-This system records the Compose implementation in `android/app/src/main/java/dev/bob/assistant/BobUi.kt` and `MainActivity.kt`. Approved browser prototypes establish the direction; native source establishes these tokens. Dimensions use Android dp and type uses sp through Material 3, not browser pixels.
+This system records the Compose implementation in `android/app/src/main/java/com/bluegrain/garageaid/GarageAidUi.kt` and `MainActivity.kt`. Approved browser prototypes establish the direction; native source establishes these tokens. Dimensions use Android dp and type uses sp through Material 3, not browser pixels.
 
 **Key Characteristics:**
 - Conversation before management controls.
@@ -114,7 +114,7 @@ Cobalt (`primary`) fills the focused action and primary buttons; `on-primary` su
 
 Paper (`surface`) supplies the background and surface roles. Ink (`on-surface`) carries primary content; muted slate (`on-surface-variant`) carries metadata and secondary hints. Cool containers (`surface-container`, `surface-container-low`) and `outline-variant` provide restrained grouping. Error color is reserved for errors; confirmation and recording banners currently inherit Material 3 error-container defaults.
 
-The `dark-*` entries are the explicit dark scheme selected by `isSystemInDarkTheme()`. Background and surface share the same value in each scheme. Material roles not explicitly assigned in `BobLight` or `BobDark`, including error containers, remain library defaults; they are not independently specified here.
+The `dark-*` entries are the explicit dark scheme selected by `isSystemInDarkTheme()`. Background and surface share the same value in each scheme. Material roles not explicitly assigned in `GarageAidLight` or `GarageAidDark`, including error containers, remain library defaults; they are not independently specified here.
 
 **The Semantic Color Rule.** Use `MaterialTheme.colorScheme` roles so both source schemes remain connected to the same components.
 
@@ -154,7 +154,7 @@ Content is flat and grouped by space and tonal color. Custom conversation, setti
 
 Circular filled icon actions are the signature. The action strip focuses an `88dp` circle between `56dp` neighbors; each item occupies an `80dp` slot in a `104dp` row. The composer and search field use the composer radius. Selected dialogs and explicitly shaped primary controls use the container radius; media thumbnails use the thumbnail radius. User bubbles use `16dp` on three corners and the bubble-tail radius on the lower trailing corner.
 
-Icons are authored vector drawables in `android/app/src/main/res/drawable/ui_*.xml`, with rounded strokes from the approved prototype vocabulary. `BobIcon` has a `24dp` default. Use the native drawable set consistently.
+Icons are authored vector drawables in `android/app/src/main/res/drawable/ui_*.xml`, with rounded strokes from the approved prototype vocabulary. `GarageAidIcon` has a `24dp` default. Use the native drawable set consistently.
 
 ## Components
 

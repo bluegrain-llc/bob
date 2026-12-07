@@ -20,7 +20,7 @@ for flag,value in {'--tools':'','--setting-sources':'','--effort':'low','--model
 assert json.loads(args[args.index('--mcp-config')+1]) == {'mcpServers':{}}
 assert json.loads(args[args.index('--settings')+1])['disableAllHooks']
 assert os.environ['MAX_THINKING_TOKENS'] == '0'
-assert not any(k in os.environ for k in ['OPENAI_API_KEY','BOB_BEARER_TOKEN','GEMINI_API_KEY','ANTHROPIC_API_KEY','DEEPSEEK_API_KEY'])
+assert not any(k in os.environ for k in ['OPENAI_API_KEY','GARAGEAID_BEARER_TOKEN','GEMINI_API_KEY','ANTHROPIC_API_KEY','DEEPSEEK_API_KEY'])
 assert pathlib.Path.cwd().stat().st_mode & 0o077 == 0, oct(pathlib.Path.cwd().stat().st_mode)
 input=json.loads(sys.stdin.readline()); assert not sys.stdin.read()
 assert input['type']=='user' and input['message']['role']=='user'
@@ -31,7 +31,7 @@ if question in ['slow','shutdown_delay']:
  child=subprocess.Popen(['sleep','30'])
  pathlib.Path(__file__).with_name('child.pid').write_text(str(child.pid))
  if question=='slow':time.sleep(30)
-output={'answer':'Четыре','tool':'none','arguments':'{}'}
+output={'answer':'Four','tool':'none','arguments':'{}'}
 if question=='photo':
  if not payload['tool_results']: output={'answer':'','tool':'capture.photo','arguments':'{}'}
  else:
@@ -56,7 +56,7 @@ if question=='shutdown_delay':time.sleep(30)
             Duration::ZERO,
             StatusCode::OK,
             "",
-            bob_backend::ConversationProvider::Claude {
+            garageaid_backend::ConversationProvider::Claude {
                 binary: self.binary.clone(),
                 model: "claude-haiku-5-5".into(),
             },
@@ -224,7 +224,7 @@ async fn claude_terminal_result_ends_single_use_process_and_descendants_without_
     f.select(device, session, 1).await;
     // The fixture keeps both the parent and an inherited-stdout descendant
     // alive for 30 seconds after publishing its complete successful result.
-    // Bob's 500 ms fixture deadline must still permit this completed answer.
+    // GarageAid's 500 ms fixture deadline must still permit this completed answer.
     let response = f
         .post_json(
             "/v1/turns",
@@ -232,7 +232,7 @@ async fn claude_terminal_result_ends_single_use_process_and_descendants_without_
         )
         .await;
     assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(response.json::<Value>().await.unwrap()["answer"], "Четыре");
+    assert_eq!(response.json::<Value>().await.unwrap()["answer"], "Four");
     provider.assert_child_stopped().await;
     f.assert_clean();
 }

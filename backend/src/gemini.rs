@@ -10,7 +10,7 @@ fn failed() -> ApiError {
     ApiError::new(
         StatusCode::BAD_GATEWAY,
         "agent_failed",
-        "Боб не смог ответить. Проверьте подключение или обратитесь к администратору AI-сервиса",
+        "GarageAid could not answer. Check the connection or contact the AI service administrator",
     )
 }
 
@@ -33,7 +33,7 @@ pub(super) async fn run(
         }
         let thinking = if ["gemini-3.5-flash-lite","gemini-3.6-flash"].contains(&model) { "minimal" } else { "low" };
         let body = json!({
-            "model":model,"input":input,"system_instruction":include_str!("bob_instructions.txt"),
+            "model":model,"input":input,"system_instruction":include_str!("garageaid_instructions.txt"),
             "response_format":{"type":"text","mime_type":"application/json","schema":serde_json::from_str::<Value>(include_str!("answer_schema.json")).map_err(|_|failed())?},
             "generation_config":{"thinking_level":thinking,"max_output_tokens":8192},
             "store":false,"stream":false
@@ -41,12 +41,12 @@ pub(super) async fn run(
         let response = state.client.post(endpoint).header("x-goog-api-key",key).header("Api-Revision","2026-05-20")
             .json(&body).send().await.map_err(|_|failed())?;
         if response.status() != StatusCode::OK {
-            eprintln!("Боб: Gemini вернул HTTP {}",response.status());
+            eprintln!("GarageAid: Gemini returned HTTP {}",response.status());
             return Err(failed());
         }
         let bytes = model_output::read(response).await.map_err(|_|failed())?;
         parse(&bytes)
-    }).await.map_err(|_|ApiError::new(StatusCode::GATEWAY_TIMEOUT,"agent_timeout","Боб не успел ответить. Повторите вопрос"))?
+    }).await.map_err(|_|ApiError::new(StatusCode::GATEWAY_TIMEOUT,"agent_timeout","GarageAid timed out. Repeat your question"))?
 }
 
 fn parse(bytes: &[u8]) -> Result<String, ApiError> {

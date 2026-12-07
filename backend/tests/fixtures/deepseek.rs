@@ -12,7 +12,7 @@ struct Provider {
     server: tokio::task::JoinHandle<()>,
     endpoint: String,
     model: String,
-    output: bob_backend::DeepSeekOutput,
+    output: garageaid_backend::DeepSeekOutput,
 }
 impl Drop for Provider {
     fn drop(&mut self) {
@@ -21,12 +21,12 @@ impl Drop for Provider {
 }
 impl Provider {
     async fn new() -> Self {
-        Self::with_output("deepseek-flash", bob_backend::DeepSeekOutput::Split).await
+        Self::with_output("deepseek-flash", garageaid_backend::DeepSeekOutput::Split).await
     }
     async fn with_model(model: &str) -> Self {
-        Self::with_output(model, bob_backend::DeepSeekOutput::Envelope).await
+        Self::with_output(model, garageaid_backend::DeepSeekOutput::Envelope).await
     }
-    async fn with_output(model: &str, output: bob_backend::DeepSeekOutput) -> Self {
+    async fn with_output(model: &str, output: garageaid_backend::DeepSeekOutput) -> Self {
         let requests = Arc::new(Mutex::new(Vec::new()));
         let captured = requests.clone();
         let expected_model = model.to_owned();
@@ -41,18 +41,18 @@ impl Provider {
                 assert_eq!(body["stream"], false);
                 if expected_model == "deepseek-flash" {
                 assert_eq!(body["tools"][0]["function"]["strict"], true);
-                if output == bob_backend::DeepSeekOutput::Split {
+                if output == garageaid_backend::DeepSeekOutput::Split {
                     assert_eq!(body["tool_choice"], "required");
                     assert_eq!(body["parallel_tool_calls"], false);
                     assert_eq!(body["tools"].as_array().unwrap().len(), 2);
-                    assert_eq!(body["tools"][0]["function"]["name"], "bob_answer");
-                    assert_eq!(body["tools"][1]["function"]["name"], "bob_action");
+                    assert_eq!(body["tools"][0]["function"]["name"], "garageaid_answer");
+                    assert_eq!(body["tools"][1]["function"]["name"], "garageaid_action");
                     assert_eq!(body["tools"][1]["function"]["strict"], true);
                     let rules = body["messages"][0]["content"].as_str().unwrap();
-                    assert!(rules.contains("bob_answer(answer)"));
-                    assert!(!rules.contains("Используй только JSON по схеме:"));
+                    assert!(rules.contains("garageaid_answer(answer)"));
+                    assert!(!rules.contains("Use only JSON with this schema:"));
                 } else {
-                assert_eq!(body["tool_choice"]["function"]["name"], "bob_response");
+                assert_eq!(body["tool_choice"]["function"]["name"], "garageaid_response");
                 let schema: Value = serde_json::from_str(include_str!("../../src/answer_schema.json")).unwrap();
                 assert_eq!(body["tools"][0]["function"]["parameters"], schema);
                 }
@@ -76,7 +76,7 @@ impl Provider {
                 if question == "oversized" {
                     return Response::new(Body::from("x".repeat(2 * 1024 * 1024 + 1)));
                 }
-                let mut output = json!({"answer":"Четыре","tool":"none","arguments":"{}"});
+                let mut output = json!({"answer":"Four","tool":"none","arguments":"{}"});
                 if ["photo", "start", "stop", "delete"].contains(&question) {
                     let tool = match question {
                         "photo" => "capture.photo", "start" => "capture.video_start",
@@ -88,14 +88,14 @@ impl Provider {
                 }
                 if question == "invalid-arguments" { output["arguments"] = json!("[]"); }
                 let mut result = json!({"choices":[{"index":0,"finish_reason":if question == "truncated" {"length"} else {"tool_calls"},
-                    "message":{"role":"assistant","content":null,"tool_calls":[{"id":"call-fixture","type":"function", "function":{"name":"bob_response","arguments":output.to_string()}}]}}]});
+                    "message":{"role":"assistant","content":null,"tool_calls":[{"id":"call-fixture","type":"function", "function":{"name":"garageaid_response","arguments":output.to_string()}}]}}]});
                 if expected_model == "deepseek-flash" && body["tool_choice"] == "required" {
                     let (name, args) = if question == "invalid-arguments" {
-                        ("bob_action",json!({"tool":"capture.photo","arguments":"[]"}))
+                        ("garageaid_action",json!({"tool":"capture.photo","arguments":"[]"}))
                     } else if output["tool"] == "none" {
-                        ("bob_answer",json!({"answer":output["answer"]}))
+                        ("garageaid_answer",json!({"answer":output["answer"]}))
                     } else {
-                        ("bob_action",json!({"tool":output["tool"],"arguments":output["arguments"]}))
+                        ("garageaid_action",json!({"tool":output["tool"],"arguments":output["arguments"]}))
                     };
                     result["choices"][0]["message"]["tool_calls"][0]["function"] = json!({"name":name,"arguments":args.to_string()});
                 }
@@ -129,7 +129,7 @@ impl Provider {
             Duration::ZERO,
             StatusCode::OK,
             "",
-            bob_backend::ConversationProvider::DeepSeek {
+            garageaid_backend::ConversationProvider::DeepSeek {
                 api_key: "deepseek-fixture-secret".into(),
                 endpoint: self.endpoint.clone(),
                 model: self.model.clone(),
@@ -163,7 +163,7 @@ async fn deepseek_envelope_protocol_remains_available_without_retries() {
     for _ in 0..2 {
         let response = f.post_json("/v1/turns", body.clone()).await;
         assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(response.json::<Value>().await.unwrap()["answer"], "Четыре");
+        assert_eq!(response.json::<Value>().await.unwrap()["answer"], "Four");
     }
     assert_eq!(provider.requests.lock().unwrap().len(), 1);
     f.assert_clean();
@@ -172,7 +172,7 @@ async fn deepseek_envelope_protocol_remains_available_without_retries() {
 #[tokio::test]
 async fn pro_selection_is_explicit_and_never_sends_images_or_captures() {
     let provider =
-        Provider::with_output("deepseek-v4-pro", bob_backend::DeepSeekOutput::Split).await;
+        Provider::with_output("deepseek-v4-pro", garageaid_backend::DeepSeekOutput::Split).await;
     let f = provider.fixture().await;
     let device = uuid::Uuid::new_v4();
     let session = uuid::Uuid::new_v4();
@@ -256,7 +256,7 @@ async fn deepseek_uses_selected_history_and_ignores_foreign_model_overrides() {
         "INSERT INTO configuration VALUES(?1,1,?2)",
         rusqlite::params![
             owner,
-            json!({"model":"old-codex-model","answer_style":"кратко"}).to_string()
+            json!({"model":"old-codex-model","answer_style":"brief"}).to_string()
         ],
     )
     .unwrap();
@@ -271,7 +271,7 @@ async fn deepseek_uses_selected_history_and_ignores_foreign_model_overrides() {
         .unwrap();
     assert_eq!(settings["inactive_model_override"], "old-codex-model");
     assert!(settings["settings"].get("model").is_none());
-    assert_eq!(settings["settings"]["answer_style"], "кратко");
+    assert_eq!(settings["settings"]["answer_style"], "brief");
     assert!(!f.root.path().join("codex-was-started").exists());
     f.assert_clean();
 }
@@ -287,7 +287,7 @@ async fn changing_provider_invalidates_incompatible_pending_configuration() {
     f.session(session, true).await;
     f.select(device, session, 1).await;
     let mut old_config = f.config.clone();
-    old_config.conversation_provider = bob_backend::ConversationProvider::Codex;
+    old_config.conversation_provider = garageaid_backend::ConversationProvider::Codex;
     old_config.codex_transport = CodexTransport::Exec;
     old_config.codex_model = Some("previous-codex-model".into());
     let old_app = app(old_config).unwrap();
@@ -319,7 +319,7 @@ async fn changing_provider_invalidates_incompatible_pending_configuration() {
                 device,
                 session,
                 1,
-                "Применить настройки",
+                "Apply settings",
                 "configuration.apply",
                 json!({"proposal_id":proposal["proposal_id"]})
             )
@@ -351,7 +351,7 @@ async fn changing_provider_invalidates_incompatible_pending_configuration() {
                 device,
                 session,
                 1,
-                "Применить настройки",
+                "Apply settings",
                 "configuration.apply",
                 json!({"proposal_id":proposal["proposal_id"]})
             )

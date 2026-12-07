@@ -33,12 +33,12 @@ impl Provider {
                 assert!(body.get("conversation").is_none());
                 let functions=body["tools"].as_array().unwrap();
                 assert!(functions.iter().all(|f| f["type"]=="function" && f["strict"]==true && f["parameters"]["additionalProperties"]==false));
-                assert!(functions.iter().any(|f|f["name"]=="bob_answer"));
-                assert!(functions.iter().all(|f|f["name"]!="bob_response"));
+                assert!(functions.iter().any(|f|f["name"]=="garageaid_answer"));
+                assert!(functions.iter().all(|f|f["name"]!="garageaid_response"));
                 assert_eq!(body["tool_choice"],"required");
                 assert!(body["instructions"].as_str().unwrap().contains("sessions_search(query)"));
-                assert!(body["instructions"].as_str().unwrap().contains("Удаление всегда сначала preview"));
-                assert!(!body["instructions"].as_str().unwrap().contains("Используй только JSON по схеме"));
+                assert!(body["instructions"].as_str().unwrap().contains("Deletion always requires preview first"));
+                assert!(!body["instructions"].as_str().unwrap().contains("Use only JSON with this schema"));
                 let payload: Value = serde_json::from_str(body["input"][0]["content"][0]["text"].as_str().unwrap()).unwrap();
                 captured.lock().unwrap().push(body.clone());
                 let question = payload["question"].as_str().unwrap();
@@ -47,7 +47,7 @@ impl Provider {
                     return (StatusCode::TOO_MANY_REQUESTS, "private upstream detail openai-fixture-secret").into_response();
                 }
                 if question == "oversized" { return Body::from("x".repeat(2 * 1024 * 1024 + 1)).into_response(); }
-                let mut output = json!({"answer":"Четыре","tool":"none","arguments":"{}"});
+                let mut output = json!({"answer":"Four","tool":"none","arguments":"{}"});
                 if question == "photo" {
                     if payload["tool_results"].as_array().unwrap().is_empty() {
                         output = json!({"answer":"","tool":"capture.photo","arguments":"{}"});
@@ -68,8 +68,8 @@ impl Provider {
                     }
                 }
                 if question == "invalid-arguments" { output["arguments"] = json!("[]"); }
-                let name=if output["tool"]=="none" { "bob_answer".to_string() } else { output["tool"].as_str().unwrap().replace('.',"_") };
-                let mut arguments=if name=="bob_answer" { json!({"answer":output["answer"]}).to_string() } else { "{}".to_string() };
+                let name=if output["tool"]=="none" { "garageaid_answer".to_string() } else { output["tool"].as_str().unwrap().replace('.',"_") };
+                let mut arguments=if name=="garageaid_answer" { json!({"answer":output["answer"]}).to_string() } else { "{}".to_string() };
                 if question=="invalid-arguments" { arguments="[]".to_string(); }
                 let mut result = json!({"status":if question == "truncated" { "incomplete" } else { "completed" },"error":null,"incomplete_details":null,"output":[{"type":"function_call","name":name,"status":"completed","call_id":"fixture-call","arguments":arguments}]});
                 if question == "native-tool" { result["output"].as_array_mut().unwrap().push(json!({"type":"web_search_call"})); }
@@ -95,7 +95,7 @@ impl Provider {
             Duration::ZERO,
             StatusCode::OK,
             "",
-            bob_backend::ConversationProvider::OpenAi {
+            garageaid_backend::ConversationProvider::OpenAi {
                 api_key: "openai-fixture-secret".into(),
                 endpoint: self.endpoint.clone(),
                 model: "gpt-5.4-mini".into(),
