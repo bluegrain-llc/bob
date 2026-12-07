@@ -127,6 +127,8 @@ JAVA_HOME=/path/to/jdk17 android/gradlew -p android testDebugUnitTest lintDebug
 JAVA_HOME=/path/to/jdk17 android/gradlew -p android connectedDebugAndroidTest
 ```
 
+JVM tests and lint do not require the speech model. Before building or installing APKs, run `scripts/fetch-model.sh`; asset packaging checks model presence even when build outputs are cached.
+
 The new session/media verification is described in [the current verification notes](docs/verification.md#04-dialogs-and-local-media--2026-12-05). The older opt-in service flows below target the 0.3 independent-image pipeline and require updated interaction steps for 0.4. Direct provider and compatibility tests remain supported.
 
 The Rust suite uses a local transcription HTTP stub and executable Codex fixture to test multipart media, Russian Unicode, auth, input rejection, concurrency, repeated requests, upstream errors, agent timeout, and cleanup. It also proves local text requests never call transcription, work without an API key, and reject audio/text mixtures. The JVM suite tests phrase boundaries, chronological pre-roll, silence endpointing, and the hard recording limit. Debug builds also include non-exported capture harnesses used to test real MediaProjection consent and resizing without requiring a TTS engine. Device tests synthesize Russian audio using the installed TTS engine and feed the actual bundled native Vosk recognizer. See [verification notes](docs/verification.md) for completed hardware checks and known limits.

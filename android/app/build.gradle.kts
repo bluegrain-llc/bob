@@ -57,11 +57,15 @@ dependencies {
     androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }
 
-// A fresh checkout must fetch the exact model before packaging an APK.
-tasks.named("preBuild") {
+// Only asset packaging needs the model; JVM tests and lint work without it.
+val verifySpeechModel by tasks.registering {
     // Capture the file at configuration time, not the Gradle script at execution.
     val acousticModel = layout.projectDirectory.file("src/main/assets/vosk-model-small-ru-0.22/am/final.mdl").asFile
-    doFirst {
+    doLast {
         check(acousticModel.isFile) { "Run ../scripts/fetch-model.sh before building Bob" }
     }
+}
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+    // A separate prerequisite also runs when merged assets come from cache.
+    dependsOn(verifySpeechModel)
 }
