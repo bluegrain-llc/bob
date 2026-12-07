@@ -29,6 +29,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -183,7 +184,13 @@ class MainActivity : ComponentActivity() {
     @Composable private fun BobScreen() {
         val state by BobRuntime.state.collectAsStateWithLifecycle()
         val snackbar = remember { SnackbarHostState() }
-        var more by remember { mutableStateOf(false) }
+        val navigation = rememberDrawerState(DrawerValue.Closed)
+        val navigationScope = rememberCoroutineScope()
+        val openNavigation: () -> Unit = { navigationScope.launch { navigation.open() } }
+        val closeNavigation: () -> Unit = { navigationScope.launch { navigation.close() } }
+        val navigationOpen = navigation.isOpen || navigation.targetValue == DrawerValue.Open
+        val keyboard = LocalSoftwareKeyboardController.current
+        LaunchedEffect(navigationOpen) { if (navigationOpen) keyboard?.hide() }
         var deleteDialog by remember { mutableStateOf<LibraryDatabase.Session?>(null) }
         androidx.activity.compose.BackHandler(viewing != null || page != "dialog" || typing) {
             if (viewing != null) viewing = null else if (typing) typing = false else navigate("dialog")
@@ -193,6 +200,7 @@ class MainActivity : ComponentActivity() {
         }
         LaunchedEffect(state.navigationRequest) {
             state.navigationRequest?.let { request ->
+                navigation.close()
                 navigate(request.destination)
                 BobRuntime.state.update { if (it.navigationRequest?.id == request.id) it.copy(navigationRequest = null) else it }
             }
@@ -212,30 +220,24 @@ class MainActivity : ComponentActivity() {
                 snackbar.showSnackbar(state.status)
             }
         }
-        Surface(Modifier.fillMaxSize()) {
+        DialogNavigation(state, page, navigation, ::navigate, closeNavigation, { if (state.running) stop() else requestStart() }) {
             BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
                 val expanded = maxWidth >= 840.dp
                 Row(Modifier.fillMaxSize()) {
                     if (expanded) NavigationRail {
-                        listOf("dialog" to "Разговор", "sessions" to "Диалоги", "media" to "Медиа", "devices" to "Устройства", "configuration" to "Конфигурация").forEachIndexed { index, (id, label) ->
-                            NavigationRailItem(selected = page == id, onClick = { navigate(id) }, icon = { BobIcon(listOf(R.drawable.ui_chat, R.drawable.ui_history, R.drawable.ui_media, R.drawable.ui_devices, R.drawable.ui_settings)[index], label) }, label = { Text(label) })
+                        navigationDestinations.forEach { destination ->
+                            NavigationRailItem(selected = page == destination.id, onClick = { navigate(destination.id) }, icon = { BobIcon(destination.icon, destination.label) }, label = { Text(destination.label) })
                         }
                     }
                     Column(Modifier.weight(1f).fillMaxHeight()) {
-                        val current = state.sessions.firstOrNull { it.id == state.selectedDialog }
                         val title = if (viewing != null) "Медиа" else when (page) {
-                            "sessions" -> "Диалоги"; "media" -> "Медиа"; "configuration" -> "Конфигурация"; "devices" -> "Устройства"; else -> current?.title ?: "Боб"
+                            "sessions" -> "Диалоги"; "media" -> "Медиа"; "configuration" -> "Конфигурация"; "devices" -> "Устройства"; else -> "Боб"
                         }
-                        PageBar(title, if (page != "dialog" || viewing != null) ({ if (viewing != null) viewing = null else navigate("dialog") }) else null,
-                            if (page == "dialog" && viewing == null) "Боб · " + if (!state.running) "Остановлен" else when (state.activity) { InteractionActivity.THINKING -> "Думает"; InteractionActivity.SPEAKING -> "Отвечает"; InteractionActivity.RECORDING -> "Записывает видео"; InteractionActivity.FINALIZING -> "Сохраняет видео"; else -> if (state.mode == ListeningMode.AWAKE) "Слушает" else "Спит" } else null) {
-                            if (viewing == null) Box {
-                                BobIconButton(if (page == "devices") R.drawable.ui_plus else R.drawable.ui_more, if (page == "devices") "Добавить устройство" else "Действия Боба", { if (page == "devices") setting = "add-device" else more = true })
-                                DropdownMenu(more, { more = false }) {
-                                    listOf("sessions" to "Диалоги", "media" to "Медиа", "devices" to "Устройства", "configuration" to "Конфигурация").forEach { (id, label) -> DropdownMenuItem({ Text(label) }, { more = false; navigate(id) }) }
-                                    HorizontalDivider()
-                                    DropdownMenuItem({ Text(if (state.running) "Остановить" else "Продолжить") }, { more = false; if (state.running) stop() else requestStart() })
-                                    if (state.running) DropdownMenuItem({ Text(if (state.mode == ListeningMode.AWAKE) "Боб, спи" else "Разбудить") }, { more = false; railAction("voice") })
-                                }
+                        if (page != "dialog" || viewing != null) PageBar(title, {
+                            if (viewing != null) viewing = null else navigate("dialog")
+                        }) {
+                            if (viewing == null && page == "devices") {
+                                BobIconButton(R.drawable.ui_plus, "Добавить устройство", { setting = "add-device" })
                             }
                         }
                         if (state.pendingConfirmation) Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
@@ -257,7 +259,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         if (state.voiceMissing) TextButton(onClick = { runCatching { startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) } }) { Text("Установить русский голос") }
-                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                        Box(Modifier.weight(1f).fillMaxWidth().navigationSwipe(enabled = page == "dialog" && viewing == null, towardsLeft = true, onSwipe = openNavigation)) {
                             val item = viewing?.let { saved -> state.media.firstOrNull { it.id == saved.id } }
                             if (viewing != null && item != null) MediaDetails(item, state) else when (page) {
                                 "configuration" -> Configuration(prefs, settingsRevision) { key -> if (key == "devices") navigate("devices") else if (key == "voice-config") { navigate("dialog"); awakeCommand("Боб, настройка") } else setting = key }
@@ -268,11 +270,12 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         if (viewing == null && page == "dialog") {
-                            if (typing) Composer(state, prefs, { typing = false }, ::awakeCommand) else ActionRail(state, ::railAction)
+                            if (typing) Composer(state, prefs, { typing = false }, ::awakeCommand) else ActionRail(state, ::railAction, hintsEnabled = !navigationOpen)
                         }
                     }
                 }
-                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (page == "dialog" && !typing) 204.dp else 16.dp))
+                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (page == "dialog" && !typing) 138.dp else 16.dp))
+                if (viewing == null) NavigationHandle(openNavigation, Modifier.align(Alignment.CenterEnd))
             }
         }
         deleteDialog?.let { item -> AlertDialog(onDismissRequest = { deleteDialog = null }, title = { Text("Удалить диалог?") }, text = { Text("«${item.title}»\n\nПереписка будет удалена. Фото и видео останутся в медиа.") }, confirmButton = { TextButton(onClick = { deleteDialog = null; awakeCommand("@delete-session:${item.id}") }) { Text("Продолжить") } }, dismissButton = { TextButton(onClick = { deleteDialog = null }) { Text("Отмена") } }) }

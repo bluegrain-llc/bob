@@ -14,8 +14,8 @@ android {
         applicationId = "dev.bob.assistant"
         minSdk = 30
         targetSdk = 35
-        versionCode = 19
-        versionName = "0.5.0"
+        versionCode = 20
+        versionName = "0.5.1"
         // Parked until explicitly re-enabled in source; no runtime setting enables it.
         buildConfigField("boolean", "HEADSET_ENABLED", "false")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

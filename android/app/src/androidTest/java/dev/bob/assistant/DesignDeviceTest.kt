@@ -51,22 +51,70 @@ class DesignDeviceTest {
                 Thread.sleep(2500)
                 device.click(keyboard.centerX(),keyboard.centerY())
                 Thread.sleep(800)
-                assertNotNull(device.findObject(By.text("«Боб, текст»")))
+                val hint=device.findObject(By.text("«Боб, текст»"))
+                assertNotNull(hint)
+                val focusedBounds=device.findObject(By.desc("Написать вопрос")).visibleBounds
+                assertTrue("Hint must overlay the conversation above the action strip",hint.visibleBounds.bottom<focusedBounds.top)
+                assertTrue(device.takeScreenshot(File(screenshots,"${prefix}rail-hint.png")))
+                assertTrue("Hint must disappear after three seconds",device.wait(Until.gone(By.text("«Боб, текст»")),3500))
+                assertEquals("Hiding the hint must not move the strip",focusedBounds,device.findObject(By.desc("Написать вопрос")).visibleBounds)
                 assertNull(device.findObject(By.desc("Вернуться к голосовым действиям")))
                 device.swipe(device.displayWidth/2,keyboard.centerY(),device.displayWidth/2-220,keyboard.centerY(),15)
                 waitIdle()
                 device.dumpWindowHierarchy(File(screenshots,"${prefix}rail-settled.xml"))
                 assertEquals("generator",BobRuntime.state.value.selectedDialog)
-                assertNotNull(device.findObject(By.text("Проверка генератора")))
+                assertNotNull(device.findObject(By.text("Посмотри на разъём генератора")))
+                assertNull(device.findObject(By.text("Меню")))
                 screenshot("rail-settled")
                 return
             }
             if(InstrumentationRegistry.getArguments().getString("bobDesignCaptureOnly")=="true") {
-                listOf("dialog" to "conversation","configuration" to "configuration","sessions" to "dialogs","media" to "media","devices" to "devices").forEach{(route,name)->navigate(route);screenshot(name)}
+                listOf("dialog" to "conversation","configuration" to "configuration","sessions" to "dialogs","media" to "media","devices" to "devices").forEach{(route,name)->
+                    navigate(route);screenshot(name)
+                    if(route=="dialog") {
+                        clickDescription("Открыть меню навигации");screenshot("navigation-menu")
+                        assertNotNull(device.findObject(By.text("Боб слушает")))
+                        assertNotNull(device.findObject(By.text("Остановить Боба")))
+                        clickDescription("Закрыть меню навигации")
+                    }
+                }
                 return
             }
-            navigate("dialog");screenshot("conversation")
+            navigate("dialog")
             assertNotNull(device.wait(Until.findObject(By.text("«Боб, спи»")),5000))
+            assertNull(device.findObject(By.text("Проверка генератора")))
+            assertNull(device.findObject(By.desc("Действия Боба")))
+            assertNull(device.findObject(By.desc("Устройства")))
+            assertNull(device.findObject(By.desc("Медиа")))
+            assertNull(device.findObject(By.desc("Диалоги")))
+            screenshot("conversation")
+            // Conversation swipes open navigation; the separately tested strip never does.
+            device.swipe(device.displayWidth*3/4,device.displayHeight/3,device.displayWidth/4,device.displayHeight/3,20)
+            assertNotNull(device.wait(Until.findObject(By.text("Меню")),3000))
+            assertNull(device.findObject(By.text("«Боб, спи»")))
+            screenshot("navigation-menu")
+            device.pressBack();waitIdle()
+            assertNull(device.findObject(By.text("Меню")))
+            assertEquals("generator",BobRuntime.state.value.selectedDialog)
+            clickDescription("Открыть меню навигации")
+            device.click(device.displayWidth/12,device.displayHeight/2)
+            waitIdle();assertNull(device.findObject(By.text("Меню")))
+            clickDescription("Открыть меню навигации");clickDescription("Закрыть меню навигации")
+            assertNull(device.findObject(By.text("Меню")))
+            clickDescription("Открыть меню навигации")
+            device.swipe(device.displayWidth/2,device.displayHeight/3,device.displayWidth*9/10,device.displayHeight/3,20)
+            waitIdle();assertNull(device.findObject(By.text("Меню")))
+            listOf("Диалоги","Медиа","Устройства","Конфигурация").forEach { destination ->
+                clickDescription("Открыть меню навигации");clickText(destination)
+                assertNull(device.findObject(By.text("Меню")))
+                assertNotNull(device.findObject(By.text(destination)))
+                assertEquals("generator",BobRuntime.state.value.selectedDialog)
+                device.pressBack();waitIdle()
+            }
+            clickDescription("Открыть меню навигации")
+            assertNotNull(device.findObject(By.text("Боб слушает")))
+            assertNotNull(device.findObject(By.text("Остановить Боба")))
+            device.pressBack();waitIdle()
             clickDescription("Написать вопрос") // first tap focuses; never executes while moving
             assertNotNull(device.wait(Until.findObject(By.text("«Боб, текст»")),5000))
             clickDescription("Написать вопрос")
@@ -103,7 +151,8 @@ class DesignDeviceTest {
             navigate("devices");screenshot("devices")
             clickText("Источник видео");assertNotNull(device.wait(Until.findObject(By.text("Отключено")),5000));clickText("Отмена")
             navigate("dialog")
-            scenario.recreate();waitIdle();assertNotNull(device.wait(Until.findObject(By.text("Проверка генератора")),5000))
+            scenario.recreate();waitIdle();assertNotNull(device.wait(Until.findObject(By.text("Посмотри на разъём генератора")),5000))
+            assertNull(device.findObject(By.desc("Действия Боба")))
         } finally {
             scenario?.close();context.stopService(Intent(context,BobService::class.java));Thread.sleep(600)
             sample.delete()
