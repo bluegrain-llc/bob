@@ -33,7 +33,7 @@ def save(path, value):
 
 
 def download(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "Bob-OBD-Catalog/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "GarageAid-OBD-Catalog/1.0"})
     with urllib.request.urlopen(req, timeout=30) as response:
         data = response.read(32 * 1024 * 1024 + 1)
     if len(data) > 32 * 1024 * 1024:
