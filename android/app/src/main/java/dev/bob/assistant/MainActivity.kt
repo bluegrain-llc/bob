@@ -299,7 +299,7 @@ class MainActivity : ComponentActivity() {
             TextButton(onClick = { requestCameras() }) { Text("Найти камеры") }
             if (selected.startsWith("usb:") || selectedVideo.startsWith("usb:")) TextButton(onClick = { if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestCameras() else runCatching { listOf(selected, selectedVideo).filter { it.startsWith("usb:") }.distinct().forEach { UsbCameraSource.requestPermission(this@MainActivity, it) } }.onFailure { BobRuntime.status(it.message ?: "USB-камера недоступна") } }) { Text("Доступ к USB-камере") }
             Spacer(Modifier.height(32.dp)); SectionTitle("Диагностика")
-            SettingRow(R.drawable.ui_obd, "OBD-II", "Подключение пока недоступно", { setting = "obd" })
+            SettingRow(R.drawable.ui_obd, "OBD-II", "Разовая запись по Wi-Fi", { setting = "obd" })
             Text("Запись экрана недоступна. Звук видео — с микрофона телефона.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 24.dp))
         }
         picking?.let { target ->
@@ -367,6 +367,7 @@ class MainActivity : ComponentActivity() {
     }
     @Composable private fun FocusedSettings(kind: String) { SettingsDialog(kind) }
     @Composable private fun SettingSheet(key: String, state: BobState) {
+        if (key == "obd") { ObdSettings(prefs) { setting = null }; return }
         var voiceProvider by remember { mutableStateOf(prefs.voiceProvider) }
         var liveAvailable by remember { mutableStateOf<Boolean?>(null) }
         var liveStatus by remember { mutableStateOf("Проверяю доступ к AI-сервису…") }
@@ -416,10 +417,9 @@ class MainActivity : ComponentActivity() {
                         Slider(mib.toFloat(),{mib=it.toInt()},valueRange=5f..200f,steps=194)
                         if(state.activity!=InteractionActivity.IDLE)Text("Дождитесь завершения текущего действия.",style=MaterialTheme.typography.bodySmall)
                     }
-                    "obd" -> Text("Подключение диагностических адаптеров пока недоступно. Поддерживаемые модели и способы подключения ещё не определены.")
                     else -> {
                         SettingRow(R.drawable.ui_video,"Подключить камеру","USB или камера телефона",{setting=null;requestCameras()})
-                        SettingRow(R.drawable.ui_obd,"Подключить OBD-II","Пока недоступно",{setting="obd"})
+                        SettingRow(R.drawable.ui_obd,"Подключить OBD-II","Запись по Wi-Fi",{setting="obd"})
                     }
                 }
             }

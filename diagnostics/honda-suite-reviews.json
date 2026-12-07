@@ -1,0 +1,57 @@
+{
+  "source_id": "honda-diagnostic-suite",
+  "repository": "huhwhatbruh/HondaDiagnosticSuite",
+  "commit": "60d26aed0434fec9b1a7f1da6e9c32cab18a225d",
+  "folder": "references/huhwhatbruh--HondaDiagnosticSuite",
+  "hashes": {
+    "README.md": "ad620c0703cd95acd23b7854a422ae9a8a4902b538aae4952f83605de20f7b4f",
+    "LICENSE": "e57f1c320b8cf8798a7d2ff83a6f9e06a33a03585f6e065fea97f1d86db84052",
+    "hondascan/data/hondascan.db": "f4feb8b9848ae60dbefec2a39f59ce580e51f06e41a0395f8c247579c3561a10",
+    "hondascan/src/livedata.rs": "0046ba4843b1e6fdfce780535cb88d0ea9be00db6117141d93ea489b005c397f",
+    "hondascan/src/kwp.rs": "970325841c5b0edea9841fdcf45a5bf4153fea267f6c0e4f71c8e921f68c048a",
+    "hondascan/src/uds.rs": "a46824cf96c660f0597b26a174be35439a5c800b8345ff9cd804080a6e3de93c",
+    "hondascan/src/transport/elm_kline.rs": "5666034d9c937898bcb83369b11cab23140acec64a9fc944d939eee0e1475736",
+    "hondascan/src/honda.rs": "2c2776fd457d0b596f1817c43b81db7fc0eb9728726522e9c509582499759b1b",
+    "hondascan/src/db.rs": "e790b0bde411d3eba2ac213914cd4b94b5d931d0eef98e9923be9de2747a6f8f"
+  },
+  "database": "hondascan/data/hondascan.db",
+  "source_claimed_database_origin": "HDS3.105.12 decoded tables (hds-xref)",
+  "source_counts": {
+    "systems": 182,
+    "can_addresses": 118,
+    "dtc": 36000,
+    "ecus": 16031,
+    "can_packets": 909,
+    "can_signal_parts": 25833,
+    "converters": 3607,
+    "converter_coefficients": 6581,
+    "converter_map": 11947,
+    "converter_states": 11448
+  },
+  "unique_wire_selectors": 18461,
+  "unique_system_signal_ids": 18421,
+  "families": {
+    "HONDA": 55,
+    "VCAN": 67,
+    "VKWP": 58,
+    "VVAG": 2
+  },
+  "supported_numeric_equations": [
+    0,
+    1,
+    2,
+    -1
+  ],
+  "held_equation": 3,
+  "blocked_source_fallbacks": [
+    "wrong coefficient count must not become0",
+    "map out-of-domain must not become0",
+    "missing converter must not become an engineering value",
+    "ambiguous preferred unit must not choose silently",
+    "state labels and OEM descriptions not imported"
+  ],
+  "reuse": "GPL-3.0-or-later code; source explicitly excludes Honda original database rights from its GPL grant. Original database retained only as ignored local evidence for interoperability research. Export only independently expressed protocol/numeric facts and bounded selected identifiers; no bulk OEM DTC/help text, database redistribution, source-code port or invented reuse grant.",
+  "vehicle_scope": "No model-year/engine mapping imported; upstream tested-vehicle claims remain separate",
+  "physical_validation_required_for_preparation": false,
+  "live_adapter_implemented": false
+}

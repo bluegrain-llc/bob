@@ -1,0 +1,273 @@
+{
+  "schema_version": 1,
+  "source_id": "arduino-honda-obd",
+  "repository": "kerpz/ArduinoHondaOBD",
+  "commit": "8e990713628a28197eda2bdf094662ca0c86b98a",
+  "folder": "references/kerpz--ArduinoHondaOBD",
+  "hashes": {
+    "README.md": "6ec8579e8467b1f5bd53753eb80617ab12e4f4a2651c906615dbf0970ade43c7",
+    "hobd_uni/hobd_uni.ino": "85c7cdd91f7152632ed7043e32f3dc2b312560b99e7e3bb3881aa947cb0cc80b",
+    "hobd_uni2/hobd_uni2.ino": "385e70d90a1604fefa78ef61b5bf1a0d6638a7d17a55edfab3894812d87867a7",
+    "torque/HOBD.csv": "48babc8fe02862df48d124ba205ff1a1d4a5fea8296a2dd5b6cdec517b4ebf4c",
+    "tree.json": "f3cdeaa1acd11b5b0a8b7a172a3806c45f0db65788a52db16ec113c6b49ab7cf"
+  },
+  "primary_variant": "hobd_uni2/readEcuData",
+  "source_scope_claim": "Honda ECUs before2002; author reports P2T stock OBD2 and chipped P30 OBD1. No US model/year/engine binding supplied.",
+  "framing": {
+    "baud": 9600,
+    "request_bytes": 5,
+    "read_command": 32,
+    "request_length_field": 5,
+    "allowed_rows": [
+      0,
+      16,
+      32,
+      48
+    ],
+    "data_bytes": 16,
+    "reply_header": 0,
+    "reply_length": 19,
+    "checksum": "sum_all_bytes_mod256_is_zero",
+    "reply_echoes_row": false
+  },
+  "metrics": [
+    {
+      "id": "engine_speed_obd1",
+      "row": 0,
+      "data_offset": 0,
+      "width": 2,
+      "unit": "rpm",
+      "equation": "reciprocal_1875000",
+      "source_issues": [
+        "avr16_intermediate_or_result_overflow"
+      ],
+      "rpm_variant": "source_obd1"
+    },
+    {
+      "id": "engine_speed_obd2",
+      "row": 0,
+      "data_offset": 0,
+      "width": 2,
+      "unit": "rpm",
+      "equation": "word_div4",
+      "source_issues": [
+        "avr16_intermediate_overflow"
+      ],
+      "rpm_variant": "source_obd2"
+    },
+    {
+      "id": "vehicle_speed",
+      "row": 0,
+      "data_offset": 2,
+      "width": 1,
+      "unit": "km/h",
+      "equation": "identity",
+      "source_issues": [],
+      "rpm_variant": null
+    },
+    {
+      "id": "coolant_temperature",
+      "row": 16,
+      "data_offset": 0,
+      "width": 1,
+      "unit": "degC",
+      "equation": "temperature_polynomial",
+      "source_issues": [
+        "variant_rounding_and_float_model"
+      ],
+      "rpm_variant": null
+    },
+    {
+      "id": "intake_air_temperature",
+      "row": 16,
+      "data_offset": 1,
+      "width": 1,
+      "unit": "degC",
+      "equation": "temperature_polynomial",
+      "source_issues": [
+        "variant_rounding_and_float_model"
+      ],
+      "rpm_variant": null
+    },
+    {
+      "id": "manifold_pressure",
+      "row": 16,
+      "data_offset": 2,
+      "width": 1,
+      "unit": "kPa",
+      "equation": "pressure_0716_minus5",
+      "source_issues": [
+        "float_model_not_AVR_emulation"
+      ],
+      "rpm_variant": null
+    },
+    {
+      "id": "barometric_pressure",
+      "row": 16,
+      "data_offset": 3,
+      "width": 1,
+      "unit": "kPa",
+      "equation": "pressure_0716_minus5",
+      "source_issues": [
+        "float_model_not_AVR_emulation"
+      ],
+      "rpm_variant": null
+    },
+    {
+      "id": "throttle_position",
+      "row": 16,
+      "data_offset": 4,
+      "width": 1,
+      "unit": "percent",
+      "equation": "minus24_div2",
+      "source_issues": [
+        "integer_quantization"
+      ],
+      "rpm_variant": null
+    },
+    {
+      "id": "oxygen_sensor_voltage",
+      "row": 16,
+      "data_offset": 5,
+      "width": 1,
+      "unit": "V",
+      "equation": "div51_3",
+      "source_issues": [
+        "float_model_not_AVR_emulation"
+      ],
+      "rpm_variant": null
+    },
+    {
+      "id": "ECU_battery_voltage",
+      "row": 16,
+      "data_offset": 7,
+      "width": 1,
+      "unit": "V",
+      "equation": "div10_45",
+      "source_issues": [
+        "variant_rounding_and_float_model"
+      ],
+      "rpm_variant": null
+    },
+    {
+      "id": "short_term_fuel_trim",
+      "row": 32,
+      "data_offset": 0,
+      "width": 1,
+      "unit": "percent",
+      "equation": "integer_trim",
+      "source_issues": [
+        "integer_division_collapses_trim"
+      ],
+      "rpm_variant": null
+    },
+    {
+      "id": "long_term_fuel_trim",
+      "row": 32,
+      "data_offset": 1,
+      "width": 1,
+      "unit": "percent",
+      "equation": "integer_trim",
+      "source_issues": [
+        "integer_division_collapses_trim"
+      ],
+      "rpm_variant": null
+    },
+    {
+      "id": "injector_duration",
+      "row": 32,
+      "data_offset": 4,
+      "width": 2,
+      "unit": "ms",
+      "equation": "word_div250",
+      "source_issues": [
+        "integer_quantization",
+        "avr16_intermediate_overflow"
+      ],
+      "rpm_variant": null
+    },
+    {
+      "id": "ignition_advance",
+      "row": 32,
+      "data_offset": 6,
+      "width": 1,
+      "unit": "degree",
+      "equation": "minus24_div4",
+      "source_issues": [
+        "variant_rounding_and_float_model"
+      ],
+      "rpm_variant": null
+    },
+    {
+      "id": "ignition_limit",
+      "row": 32,
+      "data_offset": 7,
+      "width": 1,
+      "unit": "degree",
+      "equation": "minus24_div4",
+      "source_issues": [
+        "variant_rounding_and_float_model"
+      ],
+      "rpm_variant": null
+    },
+    {
+      "id": "idle_air_control",
+      "row": 32,
+      "data_offset": 8,
+      "width": 1,
+      "unit": "percent",
+      "equation": "div2_55_trunc",
+      "source_issues": [
+        "integer_quantization",
+        "float_model_not_AVR_emulation"
+      ],
+      "rpm_variant": null
+    },
+    {
+      "id": "knock_channel",
+      "row": 48,
+      "data_offset": 12,
+      "width": 1,
+      "unit": null,
+      "equation": "integer_div51",
+      "source_issues": [
+        "missing_engineering_unit"
+      ],
+      "rpm_variant": null
+    }
+  ],
+  "source_issues": {
+    "avr16_intermediate_or_result_overflow": "The16-bit source int target can overflow intermediate word assembly or reciprocal result. Held when either leaves signed16 range; no guessed wrap/clamp.",
+    "avr16_intermediate_overflow": "Source byte operands promote to int on AVR. Word values above32767 are held; no guessed signed wrap.",
+    "variant_rounding_and_float_model": "hobd_uni and hobd_uni2 use different rounding/display scaling. This decoder selects uni2 and reports independent decimal arithmetic with source integer assignment; AVR float equivalence is unverified.",
+    "float_model_not_AVR_emulation": "Independent decimal arithmetic, not an emulation of AVR float or compiler output.",
+    "integer_quantization": "Preserve source integer division or assignment; no smooth replacement.",
+    "integer_division_collapses_trim": "The source divides byte by integer128 before subtracting1 and multiplying100, yielding only-100 or0. Retained as a disputed source candidate; no corrected value substituted.",
+    "missing_engineering_unit": "No engineering unit is established for this source channel; retain raw and hold numeric engineering value.",
+    "no_reply_selector_echo": "Reply carries neither row nor ECU identity. Exact request association is a caller claim and cannot be verified from checksum.",
+    "ELM_emulator_is_not_an_ELM_vehicle_adapter": "21AA/22AA/24AA are private emulator commands that return60, not ordinary ECU service21/22/24 semantics. The project reads a separate9600-baud K-line interface.",
+    "emulator_bit_mappings_disagree": "Some Torque CSV labels/bits differ from uni2 discrete-variable accesses; CSV records remain emulator-layout claims, not selected vehicle sensor mappings.",
+    "hex_address_parser_not_general": "The source custom-command parser omits multiplication by16 in its letter-first-nibble branch. Do not infer general arbitrary-address support from its21AA syntax."
+  },
+  "reuse": "No LICENSE/COPYING file or code reuse grant found in the pinned repository tree/README. Retain originals only as ignored local research evidence. Publish independently expressed selected protocol/numeric facts and attribution; no upstream source-code port or database/code redistribution grant inferred.",
+  "limits": "Local supplied-reply source candidates only; no installed ECU/model-year binding, actual request association, bus timing/init validation, generic ELM interoperability, vehicle connection, health verdict, DTC/reset/actuator/programming action or AVR compiler equivalence.",
+  "physical_validation_required_for_preparation": false,
+  "source_code_executed": false,
+  "initialization_source_claim": {
+    "bytes_hex": "686AF5AFBFB3B2C1DBB3E9",
+    "delay_after_ms": 300,
+    "sent_by_this_implementation": false,
+    "timing_and_handshake_validated": false
+  },
+  "timing_source_claim": {
+    "reply_timeout_ms": 200,
+    "one_ms_gap_between_polled_rows": true,
+    "implemented_live_schedule": false
+  },
+  "external_sensor_channels_not_OBD_measurements": [
+    "external_voltage_divider",
+    "external_AEM_AFR_input",
+    "external_thermistor",
+    "external_fuel_pressure_transducer"
+  ]
+}

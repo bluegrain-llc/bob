@@ -1,0 +1,22 @@
+Reader profile reference basis
+
+The retained JSON profiles and their validation notes are from
+NathanNam/obd2-logger, commit f93d7a0afb1cfb8aff9681a7db33db46d55804a2:
+https://github.com/NathanNam/obd2-logger
+
+The repository declares Apache License 2.0. Its complete LICENSE is retained
+beside the source profiles in artifacts/obd-catalog/references/NathanNam--obd2-logger.
+Source and license hashes are checked by diagnostics.logger_profiles.
+The importer and bounded byte-formula interpreter are independently implemented.
+No upstream transport, sampler, formula evaluator or application code is executed.
+
+Local reviews retain conflicting voltage notes, a signed-current hypothesis,
+an inconsistent temperature sentinel and unidentified raw DID placeholders as
+blocked measurements. All other decoded values remain source candidates.
+The Kia profile's note labeling standard PID 015C as HV voltage is flagged
+against the pinned python-OBD command table (engine oil temperature); it is
+not adopted as a metric. Only the fact and attributed reference are used.
+Source min/max are display ranges, never healthy limits. The source-declared
+year ranges are not widened physical validation; empirical raw captures named
+in the source notes are unavailable here. Community links named by the author
+are provenance leads; no additional license or coverage is inferred for them.

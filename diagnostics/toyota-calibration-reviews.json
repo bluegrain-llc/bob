@@ -1,0 +1,22 @@
+{
+  "reviewed_at": "2026-12-07",
+  "document": {
+    "bulletin": "T-SB-0247-12", "revision": "Rev1", "original_date": "2012-12-20", "revision_date": "2013-09-05",
+    "url": "https://static.nhtsa.gov/odi/tsbs/2013/MC-10131979-9999.pdf",
+    "sha256": "22c09da54f7c44ba4b9e739b592f2f07aa3b18b0fd3d27d34fbf79792c010a6d",
+    "file": "MC-10131979-9999.pdf", "market": "USA", "engine": "2GR-FE", "module": "ECM/PCM",
+    "applicability_page": 1, "calibration_table_page": 3, "DTC_condition_page": 4,
+    "target_DTCs": ["P219A", "P219B"], "other_DTCs_disqualify_this_bulletin": true,
+    "reuse": "Independently summarized configuration/identifier facts; copyrighted PDF, prose and firmware are not bundled in tracked code and no blanket redistribution license is asserted"
+  },
+  "configurations": [
+    {"model": "Avalon", "dataset": "Toyota-Avalon", "model_years": [2013], "drivetrain": "2WD", "previous_calibration_ids": ["30717000"], "new_calibration_ids": ["30717100"]},
+    {"model": "Camry", "dataset": "Toyota-Camry", "model_years": [2012, 2013], "drivetrain": "2WD", "previous_calibration_ids": ["30677000", "30677100"], "new_calibration_ids": ["30677200"]},
+    {"model": "Sienna", "dataset": "Toyota-Sienna", "model_years": [2013], "drivetrain": "2WD", "previous_calibration_ids": ["30825000"], "new_calibration_ids": ["30825100"]},
+    {"model": "Sienna", "dataset": "Toyota-Sienna", "model_years": [2013], "drivetrain": "AWD", "previous_calibration_ids": ["30826000"], "new_calibration_ids": ["30826100"]},
+    {"model": "Venza", "dataset": "Toyota-Venza", "model_years": [2012], "drivetrain": "2WD", "previous_calibration_ids": ["30T05000"], "new_calibration_ids": ["30T05100"]},
+    {"model": "Venza", "dataset": "Toyota-Venza", "model_years": [2012], "drivetrain": "AWD", "previous_calibration_ids": ["30T10000"], "new_calibration_ids": ["30T10100"]},
+    {"model": "Venza", "dataset": "Toyota-Venza", "model_years": [2013], "drivetrain": "2WD", "previous_calibration_ids": ["30T17000"], "new_calibration_ids": ["30T17100"]},
+    {"model": "Venza", "dataset": "Toyota-Venza", "model_years": [2013], "drivetrain": "AWD", "previous_calibration_ids": ["30T18000"], "new_calibration_ids": ["30T18100"]}
+  ]
+}

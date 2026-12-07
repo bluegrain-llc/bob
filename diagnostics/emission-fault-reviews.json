@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-12-07",
+  "source_sha256": {
+    "protocol-references/j1979-2002/j1979-2002.pdf": "8772229037040be75c7997a4a604926fdcf45202a19f761e26072ad1221f3612",
+    "references/secdev--scapy/LICENSE": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+    "references/secdev--scapy/scapy/contrib/automotive/obd/services.py": "76c79d20f43f2452d8110cb4efb380886ae4140a18e421d1d08db421df5562c2",
+    "references/secdev--scapy/scapy/contrib/automotive/obd/pid/pids.py": "3c91211bcd5a79cd3e47a92270ce66f506f8bfba76cb23eaf5ab2338ddebd1f4",
+    "references/brendan-w--python-OBD/LICENSE": "a45d0bb572ed792ed34627a72621834b3ba92aab6e2cc4e04301dee7a728d753",
+    "references/brendan-w--python-OBD/obd/protocols/protocol_can.py": "6e363f1f89166f8ac7c79e6ac5fd28a10b4531d475909503995329dcaaa7941e",
+    "references/brendan-w--python-OBD/obd/protocols/protocol_legacy.py": "ffaf79f3623995dd523f6afa77e4339d7905c3241a8e0014b7a6c2b1ade649bd"
+  },
+  "sources": [
+    {
+      "provider": "SAE International",
+      "title": "J1979 APR2002",
+      "url": "https://law.resource.org/pub/us/cfr/ibr/005/sae.j1979.2002.pdf",
+      "pdf_pages_one_based": [
+        17,
+        18,
+        20,
+        27,
+        41,
+        42,
+        43,
+        44,
+        45
+      ],
+      "sections": [
+        "5.2",
+        "5.3",
+        "5.7",
+        "6.2",
+        "6.3"
+      ],
+      "reuse": "Independent protocol facts only; public mirror access is not a document redistribution grant. PDF/images/prose are not bundled."
+    },
+    {
+      "repository": "secdev/scapy",
+      "commit": "9192d1460fdf2770526394e3f26d2ea1e26f7409",
+      "url": "https://github.com/secdev/scapy/tree/9192d1460fdf2770526394e3f26d2ea1e26f7409/scapy/contrib/automotive/obd",
+      "license": "GPL-2.0-only",
+      "scope": "services.py CAN count records, two-byte identifier fields and negatives; pid/pids.py PID/frame order and shared PID payload bindings"
+    },
+    {
+      "repository": "brendan-w/python-OBD",
+      "commit": "a378bdd81d58c67d08050e4244173a9a7dbda73d",
+      "url": "https://github.com/brendan-w/python-OBD/tree/a378bdd81d58c67d08050e4244173a9a7dbda73d/obd/protocols",
+      "license": "GPL-2.0-or-later",
+      "scope": "Static cross-check: legacy43 adds artificial count before its common decoder; CAN43 trims to reported count. No upstream functions run."
+    }
+  ],
+  "references": [
+    {
+      "key": "classic-OBD-CAN-DTC-count-layout",
+      "protocols": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "services": [
+        "03",
+        "07",
+        "0A"
+      ],
+      "count_byte_offset": 1,
+      "identifier_width_bytes": 2,
+      "policy": "Exact application length only. CAN transport padding is removed by ISO-TP, not guessed here; excess bytes, empty counted identifiers and truncation remain decode issues."
+    },
+    {
+      "key": "classic-OBD-legacy-DTC-fragments",
+      "protocols": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "services": [
+        "03",
+        "07"
+      ],
+      "application_bytes": 7,
+      "slots": 3,
+      "count_byte_present": false,
+      "empty_identifier": "0000",
+      "policy": "Keep replies and empty slots separately; no total count, ordering or complete-list proof. No response never means zero codes. Legacy0A is unreviewed."
+    },
+    {
+      "key": "classic-OBD-freeze-frame-context",
+      "service": "02",
+      "positive_service": "42",
+      "pid_offset": 1,
+      "frame_offset": 2,
+      "frame00": "standard required freeze frame",
+      "additional_frames": "manufacturer data requires separate review",
+      "cause_pid": "02",
+      "cause_width_bytes": 2,
+      "zero_cause": "no stored frame reported; other values may be invalid"
+    },
+    {
+      "key": "classic-OBD-freeze-frame-core-binding",
+      "selected_standard_quantities": 24,
+      "frame_number": 0,
+      "formula_review": "standard-core-reviews.json",
+      "policy": "Same PID data arithmetic only, after exact42/PID/frame echo; never forge a41 response. Original null/prose issues retained. Cause/bitmap/context joins and validity are not inferred."
+    },
+    {
+      "key": "classic-OBD-fault-reader-source-limitations",
+      "policy": "python-OBD legacy normalization and CAN43 trimming are not raw wire layouts and must not be copied as universal service parsers. Scapy count layout alone is not legacy grammar. No DTC descriptions or diagnosis inferred from identifier encoding."
+    }
+  ]
+}

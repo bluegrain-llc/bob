@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-12-07",
+  "scope": "Named transmission-temperature quantities in retained OBDb source-year read plans. A selector is not fitment or permission to poll other years/engines.",
+  "nameplate_signal_ids": {
+    "Ford-Explorer": ["EXPLORER_TOT"],
+    "Ford-F-150": ["F150_TOT"],
+    "Honda-CR-V": ["CRV_ATF_T"],
+    "Honda-Civic": ["CIVIC_ATF_T", "CIVIC_CVTF_T"],
+    "Toyota-Camry": ["CAMRY_ATF_PAN_T", "CAMRY_ATF_T_PAN", "CAMRY_ATF_T_PAN_V3"],
+    "Toyota-Corolla": ["COROLLA_ATF_PAN_T", "COROLLA_ATF_TQC_T", "COROLLA_ATF_T_PAN_V3", "COROLLA_TF1_PAN"],
+    "Toyota-RAV4": ["RAV4_ATF_PAN_T", "RAV4_ATF_T_PAN_V3", "RAV4_TF1_PAN"]
+  },
+  "source_terms": "Source records retain OBDb CC-BY-SA-4.0 attribution, original source URL/hash, pointer and license link. Numeric decode and source policy are not replaced. No additional source family or unique metric is created by the card selection."
+}

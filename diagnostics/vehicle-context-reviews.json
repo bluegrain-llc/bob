@@ -1,0 +1,164 @@
+{
+  "reviews": [
+    {
+      "id": "toyota-camry-US-2025-generation",
+      "dataset": "Toyota-Camry",
+      "year": 2025,
+      "finding": "source_generation_claim_contradicted_for_US_model_year",
+      "facts": {
+        "generation_ordinal": 9,
+        "powertrain_type": "hybrid",
+        "engine_displacement_liters": 2.5,
+        "engine_cylinders": 4
+      },
+      "summary": "Toyota identifies the US 2025 Camry as ninth generation with a four-cylinder hybrid powertrain. The pinned OBDb eighth-generation open range must not establish its generation or transfer older ECU definitions.",
+      "contradicted_claim": {
+        "sha256": "eb0f5f2c289c85221e6af653b428b3786b418701f156f9304577f26d18f659b2",
+        "source_pointer": "/generations/7"
+      },
+      "source": {
+        "provider": "Toyota USA Newsroom",
+        "url": "https://pressroom.toyota.com/toyota-unveils-the-powerful-and-purely-hybrid-next-generation-camry/",
+        "publication_date": "2023-11-15",
+        "locator": "Opening paragraphs: ninth generation; 2025 hybrid; 2.5-liter four-cylinder"
+      },
+      "reviewed_at": "2026-12-07",
+      "limits": "Primary product facts for this model year only; no ECU identity, metric compatibility, healthy limits or permission to reuse the press article. No inference to other years."
+    },
+    {
+      "id": "ford-f150-US-2004-parallel-variants",
+      "dataset": "Ford-F-150",
+      "year": 2004,
+      "finding": "parallel_variants_require_identification",
+      "facts": {
+        "vin_positions_one_based": [
+          5,
+          6,
+          7
+        ],
+        "series_code_variants": {
+          "F02": "F150",
+          "F04": "F150",
+          "F12": "F150",
+          "F14": "F150",
+          "W12": "F150",
+          "W14": "F150",
+          "X02": "F150",
+          "X04": "F150",
+          "X12": "F150",
+          "X14": "F150",
+          "F07": "F150 Heritage",
+          "F08": "F150 Heritage",
+          "F17": "F150 Heritage",
+          "F18": "F150 Heritage",
+          "X17": "F150 Heritage",
+          "X18": "F150 Heritage"
+        }
+      },
+      "summary": "Ford's 2004 VIN guide lists F150 and F150 Heritage as separate series. A shared year/nameplate cannot resolve these parallel variants; series identification still does not identify ECU software.",
+      "source": {
+        "provider": "Ford Pro",
+        "url": "https://content.fordpro.com/content/dam/fordpro/us/en-us/pdf/fleet-vehicles/vin-lookup-and-guides/2004-vin-guide.pdf",
+        "locator": "PDF page 2, Line, Series, Chassis, Cab or Body Type; VIN positions 5-7"
+      },
+      "reviewed_at": "2026-12-07",
+      "limits": "Selected US 2004 series facts only. Codes can be reused in other years and must not be applied outside this scope. No engine-code decoder, VIN validation, ECU fitment or OBD metric compatibility is established."
+    },
+    {
+      "id": "nissan-altima-US-2004-QR25DE-campaign-scope",
+      "dataset": "Nissan-Altima",
+      "year": 2004,
+      "finding": "historical_engine_campaign_scope_not_metric_binding",
+      "facts": {
+        "engine_code": "QR25DE",
+        "engine_displacement_liters": 2.5,
+        "historical_campaign": "R0606",
+        "scope": "Only the engine-qualified 2003-2004 campaign vehicles named by the manufacturer, not every engine or trim"
+      },
+      "summary": "Nissan's 2007 campaign update identifies 2003-2004 Altima and Sentra QR25DE/2.5-liter vehicles. This establishes a historical engine-qualified campaign scope, not ECM part numbers for 2004 or diagnostic metric compatibility.",
+      "source": {
+        "provider": "Nissan Parts and Service Operations via NHTSA",
+        "url": "https://static.nhtsa.gov/odi/rcl/2006/RCMN-06V242-3499.pdf",
+        "sha256": "d7bbe8883b68187e5ce7d314456b49fb8b9e04415a4b5fb538cfa79d20104b62",
+        "publication_date": "2007-05-31",
+        "locator": "Page 1, subject and first campaign-update paragraph (QR25DE)"
+      },
+      "reviewed_at": "2026-12-07",
+      "limits": "Historical manufacturer engine/campaign scope only. Does not establish current VIN eligibility, an ECU identity, 2004 ECM-number table, request/response addressing, live metrics, hardware compatibility or programming permission. The separate 2006 table is restricted to 2003."
+    },
+    {
+      "id": "nissan-sentra-US-2004-QR25DE-campaign-scope",
+      "dataset": "Nissan-Sentra",
+      "year": 2004,
+      "finding": "historical_engine_campaign_scope_not_metric_binding",
+      "facts": {
+        "engine_code": "QR25DE",
+        "engine_displacement_liters": 2.5,
+        "historical_campaign": "R0606",
+        "scope": "Only the engine-qualified 2003-2004 campaign vehicles named by the manufacturer, not every engine or trim"
+      },
+      "summary": "Nissan's 2007 campaign update identifies 2003-2004 Altima and Sentra QR25DE/2.5-liter vehicles. This establishes a historical engine-qualified campaign scope, not ECM part numbers for 2004 or diagnostic metric compatibility.",
+      "source": {
+        "provider": "Nissan Parts and Service Operations via NHTSA",
+        "url": "https://static.nhtsa.gov/odi/rcl/2006/RCMN-06V242-3499.pdf",
+        "sha256": "d7bbe8883b68187e5ce7d314456b49fb8b9e04415a4b5fb538cfa79d20104b62",
+        "publication_date": "2007-05-31",
+        "locator": "Page 1, subject and first campaign-update paragraph (QR25DE)"
+      },
+      "reviewed_at": "2026-12-07",
+      "limits": "Historical manufacturer engine/campaign scope only. Does not establish current VIN eligibility, an ECU identity, 2004 ECM-number table, request/response addressing, live metrics, hardware compatibility or programming permission. The separate 2006 table is restricted to 2003."
+    },
+    {
+      "id": "subaru-impreza-US-2001-WRX-year-conflict",
+      "dataset": "Subaru-Impreza",
+      "year": 2001,
+      "finding": "logger_US_year_claim_conflicts_with_primary_model_year",
+      "facts": {
+        "first_US_WRX_model_year": 2002,
+        "calendar_debut_year": 2001,
+        "affected_logger_year_claim": 2001,
+        "source_profile_name_contains": [
+          "Impreza",
+          "WRX"
+        ]
+      },
+      "summary": "Subaru of America identifies the US debut as the 2002 WRX in calendar 2001. Bundled RomRaider labels MY01 or MY01/02 WRX (US) therefore require year review. Preserve ROM IDs and original labels; do not promote or silently rewrite their US 2001 applicability.",
+      "source": {
+        "provider": "Subaru of America",
+        "url": "https://www.subaru.com/about/history-of-subaru.html",
+        "locator": "Public milestones timeline JSON: title SRT USA, text naming April 2001 and the all-new 2002 WRX US debut; page shell does not contain this text",
+        "sha256": "4d420db09aa9b7ac28e1b554081af6b11e1cd9f5b3e321029500f7671a569522",
+        "local_evidence": "manufacturer-references/subaru-us-history/milestones.json",
+        "evidence_url": "https://www.subaru.com/services/dataitems?path=%2Fcontent%2Fexperience-fragments%2Fsubaru%2Fen%2Fabout%2Fhistory_of_subaru%2Fmilestones&language=en",
+        "page_shell_sha256": "a1de091ccb450a570cf5e14f7516e7fa433e2ae2c71ab5256bd8b431ac5f5815"
+      },
+      "reviewed_at": "2026-12-07",
+      "limits": "Selected historical US model-year conflict only; no change to source ROM IDs, no implied corrected profile year or engine/ECU metric validation."
+    },
+    {
+      "id": "subaru-forester-US-2003-XT-year-review",
+      "dataset": "Subaru-Forester",
+      "year": 2003,
+      "finding": "logger_US_year_claim_requires_primary_model_year_review",
+      "facts": {
+        "source_profile_name_contains": [
+          "Forester",
+          "XT"
+        ],
+        "documented_US_brochure_model_year": 2004,
+        "engine_liters": 2.5,
+        "induction": "turbocharged"
+      },
+      "summary": "US-labeled MY03 Forester XT logger profiles require year review against manufacturer MY2004 XT product evidence. Preserve source labels and ROM IDs; do not silently move the definitions to 2004. The brochure alone does not establish a corrected ECU/model-year binding.",
+      "source": {
+        "provider": "Subaru of America brochure, XR793 mirror",
+        "url": "https://xr793.com/wp-content/uploads/2020/02/2004-Subaru-Forester.pdf",
+        "sha256": "7ff44f68f9fa2fab9804793bfe7c52b34219acb320c8247ae3a03c2be72fceea",
+        "locator": "PDF page2, printed page1: 2004 Forester 2.5 XT and 210-horsepower 2.5-liter turbocharged engine",
+        "local_evidence": "manufacturer-references/subaru-forester-2004/forester-2004-brochure.pdf"
+      },
+      "reviewed_at": "2026-12-07",
+      "limits": "Requires review, not a definitive negative production census. No corrected year, ROM identity, metric/ECU fitment or healthy limits inferred."
+    }
+  ]
+}

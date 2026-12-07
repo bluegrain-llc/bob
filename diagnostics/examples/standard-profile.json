@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "owner": "local",
+  "origin": "simulator",
+  "vehicle": {
+    "reference": "generated-profile-not-a-real-car",
+    "dataset": "SAEJ1979",
+    "year": 2000
+  },
+  "adapter": "Generated legacy protocol fixture; no hardware or vehicle tested",
+  "events": [
+    {
+      "observed_at": "2026-12-07T12:00:00Z",
+      "protocol": 3,
+      "request": "0100",
+      "text": "486B1041008010000195"
+    },
+    {
+      "observed_at": "2026-12-07T12:00:01Z",
+      "protocol": 3,
+      "request": "0120",
+      "text": "486B1041200000000024"
+    },
+    {
+      "observed_at": "2026-12-07T12:00:02Z",
+      "protocol": 3,
+      "request": "0101",
+      "text": "486B1041018307010191"
+    },
+    {
+      "observed_at": "2026-12-07T12:00:03Z",
+      "protocol": 3,
+      "request": "010C",
+      "text": "486B10410C1AF822"
+    }
+  ]
+}

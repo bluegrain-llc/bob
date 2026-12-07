@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'backend/**'
+      - 'diagnostics/**'
       - '.cargo/**'
       - 'rust-toolchain*'
       - '.github/workflows/backend.yml'
@@ -11,6 +12,7 @@ on:
     branches: [main]
     paths:
       - 'backend/**'
+      - 'diagnostics/**'
       - '.cargo/**'
       - 'rust-toolchain*'
       - '.github/workflows/backend.yml'
@@ -31,6 +33,19 @@ env:
   CARGO_PROFILE_TEST_DEBUG: line-tables-only
 
 jobs:
+  diagnostics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Prepare diagnostic fixture dependency
+        run: |
+          python3 -m venv .venv-diagnostics
+          .venv-diagnostics/bin/pip install -r diagnostics/requirements-data.txt
+      - name: Run generated diagnostic tests
+        run: .venv-diagnostics/bin/python -m unittest discover -s diagnostics -p 'test_*.py'
   backend:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

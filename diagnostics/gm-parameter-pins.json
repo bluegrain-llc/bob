@@ -1,0 +1,2676 @@
+{
+  "schema_version": 1,
+  "captured_at": "2026-12-07",
+  "root": {
+    "file": "index.html",
+    "url": "https://gsi.ext.gm.com/gmspo/mode6/index.html",
+    "sha256": "c19e490635a23ef48e95a2c740c5edbd63b5c43401a5e32bc5e3ae0579388f74"
+  },
+  "indexes": [
+    {
+      "file": "indexes/2025parms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2025parms.html",
+      "sha256": "ace4f91d2d87c3e89f40d8d50d7a6e35975d330f2f9f20a44e33c05726d6cb93",
+      "source_year": 2025,
+      "unit": "combined"
+    },
+    {
+      "file": "indexes/2024parms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2024parms.html",
+      "sha256": "aa7a3d74c53369733fc2318c49b05187e5cbb27c408a15480d136fc88764929a",
+      "source_year": 2024,
+      "unit": "combined"
+    },
+    {
+      "file": "indexes/2023parms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2023parms.html",
+      "sha256": "901b8a469ebe68011f4f165832d8817c9c7fca0593845c9377e961fbf9aa01c6",
+      "source_year": 2023,
+      "unit": "combined"
+    },
+    {
+      "file": "indexes/2022parms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2022parms.html",
+      "sha256": "386221001e9bba2ed4543412fa8e16146feccfa0dffe487c96613a16723e2583",
+      "source_year": 2022,
+      "unit": "combined"
+    },
+    {
+      "file": "indexes/2021parms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2021parms.html",
+      "sha256": "3e4c61b9e4ac070b7bdd81b3f95fb0377b32ba16e0e6a242acdc4f9c385861c1",
+      "source_year": 2021,
+      "unit": "combined"
+    },
+    {
+      "file": "indexes/2020parms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2020parms.html",
+      "sha256": "55c2aa7cd61a1f1a49096eb06644361dd7f66d70b37914c6c82717641c6b46ae",
+      "source_year": 2020,
+      "unit": "combined"
+    },
+    {
+      "file": "indexes/2019parms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2019parms.html",
+      "sha256": "0443b159cbb32d22ae98df19f098366f0a453707046e9375e3c89a3cc4beac0b",
+      "source_year": 2019,
+      "unit": "combined"
+    },
+    {
+      "file": "indexes/2018eparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2018eparms.html",
+      "sha256": "1aa53ed751e8e88d1c10d057c8f5f0aa60fe7f0bce85dfc4b04fa9f8880771ab",
+      "source_year": 2018,
+      "unit": "engine"
+    },
+    {
+      "file": "indexes/2018tparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2018tparms.html",
+      "sha256": "a81e3676939c5e6c1578261e975e201ac2113577ed10199572122689679deccc",
+      "source_year": 2018,
+      "unit": "transmission"
+    },
+    {
+      "file": "indexes/2017eparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2017eparms.html",
+      "sha256": "fc927ac21f9733f3551706a5577ea700043f25a208a9ebedb7874988d49ded01",
+      "source_year": 2017,
+      "unit": "engine"
+    },
+    {
+      "file": "indexes/2017tparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2017tparms.html",
+      "sha256": "81c34de1544693ed628a70e67ad4bd6bce4b15542b4948cb7e6fdf72f55e2712",
+      "source_year": 2017,
+      "unit": "transmission"
+    },
+    {
+      "file": "indexes/2016eparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2016eparms.html",
+      "sha256": "d31ad5e9495c525d5da0c96996b8f2d48200198d1089b96dd06110a98db11345",
+      "source_year": 2016,
+      "unit": "engine"
+    },
+    {
+      "file": "indexes/2016tparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2016tparms.html",
+      "sha256": "a7f352d1a9545776762ed5aae3306805314317e4edf7d2796797c0823734ecdb",
+      "source_year": 2016,
+      "unit": "transmission"
+    },
+    {
+      "file": "indexes/2015eparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2015eparms.html",
+      "sha256": "6889a2b706670dbc78d999c63509c8b2fb5cb644102f898b5cce25a0af3ac9eb",
+      "source_year": 2015,
+      "unit": "engine"
+    },
+    {
+      "file": "indexes/2015tparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2015tparms.html",
+      "sha256": "83dc0bbbdef5a7e8a38c29e2252c7938751a595f9f53ac1bd927735e47408bbb",
+      "source_year": 2015,
+      "unit": "transmission"
+    },
+    {
+      "file": "indexes/2014eparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2014eparms.html",
+      "sha256": "f7ecbb8f6558ae27b14a656b066680514dc1b4cd1ce50bbac9a460460d638928",
+      "source_year": 2014,
+      "unit": "engine"
+    },
+    {
+      "file": "indexes/2014tparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2014tparms.html",
+      "sha256": "2acf617677fe49047a50d13b41bc68ace70f099a1ce0834af6b9920548187996",
+      "source_year": 2014,
+      "unit": "transmission"
+    },
+    {
+      "file": "indexes/2013eparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2013eparms.html",
+      "sha256": "e54177d840ae7f0261f6fc500e5a3282c76a41e69aedb3660290a4adf1956c18",
+      "source_year": 2013,
+      "unit": "engine"
+    },
+    {
+      "file": "indexes/2013tparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2013tparms.html",
+      "sha256": "aadc7d626d101e6daddc3dec2c7beed815bd83ef31f8e922fb92f05608e6536a",
+      "source_year": 2013,
+      "unit": "transmission"
+    },
+    {
+      "file": "indexes/2012eparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2012eparms.html",
+      "sha256": "091980a7a94334463313fffd817b31b2f52a91774f6d6e95d8920dc13cce28f7",
+      "source_year": 2012,
+      "unit": "engine"
+    },
+    {
+      "file": "indexes/2012tparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2012tparms.html",
+      "sha256": "19d483071ec2e8916746c69f77043e7a7e797b2201376a3517cf690a0414e45c",
+      "source_year": 2012,
+      "unit": "transmission"
+    },
+    {
+      "file": "indexes/2011eparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2011eparms.html",
+      "sha256": "1dd032b1fc332f3c5fb177c5898ed8490c115eddc71e2f859f043c271a098c23",
+      "source_year": 2011,
+      "unit": "engine"
+    },
+    {
+      "file": "indexes/2011tparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2011tparms.html",
+      "sha256": "626ed3a0a0b96ab702ddf1eb9b2d67a7500db0e37d4e40c0ba8e9ca0d633bb41",
+      "source_year": 2011,
+      "unit": "transmission"
+    },
+    {
+      "file": "indexes/2010eparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2010eparms.html",
+      "sha256": "d63b3495f136b3f399f9ebf049ba3895f7cf78811fcf0bfa0d61d6db1cddbf22",
+      "source_year": 2010,
+      "unit": "engine"
+    },
+    {
+      "file": "indexes/2010tparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2010tparms.html",
+      "sha256": "070d87e101987d67c27e4673c431cf112e1686302b54a299a1a41a50353a8f1e",
+      "source_year": 2010,
+      "unit": "transmission"
+    },
+    {
+      "file": "indexes/2009eparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2009eparms.html",
+      "sha256": "ef508b0b19e6e8ba54d9482b59e2e198d5f8ec1fcca092c1491e568675dbd6ab",
+      "source_year": 2009,
+      "unit": "engine"
+    },
+    {
+      "file": "indexes/2009tparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2009tparms.html",
+      "sha256": "cc9326eeebe9b0c1c6405014e0b585629d4fc6cb05e095be17b47e09e2385983",
+      "source_year": 2009,
+      "unit": "transmission"
+    },
+    {
+      "file": "indexes/2008eparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2008eparms.html",
+      "sha256": "cb6f98ad75bede1eb2a2505a1f313259c7df48f32c42113d7f7f9d1bc2aff78c",
+      "source_year": 2008,
+      "unit": "engine"
+    },
+    {
+      "file": "indexes/2008tparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2008tparms.html",
+      "sha256": "67b6acce817bd1b9d7af6959a2e180256aa51e821261c8f81c9e59b2e278eefe",
+      "source_year": 2008,
+      "unit": "transmission"
+    },
+    {
+      "file": "indexes/2007eparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2007eparms.html",
+      "sha256": "facfc1e6c299841757c3508d24f20b36a6eddaeab948d77b7c81b23e3cafd9fe",
+      "source_year": 2007,
+      "unit": "engine"
+    },
+    {
+      "file": "indexes/2007tparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2007tparms.html",
+      "sha256": "ead929267bfb22ab5bc220ef164329ba6bfcc04a180b9a57b9d5e31410b2e26b",
+      "source_year": 2007,
+      "unit": "transmission"
+    },
+    {
+      "file": "indexes/2006eparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2006eparms.html",
+      "sha256": "ea6a00ad72f214f2f43a588b3078d54777d479cf9cc93a9ef8e0200ec27e665d",
+      "source_year": 2006,
+      "unit": "engine"
+    },
+    {
+      "file": "indexes/2006tparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2006tparms.html",
+      "sha256": "0823e13856a0300b8151558cd009b62f1ec9e1af56515ffe7a00fe0eeee4f8e9",
+      "source_year": 2006,
+      "unit": "transmission"
+    },
+    {
+      "file": "indexes/2005eparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2005eparms.html",
+      "sha256": "1b95a3122c94156edcd16cf175d374547205a7b47abf4e45d17928002ff4fe8d",
+      "source_year": 2005,
+      "unit": "engine"
+    },
+    {
+      "file": "indexes/2005tparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2005tparms.html",
+      "sha256": "860ede957e312e2f3f0d0952f9aa8a5db2b6f7ec334db68fd8dba2346fd38285",
+      "source_year": 2005,
+      "unit": "transmission"
+    },
+    {
+      "file": "indexes/2004eparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2004eparms.html",
+      "sha256": "3db440e5fb374217dbfd50bbc8640bd9a46692a37965f50705edda9828d6e273",
+      "source_year": 2004,
+      "unit": "engine"
+    },
+    {
+      "file": "indexes/2004tparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2004tparms.html",
+      "sha256": "bfacf94ae8d02ccbaa4b41c54439e4fafb8fddbe2da89b74b27871ef7911839e",
+      "source_year": 2004,
+      "unit": "transmission"
+    },
+    {
+      "file": "indexes/2003eparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2003eparms.html",
+      "sha256": "6caa160926aa29168dc5f2256a659a0a9bca7bbc440687fe0e1db528028c7c14",
+      "source_year": 2003,
+      "unit": "engine"
+    },
+    {
+      "file": "indexes/2003tparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2003tparms.html",
+      "sha256": "da8666af50cc7afdcc1cd4a102333699e82200d2ecfe61abecbcddfed5304d8a",
+      "source_year": 2003,
+      "unit": "transmission"
+    },
+    {
+      "file": "indexes/2002eparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2002eparms.html",
+      "sha256": "1d59378859711d8ba2f424902424db863effe6ef9fc3f5718d6426ce015dff6d",
+      "source_year": 2002,
+      "unit": "engine"
+    },
+    {
+      "file": "indexes/2002tparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2002tparms.html",
+      "sha256": "ca26cb0d01a022375a8cca29530dbf588aabe1e9c5f4d597521bd2994feaf2aa",
+      "source_year": 2002,
+      "unit": "transmission"
+    },
+    {
+      "file": "indexes/2001eparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2001eparms.html",
+      "sha256": "c8dbaede14395208bbfa1f0accc7b5a3d23001c03dba411850617e7613ef475a",
+      "source_year": 2001,
+      "unit": "engine"
+    },
+    {
+      "file": "indexes/2001tparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2001tparms.html",
+      "sha256": "260826e59a49e8850c571b5733dc4f21e8b35fb749a4c96bac96c78b7576ffcc",
+      "source_year": 2001,
+      "unit": "transmission"
+    },
+    {
+      "file": "indexes/2000eparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2000eparms.html",
+      "sha256": "90cdef2ee758fb89b7893a7e0cde3c9faa9ec82b22cfc90386173e7f8d0f6517",
+      "source_year": 2000,
+      "unit": "engine"
+    },
+    {
+      "file": "indexes/2000tparms.html",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/2000tparms.html",
+      "sha256": "3b9d78c58815c1bae42ad8f0c11df8e0a977642d28cc4e3c7d2f6b043a4c86b3",
+      "source_year": 2000,
+      "unit": "transmission"
+    }
+  ],
+  "documents": [
+    {
+      "file": "pdfs/e1708c0bb2f355eb.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000file1.pdf",
+      "sha256": "6b8441ede30ff6867f47df0b41f3ae974985b88268bed59f8ddafbf42c956dca",
+      "bytes": 141626,
+      "text_file": "pdfs/e1708c0bb2f355eb.txt",
+      "text_sha256": "f192be8fb84f6a7a6ebac2ca608e77352263d6e33702ca8d4c99b8336403fcb9",
+      "text_pages": 12
+    },
+    {
+      "file": "pdfs/6661385e39b1214a.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000file10.pdf",
+      "sha256": "1e4d8a58d5715857a39dc6a3c6733b24f9693e425337e2a4d1520893d9f9ba45",
+      "bytes": 266762,
+      "text_file": "pdfs/6661385e39b1214a.txt",
+      "text_sha256": "b0c72aeedc3dd97e9e00014787467c9cb5c23e0f80e620cfed4621ca9626a629",
+      "text_pages": 35
+    },
+    {
+      "file": "pdfs/be5e170574ccc95e.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000file11.pdf",
+      "sha256": "69d5aa20e204e94d9837d3995dd7a0ccdafd4f4ba64279ca32118aecbcda7302",
+      "bytes": 256912,
+      "text_file": "pdfs/be5e170574ccc95e.txt",
+      "text_sha256": "25ecf1aa5fcb962ffbec2427ef4dc61e088580da80adc98f994d2960faca282c",
+      "text_pages": 25
+    },
+    {
+      "file": "pdfs/9239841eb5ee9e29.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000file12.pdf",
+      "sha256": "b15cddef13a4e3acaa750b5cbe4fcdfc6b260585b9d74f9c1fc260d04eb7bd6d",
+      "bytes": 287537,
+      "text_file": "pdfs/9239841eb5ee9e29.txt",
+      "text_sha256": "0bc5995686097beb68e98a8fdb10caeb76b7cadf619a87eab66d513b44b48461",
+      "text_pages": 32
+    },
+    {
+      "file": "pdfs/2af8abde1f01c52f.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000file13.pdf",
+      "sha256": "33f50ce06e9dccc70a3a01992b3fc4905f7b04ced47fda9d239af22dd179a21b",
+      "bytes": 138476,
+      "text_file": "pdfs/2af8abde1f01c52f.txt",
+      "text_sha256": "9524b0fb0ee730b2fde1f84e4bd927eb88dcca4a67c238680d7916d675c145a2",
+      "text_pages": 9
+    },
+    {
+      "file": "pdfs/eb4eda147db589d8.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000file14.pdf",
+      "sha256": "87fef7dcc44b58722436d21abc751fbb2416c37e35627835bdce7eb392c60c1a",
+      "bytes": 153773,
+      "text_file": "pdfs/eb4eda147db589d8.txt",
+      "text_sha256": "955cb0c82516cd5e3a8e13baa329c01c84659f59926ffb51c0a6a0417e8b841d",
+      "text_pages": 12
+    },
+    {
+      "file": "pdfs/7adb8dd9d331f77b.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000file15_6.pdf",
+      "sha256": "0f766e0a7ce7dd1391b46e9fcfff283e5ddf03a58b8225f82f0c039a3f5cbf26",
+      "bytes": 317956,
+      "text_file": "pdfs/7adb8dd9d331f77b.txt",
+      "text_sha256": "395e8eada9345d4b8e160f43dcb12558c260eb9b5cea58e98150e7f0d540deb2",
+      "text_pages": 30
+    },
+    {
+      "file": "pdfs/089b8d1325d153e1.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000file15_8.pdf",
+      "sha256": "23ca525c0c6271f01f5f85463b70b09948af601379e42ddb3188dbbec174b5dc",
+      "bytes": 309344,
+      "text_file": "pdfs/089b8d1325d153e1.txt",
+      "text_sha256": "0c896f5a3b3e8493ac56609b9bc70f1ac4d65ebf8d787b75fe68edb2b30b4935",
+      "text_pages": 30
+    },
+    {
+      "file": "pdfs/d3081119cb2c52d1.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000file16.pdf",
+      "sha256": "2d950a43b136295ade7bfe60d695d760230fdf3ca437f5d601b966c7a92e61fe",
+      "bytes": 284035,
+      "text_file": "pdfs/d3081119cb2c52d1.txt",
+      "text_sha256": "72a24c1ca74c7468f741dd23bc2fd35653d6634b133e25dbfd654c769ae9fbdc",
+      "text_pages": 32
+    },
+    {
+      "file": "pdfs/ccd989c77072c254.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000file17.pdf",
+      "sha256": "74196ad62e727c35504d8c3ca36216c06218042bb69380001a865e9406d70e9a",
+      "bytes": 288843,
+      "text_file": "pdfs/ccd989c77072c254.txt",
+      "text_sha256": "81710318c50c720b81e0b90ca3f25e20c5d69b46eb7d25cd3ee932fe534f9c7d",
+      "text_pages": 34
+    },
+    {
+      "file": "pdfs/8febff003817206d.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000file18.pdf",
+      "sha256": "5b1d5ac0ed00ea80e07e56a2b0ffbd5d7e7074a067e67052e248dd6c4dfd722d",
+      "bytes": 180211,
+      "text_file": "pdfs/8febff003817206d.txt",
+      "text_sha256": "cb5f6e8cde40294cef65b3c278ed0c07a7b611000087388a8ad8865240f0d503",
+      "text_pages": 5
+    },
+    {
+      "file": "pdfs/6343a73a5d7cc722.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000file2.pdf",
+      "sha256": "3f5b21b6fe3a53cd4525352d4fd75bcaca30039e63d5a6b6d359df253ea5d9a8",
+      "bytes": 129537,
+      "text_file": "pdfs/6343a73a5d7cc722.txt",
+      "text_sha256": "d043c8579d987496fe0a1c3c09467441e4bd48e5a8e2d21dd7f97908d9741d6a",
+      "text_pages": 10
+    },
+    {
+      "file": "pdfs/7a6cc5d545a834de.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000file3.pdf",
+      "sha256": "e4f02105721bbad78e6492bb021e2a406d5d99eeffc4ee8804f4e7eecc1f79bf",
+      "bytes": 139259,
+      "text_file": "pdfs/7a6cc5d545a834de.txt",
+      "text_sha256": "4198c30320fd900c1ba44dd2588c9fb2b74e8597f7b7f3cbc1c73e8a0db432d6",
+      "text_pages": 10
+    },
+    {
+      "file": "pdfs/c7e830c480297a47.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000file4.pdf",
+      "sha256": "a972739ae6ff2478a77e3caf8b7e45b58bc1da7b4a3dd09fc96e0e89886d75d7",
+      "bytes": 129489,
+      "text_file": "pdfs/c7e830c480297a47.txt",
+      "text_sha256": "fe7e7fcc48cab689cf7ed475d5f5cb901f98f8caf62db2596a1e0b8a9797cbd5",
+      "text_pages": 10
+    },
+    {
+      "file": "pdfs/5904623c5def3b9d.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000file5.pdf",
+      "sha256": "3749ecced4e78d6875a33f39e7328537aa323871b14bd6af36fad23da46d6224",
+      "bytes": 130958,
+      "text_file": "pdfs/5904623c5def3b9d.txt",
+      "text_sha256": "94e9da3e270bff76ee5b4286d8ed23d657fa6683903cd606abb57251faa6fa90",
+      "text_pages": 10
+    },
+    {
+      "file": "pdfs/f9212bf3b0fa063e.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000file6.pdf",
+      "sha256": "7aa561c1b20931ef19111b02d19440319a01f1b8791caa0f3c1d939ba51ed669",
+      "bytes": 146544,
+      "text_file": "pdfs/f9212bf3b0fa063e.txt",
+      "text_sha256": "d562a740548a42453334a3856340f4bad1358a5d2ed201be3633f5c97b44e7e0",
+      "text_pages": 15
+    },
+    {
+      "file": "pdfs/0602d065e1eb4800.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000file7.pdf",
+      "sha256": "f540b5e14f5e5b9a5069ca614a1fadc237c91b4f6678e2eb120a9be2ad8d00d9",
+      "bytes": 111414,
+      "text_file": "pdfs/0602d065e1eb4800.txt",
+      "text_sha256": "cbec0339a1bfa9495ae128bbaef83e9b7352b86bd50a073012c59018a385dcb3",
+      "text_pages": 11
+    },
+    {
+      "file": "pdfs/565390757a830da0.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000file8.pdf",
+      "sha256": "bc8b25f1bdd9dd019b50fe9735f0b7b5b6461e1b637438465992bd5fb3337354",
+      "bytes": 218254,
+      "text_file": "pdfs/565390757a830da0.txt",
+      "text_sha256": "0ec98d5b50c09d5c658dce6c8c178be14c44579cfb318aa73ddff77848c19049",
+      "text_pages": 17
+    },
+    {
+      "file": "pdfs/4aba83176cdecf5d.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000file9.pdf",
+      "sha256": "fc5d45ee124a13b5a9e68f7e988a57c7891e4a2497fddc90d605de4c7c704aff",
+      "bytes": 250744,
+      "text_file": "pdfs/4aba83176cdecf5d.txt",
+      "text_sha256": "65bc60283d9a90ab69790b88682006771e5f85f49191e737baebc34a505b4e4e",
+      "text_pages": 31
+    },
+    {
+      "file": "pdfs/b710bdd1714b8ffe.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000trans1.pdf",
+      "sha256": "b44ecbf898e93951fea3e633a9ace118882deb92bf054593c42b1975843b770b",
+      "bytes": 79199,
+      "text_file": "pdfs/b710bdd1714b8ffe.txt",
+      "text_sha256": "7732d1b95c66eb62a7fc5af52e66aa0c9a4228d8a77f15e727a95cad23464a76",
+      "text_pages": 1
+    },
+    {
+      "file": "pdfs/aa5f252234866a71.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000trans10.pdf",
+      "sha256": "5ea375347dd396c1f12987c6ebd447d87d5e4239cf2e28bf4fab68aa2a66391f",
+      "bytes": 98582,
+      "text_file": "pdfs/aa5f252234866a71.txt",
+      "text_sha256": "b3e9506cc3ea43e1bc8c24c5467d27654fba0952200cf760d6396477606c8dd6",
+      "text_pages": 5
+    },
+    {
+      "file": "pdfs/352a08e64b7a2b3f.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000trans11.pdf",
+      "sha256": "ed773a108db83d491c70a1c12530d37e69e7456cc933f107db927ba241c2f476",
+      "bytes": 115906,
+      "text_file": "pdfs/352a08e64b7a2b3f.txt",
+      "text_sha256": "5cd4cc919f0c79e2b172735618adc033b655d3abfb0ed1660243fc1c8be2e342",
+      "text_pages": 5
+    },
+    {
+      "file": "pdfs/a4fbe1ed73e1424d.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000trans12.pdf",
+      "sha256": "5a9d91a486e6c8ed3d010bac35c898ddbff626f2633bff87be59e571e4880974",
+      "bytes": 119992,
+      "text_file": "pdfs/a4fbe1ed73e1424d.txt",
+      "text_sha256": "111b484263e7ba74cca20dec030c17a9b8fc9212e081401f0879a0e958a0e8b9",
+      "text_pages": 5
+    },
+    {
+      "file": "pdfs/5832be4f3854e71e.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000trans13.pdf",
+      "sha256": "d4d4d26dac1597bae53f5c12e6e3aa95e7295260386fb08cb4d16283f7dbdd4c",
+      "bytes": 98168,
+      "text_file": "pdfs/5832be4f3854e71e.txt",
+      "text_sha256": "9f1ed5765f2f6ce54d971783526e891b70079a0737ef2d3e351b9caae7a35ffd",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/09be500c3f76192c.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000trans14.pdf",
+      "sha256": "2c551990a90a242fd9bb03045f9c56e78596887d3d3706aba6a30231494a9030",
+      "bytes": 99333,
+      "text_file": "pdfs/09be500c3f76192c.txt",
+      "text_sha256": "855d8f251204f4b89688bffd8795ae5a115e81d0323cb0e677e6d2fad586dc2f",
+      "text_pages": 9
+    },
+    {
+      "file": "pdfs/a34dc3afd2b79b43.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000trans15.pdf",
+      "sha256": "2649d9fa17c4fb559960abf2f3471586e8b6995bf2df585cd7bf9f16965abcab",
+      "bytes": 97042,
+      "text_file": "pdfs/a34dc3afd2b79b43.txt",
+      "text_sha256": "63d702581a0e4c749be60da31b64193a13dd0f128cfd14c49d52a5938f743f8d",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/1f43b8581b80b48d.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000trans16.pdf",
+      "sha256": "a250dbe8cc6de1e6564045858eb0f30f7c2b514c9b1a23025f52a3657f55c567",
+      "bytes": 92781,
+      "text_file": "pdfs/1f43b8581b80b48d.txt",
+      "text_sha256": "b5b748c9647fa5c82c80e63f67a867116fa5e6465bfac02bd945eeae977d9a6d",
+      "text_pages": 5
+    },
+    {
+      "file": "pdfs/3f741ccc0c4d9029.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000trans17.pdf",
+      "sha256": "3be061685695ee11124764ddaba5ebe2a70460f6cb0d953e4db70a08c11387e9",
+      "bytes": 92655,
+      "text_file": "pdfs/3f741ccc0c4d9029.txt",
+      "text_sha256": "4228901ce017e235a7ab363373ca0b679d1b8ce43c3ff397c8cbfd7c51092c62",
+      "text_pages": 5
+    },
+    {
+      "file": "pdfs/72b76cd010d5d6da.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000trans2.pdf",
+      "sha256": "b2cf946098c72d8f98a276e7fa578da2023fadc912fb9b9b373cbe1e2732c92e",
+      "bytes": 95478,
+      "text_file": "pdfs/72b76cd010d5d6da.txt",
+      "text_sha256": "1b06988daca566c3851d94eca26abeb0e13f832540048b843fe6ed6ea774998f",
+      "text_pages": 4
+    },
+    {
+      "file": "pdfs/2727c8faeaf0624a.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000trans3.pdf",
+      "sha256": "0c1215793d85098f0fdd2517ee86ef66fae2746c8f9029b09819762da9ec6c86",
+      "bytes": 95586,
+      "text_file": "pdfs/2727c8faeaf0624a.txt",
+      "text_sha256": "60cc27a02cc51f008fa921cedb4d50c7c0424f355218498bf68a1be46ff17301",
+      "text_pages": 4
+    },
+    {
+      "file": "pdfs/8f1b22b54a9b083e.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000trans4.pdf",
+      "sha256": "2bb9d3404ee03b5d0a9527b52c4dd707f95821c1f38fddf8ca7f49cdfde672fe",
+      "bytes": 116197,
+      "text_file": "pdfs/8f1b22b54a9b083e.txt",
+      "text_sha256": "7b21a006ff3b4df853374b2c63b2a014feb0325e667829b516f2f1b59bfee61a",
+      "text_pages": 4
+    },
+    {
+      "file": "pdfs/24b8ef0efef93048.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000trans5.pdf",
+      "sha256": "ca33abb8d95d95fc3c6188cafe5c2eb9b2a029765e287bd4f57c56b2a4b2cd28",
+      "bytes": 118247,
+      "text_file": "pdfs/24b8ef0efef93048.txt",
+      "text_sha256": "dc27f5ea6246243bb0dc4dbe835d3ea27e7cef8269f894b730cb6b7b11811cf2",
+      "text_pages": 4
+    },
+    {
+      "file": "pdfs/f6bcad650e9b6349.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000trans6.pdf",
+      "sha256": "585dbf8a44e54630477bd1f5611fc72d9cfbb06d8dce8d70a0834c194c8cd4ab",
+      "bytes": 191058,
+      "text_file": "pdfs/f6bcad650e9b6349.txt",
+      "text_sha256": "beb0ccc032330d533e59c8f65566e545332a2204780c8b0ff62ef9ac857949fb",
+      "text_pages": 13
+    },
+    {
+      "file": "pdfs/e1d0f00baadefb1a.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000trans7.pdf",
+      "sha256": "812edaf9772031b26d930067645caa4d20275dfe6e7208a2689fca827e6926f0",
+      "bytes": 81827,
+      "text_file": "pdfs/e1d0f00baadefb1a.txt",
+      "text_sha256": "a891accd9c7dbed84063480f15ee5300661c627698f6b14fbfe88a785dea92ec",
+      "text_pages": 5
+    },
+    {
+      "file": "pdfs/5ea80777f85fd63d.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000trans8.pdf",
+      "sha256": "25fcca73104c1e98d93b1a44427b50db9ec7ff0a6406cb72579bc31df7c46574",
+      "bytes": 97019,
+      "text_file": "pdfs/5ea80777f85fd63d.txt",
+      "text_sha256": "5c145dad78eb34121ee1dd2f39aad0d433339c0f4a49fd8848c2c686e650cb89",
+      "text_pages": 6
+    },
+    {
+      "file": "pdfs/18b8ece0f19ee52b.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2000/2000trans9.pdf",
+      "sha256": "f7ce9a1f2c5581c99ed28d355709820459494dac78a77b828ad551d4d58f7cff",
+      "bytes": 112577,
+      "text_file": "pdfs/18b8ece0f19ee52b.txt",
+      "text_sha256": "39f24e69f883a8053511745fc9f863a244834f5713fabb1f9cd0c4f6edd9dda7",
+      "text_pages": 6
+    },
+    {
+      "file": "pdfs/69b0e9c33f932810.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2001/2001file1.pdf",
+      "sha256": "1756a6200763073fd96a488d092a8a22e7ef0bd01157f6c72ff84085ef7593d5",
+      "bytes": 147490,
+      "text_file": "pdfs/69b0e9c33f932810.txt",
+      "text_sha256": "e06a5f671ccd5c290a8cce27cf6274f99be4f9302ad55d69367690841b8084dc",
+      "text_pages": 12
+    },
+    {
+      "file": "pdfs/c3f7dcada71f982d.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2001/2001file2.pdf",
+      "sha256": "853a27922efd2bd10d7b59615e2cf01c52aa838a9667e78f64a1d517eaa2a953",
+      "bytes": 136399,
+      "text_file": "pdfs/c3f7dcada71f982d.txt",
+      "text_sha256": "0e9591d8909660bdf3be8c931bdeed482d8da9f7fe09a8fbb1525efca0f7381c",
+      "text_pages": 9
+    },
+    {
+      "file": "pdfs/55c91c3811ff9560.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2001/2001file3.pdf",
+      "sha256": "b354417e70ab1cf2ae7ea3a046435220aa2dea1aac9750795dce4674857fe58b",
+      "bytes": 144717,
+      "text_file": "pdfs/55c91c3811ff9560.txt",
+      "text_sha256": "72c90b3e807ca93ca0cfa50ee20a5968d9a1524438b6fb6f5fa3c5d5be3c0fbe",
+      "text_pages": 15
+    },
+    {
+      "file": "pdfs/94d3780e3b924b15.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2001/2001file4.pdf",
+      "sha256": "171c97cf62cff85955a13d40e46373d3c713fb5b7461fea76e5024c6a759f2b2",
+      "bytes": 285226,
+      "text_file": "pdfs/94d3780e3b924b15.txt",
+      "text_sha256": "bc218dbbdb1d693abaa57e5f44600ce041978606319de7c83fc74156df2ca24f",
+      "text_pages": 28
+    },
+    {
+      "file": "pdfs/682c5e9dbf51c69f.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2001/2001file5.pdf",
+      "sha256": "7e1a8a11e4cc0052aeded4ae63873fd81e1dc7f20641a734102fce660bb80997",
+      "bytes": 273029,
+      "text_file": "pdfs/682c5e9dbf51c69f.txt",
+      "text_sha256": "803e5fb679818164a1cd22cf7151e326b017e111108af88ddaa3e449e2bd2559",
+      "text_pages": 32
+    },
+    {
+      "file": "pdfs/9941a367b2484bed.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2001/2001file6.pdf",
+      "sha256": "f3c0accdaa65085852712673f7aefc2f8658f7f3fabb807bbc083bb73af7f2db",
+      "bytes": 284026,
+      "text_file": "pdfs/9941a367b2484bed.txt",
+      "text_sha256": "7e2b6868135746474401ed8fa6e25fb6a2cbf0a79dba9c95743b6f876bfc42f0",
+      "text_pages": 40
+    },
+    {
+      "file": "pdfs/90a94938f4f68cb0.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2001/2001file7.pdf",
+      "sha256": "4b906f29fe6b4e79095080169451e3e80d360b84d5ceab6e539e655e33b2f531",
+      "bytes": 309701,
+      "text_file": "pdfs/90a94938f4f68cb0.txt",
+      "text_sha256": "db37ee2f9bf723984557ef35c9ee4ccf145a77db006b4f17b9ca746f2449f879",
+      "text_pages": 35
+    },
+    {
+      "file": "pdfs/2885ea7feee6f7d1.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2001/2001file8.pdf",
+      "sha256": "c303c13cf6862cf7a4c1bee8a7f08edb1e22d0eb90a2ad12867febcb398ab595",
+      "bytes": 191013,
+      "text_file": "pdfs/2885ea7feee6f7d1.txt",
+      "text_sha256": "02860e582ec68279f55ea515d7c7bace9fe4d12ce613828f0994006709322f47",
+      "text_pages": 5
+    },
+    {
+      "file": "pdfs/8d5247f2425b9ed1.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2001/2001file9.pdf",
+      "sha256": "e75ccd28aca73002e0214f86367bff828613d6cc71516c809917dfa44a96dadd",
+      "bytes": 224678,
+      "text_file": "pdfs/8d5247f2425b9ed1.txt",
+      "text_sha256": "b42d59cb8beaaa4baefa4ede69c39976ecf4fb04fafea45ceff1257f9238e943",
+      "text_pages": 11
+    },
+    {
+      "file": "pdfs/78aa16ec880b6728.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2001/2001trans1.pdf",
+      "sha256": "4e6226db5cc5f4ff8aff5114fae08079eba8f27868e1d315238daeef8560ec37",
+      "bytes": 97276,
+      "text_file": "pdfs/78aa16ec880b6728.txt",
+      "text_sha256": "4a1e1a4edb10d1b8d26e26ce5aca6e417d1d80b318eb9cfd96fbdd0339b4dd29",
+      "text_pages": 4
+    },
+    {
+      "file": "pdfs/1b1c961af592686f.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2001/2001trans2.pdf",
+      "sha256": "02bc480563809013b77bec213cbc7daaf3df4dfa875cbb2f5a8b1f8ee2fc26c3",
+      "bytes": 168294,
+      "text_file": "pdfs/1b1c961af592686f.txt",
+      "text_sha256": "733935b0cb7dac51ff7e049f129f177348d545b05fbec551e01a058be0a0afb1",
+      "text_pages": 9
+    },
+    {
+      "file": "pdfs/e1b8516d6a7261d0.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2001/2001trans3.pdf",
+      "sha256": "92181baaabd4b2716f9098841f7ddef7507a6406005a553e8475f499df939095",
+      "bytes": 193090,
+      "text_file": "pdfs/e1b8516d6a7261d0.txt",
+      "text_sha256": "3c38ac6dbfe5e5ccf60398a0ef0f6d82316c3fd988c9f69b6cbb0b67ff4032b5",
+      "text_pages": 11
+    },
+    {
+      "file": "pdfs/0cc6bfd394c5c412.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2001/2001trans4.pdf",
+      "sha256": "112db977b1c81482f0dcd4fec7ba8adefdf75d41c93d7179c0ce2cd98915c22b",
+      "bytes": 108908,
+      "text_file": "pdfs/0cc6bfd394c5c412.txt",
+      "text_sha256": "9bf158153d2e95df6c6712fa502c0865477d35c203428bcb38617b75cc9d7c27",
+      "text_pages": 5
+    },
+    {
+      "file": "pdfs/ea94935991c9fb83.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2001/2001trans5.pdf",
+      "sha256": "5706d8dc16e0527f0c692b9eea1679fc5d88fdb2333e74382c7330e1e1d97f4b",
+      "bytes": 139673,
+      "text_file": "pdfs/ea94935991c9fb83.txt",
+      "text_sha256": "818b642b0bef58ce9190a7786a27ae5c3c315f9db178edd6328d4275f4ebae49",
+      "text_pages": 8
+    },
+    {
+      "file": "pdfs/c644480609a3b918.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2001/2001trans6.pdf",
+      "sha256": "ba23b3c5cb2eb16fca687fe58d6d472ee8720f24aceedcaa1f2e60e617207aab",
+      "bytes": 153677,
+      "text_file": "pdfs/c644480609a3b918.txt",
+      "text_sha256": "ccf46d8a791ee407d993008eb34aa9db0ca74c5c45c83275f134607b658391da",
+      "text_pages": 14
+    },
+    {
+      "file": "pdfs/39adafcb7e186bfe.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2001/2001trans7.pdf",
+      "sha256": "02ce5c619c919c2dda7aab6fefc0b6b760c7cfcb7d4476e2a9796d47ec712d2f",
+      "bytes": 317322,
+      "text_file": "pdfs/39adafcb7e186bfe.txt",
+      "text_sha256": "eff2f16a5aeea20c08fd1031d0abc0394d7c624cf7f53b620a774384ea821955",
+      "text_pages": 6
+    },
+    {
+      "file": "pdfs/2baedd515881ea93.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2001/2001trans8.pdf",
+      "sha256": "c81c9a390a225dd73476a04a7c1e7cb0454434c3cb25056d326b6c847f7de8d8",
+      "bytes": 95885,
+      "text_file": "pdfs/2baedd515881ea93.txt",
+      "text_sha256": "5921224fd0bc968b2289f57abaef15f3cc5549f67cbcbd79f47d7b90ef566789",
+      "text_pages": 6
+    },
+    {
+      "file": "pdfs/dcc11442ee09ed15.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2002/2002file1.pdf",
+      "sha256": "c1dea9eb1a7f996e15ac681afe99a7bfa9f57f00edc568cc1bb68daf98f1b4ab",
+      "bytes": 163952,
+      "text_file": "pdfs/dcc11442ee09ed15.txt",
+      "text_sha256": "b411f18f58b7d92c5b2b4109b5267049af180d241c770c996cdec4af1d2accb6",
+      "text_pages": 17
+    },
+    {
+      "file": "pdfs/a1578f939d2fb130.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2002/2002file2.pdf",
+      "sha256": "402ebb7b2fea651f2dcb142977e5c0a6b35c13b964122ed8216e81225e3064a5",
+      "bytes": 174860,
+      "text_file": "pdfs/a1578f939d2fb130.txt",
+      "text_sha256": "2797024f4e23b0956bd569e64e722581043143ddefdea166755c12a6fc6f780b",
+      "text_pages": 16
+    },
+    {
+      "file": "pdfs/dd01993bd14ee3ed.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2002/2002file3.pdf",
+      "sha256": "f7747769a59073adb4a580dd9aaca9413c6349173f91fe4d5ac65d03d2732ebe",
+      "bytes": 180836,
+      "text_file": "pdfs/dd01993bd14ee3ed.txt",
+      "text_sha256": "4ddab97977130f0c4ed605b71a30d80debb21e1e1eb75520610638b61dce941b",
+      "text_pages": 19
+    },
+    {
+      "file": "pdfs/78830f274c985551.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2002/2002file4.pdf",
+      "sha256": "7dae48db122c107b9d26cc2284ef234059b7af78a6aff0df61e717724ba7a062",
+      "bytes": 395217,
+      "text_file": "pdfs/78830f274c985551.txt",
+      "text_sha256": "16193d9ad01a09bdf7466cf96b7645cf338cde4837186e123ba8ca29bc9d0f41",
+      "text_pages": 58
+    },
+    {
+      "file": "pdfs/393e227ad5a5a114.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2002/2002file5.pdf",
+      "sha256": "ccdc8f4265e4273a4bf4b04e857a00cb849f040c3a63eb1b6c3d4758aa78e96a",
+      "bytes": 1076801,
+      "text_file": "pdfs/393e227ad5a5a114.txt",
+      "text_sha256": "4c8e2d122e7579df087498270756cdeadd6ef4cea5df75a1b52a09c8717383a4",
+      "text_pages": 59
+    },
+    {
+      "file": "pdfs/d3927dbaccd08c22.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2002/2002file6.pdf",
+      "sha256": "60ea3a1f9c5213b8650ee59d8711236a317c98f331230abd62f43757c9aa6d5a",
+      "bytes": 335873,
+      "text_file": "pdfs/d3927dbaccd08c22.txt",
+      "text_sha256": "373906f7089465b8262609679cef62e37d4603425c508dd5869d0b53b3703b43",
+      "text_pages": 35
+    },
+    {
+      "file": "pdfs/efc2e6834b94008b.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2002/2002file7.pdf",
+      "sha256": "b3ce9f3c9d4cbe3656f3f94a1b3e60f9aec20de0965608a6480d54deed93e784",
+      "bytes": 190833,
+      "text_file": "pdfs/efc2e6834b94008b.txt",
+      "text_sha256": "f5be076058927ac3756f2cbcfecd0cd19049582f6b9f66a2c4374f3e627a2325",
+      "text_pages": 5
+    },
+    {
+      "file": "pdfs/663aedbf7840107b.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2002/2002file8.pdf",
+      "sha256": "8ff16dfb21f302f9e35fea54cfb1f6f4cbbc406a3b6a6ac721469de8654fc828",
+      "bytes": 185767,
+      "text_file": "pdfs/663aedbf7840107b.txt",
+      "text_sha256": "2b4d812c51e2674e108caf9086067288c2c56cdf001a8160231ff059b7f5acdc",
+      "text_pages": 11
+    },
+    {
+      "file": "pdfs/82533c020a6268b8.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2002/2002trans10.pdf",
+      "sha256": "edf249a17d09cdf618387fb2a11bb6e43969039395298480efefc8942fba7b31",
+      "bytes": 134524,
+      "text_file": "pdfs/82533c020a6268b8.txt",
+      "text_sha256": "5016afd7a9b4f89f961ac7c2038b602753175135d34e481fd7f67bc671407a07",
+      "text_pages": 13
+    },
+    {
+      "file": "pdfs/5cffb9221c5ba802.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2002/2002trans11.pdf",
+      "sha256": "7e6a7887683536f49cb96685db7c06783cc9fb4bf658ffff11ae8173a4420767",
+      "bytes": 94956,
+      "text_file": "pdfs/5cffb9221c5ba802.txt",
+      "text_sha256": "8216541ab22966eed78bbafb6e42bdd55e97c5204d812781263f875fe9551971",
+      "text_pages": 6
+    },
+    {
+      "file": "pdfs/ee21c5ca6d208adb.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2002/2002trans2.pdf",
+      "sha256": "7bcd3f0f2568e7f6a1d6fcf3a3acd36c4162cb514220d8b28739915eea453f57",
+      "bytes": 138326,
+      "text_file": "pdfs/ee21c5ca6d208adb.txt",
+      "text_sha256": "fa6d2ecfbc2db950892f5677fb19615b19570ba7a231b070a0791b5e0b412847",
+      "text_pages": 9
+    },
+    {
+      "file": "pdfs/56b92df6c4e92562.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2002/2002trans3.pdf",
+      "sha256": "e49f43874c5dae730ff1d943ace21b08a12ca76cd4244f43697295d63204638f",
+      "bytes": 132881,
+      "text_file": "pdfs/56b92df6c4e92562.txt",
+      "text_sha256": "075d09400ab63560d57b0019e36ca1b7cb34e4055e0bc9a48ce7efdbb77d475f",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/4ea2b85626c77558.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2002/2002trans4.pdf",
+      "sha256": "ed9262eda7fc111299483e3377d80976587fc606b0d2bbf3d5d367625b631bb7",
+      "bytes": 150740,
+      "text_file": "pdfs/4ea2b85626c77558.txt",
+      "text_sha256": "cf5ff2407426e6b27ac2c9292547aea3bf6bb2811ba66a91b7b2d538157d2eab",
+      "text_pages": 8
+    },
+    {
+      "file": "pdfs/77819e9c04655782.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2002/2002trans5.pdf",
+      "sha256": "9e1e13c7f9804f4d39af9466ecbe4fe68d8f205bf3535d7dcf6d8dd6f877da1d",
+      "bytes": 153014,
+      "text_file": "pdfs/77819e9c04655782.txt",
+      "text_sha256": "8d9d5f3c6f138872fa241f99694d21945f0c05e8760c47603d4578acb9e41d27",
+      "text_pages": 11
+    },
+    {
+      "file": "pdfs/0c124ff17b496c3e.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2002/2002trans6.pdf",
+      "sha256": "b696289e96c60b5a5cb7541434842f04195691c2c6e9f6055faa2f8362abe874",
+      "bytes": 104141,
+      "text_file": "pdfs/0c124ff17b496c3e.txt",
+      "text_sha256": "3912ed9c5cb0cf52ad644a4dd8ace39f9f088d589f6380428a59341d167d3ba0",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/ada69f44b871878c.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2002/2002trans7.pdf",
+      "sha256": "3b9e7f3e394d8f17e22eb9537e3b5ba769aca35b75633f29dec283f4347cc6ea",
+      "bytes": 166535,
+      "text_file": "pdfs/ada69f44b871878c.txt",
+      "text_sha256": "8df07bc14b458a92feb01326f9ea413ad8f3f31bf06c449f5f3e9a24e41cd8d0",
+      "text_pages": 12
+    },
+    {
+      "file": "pdfs/35923660b708c596.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2002/2002trans8.pdf",
+      "sha256": "34da97073a194aa6698c77dbc829b82fbd45c19a7df0ab893e58c0740d5624bb",
+      "bytes": 108999,
+      "text_file": "pdfs/35923660b708c596.txt",
+      "text_sha256": "625eaba35da8f7e8c72d676f301c5ab3397e3294341c351d2c300d8612987699",
+      "text_pages": 5
+    },
+    {
+      "file": "pdfs/49ed3db65ff45895.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2002/2002trans9.pdf",
+      "sha256": "aa04b17d663c591baa85dec0b109edcce0db8257cf869013885db67dab768e4e",
+      "bytes": 144763,
+      "text_file": "pdfs/49ed3db65ff45895.txt",
+      "text_sha256": "50a1b633fbd44fdd4eeeff93c54fd79663cb29cdeed65abc56f7841babcdf5d9",
+      "text_pages": 9
+    },
+    {
+      "file": "pdfs/95d9a6ae109bc54e.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003file1.pdf",
+      "sha256": "e39cbd846ffb87e6f01d76e17b8e8633a8903fce2db27f84b45d47f84e568d82",
+      "bytes": 171204,
+      "text_file": "pdfs/95d9a6ae109bc54e.txt",
+      "text_sha256": "2572a1ebbb3cf1b562f0457c05650375ed891d1503fb900e431af76a877dbdc7",
+      "text_pages": 16
+    },
+    {
+      "file": "pdfs/aeed26853cf98051.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003file2.pdf",
+      "sha256": "50425859e9d0e6f49874f2537d3f4ea95725a83a769c8b3981c36e1da27f19dd",
+      "bytes": 187929,
+      "text_file": "pdfs/aeed26853cf98051.txt",
+      "text_sha256": "aabdb94510e593700736c085ec6d47aff2034c8fa817b154fe453141accf3919",
+      "text_pages": 17
+    },
+    {
+      "file": "pdfs/2528baaac6fdf00a.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003file3.pdf",
+      "sha256": "2731d7154dc024e6ef4ae2afb2707b0823b6a948fb7180706badb135d8ea364f",
+      "bytes": 240337,
+      "text_file": "pdfs/2528baaac6fdf00a.txt",
+      "text_sha256": "44d18c25cca4137e1738e1907dbbd20ff55923b65bc5b88e6688ba712f09af5b",
+      "text_pages": 34
+    },
+    {
+      "file": "pdfs/f0933fe7e873deea.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003file4.pdf",
+      "sha256": "0414cfc4a0e4154c1007642a6f14613426538d617f5066980015fc4b1102b620",
+      "bytes": 315679,
+      "text_file": "pdfs/f0933fe7e873deea.txt",
+      "text_sha256": "50c095d586d3104ff69ee37c520afdf7290a4959f67d30febe701f51c154333c",
+      "text_pages": 40
+    },
+    {
+      "file": "pdfs/de38dd52a10b24e5.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003file5.pdf",
+      "sha256": "4fb7131c79db3ea8df8e6d65f37cd068f1b5c14e2bd0bbd5f42cfa037d139cbb",
+      "bytes": 695155,
+      "text_file": "pdfs/de38dd52a10b24e5.txt",
+      "text_sha256": "2f654284ec8d3866f4f5931ce8118441eb84525b980582b30b41b97f2da27398",
+      "text_pages": 50
+    },
+    {
+      "file": "pdfs/769f390ddf77e4b7.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003file6.pdf",
+      "sha256": "13a2028e8ebbc35aa7eec08a7c2c672e59147be2f52a4783afa5b404bd214658",
+      "bytes": 343917,
+      "text_file": "pdfs/769f390ddf77e4b7.txt",
+      "text_sha256": "4a2aa224c466b1a2d43f5e2dd747dff47daeedc558af9b7826ecb284185731e3",
+      "text_pages": 39
+    },
+    {
+      "file": "pdfs/b4459a10cdff717a.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003file7.pdf",
+      "sha256": "f6bed535a3d0cadc93f2120d4e6e46df5b57903a2ac52ff88e7011a196e95717",
+      "bytes": 302915,
+      "text_file": "pdfs/b4459a10cdff717a.txt",
+      "text_sha256": "ce5ef4deaeaf4b6f99df8f8e3b9e58f456f0ca7297fdeacd39c087bc5785280a",
+      "text_pages": 34
+    },
+    {
+      "file": "pdfs/b101ba723451ef9e.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003file8.pdf",
+      "sha256": "763d080654c173e5ff631a4fa8ce8ee39b86b5f43c243f5f84cf6c6d2bd54366",
+      "bytes": 334921,
+      "text_file": "pdfs/b101ba723451ef9e.txt",
+      "text_sha256": "2f25cf9925f75e9b5be01137e0c6a3b8bd014d51a0ef7820189cf941ffcf1743",
+      "text_pages": 37
+    },
+    {
+      "file": "pdfs/427594e6c4e11d0c.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003file9.pdf",
+      "sha256": "f90e288cad25f6e280011a8ce09c8bfe38ea5fd3cfa3c7dd00a979f3b788f0e2",
+      "bytes": 183788,
+      "text_file": "pdfs/427594e6c4e11d0c.txt",
+      "text_sha256": "e408df14d1064df6b62a6758e27b4d610640633c779e78c46cf206f525aed3e4",
+      "text_pages": 11
+    },
+    {
+      "file": "pdfs/2fbf4d5802213ec3.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003trans1.pdf",
+      "sha256": "87ee01440fbff0e5678d280f7187e4c2f1249241b81e004934deacb68661b899",
+      "bytes": 109745,
+      "text_file": "pdfs/2fbf4d5802213ec3.txt",
+      "text_sha256": "fccded8c95b56c9015d96a25eaec95ea93887e4b9759da70fe1e6a1db51758fd",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/952ed2f59a948e7c.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003trans10.pdf",
+      "sha256": "207b2f20bea697858effa2965d1a511db81b3def701f1498b0bc0a26b3e60301",
+      "bytes": 102579,
+      "text_file": "pdfs/952ed2f59a948e7c.txt",
+      "text_sha256": "301429dd45e80581695205bcc446d22b5bb3baa849c30e8fe37b4710e8f1d120",
+      "text_pages": 8
+    },
+    {
+      "file": "pdfs/e994fe85c8741a8a.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003trans11.pdf",
+      "sha256": "89d53db6f1853b493f25868d41223060d2746c38e2dfdd9e166a571dc390469d",
+      "bytes": 114950,
+      "text_file": "pdfs/e994fe85c8741a8a.txt",
+      "text_sha256": "ce5e590e9168527c8e74310928e2ccde3dff949d7e9ba026970ac3dca38dc50c",
+      "text_pages": 10
+    },
+    {
+      "file": "pdfs/2cecb1923372c04e.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003trans12.pdf",
+      "sha256": "5fedfda87e2def63a4b2e8e06a2db10b16143643a3abeae1fd6df8da4caf32e8",
+      "bytes": 156567,
+      "text_file": "pdfs/2cecb1923372c04e.txt",
+      "text_sha256": "a8c46026c7cdd349c35ab3ddcd5175a276f2e82c0d05f5cb23098f5aa4dad501",
+      "text_pages": 10
+    },
+    {
+      "file": "pdfs/5bdd21cd0b1cc4cc.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003trans13.pdf",
+      "sha256": "ff0b11b412f01859e20ef60d42cb126f2489471582f4d95b25c7b168c53d2765",
+      "bytes": 152250,
+      "text_file": "pdfs/5bdd21cd0b1cc4cc.txt",
+      "text_sha256": "4b183ded19b6f67374bae3d3774ed91c73bb137c05590e29421d93ac78ab0b82",
+      "text_pages": 14
+    },
+    {
+      "file": "pdfs/c839d54c58e7929a.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003trans2.pdf",
+      "sha256": "a841c8ecc19770d8ad24dfdfba9017fb3ba8ccaf3865df52b35c4b87f12c3677",
+      "bytes": 150589,
+      "text_file": "pdfs/c839d54c58e7929a.txt",
+      "text_sha256": "dea6b4feee7f0b892de8dbcb8c371da2f4e5a4460a75783492a129725b63fef3",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/ee5d4506cf01a301.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003trans3.pdf",
+      "sha256": "712ccf4a20e47dcde0f0c33aa7bb800824f1c00e861534f6298c046190d3cb74",
+      "bytes": 140292,
+      "text_file": "pdfs/ee5d4506cf01a301.txt",
+      "text_sha256": "d205582f7bd94a7018b647297d19b58c7ac5c4a45a694fccb934fada145bcb57",
+      "text_pages": 9
+    },
+    {
+      "file": "pdfs/d7c233cc4d56f679.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003trans4.pdf",
+      "sha256": "2876a3be1dc0a275fe8077e14897e4bfb66efd11639d872569c5e80210a541db",
+      "bytes": 151303,
+      "text_file": "pdfs/d7c233cc4d56f679.txt",
+      "text_sha256": "68537afb32c915b2e7bb6aa3c343e93262b6b1c2e72b2c68d06da90c42d160df",
+      "text_pages": 8
+    },
+    {
+      "file": "pdfs/129bfaea07443605.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003trans5.pdf",
+      "sha256": "743b071d67650205a0b6a94ce64da498452614e0575d9561eb181750e76920d4",
+      "bytes": 142704,
+      "text_file": "pdfs/129bfaea07443605.txt",
+      "text_sha256": "0d88e2c5e2b96a31f837447537d48e61736f3d901416a45fccdf1c8a6788c3f9",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/65f0bc0089564819.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003trans6.pdf",
+      "sha256": "e0780eff968a5df69e32ffa6fe658c7367d6f8a2ade1cb15a9ab5d2a3de640b9",
+      "bytes": 126397,
+      "text_file": "pdfs/65f0bc0089564819.txt",
+      "text_sha256": "2ae39ce78b1680c350adca3554b044d64eb56f55cbfc8ec251811a377c8cf715",
+      "text_pages": 6
+    },
+    {
+      "file": "pdfs/65cb8dc5557ab402.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003trans7.pdf",
+      "sha256": "6fe6b7b2ef7d426bd40a627143b85eed1610290e361ab0f2e2f68821b8b0728b",
+      "bytes": 141819,
+      "text_file": "pdfs/65cb8dc5557ab402.txt",
+      "text_sha256": "d0097e240330eabe2c71d4ed253a6da059a93d21b91b19285e86f1901af8881c",
+      "text_pages": 10
+    },
+    {
+      "file": "pdfs/21d18b83a27e8cc7.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003trans8.pdf",
+      "sha256": "572f7df3d9a33996979d6779181b94294959b98308174c571080172a288f23d5",
+      "bytes": 132633,
+      "text_file": "pdfs/21d18b83a27e8cc7.txt",
+      "text_sha256": "9ff4054dec81f0a8514bbcf787a1c11c5ea39efadfc5b2b19915ac26edabd521",
+      "text_pages": 12
+    },
+    {
+      "file": "pdfs/02d147e4604042a6.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2003/2003trans9.pdf",
+      "sha256": "0991d2907ebc49e62a00b91501f35b23fba28bfb455cc39bc92f4c766a879b18",
+      "bytes": 114637,
+      "text_file": "pdfs/02d147e4604042a6.txt",
+      "text_sha256": "6a9e0cc503af24229b1a8d8e1881e19fb590cbc49640b1cac14b0e3e78e330a9",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/98f917793c832d08.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004file1.pdf",
+      "sha256": "a6cd547781de3ee2483c0e0eba7204967c13e8b3979a3aa3ea43785d94f1f50c",
+      "bytes": 450371,
+      "text_file": "pdfs/98f917793c832d08.txt",
+      "text_sha256": "d6a21fd102b41440eade33191d52cd51418337f3814220d74122192f7dc8e64d",
+      "text_pages": 15
+    },
+    {
+      "file": "pdfs/cf41652ff3043ea2.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004file12.pdf",
+      "sha256": "748229143b7788aa926f0265875a47f4d424ca37ff27ec258eb27c94838ebcf0",
+      "bytes": 668289,
+      "text_file": "pdfs/cf41652ff3043ea2.txt",
+      "text_sha256": "fc4f3ab9f64df904ca646fff97e6885597d8702ee393874e04e63c1e4e2ec943",
+      "text_pages": 29
+    },
+    {
+      "file": "pdfs/ebcdb164fcc6db16.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004file13.pdf",
+      "sha256": "3819418dd6190ebe080970e113081329b3f0b00dc834a683861e502517c0577f",
+      "bytes": 1193971,
+      "text_file": "pdfs/ebcdb164fcc6db16.txt",
+      "text_sha256": "568d3e7c6edfc7d750beaacca1a3663220680a8c07e5fa91d80ad1be0d0fd166",
+      "text_pages": 31
+    },
+    {
+      "file": "pdfs/e725f1fa0fdb4cc4.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004file14.pdf",
+      "sha256": "ce6f76d1f43e83992e9b2723d418ab6d5679789500be40c4d2cc8e34f02db935",
+      "bytes": 124676,
+      "text_file": "pdfs/e725f1fa0fdb4cc4.txt",
+      "text_sha256": "0c6bc88893b8fcc83e0ec4b0f37ca63a05d620ee404f6f5178e8a41699016f5c",
+      "text_pages": 18
+    },
+    {
+      "file": "pdfs/7383f97d956cfd1b.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004file15.pdf",
+      "sha256": "bdd932da99f3bf0b870ba2c5b050acdb3931f4ab98de4564f690e1b0adc6b22c",
+      "bytes": 735681,
+      "text_file": "pdfs/7383f97d956cfd1b.txt",
+      "text_sha256": "d5fa1e92d78b6a24d05dfbe7f76979727a5ff7e1ca53a0a6489911613366c10e",
+      "text_pages": 26
+    },
+    {
+      "file": "pdfs/1de83d828d832589.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004file2_L61.pdf",
+      "sha256": "355a344eb9f742bc5cce622e3c01a777ba533ab8bbc82a5b49da22e3ff915721",
+      "bytes": 481564,
+      "text_file": "pdfs/1de83d828d832589.txt",
+      "text_sha256": "c64007fd439935baffd6952ea5b7e48661a6b891781b87cc2639fda7f7a3e957",
+      "text_pages": 12
+    },
+    {
+      "file": "pdfs/9bd77d1f6bad6407.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004file2_LL8.pdf",
+      "sha256": "a06a1e9048ac92120705c998a3f06bb52dbba3f5eddf5fc68673b7d2faa459f0",
+      "bytes": 668760,
+      "text_file": "pdfs/9bd77d1f6bad6407.txt",
+      "text_sha256": "e47b9e0e4863004972b9204354ca0d4429a93069b9ba71c5ab770a9b04cdd0de",
+      "text_pages": 18
+    },
+    {
+      "file": "pdfs/247db28d55abecc9.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004file3.pdf",
+      "sha256": "2f4021ff4071b06e70ff9860d86f75d05b2eeb1e3fa92eb42fe1b08cc2195c21",
+      "bytes": 101569,
+      "text_file": "pdfs/247db28d55abecc9.txt",
+      "text_sha256": "b446efd45741afef4a180955e6ef6251d5759bc4a13632da371090127e2e5045",
+      "text_pages": 8
+    },
+    {
+      "file": "pdfs/7a3d33251241c3e6.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004file4.pdf",
+      "sha256": "4ca0a9ff5dcdb7e6e6883a3cdb9b07c03936f9415d60673eff339dd3f3dd63fe",
+      "bytes": 2042418,
+      "text_file": "pdfs/7a3d33251241c3e6.txt",
+      "text_sha256": "ecca4f3c1ea9ed398ce548539799895a1d357f79724bca08afe01528caa0e33f",
+      "text_pages": 73
+    },
+    {
+      "file": "pdfs/87935f71595dc343.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004file5.pdf",
+      "sha256": "c93c5c36fcd9e25af40a192bf88c6ce3cb940301fd8d96d614c27aa1a82d4632",
+      "bytes": 1133688,
+      "text_file": "pdfs/87935f71595dc343.txt",
+      "text_sha256": "b199a8b4dcca5566711f4173be6ee61de07846ead997fa6d7085f85af55e54eb",
+      "text_pages": 40
+    },
+    {
+      "file": "pdfs/491cca4a334a436e.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004file6.pdf",
+      "sha256": "e86c36e2a2f9e47c38e2de44048409e14ebf1b23c680eaa7e38fccfb4b574215",
+      "bytes": 1139683,
+      "text_file": "pdfs/491cca4a334a436e.txt",
+      "text_sha256": "d47120cdc42970242bcd38aefb1db8df192e25b851cd1da203619e5ff44ccd2c",
+      "text_pages": 46
+    },
+    {
+      "file": "pdfs/bb547c3c99740695.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004file8.pdf",
+      "sha256": "3e9d46240e84668dedfd24c56518cb43189319b506e743093554e073ed3f5358",
+      "bytes": 1680950,
+      "text_file": "pdfs/bb547c3c99740695.txt",
+      "text_sha256": "83a259441f5bbeeecdf2318130b39cb3e0858489bb0c533854143d64255f138e",
+      "text_pages": 65
+    },
+    {
+      "file": "pdfs/31dbdaaf3722d5f4.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004file9.pdf",
+      "sha256": "1545c17ad9dfa19d3f0567e56038b48a42743d5621b4ab64982d51397f9cc70b",
+      "bytes": 152765,
+      "text_file": "pdfs/31dbdaaf3722d5f4.txt",
+      "text_sha256": "ffcf35a97e74e0d1ea964346ee2886d0fb6b18b53153e972d73d285ce9101a82",
+      "text_pages": 20
+    },
+    {
+      "file": "pdfs/10a8400edce2f55d.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004trans1.pdf",
+      "sha256": "a130bd17250360078a94e3ed72784fc405ff9f6f5a28ec62ab31861d6a665cac",
+      "bytes": 361135,
+      "text_file": "pdfs/10a8400edce2f55d.txt",
+      "text_sha256": "5c8ce12372dacb3e0f4cc44a79450e03c93433d12e76f1cbb1e7f09325b710f1",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/76ba82ee29e346f6.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004trans12.pdf",
+      "sha256": "54c0a9356cf7cd2bfeec97ca291f81cf53385d0356e10cfac92bd1afad321148",
+      "bytes": 244013,
+      "text_file": "pdfs/76ba82ee29e346f6.txt",
+      "text_sha256": "37a2a7e4961287a7e177164509bbe7a93060389ef6b707c73aee26734fee279a",
+      "text_pages": 6
+    },
+    {
+      "file": "pdfs/2d2aff8197ea1521.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004trans13.pdf",
+      "sha256": "950b6b6739bce01725e178f5598b02147cdb760cadec9086f40ad67c2f2be568",
+      "bytes": 643788,
+      "text_file": "pdfs/2d2aff8197ea1521.txt",
+      "text_sha256": "04a5aee7d71114aa6a5a4150ce5e33f550286121ba4c617bd7c8ae7408056f4f",
+      "text_pages": 20
+    },
+    {
+      "file": "pdfs/488ba0b3c837df45.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004trans14.pdf",
+      "sha256": "f81f958d99e383de80f2259b4ca59e21a9f16fe5eb7c07e76348556d14ba3b60",
+      "bytes": 366274,
+      "text_file": "pdfs/488ba0b3c837df45.txt",
+      "text_sha256": "48b3d71a982f8b2c2b391914a553b851ab818e67a0a6400cdc84d64775bb02d5",
+      "text_pages": 8
+    },
+    {
+      "file": "pdfs/cd70f1abb19b83d2.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004trans15.pdf",
+      "sha256": "2749998110f72d811fdff175a74b7cf5d8af8f16719906a58e0434aebf14fc54",
+      "bytes": 264340,
+      "text_file": "pdfs/cd70f1abb19b83d2.txt",
+      "text_sha256": "3ed681c92860bed00fdaee95e9817158ca86bdf76903e2d30e66289708834420",
+      "text_pages": 6
+    },
+    {
+      "file": "pdfs/e9fc3135334c851b.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004trans2.pdf",
+      "sha256": "ff48e5535ebd845d88ea4d38550e16315abef67caae56966fc2cec75070a7d64",
+      "bytes": 284065,
+      "text_file": "pdfs/e9fc3135334c851b.txt",
+      "text_sha256": "e15b909ff95937338f970bb20920f86bb03d5905d4e7f26db173a791af345149",
+      "text_pages": 5
+    },
+    {
+      "file": "pdfs/ccae17aaf7ae66d5.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004trans2_4L60E.pdf",
+      "sha256": "7cb473d9fd9d8d81302928c931cb95f62d2c440ee67f41dfc7aa51cd65f566ed",
+      "bytes": 455543,
+      "text_file": "pdfs/ccae17aaf7ae66d5.txt",
+      "text_sha256": "9733d28498be4e44c18e042e891470c7cb593861e2fe2ad98c317a00f196e52f",
+      "text_pages": 11
+    },
+    {
+      "file": "pdfs/133c936418822bf7.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004trans3.pdf",
+      "sha256": "8f68d488cf1167a03abe5590aa578ffb41192861efc17ea9bf23b165b14eb808",
+      "bytes": 318184,
+      "text_file": "pdfs/133c936418822bf7.txt",
+      "text_sha256": "ccae655de6f4ca105d53f4dca32d79ff8814bfee10056bb15707b28268c9bff1",
+      "text_pages": 9
+    },
+    {
+      "file": "pdfs/ccd37ff51a10f88d.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004trans4.pdf",
+      "sha256": "6810fc7b5f0863908fbcbec9a2fc32591d396f8fa792f45e52dd5de6dbaf77cd",
+      "bytes": 312241,
+      "text_file": "pdfs/ccd37ff51a10f88d.txt",
+      "text_sha256": "f2febd4744d1bb053597581caeba33ccda0260aa62f00266c406c80646c2225e",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/dbc68ae8b3b14681.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004trans5.pdf",
+      "sha256": "6ad7e14793f97fcc74400652905eb9d62249d1356fa676afa851b6ed4c8d35a3",
+      "bytes": 325283,
+      "text_file": "pdfs/dbc68ae8b3b14681.txt",
+      "text_sha256": "8c0d11b98ab9bc0e9f885137d85db3eaa489f385e7c39c2dd4dbdd7f3b4791fe",
+      "text_pages": 5
+    },
+    {
+      "file": "pdfs/1f74e6168085c9ba.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004trans6_4L60E.pdf",
+      "sha256": "065f5ae2b2d55fec15fb600703e428d62fca8d685fc5458400173a64e0cf6653",
+      "bytes": 255611,
+      "text_file": "pdfs/1f74e6168085c9ba.txt",
+      "text_sha256": "14087d50893ab9cb961aff68dbbdb07e17647a9b396a277036242f9bbbec6e04",
+      "text_pages": 6
+    },
+    {
+      "file": "pdfs/12b7e5d5780afe4b.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004trans6_4L80E.pdf",
+      "sha256": "890cbd829efb3987544a77282f3946769859b9830efff1e60edea08e5dc34ed6",
+      "bytes": 248283,
+      "text_file": "pdfs/12b7e5d5780afe4b.txt",
+      "text_sha256": "807f7f1a20f8f04d6933add6f4f7e9ddbe0e0a9bc0da539628a9b68383dbedf5",
+      "text_pages": 6
+    },
+    {
+      "file": "pdfs/f7f8f0d581a9c914.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004trans6_Allison_with_L18.pdf",
+      "sha256": "ed5e89de89ed34a84d92000a6799f024a150044419fdf6971d4182dd3c300216",
+      "bytes": 427663,
+      "text_file": "pdfs/f7f8f0d581a9c914.txt",
+      "text_sha256": "244be9f69f6dab5dfea09cbd78daec41dfdcb73ae5af4818a314bcc2ea999b7c",
+      "text_pages": 17
+    },
+    {
+      "file": "pdfs/8ea5dbd15abe0f3f.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004trans8.pdf",
+      "sha256": "f241b3c65c6a23bbffb41f833095a152e08808a889cad48c6f5ad620f64a0200",
+      "bytes": 337030,
+      "text_file": "pdfs/8ea5dbd15abe0f3f.txt",
+      "text_sha256": "659f112790994ae05fffe98b680e7a016a90ba7b1dfdfb6711b0af8ae0e60188",
+      "text_pages": 8
+    },
+    {
+      "file": "pdfs/49aa0ef7b13e400e.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004trans9.pdf",
+      "sha256": "e096a72426931f1c7e0620f8d8bdcbd52efefe2631857515d8ee54037f507359",
+      "bytes": 94566,
+      "text_file": "pdfs/49aa0ef7b13e400e.txt",
+      "text_sha256": "6dbab7f0ae6b9ee30ef9b255af974236cee1d0c76e361860284359716dde49b8",
+      "text_pages": 12
+    },
+    {
+      "file": "pdfs/42feb24708a3c9e8.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005file10.pdf",
+      "sha256": "545b20ef5cce8ee74d8e33cc47ddcbc5c631bc380af55476ec50888ae600a916",
+      "bytes": 192916,
+      "text_file": "pdfs/42feb24708a3c9e8.txt",
+      "text_sha256": "22d5c5212b44ff860a5058c09c52cfe380486b533db44239a047b63902ba7849",
+      "text_pages": 52
+    },
+    {
+      "file": "pdfs/61d8d3319e00ec56.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005file11_EHPS.pdf",
+      "sha256": "d6f8ffc2a66a655698986ee919f7fc32bfeb97f061d289971894a17cfb73e8df",
+      "bytes": 17549,
+      "text_file": "pdfs/61d8d3319e00ec56.txt",
+      "text_sha256": "ea8b68461e5966047c297012c3a66d38016e79a082216f05d20bed33caf98f31",
+      "text_pages": 2
+    },
+    {
+      "file": "pdfs/3d5145b8e66f2192.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005file11_ESCM_BECM.pdf",
+      "sha256": "8f5b43effa3beab1c594cae661b50e3613656d240bb4db7f336a72233eaa3241",
+      "bytes": 34556,
+      "text_file": "pdfs/3d5145b8e66f2192.txt",
+      "text_sha256": "ec4274e1ab5e4d805fc6f4e9faedb1bb566103fde815919511bcb5dacab7a254",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/2c6fef795938327c.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005file11_HCM.pdf",
+      "sha256": "a942e09a2513b806784e3184e9b32b908a952426f5b7190e6789292c25eef01e",
+      "bytes": 31808,
+      "text_file": "pdfs/2c6fef795938327c.txt",
+      "text_sha256": "c08ce5063d9e5b94f95f88713f0352c758f118ac9967c9378464c213023aced1",
+      "text_pages": 8
+    },
+    {
+      "file": "pdfs/10b7006c95c7300b.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005file11_PCM.pdf",
+      "sha256": "e0b20b116021c1e0b59b76d174ab8f64943ddfb2696ce46e30a0e77d1bd7dcdc",
+      "bytes": 165948,
+      "text_file": "pdfs/10b7006c95c7300b.txt",
+      "text_sha256": "2c1bc11bc21e1b06f94570ca03e3139b356e51bfc978afae3ee0090c4219b06b",
+      "text_pages": 44
+    },
+    {
+      "file": "pdfs/fdc2b31d1ce5425c.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005file11_SGCM.pdf",
+      "sha256": "a159edd30f8a11aaf23d2174422eec12136057171edc79cd7156e8c8e4fe2e6e",
+      "bytes": 26821,
+      "text_file": "pdfs/fdc2b31d1ce5425c.txt",
+      "text_sha256": "8820c6fd3a6e4fca610671f26184fed199816ee3443f7821b4da4f1ab7781d20",
+      "text_pages": 4
+    },
+    {
+      "file": "pdfs/1d08493bf1c3bbcc.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005file12.pdf",
+      "sha256": "15475eba7d7100ddeeec7a617a00cda91dd99b50c59b9c9762ff39c2bd10cc7a",
+      "bytes": 225467,
+      "text_file": "pdfs/1d08493bf1c3bbcc.txt",
+      "text_sha256": "8f0010d79dfe44c4b9ba311c5e51119d71d3b53ea90bd35ba8e982b11c515067",
+      "text_pages": 63
+    },
+    {
+      "file": "pdfs/4ec1d1681d33bcf8.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005file13.pdf",
+      "sha256": "5c7fe62f9df03c32a307646109a0a632bd37bcd806d5758d9aec46e06ab68a28",
+      "bytes": 210617,
+      "text_file": "pdfs/4ec1d1681d33bcf8.txt",
+      "text_sha256": "2a284ec389a42b0d9ce00cd6532add6a934d7d322358bdb2a78b268c5d912512",
+      "text_pages": 35
+    },
+    {
+      "file": "pdfs/9ae817758cd97b8e.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005file14.pdf",
+      "sha256": "6d2f217f82024aa673e0efeaea1f62a0737177dd033c8ee162280c8d16c55ef0",
+      "bytes": 152129,
+      "text_file": "pdfs/9ae817758cd97b8e.txt",
+      "text_sha256": "9e4659268c7eaabff76d4e994a03156a0dd3d51d6ee09b427a275c653e7ed64b",
+      "text_pages": 53
+    },
+    {
+      "file": "pdfs/02d67a838fd01253.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005file2.pdf",
+      "sha256": "c30c0079d783899e343799196adacc60dbbdcc4c1c5392d1f53d7f346d39d357",
+      "bytes": 308740,
+      "text_file": "pdfs/02d67a838fd01253.txt",
+      "text_sha256": "1e573cf15790100deb973f1b0b1c364294a72c1c272efd70b9aa2500c0936ef9",
+      "text_pages": 30
+    },
+    {
+      "file": "pdfs/cf0da43e07fbdc04.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005file3.pdf",
+      "sha256": "46da321293a8bee4f902c221c348ba8abad978dedc6bb900f7255619734bff02",
+      "bytes": 80797,
+      "text_file": "pdfs/cf0da43e07fbdc04.txt",
+      "text_sha256": "aa454ded6b1bf177f48b58fc5761a511c4d5afc0b63d99d33e26e84e6c407322",
+      "text_pages": 15
+    },
+    {
+      "file": "pdfs/f4ddf98d831d276f.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005file4.pdf",
+      "sha256": "80f99a9d782ac67572a9e305e111f075861b1e38d185003f967c8e5cdb916819",
+      "bytes": 350620,
+      "text_file": "pdfs/f4ddf98d831d276f.txt",
+      "text_sha256": "e54079ef1f08f38eb0f069fbbfef135fa953898c82528eae49a3b9ec0255d5ae",
+      "text_pages": 95
+    },
+    {
+      "file": "pdfs/2b074ee6b425a816.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005file5a.pdf",
+      "sha256": "dc3a62ce805b90401e534ad134a2c6070af84d7b1bc6ead849943a19166a3c75",
+      "bytes": 187021,
+      "text_file": "pdfs/2b074ee6b425a816.txt",
+      "text_sha256": "0757360d457bbf6fa3092c7d3b87f45033484575b542988552a0e0a28e202ed4",
+      "text_pages": 50
+    },
+    {
+      "file": "pdfs/3cbaea8dae1de86e.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005file5b.pdf",
+      "sha256": "b56ec7dc23fd0d2186e2d09b07b2ea123ff7dd8621df1fa66563d58c09270989",
+      "bytes": 196092,
+      "text_file": "pdfs/3cbaea8dae1de86e.txt",
+      "text_sha256": "a86f6bd1754fae0d5c29778723d0fb4974e1f4e3bff07edc3fa23257298849b2",
+      "text_pages": 44
+    },
+    {
+      "file": "pdfs/9a8a4f95d3fe3638.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005file6.pdf",
+      "sha256": "5c1bb7f90d8eefa6f94536d710d980edadbab55842f0f00e7c964e3330bd949e",
+      "bytes": 247107,
+      "text_file": "pdfs/9a8a4f95d3fe3638.txt",
+      "text_sha256": "2a7c11845dc9b80331110bd99132638e51d4419438fde88a15ae9d9eb9ec779f",
+      "text_pages": 69
+    },
+    {
+      "file": "pdfs/5863399366eb933e.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005file6_CNG.pdf",
+      "sha256": "52a5056c6bfb6df9e8378805181a72065d67ac8e14f53530883737a03fc41447",
+      "bytes": 249922,
+      "text_file": "pdfs/5863399366eb933e.txt",
+      "text_sha256": "2b20d180e83f0afa99a4e5bb756ad76e9f1c8900899a8d6053787fdfdfc7f419",
+      "text_pages": 76
+    },
+    {
+      "file": "pdfs/bc247db4b30dbb4b.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005file7.pdf",
+      "sha256": "38c142c45fd511c02079ee83593541cdfb49b5ba60c42664076e86027b35f408",
+      "bytes": 73372,
+      "text_file": "pdfs/bc247db4b30dbb4b.txt",
+      "text_sha256": "1149a77e5dcad72e0b7eaabc918d4fbc8957dea4b71907d621af0819a811f05d",
+      "text_pages": 20
+    },
+    {
+      "file": "pdfs/a15f3b3da7e886b3.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005file8.pdf",
+      "sha256": "600895596e3a88e15503e18c1258841d13d3475bb9608c16d7fa543dc1a19051",
+      "bytes": 354712,
+      "text_file": "pdfs/a15f3b3da7e886b3.txt",
+      "text_sha256": "88e21d2545ded9acd71f57bbb677aeecd4297ab8d08cc8b580f4e447c12908f9",
+      "text_pages": 70
+    },
+    {
+      "file": "pdfs/549daa990ca83227.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005file9.pdf",
+      "sha256": "de046ec9029294d154ab6b5746ff01538e7207b3f05121ed2ab2c1191dfe15e9",
+      "bytes": 69001,
+      "text_file": "pdfs/549daa990ca83227.txt",
+      "text_sha256": "b241039be3aabeae020f990df9aa9efc9ecbb450f10a9568c696f9d515af22d2",
+      "text_pages": 18
+    },
+    {
+      "file": "pdfs/63259e91f85ca6a7.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005fileAveo.pdf",
+      "sha256": "0c9716e125755445a4d0a6b54e06ab0ab4a420dcdbe0a896c0386f7c565df89c",
+      "bytes": 82459,
+      "text_file": "pdfs/63259e91f85ca6a7.txt",
+      "text_sha256": "d786722ceda0c4689c2bf9fbcff427e025d23a942cd995901a1ff66ef7316bff",
+      "text_pages": 31
+    },
+    {
+      "file": "pdfs/117e11e05a1d6fdc.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005trans10.pdf",
+      "sha256": "f00104fc8d6fc259d237203e149f13c2110342f31348ff4c31ee71f93d83d509",
+      "bytes": 111798,
+      "text_file": "pdfs/117e11e05a1d6fdc.txt",
+      "text_sha256": "e308de4467665ae3393cefb386f31e8a21432a13e67e0a9e81070aeac3512e64",
+      "text_pages": 14
+    },
+    {
+      "file": "pdfs/fd5ebd19f3f6701b.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005trans11.pdf",
+      "sha256": "82e465c61a50779d12db11da3bc4a85930b656a4be6355a5571a5e8a7b593258",
+      "bytes": 52399,
+      "text_file": "pdfs/fd5ebd19f3f6701b.txt",
+      "text_sha256": "3e0cbf1923849f9ea3e739df32884d29bfbd8ffd4386323fb180575be2c9309f",
+      "text_pages": 10
+    },
+    {
+      "file": "pdfs/c3f312094b59c691.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005trans12.pdf",
+      "sha256": "54727bacb6821703831d507e109940801fe5378287ceea6c58b8ed4d02039c64",
+      "bytes": 65362,
+      "text_file": "pdfs/c3f312094b59c691.txt",
+      "text_sha256": "031420e95b6fb36a6df7bc35f6efe1f865218a30889a1b28be5f138975eaa11e",
+      "text_pages": 14
+    },
+    {
+      "file": "pdfs/760d6f33397de714.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005trans13.pdf",
+      "sha256": "882d51eb5b46b0baa164c1b85b29c5d8b26c9a0e2ee52531a30adb280282bf64",
+      "bytes": 120010,
+      "text_file": "pdfs/760d6f33397de714.txt",
+      "text_sha256": "361b996fa86d853e83debc4370d17562dab38dc9be0007efeae9a5767e35d840",
+      "text_pages": 24
+    },
+    {
+      "file": "pdfs/db5dfbdd7e24a8a1.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005trans14.pdf",
+      "sha256": "e797b99e70ebf4a699b0fe2686c8adab66fcd3c4ff219fd43105b7f78c663a84",
+      "bytes": 79977,
+      "text_file": "pdfs/db5dfbdd7e24a8a1.txt",
+      "text_sha256": "433a5ee50d4eb3bee49180dfd3461a81e5904461410324f9cf4bd74ac32721aa",
+      "text_pages": 18
+    },
+    {
+      "file": "pdfs/c8003319df5c5772.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005trans2.pdf",
+      "sha256": "e86fd59ab111da8b5e9bff23032654c6785b44d505d9bf32aa3aa69ceb562109",
+      "bytes": 68006,
+      "text_file": "pdfs/c8003319df5c5772.txt",
+      "text_sha256": "12b2a861fb0403583e52de01fe71044e29ca9eb08f50f9ff1a3a68663cdc42d5",
+      "text_pages": 14
+    },
+    {
+      "file": "pdfs/f994b0344e7cce92.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005trans2_CVT.pdf",
+      "sha256": "4645928db654a080700b21a8d11661f121b42985331481123fe277a54819a72d",
+      "bytes": 135473,
+      "text_file": "pdfs/f994b0344e7cce92.txt",
+      "text_sha256": "67cf3016bb7b585569b83d53a8e403b928c657eb66b81bde7342aa751960a490",
+      "text_pages": 27
+    },
+    {
+      "file": "pdfs/727888a417f75561.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005trans3.pdf",
+      "sha256": "e161a6406cc2aefdb1a3bd094b212d0ae891885c038f38c6b94b12d703b907a8",
+      "bytes": 59678,
+      "text_file": "pdfs/727888a417f75561.txt",
+      "text_sha256": "22f81c81a5aaed01cbe5ed180175371851ace7e03fe0156df8946e6dac4f5656",
+      "text_pages": 11
+    },
+    {
+      "file": "pdfs/204004ef20f3cc81.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005trans4.pdf",
+      "sha256": "7fd19e1456c51ea3f703a91f888de13747bd2c369a173ad568875ffb619b1cb0",
+      "bytes": 207640,
+      "text_file": "pdfs/204004ef20f3cc81.txt",
+      "text_sha256": "17253cffaebf26cb66a6c5f591bebd378a143477c6c67d0507e10adab122ebcc",
+      "text_pages": 21
+    },
+    {
+      "file": "pdfs/c0f7d6f4e536bebb.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005trans5a.pdf",
+      "sha256": "733ec0560b7ff1cfe1ead965552b82bd40c194c4d466231afdf045625b6a3ecf",
+      "bytes": 66745,
+      "text_file": "pdfs/c0f7d6f4e536bebb.txt",
+      "text_sha256": "05a59c10fe7af194a8c60c87c1143a14cc5132dfa4e90eee33cf1c4a87c3716e",
+      "text_pages": 13
+    },
+    {
+      "file": "pdfs/fe15f93dde47456b.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005trans5b.pdf",
+      "sha256": "f5af515507ae75e922c8a07bf76ef8379b81fc5f5ad099d42bc677b1119be822",
+      "bytes": 53537,
+      "text_file": "pdfs/fe15f93dde47456b.txt",
+      "text_sha256": "132fec5b9d251fdfc6e916f404f8712c9ab7243dbd80f3c0ae7a417758c9190c",
+      "text_pages": 8
+    },
+    {
+      "file": "pdfs/0212d2c573f5c617.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005trans6_4L60E.pdf",
+      "sha256": "ef429cd703e3989ee4c50d64b890e675c5bbbffe8b95f038bc42b2b01d7b5900",
+      "bytes": 64958,
+      "text_file": "pdfs/0212d2c573f5c617.txt",
+      "text_sha256": "5a872d10938769ab035631a3a69ce00c640b1f762c13cc3cee416a1ac83a2a5b",
+      "text_pages": 13
+    },
+    {
+      "file": "pdfs/36beb0e0a72fdba2.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005trans6_4L80E.pdf",
+      "sha256": "1c3aaa883c6a29dea4720d4c519a3ec6bc17bf223462ce7b1bc581929b0d12f9",
+      "bytes": 43563,
+      "text_file": "pdfs/36beb0e0a72fdba2.txt",
+      "text_sha256": "9a7282e2c3873660d0b869d9a07d92e30df403550329a02b28ab1f665bcdf769",
+      "text_pages": 12
+    },
+    {
+      "file": "pdfs/7829cec0fca04e7d.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005trans6_4L80E_CNG.pdf",
+      "sha256": "c8dd2cba4fdf113a0f087e1bb03f074a3d5ce651cb538779aedc46312d674b54",
+      "bytes": 44199,
+      "text_file": "pdfs/7829cec0fca04e7d.txt",
+      "text_sha256": "1b12898812944a696733dbd3e6979ed9bfd8c38296ccc8dcb2b9dc48d2165428",
+      "text_pages": 12
+    },
+    {
+      "file": "pdfs/ae40a167a7706c0b.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005trans6_L81_Allison.pdf",
+      "sha256": "46fb793ac4757e868bfad58d2628d0aa1d34c4275749e37bef8bf2add94dc1f0",
+      "bytes": 90419,
+      "text_file": "pdfs/ae40a167a7706c0b.txt",
+      "text_sha256": "ba95236df8f765cc5c7b08cadca79e9be0ed5a41470a320da0316de513886629",
+      "text_pages": 26
+    },
+    {
+      "file": "pdfs/df0bbbed509f145a.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005trans7.pdf",
+      "sha256": "b0e55780a62e318e938d55721f217051b9fed7b04a3b320646c87737fddae2cd",
+      "bytes": 78161,
+      "text_file": "pdfs/df0bbbed509f145a.txt",
+      "text_sha256": "682abf04118eaa800268cf53a058df1497d7e677fd759a50a8c6957c23095b51",
+      "text_pages": 9
+    },
+    {
+      "file": "pdfs/d8e18071d7137d55.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005trans8.pdf",
+      "sha256": "cbf62308b02fa4809bb7f316f09ee2554dde7fd559ca32b5cf608b7a4bfbcd91",
+      "bytes": 75143,
+      "text_file": "pdfs/d8e18071d7137d55.txt",
+      "text_sha256": "9fc81715155640aca18e7d5d20b3502d494cb3b2c727327d0a7d0c8cc35781ca",
+      "text_pages": 17
+    },
+    {
+      "file": "pdfs/c59c07cce5a28bcc.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2005/2005trans9_Allison.pdf",
+      "sha256": "f18a6536e41509ddf4e3bd13700a687e4f56ef0c8569171692c8e11ee102d803",
+      "bytes": 74803,
+      "text_file": "pdfs/c59c07cce5a28bcc.txt",
+      "text_sha256": "60e3138a2421a2125caa39b239aba2b1a7bc5d789fdfc851bbafff3ca70022f3",
+      "text_pages": 15
+    },
+    {
+      "file": "pdfs/13f9bcdd91be8f7b.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006_trans_eng12.pdf",
+      "sha256": "07e3105104479d44fbfe002cff7519e3778befc052da9ea5c7fffd92ba4c451b",
+      "bytes": 149672,
+      "text_file": "pdfs/13f9bcdd91be8f7b.txt",
+      "text_sha256": "23a089319df8085867955424338cf3783f4d2f0607e15b6bff07712832c093b8",
+      "text_pages": 19
+    },
+    {
+      "file": "pdfs/756434f27792de3d.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file1.pdf",
+      "sha256": "28ddc3872292239d1140378145f8346b5eb4331f36f9a66729e952ce39a039da",
+      "bytes": 323290,
+      "text_file": "pdfs/756434f27792de3d.txt",
+      "text_sha256": "1e2eaaa8eb8060a9564f531d0da6331999ff7258bb194ae310ca7d5f2df6bac7",
+      "text_pages": 49
+    },
+    {
+      "file": "pdfs/25f8a8e674b36fed.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file10.pdf",
+      "sha256": "6c15234e061ab4e91df90025a8c3547369929605aa59f9e9bbe8d76996ef3e38",
+      "bytes": 222625,
+      "text_file": "pdfs/25f8a8e674b36fed.txt",
+      "text_sha256": "ceada3740c3602527e175eee8ff7fb0f23169612db61596b750dde50738e7bf6",
+      "text_pages": 49
+    },
+    {
+      "file": "pdfs/73855e0890592202.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file11_EHPS.pdf",
+      "sha256": "3af3dbe008615f29ce797e3c659704e00648804ea03461b1cc118cab6013da77",
+      "bytes": 21307,
+      "text_file": "pdfs/73855e0890592202.txt",
+      "text_sha256": "b1f8c040db623f306c9f4941d654037895ed1e7ddd608dfb0a79e4f9231b4c03",
+      "text_pages": 2
+    },
+    {
+      "file": "pdfs/2e6a5acdb112b49f.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file11_ESCM_BECM.pdf",
+      "sha256": "760e1b47665cd823e8b028bdde0accd8d9cfe3370860cc9c82efb5556182cbb8",
+      "bytes": 41206,
+      "text_file": "pdfs/2e6a5acdb112b49f.txt",
+      "text_sha256": "79d1d8661bfb6070bd6def84d956079e7180817607ddb344e1b5375fcf5140f3",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/4fc3f43eab83f196.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file11_HCM.pdf",
+      "sha256": "2d6e7af174b873675bc82b0986899e75c050332787d7d0eb21a682c07102a9a4",
+      "bytes": 32106,
+      "text_file": "pdfs/4fc3f43eab83f196.txt",
+      "text_sha256": "0a783ba6ce3a68ec550335b5ae462b0203822e28f4664b894d0c44ca040ad0d0",
+      "text_pages": 6
+    },
+    {
+      "file": "pdfs/61cf792f314bd21f.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file11_PCM.pdf",
+      "sha256": "4146478d88caa0e3bf26c5d4a10e6334fc6622bda3395fb7a3119205f070111b",
+      "bytes": 181636,
+      "text_file": "pdfs/61cf792f314bd21f.txt",
+      "text_sha256": "17de11f8b53172b13c9221165b6eba0cf9f4e68ad3432268243627d03e7f749d",
+      "text_pages": 42
+    },
+    {
+      "file": "pdfs/03c8fe1c9ae5b188.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file11_SGCM.pdf",
+      "sha256": "eae16b3ee9ee9f7f494d7be93772f981098ff19ad97f951b18e842e472c601d2",
+      "bytes": 34551,
+      "text_file": "pdfs/03c8fe1c9ae5b188.txt",
+      "text_sha256": "e9d48afb00adc5055c9e1a1521df6d39f3856c51ea91950eaaddb6f135b8144d",
+      "text_pages": 5
+    },
+    {
+      "file": "pdfs/a65eeccd0f58372b.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file13.pdf",
+      "sha256": "8a59e475af10c48eed23e6fee8cff5389e41b3fc36396bf7d8f4df73fd237197",
+      "bytes": 357534,
+      "text_file": "pdfs/a65eeccd0f58372b.txt",
+      "text_sha256": "5c32f1434dcf1bd8af7bfa26b62617aaa59a7075280953c5e16f38f93180ff25",
+      "text_pages": 47
+    },
+    {
+      "file": "pdfs/6b30d0ee1f59b824.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file14.pdf",
+      "sha256": "44f21f542be99a1bbf7cc7413952e0c9189b2162e88b98feb87916916c5fd203",
+      "bytes": 147281,
+      "text_file": "pdfs/6b30d0ee1f59b824.txt",
+      "text_sha256": "e9874fc58b9e88c567ca2b472b00a8d6377ed601d357409c449af8ce591256b1",
+      "text_pages": 31
+    },
+    {
+      "file": "pdfs/136be7061f560c9e.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file15.pdf",
+      "sha256": "5ac3312a37990dfb164054dcc110c58425c4eaca9264b8148051b6c85b6565b9",
+      "bytes": 343061,
+      "text_file": "pdfs/136be7061f560c9e.txt",
+      "text_sha256": "b24d1bc1254ed04dba92ce9adbd0f56daaaca07868f6a7639e0f2aabd97187a8",
+      "text_pages": 63
+    },
+    {
+      "file": "pdfs/1cc0e167a3e9dd92.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file16.pdf",
+      "sha256": "e67b3804097c12e64a3592521ec3f5f69100db0112d6405d8d05bde3ebe4d800",
+      "bytes": 105767,
+      "text_file": "pdfs/1cc0e167a3e9dd92.txt",
+      "text_sha256": "24ead98617c350f8d569b2db8b3569ff9c5f2fbcc559152a714a73c91d463e54",
+      "text_pages": 17
+    },
+    {
+      "file": "pdfs/1d965d4668890ede.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file17.pdf",
+      "sha256": "cd7daee97d3cbacaf29870b41de2e7500ac7926a1f70237e3ee776232336648d",
+      "bytes": 233392,
+      "text_file": "pdfs/1d965d4668890ede.txt",
+      "text_sha256": "65af95be40310019bc2c862c93ed908d140bcc72ba84e4bcd9086cf1811b398a",
+      "text_pages": 57
+    },
+    {
+      "file": "pdfs/928c9b3f8703e1d4.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file18.pdf",
+      "sha256": "ea074fece03d68e5465bc10ff71a5d2582c554a03bc4074337f02e88810221db",
+      "bytes": 90155,
+      "text_file": "pdfs/928c9b3f8703e1d4.txt",
+      "text_sha256": "2709f6606191104165417a8f755a7607a632f9598b678c37081dc07cd677bb8d",
+      "text_pages": 13
+    },
+    {
+      "file": "pdfs/48a62d05e88aa901.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file2.pdf",
+      "sha256": "5d2ccfffe37b265a20f6950a048bcd49b1870be22a5bbacdf1b2b1207e28ef99",
+      "bytes": 92329,
+      "text_file": "pdfs/48a62d05e88aa901.txt",
+      "text_sha256": "21988b89eec7959c192e95dbe1058d4219012d79749049c9f250349f185f8968",
+      "text_pages": 18
+    },
+    {
+      "file": "pdfs/b88e1f612b95c9b9.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file3_a.pdf",
+      "sha256": "a1bed2b56adac6cf5f3b10f827fff799cde26672fd174b12b1ad599385180d69",
+      "bytes": 149087,
+      "text_file": "pdfs/b88e1f612b95c9b9.txt",
+      "text_sha256": "d64fa6de244de8ffba982ca0d8a9e71a67ddddc87864419545e0437f26c1c155",
+      "text_pages": 47
+    },
+    {
+      "file": "pdfs/ff81f08a35608ca5.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file3_b.pdf",
+      "sha256": "72ed5c12ef0dd8b027e884735bd354d26dd59e5e1df9708e53486984e985c86c",
+      "bytes": 146117,
+      "text_file": "pdfs/ff81f08a35608ca5.txt",
+      "text_sha256": "3810ccf53eba968b96a4ea7b4b821c1955b32da557f38b0ec3498161ee48f1e5",
+      "text_pages": 25
+    },
+    {
+      "file": "pdfs/f4290b9e70f97fb5.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file4.pdf",
+      "sha256": "0c0d8cb5eb194dddff15e30bd4a51ae3b5f896cc82bad5077d4e8c5a7d7de354",
+      "bytes": 327475,
+      "text_file": "pdfs/f4290b9e70f97fb5.txt",
+      "text_sha256": "10b2bb014ec1cc82b120f7c908032d9ca7b19a7bac6546e69e3f5d32c0191fe9",
+      "text_pages": 85
+    },
+    {
+      "file": "pdfs/333553c73f31318b.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file5.pdf",
+      "sha256": "a6903647829b2588a190c131510466d661339d7d46d705d51860baee4eb2c575",
+      "bytes": 177434,
+      "text_file": "pdfs/333553c73f31318b.txt",
+      "text_sha256": "2ab76f9b86061d4b35a4909870c607346ca40a7ca0d8bdfaf8a1050f931a7882",
+      "text_pages": 46
+    },
+    {
+      "file": "pdfs/2dda2f7c0748cc0e.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file6.pdf",
+      "sha256": "d2797119f1ba6ca9b89eddde1a79b06db8c4a0ccade2afc116b7c1daae3b55ae",
+      "bytes": 196461,
+      "text_file": "pdfs/2dda2f7c0748cc0e.txt",
+      "text_sha256": "cb9fccd082fcad9dc068ec4cdb7509acbe2ab6b578f382ed2e279fa8ad44ce9a",
+      "text_pages": 54
+    },
+    {
+      "file": "pdfs/89ee6c3f500a6988.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file7.pdf",
+      "sha256": "8327816228d53f45f5de4baa09735337cd4e7b935f05bbfa3c6aff61efa4ed5e",
+      "bytes": 85575,
+      "text_file": "pdfs/89ee6c3f500a6988.txt",
+      "text_sha256": "ac6919b3acce7c8f0231d36a69ef335a09e75b7091396bc49ff972572ac58991",
+      "text_pages": 22
+    },
+    {
+      "file": "pdfs/4feff6307b0d1801.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file8.pdf",
+      "sha256": "e2bdd2af35e55aaec9ed44b26e4f6d580eb8ac88669fb1f2ede32c9cffeb9871",
+      "bytes": 147832,
+      "text_file": "pdfs/4feff6307b0d1801.txt",
+      "text_sha256": "dfd14a8fab0f39f7dad417556b065c661b116129c836c26cada618d0dcbb0f89",
+      "text_pages": 33
+    },
+    {
+      "file": "pdfs/84de7823611e5250.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file9.pdf",
+      "sha256": "eee8a2865ee035d15ea866d5fccf2acb4982d1703767c552b959179d17503cf3",
+      "bytes": 56988,
+      "text_file": "pdfs/84de7823611e5250.txt",
+      "text_sha256": "58e829175ff59c6233743faa33d675801c21accd9e37dc3bd80344dee452af2c",
+      "text_pages": 19
+    },
+    {
+      "file": "pdfs/b4fd03e2af31bf83.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006fileAveo_AT.pdf",
+      "sha256": "6e8bd54bd7536809c6bcb572b5453d57fe953f9762575a57d9873cf9796c7304",
+      "bytes": 275333,
+      "text_file": "pdfs/b4fd03e2af31bf83.txt",
+      "text_sha256": "fde67931d80ec9f4040b81ef7eeb9daf968b9af25853b8e2447b3d8fb7b5cb1f",
+      "text_pages": 63
+    },
+    {
+      "file": "pdfs/bfef9d7e7e830c5c.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006fileAveo_MT.pdf",
+      "sha256": "9d65639b0b1d3a55d53b67d27e4664bf2a8a45b640ef244bde751660d0d2a354",
+      "bytes": 284941,
+      "text_file": "pdfs/bfef9d7e7e830c5c.txt",
+      "text_sha256": "ffd16dbd1f3aa5e8d498eb131fb61625197e4db76823439ed6ae48397f98f79f",
+      "text_pages": 63
+    },
+    {
+      "file": "pdfs/61fa79e148f7e3a1.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans10_a%20.pdf",
+      "sha256": "5c30e5c55ea4908f7795e491ee70fdcfcf41d2f2cb7c1b35d67ce2dcd1449b91",
+      "bytes": 136496,
+      "text_file": "pdfs/61fa79e148f7e3a1.txt",
+      "text_sha256": "f96d580586c15e1e1d77948ba1e992dea6e436acc73e1441aa1da9fb458632c2",
+      "text_pages": 17
+    },
+    {
+      "file": "pdfs/fb2ad617be90712e.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans10_b%20.pdf",
+      "sha256": "6366e3eef94eeee72521162f9fa0f7595b45a068f1e4cc05f5db605961dc99fe",
+      "bytes": 133831,
+      "text_file": "pdfs/fb2ad617be90712e.txt",
+      "text_sha256": "3a8a30bf6d27845490279e5a00532aa15e3a43670bcfc67484c51904eeb40761",
+      "text_pages": 17
+    },
+    {
+      "file": "pdfs/c6b0ef4ac31276b7.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans11%20.pdf",
+      "sha256": "e78bca3601c44a0b6db8ddfdeb00331c70e5474abb7281408470f1ffe1822458",
+      "bytes": 39556,
+      "text_file": "pdfs/c6b0ef4ac31276b7.txt",
+      "text_sha256": "2b530f8ac899366b657361a32365eb984a15a165758f20682cb797b097c9d162",
+      "text_pages": 6
+    },
+    {
+      "file": "pdfs/d855b2182ee28b35.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans13_a%20.pdf",
+      "sha256": "efffb1907f206184c7c8ca771d94424a727e15eb5553d123dc45c873bfe23b92",
+      "bytes": 68274,
+      "text_file": "pdfs/d855b2182ee28b35.txt",
+      "text_sha256": "eeafc02f91867482571c9ab7aba02f06a62d316d7eceabce2afce0c26f553957",
+      "text_pages": 10
+    },
+    {
+      "file": "pdfs/18d61dc451b2f20e.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans13_b%20.pdf",
+      "sha256": "20a68517bf43b48a28b89f1b5327ffc98944e1af42a032a28c71656b0cb0200f",
+      "bytes": 69974,
+      "text_file": "pdfs/18d61dc451b2f20e.txt",
+      "text_sha256": "dd2beb83ee62c1c8f34274460993d9946566f0033b3c846d630510ed31ffb591",
+      "text_pages": 10
+    },
+    {
+      "file": "pdfs/e733f34e92a87479.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans13_c%20.pdf",
+      "sha256": "dfdb641153dd4bba8b9d3fd1284b64ab0bb4c46ea65773e2f0ce2a0f95205dd9",
+      "bytes": 198778,
+      "text_file": "pdfs/e733f34e92a87479.txt",
+      "text_sha256": "e48a14f442a0ecf77b765c5b04ca810e4dd7f284707b8ff78048ebb9ea7cfa9f",
+      "text_pages": 26
+    },
+    {
+      "file": "pdfs/175983f452336c08.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans14%20.pdf",
+      "sha256": "49f93240c71a631c6db92e57f4eb6af006c1aef30b619d69fb1bd922f1a89448",
+      "bytes": 82301,
+      "text_file": "pdfs/175983f452336c08.txt",
+      "text_sha256": "8e42cb1cdaa2fe6bbb9aa76c19051adb9264cfc70f37becb0df076578dddd4c3",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/51f2d70616f4787b.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans15%20.pdf",
+      "sha256": "c244ee6c64293b8dc934ded2a4f543bf34bbeb6ca6051d1ede198902b6325152",
+      "bytes": 57127,
+      "text_file": "pdfs/51f2d70616f4787b.txt",
+      "text_sha256": "91e5cc8fdcc73bc49614c41e6a85c248aebb07746f710019fe798edf1f0dadbb",
+      "text_pages": 9
+    },
+    {
+      "file": "pdfs/8121b7352d8cf235.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans16%20.pdf",
+      "sha256": "933013bfb24ba53d93a8fd32a0314db180af3f331eb94d1c3a42f7205bc0e9f3",
+      "bytes": 72533,
+      "text_file": "pdfs/8121b7352d8cf235.txt",
+      "text_sha256": "5cb7022423f1952da76d4446a3bb074c1b56af532910479ad126e1730b1c004b",
+      "text_pages": 21
+    },
+    {
+      "file": "pdfs/cc5f96acddf1b3c2.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans17%20.pdf",
+      "sha256": "eeb7c7ce7770b40a3e34de6ff13000ebeac38253ad9d7298a195f0c9382caa79",
+      "bytes": 51075,
+      "text_file": "pdfs/cc5f96acddf1b3c2.txt",
+      "text_sha256": "fd286fc8798fe705c429a11cbdf677f7854c9e96ec18f4be80098c059f86c941",
+      "text_pages": 8
+    },
+    {
+      "file": "pdfs/3db67a8e9f97fbd6.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans18%20.pdf",
+      "sha256": "9243686b61ffefa00d9106bd2e96cd869b6131636e8c29e115cb06ad05e7c557",
+      "bytes": 27277,
+      "text_file": "pdfs/3db67a8e9f97fbd6.txt",
+      "text_sha256": "5ab876400759f47bbaa3ad6a218ee062b1842fe1e9b781d1d1300792c016ca33",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/aa1e118087e58584.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans1_a%20.pdf",
+      "sha256": "43ec7395da4d5e99f758ee48c9d002da3da5b0e13e1fb468ac9c0d99f5104ab6",
+      "bytes": 41652,
+      "text_file": "pdfs/aa1e118087e58584.txt",
+      "text_sha256": "40684ec86212554a666a34323a42f7138bc35ea93f213025d2ccd4fc4fbf03d1",
+      "text_pages": 6
+    },
+    {
+      "file": "pdfs/0bb05661cb0c9537.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans1_b%20.pdf",
+      "sha256": "91e02fe975a33de129993dba6d301244bb9166542871f7b8827582036a18ab75",
+      "bytes": 35717,
+      "text_file": "pdfs/0bb05661cb0c9537.txt",
+      "text_sha256": "4aa0846e7d4f051e80b2ef2b9eabfaebaba6f466b37bda4f475021efddc07a29",
+      "text_pages": 12
+    },
+    {
+      "file": "pdfs/a8acffd4dc96b283.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans2%20.pdf",
+      "sha256": "54a759225ce74a3397f5dbef4614cc7090f962b5ae0add30ae0bc0547e111c1f",
+      "bytes": 40887,
+      "text_file": "pdfs/a8acffd4dc96b283.txt",
+      "text_sha256": "8c6f3d24fc10910daf0f9c15725ed098bcae7dbf28a10293d916d81311c7b3d0",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/a87a4c4904d4009d.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans3_a%20.pdf",
+      "sha256": "a8b62a851dfd03def80e6d9a5cf03ed08a866fd2048ed97818352771531e1acd",
+      "bytes": 40217,
+      "text_file": "pdfs/a87a4c4904d4009d.txt",
+      "text_sha256": "4aa1ab12f909bd2dafe37e45cd9275ee64ddb5df5945e2ed6ec1be68509f7acd",
+      "text_pages": 14
+    },
+    {
+      "file": "pdfs/72b97df447ed9d4d.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans3_b%20.pdf",
+      "sha256": "717dfaab938283992d0974c223a3e57abd8a7e314f819ed797b1105c175b82d0",
+      "bytes": 56787,
+      "text_file": "pdfs/72b97df447ed9d4d.txt",
+      "text_sha256": "65513f8eeecb3a39871f66945135b63dffdf6ce6bd193148015aa27c6b31f24d",
+      "text_pages": 9
+    },
+    {
+      "file": "pdfs/9ad509ab125994ea.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans4T65E%20.pdf",
+      "sha256": "d38735cf6726199f29d2f1fa11da57f3bbb2e7baeb1dbacad66bce22c1706ece",
+      "bytes": 96792,
+      "text_file": "pdfs/9ad509ab125994ea.txt",
+      "text_sha256": "bff998740a122bdc54cb91d151da6a025a12ec9b2b73f7dacb08c2e6f3b87a0d",
+      "text_pages": 20
+    },
+    {
+      "file": "pdfs/8bbc108fcbcb43f4.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans4_a%20.pdf",
+      "sha256": "5605dcd8649440a629c18727568aa48d35dda9ab2f0f579e6fb03ad38b92a462",
+      "bytes": 90550,
+      "text_file": "pdfs/8bbc108fcbcb43f4.txt",
+      "text_sha256": "9af21a8932f8ebede4d9804b51d2a0b0cf8ab58867b44646a468fc6856ff882f",
+      "text_pages": 12
+    },
+    {
+      "file": "pdfs/d1c2897c82ef3d11.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans4_b%20.pdf",
+      "sha256": "b44f4bd027b9f29df1bcb777058786d69b874128967b850a208df9b367a01e73",
+      "bytes": 32738,
+      "text_file": "pdfs/d1c2897c82ef3d11.txt",
+      "text_sha256": "28fd99b7ddbfdc6374959778090eb9d1215fa86e9d419c05ebb99c72cf413d73",
+      "text_pages": 4
+    },
+    {
+      "file": "pdfs/c253dbcb4041f2d4.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans5_a%20.pdf",
+      "sha256": "1cf94ffc27e4736906615e9359a6cb679b776cfe41760d3b271e58287de04c1d",
+      "bytes": 65227,
+      "text_file": "pdfs/c253dbcb4041f2d4.txt",
+      "text_sha256": "bfec6eac527027b4fd0b8392b339182843a574e1a04cdd340efc7f433f2b026d",
+      "text_pages": 11
+    },
+    {
+      "file": "pdfs/e7f5249b4c6f9080.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans5_b%20.pdf",
+      "sha256": "98d27045c8cbff027fca541b1f868c06855b5200888a0b3da0789fe1bf69b93b",
+      "bytes": 77024,
+      "text_file": "pdfs/e7f5249b4c6f9080.txt",
+      "text_sha256": "c76e69fd0584b73dd1978692dbb51703c1f1dbe66328a03a956eada93628b907",
+      "text_pages": 8
+    },
+    {
+      "file": "pdfs/74391de920f3b0e3.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans6_a%20.pdf",
+      "sha256": "322560f2c3d4a4ff5592c69f289a8553d9811534bd4616e4dc060f57957c69bb",
+      "bytes": 44767,
+      "text_file": "pdfs/74391de920f3b0e3.txt",
+      "text_sha256": "558aaf1aa0526cd9245068632d45d6ee09cad5635f7d8780379f1f32eda38172",
+      "text_pages": 6
+    },
+    {
+      "file": "pdfs/add5567473099906.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans6_b%20.pdf",
+      "sha256": "76f29d42ec799e20322130a5868f418b81cd9be59bc2c803e33e8cc28ddc2f30",
+      "bytes": 42846,
+      "text_file": "pdfs/add5567473099906.txt",
+      "text_sha256": "68622a1dc915f878f6bf5e69c4e06144131656721ab6ea0dfbde2237a5bd78c1",
+      "text_pages": 8
+    },
+    {
+      "file": "pdfs/6b54e403e1c6b0c1.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans6_c%20.pdf",
+      "sha256": "811abadbb37d1e3f398b469a117cf895961f5dd7acef67c8e9b041cbcfd44cf4",
+      "bytes": 75786,
+      "text_file": "pdfs/6b54e403e1c6b0c1.txt",
+      "text_sha256": "24fb52e653d5871d2221b8b850272eba40a76e227fc93d8239df37a555caad9d",
+      "text_pages": 22
+    },
+    {
+      "file": "pdfs/8301a5ce738258f3.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans7%20.pdf",
+      "sha256": "73e2b5b7aa0cae2708e2f7bcf0ea10699d0458544094e705caa81b329424206b",
+      "bytes": 24765,
+      "text_file": "pdfs/8301a5ce738258f3.txt",
+      "text_sha256": "2cbc071ca2c74e11ee13d0dc196f9b54b306b4df457fec62514bdde9f763f4b1",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/06544890f4f6e38b.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans8%20.pdf",
+      "sha256": "7876b214a591e64291ae3b8b15b3adc8b116ffe5d97b3ecceb456d1fc2766416",
+      "bytes": 109592,
+      "text_file": "pdfs/06544890f4f6e38b.txt",
+      "text_sha256": "5908c8b0ce5f2ac746ccbe61b275867d13958c06112f72cf57b256c7e393fcba",
+      "text_pages": 20
+    },
+    {
+      "file": "pdfs/7742ff2752186b33.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006trans9%20.pdf",
+      "sha256": "a2bfbdd75763ff101b35bf8a919fe7d66f2101e06f8df807048aca978de0e52d",
+      "bytes": 37478,
+      "text_file": "pdfs/7742ff2752186b33.txt",
+      "text_sha256": "041ba7972662b176d27232d590ae970484a4280f3cfc8b92114103be60ac5bd3",
+      "text_pages": 11
+    },
+    {
+      "file": "pdfs/16fcb84c89919046.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07%20GRP01%20All%20Transmissions.pdf",
+      "sha256": "91f25eced94a5e18666ad73ff98f045291f3b5d4f76bf7a6bef12a64c35e99e4",
+      "bytes": 145802,
+      "text_file": "pdfs/16fcb84c89919046.txt",
+      "text_sha256": "2da291ca843130bdfa25839146d749fac533a5b3e939df5e9d6a5262b63117e5",
+      "text_pages": 15
+    },
+    {
+      "file": "pdfs/cc636aec0ad04b46.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07%20GRP02_All%20Transmissions.pdf",
+      "sha256": "e6537ea06b637fd148d48478fc173acb94c0df1eb22374993c2ebb95ff143eb4",
+      "bytes": 139919,
+      "text_file": "pdfs/cc636aec0ad04b46.txt",
+      "text_sha256": "c276649b8eea638f622971844a5e8f45641584f4e428a3db229e0217b0b31711",
+      "text_pages": 9
+    },
+    {
+      "file": "pdfs/a8334848ea3d9310.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07%20GRP03_All%20Transmissions.pdf",
+      "sha256": "c2f05b2a231e65f3134e28afcc5529153fa6de524f6242ea9ca5dcc7acffeaf8",
+      "bytes": 171266,
+      "text_file": "pdfs/a8334848ea3d9310.txt",
+      "text_sha256": "2ba53350f1a67f88a4cd1da65b0623a52332fdb1fe677922ca3171a40c35ea72",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/49c945551c2c6c76.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07%20GRP04_All%20Transmissions.pdf",
+      "sha256": "123385b0745778bc397dd4015210cba31de0e418a7a911a3562da4b7a3773889",
+      "bytes": 65849,
+      "text_file": "pdfs/49c945551c2c6c76.txt",
+      "text_sha256": "13396af39075b1b5610a94e12c5fc53eeb61d304d28e45a49dadd414055d2ec2",
+      "text_pages": 6
+    },
+    {
+      "file": "pdfs/1bb9438743f22c29.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07%20GRP05_All%20Transmissions.pdf",
+      "sha256": "9df0195ef1271229dc944d5b4321e5651990ab2f4b128054675191e0ff0cd0a9",
+      "bytes": 54448,
+      "text_file": "pdfs/1bb9438743f22c29.txt",
+      "text_sha256": "a59dac4e70224a65552b4083d7e001225f8891fedc391f505f0042d91ee1cd5c",
+      "text_pages": 12
+    },
+    {
+      "file": "pdfs/795b4f8481737426.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07%20GRP06_All%20Transmissions.pdf",
+      "sha256": "8e81c67f7480b428b5eeaf101542797913b480452994adbe7bff5161f7fb8e12",
+      "bytes": 214481,
+      "text_file": "pdfs/795b4f8481737426.txt",
+      "text_sha256": "000f80f45bd452bccf5f6aaa0ec0b9c2b8cf7b500d6acb962f540b3135712634",
+      "text_pages": 20
+    },
+    {
+      "file": "pdfs/498f997cdee32402.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07%20GRP07_All%20Transmissions.pdf",
+      "sha256": "ab8bf2044f624805cac5ca19d60e37e545ad2a1917b0cd147a45e6911ea34d4f",
+      "bytes": 94325,
+      "text_file": "pdfs/498f997cdee32402.txt",
+      "text_sha256": "fd5823000b4f8e211a001b274c8429f11bbad84f27c3770a56fafc0e94d0025c",
+      "text_pages": 6
+    },
+    {
+      "file": "pdfs/29fb19340745ed81.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07%20GRP08_All%20Transmissions.pdf",
+      "sha256": "36b4daf12d4aa9478948e8f0fd6b0427a793e51f48f18465b147de3e17926f5e",
+      "bytes": 114104,
+      "text_file": "pdfs/29fb19340745ed81.txt",
+      "text_sha256": "67245c5f33f2935acc9e2e475c534aebdc5201d02a5d6dd394b0ce29781ac8b1",
+      "text_pages": 9
+    },
+    {
+      "file": "pdfs/846c7fbae75ad636.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07%20GRP09_All%20Transmissions.pdf",
+      "sha256": "be2b74666bb193b99989fee04c884eeb302dec3cc66f49ac1745e17429c94b09",
+      "bytes": 107648,
+      "text_file": "pdfs/846c7fbae75ad636.txt",
+      "text_sha256": "4fdbce92afa4526f24ba57d2eaec136c9aed103e5ef449fa8cf510756eb435dd",
+      "text_pages": 8
+    },
+    {
+      "file": "pdfs/e1678cefb3d2b81e.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07%20GRP10_All%20Transmissions.pdf",
+      "sha256": "6ab49d3206af1099f7078dbe55aec7487f6a59a31e47d7ca2540cf82df978415",
+      "bytes": 91108,
+      "text_file": "pdfs/e1678cefb3d2b81e.txt",
+      "text_sha256": "86f96bd4cb18b9163149be09c3cab9cb3e485a9aa63911b479e1cdf92595f4da",
+      "text_pages": 5
+    },
+    {
+      "file": "pdfs/5533227b661c16c0.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07%20GRP11_All%20Transmissions.pdf",
+      "sha256": "678b422f91bc5d5fa8bbb586b28b6d6aa0bbb1bd70d76419a5e617cf605626bc",
+      "bytes": 233189,
+      "text_file": "pdfs/5533227b661c16c0.txt",
+      "text_sha256": "14a803063e1fb84e2828ba56d4872dbc2d57441619744b84a61d847bdc7a6052",
+      "text_pages": 24
+    },
+    {
+      "file": "pdfs/22a39118fad62b4a.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07%20GRP12_All%20Transmissions.pdf",
+      "sha256": "1bf5b222eb136ae23b2a4f873a76695a769394c194e80c97377fbe0e15a076c4",
+      "bytes": 130877,
+      "text_file": "pdfs/22a39118fad62b4a.txt",
+      "text_sha256": "1b2adc919843d754b7e20d88bbd923c0b85b8382c9121fd1463a3c9e0a659c17",
+      "text_pages": 12
+    },
+    {
+      "file": "pdfs/110c216ddc1cafb7.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07%20GRP13_4T80E%20LD8_L37.pdf",
+      "sha256": "09ab4d6f692c9c60b91c8771f78a7ee17ce4fb9c810e1886c03c620707a9bac3",
+      "bytes": 92705,
+      "text_file": "pdfs/110c216ddc1cafb7.txt",
+      "text_sha256": "a77cefed4b75f64507612c4e089953d3875d390904d4a17748dffd1593610a5e",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/7236d6d2caebba09.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07%20GRP13_6L80E_6L50E%20LH2_LC3.pdf",
+      "sha256": "dbb9c60b0b3277cd95be0c0eefaf9a7ccff35cf85c7d58c4dff235f8f3cb410c",
+      "bytes": 214834,
+      "text_file": "pdfs/7236d6d2caebba09.txt",
+      "text_sha256": "99d83d23a344afbe84ce3196f797916d926ee00ccf95b63ce94263ffa1b012da",
+      "text_pages": 22
+    },
+    {
+      "file": "pdfs/95822c957e52017c.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07%20GRP13a_4T80E%20LD8_L37.pdf",
+      "sha256": "50168f73d6c5b11d23c09c462a5962666e791926bf78653a52bcf5952e65c562",
+      "bytes": 98070,
+      "text_file": "pdfs/95822c957e52017c.txt",
+      "text_sha256": "b43064a6b6f2107a8a9f5aa07492b6cbb45296f9bba0dfcb81e1323c02f9c129",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/efd8a8aec04b984f.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07%20GRP14_All%20Transmissions.pdf",
+      "sha256": "7652e3c4013fe2d4708a5efb078216d3cdc12ad59dc01125b201b64b50301e12",
+      "bytes": 149568,
+      "text_file": "pdfs/efd8a8aec04b984f.txt",
+      "text_sha256": "d48aaf8de871e65e976212c39846082c830399235003169f09ae51579b8872c2",
+      "text_pages": 10
+    },
+    {
+      "file": "pdfs/175f993ca41f81fd.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07%20GRP15_4L60E.pdf",
+      "sha256": "d5534d90557112485c577c732484d25dc3f53f1e2abc31be60a29e9fdddc9faf",
+      "bytes": 87380,
+      "text_file": "pdfs/175f993ca41f81fd.txt",
+      "text_sha256": "d3eea220a54f043868ccd13e9af39793f8c731579d0b57c631100616b7323ed7",
+      "text_pages": 10
+    },
+    {
+      "file": "pdfs/5f8d49cc2d597732.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07%20GRP15_4L80E.pdf",
+      "sha256": "007c7f60b5cce4f9eb08f5506a420bbfa9583b1e58550fba07c0acfe35c5358b",
+      "bytes": 91421,
+      "text_file": "pdfs/5f8d49cc2d597732.txt",
+      "text_sha256": "0ef470b72f1dd56c618ea7aeb557b91f9e8cbe797d875ae382a5c73428c37c1b",
+      "text_pages": 8
+    },
+    {
+      "file": "pdfs/c1285465cadbc663.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07%20GRP15_Allison%201000.pdf",
+      "sha256": "3bcde68d806176112695122c6237b7a955d74c064f46901eb42cac44a0622d1c",
+      "bytes": 133894,
+      "text_file": "pdfs/c1285465cadbc663.txt",
+      "text_sha256": "a0ce291a32f23f5fbab3115956ebf90635489057898bab8ebfc0a83346dce8ee",
+      "text_pages": 13
+    },
+    {
+      "file": "pdfs/3e6ea312b3296b9d.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07%20GRP17_All%20Transmissions.pdf",
+      "sha256": "6f5750460a925d9616597446ce8b08b0e21798fbca1c389f65ce85a068429ccb",
+      "bytes": 140175,
+      "text_file": "pdfs/3e6ea312b3296b9d.txt",
+      "text_sha256": "c2f23f24ce6583a0045fe5d6e08f3f937125bfa344004b564133a661ead2e92e",
+      "text_pages": 9
+    },
+    {
+      "file": "pdfs/31e5c8b100ef0542.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP01_All%20Engines.pdf",
+      "sha256": "6823d7f4620ddf0c85750ec5fdaf7fadc1549021a9b69b7e998b9bf09ba39a35",
+      "bytes": 123303,
+      "text_file": "pdfs/31e5c8b100ef0542.txt",
+      "text_sha256": "cc3056c082374ef14ab67fcac11ae3eb60d348958656d4eca301730d202369ba",
+      "text_pages": 27
+    },
+    {
+      "file": "pdfs/eea28d123684b849.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP02_All%20Engines.pdf",
+      "sha256": "e7cd00fa3d4ac8ad73634d4743831870a921d807770b3ad9fc9cf88ef46bb80d",
+      "bytes": 207819,
+      "text_file": "pdfs/eea28d123684b849.txt",
+      "text_sha256": "71abe82d3f2f8b553663b3a0c9d09cddf697dfa83e46f6c40cfc1312d12610f7",
+      "text_pages": 64
+    },
+    {
+      "file": "pdfs/b950f045faec54fa.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP03_All%20Engines.pdf",
+      "sha256": "adabd7ae4711ec8494a464a59c2d0d12f7e4546dba4bd9e87f59540b012e4669",
+      "bytes": 122835,
+      "text_file": "pdfs/b950f045faec54fa.txt",
+      "text_sha256": "81abc5e92bd0562e28af7a142fffbd107ef296fc8a0a771dc73ee01096f7d9be",
+      "text_pages": 11
+    },
+    {
+      "file": "pdfs/93d42fb74f6d0fd7.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP04_All%20Engines.pdf",
+      "sha256": "282d203a41f72be0d2954aab930eae4a9dcaded37c531ddadbb707ccdf63becf",
+      "bytes": 63343,
+      "text_file": "pdfs/93d42fb74f6d0fd7.txt",
+      "text_sha256": "dd1aa0728238dac155d7287efb0e8187211d29e47f4c5aee890628a6036f3f52",
+      "text_pages": 11
+    },
+    {
+      "file": "pdfs/46ae10eb4929ce13.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP05_All%20Engines.pdf",
+      "sha256": "726df0d7e47f8ea1b16920b6a6f51b1a18dafb704781da4a3d52fba1a3239d6c",
+      "bytes": 67783,
+      "text_file": "pdfs/46ae10eb4929ce13.txt",
+      "text_sha256": "72ceb664c97cc6eee1c8ad30f932eb5a096195b14ba26f4a4010fe650fa111ba",
+      "text_pages": 12
+    },
+    {
+      "file": "pdfs/d9e8ba9da38b3776.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP06_All%20Engines.pdf",
+      "sha256": "27568573ec038c351f12f327446cf8d88d8edf61d152667a6782ac92e28bdf6f",
+      "bytes": 152050,
+      "text_file": "pdfs/d9e8ba9da38b3776.txt",
+      "text_sha256": "77d139e6234a19876b673a70ed1a500446189da39878de68e44d8bcc3405360a",
+      "text_pages": 27
+    },
+    {
+      "file": "pdfs/7a42ec733e5b4ee2.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP07_All%20Engines.pdf",
+      "sha256": "932441a2e715cc7a3a6f1c214f68ecae295c1aa8425ce8e6d0ac6f1810615422",
+      "bytes": 213476,
+      "text_file": "pdfs/7a42ec733e5b4ee2.txt",
+      "text_sha256": "cec7176d9cf74fa52fec2475d6cedf1c78f8d4152c440d9553ab87fb162cffff",
+      "text_pages": 20
+    },
+    {
+      "file": "pdfs/38ed42435e1dcea2.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP08_All%20Engines.pdf",
+      "sha256": "217b6efbd4fdb8aa08016c0bd6cdd6a25817c20a177e6f2f0fb86597c01e7002",
+      "bytes": 451078,
+      "text_file": "pdfs/38ed42435e1dcea2.txt",
+      "text_sha256": "04edcb3a830460f8679742cdecd21e87515ffad8a9325727715752e347b6d749",
+      "text_pages": 47
+    },
+    {
+      "file": "pdfs/daf4516d4a0eef1c.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP09_All%20Engines.pdf",
+      "sha256": "ed330dd9d426523a26d1613742f42b534b48d690af3d4524433c068c458903d5",
+      "bytes": 294816,
+      "text_file": "pdfs/daf4516d4a0eef1c.txt",
+      "text_sha256": "e1eec705e79a8394d1b05ce1f216a87e89274cdafedc9cf13a73899c214d7b43",
+      "text_pages": 55
+    },
+    {
+      "file": "pdfs/d7e3b223c63ec9de.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP10_All%20Engines.pdf",
+      "sha256": "1f54bb9932f798883cb512671f7984f3a4e6aa6d76a3c23bb3e9fd8a3309a600",
+      "bytes": 269638,
+      "text_file": "pdfs/d7e3b223c63ec9de.txt",
+      "text_sha256": "093341f558c895e8f788b8d1e55eb899623f626d4dcd2d879ea4b7334282629a",
+      "text_pages": 47
+    },
+    {
+      "file": "pdfs/52f938d6822f4087.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP11_BAS%20EBCM.pdf",
+      "sha256": "10271e273aec1b8bc09dd67aa7a0a4072af50543c4ccd247c8528461b01de77b",
+      "bytes": 378689,
+      "text_file": "pdfs/52f938d6822f4087.txt",
+      "text_sha256": "8f73e760be2528bfdbdfbe99183c6c7b2b39dd2cbeaa6846f8f8b7efa4aa572c",
+      "text_pages": 18
+    },
+    {
+      "file": "pdfs/d469d36c14a9ef61.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP11_BAS%20ECM.pdf",
+      "sha256": "46787d9e5db6990391527afd7ab8b4c24bbaac1be41de10576498bb6589b58d7",
+      "bytes": 775279,
+      "text_file": "pdfs/d469d36c14a9ef61.txt",
+      "text_sha256": "e6cb675fbb05c2a0dc2cd2bb42945f8c123bd7943e0bb65f8b1adea5d7b4ee8e",
+      "text_pages": 52
+    },
+    {
+      "file": "pdfs/3958c1a90d2f8170.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP11_BAS%20ESCM.pdf",
+      "sha256": "5d47216a613bda48bbdcf260a321449149c1cf643391458e092ade43daaf7806",
+      "bytes": 310543,
+      "text_file": "pdfs/3958c1a90d2f8170.txt",
+      "text_sha256": "8608375e304edc0fc120386fc32561894fa654c14d31519035dad1e0258ad308",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/285097a54e4c399e.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP11_BAS%20SGCM.pdf",
+      "sha256": "308867df511f2648bc4378fe5e405cb42fbe3ef49ca04ecbe521cad0c597571a",
+      "bytes": 350103,
+      "text_file": "pdfs/285097a54e4c399e.txt",
+      "text_sha256": "62334bc6906a6582e606b7eb2e9e17391ca887428125e3737b7b8481c0f51126",
+      "text_pages": 11
+    },
+    {
+      "file": "pdfs/a76f40bde1937228.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP12_All%20Engines.pdf",
+      "sha256": "a7d881588260ebebb0ab95ee52cab9cfc372046002344349183376535007a6a0",
+      "bytes": 340689,
+      "text_file": "pdfs/a76f40bde1937228.txt",
+      "text_sha256": "8bf70c9e897ebca1aec35d8b107758c6f81f7643411dbb3beb5a67dbe67eb7db",
+      "text_pages": 59
+    },
+    {
+      "file": "pdfs/8a41d74bad48092a.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP13a%20LD8_L37.pdf",
+      "sha256": "13a8db322e03441045d8cc70dd6534a75f442db641b5266d66201adfbce697fb",
+      "bytes": 319991,
+      "text_file": "pdfs/8a41d74bad48092a.txt",
+      "text_sha256": "f5d7fa797d6e65dcf4ff14fb880bb01461d55dd4ae244e743362ae5482adbc85",
+      "text_pages": 51
+    },
+    {
+      "file": "pdfs/a79a6c2d552a8091.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP13b%20LH2_LC3.pdf",
+      "sha256": "f8ef5122c58c667509bbeea880d1ab7342f0e7da548824e2dd3ed5c5da2c2edb",
+      "bytes": 459976,
+      "text_file": "pdfs/a79a6c2d552a8091.txt",
+      "text_sha256": "48548cee4b5a2c801df32bbb75b4c7f2fbc574b06abb6505b9f1c158535b212f",
+      "text_pages": 64
+    },
+    {
+      "file": "pdfs/9592a7a502432019.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP14_All%20Engines.pdf",
+      "sha256": "c3b9ab2f81924b08c95e2e3c3f9b74b4df98caca6920615d09c37c722536d1f8",
+      "bytes": 362441,
+      "text_file": "pdfs/9592a7a502432019.txt",
+      "text_sha256": "03963b7c131bb9f8db10c4d0f74a8dbda3e562d701bffafda67cc52b9e9535ad",
+      "text_pages": 56
+    },
+    {
+      "file": "pdfs/cd2a574f76422e38.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP15_All%20Engines.pdf",
+      "sha256": "b4764dabd6e7c5ebe352ddab96218cea20fc1e5c94abb52270a708d540d70fcd",
+      "bytes": 280208,
+      "text_file": "pdfs/cd2a574f76422e38.txt",
+      "text_sha256": "c3c810e1ce4930c745365872547b1127eab0aa9370ec4f1e3a51e0aaac29a437",
+      "text_pages": 56
+    },
+    {
+      "file": "pdfs/606ef679556142df.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP16_PHT_ECM.pdf",
+      "sha256": "20cc329445297971e35bd91900631b0f9b16036f9ab0bafb9f41eeb998561816",
+      "bytes": 645739,
+      "text_file": "pdfs/606ef679556142df.txt",
+      "text_sha256": "8ec2412766e06f5ad9645eca40b5f6c8d66c82a35991b20ac10c7dda7fca66f9",
+      "text_pages": 49
+    },
+    {
+      "file": "pdfs/c93f5d364d2c63b5.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP16_PHT_EHPS.pdf",
+      "sha256": "2f66e6c11a79c7e063a8c672bd673db7e3698e8f6fdf6205bbea75f3ae99923e",
+      "bytes": 244355,
+      "text_file": "pdfs/c93f5d364d2c63b5.txt",
+      "text_sha256": "4be9d98c2c239e7720db36fa11208b8b7ee14aa99523beb1a5dd24bb26794908",
+      "text_pages": 2
+    },
+    {
+      "file": "pdfs/c655ae821ee656a6.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP16_PHT_ESCM.pdf",
+      "sha256": "df8b66c1db1fce8a4463231b96f96b2d743d3c6a97f654b12c71829f04789ed2",
+      "bytes": 307401,
+      "text_file": "pdfs/c655ae821ee656a6.txt",
+      "text_sha256": "94c0eedc2c03e425b534a449ec1c6b8f9ed37dc7e15692279a38c609047a2921",
+      "text_pages": 7
+    },
+    {
+      "file": "pdfs/d96eeeb9af2ed742.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP16_PHT_HCM.pdf",
+      "sha256": "f0606a9f29f5bd563b72e0337bd1749d0edf65236f2a6b80990f100b541fc160",
+      "bytes": 294715,
+      "text_file": "pdfs/d96eeeb9af2ed742.txt",
+      "text_sha256": "a382a08e4422aa2866873ce7dd8c7d7ad88d69d06c30dd49fa423ed4c16e0355",
+      "text_pages": 6
+    },
+    {
+      "file": "pdfs/63d112936df2add7.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/07_GRP16_PHT_SGCM.pdf",
+      "sha256": "6a91c1a1e8754529ba3da25ad5b196f113a53d83ca6761448ac5d69c5111e128",
+      "bytes": 286678,
+      "text_file": "pdfs/63d112936df2add7.txt",
+      "text_sha256": "89903bef900a0bdf22e8933f18fb6c9401c5fce21179026d806c9034cca6c24d",
+      "text_pages": 5
+    },
+    {
+      "file": "pdfs/1fe2d8f4668b9abb.pdf",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2007/V10_2007_OBD_CARB_Approved_OBD_Groupings_29Nov05.pdf",
+      "sha256": "1578c77c3f5067aa96686f5ca4c1edb0d80151b069a06a64c09c6a0a5cdde439",
+      "bytes": 29932,
+      "text_file": "pdfs/1fe2d8f4668b9abb.txt",
+      "text_sha256": "e87eac5ec6012a759ba10ecac947ced8c5dc6b0a28ffa720a8fe200215cb00b6",
+      "text_pages": 6
+    }
+  ],
+  "ingestion_scope": {
+    "publisher_index_years": [
+      2000,
+      2001,
+      2002,
+      2003,
+      2004,
+      2005,
+      2006,
+      2007,
+      2008,
+      2009,
+      2010,
+      2011,
+      2012,
+      2013,
+      2014,
+      2015,
+      2016,
+      2017,
+      2018,
+      2019,
+      2020,
+      2021,
+      2022,
+      2023,
+      2024,
+      2025
+    ],
+    "retained_PDF_index_years": [
+      2000,
+      2001,
+      2002,
+      2003,
+      2004,
+      2005,
+      2006,
+      2007
+    ],
+    "index_pages_mechanically_inspected": 45,
+    "PDF_documents_retained": 256,
+    "full_document_criteria_reviewed": false,
+    "extraction": "Only technical link labels, URLs, source metadata, DTC codes and page locations are mechanically indexed. Original HTML/JavaScript/boilerplate and PDF prose are not bundled."
+  }
+}

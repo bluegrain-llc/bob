@@ -1,0 +1,746 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-12-07",
+  "document": {
+    "provider": "General Motors",
+    "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/GM%20CAN%20mode%20%2406%20data%20final_dm.pdf",
+    "file": "gm-can-mode06.pdf",
+    "sha256": "d5994fd2b0534564f6f8751d99facb87041ef2b8a54774d4f4c444525becff63",
+    "bytes": 651885,
+    "pages": 40,
+    "text_file": "gm-can-mode06.txt",
+    "text_sha256": "bd5a81fe9a7f32616c71d81b8c70b0039db8de8144d2299c3cdd5c9388210942",
+    "revision_note": "Retained PDF tables show GMLAN rev4, footnotes show rev3; publication date not established. Historical source claims, not current service guidance.",
+    "reviewed_pages": [
+      1,
+      15,
+      20,
+      28,
+      29,
+      30,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40
+    ],
+    "reuse": "Copyrighted manufacturer reference. Independently expressed facts and identifiers only; full PDF/prose/images retained locally and not redistributed."
+  },
+  "rules": [
+    {
+      "footnote": 1,
+      "page": 34,
+      "model_years": [
+        2004
+      ],
+      "scope_clauses": [
+        {
+          "model_labels": [
+            "Cadillac XLR",
+            "Cadillac SRX"
+          ],
+          "engines": [
+            {
+              "liters": 4.6,
+              "vin_engine_code": "A"
+            }
+          ]
+        }
+      ],
+      "table_id_pairs": [
+        {
+          "mid": "01",
+          "tid": "10"
+        },
+        {
+          "mid": "01",
+          "tid": "89"
+        },
+        {
+          "mid": "05",
+          "tid": "10"
+        },
+        {
+          "mid": "05",
+          "tid": "89"
+        },
+        {
+          "mid": "39",
+          "tid": "39"
+        },
+        {
+          "mid": "39",
+          "tid": "B0"
+        },
+        {
+          "mid": "39",
+          "tid": "3A"
+        },
+        {
+          "mid": "39",
+          "tid": "B1"
+        }
+      ],
+      "effect": "possible_alternate_TID",
+      "replacements": [
+        {
+          "mid": "01",
+          "from_tid": "10",
+          "to_tid": "89"
+        },
+        {
+          "mid": "05",
+          "from_tid": "10",
+          "to_tid": "89"
+        },
+        {
+          "mid": "39",
+          "from_tid": "39",
+          "to_tid": "B0"
+        },
+        {
+          "mid": "39",
+          "from_tid": "3A",
+          "to_tid": "B1"
+        }
+      ],
+      "automatic_ID_rewrite": false
+    },
+    {
+      "footnote": 2,
+      "page": 34,
+      "model_years": [
+        2004
+      ],
+      "scope_clauses": [
+        {
+          "model_labels": [
+            "Cadillac XLR",
+            "Cadillac SRX"
+          ],
+          "engines": [
+            {
+              "liters": 4.6,
+              "vin_engine_code": "A"
+            }
+          ]
+        }
+      ],
+      "table_id_pairs": [
+        {
+          "mid": "39",
+          "tid": "3B"
+        }
+      ],
+      "effect": "unsupported_and_values_invalid"
+    },
+    {
+      "footnote": 3,
+      "page": 34,
+      "model_years": [
+        2005
+      ],
+      "scope_clauses": [
+        {
+          "model_labels": [
+            "Chevrolet Equinox"
+          ],
+          "engines": [
+            {
+              "liters": 3.4,
+              "vin_engine_code": "F"
+            }
+          ]
+        },
+        {
+          "model_labels": [
+            "Chevrolet Malibu",
+            "Pontiac Grand Am"
+          ],
+          "engines": [
+            {
+              "liters": 3.5,
+              "vin_engine_code": "8"
+            }
+          ]
+        }
+      ],
+      "table_id_pairs": [
+        {
+          "mid": "01",
+          "tid": "88"
+        }
+      ],
+      "effect": "scale_all_fields",
+      "expected_uasid": "90",
+      "table_page": 1,
+      "base_unit": "millisecond",
+      "base_signed": true,
+      "base_factor": 1,
+      "correction_factor": 0.001,
+      "corrected_fields": [
+        "test_value",
+        "minimum",
+        "maximum"
+      ]
+    },
+    {
+      "footnote": 4,
+      "page": 35,
+      "model_years": [
+        2005
+      ],
+      "scope_clauses": [
+        {
+          "model_labels": [
+            "Chevrolet Equinox"
+          ],
+          "engines": [
+            {
+              "liters": 3.4,
+              "vin_engine_code": "F"
+            }
+          ]
+        },
+        {
+          "model_labels": [
+            "Chevrolet Malibu",
+            "Pontiac Grand Am"
+          ],
+          "engines": [
+            {
+              "liters": 3.5,
+              "vin_engine_code": "8"
+            }
+          ]
+        }
+      ],
+      "table_id_pairs": [
+        {
+          "mid": "A2",
+          "tid": "0B"
+        },
+        {
+          "mid": "A3",
+          "tid": "0B"
+        },
+        {
+          "mid": "A4",
+          "tid": "0B"
+        },
+        {
+          "mid": "A5",
+          "tid": "0B"
+        },
+        {
+          "mid": "A6",
+          "tid": "0B"
+        },
+        {
+          "mid": "A7",
+          "tid": "0B"
+        }
+      ],
+      "effect": "scale_test_value_only",
+      "expected_uasid": "24",
+      "table_pages": [
+        28,
+        29,
+        30
+      ],
+      "base_unit": "count",
+      "base_signed": false,
+      "base_factor": 1,
+      "correction_factor": 10,
+      "corrected_fields": [
+        "test_value"
+      ]
+    },
+    {
+      "footnote": 5,
+      "page": 35,
+      "model_years": [
+        2007
+      ],
+      "scope_clauses": [
+        {
+          "model_labels": [
+            "Buick Lucerne"
+          ],
+          "engines": [
+            {
+              "liters": 3.8,
+              "vin_engine_code": "2"
+            }
+          ]
+        }
+      ],
+      "table_id_pairs": [
+        {
+          "mid": "3D",
+          "tid": "6C"
+        },
+        {
+          "mid": "3D",
+          "tid": "C6"
+        }
+      ],
+      "effect": "source_identifier_conflict_no_interpretation",
+      "literal_footnote_tid": "6C",
+      "literal_table_tid": "C6",
+      "table_page": 20,
+      "table_uasid": "11",
+      "raw_limit_trigger": 88,
+      "printed_limit_seconds": 8.8,
+      "automatic_ID_rewrite": false
+    },
+    {
+      "footnote": 6,
+      "page": 35,
+      "model_years": [
+        2006
+      ],
+      "scope_clauses": [
+        {
+          "model_labels": [
+            "Buick Lucerne"
+          ],
+          "engines": [
+            {
+              "liters": 4.6,
+              "vin_engine_code": "Y"
+            }
+          ]
+        },
+        {
+          "model_labels": [
+            "Cadillac DTS"
+          ],
+          "engines": [
+            {
+              "liters": 4.6,
+              "vin_engine_code": "Y"
+            },
+            {
+              "liters": 4.6,
+              "vin_engine_code": "9"
+            }
+          ]
+        }
+      ],
+      "table_id_pairs": [
+        {
+          "mid": "31",
+          "tid": "A9"
+        }
+      ],
+      "effect": "scale_all_fields_and_clamp",
+      "expected_uasid": "FD",
+      "table_page": 15,
+      "base_unit": "kilopascal",
+      "base_signed": true,
+      "base_factor": 0.001,
+      "correction_factor": 4,
+      "corrected_fields": [
+        "test_value",
+        "minimum",
+        "maximum"
+      ],
+      "clamp_min": -32.768,
+      "clamp_max": 32.767
+    },
+    {
+      "footnote": 7,
+      "page": 36,
+      "model_years": [
+        2007
+      ],
+      "scope_clauses": [
+        {
+          "model_labels": [
+            "Pontiac Solstice",
+            "Saturn Sky"
+          ],
+          "engines": [
+            {
+              "liters": 2.0,
+              "vin_engine_code": "X"
+            }
+          ]
+        }
+      ],
+      "table_id_pairs": [
+        {
+          "mid": "A3",
+          "tid": null
+        },
+        {
+          "mid": "A4",
+          "tid": null
+        },
+        {
+          "mid": "A5",
+          "tid": null
+        }
+      ],
+      "effect": "source_cylinder_assignment",
+      "expected_uasid": "24",
+      "cylinder_by_mid": {
+        "A3": 3,
+        "A4": 4,
+        "A5": 2
+      },
+      "table_pages": [
+        28,
+        29
+      ]
+    },
+    {
+      "footnote": 8,
+      "page": 36,
+      "model_years": [
+        2010
+      ],
+      "scope_clauses": [
+        {
+          "model_labels": [
+            "Pontiac Solstice",
+            "Saturn Sky"
+          ],
+          "engines": [
+            {
+              "liters": 2.0,
+              "vin_engine_code": "X"
+            }
+          ]
+        },
+        {
+          "model_labels": [
+            "Chevrolet HHR",
+            "Chevrolet Cobalt"
+          ],
+          "engines": [
+            {
+              "liters": 2.0,
+              "vin_engine_code": "X"
+            }
+          ],
+          "variant": "SS"
+        },
+        {
+          "model_labels": [
+            "Cadillac CTS",
+            "Cadillac STS",
+            "Saturn Outlook",
+            "Buick Enclave",
+            "Buick LaCrosse",
+            "GMC Acadia",
+            "Chevrolet Traverse",
+            "Chevrolet Camaro",
+            "Pontiac G8"
+          ],
+          "engines": [
+            {
+              "liters": 3.6,
+              "vin_engine_code": "X"
+            }
+          ]
+        }
+      ],
+      "table_id_pairs": [
+        {
+          "mid": "35",
+          "tid": "9D"
+        },
+        {
+          "mid": "35",
+          "tid": "9A"
+        },
+        {
+          "mid": "35",
+          "tid": "9E"
+        },
+        {
+          "mid": "35",
+          "tid": "9B"
+        },
+        {
+          "mid": "42",
+          "tid": "81"
+        },
+        {
+          "mid": "21",
+          "tid": "84"
+        },
+        {
+          "mid": "02",
+          "tid": "81"
+        },
+        {
+          "mid": "02",
+          "tid": "82"
+        }
+      ],
+      "effect": "equality_can_accompany_failure"
+    },
+    {
+      "footnote": 9,
+      "page": 37,
+      "model_years": [
+        2010
+      ],
+      "scope_clauses": [
+        {
+          "model_labels": [
+            "Cadillac CTS",
+            "Cadillac STS",
+            "Saturn Outlook",
+            "Buick Enclave",
+            "Buick LaCrosse",
+            "GMC Acadia",
+            "Chevrolet Traverse",
+            "Chevrolet Camaro",
+            "Pontiac G8"
+          ],
+          "engines": [
+            {
+              "liters": 3.6,
+              "vin_engine_code": "X"
+            }
+          ]
+        }
+      ],
+      "table_id_pairs": [
+        {
+          "mid": "36",
+          "tid": "9D"
+        },
+        {
+          "mid": "36",
+          "tid": "9A"
+        },
+        {
+          "mid": "36",
+          "tid": "9E"
+        },
+        {
+          "mid": "36",
+          "tid": "9B"
+        },
+        {
+          "mid": "41",
+          "tid": "81"
+        },
+        {
+          "mid": "45",
+          "tid": "81"
+        },
+        {
+          "mid": "46",
+          "tid": "81"
+        },
+        {
+          "mid": "22",
+          "tid": "84"
+        },
+        {
+          "mid": "06",
+          "tid": "81"
+        }
+      ],
+      "effect": "equality_can_accompany_failure"
+    },
+    {
+      "footnote": 10,
+      "page": 37,
+      "model_years": [
+        2011
+      ],
+      "scope_clauses": [
+        {
+          "model_labels": [
+            "Chevrolet Cruze"
+          ],
+          "engines": [
+            {
+              "liters": 1.8,
+              "vin_engine_code": "H"
+            }
+          ]
+        }
+      ],
+      "table_id_pairs": [
+        {
+          "mid": "01",
+          "tid": "80"
+        },
+        {
+          "mid": "01",
+          "tid": "81"
+        }
+      ],
+      "effect": "availability_not_universal",
+      "expected_uasid": "2B",
+      "table_page": 1
+    },
+    {
+      "footnote": 11,
+      "page": 38,
+      "model_years": [
+        2011
+      ],
+      "scope_clauses": [
+        {
+          "model_labels": [
+            "Chevrolet Cruze"
+          ],
+          "engines": [
+            {
+              "liters": 1.8,
+              "vin_engine_code": "H"
+            }
+          ]
+        }
+      ],
+      "table_id_pairs": [
+        {
+          "mid": "01",
+          "tid": "91"
+        },
+        {
+          "mid": "01",
+          "tid": "92"
+        }
+      ],
+      "effect": "unsupported_and_values_invalid"
+    },
+    {
+      "footnote": 12,
+      "page": 38,
+      "model_years": null,
+      "scope_clauses": [],
+      "table_id_pairs": [
+        {
+          "mid": "3A",
+          "tid": "C0"
+        }
+      ],
+      "effect": "equality_can_accompany_failure",
+      "expected_uasid": "31",
+      "reply_pattern_scope_only": true
+    }
+  ],
+  "scope_notes": [
+    {
+      "footnote": 13,
+      "page": 38,
+      "hybrid_or_electric": true,
+      "model_year_max": 2013,
+      "limits": "Only rows carrying this footnote. Autostop/autostart changes the misfire counting interval; not a lifetime total, live rate or universal model binding."
+    },
+    {
+      "footnote": 14,
+      "page": 39,
+      "model_year_max": 2016,
+      "source_exclusion": {
+        "source_model_labels": [
+          "Chevrolet Cololrado",
+          "GMC Canyon"
+        ],
+        "model_year": 2016,
+        "engine_alternatives": [
+          {
+            "liters": 2.5,
+            "vin_engine_code": "L",
+            "engine_rpo": "LKH"
+          },
+          {
+            "liters": 2.8,
+            "vin_engine_code": "1",
+            "engine_rpo": "LWN"
+          }
+        ],
+        "source_fuel_label": "Diesel",
+        "limits": "Literal publisher spelling/RPO/fuel labels retained; independently verified US configuration identity missing. No corrected model/RPO inferred."
+      }
+    },
+    {
+      "footnote": 15,
+      "page": 39,
+      "source_only_scope": {
+        "source_model_labels": [
+          "Chevrolet Cololrado",
+          "GMC Canyon"
+        ],
+        "model_year": 2016,
+        "engine_alternatives": [
+          {
+            "liters": 2.5,
+            "vin_engine_code": "L",
+            "engine_rpo": "LKH"
+          },
+          {
+            "liters": 2.8,
+            "vin_engine_code": "1",
+            "engine_rpo": "LWN"
+          }
+        ],
+        "source_fuel_label": "Diesel",
+        "limits": "Literal publisher spelling/RPO/fuel labels retained; independently verified US configuration identity missing. No corrected model/RPO inferred."
+      }
+    },
+    {
+      "footnote": 16,
+      "page": 39,
+      "model_year_min": 2017,
+      "open_ended_source_claim": true
+    },
+    {
+      "footnote": 17,
+      "page": 40,
+      "model_year_min": 2018,
+      "open_ended_source_claim": true
+    },
+    {
+      "footnote": 18,
+      "page": 40,
+      "model_year_min": 2019,
+      "open_ended_source_claim": true
+    },
+    {
+      "footnote": 19,
+      "page": 40,
+      "model_year_min": 2020,
+      "open_ended_source_claim": true
+    },
+    {
+      "footnote": 20,
+      "page": 40,
+      "model_year_min": 2021,
+      "open_ended_source_claim": true
+    },
+    {
+      "footnote": 21,
+      "page": 40,
+      "model_year_min": 2022,
+      "open_ended_source_claim": true
+    }
+  ],
+  "source_issues": [
+    {
+      "id": "footnote-5-TID-conflict",
+      "pages": [
+        20,
+        35
+      ],
+      "mid": "3D",
+      "footnote_tid": "6C",
+      "table_tid": "C6",
+      "executable": false,
+      "issue": "Footnote names TID 6C; the row marked with that footnote names C6. No ID replacement or numerical validity verdict is inferred."
+    }
+  ],
+  "limits": "GMLAN CAN Service06 only, not legacy Class2 or J1979-2 transport. Exact source model/year/engine/VIN-code and variant are supplied claims, not installed ECU/calibration or US configuration proof. Generic encoding ranges are not healthy ranges. Corrections preserve raw words and source UAS quantities; no diagnosis, monitor completion, freshness, verified measurement, connection or writes."
+}

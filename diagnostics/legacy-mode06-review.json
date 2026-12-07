@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-12-07",
+  "document": {
+    "provider": "SAE International",
+    "title": "SAE J1979 APR2002",
+    "url": "https://law.resource.org/pub/us/cfr/ibr/005/sae.j1979.2002.pdf",
+    "host_role": "Public.Resource.Org mirror of the standards-body-authored document",
+    "file": "j1979-2002.pdf",
+    "sha256": "8772229037040be75c7997a4a604926fdcf45202a19f761e26072ad1221f3612",
+    "pages": 97,
+    "reviewed_pdf_pages_one_based": [3, 24, 25, 26],
+    "section": "5.6; tables 66-75",
+    "scope": "Service 06 application bytes for SAE J1850, ISO 9141-2 and ISO 14230-4 in this historical revision. CAN Service 06 in section 6 has a different layout and is excluded here.",
+    "reuse": "Independently expressed protocol facts and numeric examples only. No redistribution license for the full standard, images or prose is inferred from public access or incorporation by reference."
+  },
+  "references": [
+    {
+      "key": "J1979-APR2002-legacy-mode06-layout",
+      "page": 25,
+      "section": "5.6.2.4; 5.6.3.2-5; tables 69-72",
+      "facts": {
+        "application_response_bytes": 7,
+        "positive_service_hex": "46",
+        "fields_in_wire_order": ["service", "test_id", "test_limit_type_and_component_id", "test_value_MSB", "test_value_LSB", "test_limit_MSB", "test_limit_LSB"],
+        "component_id_bits": [0, 1, 2, 3, 4, 5, 6],
+        "limit_type_bit": 7,
+        "limit_type_bit_zero": "maximum",
+        "limit_type_bit_one": "minimum",
+        "raw_numeric_field_bits": 16,
+        "revision_numeric_field_interpretation": "unsigned",
+        "manufacturer_TID_and_component_meaning": "not_standardized_by_this_layout",
+        "limits": "Retain the complete TLT/CID byte and its low seven component bits separately. Manufacturer table labels and signed/offset/scaling caveats require independent mapping; the generic layout does not select a sensor or conversion."
+      }
+    },
+    {
+      "key": "J1979-APR2002-legacy-mode06-availability",
+      "page": 25,
+      "section": "5.6.1; 5.6.2.1-2; 5.6.3.1; tables 66-67",
+      "facts": {
+        "availability_feature": "optional",
+        "availability_tid_bases_hex": ["00", "20", "40", "60", "80", "A0", "C0", "E0"],
+        "application_response_bytes": 7,
+        "positive_service_hex": "46",
+        "third_byte_filler_hex": "FF",
+        "bitmap_bytes": 4,
+        "bitmap_bit_order": "MSB corresponds to base+1; LSB corresponds to base+32",
+        "limits": "No response to TID 00 leaves optional availability reporting unresolved. It does not establish absence of all monitor tests. Support claims remain separate for each responding ECU; the E0 terminal bit outside byte range is retained as reserved evidence."
+      }
+    },
+    {
+      "key": "J1979-APR2002-legacy-mode06-result-validity",
+      "page": 26,
+      "section": "5.6.1; 5.6.4.2 note",
+      "facts": {
+        "limits_per_application_reply": 1,
+        "minimum_and_maximum_if_both_present": "separate replies; order unspecified",
+        "latest_result_retained_across_ignition_off_cycles": true,
+        "completion_check_reference": "Service 01 PID 01; establish the applicable monitor mapping and same-ECU context separately",
+        "limits": "Receiving a numeric result does not establish test completion, freshness or vehicle health. Preserve duplicate replies and separate min/max observations without inventing pairing, chronology or a common test-value sample."
+      }
+    },
+    {
+      "key": "J1979-APR2002-legacy-mode06-document-examples",
+      "page": 26,
+      "section": "5.6.4.2; tables 74-75",
+      "facts": {
+        "origin": "standards_document_example_not_vehicle_capture",
+        "examples": [
+          {"table": 74, "application_response_hex": "46028400100000", "test_id_hex": "02", "wire_TLTCID_hex": "84", "component_id_low7_hex": "04", "reported_limit_type": "minimum", "raw_test_value": 16, "raw_test_limit": 0},
+          {"table": 75, "application_response_hex": "46021600320020", "test_id_hex": "02", "wire_TLTCID_hex": "16", "component_id_low7_hex": "16", "reported_limit_type": "maximum", "raw_test_value": 50, "raw_test_limit": 32}
+        ],
+        "limits": "Examples illustrate different components of the same TID in a hypothetical ECU. Their sensor descriptions are not global manufacturer definitions or actual US vehicle applicability."
+      }
+    }
+  ]
+}

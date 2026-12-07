@@ -1,0 +1,253 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-12-07",
+  "review_method": "Independent transcription of factual fields after visual inspection of the merged configuration cells and every identifier on Chart A, PDF page 6. The bulletin front page was visually checked for model-year/engine/date. OCR output is not authoritative: U and zero characters were checked against the rendered original.",
+  "document": {
+    "file": "NTB06-051.pdf",
+    "url": "https://static.nhtsa.gov/odi/rcl/2006/RCRIT-06V242-9126.pdf",
+    "sha256": "fbfff3410c331bed6f0ad0d3abd567ce3ec9c243a503e79e862724f10e6a96ef",
+    "bulletin": "NTB06-051",
+    "revision_date": "2006-08-18",
+    "market": "US",
+    "campaign": "R0606",
+    "NHTSA_campaign": "06V-242",
+    "module": "ECM",
+    "identity_type": "CONSULT-II reported ECM part number, current in this historical revision",
+    "table_page_one_based": 6,
+    "printed_table_page": "5/24",
+    "applicability_page_one_based": 2,
+    "reuse": "Independently summarized configuration facts/identifiers; no upstream prose/images or blanket PDF, software or firmware redistribution grant."
+  },
+  "later_policy_update": {
+    "file": "campaign-update-2007.pdf",
+    "url": "https://static.nhtsa.gov/odi/rcl/2006/RCMN-06V242-3499.pdf",
+    "sha256": "d7bbe8883b68187e5ce7d314456b49fb8b9e04415a4b5fb538cfa79d20104b62",
+    "date": "2007-05-31",
+    "page_one_based": 1,
+    "scope": "2003-2004 Altima and Sentra QR25DE campaign update #2; not a replacement ECM-number table",
+    "effect": "Corrects the original paid-DTC-repair prerequisite: the manufacturer states that campaign reprogramming is not conditional on the customer paying for unrelated stored-DTC or sensor repairs. This is a historical manufacturer policy reference, not current legal or campaign-eligibility advice."
+  },
+  "configuration_notes": [
+    "Source absence of ASCD or immobilizer wording is unspecified, not an independently confirmed false equipment flag.",
+    "A/T does not specify a gear count; MT is normalized to M/T only for filtering and original text is retained.",
+    "This reviewed table has no updated target part numbers. Figure 5 is an illustrative ASIST UI example and is not imported as an actual update mapping.",
+    "Source reported ECM P/N is not automatically a hardware label, Mode09 CALID, five-character ROM ECUID or firmware file identity.",
+    "Service Comm campaign/VIN status and current official update applicability remain unverified."
+  ],
+  "configurations": [
+    {
+      "dataset": "Nissan-Altima",
+      "chassis": "L31",
+      "model_years": [
+        2003
+      ],
+      "engine": "QR25DE",
+      "source_configuration": "A/T with ASCD",
+      "transmission": "A/T",
+      "gears": null,
+      "ascd": true,
+      "immobilizer": null,
+      "reported_ecm_part_numbers": [
+        "23710-9J000",
+        "23710-9J001",
+        "23710-9J002",
+        "23710-9J003",
+        "23710-9J004",
+        "23710-9J00A"
+      ],
+      "source_row_one_based": 1
+    },
+    {
+      "dataset": "Nissan-Altima",
+      "chassis": "L31",
+      "model_years": [
+        2003
+      ],
+      "engine": "QR25DE",
+      "source_configuration": "A/T",
+      "transmission": "A/T",
+      "gears": null,
+      "ascd": null,
+      "immobilizer": null,
+      "reported_ecm_part_numbers": [
+        "23710-9J005",
+        "23710-9J006",
+        "23710-9J007",
+        "23710-9J008",
+        "23710-9J009",
+        "23710-9J03A"
+      ],
+      "source_row_one_based": 2
+    },
+    {
+      "dataset": "Nissan-Altima",
+      "chassis": "L31",
+      "model_years": [
+        2003
+      ],
+      "engine": "QR25DE",
+      "source_configuration": "M/T with ASCD",
+      "transmission": "M/T",
+      "gears": null,
+      "ascd": true,
+      "immobilizer": null,
+      "reported_ecm_part_numbers": [
+        "23710-9J010",
+        "23710-9J011",
+        "23710-9J012",
+        "23710-9J013",
+        "23710-9J014",
+        "23710-9J01A"
+      ],
+      "source_row_one_based": 3
+    },
+    {
+      "dataset": "Nissan-Altima",
+      "chassis": "L31",
+      "model_years": [
+        2003
+      ],
+      "engine": "QR25DE",
+      "source_configuration": "MT",
+      "transmission": "M/T",
+      "gears": null,
+      "ascd": null,
+      "immobilizer": null,
+      "reported_ecm_part_numbers": [
+        "23710-9J015",
+        "23710-9J016",
+        "23710-9J017",
+        "23710-9J018",
+        "23710-9J019",
+        "23710-9J04A"
+      ],
+      "source_row_one_based": 4
+    },
+    {
+      "dataset": "Nissan-Sentra",
+      "chassis": "B15",
+      "model_years": [
+        2003
+      ],
+      "engine": "QR25DE",
+      "source_configuration": "A/T",
+      "transmission": "A/T",
+      "gears": null,
+      "ascd": null,
+      "immobilizer": null,
+      "reported_ecm_part_numbers": [
+        "23710-8U500",
+        "23710-8U501",
+        "23710-8U502",
+        "23710-8U503",
+        "23710-8U50A"
+      ],
+      "source_row_one_based": 5
+    },
+    {
+      "dataset": "Nissan-Sentra",
+      "chassis": "B15",
+      "model_years": [
+        2003
+      ],
+      "engine": "QR25DE",
+      "source_configuration": "5 M/T",
+      "transmission": "M/T",
+      "gears": 5,
+      "ascd": null,
+      "immobilizer": null,
+      "reported_ecm_part_numbers": [
+        "23710-8U510",
+        "23710-8U511",
+        "23710-8U512",
+        "23710-8U513",
+        "23710-8U51A"
+      ],
+      "source_row_one_based": 6
+    },
+    {
+      "dataset": "Nissan-Sentra",
+      "chassis": "B15",
+      "model_years": [
+        2003
+      ],
+      "engine": "QR25DE",
+      "source_configuration": "6 M/T",
+      "transmission": "M/T",
+      "gears": 6,
+      "ascd": null,
+      "immobilizer": null,
+      "reported_ecm_part_numbers": [
+        "23710-8U520",
+        "23710-8U521",
+        "23710-8U522",
+        "23710-8U523",
+        "23710-8U52A"
+      ],
+      "source_row_one_based": 7
+    },
+    {
+      "dataset": "Nissan-Sentra",
+      "chassis": "B15",
+      "model_years": [
+        2003
+      ],
+      "engine": "QR25DE",
+      "source_configuration": "A/T with Immobilizer",
+      "transmission": "A/T",
+      "gears": null,
+      "ascd": null,
+      "immobilizer": true,
+      "reported_ecm_part_numbers": [
+        "23710-8U540",
+        "23710-8U541",
+        "23710-8U542",
+        "23710-8U543",
+        "23710-8U54A"
+      ],
+      "source_row_one_based": 8
+    },
+    {
+      "dataset": "Nissan-Sentra",
+      "chassis": "B15",
+      "model_years": [
+        2003
+      ],
+      "engine": "QR25DE",
+      "source_configuration": "5 M/T with Immobilizer",
+      "transmission": "M/T",
+      "gears": 5,
+      "ascd": null,
+      "immobilizer": true,
+      "reported_ecm_part_numbers": [
+        "23710-8U560",
+        "23710-8U561",
+        "23710-8U562",
+        "23710-8U563",
+        "23710-8U56A"
+      ],
+      "source_row_one_based": 9
+    },
+    {
+      "dataset": "Nissan-Sentra",
+      "chassis": "B15",
+      "model_years": [
+        2003
+      ],
+      "engine": "QR25DE",
+      "source_configuration": "6 M/T with Immobilizer",
+      "transmission": "M/T",
+      "gears": 6,
+      "ascd": null,
+      "immobilizer": true,
+      "reported_ecm_part_numbers": [
+        "23710-8U570",
+        "23710-8U571",
+        "23710-8U572",
+        "23710-8U573",
+        "23710-8U57A"
+      ],
+      "source_row_one_based": 10
+    }
+  ]
+}

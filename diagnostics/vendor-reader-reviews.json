@@ -1,0 +1,225 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-12-07",
+  "documents": {
+    "ultragauge-mx14": {
+      "path": "vendor-references/ultragauge/UG-MX1.4-Supplement.pdf",
+      "url": "https://ultra-gauge.com/ultragauge/support/UG-MX1.4-Supplement.pdf",
+      "sha256": "72c73ce6493c8076db79979e1c5ca4877339fb41694da318f151fd951e3a5417",
+      "revision": "MX1.4 supplement2023-06-29",
+      "reuse": "Copyrighted vendor reference. Independent numeric facts only; no PDF, images, prose or entire table redistribution grant asserted."
+    },
+    "scangauge-gm": {
+      "path": "scangauge-references/gm-index.html",
+      "url": "https://www.scangauge.com/x-gauge-commands/gm/",
+      "sha256": "033a1d4ac753e6e7b84827d1e3eee1fa84d6b166150f8e4d0bfe682079b62736",
+      "bytes": 323012,
+      "reuse": "Selected independent scope facts only; vendor pages are local ignored evidence"
+    },
+    "scangauge-honda": {
+      "path": "scangauge-references/honda-index.html",
+      "url": "https://www.scangauge.com/support/x-gauge-commands/honda-acura/",
+      "sha256": "b679bae1703d136215164c491f288cac1026229a4d477aae218b2deb599ed267",
+      "bytes": 207685,
+      "reuse": "Selected independent scope facts only; vendor pages are local ignored evidence"
+    },
+    "scangauge-toyota-tft": {
+      "path": "scangauge-references/toyota-tft.html",
+      "url": "https://www.scangauge.com/xgauge/toyota-lexus-scion-cansf-transmission-temperature/",
+      "sha256": "e071118cd13e5fc693589d70ceff7ca4225cb5236e862f263caa79a2bee9552b",
+      "bytes": 74266,
+      "reuse": "Selected independent scope facts only; vendor pages are local ignored evidence"
+    }
+  },
+  "references": [
+    {
+      "key": "ultragauge-interface-boundary",
+      "document": "ultragauge-mx14",
+      "page": 1,
+      "scope": "UltraGauge MX product",
+      "facts": {
+        "standard_port_electrical_interfaces_only": true,
+        "proprietary_pins_supported": false,
+        "all_preset_gauges_guaranteed": false,
+        "eight_programmable_slots": true,
+        "product_limit_not_universal_ELM_limit": true
+      }
+    },
+    {
+      "key": "ultragauge-ford-can-1E1C-arithmetic",
+      "document": "ultragauge-mx14",
+      "page": 2,
+      "scope": "Ford CAN, not engine-specific diesel presets",
+      "facts": {
+        "request_pattern": "07Ex221E1C",
+        "mul": 1,
+        "div": 16,
+        "add": 0,
+        "device_output_format": "10",
+        "semantic_unit_before_display_conversion": "celsius",
+        "alternate_route_prefixes": [
+          "07E1",
+          "07E0"
+        ],
+        "signed_raw_not_specified": true
+      }
+    },
+    {
+      "key": "ultragauge-gm-can-TFT-alternate",
+      "document": "ultragauge-mx14",
+      "page": 3,
+      "scope": "GM CAN source profile",
+      "facts": {
+        "vendor_TDATA": "07E222194001",
+        "code_is_alternative": true,
+        "exact_model_engine_years": null
+      }
+    },
+    {
+      "key": "ultragauge-early-toyota-TFT-hypothesis",
+      "document": "ultragauge-mx14",
+      "page": 3,
+      "scope": "Toyota Tundra/Tacoma through2004, source claim",
+      "facts": {
+        "TDATA": "686AF101B40000",
+        "TCTRL": "85",
+        "RCTRL": "00",
+        "RPOS": "2808",
+        "MTCH": "41B400",
+        "MTH": "00010001FFD8",
+        "device_output_formats": {
+          "celsius": "00",
+          "fahrenheit": "10"
+        },
+        "ISO9141_status": "vendor_unconfirmed_owner_reports_only",
+        "preparation_status": "held_transport_and_nonstandard_request_review",
+        "not_initial_Camry_Corolla_RAV4_fitment": true
+      }
+    },
+    {
+      "key": "ultragauge-toyota-2005-2011-preset-corrections",
+      "document": "ultragauge-mx14",
+      "page": 3,
+      "scope": "Toyota CAN generic source profile2005..2011",
+      "facts": {
+        "transmission_temperature_math": {
+          "mul": 1,
+          "div": 256,
+          "add": -40
+        },
+        "speed_RPOS_corrected": "1808",
+        "speed_RPOS_replaced": "1810",
+        "model_specific_protocol_start_not_established": true
+      }
+    },
+    {
+      "key": "ultragauge-toyota-2012-2015-TFT-fields",
+      "document": "ultragauge-mx14",
+      "page": 3,
+      "scope": "Toyota CAN generic2012..2015; Tacoma2012+ source profile",
+      "facts": {
+        "TDATA": [
+          "07E02182",
+          "07E12182"
+        ],
+        "MTCH": "6182",
+        "TCTRL": "92",
+        "RCTRL": "21",
+        "RPOS": {
+          "converter": "2808",
+          "pan": "1808"
+        },
+        "MTH": "00010001FFD8",
+        "device_output_formats": {
+          "celsius": "00",
+          "fahrenheit": "10"
+        },
+        "device_control_bytes_not_ELM_commands": true
+      }
+    },
+    {
+      "key": "ultragauge-toyota-2016-TFT-fields",
+      "document": "ultragauge-mx14",
+      "page": 4,
+      "scope": "Toyota CAN generic2016+ source profile",
+      "facts": {
+        "TDATA": {
+          "post_converter": "0701221628",
+          "pan": "0701221627"
+        },
+        "MTCH": {
+          "post_converter": "621628",
+          "pan": "621627"
+        },
+        "TCTRL": "93",
+        "RCTRL": "31",
+        "RPOS": "2010",
+        "MTH": "00010100FFD8",
+        "device_control_bytes_not_ELM_commands": true
+      }
+    },
+    {
+      "key": "ultragauge-honda-CVT-fields",
+      "document": "ultragauge-mx14",
+      "page": 4,
+      "scope": "Honda CAN with CVT, exact years unstated",
+      "facts": {
+        "TXD": "00EF222301",
+        "MTCH": "240000",
+        "RPOS": "1808",
+        "TCTRL": "93",
+        "RCTRL": "10",
+        "MTH": "00010001FFD8",
+        "device_output_formats": {
+          "celsius": "00",
+          "fahrenheit": "10"
+        },
+        "preparation_status": "held_vendor_address_control_format_review",
+        "not_generic_ELM_request_as_written": true
+      }
+    },
+    {
+      "key": "scangauge-gm-protocol-era-claims",
+      "document": "scangauge-gm",
+      "page": null,
+      "scope": "GM vendor era guidance",
+      "facts": {
+        "through2003": "VPW",
+        "2004..2007": "VPW_or_CANSF",
+        "from2008": "CANSF",
+        "detected_protocol_required": true,
+        "sensor_presence_not_guaranteed": true,
+        "optional_Tx_suffix": "01",
+        "not_installed_ECU_binding": true
+      }
+    },
+    {
+      "key": "scangauge-honda-protocol-era-claims",
+      "document": "scangauge-honda",
+      "page": null,
+      "scope": "Honda/Acura vendor era guidance",
+      "facts": {
+        "1996..2002": "ISO",
+        "2003..2007": "ISO_or_CANLF",
+        "from2008": "CANLF",
+        "CANLF_not_11bit_CANSF": true,
+        "detected_protocol_required": true,
+        "not_installed_ECU_binding": true
+      }
+    },
+    {
+      "key": "scangauge-toyota-TFT-model-start-claims",
+      "document": "scangauge-toyota-tft",
+      "page": null,
+      "scope": "Specific Toyota CANSF21D9 TFT usage page",
+      "facts": {
+        "Camry_from": 2007,
+        "Corolla_from": 2008,
+        "RAV4_from": 2006,
+        "not_2005_all_Toyota_fitment": true,
+        "not_TPMS_table": true,
+        "not_applicable_to_all_other_Toyota_recipes": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,2199 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "id": "mearman-obd",
+      "url": "https://github.com/Mearman/obd",
+      "scope": "Independent Node CLI/offline web OBD reader. Selected Ford Focus (9 units) and Ranger (20 units) HS-CAN profiles; no exact model-year/engine bindings in selected profiles. Other make profiles only inventoried in README, not imported.",
+      "information_types": [
+        "per-unit request/response routes with source and inference labels",
+        "ELM/STN bus/interface requirements",
+        "separate diagnostic session and per-module protocol requirements",
+        "offline web/PWA and CLI workflow ideas"
+      ],
+      "extraction_method": "Pin six MIT source/license/profile/test files; independently register two application capability reviews and 29 per-unit route references (9 Focus, 20 Ranger). Preserve origin/inference notes and unknown model-year/engine/bus/session applicability. No metric formulas, automatic scan, default-session request or WMI-based model identification imported.",
+      "reuse": "MIT project; source root license pinned. Independently summarize selected facts and link upstream origin claims; separately cited manuals/community sources do not inherit an MIT license.",
+      "status": "29_source_qualified_module_route_claims_and_two_capability_references_compiled_no_metric_or_year_readiness_promotion",
+      "research_commit": "0639a2b509343fee383fa29b041c7d02d04234f3",
+      "evidence_documents": [
+        {
+          "filename": "license.txt",
+          "url": "https://raw.githubusercontent.com/Mearman/obd/0639a2b509343fee383fa29b041c7d02d04234f3/LICENSE",
+          "sha256": "2c9e5452619db42443353e0982a545786af7caf0e1bfa50a69b5d122544f30dd"
+        },
+        {
+          "filename": "readme.md",
+          "url": "https://raw.githubusercontent.com/Mearman/obd/0639a2b509343fee383fa29b041c7d02d04234f3/README.md",
+          "sha256": "d84e30dc16092c97315ea48f514c109ca94d312d43104c2333e388bceb7eece5"
+        },
+        {
+          "filename": "ford-gm-stellantis.md",
+          "url": "https://raw.githubusercontent.com/Mearman/obd/0639a2b509343fee383fa29b041c7d02d04234f3/docs/vehicles/ford-gm-stellantis.md",
+          "sha256": "57e06b4084d891115c197b97d532d68bf03018c4d3cd3711756d89cdc723bf52"
+        },
+        {
+          "filename": "ford-focus.json",
+          "url": "https://raw.githubusercontent.com/Mearman/obd/0639a2b509343fee383fa29b041c7d02d04234f3/src/profiles/ford-focus.json",
+          "sha256": "bb115231bb13a0edf5d71e9fe6eae4cf8c9aca12c0d30710435bb02c3fdf78de"
+        },
+        {
+          "filename": "ford-ranger.json",
+          "url": "https://raw.githubusercontent.com/Mearman/obd/0639a2b509343fee383fa29b041c7d02d04234f3/src/profiles/ford-ranger.json",
+          "sha256": "e849ccf903dfbdca2f3d712bf1126d128fcc7ec060b5f5ea606c389c5e348df1"
+        },
+        {
+          "filename": "ford-profiles.test.ts",
+          "url": "https://raw.githubusercontent.com/Mearman/obd/0639a2b509343fee383fa29b041c7d02d04234f3/test/ford-profiles.test.ts",
+          "sha256": "750be954f3f9d60555e353713dc120f2c325813376e28f3575c2b501b8e3a7a6"
+        }
+      ],
+      "limitations": "Source profile response offsets and session selection are inferences. WMI does not identify model, protocol or installed ECU. Missing source years remain unknown. No upstream code, probes, keepalives or session requests executed. Physical validation deferred to live users."
+    },
+    {
+      "id": "pcm-hammer-vehicle-docs",
+      "url": "https://pcmhammer.github.io/users/supported-pcms",
+      "scope": "Project-maintained broad GM controller/model/year application page, including P01/P59 and many later families.",
+      "information_types": [
+        "candidate historical application leads",
+        "explicit AI-origin/source-quality warning"
+      ],
+      "extraction_method": "Pin page and independently register its explicit provenance limitation. Do not import its vehicle/year tables as metric/ECU bindings. Existing hash-pinned PCM Logger definitions remain separate.",
+      "reuse": "No site content license located. Only independently expressed provenance facts and links indexed; page retained locally as ignored evidence.",
+      "status": "provenance_warning_registered_application_claims_excluded_from_positive_readiness",
+      "limitations": "The maintainer explicitly says much of the information was copied from Google AI and may contain errors. It cannot independently validate engine/ECU/year applicability. Programming-tool support is not proof of PID logging support.",
+      "evidence_documents": [
+        {
+          "filename": "supported-pcms.html",
+          "url": "https://pcmhammer.github.io/users/supported-pcms",
+          "sha256": "e22dce12d7db1832cac6694b9b252997bd64d8bffb1ef15b92c4d8ade28a7dc5"
+        }
+      ]
+    },
+    {
+      "id": "subaru-forester-2004-brochure",
+      "url": "https://xr793.com/wp-content/uploads/2020/02/2004-Subaru-Forester.pdf",
+      "scope": "Manufacturer-authored US 2004 Forester brochure, PDF page2 only for 2.5 XT/2.5L turbo product facts. Mirrored by XR793; no ECU/ROM/PID map.",
+      "information_types": [
+        "historical US model/trim/engine facts",
+        "source-year discrepancy review"
+      ],
+      "extraction_method": "Hash-pin and visually review PDF page2; independently register a US MY2003 Forester XT logger-label review, preserving original years/ROM IDs without guessed reassignment.",
+      "reuse": "Copyrighted manufacturer brochure. Extract independently expressed technical facts and links only; no images/prose or full brochure redistributed.",
+      "status": "primary_product_fact_review_used_to_hold_unresolved_logger_year_claim",
+      "evidence_sha256": "7ff44f68f9fa2fab9804793bfe7c52b34219acb320c8247ae3a03c2be72fceea",
+      "local_evidence": "manufacturer-references/subaru-forester-2004/forester-2004-brochure.pdf",
+      "limitations": "MY2004 product facts do not prove an exact ECU identity or corrected applicability for a mislabeled MY2003 logger profile. Brochure publication date and mirror authenticity are not independently verified."
+    },
+    {
+      "id": "betsy-toyota-hybrid",
+      "url": "https://github.com/alrighdee/BETSY",
+      "scope": "Independent Android Toyota hybrid diagnostic reader. README claims Prius 2004..2009 with a stock US 2009 example; 2010..2015 implementation is described as untested. Gen1 and Gen4+ excluded by this source. Public capture layout labels are not independently verified model/engine/ECU identities.",
+      "information_types": [
+        "Gen2 battery CE/D0/CF request and compact response layouts",
+        "source-scoped SOC/current/block-voltage/resistance/temperature formulas",
+        "read-only Toyota enhanced DTC and freeze-page requests",
+        "source-captured device and synthetic raw exchanges",
+        "detail-code ownership ambiguity and unsupported layout handling",
+        "Bluetooth and Wi-Fi ELM session/transport design"
+      ],
+      "extraction_method": "83 pinned MIT project/protocol/decoder/test/public-capture files inspected statically. Independently compile 38 NHW20 14-block measurement/count definitions, five compact INF fields, 30 searchable capture-file references, measured-vehicle and wider-year source claims and two source issues (Gen3 provenance conflict and short declared responses). Implement exact single/combined Mode21 decoding and explicitly selected CAN capture annotation; compact owner-scoped AI/helper previews retain all 38 values. Replay public source bytes separately from generated software tests.",
+      "reuse": "MIT project; root LICENSE and NOTICE pinned. Preserve BETSY attribution when adapting code/data. Third-party generic DTC table has its own MIT notice and was not imported here. OEM manual definitions mentioned by the project are not separately recovered or licensed by this inspection.",
+      "status": "pinned_14_block_metrics_compact_INF_decoder_MCP_explicit_TCP_capture_and_owner_scoped_AI_app_observations_implemented",
+      "limitations": "No physical test required for data preparation; validation is deferred to live users. Source reports stock US 2009 Prius, wider 2004..2009 years remain source claims. Gen3-labeled device captures conflict with untested-Gen3 prose. Only documented 14-block battery layout and 48-byte compact INF pages are decoded; no 7E2 battery, 15-block/spillover or Gen3 inference. INF values are not automatically assigned to DTCs. Display bands are not healthy limits. No scanner/uploader, session entry or control/write command executed. One published log contains 54 normalized responses shorter than their declared ELM length; retain those bytes as issues and exclude them from complete-layout replay without repair.",
+      "research_commit": "8175c6807a05cb45b03eee94f7237fe504925ece",
+      "local_evidence": "artifacts/obd-catalog/reader-app-references/betsy",
+      "reviewed_at": "2026-12-07",
+      "pin_file": "betsy-pins.json",
+      "implementation": "toyota_hybrid.py"
+    },
+    {
+      "id": "gm-gmlan-mode06",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/GM%20CAN%20mode%20%2406%20data%20final_dm.pdf",
+      "scope": "GM GMLAN classic-CAN Service06: twelve reviewed footnotes with selected historical 2004..2011 year/model/engine/VIN-code qualifiers or exact reply-pattern scope, nine auxiliary hybrid/era notes. Selected source table rows verify unit/scaling IDs. Broad table is not imported as universal GM coverage or current J1979-2 support.",
+      "information_types": [
+        "source ID alternatives and invalid-test warnings",
+        "signed/unit-aware correction factors and clamping",
+        "engine-specific cylinder misalignment",
+        "equality can coincide with failed test",
+        "hybrid counting interval and year-era source notes",
+        "explicit footnote/table TID conflict"
+      ],
+      "extraction_method": "Pin the 40-page manufacturer PDF and layout text; visually review 13 pages. Independently express twelve caveat facts, nine scope notes and one unresolved identifier issue; compile exact-label priority context references. Implement scoped supplied-response matcher plus raw CAN monitor capture annotations and bounded owner previews for AI/helper. Retain original raw values alongside every candidate correction.",
+      "reuse": "Copyrighted manufacturer reference: independently expressed factual identifiers/conditions only. Full PDF/table prose and images remain local ignored evidence; no source redistribution license asserted.",
+      "status": "reviewed_caveats_scoped_offline_matcher_MCP_and_owner_scoped_CAN_monitor_observations_implemented",
+      "limitations": "Table pages display rev4 while footnotes display rev3; publication date unknown. Source model/year/engine and literal typo/RPO/fuel claims are not independently verified US configurations. Source ranges are encoding information, not healthy limits. Footnote5 names 6C but table names C6; neither is repaired or given an executable validity rule. Multipliers apply only to exact UAS quantities and supplied source scope. No ECU/calibration binding, continuous/fresh test state, diagnosis, physical hardware or programming proof.",
+      "evidence_sha256": "d5994fd2b0534564f6f8751d99facb87041ef2b8a54774d4f4c444525becff63",
+      "review_file": "gm-can-monitor-reviews.json",
+      "local_evidence": "artifacts/obd-catalog/manufacturer-references/gm-can-mode06",
+      "reviewed_at": "2026-12-07"
+    },
+    {
+      "id": "gm-diagnostic-parameter-library",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/index.html",
+      "scope": "Historical GM engine/transmission diagnostic-parameter library: 45 year/category indexes from 2000 through 2025, 1128 literal PDF link/application labels. 256 unique linked PDFs for 2000..2007 retained and lexically indexed. No 2026 index, market-wide guarantee or exact US model/engine/ECU applicability inferred.",
+      "information_types": [
+        "publisher year/category/application link labels",
+        "candidate engine RPO/displacement tokens",
+        "document DTC mention/page locators with unreviewed role",
+        "selected engine-qualified failure criteria and enable/sample conditions",
+        "explicit source contradictions retained without correction"
+      ],
+      "extraction_method": "Hash-pin root, 45 indexes, 256 PDFs and layout text. Emit 1128 application references, 256 document references and 18401 unique document/DTC mentions. Visually review 2006file6 PDF pages 1/2/3/5: independently express P0102/P0103 frequency criteria and two unresolved printed-source issues. Source label matching and offline supplied-sample comparisons exposed via MCP; attributed records via native AI/app references lookup.",
+      "reuse": "Copyrighted manufacturer reference. Bundle independently expressed facts, technical identifiers and links only. Full HTML/PDF code, boilerplate, prose and page images stay in local ignored research evidence; no source redistribution license asserted.",
+      "status": "pinned_document_index_two_reviewed_MAF_criteria_offline_lookup_and_sample_comparison_implemented",
+      "limitations": "DTC occurrence may be primary fault row or dependency; not an extracted rule. Label tokens are not exact installed-ECU fitment. DTC numbers are not PID or Mode06 identifiers. Hz criteria cannot consume standard MAF g/s. LM7 hybrid and LQ4 CNG exclusions remain explicit. Sample comparisons do not reproduce ECU filtering, continuity, scheduling, MIL state or diagnose health. Printed impossible voltage inequality and ECT/IAT label conflict remain unexecutable. Zero physical or flash tests.",
+      "pin_file": "gm-parameter-pins.json",
+      "review_file": "gm-parameter-criteria.json",
+      "local_evidence": "artifacts/obd-catalog/manufacturer-references/gm-diagnostic-parameters",
+      "reviewed_at": "2026-12-07"
+    },
+    {
+      "id": "sae-j1979-2002-legacy-monitors",
+      "url": "https://law.resource.org/pub/us/cfr/ibr/005/sae.j1979.2002.pdf",
+      "scope": "SAE-authored J1979 APR2002: existing legacy Service06 section5.6 plus selected legacy03/07 and legacy/CAN02/03 facts in sections5.2/5.3/5.7/6.2/6.3. Historical protocol grammar only, no exact vehicle fitment or current-revision claim.",
+      "information_types": [
+        "seven-byte legacy monitor reply layout",
+        "combined test-limit-type/component-ID bit positions",
+        "optional TID availability bitmap and FF filler",
+        "separate min/max reply ordering and retained-result validity limits",
+        "two standards-document numeric examples",
+        "legacy DTC three-slot fragments without count",
+        "freeze-frame PID/frame echo and zero-cause validity",
+        "CAN DTC count boundary"
+      ],
+      "extraction_method": "Pin original 97-page scanned PDF; visually review title page and PDF pages 24-26. Independently express four structured fact references and implement bounded application/ATH1 decoding. Preserve raw TLT/CID, low-seven component ID, one limit and unknown manufacturer scaling. Enable ordinary functional legacy reads through existing bounded TCP ELM client and owner-scoped capture retention; verify with generated/simulated streams only. Additional PDF pages17/18/20/27/41..45 visually inspected for independent DTC/frame facts in emission-fault-reviews.json; no tables, prose or images redistributed.",
+      "reuse": "Copyrighted standards-body technical reference. Public access/incorporation by reference is not treated as a redistribution license. Bundle independently expressed facts/numeric examples only; retained PDF/images remain local research evidence.",
+      "status": "four_protocol_references_legacy_reply_decoder_MCP_TCP_simulator_acquisition_and_owner_scoped_AI_app_observations_implemented",
+      "limitations": "Historical April 2002 revision; not current compliance guidance or fleet coverage. Generic unsigned wire words may need manufacturer signed/offset/scaling overrides. Manufacturer literal table IDs are not automatically mapped from wire TLT/CID or low-seven CID. Legacy checksums are retained without local validation. No automatically paired limits, monitor completion, freshness, physical dongle/vehicle tests, Android transport, active tests or programming.",
+      "evidence_sha256": "8772229037040be75c7997a4a604926fdcf45202a19f761e26072ad1221f3612",
+      "local_evidence": "artifacts/obd-catalog/protocol-references/j1979-2002",
+      "review_file": "legacy-mode06-review.json",
+      "evidence_pages": [
+        17,
+        18,
+        20,
+        27,
+        41,
+        42,
+        43,
+        44,
+        45
+      ]
+    },
+    {
+      "id": "gm-class2-mode06",
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/GM%20Class2%20mode%20%2406%20data%20final_dm.pdf",
+      "scope": "Historical GM J1850/Class2 Mode06 table. Nine caveats include exact 2004-2007 engine/VIN-code/equipment/model qualifiers; explicit source claims for 2005-2006 Colorado, Trailblazer, Malibu, Cobalt SS and other GM brands. General table rows do not establish all-GM coverage or US configuration existence.",
+      "information_types": [
+        "literal TID/CID monitor identifiers and signed-format caveats",
+        "model-year, engine-displacement, VIN-engine-code and trim/equipment qualifiers",
+        "invalid test values and potentially transposed limits",
+        "hybrid-truck limit-direction correction",
+        "P0446 set-status validity caveat",
+        "P0450 current-active-state and engine/model-group replacement thresholds"
+      ],
+      "extraction_method": "Hash-pinned 16-page manufacturer PDF, text plus visual review of pages 12-16. Independently record nine fact rules; index eight exact priority nameplate/year context references. Match explicit supplied qualifiers and compare already-extracted raw values to source thresholds without deriving ratio scaling. Retain literal source spellings and conditional uncertainty.",
+      "reuse": "Copyrighted reference; independently expressed technical facts and numerical identifiers only. No redistribution license for full PDF, tables as images or prose is inferred. PDF retained as local research evidence.",
+      "status": "nine_reviewed_caveat_rules_eight_priority_year_contexts_and_offline_qualifier_matcher_MCP_native_reference_lookup_implemented",
+      "limitations": "Revision J1850/Class2 rev3; publication date unknown, not verified current guidance. Manufacturer scope is a claim, not proof every model/year/engine combination existed. Exact installed ECU, monitor support/completion and physical dongle compatibility unverified. No legacy Mode06 wire decoder, live acquisition, diagnostic verdict or ECU programming.",
+      "evidence_sha256": "d135251b0fa1f050205ff5f72555e162893bee9e7f4c1c3d64f6855e8a98efd7",
+      "local_evidence": "artifacts/obd-catalog/manufacturer-references/gm-class2-mode06",
+      "review_file": "gm-class2-monitor-reviews.json"
+    },
+    {
+      "id": "kw1281test",
+      "url": "https://github.com/gmenounos/kw1281test",
+      "scope": "Older VW/Audi modules actually speaking KW1281 over K-line. README names MKIV Golf/Jetta/Beetle/Passat cluster and comfort-module workflows. No exact US model-year, engine or ECU/software applicability established; KW2000/CAN are separate protocols.",
+      "information_types": [
+        "167 measuring-value format selectors and literal source arithmetic/units",
+        "numeric versus categorical/bit/text/date displays",
+        "KW1281 block framing and group-zero distinction",
+        "K-line 5-baud wakeup, per-byte complements and interface requirements",
+        "upstream formula boundary regression examples",
+        "partial exact-module/group/formula claim for ESP 1C0907379M group 5, without cell position or US fitment"
+      ],
+      "extraction_method": "Retain hash-pinned MIT source/license; extract 167 switch-arm definitions as data, index them separately from named metric requests, independently decode supplied E7 format/A/B triples with explicit source arithmetic semantics. Retain unknown formats and unsupported block types; no source scanner code or vehicle command executed.",
+      "reuse": "MIT. Complete license and copyright notice retained with source files and NOTICE-KW1281.txt. Raw source expressions are indexed as data; runtime decoder independently implemented.",
+      "status": "167_value_format_references_interface_and_partial_exact_module_claim_offline_block_decoder_MCP_native_reference_lookup_implemented",
+      "limitations": "Format/unit is not a sensor name or group/ECU fitment. Replies do not echo group or controller address. Group zero, text-label blocks, raw-data blocks, KWP2000, live K-line transport and actual hardware remain unimplemented here. Generic ELM ASCII compatibility is not established. No physical tests, actuator control, coding, security access or flash executor.",
+      "inspected_commit": "ca284f0771e087ee6453637be4009a9e0336ed70",
+      "evidence_files": [
+        "BlockTitle.cs",
+        "Blocks/Block.cs",
+        "Blocks/GroupReadResponseBlock.cs",
+        "Blocks/GroupReadResponseWithTextBlock.cs",
+        "Blocks/SensorValue.cs",
+        "ControllerAddress.cs",
+        "ControllerIdent.cs",
+        "ControllerInfo.cs",
+        "KW1281Dialog.cs",
+        "KwpCommon.cs",
+        "LICENSE.txt",
+        "README.md",
+        "Tester.cs",
+        "Tests/SensorValueTests.cs"
+      ],
+      "local_evidence": "artifacts/obd-catalog/references/gmenounos--kw1281test"
+    },
+    {
+      "id": "obd2-logger-profiles",
+      "url": "https://github.com/NathanNam/obd2-logger",
+      "scope": "Two source-reported empirical vehicles: 2020 Lexus RX450hL and 2026 Kia Niro LX Hybrid rental. Wider profile claims (Lexus 2020-2022, Kia 2023-2026) are retained separately; US market and ECU software identity unspecified. Community Camry/Rogue scaffolds and generic Toyota profile inspected but not ingested as metric coverage.",
+      "information_types": [
+        "ECU-addressed Mode 21/22 metric formulas",
+        "source-tested vehicle versus declared year range",
+        "validation-note conflicts and raw DID placeholders",
+        "BLE logging and native iOS background acquisition architecture",
+        "extended-session requirement claims"
+      ],
+      "extraction_method": "Pin two built-in JSON profiles, type schema and license; index 69 source metric candidates and two profile records. Independently interpret bounded byte arithmetic on explicitly supplied application replies with ECU and positive service/PID echo checks. Block disputed formulas and unidentified raw DIDs. No upstream application code execution.",
+      "reuse": "Repository declares Apache-2.0; complete license retained with hash-pinned profiles and attribution in NOTICE-OBD2-Logger.txt. Linked community material is not separately licensed by this review.",
+      "status": "two_profiles_69_metric_candidates_indexed_with_review_blocks_and_offline_decoder",
+      "limitations": "No raw empirical capture files supplied. Lexus voltage notes conflict; Kia current is a hypothesis and inverter-temperature sentinel is inconsistent. Raw DID formula A is not an identified measurement. Broader model/year claims and display min/max do not establish US engine/ECU fitment, healthy ranges or physical validation. No automatic session entry or flash executor. A source note incorrectly labels standard PID 015C as HV voltage; the pinned python-OBD command-table contradiction is retained and no such metric is added.",
+      "inspected_commit": "f93d7a0afb1cfb8aff9681a7db33db46d55804a2",
+      "evidence_files": [
+        "LICENSE",
+        "README.md",
+        "community-profiles/README.md",
+        "community-profiles/nissan-rogue-2021plus.json",
+        "community-profiles/toyota-camry-2018plus.json",
+        "examples/README.md",
+        "src/obd/probe.ts",
+        "src/obd/sampler.ts",
+        "src/profiles/builtin/generic-toyota-hybrid.json",
+        "src/profiles/builtin/kia-niro-hybrid-2023plus.json",
+        "src/profiles/builtin/lexus-rx450hl-2020.json",
+        "src/profiles/types.ts"
+      ],
+      "local_evidence": "artifacts/obd-catalog/references/NathanNam--obd2-logger"
+    },
+    {
+      "id": "obdb-signal-schema",
+      "url": "https://github.com/OBDb/.schemas",
+      "scope": "OBDb JSON signalset field types and filter schema for all provider makes; no additional vehicle metric database or market binding.",
+      "information_types": [
+        "signalset schema",
+        "strict year-filter types and uniqueness",
+        "definition validation constraints"
+      ],
+      "extraction_method": "Review filterObject types, unique year-list constraint and examples. Retain schema and license; use it for strict validation, not to infer vehicle support. Filename year-range helper is not treated as command-filter semantics.",
+      "reuse": "CC-BY-SA-4.0 at the inspected commit; source/license bytes retained. Runtime predicate independently implemented and attributed in NOTICE-OBDb-Year-Filters.txt.",
+      "status": "pinned_schema_reference_used_for_year_filter_validation_no_vehicle_metric_rows_added",
+      "limitations": "A filter match is a source claim, not generation/engine/ECU compatibility. The optimizer can include uncertain years. Empty restrictions remain unspecified in this helper. No new OEM metric rows or physical validation.",
+      "inspected_commit": "bb631ab0d14170101ae6d2c2711a8a5b513a3b87",
+      "evidence_files": [
+        "LICENSE",
+        "README.md",
+        "examples/filters.json",
+        "python/signalsets/loader.py",
+        "python/signalsets/test_year_range.py",
+        "python/signalsets/year_range.py",
+        "signals.json"
+      ],
+      "local_evidence": "artifacts/obd-catalog/references/OBDb--.schemas"
+    },
+    {
+      "id": "obdb-vscode-tooling",
+      "url": "https://github.com/OBDb/vscode-obdb",
+      "scope": "OBDb command/debug filter predicate and filter optimizer metadata across makes using these source definitions; not US vehicle fitment.",
+      "information_types": [
+        "command year-filter grammar",
+        "source applicability versus actual support",
+        "debug/review metadata semantics"
+      ],
+      "extraction_method": "Static inspection of the pure year predicate, optimizer and command-ID serializer. Independently implement inclusive, inverted-range and range/list-union behavior; retain uncertainty and source provenance. No extension or car-command execution.",
+      "reuse": "Apache-2.0 at the inspected commit; source/license bytes retained. Runtime predicate independently implemented and attributed in NOTICE-OBDb-Year-Filters.txt.",
+      "status": "pinned_filter_predicate_reviewed_independent_year_interpreter_and_reference_index_implemented",
+      "limitations": "A filter match is a source claim, not generation/engine/ECU compatibility. The optimizer can include uncertain years. Empty restrictions remain unspecified in this helper. No new OEM metric rows or physical validation.",
+      "inspected_commit": "e009cf3bdfd6eb892c2a34a078643d7404e5acc8",
+      "evidence_files": [
+        "LICENSE",
+        "src/utils/commandIdUtils.ts",
+        "src/utils/debugFilterCalculator.test.ts",
+        "src/utils/debugFilterCalculator.ts",
+        "src/utils/filterOptimizer.ts"
+      ],
+      "local_evidence": "artifacts/obd-catalog/references/OBDb--vscode-obdb"
+    },
+    {
+      "id": "subiescope",
+      "url": "https://github.com/marvin-socialista/subiescope",
+      "scope": "Subaru logger/diagnostics application; mixed-market source claims for K-line and separate standard/CAN modes. No US nameplate/year/ECU fitment imported.",
+      "information_types": [
+        "raw K-line versus ELM/CAN interface requirements",
+        "source-defined logging and offline ROM-editor ideas",
+        "external definition-license boundaries",
+        "simulator versus limited upstream real-car tests"
+      ],
+      "extraction_method": "Pin and inspect project README, license and selected metadata/generator source only. Index three independently summarized app references. No external logger/ECU database, firmware or Mode22 formula import.",
+      "reuse": "GPL-3.0 project code. README and definitions/README explicitly identify external RomRaider/SubaruDefs definition licensing as separate/unclear; their generated known_ecus and dyno data are not cleared by the project license. OBDb-derived Mode22 data is CC-BY-SA-4.0 and already sourced directly here.",
+      "status": "pinned_app_ideas_and_transport_limits_indexed_external_definitions_excluded",
+      "limitations": "Upstream broad model lists are not US configuration evidence. README development simulator and a limited JDM real-car experiment do not validate US fleet coverage or our adapter. No application or flash/read-ROM process was run.",
+      "inspected_commit": "141194372c08f2d2f14cb178b65e118aa7594375",
+      "evidence_files": [
+        "README.md",
+        "LICENSE",
+        "definitions/README.md",
+        "Sources/SSMKit/Definitions/KnownECU.swift",
+        "scripts/generate-extended-pids.py"
+      ],
+      "evidence_documents": [
+        {
+          "filename": "readme.md",
+          "url": "https://raw.githubusercontent.com/marvin-socialista/subiescope/141194372c08f2d2f14cb178b65e118aa7594375/README.md",
+          "sha256": "8cea5c017db8118a9ec11fa0443316f2b4c1b8e7a3d2629887fa4e75e8be9879"
+        }
+      ],
+      "local_evidence": "artifacts/obd-catalog/references/marvin-socialista--subiescope"
+    },
+    {
+      "id": "subaru-us-history",
+      "url": "https://www.subaru.com/about/history-of-subaru.html",
+      "scope": "Subaru of America historical US product chronology; selected 2002 WRX model-year fact only.",
+      "information_types": [
+        "calendar introduction versus US model-year distinction",
+        "primary-source check of early WRX logger year claims"
+      ],
+      "extraction_method": "Retain the hash-pinned manufacturer page shell and its public /services/dataitems milestones JSON, whose SRT USA entry names the 2002 WRX US debut in calendar 2001. The shell alone lacks the timeline text. Independently summarize the fact and flag the conflicting MY01 portions of bundled RomRaider US logger labels; do not silently relabel ROM IDs or infer metric fitment.",
+      "reuse": "Manufacturer page is a factual reference; no blanket prose/image/database reuse permission inferred.",
+      "status": "primary_US_WRX_model_year_fact_reviewed_and_conflict_indexed",
+      "limitations": "Historical chronology establishes no ECU identity, programming capability or all-engine/trim coverage. Calendar 2001 debut is not US model year 2001.",
+      "evidence_documents": [
+        {
+          "filename": "history.html",
+          "url": "https://www.subaru.com/about/history-of-subaru.html",
+          "sha256": "a1de091ccb450a570cf5e14f7516e7fa433e2ae2c71ab5256bd8b431ac5f5815"
+        },
+        {
+          "filename": "milestones.json",
+          "url": "https://www.subaru.com/services/dataitems?path=%2Fcontent%2Fexperience-fragments%2Fsubaru%2Fen%2Fabout%2Fhistory_of_subaru%2Fmilestones&language=en",
+          "sha256": "4d420db09aa9b7ac28e1b554081af6b11e1cd9f5b3e321029500f7671a569522"
+        }
+      ],
+      "local_evidence": "artifacts/obd-catalog/manufacturer-references/subaru-us-history/"
+    },
+    {
+      "id": "ford-edp-notes",
+      "url": "https://github.com/twhitehead/notes-obd2elm327edb",
+      "scope": "Author notes on older Ford enhanced diagnostic/EDP strings and ELM/J1850 handling, centered on a 1995 Mustang example outside the requested 2000+ scope.",
+      "information_types": [
+        "potential legacy Ford EDP/Mode22 source lead",
+        "author-stated decoding hypotheses"
+      ],
+      "extraction_method": "Read README to assess scope and reuse only. No command/table or formula import.",
+      "reuse": "No license found in the inspected one-file tree; reuse permission unresolved.",
+      "status": "lead_only_license_unresolved_and_primary_example_outside_target_years",
+      "limitations": "Author marks several interpretations as guesses. No 2000+ applicability, protocol correctness or implementation rights established.",
+      "inspected_commit": "f6123faa270b7b2d86a2fd0602225dd17abb2246",
+      "evidence_files": [
+        "README.md"
+      ],
+      "local_evidence": "artifacts/obd-catalog/references/twhitehead--notes-obd2elm327edb"
+    },
+    {
+      "id": "nissecu-restricted",
+      "url": "https://github.com/MichShav/NissECU",
+      "scope": "Nissan Consult-II/KWP2000 application research for SH7055/SH7058, as an upstream description; vehicle fitment unverified.",
+      "information_types": [
+        "application feature leads",
+        "custom source-license restrictions"
+      ],
+      "extraction_method": "Inspect only README/LICENSE as a lead. Do not ingest source, parameter definitions, protocols or firmware code into the helper under this license.",
+      "reuse": "NissECU Non-Commercial Source License 1.0 (2024). Commercial products/services/SaaS require a separate written license. Not treated as an open-source integration grant.",
+      "status": "excluded_from_implementation_due_noncommercial_license",
+      "limitations": "No PID data imported, no code executed and no commercial-use permission inferred.",
+      "inspected_commit": "8d8156b7524e6bcf5b4f03464482c9bc37ff7a65",
+      "evidence_files": [
+        "README.md",
+        "LICENSE"
+      ],
+      "local_evidence": "artifacts/obd-catalog/references/MichShav--NissECU"
+    },
+    {
+      "id": "nissutils",
+      "url": "https://github.com/fenugrec/nissutils",
+      "scope": "Selected Nissan ROM metadata and ECU-ID source definitions, roughly 2000-2017 as an upstream project description. No actual US model/year/engine fitment imported.",
+      "information_types": [
+        "five-byte ROM ECUID field scope",
+        "firmware ID/loader structure leads",
+        "ROM database API/source structure",
+        "distinction between test rows and production fitment"
+      ],
+      "extraction_method": "Static source/readme inspection at the dependency commit pinned by nisprog. Do not treat test_ecuid.csv or security keysets as a production vehicle database; no ROM binaries, keys or parameter rows imported.",
+      "reuse": "Selected files carry GPL-3.0 notices and README terms; third-party CPU headers and subdirectories have separate notices and are not imported.",
+      "status": "pinned_metadata_reference_test_rows_excluded_no_vehicle_metric_records",
+      "limitations": "Five-character ECUID, full reported ECM part number, Mode09 CALID and package identity are distinct until an explicit mapping is established. No conversion or prefix join is assumed.",
+      "inspected_commit": "70277b2965b849cb2074d24882d35611cf1e4cbe",
+      "evidence_files": [
+        "README.md",
+        "cli_utils/README",
+        "cli_utils/nis_romdb.h",
+        "cli_utils/nis_romdb.c",
+        "cli_utils/ecuid_list.h",
+        "cli_utils/ecuid_list.c",
+        "cli_utils/test_ecuid.csv",
+        "romdb/README.md",
+        "cli_utils/nissan_romdefs.h"
+      ],
+      "local_evidence": "artifacts/obd-catalog/references/fenugrec--nissutils"
+    },
+    {
+      "id": "nisprog",
+      "url": "https://github.com/fenugrec/nisprog",
+      "scope": "Selected Nissan ECU K-line programming/protocol architecture, plus separately described Subaru SSM support. No US make/model/year coverage list established by the inspected files.",
+      "information_types": [
+        "K-line/raw-interface requirements",
+        "historical ISO14230 session/configuration examples",
+        "kernel versus host programming architecture",
+        "dependency pinning"
+      ],
+      "extraction_method": "Static README/COPYING/USING/config inspection; no scanner, init sequence, kernel, key guessing or flash code executed. Follow only the exact pinned nissutils dependency for further source review.",
+      "reuse": "Selected inspected project files state GPL-3.0; retain COPYING and per-file notices. Third-party dependencies/files require separate terms.",
+      "status": "pinned_architecture_reference_no_metric_or_vehicle_fitment_rows_imported",
+      "limitations": "Example commands are not verified vehicle profiles. Generic ELM substitution, programming eligibility, actual firmware compatibility and recovery remain unestablished.",
+      "inspected_commit": "6ee14cddb68ac81287e49e003022cdac81197884",
+      "evidence_files": [
+        "README.md",
+        "COPYING",
+        ".gitmodules",
+        "nisprog.ini",
+        "USING.txt"
+      ],
+      "local_evidence": "artifacts/obd-catalog/references/fenugrec--nisprog"
+    },
+    {
+      "id": "nissan-r0606-ecm-reference",
+      "url": "https://static.nhtsa.gov/odi/rcl/2006/RCRIT-06V242-9126.pdf",
+      "scope": "Historical Nissan North America NTB06-051 dated 2006-08-18, US 2003 Altima L31 and Sentra B15 QR25DE campaign R0606. Ten reported-ECM-part-number configuration rows, 54 distinct identifiers. No 2004 table or latest firmware inference.",
+      "information_types": [
+        "engine/model/year and transmission configuration",
+        "reported ECM part-number references",
+        "ASCD/immobilizer qualifiers",
+        "historical CONSULT-II/ASIST programming workflow",
+        "later manufacturer campaign-policy correction"
+      ],
+      "extraction_method": "Visually review the merged Chart A cells on PDF page 6 (printed 5/24), independently transcribe factual configuration/identifier fields and hash-pin both the original bulletin and 2007-05-31 manufacturer update. Exact historical lookup; no firmware or writes.",
+      "reuse": "Manufacturer copyrighted documents hosted by NHTSA; independently summarized facts/identifiers and source links only. PDFs remain local research evidence; no document, firmware or proprietary tool redistribution grant asserted.",
+      "status": "historical_ECM_configuration_references_and_exact_part_number_matcher_implemented",
+      "limitations": "Current ECM P/N means current in this historical table, not hardware identity, OBD CALID, ROM file ID or an updated target number. Later 2007 update corrects the original paid-DTC-repair prerequisite. VIN/campaign status requires current official verification. No metric applicability or update eligibility established.",
+      "reviewed_at": "2026-12-07",
+      "local_evidence": "artifacts/obd-catalog/manufacturer-references/nissan-r0606",
+      "evidence_documents": [
+        {
+          "filename": "NTB06-051.pdf",
+          "url": "https://static.nhtsa.gov/odi/rcl/2006/RCRIT-06V242-9126.pdf",
+          "sha256": "fbfff3410c331bed6f0ad0d3abd567ce3ec9c243a503e79e862724f10e6a96ef"
+        },
+        {
+          "filename": "campaign-update-2007.pdf",
+          "url": "https://static.nhtsa.gov/odi/rcl/2006/RCMN-06V242-3499.pdf",
+          "sha256": "d7bbe8883b68187e5ce7d314456b49fb8b9e04415a4b5fb538cfa79d20104b62"
+        }
+      ]
+    },
+    {
+      "id": "nissan-datascan",
+      "url": "https://nisscan.com/vehicles/",
+      "scope": "Nissan/Infiniti Consult I, II and III vendor-tested vehicle claims; selected literal 2000 Altima (explicit US), 2002 Sentra SE-R QR25DE and 2004 Altima QR25DE examples. The latter two have unspecified region in the source. Generic build-year descriptions are not verified US model-year fitment.",
+      "information_types": [
+        "literal tested vehicle/engine claims",
+        "Consult generation and connector distinctions",
+        "Windows versus Android adapter requirements",
+        "ECM logging and service-procedure research",
+        "video plus ECU log workflow"
+      ],
+      "extraction_method": "Retain hash-pinned vendor pages and independently summarize selected platform and literal vehicle facts. Index these separately from PID definitions, with only explicit years and source market qualifiers.",
+      "reuse": "Vendor copyrighted pages/app/database; independently summarized factual references only. No app binaries, proprietary parameter tables or vendor page redistribution grant.",
+      "status": "selected_vendor_app_and_vehicle_scope_claims_indexed_no_PID_definitions_recovered",
+      "limitations": "No coverage inferred from chassis generation or general 2001-2008/after-2008 wording. Android ELM support does not transfer to Windows editions, Consult I or generic clones. No supported service routine is executed.",
+      "reviewed_at": "2026-12-07",
+      "evidence_documents": [
+        {
+          "filename": "vehicles.html",
+          "url": "https://nisscan.com/vehicles/",
+          "sha256": "471ebd0426253c8d50c33ae573e6b682a0da43da50e8341bc91e53a7c4b7da70",
+          "bytes": 146144
+        },
+        {
+          "filename": "adapters.html",
+          "url": "https://nisscan.com/adaptors/",
+          "sha256": "186e663ce4347b7a826f6f70556d13829b5ed5d45c2423080ab54c5884d94d4f",
+          "bytes": 156502
+        },
+        {
+          "filename": "nds2-android.html",
+          "url": "https://nisscan.com/product/nds-ii-android-app/",
+          "sha256": "2f90645a7476c1c75dfe14527cd358aa93ed68df7114b7d8e31edadb424df8fe",
+          "bytes": 165400
+        },
+        {
+          "filename": "nds2-windows.html",
+          "url": "https://nisscan.com/product/nds-ii-windows-pc/",
+          "sha256": "b92adad443d77a46afa07c4b0cf153eb51441dfa5df306620d243689f9e926c2",
+          "bytes": 176028
+        },
+        {
+          "filename": "nds3-android.html",
+          "url": "https://nisscan.com/product/nds-iii-android-app/",
+          "sha256": "53d1f0fdabbd49d2e7911e86b40c23cb7919d943950482d6586c94f7e88115d1",
+          "bytes": 163005
+        },
+        {
+          "filename": "nds2-functions.html",
+          "url": "https://nisscan.com/nds-ii-android/",
+          "sha256": "8798617cd5ab14f0f20aed43715d7f2a81c6b2c4282eab1c9c411672123c8392",
+          "bytes": 145328
+        }
+      ],
+      "local_evidence": "artifacts/obd-catalog/reader-app-references/nissan-datascan"
+    },
+    {
+      "id": "obdlink",
+      "url": "https://support.obdlink.com/support/solutions/articles/43000705533-are-enhanced-diagnostics-available-for-my-vehicle",
+      "scope": "OBDLink/OBDwiz standard versus enhanced diagnostics, Ford MS-CAN network access and selected adapter/app entitlement facts. The linked 2021 coverage PDF includes mixed markets; it is not a verified US engine/ECU fitment catalog.",
+      "information_types": [
+        "app coverage categories and model-year/module source leads",
+        "hardware network requirements",
+        "app add-on licensing versus physical reachability",
+        "Ford EX network switching",
+        "explicit 2012 Chevrolet Malibu OEM DTC versus live-parameter distinction",
+        "selected transmission formula/unit inconsistencies, retained as source issues"
+      ],
+      "extraction_method": "Pin public vendor support/article/product pages and their linked 54-page 2021 PDF. Index a few independently summarized facts; no bulk coverage-table, PID or internal proprietary database import. The 2026-11-12 transmission article supplies held Toyota/Ford unit-label comparisons, not executable metric definitions.",
+      "reuse": "Vendor copyrighted documents; reference links and independently summarized facts only. No app/data redistribution or license bypass permission inferred.",
+      "status": "public_vendor_hardware_and_coverage_facts_reviewed_and_indexed_no_metric_definitions",
+      "limitations": "OEM module lists are possible modules, not every fitted module. A software add-on cannot supply a missing network transceiver. The currently linked PDF has a 2021 revision; no current-model or complete regional coverage is inferred. Product batch notices and app entitlements may change.",
+      "reviewed_at": "2026-12-07",
+      "evidence_documents": [
+        {
+          "filename": "enhanced.html",
+          "url": "https://support.obdlink.com/support/solutions/articles/43000705533-are-enhanced-diagnostics-available-for-my-vehicle",
+          "sha256": "905aa3b56e0c063c9de6339b38c28d2900a61ae38b532b0d54082fdb9a0269cc",
+          "bytes": 39305
+        },
+        {
+          "filename": "ex.html",
+          "url": "https://www.obdlink.com/products/obdlink-ex/",
+          "sha256": "95a29c0ae640893da7dde8bfa9d179cc9224156bee03980e0a1d56be95f666e2",
+          "bytes": 12074
+        },
+        {
+          "filename": "coverage-2021.pdf",
+          "url": "https://www.obdlink.com/wp-content/uploads/2021/11/mxp-enhanced-diag-support-coverage2021-10-21.pdf",
+          "sha256": "27f9a64311fd55997a50ba09a280e8de2eea3291a3f3c0a18d6b4246706caa1e",
+          "bytes": 886755
+        },
+        {
+          "filename": "transmission.html",
+          "url": "https://support.obdlink.com/support/solutions/articles/43000708843",
+          "sha256": "d45e9cb918094ef0b3f15b5fa456da8ff7d529d63c3d6b7653d521a66bb234cf",
+          "bytes": 95561
+        }
+      ],
+      "local_evidence": "artifacts/obd-catalog/reader-app-references/obdlink"
+    },
+    {
+      "id": "obd-auto-doctor",
+      "url": "https://www.obdautodoctor.com/features/",
+      "scope": "Standard emissions OBD on OBD-II compliant gasoline/diesel vehicles; support is vehicle-dependent. No enhanced make/engine/ECU database or verified US model-year coverage recovered.",
+      "information_types": [
+        "readiness since DTC clear versus this drive cycle",
+        "multi-ECU feature claims",
+        "export/share workflows",
+        "ELM transport and mobile adapter limitations"
+      ],
+      "extraction_method": "Independently summarize selected public vendor feature/adapter facts with pinned local document hashes. Reference claims are indexed separately from metrics. No paid app, internal DTC database or proprietary definitions extracted.",
+      "reuse": "Vendor copyrighted pages: reference links and independently summarized facts only; no redistribution grant for pages, app or proprietary database. Local research evidence is not bundled into the app.",
+      "status": "public_vendor_facts_reviewed_and_indexed_no_vehicle_metric_rows",
+      "limitations": "Feature availability is conditional on the vehicle; app BLE support is adapter-specific and mobile USB is unsupported in the reviewed documentation. These are vendor claims, not tested dongle compatibility or inspection rules.",
+      "reviewed_at": "2026-12-07",
+      "evidence_documents": [
+        {
+          "filename": "features.html",
+          "url": "https://www.obdautodoctor.com/features/",
+          "sha256": "e99ae46930d19bc02a6e9c04f24d0b0536fc4ca9e140f801892477caba677dd2",
+          "bytes": 43025
+        },
+        {
+          "filename": "adapters.html",
+          "url": "https://www.obdautodoctor.com/obd-adapters/",
+          "sha256": "1d359bbf59cc8f0029fb371b4a93ef51c79e35e778374dc04b17a16e0aefdb92",
+          "bytes": 35770
+        }
+      ],
+      "local_evidence": "artifacts/obd-catalog/reader-app-references/obd-auto-doctor"
+    },
+    {
+      "id": "openxc-vehicle-interface",
+      "url": "https://github.com/openxc/vi-firmware",
+      "scope": "Generic OpenXC vehicle-interface firmware, CAN bus/configuration and diagnostic examples. No specific US make/model/year or engine coverage is established by the inspected examples; Ford authorship is not a vehicle fitment list.",
+      "information_types": [
+        "passive CAN translation versus request/response diagnostics",
+        "bus/controller configuration",
+        "example standard RPM request",
+        "raw and parsed diagnostic outputs",
+        "microcontroller interface and host transport requirements"
+      ],
+      "extraction_method": "Inspect pinned BSD-licensed README/LICENSE, diagnostic JSON and configuration documentation as data/text. Retain source commit/hashes; no upstream code, compiler, custom handler, MCU image, raw-write example or ECU operation is executed. Diagnostic examples are not imported as additional verified vehicle metrics.",
+      "reuse": "BSD-3-Clause for the inspected VI firmware source; preserve Ford copyright, conditions and disclaimer with distributed derivatives. Submodules carry their own licenses. Hardware design licensing and vehicle-specific configuration rights are separate.",
+      "status": "pinned_protocol_and_hardware_architecture_reference_no_vehicle_metric_rows_imported",
+      "limitations": "Programming the OpenXC interface MCU is different from programming a vehicle ECU. Example diagnostic constants and bus settings do not prove vehicle coverage or current bus access through a generic ELM. Raw-writable configuration examples are not executed. Source docs mix raw payload/value examples; no interpretation is imported without a reviewed concrete schema. No physical hardware or flash validation.",
+      "inspected_commit": "006ab45007918a98d1b2462b745bbf1d12e222e2",
+      "local_evidence": "artifacts/obd-catalog/references/openxc--vi-firmware",
+      "evidence_files": [
+        "README.rst",
+        "LICENSE",
+        "examples/diagnostic.json",
+        "docs/config/diagnostic.rst",
+        "docs/config/faq.rst",
+        "docs/config/examples.rst"
+      ],
+      "reviewed_at": "2026-12-07"
+    },
+    {
+      "id": "toyota-historical-ecm-hardware-reference",
+      "url": "https://static.nhtsa.gov/odi/inv/2009/INRD-PE09054-39623P.pdf",
+      "scope": "Selected historical Toyota EG042-07 (2007-09-20, revision notice 2007-10-18) in a 19-page manufacturer investigation attachment: 2005-2007 Corolla/Matrix, 1ZZ-FE and 2WD. Matrix is outside the fixed priority nameplate list. Other enclosed superseded bulletins remain historical context.",
+      "information_types": [
+        "ECM hardware part-number patterns by model year/transmission",
+        "manufacturer bulletin supersession",
+        "partially obscured production-change boundaries",
+        "hardware replacement versus software programming distinctions"
+      ],
+      "extraction_method": "Downloaded and hash-pinned primary NHTSA-hosted manufacturer attachment; reviewed EG042-07 PDF pages 9-11, including supersession and hardware parts table. No hardware applicability matcher, wildcard expansion, firmware extraction or metric import is implemented.",
+      "reuse": "Independently summarized factual scope and document relationships only. Copyrighted PDF/prose, manufacturer software and firmware are not bundled in tracked code; no blanket reuse license is asserted.",
+      "status": "primary_reference_reviewed_no_metric_or_calibration_ID_records_imported",
+      "limitations": "Hardware replacement bulletin, not a calibration-ID database or generic reflash procedure. Production VIN boundaries have obscured suffixes; part-number # patterns are not exact installed identities. Previously enclosed EG018-05/EG024-07/EG049-06 bulletins are superseded in this document. Later recalls or bulletin revisions require separate current eligibility checks. No VIN/lot eligibility, repair diagnosis, all-engine coverage, metric binding or generic dongle programming is established.",
+      "document_sha256": "ebb3248505cf1d456ca8a3e522e308c783b3b374583629d6a8d300824c83c38e",
+      "evidence_pages": [
+        9,
+        10,
+        11
+      ],
+      "local_evidence": "artifacts/obd-catalog/manufacturer-references/toyota-ecm-hardware",
+      "reviewed_at": "2026-12-07"
+    },
+    {
+      "id": "toyota-calibration-bulletin-reference",
+      "url": "https://static.nhtsa.gov/odi/tsbs/2013/MC-10131979-9999.pdf",
+      "scope": "USA Toyota 2GR-FE ECM/PCM configurations explicitly listed in T-SB-0247-12 Rev1 (2013-09-05): 2013 Avalon/Sienna and 2012-2013 Camry/Venza, retaining separate 2WD/AWD rows. Venza is supplemental, outside the fixed priority nameplate list.",
+      "information_types": [
+        "exact historical previous/new calibration IDs",
+        "model-year/engine/drivetrain associations",
+        "DTC applicability conditions",
+        "source programming interface requirements"
+      ],
+      "extraction_method": "Hash-pin the primary manufacturer PDF hosted by NHTSA; independently review page 1 applicability, page 3 merged-cell calibration table and page 4 DTC condition. Compile eight factual configurations and 17 distinct IDs from toyota-calibration-reviews.json; exact-ID matcher and AI/context references retain source page/row, revision, PDF and review hashes.",
+      "reuse": "Independently summarized factual identifiers and associations only. Copyrighted PDF/prose, diagrams, firmware and manufacturer programming software are not bundled in tracked code. No blanket redistribution license or firmware license is asserted.",
+      "status": "eight_historical_calibration_transition_references_exact_ID_matcher_and_AI_context_implemented",
+      "limitations": "One historical bulletin, not complete Toyota production or current update coverage. Previous IDs are alternatives, not an invented combined ECU identity. Additional DTCs disqualify this bulletin; satisfying the DTC rule alone does not establish update eligibility or a repair. New means new in this revision, not latest/current. No metric/engine binding, vehicle/ECU identity verification, firmware download or programming. Source requires Techstream or approved J2534, not proof that generic ELM can flash.",
+      "document_revision": "Rev1, 2013-09-05",
+      "document_sha256": "22c09da54f7c44ba4b9e739b592f2f07aa3b18b0fd3d27d34fbf79792c010a6d",
+      "evidence_pages": [
+        1,
+        3,
+        4
+      ],
+      "local_evidence": "artifacts/obd-catalog/manufacturer-references/toyota-calibrations",
+      "reviewed_at": "2026-12-07"
+    },
+    {
+      "id": "subaru-j2534-package-reference",
+      "url": "https://static.nhtsa.gov/odi/tsbs/2016/MC-10140522-9999.pdf",
+      "scope": "Historical April 2016 Subaru J2534 package chart, with 2003-2016 rows for Legacy, Outback, Forester, Impreza, XV Crosstrek, Baja, Tribeca, BRZ, WRX and XV Hybrid, plus six campaign-only rows lacking model years. The fixed US priority scope joins only exact Legacy/Outback/Forester/Impreza labels and the explicit XV Crosstrek alias; WRX and XV Hybrid are not guessed into other nameplates.",
+      "information_types": [
+        "model-year/engine/aspiration/transmission/specification package associations",
+        "affected module",
+        "historical package numbers",
+        "historical DTC and campaign identifiers",
+        "extra connector requirements",
+        "explicit Canadian-only variants",
+        "missing package fields"
+      ],
+      "extraction_method": "Hash-pin the NHTSA-hosted PDF; use Poppler bounding-box text and actual SVG vector grid cells for all 31 pages. Compile factual table fields and DTC/campaign identifiers only, excluding problem-history prose. Keep source page/row and complete snapshot hashes. Exact configuration filters expose separate candidates without choosing latest software. Reproduce with python3 -m diagnostics.subaru_calibrations fetch, then diagnostics.references index and diagnostics.applicability build.",
+      "reuse": "Independently extracted factual identifiers and configuration associations. No blanket redistribution license for manufacturer PDF/prose, firmware, software or programming procedures is asserted. The original document remains a linked research source; no PDF or problem-history prose is bundled in tracked code.",
+      "status": "346_historical_package_references_compiled_configuration_filter_and_vehicle_context_implemented",
+      "limitations": "Historical document, not a current update catalog or complete production inventory. Pack Number is not an installed SSM ROM ID, OBD calibration ID or proof of firmware interchangeability. No metric decoder/engine binding, current VIN/ECU update eligibility, firmware download or flash executor. Two CANADA-only specifications are excluded from default US-context matches; unspecified market still does not verify US fitment. Five 2003-2005 Impreza references retain E/G-2 connector requirements; None does not mean no pass-through interface is required. One camera package number is blank and remains blank. DTCs are historical issue references, not diagnoses or promised fixes.",
+      "document_revision": "April 2016",
+      "document_sha256": "7134d24914b52d64a29332ed266c98f4f84726fd3cb5e73f2e2efd1ae973b816",
+      "local_evidence": "artifacts/obd-catalog/manufacturer-references/subaru-j2534",
+      "related_publisher_reference": "https://static.nhtsa.gov/odi/tsbs/2016/MC-10140513-9999.pdf#page=19",
+      "related_reference_scope": "Subaru April 2016 TechTIPS new-release list identifies the J2534 files chart; not a firmware license or complete programming procedure",
+      "reviewed_at": "2026-12-07"
+    },
+    {
+      "id": "ford-obd-operation-summaries",
+      "url": "https://www.fordtechservice.dealerconnection.com/vdirs/diagnostics/default.asp?gutsid=diagsheet&pageid=diagnostic_theory",
+      "scope": "Ford/Lincoln/Mercury manufacturer OBD system summaries, with public index entries from 2000 onward for gasoline, diesel and hybrid systems. Reviewed extracts currently cover selected MY 2000 and MY 2004 gasoline monitor tables plus three MY 2004 Focus/Ranger 2.3L system facts; not all Ford engines/models.",
+      "information_types": [
+        "Mode 06 monitor ID namespaces",
+        "J1850 numeric conversion factors",
+        "signed versus offset pressure encodings",
+        "source contradictions",
+        "engine and emissions-variant monitor applicability",
+        "monitor operating prerequisites and calibration-dependent threshold references"
+      ],
+      "extraction_method": "Manually reviewed publisher PDF text and page locators, independently recorded structured identifiers/factors/system facts in ford-obd-reviews.json. No bulk prose, diagrams or PDF is bundled. J1850 raw numeric conversion is implemented; CAN scaling, wire framing and ambiguous factors remain blocked.",
+      "reuse": "Copyrighted manufacturer references; independently expressed factual identifiers, numerical conversion rules and selected system facts only. No redistribution grant for document prose/images or downloaded OEM databases is asserted.",
+      "status": "selected_monitor_references_and_numeric_decoder_implemented",
+      "limitations": "Direct PDF downloads returned HTTP 403; review used the publisher PDF text available through web retrieval. Evidence hash identifies that extracted text, not original PDF bytes. MY 2000 document has a 2007 header and deletion artifacts; MY 2004 header year is truncated. Model year comes from each document title. Typical thresholds are not universal healthy ranges. No Mode 06 acquisition, pass/fail evaluation, physical testing or complete engine/ECU metric binding.",
+      "reviewed_at": "2026-12-07",
+      "local_evidence": "artifacts/obd-catalog/manufacturer-references/ford-obd/reviewed-web-extracts.txt"
+    },
+    {
+      "id": "diagzone-pro-v2",
+      "url": "https://diagzone.org/diagzone-activation/",
+      "scope": "Inspected Android DiagZone Pro V2 base APK only; activated manufacturer packages were unavailable. No verified Apple App Store counterpart established.",
+      "information_types": [
+        "diagnostic UI data shapes",
+        "manufacturer package loading interfaces",
+        "native recording interfaces",
+        "scanner transport envelope"
+      ],
+      "extraction_method": "Static APK/DEX and selected decompiled-interface inspection, without execution; separate research prototype for supplied UI data and scanner envelopes",
+      "reuse": "Proprietary application; no proprietary code/library or activated vehicle package integrated into this catalog",
+      "status": "static_interfaces_inspected_no_vehicle_definitions_recovered",
+      "inspected_package": "com.diagzone.pro.v2",
+      "inspected_version": "2.00.033",
+      "apk_sha256": "22f03b072b4a3cb67d1202cdd0e3698a7e10522ff2dcbb6ec6ba6b93252209fb",
+      "local_evidence": "artifacts/diagzone-research/findings.json",
+      "limitations": "APK signature origin not verified and app not executed. Interface metadata is not the OEM metric database. Earlier prototype counts in findings.json are historical; diagnostics indexes are the current catalog. No activation bypass, actual recording or dongle session."
+    },
+    {
+      "id": "obdb",
+      "url": "https://github.com/OBDb",
+      "scope": "Multiple makes; selected common US nameplates 2000 onward. Exact years and ECUs are per definition.",
+      "information_types": [
+        "PID/DID requests",
+        "decoding",
+        "units",
+        "addressing",
+        "year filters",
+        "synthetic signals",
+        "model-year response fixtures",
+        "expected decoded values",
+        "supported/unsupported command reports",
+        "generation date claims with unresolved market/year basis",
+        "named checkpoint enhanced-data inventory and selected transmission-temperature source candidates",
+        "owner-scoped native interpretation of the selected24 Service01 quantities from retained phone replies"
+      ],
+      "extraction_method": "Pinned JSON snapshots imported with hashes; per-repository registry generated during fetch; pinned test-case YAML snapshots and independent decoder replay, with source hashes and per-year evidence; exact qualified command identities checked against official OBDb tooling; support reports retained alongside vehicle-year read candidates. Reproducible local metadata audit checks every retained fixture hash and inventories top-level/case fields and identity-service leads without associating different cases with one car. Retained capture decoding verifies explicit dataset/pointer/hash, pinned source/license bytes and equality of the cached formula to its source location before interpreting a selected response. Reviewed source year predicates, including union/range semantics, and supported addressing are checked; malformed rules and missing session/extension evidence remain explicit. Named checkpoint cards now audit enhanced source-year candidates and retain selected transmission-temperature selectors. A supplied-response interpreter checks an exact dataset/year/signal/qualified-command tuple, original source/license and compiled definition, preparation gates, route and positive echo before applying source arithmetic. Original upstream replay counts are labeled as compiled claims rather than reverified during lookup. Native diagnostics.phone_analysis now independently applies the reviewed24 Service01 affine layouts to exact owner/hash-checked phone events, after source/license/provenance and cached-definition equality checks. CAN/legacy reassembly, earlier same-address/protocol advertisement chains, duplicate/negative/partial outcomes and original null/encoding/source-review policies remain explicit. No upstream code is executed, vehicle configuration bound or phone poll added.",
+      "reuse": "CC-BY-SA-4.0; retain attribution and applicable share-alike terms. Source notice requests contact before product launch.",
+      "status": "imported_source_year_candidates_and_source_verified_selected_reply_interpretation__native_owner_phone_core_interpretation_available",
+      "limitations": "Many debug/unvalidated entries; empty nameplate templates; no universal healthy thresholds. Generation dates overlap and open-ended claims can be stale; these are not confirmed US model-year or ECU fitment mappings. Pinned generation YAML is imported separately and known primary-source contradictions are retained. The current retained snapshot's 75046 fixture files/305727 cases expose no additional vehicle/engine/ECU/session metadata and no Mode 09 files; model-year grouping alone cannot bind metrics to a particular configuration. This is not a claim about every upstream repository or proprietary identity service. Selected SAEJ1979 core audit records three sentinel-policy disagreements with python-OBD and one timing-direction prose issue; those remain visible source-review items.",
+      "evidence": {
+        "command_identity_reference": "https://github.com/OBDb/vscode-obdb/blob/e009cf3bdfd6eb892c2a34a078643d7404e5acc8/src/utils/commandIdUtils.ts",
+        "commit": "e009cf3bdfd6eb892c2a34a078643d7404e5acc8",
+        "use": "Protocol/schema reference only; no upstream implementation embedded"
+      }
+    },
+    {
+      "id": "opendbc",
+      "url": "https://github.com/commaai/opendbc",
+      "scope": "Selected platforms across Honda/Acura, Toyota/Lexus, Hyundai/Kia, GM, Ford, Chrysler, Subaru, Volkswagen, Tesla and others; mappings require platform identification",
+      "information_types": [
+        "passive CAN signals",
+        "bit layout",
+        "scaling",
+        "enumerations",
+        "vehicle fingerprints",
+        "firmware identification hints"
+      ],
+      "extraction_method": "Parse DBC files and literal ECU firmware tables from the pinned archive without importing/executing source. Index exact ECU/address/subaddress/version bytes, explicit CarDocs model/year claims and symbolic query references. Independent conservative matcher reports partial matches, ambiguities, unknowns and contradictions; no upstream fuzzy/essential-ECU algorithm or source query is executed.",
+      "reuse": "MIT; preserve copyright and license; check individual files",
+      "status": "dbc_and_ecu_identity_references_indexed",
+      "limitations": "Broadcast CAN frames are not OBD PID queries; required CAN network may be inaccessible at diagnostic connector; filenames are not complete year coverage. Firmware import spans 12 source brand namespaces, with 230 fingerprint platforms across 11 and zero GM firmware rows. Explicit platform documents include regional/optional variants and source runtime initialization is not evaluated. Shared firmware bytes do not prove vehicle identity, metric binding or programming compatibility. No physical ECU has been tested.",
+      "firmware_scope": "Chrysler/Dodge/Jeep/Ram; Ford/Lincoln; Honda/Acura; Hyundai/Kia/Genesis; Mazda; Nissan/Infiniti; Subaru; Tesla; Toyota/Lexus; Volkswagen/Audi/related group platforms; Rivian. GM has platform/query references but an empty FW_VERSIONS table in this snapshot. Market/year applicability remains per explicit source claims, not universal US coverage.",
+      "firmware_index_manifest": "artifacts/obd-catalog/references/commaai--opendbc/firmware-index-manifest.json",
+      "inspected_commit": "7ee5b97b6e8b6d456c2c257bf55ec481d99de42c",
+      "local_evidence": "artifacts/obd-catalog/references/commaai--opendbc",
+      "evidence_files": [
+        "README.md",
+        "LICENSE"
+      ]
+    },
+    {
+      "id": "ovms",
+      "url": "https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3",
+      "scope": "Vehicle-specific modules, including Leaf, Bolt/Volt, Tesla, Kia Soul/Niro, Hyundai Kona/Ioniq, BMW i3; not all makes",
+      "information_types": [
+        "BMS cells",
+        "battery temperatures",
+        "charging",
+        "DTCs",
+        "TPMS",
+        "remote monitoring",
+        "vehicle-specific poll lists"
+      ],
+      "extraction_method": "Inspect vehicle module C++ and documentation; extract poll and metric mappings with file attribution",
+      "reuse": "Majority MIT; bundled components have other licenses; inspect individual file headers",
+      "status": "reference_inspected",
+      "limitations": "Own multi-CAN hardware and vehicle-specific harness often required; no universal remote-control support",
+      "inspected_commit": "0d4f8b941f2ac6346b23a9c704b12faff82053dd",
+      "local_evidence": "artifacts/obd-catalog/references/openvehicles--Open-Vehicle-Monitoring-System-3",
+      "evidence_files": [
+        "README.md",
+        "LICENSE"
+      ]
+    },
+    {
+      "id": "androbd",
+      "url": "https://github.com/fr3ts0n/AndrOBD",
+      "scope": "Standard OBD across compliant vehicles, including older US 2000+ cars; enhanced coverage not universal",
+      "information_types": [
+        "standard PID decoding",
+        "DTC descriptions",
+        "freeze frames",
+        "readiness",
+        "CSV recording",
+        "ELM transports",
+        "plugin/MQTT integration"
+      ],
+      "extraction_method": "Inspect library definitions and properties; consume user-exported CSV; compare protocol handling",
+      "reuse": "GPL-3.0 family; retain file notices, review terms before embedding code/data",
+      "status": "reference_inspected",
+      "limitations": "A simulator/demo proves software behavior only; DTC description is not a confirmed repair diagnosis",
+      "inspected_commit": "6345683adb8ff3f3da31ecd20b21b4c3ff8d74d2",
+      "local_evidence": "artifacts/obd-catalog/references/fr3ts0n--AndrOBD",
+      "evidence_files": [
+        "README.md",
+        "LICENSE"
+      ]
+    },
+    {
+      "id": "python-obd",
+      "url": "https://github.com/brendan-w/python-OBD",
+      "scope": "Standard emissions OBD across compliant makes; primarily ELM serial interfaces",
+      "information_types": [
+        "mode 01/02/03/06/07/09/0A",
+        "decoders",
+        "DTC descriptions",
+        "readiness",
+        "selected core engine arithmetic and source-policy differences",
+        "raw CAN versus legacy DTC normalization boundary",
+        "owner-scoped native interpretation of the selected24 Service01 quantities from retained phone replies"
+      ],
+      "extraction_method": "Pinned command/decoder and DTC source inspection; AST-only unit/scaling table import without executing source code. CAN Mode 06 application/ELM decoding is independently implemented and cross-checked with pinned Scapy layouts. Source tests supply software examples, not vehicle validation. Pinned PID 01 bit-layout/label facts also support independently expressed per-ECU readiness decoding and Service 01 advertised-PID audits; upstream code is not executed. Selected 24 planned Service01 measurements are now statically cross-reviewed against pinned command, decoder and unit/scaling source; independently recorded arithmetic vectors retain null-policy and timing-prose differences rather than altering either source. Protocol source inspection now distinguishes CAN count fields from a forged legacy compatibility byte. New independent DTC/frame interpretation retains excess/truncated data as errors instead of copying upstream truncation. Native diagnostics.phone_analysis now independently applies the reviewed24 Service01 affine layouts to exact owner/hash-checked phone events, after source/license/provenance and cached-definition equality checks. CAN/legacy reassembly, earlier same-address/protocol advertisement chains, duplicate/negative/partial outcomes and original null/encoding/source-review policies remain explicit. No upstream code is executed, vehicle configuration bound or phone poll added.",
+      "reuse": "GPL-2.0-or-later; preserve source attribution, notices and snapshot LICENSE with distributed derived data",
+      "status": "standard_core_formula_audit_and_existing_reference_decoders_implemented__native_owner_phone_core_interpretation_available",
+      "limitations": "Does not supply broad enhanced OEM coverage or ECU programming. Source unit definitions and labels do not prove current standard revision or vehicle applicability. Its Mode 06 documentation says experimental; source tests use a placeholder 41 service byte and source decoder silently truncates incomplete tails. Our decoder requires 46, preserves unknown/duplicate records and rejects truncation. Cross-source scale conflicts remain blocked. Upstream legacy43 adds an artificial zero count and CAN43 truncates by count; neither normalized representation is used as raw wire evidence for other services.",
+      "inspected_commit": "a378bdd81d58c67d08050e4244173a9a7dbda73d",
+      "local_evidence": "artifacts/obd-catalog/references/brendan-w--python-OBD",
+      "evidence_files": [
+        "README.md",
+        "LICENSE"
+      ]
+    },
+    {
+      "id": "peak-obd-api-reference",
+      "url": "https://www.peak-system.com/produktcd/Pdf/English/PCAN-OBDII%20API_UserMan_eng.pdf",
+      "scope": "PCAN-OBD-2 API documentation for ISO 15765-4 CAN OBD, not vehicle-specific enhanced diagnostic definitions",
+      "information_types": [
+        "Mode 06 result structure",
+        "unit/scaling ID",
+        "test value and reported minimum/maximum fields",
+        "raw response fallback for unsupported data",
+        "CAN OBD adapter/API boundary"
+      ],
+      "extraction_method": "Manufacturer manual version 1.1.1, pages 18-20, inspected as an independent reference for the meaning of Mode 06 result fields. No API library, driver, document prose or PDF is bundled.",
+      "reuse": "Copyrighted manufacturer documentation linked as a reference; no redistribution or API-library license grant asserted",
+      "status": "protocol_API_reference_inspected",
+      "limitations": "PCAN API support does not establish generic ELM compatibility, OEM metric coverage or ECU programming. No PCAN driver or binary integration is implemented. Reported numerical bounds do not establish test completion or vehicle health.",
+      "document_revision": "1.1.1 (2023-03-14)",
+      "evidence_pages": [
+        18,
+        19,
+        20
+      ],
+      "reviewed_at": "2026-12-07"
+    },
+    {
+      "id": "scapy-automotive",
+      "url": "https://github.com/secdev/scapy",
+      "scope": "Generic CAN OBD protocol layouts, unit/scaling and monitor/test source labels; no model/year/engine fitment database. Selected work covers Mode 06 and CAN Mode 09 PID 04/06 count-plus-fixed-width calibration records, not broader active scanner functionality. Selected DTC and freeze-frame wire layouts are also inspected; legacy count rules come from separate SAE/ELM evidence.",
+      "information_types": [
+        "CAN Mode 06 record grammar",
+        "monitor and test identifier labels",
+        "unit/scaling conversions",
+        "supported-MID bitmaps",
+        "negative-response grammar",
+        "cross-source conversion conflicts",
+        "CAN Mode 09 CALID/CVN record widths and count layout",
+        "standard PID 00 bitmap ordering comparison",
+        "PID 01 and PID 41 layout comparison with retained source disagreements",
+        "CAN Service03/07/0A count layouts",
+        "Service02 PID/frame echo and shared payload layout"
+      ],
+      "extraction_method": "AST-only inspection of pinned literal tables and scaling-field declarations without executing functions, lambdas or scanner code; retain source names and compare coefficients with python-OBD. Independent bounded decoder uses per-record unit/scaling IDs. Inspect pinned OBD_IID04/06 fixed-width declarations without executing Scapy; an independent strict codec decodes supplied CAN application payloads/ELM captures and retains raw bytes and ECU separation. PID 00 field ordering is separately cross-checked; disagreeing PID 01 readiness layout is excluded from decoding. Static Service03/07/0A count fields and Service02 record/bindings support the independent supplied-response interpreter; nonzero manufacturer frames remain raw.",
+      "reuse": "GPL-2.0-only; retain file author notices, attribution and snapshot LICENSE with distributed derived data",
+      "status": "CAN_monitor_references_and_calibration_information_decoder_implemented",
+      "limitations": "Source labels are revision-specific claims; not a verified current SAE revision or exact vehicle interpretation. Unknown OEM units and IDs remain raw. A ratio factor differs in precision from python-OBD and remains blocked. Boolean values beyond 0/1 are unresolved. No Scapy scanner, controls, writes or security procedures are executed. CALID text display excludes only trailing NUL bytes; unknown or other padding remains raw. CVNs do not establish authenticity and are not paired across ECU replies. The newly inspected PID 01 readiness layout disagrees with python-OBD in ignition-bit treatment and noncontinuous monitor bit ordering; it is not used by the independent readiness decoder. PID 00 bitmap ordering is separately cross-checked.",
+      "inspected_commit": "9192d1460fdf2770526394e3f26d2ea1e26f7409",
+      "local_evidence": "artifacts/obd-catalog/references/secdev--scapy",
+      "evidence_files": [
+        "LICENSE",
+        "scapy/contrib/automotive/obd/mid/mids.py",
+        "scapy/contrib/automotive/obd/services.py",
+        "doc/scapy/layers/automotive.rst",
+        "scapy/contrib/automotive/obd/iid/iids.py",
+        "scapy/contrib/automotive/obd/pid/pids_00_1F.py",
+        "scapy/contrib/automotive/obd/pid/pids_40_5F.py",
+        "scapy/contrib/automotive/obd/pid/pids.py"
+      ]
+    },
+    {
+      "id": "hkmc-torque",
+      "url": "https://github.com/JejuSoul/OBD-PIDs-for-HKMC-EVs",
+      "scope": "Hyundai/Kia EVs; strongest stated support Soul EV 27kWh and Ioniq Electric 28kWh; Kona/Niro/Soul 64kWh require testing",
+      "information_types": [
+        "Torque PID CSV",
+        "BMS",
+        "cells",
+        "temperatures",
+        "energy",
+        "TPMS"
+      ],
+      "extraction_method": "CSV columns contain request/header/formula/units; inspect as reference; import only if reuse permission established",
+      "reuse": "No explicit license found in inspected snapshot; research reference, not approved redistributable catalog data",
+      "status": "license_unresolved",
+      "limitations": "Cannot infer compatibility with every Kia/Hyundai or newer EV generation; issue #71 requests an explicit license",
+      "inspected_commit": "493b335a52a2b9d7a2aa3fa747c1d56e94f575ee",
+      "local_evidence": "artifacts/obd-catalog/references/JejuSoul--OBD-PIDs-for-HKMC-EVs",
+      "evidence_files": [
+        "README.md"
+      ]
+    },
+    {
+      "id": "romraider",
+      "url": "https://github.com/RomRaider/RomRaider",
+      "scope": "Primarily Subaru/Denso ECUs; exact ROM/ECU definitions control compatibility",
+      "information_types": [
+        "SSM logging",
+        "ROM identities",
+        "calibration table definitions",
+        "scalings",
+        "exact US ECU ID profiles",
+        "inherited SSM measurement definitions",
+        "capability-gated byte addresses"
+      ],
+      "extraction_method": "Inspect definitions/log_defs.xml and per-ROM XML; keep calibration maps distinct from live PIDs",
+      "reuse": "GPL-2.0 family for inspected project; individual external definitions require own terms check",
+      "status": "us_ssm_profiles_compiled",
+      "limitations": "Calibration addresses belong to exact ROM revisions; not an ELM-compatible universal flash tool; alternative RAM addresses and partial ECU IDs excluded from ready read candidates; raw source unit labels preserved",
+      "model_year_quality_lead": {
+        "url": "https://www.theautochannel.com/news/press/date/20010109/press034021.html",
+        "authorship": "Subaru of America launch announcement, syndicated January 2001",
+        "finding": "The announcement calls the US WRX a 2002 model arriving in spring 2001. Bundled MY01/02 US WRX labels must not be promoted to verified US model-year fitment. ROM-to-year assignment still needs exact primary evidence; sale/announcement year and model year must remain distinct.",
+        "use": "Source-quality research lead only; no correction of ROM IDs or automatic reassignment to other years"
+      },
+      "inspected_commit": "ae70bd8687d4634d837f1cac289da293bb77a726",
+      "local_evidence": "artifacts/obd-catalog/references/RomRaider--RomRaider",
+      "evidence_files": [
+        "README.md",
+        "license.txt"
+      ]
+    },
+    {
+      "id": "nefmoto",
+      "url": "https://github.com/NefMoto/NefMotoOpenSource",
+      "scope": "VW/Audi Bosch ME7 family, per ECU and flash layout",
+      "information_types": [
+        "KWP2000",
+        "ECU identification",
+        "memory layouts",
+        "flash verification",
+        "programming workflow"
+      ],
+      "extraction_method": "Read layout XML, protocol implementation and programming docs; integrate only with validated family/interface",
+      "reuse": "GPL-3.0 family",
+      "status": "reference_inspected",
+      "limitations": "Requires compatible K-line pass-through interface and matching ECU/layout; generic ELM is not the documented interface",
+      "inspected_commit": "0d2801d603d77188fc935958eacd55d1a02f3951",
+      "local_evidence": "artifacts/obd-catalog/references/NefMoto--NefMotoOpenSource",
+      "evidence_files": [
+        "README.md",
+        "LICENSE.txt"
+      ]
+    },
+    {
+      "id": "vw-flash",
+      "url": "https://github.com/bri3d/VW_Flash",
+      "scope": "Upstream covers selected VAG Simos, DQ250/DQ381 and Haldex controllers. This integration inspects Simos18.1/18.6 and Simos18.10 binary layouts only; software CSV includes other Simos families and unknown markets/vehicle years.",
+      "information_types": [
+        "ISO-TP/UDS programming",
+        "block formats",
+        "checksums",
+        "interface constraints",
+        "ECU part/software/calibration references"
+      ],
+      "extraction_method": "Parse selected literal layout fields with AST, without importing source modules; retain software CSV separately. Independently implemented bounded read-only CRC/secondary-CBOOT/ECM3 validation, identity fields and exact box/cal-version fallback with ambiguity rejection. No source crypto, patch or flash executor imported.",
+      "reuse": "BSD-2-Clause in inspected LICENSE; individual dependencies/firmware have own terms",
+      "status": "simos_layout_and_checksum_inspection_implemented",
+      "limitations": "Synthetic inputs and upstream CRC cross-checks only; no factory firmware or physical ECU tested. Passing checksum/project prefix is not signature validation or vehicle/ECU compatibility. SBOOT and bytes outside checked ranges remain unvalidated. No live programming executor; upstream documents J2534 STMIN_TX/SocketCAN constraints.",
+      "inspected_commit": "293f46d782bae2ced930497889b71eb782f122cb",
+      "local_evidence": "artifacts/obd-catalog/references/bri3d--VW_Flash",
+      "evidence_files": [
+        "README.md",
+        "LICENSE",
+        "lib/checksum.py",
+        "lib/fastcrc.py",
+        "lib/binfile.py",
+        "lib/modules/simos18.py",
+        "lib/modules/simos1810.py",
+        "lib/modules/simosshared.py",
+        "lib/constants.py",
+        "lib/flash_uds.py",
+        "lib/connections/fake_connection.py",
+        "lib/patch_cboot.py",
+        "lib/simos_flash_utils.py",
+        "tests/test_prepare.py",
+        "docs/cli.md",
+        "data/box_codes.csv"
+      ]
+    },
+    {
+      "id": "openvehiclediag",
+      "url": "https://github.com/rnd-ash/OpenVehicleDiag",
+      "scope": "Generic KWP/UDS framework with ECU-specific JSON; Mercedes CBF parser",
+      "information_types": [
+        "diagnostic schema",
+        "services",
+        "ECU identity",
+        "J2534",
+        "SocketCAN"
+      ],
+      "extraction_method": "Inspect SCHEMA.md and framework adapters; only import ECU files with established provenance",
+      "reuse": "GPL-3.0 family for code; external OEM definition rights not established",
+      "status": "reference_inspected",
+      "limitations": "Software framework is not an open complete Mercedes database; SMR parser removed upstream",
+      "inspected_commit": "0d9a6bdf88e219a6b9375b45a638cc5acc2fbcf3",
+      "local_evidence": "artifacts/obd-catalog/references/rnd-ash--OpenVehicleDiag",
+      "evidence_files": [
+        "README.md",
+        "LICENSE"
+      ]
+    },
+    {
+      "id": "nag52",
+      "url": "https://github.com/rnd-ash/ultimate-nag52-fw",
+      "scope": "Custom Ultimate NAG52 controller for Mercedes 722.6 applications",
+      "information_types": [
+        "transmission metrics",
+        "adaptations",
+        "TCU firmware",
+        "calibration"
+      ],
+      "extraction_method": "Inspect supported custom-controller diagnostic definitions and firmware metadata",
+      "reuse": "GPL-3.0 family; inspect individual files",
+      "status": "reference_inspected",
+      "limitations": "Custom hardware/controller firmware; not stock Mercedes universal OBD reprogramming",
+      "inspected_commit": "32be63d6de00be282ae48f9ffe6ef3de661c9021",
+      "local_evidence": "artifacts/obd-catalog/references/rnd-ash--ultimate-nag52-fw",
+      "evidence_files": [
+        "README.md",
+        "LICENSE"
+      ]
+    },
+    {
+      "id": "ddt4all",
+      "url": "https://github.com/cedricp/ddt4all",
+      "scope": "Primarily Renault/Dacia/Nissan ECU definitions, limited overlap with US fleet",
+      "information_types": [
+        "ECU schema",
+        "parameter screens",
+        "ELM handling",
+        "coding workflows"
+      ],
+      "extraction_method": "Inspect tool schema and parser; user-supplied ECU database needed",
+      "reuse": "GPL-3.0 family for tool; OEM ECU database not supplied/cleared by this license",
+      "status": "reference_inspected",
+      "limitations": "Low US priority; tool being open source does not license separately downloaded OEM databases",
+      "inspected_commit": "6b6c4902049949e45a629e0118ebc2cb0b400c30",
+      "local_evidence": "artifacts/obd-catalog/references/cedricp--ddt4all",
+      "evidence_files": [
+        "README.md",
+        "license.txt"
+      ]
+    },
+    {
+      "id": "udsoncan",
+      "url": "https://github.com/pylessard/python-udsoncan",
+      "scope": "UDS protocol across makes; actual DIDs/security/routines remain vehicle-specific",
+      "information_types": [
+        "UDS responses",
+        "negative response codes",
+        "session handling",
+        "DID codec framework"
+      ],
+      "extraction_method": "Use official project docs; inspect library as optional protocol dependency",
+      "reuse": "MIT indicated by project; snapshot/license not yet audited locally",
+      "status": "candidate",
+      "limitations": "Protocol support alone supplies neither OEM definitions nor authorized security access"
+    },
+    {
+      "id": "car-scanner",
+      "url": "https://www.carscanner.info/",
+      "scope": "Multiple standard/enhanced connection profiles; platform/year-specific",
+      "information_types": [
+        "profile coverage",
+        "custom sensors",
+        "logging",
+        "coding feature inventory"
+      ],
+      "extraction_method": "Public documentation and user-exported logs/custom-sensor files; proprietary database extraction not established",
+      "reuse": "Proprietary app; public documentation reference only, no bulk definition reuse grant established",
+      "status": "public_docs_reviewed",
+      "limitations": "App feature claims are not independent PID definitions or proof of dongle compatibility"
+    },
+    {
+      "id": "torque",
+      "url": "https://wiki.torque-bhp.com/view/Equations",
+      "scope": "Standard OBD and user-supplied extended PIDs across makes",
+      "information_types": [
+        "CSV exchange format",
+        "formula language",
+        "custom sensors",
+        "logging"
+      ],
+      "extraction_method": "Document CSV/formula interoperability; individual shared CSV license checked independently",
+      "reuse": "Proprietary app; user files retain source-specific terms; wiki reuse not established",
+      "status": "candidate",
+      "limitations": "Formula dialect supports more than basic arithmetic; never evaluate untrusted equations with eval"
+    },
+    {
+      "id": "obd-fusion",
+      "url": "https://www.obdsoftware.net/software/obdfusion",
+      "scope": "Standard OBD plus separately licensed enhanced Ford/Mazda/Toyota/Nissan/Mitsubishi/FCA packages as offered",
+      "information_types": [
+        "coverage reference",
+        "DTCs",
+        "readiness",
+        "logs",
+        "enhanced module feature inventory"
+      ],
+      "extraction_method": "Public coverage tables and user-exported logs; enhanced package definitions require separate access/permission",
+      "reuse": "Proprietary; public documentation reference, no bulk database reuse grant established",
+      "status": "public_docs_reviewed",
+      "limitations": "Purchasing an app does not establish redistribution rights or expose an SDK"
+    },
+    {
+      "id": "forscan",
+      "url": "https://forscan.org/home.html",
+      "scope": "Ford, Mazda, Lincoln, Mercury; platform and adapter dependent",
+      "information_types": [
+        "module coverage",
+        "PIDs",
+        "service functions",
+        "configuration/programming feature inventory"
+      ],
+      "extraction_method": "Public docs/support tables; user-exported logs and owned configuration backups with explicit vehicle context",
+      "reuse": "Proprietary tool; public reference only unless separate reuse terms established",
+      "status": "public_docs_reviewed",
+      "limitations": "ELM and J2534 capabilities differ; coding/programming not universally available on mobile editions"
+    },
+    {
+      "id": "toyota-tis",
+      "url": "https://techinfo.toyota.com/",
+      "scope": "North American Toyota/Lexus/Scion, most 1990+ products",
+      "information_types": [
+        "service reference ranges",
+        "DTC troubleshooting",
+        "wiring",
+        "TSBs",
+        "factory calibrations",
+        "reprogramming procedures"
+      ],
+      "extraction_method": "Link vehicle-specific official service information; authorized subscription/manual review when available",
+      "reuse": "Subscription content; redistribution or bulk extraction not established",
+      "status": "access_required",
+      "limitations": "No subscription or factory calibration package accessed; factory programming interface/procedure required"
+    },
+    {
+      "id": "motorcraft",
+      "url": "https://www.motorcraftservice.com/",
+      "scope": "US Ford/Lincoln/Mercury by year and module",
+      "information_types": [
+        "factory service information",
+        "calibration/programming procedures",
+        "module information"
+      ],
+      "extraction_method": "Official service portal; authorized service information and compatible factory/pass-through software",
+      "reuse": "Restricted/subscription content; no bulk reuse permission established",
+      "status": "access_required",
+      "limitations": "Portal not accessible through current web tool; no service data extracted"
+    },
+    {
+      "id": "nhtsa-vpic",
+      "url": "https://vpic.nhtsa.dot.gov/api/",
+      "scope": "US-regulated vehicle manufacturer VIN submissions; 2000+ within requested scope",
+      "information_types": [
+        "VIN identity",
+        "year",
+        "engine",
+        "fuel type",
+        "manufacturer",
+        "model taxonomy"
+      ],
+      "extraction_method": "Documented JSON API; user-invoked VIN requests with source/timestamp and API error codes",
+      "reuse": "US government API; retain attribution, observe published rate controls",
+      "status": "api_documented",
+      "limitations": "VIN decoding does not identify installed ECU firmware or prove PID compatibility"
+    },
+    {
+      "id": "nhtsa-recalls",
+      "url": "https://www.nhtsa.gov/nhtsa-datasets-and-apis",
+      "scope": "US vehicle recalls and manufacturer communications by make/model/year",
+      "information_types": [
+        "recalls",
+        "complaints",
+        "manufacturer communications",
+        "service-bulletin leads"
+      ],
+      "extraction_method": "Documented public API and bulk datasets; retain campaign IDs and applicability",
+      "reuse": "US government public datasets; linked third-party documents may carry separate terms",
+      "status": "api_documented",
+      "limitations": "Model-level recall results do not establish whether a particular VIN has an open unrepaired recall"
+    },
+    {
+      "id": "pcm-hammer",
+      "url": "https://github.com/PcmHammer/PcmHammer",
+      "scope": "GM controller families including Black Box, P01/P59 and others listed upstream. RAM addresses are restricted to named operating-system IDs, including 12593358 and 12587603; nameplate/year fitment is not established by these files.",
+      "information_types": [
+        "GM standard/enhanced logger PIDs",
+        "OS-specific RAM logging locations",
+        "conversion expressions",
+        "PCM capability matrix",
+        "interface/programming constraints",
+        "physical VPW PID request layout",
+        "bounded arithmetic conversions",
+        "recorded PID response validation",
+        "literal OS-ID/controller source mappings",
+        "VPW property requests and 24/32-bit response layouts",
+        "exact-OS logger reference association",
+        "source service-number contradictions"
+      ],
+      "extraction_method": "Inspect pinned logger XML and protocol sources; parse well-formed data files; independently evaluate bounded arithmetic conversions. Request and supplied-response codecs validate header/PID/length and J1850 CRC. An explicit TCP reader first acquires OS identity, requires one literal P01/P59 source mapping and matching parameter OS filters, and reads one selected PID. Source XML/protocol hashes and compiled definition equality are checked before adapter I/O; RAM and dynamic logging requests are excluded.",
+      "reuse": "GPL-3.0-only application/logger files; most on-ECU kernels require separate permission/license for use outside PCM Hammer or commercial integration; E98 kernel is separately GPL-3.0-only",
+      "status": "vpw_pid_OS_property_references_and_explicit_TCP_readers_implemented_simulator_tested",
+      "limitations": "Most on-ECU kernels have a separate restricted license; no kernel code/binary is imported or executed. An older Parameters.12587603.xml is malformed and not imported. Source conversions and service-number assignments can disagree. OS mapping imports 2706 explicit cases, of which 212 retain unresolved control flow and 154 explicitly say Undefined; no OS-digit heuristic is executed. Family/OS matches do not establish model/year/engine fitment. Explicit TCP ELM property/PID acquisition and CRC capture decoding are simulator-tested only. Single PID reads require current OS acquisition and reviewed P01/P59 source-family candidates; other families are not dispatched. No physical dongle or ECU has been tested.",
+      "documentation_quality": {
+        "url": "https://pcmhammer.github.io/users/supported-pcms",
+        "checked_at": "2026-12-07",
+        "finding": "The page says much of the vehicle-coverage information was copied from Google's AI. It is retained as a research lead and is not imported as verified vehicle/engine fitment.",
+        "related_reference": "https://pcmhammer.github.io/reference/512kb-os-list",
+        "related_reference_limits": "Historical third-party OS/year list with broad labels such as Truck/All; not used to infer exact US nameplate/engine compatibility."
+      },
+      "inspected_commit": "742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550",
+      "local_evidence": "artifacts/obd-catalog/references/PcmHammer--PcmHammer",
+      "evidence_files": [
+        "LICENSE",
+        "ReadMe.md"
+      ]
+    },
+    {
+      "id": "pyobd",
+      "url": "https://github.com/alexfare/pyobd",
+      "scope": "Standard emissions OBD across compliant makes, including US 2000+ vehicles; no universal enhanced ABS/body/airbag coverage.",
+      "information_types": [
+        "ELM transport reference",
+        "readiness",
+        "Mode 06 tests",
+        "freeze frames",
+        "recording/replay",
+        "DTC workflows"
+      ],
+      "extraction_method": "Inspect official source/docs; use recording/transport patterns as reference",
+      "reuse": "GPL-2.0-family; preserve file notices and third-party terms",
+      "status": "snapshot_downloaded",
+      "limitations": "App/code reference; not a source of broad OEM PID definitions. Third-party components retain their own licenses.",
+      "inspected_commit": "80f0d2668eaa1f353ca2949842e0937c793a6f33",
+      "local_evidence": "artifacts/obd-catalog/references/alexfare--pyobd",
+      "evidence_files": [
+        "COPYING",
+        "README.md"
+      ]
+    },
+    {
+      "id": "doe-epa-fuel-economy",
+      "url": "https://www.fueleconomy.gov/feg/ws/index.shtml",
+      "scope": "US-market EPA/DOE listed test vehicles; archived table begins in 1984, importer limits years to 2000–2026 and exact name labels in the popular-US priority list. Heavy-duty vehicles and unmatched names may be absent.",
+      "information_types": [
+        "model/year configuration inventory",
+        "engine displacement/cylinders and source engine descriptions",
+        "transmission and drive labels",
+        "fuel and electrification type",
+        "official fuel economy/energy/range references"
+      ],
+      "extraction_method": "Hash-verified dated official CSV snapshot; retain original strings and source vehicle IDs; exact make+baseModel/model name matching without inferred ECU compatibility; separately indexed reference records",
+      "reuse": "Official publicly downloadable DOE/EPA data; retain attribution, documentation and retrieval date. No assertion of blanket reuse rights for unrelated site content.",
+      "status": "snapshot_imported",
+      "limitations": "Not an exhaustive production/registration census or fleet-popularity measure; not VIN fitment, PID/DID support, ECU software identity, healthy operating limits or real-car measured consumption.",
+      "evidence_files": [
+        "https://www.fueleconomy.gov/feg/epadata/vehicles.csv.zip",
+        "https://www.fueleconomy.gov/feg/download.shtml"
+      ]
+    },
+    {
+      "id": "freessm",
+      "url": "https://github.com/Comer352L/FreeSSM",
+      "scope": "Subaru engine/transmission diagnostics; upstream lists Legacy/Liberty, Outback, Baja, Impreza, Forester and Tribeca from MY1999. This integration implements engine SSM2 K-line framing only, not all upstream operations or CAN SSM.",
+      "information_types": [
+        "SSM2 initialization and ECU/ROM identity structure",
+        "memory-address read framing",
+        "capability flag interpretation",
+        "K-line/J2534 interface requirements",
+        "diagnostic adjustment workflow references"
+      ],
+      "extraction_method": "Pinned protocol/reference source inspection; independent bounded read-only frame codec; no upstream C++ executed or linked",
+      "reuse": "GPL-3.0-or-later per README and LICENSE; component notices retained, including third-party exceptions",
+      "status": "protocol_reference_inspected",
+      "limitations": "Upstream vehicle list is not exact per-car compatibility. No physical interface tested, transmission driver, adjustment/write operation or flash workflow integrated.",
+      "inspected_commit": "1a0fa0934581b3383adfd2722050503695ca9dab",
+      "evidence_files": [
+        "README.txt",
+        "LICENSE.txt",
+        "src/SSMP2communication_core.cpp",
+        "src/SSMCUdata.cpp"
+      ]
+    },
+    {
+      "id": "chrysler-scanner",
+      "url": "https://github.com/laszlodaniel/ChryslerScanner",
+      "scope": "Legacy Chrysler/Dodge/Jeep CCD and SCI systems. V1.44 manual claims 1983–2004 where equipped; priority overlap is 2000–2004. No exact make/model/year/engine fitment inferred from message IDs.",
+      "information_types": [
+        "CCD broadcast message layouts",
+        "SCI PCM/TCM message descriptions",
+        "module-specific one-byte fault descriptions",
+        "battery/charging voltage",
+        "pressure, temperatures and speed",
+        "odometer/trip distance source scales",
+        "dedicated scanner protocol and hardware reference"
+      ],
+      "extraction_method": "Pinned historical C# literal message tables imported without executing code; independently expressed CCD scales tied to the exact inspected source hash; checksum-valid supplied-frame decoder. Current repository no longer contains most GUI source, so the older revision is retained explicitly.",
+      "reuse": "GPL-3.0 root license retained with source snapshots; preserve attribution and file notices",
+      "status": "legacy_message_tables_and_ccd_decoder_implemented",
+      "limitations": "Source claims and synthetic tests only; not universal Chrysler OBD support. CCD/SCI require appropriate interface hardware. SCI/PCI live transports and ECU writes are not integrated. V2 API documentation disagrees with the historical host checksum/routing and must not be mixed with this revision.",
+      "inspected_commit": "e1eb3af99e1743a053aa2b9bbb6491980cd52a15",
+      "local_evidence": "artifacts/obd-catalog/references/laszlodaniel--ChryslerScanner",
+      "evidence_files": [
+        "LICENSE",
+        "README.md",
+        "GUI/ChryslerCCDSCIScanner/CCD.cs",
+        "GUI/ChryslerCCDSCIScanner/SCIPCM.cs",
+        "GUI/ChryslerCCDSCIScanner/SCITCM.cs",
+        "GUI/ChryslerCCDSCIScanner/Packet.cs",
+        "GUI/ChryslerCCDSCIScanner/Util.cs",
+        "Arduino/ChryslerCCDSCIScanner/ChryslerCCDSCIScanner.ino",
+        "Documentation/ChryslerCCDSCIScanner_Users_Guide.pdf"
+      ]
+    },
+    {
+      "id": "prius-nhw11-torque",
+      "url": "https://github.com/kutasg/Prius-gen1-torque-PIDs",
+      "scope": "Upstream claims Toyota Prius generation 1 NHW11, 2000–2003; US applicability still requires model/ECU confirmation",
+      "information_types": [
+        "Torque custom PID CSV",
+        "hybrid/engine/battery measurements",
+        "enum and sensor interpretation notes"
+      ],
+      "extraction_method": "Inspected repository/README as a lead for old Prius coverage; no definitions imported into the reusable catalog",
+      "reuse": "Unresolved: no license or redistribution grant found in the inspected repository listing or README; notes identify conversion from ScanGauge work",
+      "status": "license_unresolved",
+      "limitations": "Upstream warns automatic conversions were imperfect. Neither formulas nor approximate sensor values are treated as verified fitment or healthy thresholds.",
+      "research_commit": "bea705802094b59f0d7a094e919d01206c74511a"
+    },
+    {
+      "id": "elm-electronics-datasheet",
+      "url": "https://www.elmelectronics.com/wp-content/uploads/2016/07/ELM327DS.pdf",
+      "scope": "ELM327 protocol/adapter behavior across compliant OBD vehicles; does not supply manufacturer metric definitions or vehicle fitment",
+      "information_types": [
+        "adapter configuration",
+        "classic CAN headers and framing",
+        "extended CAN address bytes",
+        "custom flow control",
+        "legacy protocol and timing reference",
+        "legacy versus CAN stored-DTC count and zero padding",
+        "PPS stored-state format and its unsupported-slot limitation",
+        "protocol5 fast-init PP1A/1B numeric timing reference"
+      ],
+      "extraction_method": "Manufacturer documentation used as a protocol reference for independently implemented read-only commands and simulator tests; no PDF text or firmware incorporated",
+      "reuse": "Manufacturer copyrighted documentation; linked as a reference only, no redistribution grant asserted",
+      "status": "protocol_reference_and_source_verified_supplied_PPS_interpretation_implemented",
+      "document_revision": "ELM327DSJ",
+      "evidence_pages": [
+        12,
+        14,
+        16,
+        18,
+        19,
+        23,
+        25,
+        26,
+        27,
+        28,
+        34,
+        38,
+        39,
+        60,
+        61
+      ],
+      "limitations": "Documents genuine ELM behavior; clone feature completeness and actual vehicle performance require physical tests. No CAN FD/DoIP or universal OEM support inferred. PPS slots include unsupported parameters; stored enabled values may require defaults restoration and do not establish active timing. Offline interpreter performs no writes or resets.",
+      "additional_reference_revisions": [
+        {
+          "revision": "ELM327DSL v2.3",
+          "pages": [
+            71,
+            72,
+            75
+          ],
+          "url": "https://elmscansoft.ru/files/ELM327DSL%20v2.3.pdf",
+          "sha256": "40a50ed13129c611e3b54c16343e93a8a07ff757c6fe1c491675643ab61ea342",
+          "bytes": 449597,
+          "hosting": "ELMScan mirror; original publisher URL unavailable during review"
+        }
+      ]
+    },
+    {
+      "id": "autosar-crc-reference",
+      "url": "https://www.autosar.org/fileadmin/standards/R24-11/CP/AUTOSAR_CP_SWS_CRCLibrary.pdf",
+      "scope": "AUTOSAR protocol references: CRC-8/SAE-J1850 frame integrity and selected DCM CAN OBD Service 06 availability/record requirements; no manufacturer metrics or vehicle applicability",
+      "information_types": [
+        "CRC polynomial and initialization",
+        "bit reflection and final XOR parameters",
+        "published check values and numerical codewords",
+        "Mode 06 availability MID namespace",
+        "single monitor request and supported-MID response requirements"
+      ],
+      "extraction_method": "CRC primary SWS_Crc_00073/00074, page 20, used for independent CRC implementation and numerical tests. DCM R24-11 section 7.4.3.7, pages 234-235, identifies availability MIDs 00/20/40/60/80/A0/C0/E0 and separates supported-MID from test-result requests. No specification prose or implementation source is bundled.",
+      "reuse": "Copyrighted AUTOSAR informational reference; no commercial reuse or redistribution grant for specification text asserted. Only mathematical parameters and numerical results independently expressed in code/tests; upstream notices remain applicable to the document.",
+      "status": "protocol_reference_implemented",
+      "document_revision": "AUTOSAR CP R24-11, Document ID 16",
+      "evidence_pages": [
+        20
+      ],
+      "additional_documents": [
+        {
+          "url": "https://www.autosar.org/fileadmin/standards/R24-11/CP/AUTOSAR_CP_SWS_DiagnosticCommunicationManager.pdf",
+          "revision": "AUTOSAR CP R24-11 Document ID 18",
+          "pages": [
+            234,
+            235
+          ],
+          "sha256": "cf5aeee78fda6e5a25f982f04cb146ce4a75586de7ba41913d46b0cea1cc2407"
+        }
+      ],
+      "limitations": "A matching CRC shows frame consistency only. It does not authenticate an ECU, prove physical acquisition, establish model/engine fitment or validate a firmware image.",
+      "reviewed_at": "2026-12-07"
+    },
+    {
+      "id": "romraider-subarudefs",
+      "url": "https://github.com/RomRaider/SubaruDefs",
+      "scope": "Subaru logger and tuning definitions, multiple regions and ECU/ROM variants; only explicit US profiles would be candidates for the priority scope",
+      "information_types": [
+        "standard and extended logger addresses",
+        "per-ECU parameter layouts",
+        "ECUFlash/RomRaider ROM map references"
+      ],
+      "extraction_method": "Inspected Stable branch logger XML and README; not imported into the usable catalog pending a clear reuse grant",
+      "reuse": "Unresolved: no project license file or grant found in the inspected tree/README/logger XML. Public availability alone is not permission for redistribution.",
+      "status": "license_unresolved",
+      "limitations": "Definitions can be wrong; Stable status is upstream's assessment. Do not fold these into bundled GPL RomRaider definitions or claim the separate repository has the same license.",
+      "research_commit": "9b2992eba8133fe5338b89aa77b22c1bb14d6507"
+    },
+    {
+      "id": "toyota-us-product-references",
+      "url": "https://pressroom.toyota.com/toyota-unveils-the-powerful-and-purely-hybrid-next-generation-camry/",
+      "scope": "Toyota US model-year product identity and powertrain descriptions. Reviewed extract currently covers the 2025 Camry only.",
+      "information_types": [
+        "US model year",
+        "generation identity",
+        "engine displacement and cylinder count",
+        "hybrid powertrain scope",
+        "conflicts with community year ranges"
+      ],
+      "extraction_method": "Manual primary-source fact review with publication date and paragraph locator; independently summarized structured facts in vehicle-context-reviews.json. No bulk article text imported.",
+      "reuse": "Copyrighted manufacturer publication; linked reference and independently summarized facts only. No redistribution grant for article prose/images asserted.",
+      "status": "reviewed_facts_indexed",
+      "limitations": "Product identity does not identify ECU hardware/software, metric compatibility, healthy limits or programming procedures. Exact reviewed model year only.",
+      "reviewed_at": "2026-12-07"
+    },
+    {
+      "id": "ford-us-vin-guides",
+      "url": "https://content.fordpro.com/content/dam/fordpro/us/en-us/pdf/fleet-vehicles/vin-lookup-and-guides/2004-vin-guide.pdf",
+      "scope": "US Ford/Lincoln/Mercury vehicle identity in the 2004 guide. Selected F150/F150 Heritage series-code facts reviewed; other years and tables not ingested.",
+      "information_types": [
+        "VIN-position definitions",
+        "model/series/body/drivetrain labels",
+        "engine code tables",
+        "parallel model variants"
+      ],
+      "extraction_method": "Primary PDF review; selected page-2 F150 versus Heritage series-code facts independently recorded with one-based VIN positions. Broader engine and year extraction remains pending.",
+      "reuse": "Manufacturer copyrighted reference; no PDF/prose redistribution grant asserted. Selected independently recorded factual identifiers only.",
+      "status": "selected_identity_facts_indexed",
+      "limitations": "Year-specific series codes are not a complete VIN decoder or ECU identity. Do not transfer reused codes to other model years or assume OBD support.",
+      "reviewed_at": "2026-12-07"
+    },
+    {
+      "id": "scangauge-xgauge",
+      "url": "https://www.scangauge.com/support/x-gauge-commands/",
+      "scope": "Selected Linear Logic XGauge engineering facts:14 Ford PWM,10 Ford7.3L,23 Ford6.0L,18 generic Ford CAN,9 GM VPW and9 GM CAN numeric recipes. Family/protocol qualifiers remain separate from exact vehicle configuration bindings. Additional scoped Honda/Toyota/GM usage guidance is retained.",
+      "information_types": [
+        "read-service and PID bytes",
+        "CAN/PWM header and response-filter rules",
+        "bit offsets and widths",
+        "numeric conversion coefficients",
+        "decimal display scales",
+        "engine/protocol scope and source caveats",
+        "explicit boost calibration requirements",
+        "GM optional trailing01 request variants",
+        "GM physical reply-header disagreement with coding document",
+        "Ford1E1C signedness conflict",
+        "Allison transmission qualification",
+        "older-model protocol-era guidance"
+      ],
+      "extraction_method": "Independently expressed engineering facts in xgauge-reviews.json, checked against pinned category rows and 46 individual usage pages; mathematical format interpreted using the vendor four-page coding reference. Local copyrighted pages/PDFs are evidence only. No vendor software or firmware executed. Expanded36 recipes checked against pinned category and individual usage pages. GM physical header reversal is cross-checked against pinned PCM Hammer source. High-bit Ford1E1C output is held against a pinned OBDb signedness difference. Conditional references are attached to16 older coverage cards without assigning EPA configurations.",
+      "reuse": "Copyrighted vendor references, no redistribution grant for prose, artwork or the entire compilation asserted. Selected numeric protocol facts and independent summaries only; original documents remain local ignored artifacts.",
+      "status": "selected_engineering_facts_and_read_only_interpreter_implemented",
+      "limitations": "Source claims only, not licensed DiagZone definitions, universal ECU support, healthy limits, actual device display emulation or automatic scan/flash operations. Unknown flags, ambiguous units/scales and missing calibration/required year remain explicit. Physical compatibility is deferred to live user connections, not a catalog preparation requirement. Generic Toyota2005 labels do not establish Camry/Corolla/RAV4 protocol start years. Honda CANLF control fields are not11-bit CAN commands. No automatic suffix retries or equipment selection.",
+      "reviewed_at": "2026-12-07",
+      "evidence_documents": [
+        {
+          "filename": "coding.pdf",
+          "url": "https://www.scangauge.com/wp-content/uploads/dlm_uploads/2016/09/XGaugeCoding.pdf",
+          "sha256": "a28fbc65fefa6780a532378ea054b94ae208ca933f0469f52a66e543f8b47a26",
+          "bytes": 107843
+        },
+        {
+          "filename": "us-reference.pdf",
+          "url": "https://www.scangauge.com/wp-content/uploads/dlm_uploads/2026/10/ScanGauge-XGauge-Reference-US.pdf",
+          "sha256": "15097a5f46858bd117fbd5fc1e7b0948d77acbcb037c52c43c983180d0e7de23",
+          "bytes": 577304
+        },
+        {
+          "filename": "ford-index.html",
+          "url": "https://www.scangauge.com/x-gauge-commands/ford-lincoln-mercury/",
+          "sha256": "ac79db398f05e390132d110c08d7a7299170bf90fbaf595ac184d295ab3f50cf",
+          "bytes": 229056
+        },
+        {
+          "filename": "ford-pwm.html",
+          "url": "https://www.scangauge.com/x-gauge-commands/ford-lincoln-mercury-specific-pwm/",
+          "sha256": "bd0af62e1b56b91d412558d92fb1b8cc96d8dbf3d044487147d74e97fc96f258",
+          "bytes": 81610
+        },
+        {
+          "filename": "ford-73.html",
+          "url": "https://www.scangauge.com/x-gauge-commands/7-3l-diesel/",
+          "sha256": "5711e2513eff6ae46f8f1cf9ca8071e8f708ad15749903eb2628d051850fd67c",
+          "bytes": 76617
+        },
+        {
+          "filename": "ford-60.html",
+          "url": "https://www.scangauge.com/xgauge_collection/ford-6-0l-diesel/",
+          "sha256": "c6efe622c24996291599793286267fc15bfa07e44ad639aec867914d37f536a2",
+          "bytes": 128001
+        },
+        {
+          "filename": "detail-00.html",
+          "url": "https://www.scangauge.com/xgauge/758/",
+          "sha256": "62849cb0dab5787b32806cf76cc9ad4262beb30c9f3d4fb5b4ff25dc3125ddd8",
+          "bytes": 72765
+        },
+        {
+          "filename": "detail-02.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-boost/",
+          "sha256": "d761f673beda55e22c255029110479222687f349cafef4a0b087e4c9b9e955eb",
+          "bytes": 79103
+        },
+        {
+          "filename": "detail-01.html",
+          "url": "https://www.scangauge.com/xgauge/759/",
+          "sha256": "eb31d782d59bd7d6306608c6e6d1faa60161ccb1d028c3c12002e462d79956c9",
+          "bytes": 72966
+        },
+        {
+          "filename": "detail-03.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-egr-throttle-position-signal/",
+          "sha256": "4b6cf69c1af770aeb92b571cc6c0bab1febea5220e2aa134523d5b9ea0c4af1e",
+          "bytes": 74176
+        },
+        {
+          "filename": "detail-04.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-egr-valve-position-desired/",
+          "sha256": "5b00c106d286eb0e64ee9b3d5e80db51abd7b4923424114f296f3f6f1e859751",
+          "bytes": 74145
+        },
+        {
+          "filename": "detail-06.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-engine-oil-temperature/",
+          "sha256": "8d8d1a57d74498e1e39df5d3084ab4ce778adc0f7b373214d7893247ca70ffa5",
+          "bytes": 73943
+        },
+        {
+          "filename": "detail-05.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-egr-valve-position-measured/",
+          "sha256": "f2f921a3abb515a7952fe989f795de3770a35a96b57fe8fd36512bc7f85dfebc",
+          "bytes": 74083
+        },
+        {
+          "filename": "detail-07.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-exhaust-back-pressure/",
+          "sha256": "6115d49bca16f0263ce69f65b5223623ab1d20e4e179f694cbe820b5cf14a446",
+          "bytes": 74117
+        },
+        {
+          "filename": "detail-08.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-fan-speed-sensor/",
+          "sha256": "5214015e64b47538820b18d9cff1791efef7952cb7551e9ae9ab35b9830aacd9",
+          "bytes": 74061
+        },
+        {
+          "filename": "detail-10.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-ficm-main-power/",
+          "sha256": "90d6896552c4fa1d0f6a738b7a00696d5b19a9efdb94d2aa22371d946e017c88",
+          "bytes": 73970
+        },
+        {
+          "filename": "detail-09.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-ficm-logic-power/",
+          "sha256": "8eba46ba84d9621788794547efa6691f21b26a39b037af2fbae80ae643c90a23",
+          "bytes": 73804
+        },
+        {
+          "filename": "detail-11.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-ficm-sync/",
+          "sha256": "59adac58b22ca13c145bbe754548636ef8be5eec9250f06a5a884e6c153b79a2",
+          "bytes": 73824
+        },
+        {
+          "filename": "detail-12.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-gear/",
+          "sha256": "6cb601c72156c6aeec3200df0d39231a86fcf7387f2fa15a90b1acd6049f0d8b",
+          "bytes": 73963
+        },
+        {
+          "filename": "detail-13.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-injection-control-pressure-voltage/",
+          "sha256": "ef45093266c5deba4b52efc065f9851481785acbbe8b939a6d59a0daf12cbc4a",
+          "bytes": 74165
+        },
+        {
+          "filename": "detail-14.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-injection-control-pressure/",
+          "sha256": "5dfcdd3f15f6034187c02dbec0d3af28e0dafef962e081e8449f27e1a2be39cd",
+          "bytes": 74106
+        },
+        {
+          "filename": "detail-15.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-intake-air-temperature-1/",
+          "sha256": "ef3a817bc4f46d29d558ad6bc823251e520a432efdeb57e9b6ed1be657e3a532",
+          "bytes": 73849
+        },
+        {
+          "filename": "detail-16.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-intake-air-temperature-2/",
+          "sha256": "f7ca58acf2f28fd6270140b076091166064ba3c22e173a6d861fb2935799b4d4",
+          "bytes": 74141
+        },
+        {
+          "filename": "detail-18.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-manifold-air-temperature/",
+          "sha256": "63702419d1564018b79ed8478de7b2e7520097eb7f5500723ff4acc38fd61297",
+          "bytes": 74052
+        },
+        {
+          "filename": "detail-17.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-ipr-duty-cycle/",
+          "sha256": "e5e1cc0618ebfb7ec1a57f5c58241e2bc0299e42dd0a9da34099c3fcddd37abc",
+          "bytes": 73790
+        },
+        {
+          "filename": "detail-19.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-mass-fuel-desired/",
+          "sha256": "f1d1905c2ac195aa5898923ae465391484e1993cd88f1d6ea364a110aa6fae86",
+          "bytes": 73896
+        },
+        {
+          "filename": "detail-20.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-transmission-fluid-temperature/",
+          "sha256": "095f25536cccb9095d4a432631264176e7d2469af751c3d485e8da1bd8af7c6a",
+          "bytes": 73209
+        },
+        {
+          "filename": "detail-22.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-volume-fuel-desired/",
+          "sha256": "f1bdc17659e9799e88356c4a9924974e48d9d675c3eda68eb93aea6d1ec86893",
+          "bytes": 74002
+        },
+        {
+          "filename": "detail-21.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-vgt-duty-cycle/",
+          "sha256": "631295ee2428d0ca99716c33c35d4bbdc9b70a3323eebd84562d166ac3494940",
+          "bytes": 74053
+        },
+        {
+          "filename": "detail-24.html",
+          "url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-boost/",
+          "sha256": "9c4e765e51e066ebafdf9b73a2ced57d8d6c78b61870060b18edd57bcda325a1",
+          "bytes": 75809
+        },
+        {
+          "filename": "detail-23.html",
+          "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-vref/",
+          "sha256": "202390efe5e004830ab8dac5561938cd68c30105b993323f1fcdb6de9faa3bde",
+          "bytes": 73901
+        },
+        {
+          "filename": "detail-26.html",
+          "url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-exhaust-back-pressure/",
+          "sha256": "611c2ad95c1e993a7c13483a8739d40e3a467eff5ac1dcb6e2c75277aed9cae2",
+          "bytes": 71692
+        },
+        {
+          "filename": "detail-25.html",
+          "url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-engine-oil-temperature/",
+          "sha256": "90120fa862690249f1f8e2e2204f33690b1c56b730b7d9f4a11634da140a0f30",
+          "bytes": 71334
+        },
+        {
+          "filename": "detail-27.html",
+          "url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-fuel-pulse-width/",
+          "sha256": "7ab7878e294f5b409d058889fd161d2a935f2b1e12cd6726af1a6d601f55a4f2",
+          "bytes": 71655
+        },
+        {
+          "filename": "detail-28.html",
+          "url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-injection-control-pressure/",
+          "sha256": "e051abda06634543c42da6aab0bfdb813b301883ba5267cfff9fe809413b8e1e",
+          "bytes": 71728
+        },
+        {
+          "filename": "detail-29.html",
+          "url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-ipr-duty-cycle/",
+          "sha256": "c5221ad3565411bfe4ed67b779c13eb500a40727a4626939ca64584f2dd10aa2",
+          "bytes": 71639
+        },
+        {
+          "filename": "detail-30.html",
+          "url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-manifold-air-temperature/",
+          "sha256": "216da30ab3b1ea1b61c5aa83384a4cbf25a80a68dcb0e2a9ec10e37d3a7da806",
+          "bytes": 71728
+        },
+        {
+          "filename": "detail-32.html",
+          "url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-volume-fuel-desired/",
+          "sha256": "3cccdbf49ef3efd866e2570f344c20489ee76a82fb194570e42e6826f84b31b4",
+          "bytes": 71679
+        },
+        {
+          "filename": "detail-31.html",
+          "url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-mass-fuel-desired/",
+          "sha256": "84fd7dbd1e0e08e6ebd7e95efff7f2617760f36aa03046ce6014607b452063af",
+          "bytes": 71662
+        },
+        {
+          "filename": "detail-33.html",
+          "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-barometric-pressure/",
+          "sha256": "f259910b4371f6f20f3ffe423eff9616095b24813ec4b1dfc0a7753bcad421df",
+          "bytes": 73103
+        },
+        {
+          "filename": "detail-34.html",
+          "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-cylinder-head-temperature/",
+          "sha256": "78943da286938955447c13454e94a3a367909643efb6ac7c776ba0db1d1ca0d2",
+          "bytes": 73151
+        },
+        {
+          "filename": "detail-35.html",
+          "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-egr-duty-cycle/",
+          "sha256": "c86397d07aa83c23ae57e5b4c0d70ca2ebeecf227f2ddad25cde1ab9047a9b1f",
+          "bytes": 73003
+        },
+        {
+          "filename": "detail-36.html",
+          "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-fuel-level/",
+          "sha256": "c91f6ec1ed5e8e6c31068d8cd166ebbdb8b73645535551757f7609cd42871a61",
+          "bytes": 72972
+        },
+        {
+          "filename": "detail-38.html",
+          "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-fuel-pump-duty-cycle/",
+          "sha256": "1dc0e74967e10a26dff4f6924fd9ac508e77cef6617996fc3de7b9c27973d248",
+          "bytes": 73050
+        },
+        {
+          "filename": "detail-37.html",
+          "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-fuel-pressure/",
+          "sha256": "304516f26e10911b5f686ad7af6fbe431a5b02e77bdde63386a822801ec0632f",
+          "bytes": 73058
+        },
+        {
+          "filename": "detail-40.html",
+          "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-torque-converter-line-pressure/",
+          "sha256": "4bf3d037ac4972b52dc113515c1b8398ac452208649bfdd7305411d61670a33c",
+          "bytes": 73127
+        },
+        {
+          "filename": "detail-39.html",
+          "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-fuel-pump-pulse-width-bank-2/",
+          "sha256": "c10c75cc4d60121bec0e9b60ce414d090f4ed2bceb81a9eda1890b762a81592c",
+          "bytes": 72941
+        },
+        {
+          "filename": "detail-42.html",
+          "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-transmission-fluid-temperature/",
+          "sha256": "b7183ce66e65518e1c6f5e2ceb09ed1b8c4522f32a62fef915e83212a1db53c8",
+          "bytes": 71871
+        },
+        {
+          "filename": "detail-41.html",
+          "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-torque-into-torque-coverter/",
+          "sha256": "52a213e0655710d1a58c82083051098dfb5b97a6ba17674232c2469a0215ec77",
+          "bytes": 72732
+        },
+        {
+          "filename": "detail-44.html",
+          "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-transmission-output-shaft-speed/",
+          "sha256": "49550f0af59f9818f2f6b2eca9f4e7d754c96fd6b9a3861ad1fba42eb53744d2",
+          "bytes": 73131
+        },
+        {
+          "filename": "detail-45.html",
+          "url": "https://www.scangauge.com/xgauge/ord-lincoln-mercury-cansf-fuel-level/",
+          "sha256": "1f2a2693b66369c9d751ec20e2d726ad14eb12c2164a7cabd084bb9e654d0cb7",
+          "bytes": 73716
+        },
+        {
+          "filename": "detail-43.html",
+          "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-transmission-gear-ratio/",
+          "sha256": "7e639018ffbb7a8c143054f259e94d5ba2721346d3dddcb73096ca5818efeb58",
+          "bytes": 73089
+        }
+      ],
+      "review_file": "xgauge-reviews.json",
+      "additional_review_file": "vendor-reader-reviews.json"
+    },
+    {
+      "id": "ultragauge-mx-supplement",
+      "url": "https://ultra-gauge.com/ultragauge/support/UG-MX1.4-Supplement.pdf",
+      "scope": "UltraGauge MX1.4 vendor profiles:early Ford/GM and selected Ford CAN, GM CAN, Toyota/Tacoma/Tundra and Honda CAN/CVT field corrections. Generic era/profile labels, not engine/ECU fitment or a broad PID database.",
+      "information_types": [
+        "vendor raw transmit/match/position/control fields",
+        "preset corrections and arithmetic",
+        "alternate request-route notes",
+        "electrical interface/product boundary",
+        "source uncertainty for early Toyota ISO support"
+      ],
+      "extraction_method": "Pinned9-page vendor supplement; selected pages1..4 visually/text reviewed. Eight independent fact references, with original device control fields preserved. No vendor firmware or device-format executor used; full PDF/prose/images remain local ignored evidence.",
+      "reuse": "Copyrighted manufacturer documentation; only independent numeric facts and source summaries. No redistribution grant for full document or compilation asserted.",
+      "status": "selected_scope_and_numeric_facts_extracted_device_format_execution_held",
+      "limitations": "Preset data are vendor claims, not guaranteed sensor support. TCTRL/RCTRL/output-format fields require separate device-format interpretation and must not be sent as generic ELM commands. No universal claim that ISO/KWP cannot expose OEM data. No automatic poll, health, ECU fitment or programming support.",
+      "document_revision": "MX1.4 supplement2023-06-29",
+      "document_sha256": "72c73ce6493c8076db79979e1c5ca4877339fb41694da318f151fd951e3a5417",
+      "review_file": "vendor-reader-reviews.json",
+      "local_evidence": "artifacts/obd-catalog/vendor-references/ultragauge",
+      "reviewed_at": "2026-12-07"
+    },
+    {
+      "id": "elmscan-toyota",
+      "url": "https://elmscansoft.ru/applications/elmscan-toyota",
+      "scope": "Vendor claims Toyota/Lexus/Scion vehicles built 1998..2010 across Japanese, American, European and Thai markets. Build-year range is not exact US model-year, engine, ECU or per-module fitment. Older named Toyota cards retain enhanced-definition gaps.",
+      "information_types": [
+        "older Toyota diagnostic feature and module leads",
+        "ELM/OBDLink transport and initialization requirements",
+        "independent APK archive/native-interface inventory; no portable metric definitions recovered"
+      ],
+      "extraction_method": "Pin official FAQ/application/adapter pages and official public APK. Independently summarize selected facts. Static ZIP and exported-native-symbol inventory only; no app/library execution, activation, license change or vehicle operation.",
+      "reuse": "Proprietary software and copyrighted vendor pages. Selected independently expressed facts and source metadata only. No APK, native library, database, vendor prose or compilation redistribution grant established.",
+      "status": "public_scope_and_hardware_facts_indexed_static_archive_review_no_portable_metric_definitions",
+      "limitations": "Feature, model and module claims are selection leads. Generic adapters require the needed actual timing/network capabilities; version strings are not proof. Active tests and reset functions are recorded as app features only. No copied OEM metric table or exact Toyota US engine binding.",
+      "reviewed_at": "2026-12-07",
+      "evidence_documents": [
+        {
+          "filename": "app.html",
+          "url": "https://elmscansoft.ru/applications/elmscan-toyota",
+          "sha256": "dbb308511fd287228c623b1f93528ddaba221ebbc9262e584f32462ab9ec3259",
+          "bytes": 55281
+        },
+        {
+          "filename": "faq.html",
+          "url": "https://elmscansoft.ru/articles/faq",
+          "sha256": "1a57f3af2a6e5947505ffe47f94fd9c0ed4f982941945a86eff95485410729b5",
+          "bytes": 64393
+        },
+        {
+          "filename": "adapter.html",
+          "url": "https://elmscansoft.ru/articles/adapter-select",
+          "sha256": "fef5b2bd7bf25c8620fba41cbf441b9aadc827ef15b22d424848e2f3005c2fa3",
+          "bytes": 56218
+        }
+      ],
+      "research_apk": {
+        "filename": "app.apk",
+        "url": "https://elmscansoft.ru/applications/elmscan-toyota/ELMScan%20JDM%20Diagnostics%201.13.2.apk",
+        "sha256": "a51ff8ef22b59dc816580a4d120059a8ea0b0cf55f79d2c9a53107afea981f97",
+        "bytes": 25384657,
+        "version_in_download_filename": "1.13.2",
+        "version_in_manifest_verified": false
+      },
+      "local_evidence": "artifacts/obd-catalog/reader-app-references/elmscan-toyota"
+    },
+    {
+      "id": "honda-diagnostic-suite",
+      "url": "https://github.com/huhwhatbruh/HondaDiagnosticSuite",
+      "inspected_commit": "60d26aed0434fec9b1a7f1da6e9c32cab18a225d",
+      "evidence_files": [
+        "README.md",
+        "LICENSE",
+        "hondascan/data/hondascan.db",
+        "hondascan/src/livedata.rs",
+        "hondascan/src/kwp.rs",
+        "hondascan/src/uds.rs",
+        "hondascan/src/transport/elm_kline.rs",
+        "hondascan/src/honda.rs",
+        "hondascan/src/db.rs"
+      ],
+      "scope": "Honda/Acura system-family inventory without a US model/year/engine/ECU mapping. Upstream reports a 2015 Accord K24W1 CVT and partial 2019/2021 Civic scans. Older HONDA/DIAG-H engine/CVT systems are separate from VKWP body modules; a family name does not fill 2000/2005 Civic/CR-V cards.",
+      "information_types": [
+        "182 system identifiers, family/protocol/address facts and per-system candidate counts",
+        "58 VKWP K-line versus67 VCAN and55 HONDA-family transport distinctions;2 VVAG remain separate",
+        "bounded selected local signal-part layouts and numeric converter facts for supplied CAN/KWP replies",
+        "source field-test limits, read-only architecture and unresolved OEM database reuse"
+      ],
+      "extraction_method": "Pinned public repository. Hash-check README/license, unencrypted source SQLite and protocol/conversion source. Read-only database inventory and independently implemented bounded numerical interpreter. No upstream program, DLL, encrypted release, active service or kernel executed. OEM descriptions/help/state prose are not exported.",
+      "reuse": "GPL-3.0-or-later code; source explicitly excludes Honda original database rights from its GPL grant. Original database retained only as ignored local evidence for interoperability research. Export only independently expressed protocol/numeric facts and bounded selected identifiers; no bulk OEM DTC/help text, database redistribution, source-code port or invented reuse grant.",
+      "status": "system_facts_and_local_selected_numeric_interpretation_no_vehicle_year_promotion",
+      "limitations": "25833 part rows are18461 system/identifier/signal selectors, not25833 distinct sensors.18421 system/signal IDs.36000 DTC rows and OEM help are held from wholesale import. VKWP is not the older HONDA/DIAG-H engine path; generic ELM is only conditional for CAN/KWP. No automatic ECU discovery, programming, healthy verdict or physical validation.",
+      "reviewed_at": "2026-12-07",
+      "review_file": "honda-suite-reviews.json"
+    },
+    {
+      "id": "arduino-honda-obd",
+      "url": "https://github.com/kerpz/ArduinoHondaOBD",
+      "research_commit": "8e990713628a28197eda2bdf094662ca0c86b98a",
+      "scope": "Author claims Honda ECU before2002 through proprietary3-pin DLC; no exact US Civic/CR-V year/engine mapping.",
+      "information_types": [
+        "proprietary Honda DLC versus ELM-emulation boundary",
+        "source author fitment claims and explicit scope gaps",
+        "raw-interface and conversion research leads",
+        "17 selected source numeric/channel definitions and18 ELM-emulator bit layouts",
+        "9600-baud read-request/reply framing, checksum and row association limitations",
+        "source integer quantization, arithmetic overflow and variant differences"
+      ],
+      "extraction_method": "Pin README, both uni variants, Torque CSV and repository tree; statically review selected facts. Independently interpret four supplied read rows with strict length/header/checksum, explicit source RPM variant and no automatic ECU/year binding. Private emulator commands remain separate. No upstream code or hardware executed.",
+      "reuse": "No LICENSE/COPYING file or code reuse grant found in the pinned repository tree/README. Retain originals only as ignored local research evidence. Publish independently expressed selected protocol/numeric facts and attribution; no upstream source-code port or database/code redistribution grant inferred.",
+      "status": "selected_legacy_Honda_protocol_numeric_and_emulator_facts_with_supplied_reply_interpretation_no_US_fitment",
+      "limitations": "Local supplied-reply source candidates only; no installed ECU/model-year binding, actual request association, bus timing/init validation, generic ELM interoperability, vehicle connection, health verdict, DTC/reset/actuator/programming action or AVR compiler equivalence.",
+      "reviewed_at": "2026-12-07",
+      "evidence_documents": [
+        {
+          "filename": "readme.md",
+          "url": "https://raw.githubusercontent.com/kerpz/ArduinoHondaOBD/8e990713628a28197eda2bdf094662ca0c86b98a/README.md",
+          "sha256": "6ec8579e8467b1f5bd53753eb80617ab12e4f4a2651c906615dbf0970ade43c7",
+          "bytes": 4425
+        },
+        {
+          "filename": "hobd_uni--hobd_uni.ino",
+          "url": "https://raw.githubusercontent.com/kerpz/ArduinoHondaOBD/8e990713628a28197eda2bdf094662ca0c86b98a/hobd_uni/hobd_uni.ino",
+          "sha256": "85c7cdd91f7152632ed7043e32f3dc2b312560b99e7e3bb3881aa947cb0cc80b"
+        },
+        {
+          "filename": "hobd_uni2--hobd_uni2.ino",
+          "url": "https://raw.githubusercontent.com/kerpz/ArduinoHondaOBD/8e990713628a28197eda2bdf094662ca0c86b98a/hobd_uni2/hobd_uni2.ino",
+          "sha256": "385e70d90a1604fefa78ef61b5bf1a0d6638a7d17a55edfab3894812d87867a7"
+        },
+        {
+          "filename": "torque--HOBD.csv",
+          "url": "https://raw.githubusercontent.com/kerpz/ArduinoHondaOBD/8e990713628a28197eda2bdf094662ca0c86b98a/torque/HOBD.csv",
+          "sha256": "48babc8fe02862df48d124ba205ff1a1d4a5fea8296a2dd5b6cdec517b4ebf4c"
+        },
+        {
+          "filename": "tree.json",
+          "url": "https://api.github.com/repos/kerpz/ArduinoHondaOBD/git/trees/8e990713628a28197eda2bdf094662ca0c86b98a?recursive=1",
+          "sha256": "f3cdeaa1acd11b5b0a8b7a172a3806c45f0db65788a52db16ec113c6b49ab7cf"
+        }
+      ],
+      "review_file": "honda-legacy-reviews.json"
+    },
+    {
+      "id": "honda-ecu-data-reader",
+      "url": "https://github.com/andgarriv/Honda-ECU-Data",
+      "research_commit": "778f32966e0acd489643a7a10b8bb97f96aae9b8",
+      "scope": "README covers Honda3-pin1992..2001 and an author-tested1998 Civic D14A3 outside requested2000+; no inferred US2000 coverage.",
+      "information_types": [
+        "proprietary Honda DLC versus ELM-emulation boundary",
+        "source author fitment claims and explicit scope gaps",
+        "raw-interface and conversion research leads"
+      ],
+      "extraction_method": "Pinned public README and repository-tree inspection; independently summarized architecture/scope facts. No upstream code execution or metric table port.",
+      "reuse": "No license detected in inspected repository snapshot. Independently expressed factual summaries only; no source code, images or full table redistribution grant asserted.",
+      "status": "registered_research_lead_no_metric_or_vehicle_year_promotion",
+      "limitations": "Pre2002 range or3-pin connector does not establish US MY2000/2005 Civic/CR-V compatibility. Generic ELM and dedicated Honda raw interface are not interchangeable.",
+      "reviewed_at": "2026-12-07",
+      "evidence_documents": [
+        {
+          "filename": "readme.md",
+          "url": "https://raw.githubusercontent.com/andgarriv/Honda-ECU-Data/778f32966e0acd489643a7a10b8bb97f96aae9b8/readme.md",
+          "sha256": "6914c352df937a2f4ac9433d7b1e23e376c90202878f44b0b99e9ab4eee2a9ec",
+          "bytes": 7402
+        }
+      ]
+    },
+    {
+      "id": "hello-obd2",
+      "url": "https://github.com/brucemack/hello-obd2",
+      "research_commit": "80a91f1e45f063d3475acfa572be8d9c109a12f2",
+      "scope": "Author-reported 2005 Toyota Corolla ISO9141 standard OBD demonstration; market, engine and ECU not stated. 1999 Honda example lies outside MY2000+.",
+      "information_types": [
+        "source-reported vehicle/protocol lead",
+        "standard readiness screenshot body",
+        "decoder defects and reuse conflict",
+        "direct K-line microcontroller architecture"
+      ],
+      "extraction_method": "Hash-pin source, notices and separate Corolla/simulator images. Independently summarize observations and defects. Do not import support lists, coolant formula, wiring or source code as prepared definitions.",
+      "reuse": "GPLv3 LICENSE/COPYING conflict with README noncommercial/no-redistribution paragraph. No code port or corpus redistribution grant inferred. Original source and images stay ignored local evidence; indexed facts are independently expressed.",
+      "evidence_documents": [
+        {
+          "filename": "readme.md",
+          "url": "https://raw.githubusercontent.com/brucemack/hello-obd2/80a91f1e45f063d3475acfa572be8d9c109a12f2/README.md",
+          "sha256": "7fd51ae3703b8290ebe3d02fcc2bccb32eb889d76d7af8afe1ec66a3cf48f3f0",
+          "bytes": 7425
+        },
+        {
+          "filename": "reader.ino",
+          "url": "https://raw.githubusercontent.com/brucemack/hello-obd2/80a91f1e45f063d3475acfa572be8d9c109a12f2/hello-obd2.ino",
+          "sha256": "e259318d5683c2f26ba3154b3d4115a930c8a906cfc8c21943839eabd480b52a",
+          "bytes": 19067
+        },
+        {
+          "filename": "license.txt",
+          "url": "https://raw.githubusercontent.com/brucemack/hello-obd2/80a91f1e45f063d3475acfa572be8d9c109a12f2/LICENSE",
+          "sha256": "230184f60bae2feaf244f10a8bac053c8ff33a183bcc365b4d8b876d2b7f4809",
+          "bytes": 35823
+        },
+        {
+          "filename": "copying.txt",
+          "url": "https://raw.githubusercontent.com/brucemack/hello-obd2/80a91f1e45f063d3475acfa572be8d9c109a12f2/COPYING",
+          "sha256": "81cbae84a29ce7e770bf2bc7b178e50bda0ce8de6067aba661b0bc7b05b562f8",
+          "bytes": 35821
+        },
+        {
+          "filename": "corolla.png",
+          "url": "https://raw.githubusercontent.com/brucemack/hello-obd2/80a91f1e45f063d3475acfa572be8d9c109a12f2/images/tc01.png",
+          "sha256": "05e7b3ecf9b5c9ddfee6930990f47b1ba4d6ae6d21dac3941b3ed6f9f499c17f",
+          "bytes": 18018
+        },
+        {
+          "filename": "simulator.jpg",
+          "url": "https://raw.githubusercontent.com/brucemack/hello-obd2/80a91f1e45f063d3475acfa572be8d9c109a12f2/images/IMG_0831.jpeg",
+          "sha256": "d5b248d7270108fee6117c4adff34e6dc268665e7bf725f1262d79ddea6597f9",
+          "bytes": 107365
+        }
+      ],
+      "status": "source_report_and_issue_facts_only_no_new_metric_or_fitment",
+      "limitations": "Author report, not independently validated. Screenshot omits ECU header, checksum, full frames and acquisition chronology. No generic ELM test or manufacturer PID definition established."
+    },
+    {
+      "id": "tocom",
+      "url": "https://www.obdtester.com/tocom",
+      "scope": "SECONS Toyota/Lexus diagnostic vendor; selected US Camry/Corolla/RAV4 2000/2005 engine-labelled module listings plus 2019-11-13 manual. No installed ECU, protocol-per-car or generic ELM binding.",
+      "information_types": [
+        "vendor module/engine/year scope claims",
+        "older Toyota combined engine/AT naming",
+        "ISO/KWP speed and ECU selection caveats",
+        "specialized interface and diagnostic-export limits"
+      ],
+      "extraction_method": "Pin six selected public engine-labelled listing pages, product and 29-page manual. Independently summarize module labels and limiting conditions; do not bulk import tables, menu counts, PID database or commands.",
+      "reuse": "SECONS copyright; selected factual summaries only. No manual/page/image/software/database redistribution license asserted. Originals stay ignored local evidence.",
+      "evidence_documents": [
+        {
+          "filename": "manual.pdf",
+          "url": "https://www.auto-diagnostics.info/pdf/tocom-manual-en.pdf",
+          "sha256": "444a8f8fc2f90a2b9fd15c49078a69446460a2eba10728fd0882421c632b0e21",
+          "bytes": 1723721
+        },
+        {
+          "filename": "product.html",
+          "url": "https://www.obdtester.com/tocom",
+          "sha256": "55b970bd0fa867507144a8e2f55e0ee81594427dd683efa11359306b84effedc",
+          "bytes": 9916
+        },
+        {
+          "filename": "corolla-us-2000-1zz-fe.html",
+          "url": "https://www.obdtester.com/tocom-eculist/toyota/corolla_%28us%29/2000/1zz_fe",
+          "sha256": "de90d305529e2d3183322c1aa5c8b09df46e2c66a7302bf5c1ddd7f9f38b3f15",
+          "bytes": 5512
+        },
+        {
+          "filename": "corolla-us-2005-1zz-fe.html",
+          "url": "https://www.obdtester.com/tocom-eculist/toyota/corolla_%28us%29/2005/1zz_fe",
+          "sha256": "bcad4c94bd2678386e76712a94b98b5e2f6f9b647fdd6c69d678e4b5c8922037",
+          "bytes": 6047
+        },
+        {
+          "filename": "camry-us-2000-5s-fe.html",
+          "url": "https://www.obdtester.com/tocom-eculist/toyota/camry_%28us%29/2000/5s_fe",
+          "sha256": "ea55cd4ef8d13969be0c962b69ec966bbb604af9d2f3cf6200bdcce452637af5",
+          "bytes": 5669
+        },
+        {
+          "filename": "camry-us-2005-2az-fe.html",
+          "url": "https://www.obdtester.com/tocom-eculist/toyota/camry_%28us%29/2005/2az_fe",
+          "sha256": "f49f3be026b038fad727e55b02cee80ec2f947b36863e85981267269e4fd66f6",
+          "bytes": 6031
+        },
+        {
+          "filename": "rav4-us-2000.html",
+          "url": "https://www.obdtester.com/tocom-eculist/toyota/rav4_%28us%29/2000",
+          "sha256": "3eaf04197fda1ee513f65d0f7293ad95fd6e3f475cc5b18485ed6baed74529ff",
+          "bytes": 5251
+        },
+        {
+          "filename": "rav4-us-2005.html",
+          "url": "https://www.obdtester.com/tocom-eculist/toyota/rav4_%28us%29/2005",
+          "sha256": "a43c8089c24ab1674dc8e3ad12d9c0020fe24459c67cab29891e916f4f20edf0",
+          "bytes": 5841
+        }
+      ],
+      "status": "selected_vendor_scope_and_transport_references_no_metric_definitions",
+      "limitations": "Listing maxima depend on ECU/configuration; no wire requests, identifiers, formulas or live app access recovered. USB interface description does not prove generic ELM interoperability. Manual era claims remain 2019 revision claims."
+    },
+    {
+      "id": "toyota-diagnostics-catalog",
+      "url": "https://github.com/kaikozlov/toyota-diagnostics",
+      "research_commit": "6df0e24d5e696a33d5dd3acd27234ec26e12cb56",
+      "scope": "Toyota/Lexus NA/EU/JP offline catalog, source release2026.03.002.02. Local older-family layout queries; no model-year/engine fitment imported.",
+      "information_types": [
+        "source ECU family inventory",
+        "older PID/data field layouts and physical scaling metadata",
+        "support/exception/dynamic-field gating",
+        "source-region and generation distinctions",
+        "exact source category/DID/definition memberships",
+        "P5 MSB0 integer and decimal conversion facts",
+        "application read/echo semantics separate from alternate identifiers",
+        "bounded exact vehicle-type/install-set/category/route discovery with missing/opaque transport semantics retained",
+        "VIN11 source-pattern candidate matching, placeholder targets and exact regional graph-link limitations"
+      ],
+      "extraction_method": "Hash-pin public LFS catalog and static schema/source evidence; independently expose inventory and four selected numeric/layout facts. Bounded read-only local queries select exact region/category/entry from actual catalog membership. Source code, DLLs, transport or writes are never run. Separate pinned P5 source arithmetic and Service22 reply semantics now support exact local DID search and supplied-response calculation; source group IDs stay distinct from alternate_did. P6, state mappings and incomplete metadata remain held. No native-DLL equivalence or P3/P4 promotion. Native diagnostics.toyota_did now exposes the same bounded local source membership search and supplied-response calculation through independent Rust code, with compiled-review evidence checks, exact integer/decimal output and no Python/source subprocess. Additional vehicle-index evidence pins four source/test files. Independently join exact source region and ordered vehicle/install owners to category and route metadata for native AI/helper and MCP. Vehicle IDs are not model years; no ECU fitment, route fallback or new polling is inferred. Independently evaluate pinned first11-byte VIN patterns and exact source graph links, preserving target0/missing/duplicate matches. Both native AI/helper and MCP return bounded candidates; no source programs run and no VIN check-digit, year, installed-engine/ECU or metric binding is inferred.",
+      "reuse": "No project LICENSE or database redistribution grant found in the inspected pinned tree/README. Catalog identifies GTSplus-derived source families and source records; project visibility does not supply OEM database rights. Originals remain ignored local research evidence. Publish independent inventory and four selected numeric/layout facts only; bounded local source queries, no source-code port, OEM help/DTC/state corpus or database redistribution. A separate reviewed P5 lane publishes four additional bounded arithmetic descriptors and inventory; no source/OEM database redistribution grant is inferred.",
+      "local_evidence": "artifacts/obd-catalog/references/kaikozlov--toyota-diagnostics",
+      "status": "native_AI_helper_and_MCP_P5_supplied_response_arithmetic_no_vehicle_fitment__source_vehicle_install_route_discovery_available__VIN11_source_candidate_matching",
+      "limitations": "P3/P4 legacy layouts remain metadata only: request insertion, bit order, response placement and native arithmetic are unresolved. The separate reviewed P5 numeric lane is source-project arithmetic, not native-DLL equivalence or installed-vehicle validation. No model/year/engine, route/session or observed-ECU binding, healthy assessment, automatic acquisition, source-code execution, OEM corpus redistribution or vehicle command.",
+      "evidence_documents": [
+        {
+          "filename": "catalog.sqlite",
+          "url": "https://media.githubusercontent.com/media/kaikozlov/toyota-diagnostics/6df0e24d5e696a33d5dd3acd27234ec26e12cb56/catalog/catalog.sqlite",
+          "sha256": "ff09ef63a171bf7c8386435bf9f83c4a7b84af28aa605733423244060eee1091",
+          "bytes": 344793088
+        },
+        {
+          "filename": "tree.json",
+          "url": "https://api.github.com/repos/kaikozlov/toyota-diagnostics/git/trees/6df0e24d5e696a33d5dd3acd27234ec26e12cb56?recursive=1",
+          "sha256": "da61df52b77ef4e042c72d2d128c6c5bcedea8c4ab76e8f84c4c8bfdb077ac7e"
+        }
+      ],
+      "vehicle_review_file": "toyota-vehicle-reviews.json",
+      "vin_review_file": "toyota-vin-reviews.json"
+    }
+  ]
+}

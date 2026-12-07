@@ -1,0 +1,2170 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-12-07",
+  "source_id": "scangauge-xgauge",
+  "evidence_documents": {
+    "coding.pdf": {
+      "url": "https://www.scangauge.com/wp-content/uploads/dlm_uploads/2016/09/XGaugeCoding.pdf",
+      "sha256": "a28fbc65fefa6780a532378ea054b94ae208ca933f0469f52a66e543f8b47a26",
+      "bytes": 107843
+    },
+    "us-reference.pdf": {
+      "url": "https://www.scangauge.com/wp-content/uploads/dlm_uploads/2026/10/ScanGauge-XGauge-Reference-US.pdf",
+      "sha256": "15097a5f46858bd117fbd5fc1e7b0948d77acbcb037c52c43c983180d0e7de23",
+      "bytes": 577304
+    },
+    "ford-index.html": {
+      "url": "https://www.scangauge.com/x-gauge-commands/ford-lincoln-mercury/",
+      "sha256": "ac79db398f05e390132d110c08d7a7299170bf90fbaf595ac184d295ab3f50cf",
+      "bytes": 229056
+    },
+    "ford-pwm.html": {
+      "url": "https://www.scangauge.com/x-gauge-commands/ford-lincoln-mercury-specific-pwm/",
+      "sha256": "bd0af62e1b56b91d412558d92fb1b8cc96d8dbf3d044487147d74e97fc96f258",
+      "bytes": 81610
+    },
+    "ford-73.html": {
+      "url": "https://www.scangauge.com/x-gauge-commands/7-3l-diesel/",
+      "sha256": "5711e2513eff6ae46f8f1cf9ca8071e8f708ad15749903eb2628d051850fd67c",
+      "bytes": 76617
+    },
+    "ford-60.html": {
+      "url": "https://www.scangauge.com/xgauge_collection/ford-6-0l-diesel/",
+      "sha256": "c6efe622c24996291599793286267fc15bfa07e44ad639aec867914d37f536a2",
+      "bytes": 128001
+    },
+    "detail-00.html": {
+      "url": "https://www.scangauge.com/xgauge/758/",
+      "sha256": "62849cb0dab5787b32806cf76cc9ad4262beb30c9f3d4fb5b4ff25dc3125ddd8",
+      "bytes": 72765
+    },
+    "detail-02.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-boost/",
+      "sha256": "d761f673beda55e22c255029110479222687f349cafef4a0b087e4c9b9e955eb",
+      "bytes": 79103
+    },
+    "detail-01.html": {
+      "url": "https://www.scangauge.com/xgauge/759/",
+      "sha256": "eb31d782d59bd7d6306608c6e6d1faa60161ccb1d028c3c12002e462d79956c9",
+      "bytes": 72966
+    },
+    "detail-03.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-egr-throttle-position-signal/",
+      "sha256": "4b6cf69c1af770aeb92b571cc6c0bab1febea5220e2aa134523d5b9ea0c4af1e",
+      "bytes": 74176
+    },
+    "detail-04.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-egr-valve-position-desired/",
+      "sha256": "5b00c106d286eb0e64ee9b3d5e80db51abd7b4923424114f296f3f6f1e859751",
+      "bytes": 74145
+    },
+    "detail-06.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-engine-oil-temperature/",
+      "sha256": "8d8d1a57d74498e1e39df5d3084ab4ce778adc0f7b373214d7893247ca70ffa5",
+      "bytes": 73943
+    },
+    "detail-05.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-egr-valve-position-measured/",
+      "sha256": "f2f921a3abb515a7952fe989f795de3770a35a96b57fe8fd36512bc7f85dfebc",
+      "bytes": 74083
+    },
+    "detail-07.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-exhaust-back-pressure/",
+      "sha256": "6115d49bca16f0263ce69f65b5223623ab1d20e4e179f694cbe820b5cf14a446",
+      "bytes": 74117
+    },
+    "detail-08.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-fan-speed-sensor/",
+      "sha256": "5214015e64b47538820b18d9cff1791efef7952cb7551e9ae9ab35b9830aacd9",
+      "bytes": 74061
+    },
+    "detail-10.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-ficm-main-power/",
+      "sha256": "90d6896552c4fa1d0f6a738b7a00696d5b19a9efdb94d2aa22371d946e017c88",
+      "bytes": 73970
+    },
+    "detail-09.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-ficm-logic-power/",
+      "sha256": "8eba46ba84d9621788794547efa6691f21b26a39b037af2fbae80ae643c90a23",
+      "bytes": 73804
+    },
+    "detail-11.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-ficm-sync/",
+      "sha256": "59adac58b22ca13c145bbe754548636ef8be5eec9250f06a5a884e6c153b79a2",
+      "bytes": 73824
+    },
+    "detail-12.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-gear/",
+      "sha256": "6cb601c72156c6aeec3200df0d39231a86fcf7387f2fa15a90b1acd6049f0d8b",
+      "bytes": 73963
+    },
+    "detail-13.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-injection-control-pressure-voltage/",
+      "sha256": "ef45093266c5deba4b52efc065f9851481785acbbe8b939a6d59a0daf12cbc4a",
+      "bytes": 74165
+    },
+    "detail-14.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-injection-control-pressure/",
+      "sha256": "5dfcdd3f15f6034187c02dbec0d3af28e0dafef962e081e8449f27e1a2be39cd",
+      "bytes": 74106
+    },
+    "detail-15.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-intake-air-temperature-1/",
+      "sha256": "ef3a817bc4f46d29d558ad6bc823251e520a432efdeb57e9b6ed1be657e3a532",
+      "bytes": 73849
+    },
+    "detail-16.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-intake-air-temperature-2/",
+      "sha256": "f7ca58acf2f28fd6270140b076091166064ba3c22e173a6d861fb2935799b4d4",
+      "bytes": 74141
+    },
+    "detail-18.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-manifold-air-temperature/",
+      "sha256": "63702419d1564018b79ed8478de7b2e7520097eb7f5500723ff4acc38fd61297",
+      "bytes": 74052
+    },
+    "detail-17.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-ipr-duty-cycle/",
+      "sha256": "e5e1cc0618ebfb7ec1a57f5c58241e2bc0299e42dd0a9da34099c3fcddd37abc",
+      "bytes": 73790
+    },
+    "detail-19.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-mass-fuel-desired/",
+      "sha256": "f1d1905c2ac195aa5898923ae465391484e1993cd88f1d6ea364a110aa6fae86",
+      "bytes": 73896
+    },
+    "detail-20.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-transmission-fluid-temperature/",
+      "sha256": "095f25536cccb9095d4a432631264176e7d2469af751c3d485e8da1bd8af7c6a",
+      "bytes": 73209
+    },
+    "detail-22.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-volume-fuel-desired/",
+      "sha256": "f1bdc17659e9799e88356c4a9924974e48d9d675c3eda68eb93aea6d1ec86893",
+      "bytes": 74002
+    },
+    "detail-21.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-vgt-duty-cycle/",
+      "sha256": "631295ee2428d0ca99716c33c35d4bbdc9b70a3323eebd84562d166ac3494940",
+      "bytes": 74053
+    },
+    "detail-24.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-boost/",
+      "sha256": "9c4e765e51e066ebafdf9b73a2ced57d8d6c78b61870060b18edd57bcda325a1",
+      "bytes": 75809
+    },
+    "detail-23.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-vref/",
+      "sha256": "202390efe5e004830ab8dac5561938cd68c30105b993323f1fcdb6de9faa3bde",
+      "bytes": 73901
+    },
+    "detail-26.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-exhaust-back-pressure/",
+      "sha256": "611c2ad95c1e993a7c13483a8739d40e3a467eff5ac1dcb6e2c75277aed9cae2",
+      "bytes": 71692
+    },
+    "detail-25.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-engine-oil-temperature/",
+      "sha256": "90120fa862690249f1f8e2e2204f33690b1c56b730b7d9f4a11634da140a0f30",
+      "bytes": 71334
+    },
+    "detail-27.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-fuel-pulse-width/",
+      "sha256": "7ab7878e294f5b409d058889fd161d2a935f2b1e12cd6726af1a6d601f55a4f2",
+      "bytes": 71655
+    },
+    "detail-28.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-injection-control-pressure/",
+      "sha256": "e051abda06634543c42da6aab0bfdb813b301883ba5267cfff9fe809413b8e1e",
+      "bytes": 71728
+    },
+    "detail-29.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-ipr-duty-cycle/",
+      "sha256": "c5221ad3565411bfe4ed67b779c13eb500a40727a4626939ca64584f2dd10aa2",
+      "bytes": 71639
+    },
+    "detail-30.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-manifold-air-temperature/",
+      "sha256": "216da30ab3b1ea1b61c5aa83384a4cbf25a80a68dcb0e2a9ec10e37d3a7da806",
+      "bytes": 71728
+    },
+    "detail-32.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-volume-fuel-desired/",
+      "sha256": "3cccdbf49ef3efd866e2570f344c20489ee76a82fb194570e42e6826f84b31b4",
+      "bytes": 71679
+    },
+    "detail-31.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-mass-fuel-desired/",
+      "sha256": "84fd7dbd1e0e08e6ebd7e95efff7f2617760f36aa03046ce6014607b452063af",
+      "bytes": 71662
+    },
+    "detail-33.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-barometric-pressure/",
+      "sha256": "f259910b4371f6f20f3ffe423eff9616095b24813ec4b1dfc0a7753bcad421df",
+      "bytes": 73103
+    },
+    "detail-34.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-cylinder-head-temperature/",
+      "sha256": "78943da286938955447c13454e94a3a367909643efb6ac7c776ba0db1d1ca0d2",
+      "bytes": 73151
+    },
+    "detail-35.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-egr-duty-cycle/",
+      "sha256": "c86397d07aa83c23ae57e5b4c0d70ca2ebeecf227f2ddad25cde1ab9047a9b1f",
+      "bytes": 73003
+    },
+    "detail-36.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-fuel-level/",
+      "sha256": "c91f6ec1ed5e8e6c31068d8cd166ebbdb8b73645535551757f7609cd42871a61",
+      "bytes": 72972
+    },
+    "detail-38.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-fuel-pump-duty-cycle/",
+      "sha256": "1dc0e74967e10a26dff4f6924fd9ac508e77cef6617996fc3de7b9c27973d248",
+      "bytes": 73050
+    },
+    "detail-37.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-fuel-pressure/",
+      "sha256": "304516f26e10911b5f686ad7af6fbe431a5b02e77bdde63386a822801ec0632f",
+      "bytes": 73058
+    },
+    "detail-40.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-torque-converter-line-pressure/",
+      "sha256": "4bf3d037ac4972b52dc113515c1b8398ac452208649bfdd7305411d61670a33c",
+      "bytes": 73127
+    },
+    "detail-39.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-fuel-pump-pulse-width-bank-2/",
+      "sha256": "c10c75cc4d60121bec0e9b60ce414d090f4ed2bceb81a9eda1890b762a81592c",
+      "bytes": 72941
+    },
+    "detail-42.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-transmission-fluid-temperature/",
+      "sha256": "b7183ce66e65518e1c6f5e2ceb09ed1b8c4522f32a62fef915e83212a1db53c8",
+      "bytes": 71871
+    },
+    "detail-41.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-torque-into-torque-coverter/",
+      "sha256": "52a213e0655710d1a58c82083051098dfb5b97a6ba17674232c2469a0215ec77",
+      "bytes": 72732
+    },
+    "detail-44.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-transmission-output-shaft-speed/",
+      "sha256": "49550f0af59f9818f2f6b2eca9f4e7d754c96fd6b9a3861ad1fba42eb53744d2",
+      "bytes": 73131
+    },
+    "detail-45.html": {
+      "url": "https://www.scangauge.com/xgauge/ord-lincoln-mercury-cansf-fuel-level/",
+      "sha256": "1f2a2693b66369c9d751ec20e2d726ad14eb12c2164a7cabd084bb9e654d0cb7",
+      "bytes": 73716
+    },
+    "detail-43.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-transmission-gear-ratio/",
+      "sha256": "7e639018ffbb7a8c143054f259e94d5ba2721346d3dddcb73096ca5818efeb58",
+      "bytes": 73089
+    },
+    "ford-can.html": {
+      "url": "https://www.scangauge.com/x-gauge-commands/ford-lincoln-mercury-specific-cansf/",
+      "sha256": "281aa607df2e21542bd331891cb8145401848cf88ecd4f87fefb33d1d012f708",
+      "bytes": 86184
+    },
+    "gm-vpw.html": {
+      "url": "https://www.scangauge.com/x-gauge-commands/gm-specific-vpw/",
+      "sha256": "616f3c8874b99d06e9b81ab6e5f0c4d0190a097c874e42fc9b0c6805df27522f",
+      "bytes": 74710
+    },
+    "gm-can.html": {
+      "url": "https://www.scangauge.com/x-gauge-commands/gm-specific-cansf/",
+      "sha256": "3a4139dd2d2da5ca7d5f019ab8935d9f5018e84afcaefb39ccb59334d8f8a598",
+      "bytes": 75717
+    },
+    "gm-index.html": {
+      "url": "https://www.scangauge.com/x-gauge-commands/gm/",
+      "sha256": "033a1d4ac753e6e7b84827d1e3eee1fa84d6b166150f8e4d0bfe682079b62736",
+      "bytes": 323012
+    },
+    "honda-index.html": {
+      "url": "https://www.scangauge.com/support/x-gauge-commands/honda-acura/",
+      "sha256": "b679bae1703d136215164c491f288cac1026229a4d477aae218b2deb599ed267",
+      "bytes": 207685
+    },
+    "toyota-index.html": {
+      "url": "https://www.scangauge.com/support/x-gauge-commands/toyota-lexus-scion/",
+      "sha256": "88ee47c7f817cd8fdd4bc9de636fb290fded7503ef23179419bf298d77ab27bf",
+      "bytes": 357510
+    },
+    "gm-logging.cs": {
+      "url": "https://github.com/PcmHammer/PcmHammer/blob/742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550/Apps/PcmLibrary/Messages/Protocol.Logging.cs",
+      "sha256": "4efb981e9be9efb5bf8ef2a4a6b752405101db8dfe20a0eec4b35bbfa0a9bcbe",
+      "bytes": 9027,
+      "license": "GPL-3.0-only"
+    },
+    "gm-vpw-detail-00.html": {
+      "url": "https://www.scangauge.com/xgauge/gm-specific-vpw-transmission-temperature-exc-allison/",
+      "sha256": "a9101521b4ea2716c80aee4df9649db8d9d9fce400cf5ccabc870803b329aa27",
+      "bytes": 71436
+    },
+    "gm-vpw-detail-01.html": {
+      "url": "https://www.scangauge.com/xgauge/gm-specific-vpw-allison-transmission-temp-5-speed/",
+      "sha256": "cdbff10f9abb71a12752809fff0771455a271711378dd5c014d8aa0f424927c8",
+      "bytes": 71423
+    },
+    "gm-vpw-detail-02.html": {
+      "url": "https://www.scangauge.com/xgauge/gm-specific-vpw-remaining-oil-life/",
+      "sha256": "badf646fcbad4de36a48a1c07aacc1d6ffd3d01611354a616243ccb55b5630dd",
+      "bytes": 71523
+    },
+    "gm-vpw-detail-03.html": {
+      "url": "https://www.scangauge.com/xgauge/gm-specific-vpw-engine-torque/",
+      "sha256": "29c49eb2d76b3904551749e743e99d73a26241014edec38c73b9b0e293be185e",
+      "bytes": 71483
+    },
+    "gm-vpw-detail-04.html": {
+      "url": "https://www.scangauge.com/xgauge/gm-specific-vpw-air-to-fuel-ratio/",
+      "sha256": "d50bdf10915a98d44431f07e39ffb458e9daee87f1260d892e88c89c29c63b4b",
+      "bytes": 71513
+    },
+    "gm-vpw-detail-05.html": {
+      "url": "https://www.scangauge.com/xgauge/gm-specific-vpw-knock-retard/",
+      "sha256": "9e9e83857b1ba0eaae49eb1ff69e647a720f37856428fc222237c7cbddb3ad37",
+      "bytes": 71474
+    },
+    "gm-vpw-detail-06.html": {
+      "url": "https://www.scangauge.com/xgauge/gm-specific-vpw-barometer-v8/",
+      "sha256": "418860343e474e1051840cdeb50ac330b1ca6d06e2cb13eabdafa3b252852e9b",
+      "bytes": 71486
+    },
+    "gm-vpw-detail-07.html": {
+      "url": "https://www.scangauge.com/xgauge/gm-specific-vpw-barometer-v6/",
+      "sha256": "7b897225a87c4089c21ca0f76169c163d32b77b9ba6c5f889ece273e6103c611",
+      "bytes": 71485
+    },
+    "gm-vpw-detail-08.html": {
+      "url": "https://www.scangauge.com/xgauge/gm-specific-vpw-elapsed-time-since-engine-start/",
+      "sha256": "c8810b720bbe6be70b542f530ad237a239bb2aca840505c1013376fdbe62bc82",
+      "bytes": 71639
+    },
+    "gm-can-detail-00.html": {
+      "url": "https://www.scangauge.com/xgauge/gm-specific-cansf-allison-transmission-temp-5-speed/",
+      "sha256": "b4ff08e56a21f2b847f12e8c719ff9721242e20ed4c9ce51d8f2310aede924e6",
+      "bytes": 70531
+    },
+    "gm-can-detail-01.html": {
+      "url": "https://www.scangauge.com/xgauge/gm-specific-cansf-transmission-temperature-exc-allison/",
+      "sha256": "b557f7f865e7f43d9a6be552b1a1117c670806de73f24f94c277fc317bd33a2a",
+      "bytes": 71530
+    },
+    "gm-can-detail-02.html": {
+      "url": "https://www.scangauge.com/xgauge/gm-specific-cansf-remaining-oil-life/",
+      "sha256": "5e641885981e6ab674c61e4920fdd7944d554658329d2826fbdb116076d8b9a9",
+      "bytes": 71586
+    },
+    "gm-can-detail-03.html": {
+      "url": "https://www.scangauge.com/xgauge/gm-specific-cansf-engine-torque/",
+      "sha256": "28261c5dd717a6ddc0641e78e0035d76180423c2534137f9edbf39ac87e16c2d",
+      "bytes": 71543
+    },
+    "gm-can-detail-04.html": {
+      "url": "https://www.scangauge.com/xgauge/gm-specific-cansf-air-to-fuel-ratio/",
+      "sha256": "b02fe72d41c0989334768d73d922f2c147d317e2b01e0523f1c8434e254b22e9",
+      "bytes": 71575
+    },
+    "gm-can-detail-05.html": {
+      "url": "https://www.scangauge.com/xgauge/gm-specific-cansf-barometer-v6/",
+      "sha256": "2340f8f775fb5720b2680cb81ef31c55fb55adcc30fcf4d37aca4f168d016f10",
+      "bytes": 71548
+    },
+    "gm-can-detail-06.html": {
+      "url": "https://www.scangauge.com/xgauge/gm-specific-cansf-barometer-v8/",
+      "sha256": "92d0b1300d2a09f4c9336e9b3d3de280cdfd26d17ada89c18c760400c91c1d27",
+      "bytes": 71548
+    },
+    "gm-can-detail-07.html": {
+      "url": "https://www.scangauge.com/xgauge/gm-specific-cansf-knock-retard/",
+      "sha256": "08dba242a3cb40a2159757560d58a400a8db40d690f143407da638766432adf6",
+      "bytes": 71535
+    },
+    "gm-can-detail-08.html": {
+      "url": "https://www.scangauge.com/xgauge/gm-specific-cansf-elapsed-time-since-engine-start/",
+      "sha256": "60407a194cc82e4975202fa5d75fefef408ebcfbf909e8f53fcef541c636e35e",
+      "bytes": 71691
+    },
+    "ford-can-detail-00.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-transmission-temperature-alt2/",
+      "sha256": "f592ccc7f4b405825df529b4641a2382dc32604f9a6153da8b09763a3b28f58a",
+      "bytes": 73080
+    },
+    "ford-can-detail-01.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-transmission-temperature-alt3/",
+      "sha256": "1a1752001a6e9c1a2c49def912b7f177e5ee6cebd38c1822e7687d5a1b090332",
+      "bytes": 73854
+    },
+    "ford-can-detail-02.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-transmission-fluid-temperature/",
+      "sha256": "adad280eb7872efbb8dbadbe75cd427082a45362616311bd1bcb2ffffbe4d8ed",
+      "bytes": 73906
+    },
+    "ford-can-detail-03.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-transmission-temperature-alt1/",
+      "sha256": "414b003e4507da01a151ce6e4adf2b3b3caa8733379b466c21b11091f8d88c12",
+      "bytes": 74113
+    },
+    "ford-can-detail-04.html": {
+      "url": "https://www.scangauge.com/xgauge/ord-lincoln-mercury-cansf-fuel-level/",
+      "sha256": "de6f2486ea7fde0c5cb68ee67c2cda089277e00754f9042da4013dde6c3f76b5",
+      "bytes": 73717
+    },
+    "ford-can-detail-05.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-transmission-gear-ratio/",
+      "sha256": "07e23254af79f8960bf996e45065f79d62b0833dc7e5a2fa45085058a1437a1f",
+      "bytes": 73988
+    },
+    "ford-can-detail-06.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-fuel-pressure-2/",
+      "sha256": "31b95f5702be2d24a362c705d8f7346f9907311b7461be566a107f0ed99dbb8a",
+      "bytes": 73917
+    },
+    "ford-can-detail-07.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-transmission-output-shaft-speed/",
+      "sha256": "a27698f3604c2f0c4dd4dfc3081cb552969b0e7c2e121308a1aa235a6724e899",
+      "bytes": 74031
+    },
+    "ford-can-detail-08.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-fuel-pump-duty-cycle/",
+      "sha256": "dc6179af0e35cddb607380179b4fda54d5b64876e32ca89fe9ab7aefde92cba8",
+      "bytes": 73950
+    },
+    "ford-can-detail-09.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-egr-duty-cycle/",
+      "sha256": "30c4a6b26022c1b2f361c7e9908d429a1c95d248bfdc8f8c66923ab3956ef3b0",
+      "bytes": 73914
+    },
+    "ford-can-detail-10.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-fuel-pump-pulse-width-bank-1/",
+      "sha256": "ea323419139c862ed81eb6a2d013a6c1442a31ef5afcfb2db38e7b6579b0f876",
+      "bytes": 74015
+    },
+    "ford-can-detail-11.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-fuel-pump-pulse-width-bank-2/",
+      "sha256": "f57a74c4c56b87334e86f11ba2457481f8c3a4196cd4dde093628c192a9425a2",
+      "bytes": 74014
+    },
+    "ford-can-detail-12.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-converter-speed-ratio/",
+      "sha256": "aa997fb7579507d42b09578148671d8e1fa47ee792f68452d983ef68098feb3e",
+      "bytes": 73967
+    },
+    "ford-can-detail-13.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-cylinder-head-temperature/",
+      "sha256": "869349b2108cc3b590ce56f7887d787edaabf5fa9cde1060d29e9d53d79a090d",
+      "bytes": 74036
+    },
+    "ford-can-detail-14.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-torque-into-torque-coverter/",
+      "sha256": "474bb0007f33363f17e138abf140e2ff183e44aadab9939d7bea0fd87557fcb9",
+      "bytes": 74179
+    },
+    "ford-can-detail-15.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-torque-into-torque-coverter-alt/",
+      "sha256": "2c8a4e2ec2077a7e2dfacbd731c8fd43b2e6d2aedfbc23fd8e9236395ff74877",
+      "bytes": 74039
+    },
+    "ford-can-detail-16.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-barometric-pressure/",
+      "sha256": "9b24574d210a2c0676bbc625358c99ca3482edf78de6e08714e084e7934c650f",
+      "bytes": 73988
+    },
+    "ford-can-detail-17.html": {
+      "url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-torque-converter-line-pressure/",
+      "sha256": "3e4e798e9b00b8184f545d2be5333c6f55461148f348df4db692719579f52e65",
+      "bytes": 74027
+    },
+    "obdb-f150.json": {
+      "url": "https://raw.githubusercontent.com/OBDb/Ford-F-150/7d4be545db0e1019a528389f673b0642e23b75c4/signalsets/v3/default.json",
+      "sha256": "00b853ed70b1ce2974bb6f3e94c6f51bb6d33f7a8fa58efb6673cc0da1a843e9",
+      "bytes": 40499,
+      "license": "CC-BY-SA-4.0"
+    },
+    "obdb-f150.LICENSE": {
+      "url": "https://raw.githubusercontent.com/OBDb/Ford-F-150/7d4be545db0e1019a528389f673b0642e23b75c4/LICENSE",
+      "sha256": "8cb7fbf0c30ba8728f4d6d276238b43554f41f8b435e23141a54f58560f5844c",
+      "bytes": 20145,
+      "license": "CC-BY-SA-4.0"
+    }
+  },
+  "recipes": [
+    {
+      "id": "ford-pwm:tft",
+      "profile": "ford-pwm",
+      "label": "Transmission Fluid Temperature",
+      "unit": "fahrenheit",
+      "txd": "C410F1221674",
+      "rxf": "046205160674",
+      "rxd": "3010",
+      "mth": "000100080000",
+      "evidence": "ford-pwm.html",
+      "detail_evidence": "detail-42.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-transmission-fluid-temperature/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using J1850 PWM",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-pwm:cht",
+      "profile": "ford-pwm",
+      "label": "Cylinder Head Temperature",
+      "unit": "fahrenheit",
+      "txd": "C410F1221624",
+      "rxf": "046205160624",
+      "rxd": "3010",
+      "mth": "000200010000",
+      "evidence": "ford-pwm.html",
+      "detail_evidence": "detail-34.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-cylinder-head-temperature/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using J1850 PWM",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-pwm:bar",
+      "profile": "ford-pwm",
+      "label": "Barometric Pressure",
+      "unit": "inHg",
+      "txd": "C410F1221127",
+      "rxf": "046285110627",
+      "rxd": "3008",
+      "mth": "000A00080000",
+      "evidence": "ford-pwm.html",
+      "detail_evidence": "detail-33.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-barometric-pressure/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using J1850 PWM",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-pwm:fuel-pressure",
+      "profile": "ford-pwm",
+      "label": "Fuel Pressure",
+      "unit": "psi",
+      "txd": "616AF10123",
+      "rxf": "044105230000",
+      "rxd": "2810",
+      "mth": "000100570000",
+      "evidence": "ford-pwm.html",
+      "detail_evidence": "detail-37.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-fuel-pressure/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using J1850 PWM",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-pwm:slp",
+      "profile": "ford-pwm",
+      "label": "Converter Speed Ratio",
+      "unit": "ratio",
+      "txd": "C410F12211BA",
+      "rxf": "0462451106BA",
+      "rxd": "3010",
+      "mth": "000100A40000",
+      "evidence": "ford-pwm.html",
+      "detail_evidence": "detail-00.html",
+      "detail_url": "https://www.scangauge.com/xgauge/758/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using J1850 PWM",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-pwm:egr",
+      "profile": "ford-pwm",
+      "label": "EGR Duty Cycle",
+      "unit": "%",
+      "txd": "C410F122113C",
+      "rxf": "04628511063C",
+      "rxd": "3010",
+      "mth": "03E87FFF0000",
+      "evidence": "ford-pwm.html",
+      "detail_evidence": "detail-35.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-egr-duty-cycle/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using J1850 PWM",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-pwm:lpc",
+      "profile": "ford-pwm",
+      "label": "Torque Converter Line Pressure",
+      "unit": "psi",
+      "txd": "C410F12211C0",
+      "rxf": "0462851106C0",
+      "rxd": "3008",
+      "mth": "000500010000",
+      "evidence": "ford-pwm.html",
+      "detail_evidence": "detail-40.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-torque-converter-line-pressure/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using J1850 PWM",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-pwm:gr",
+      "profile": "ford-pwm",
+      "label": "Transmission Gear ratio",
+      "unit": "ratio",
+      "txd": "C410F122163B",
+      "rxf": "04624516063B",
+      "rxd": "3008",
+      "mth": "00C8007F0000",
+      "evidence": "ford-pwm.html",
+      "detail_evidence": "detail-43.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-transmission-gear-ratio/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using J1850 PWM",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-pwm:ctq",
+      "profile": "ford-pwm",
+      "label": "Torque into torque coverter",
+      "unit": "lb_ft",
+      "txd": "C410F122163A",
+      "rxf": "04620516063A",
+      "rxd": "3008",
+      "mth": "000200010000",
+      "evidence": "ford-pwm.html",
+      "detail_evidence": "detail-41.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-torque-into-torque-coverter/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using J1850 PWM",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-pwm:oss",
+      "profile": "ford-pwm",
+      "label": "Transmission Output Shaft Speed",
+      "unit": "rpm",
+      "txd": "C410F12211B5",
+      "rxf": "0462051106B5",
+      "rxd": "3010",
+      "mth": "000100040000",
+      "evidence": "ford-pwm.html",
+      "detail_evidence": "detail-44.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-transmission-output-shaft-speed/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using J1850 PWM",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-pwm:fuel-pump-duty",
+      "profile": "ford-pwm",
+      "label": "Fuel Pump Duty Cycle",
+      "unit": "%",
+      "txd": "C410F1221672",
+      "rxf": "046205160672",
+      "rxd": "3008",
+      "mth": "006400800000",
+      "evidence": "ford-pwm.html",
+      "detail_evidence": "detail-38.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-fuel-pump-duty-cycle/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using J1850 PWM",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-pwm:flv",
+      "profile": "ford-pwm",
+      "label": "Fuel Level",
+      "unit": "%",
+      "txd": "C410F12216C1",
+      "rxf": "0462451606C1",
+      "rxd": "3010",
+      "mth": "000101480000",
+      "evidence": "ford-pwm.html",
+      "detail_evidence": "detail-36.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-fuel-level/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using J1850 PWM",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment.",
+        "PWM MTH multiplier 1 versus CAN multiplier 100 for DID16C1. Protocol layouts may differ; neither value is silently corrected or transplanted."
+      ],
+      "blocked_reason": "cross_protocol_fuel_level_scale_requires_review"
+    },
+    {
+      "id": "ford-pwm:fp1",
+      "profile": "ford-pwm",
+      "label": "Fuel Pump Pulse Width (Bank 1)",
+      "unit": "count",
+      "txd": "C410F1221141",
+      "rxf": "046205110641",
+      "rxd": "3010",
+      "mth": "000200010000",
+      "evidence": "ford-pwm.html",
+      "detail_evidence": "detail-01.html",
+      "detail_url": "https://www.scangauge.com/xgauge/759/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using J1850 PWM",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-pwm:fp2",
+      "profile": "ford-pwm",
+      "label": "Fuel Pump Pulse Width (Bank 2)",
+      "unit": "count",
+      "txd": "C410F1221142",
+      "rxf": "046205110642",
+      "rxd": "3010",
+      "mth": "000200010000",
+      "evidence": "ford-pwm.html",
+      "detail_evidence": "detail-39.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-fuel-pump-pulse-width-bank-2/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using J1850 PWM",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-73:bst",
+      "profile": "ford-73",
+      "label": "Boost",
+      "unit": "psi",
+      "txd": "C410F1221440",
+      "rxf": "046285140640",
+      "rxd": "3010",
+      "mth": "001D0050XXXX",
+      "evidence": "ford-73.html",
+      "detail_evidence": "detail-24.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-boost/",
+      "source_model_years": null,
+      "engine_scope": "Ford 7.3L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ],
+      "requires_boost_zero_calibration": true
+    },
+    {
+      "id": "ford-73:mat",
+      "profile": "ford-73",
+      "label": "Manifold Air Temperature",
+      "unit": "fahrenheit",
+      "txd": "C410F12216E0",
+      "rxf": "0462051606E0",
+      "rxd": "3008",
+      "mth": "00090005FFD8",
+      "evidence": "ford-73.html",
+      "detail_evidence": "detail-30.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-manifold-air-temperature/",
+      "source_model_years": null,
+      "engine_scope": "Ford 7.3L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-73:ipr",
+      "profile": "ford-73",
+      "label": "IPR Duty Cycle",
+      "unit": "%",
+      "txd": "C410F1221434",
+      "rxf": "046285140634",
+      "rxd": "3008",
+      "mth": "03E800FF0000",
+      "evidence": "ford-73.html",
+      "detail_evidence": "detail-29.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-ipr-duty-cycle/",
+      "source_model_years": null,
+      "engine_scope": "Ford 7.3L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-73:vfd",
+      "profile": "ford-73",
+      "label": "Volume Fuel Desired",
+      "unit": "mm3",
+      "txd": "C410F1221411",
+      "rxf": "046245140611",
+      "rxd": "3010",
+      "mth": "006400100000",
+      "evidence": "ford-73.html",
+      "detail_evidence": "detail-32.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-volume-fuel-desired/",
+      "source_model_years": null,
+      "engine_scope": "Ford 7.3L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-73:ebp",
+      "profile": "ford-73",
+      "label": "Exhaust Back Pressure",
+      "unit": "psi",
+      "txd": "C410F1221445",
+      "rxf": "046285140645",
+      "rxd": "3010",
+      "mth": "001D00500000",
+      "evidence": "ford-73.html",
+      "detail_evidence": "detail-26.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-exhaust-back-pressure/",
+      "source_model_years": null,
+      "engine_scope": "Ford 7.3L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-73:mfd",
+      "profile": "ford-73",
+      "label": "Mass Fuel Desired",
+      "unit": "mg/stroke",
+      "txd": "C410F1221412",
+      "rxf": "046245140612",
+      "rxd": "3010",
+      "mth": "006400100000",
+      "evidence": "ford-73.html",
+      "detail_evidence": "detail-31.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-mass-fuel-desired/",
+      "source_model_years": null,
+      "engine_scope": "Ford 7.3L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-73:fpw",
+      "profile": "ford-73",
+      "label": "Fuel Pulse Width",
+      "unit": "ms",
+      "txd": "C410F1221410",
+      "rxf": "046245140610",
+      "rxd": "3010",
+      "mth": "000400050000",
+      "evidence": "ford-73.html",
+      "detail_evidence": "detail-27.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-fuel-pulse-width/",
+      "source_model_years": null,
+      "engine_scope": "Ford 7.3L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-73:tft",
+      "profile": "ford-73",
+      "label": "Transmission Fluid Temperature",
+      "unit": "fahrenheit",
+      "txd": "C410F1221674",
+      "rxf": "046205160674",
+      "rxd": "3010",
+      "mth": "000100080000",
+      "evidence": "ford-73.html",
+      "detail_evidence": "detail-42.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-transmission-fluid-temperature/",
+      "source_model_years": null,
+      "engine_scope": "Ford 7.3L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-73:icp",
+      "profile": "ford-73",
+      "label": "Injection Control Pressure",
+      "unit": "psi",
+      "txd": "C410F1221446",
+      "rxf": "046205140646",
+      "rxd": "3010",
+      "mth": "0047007D0000",
+      "evidence": "ford-73.html",
+      "detail_evidence": "detail-28.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-injection-control-pressure/",
+      "source_model_years": null,
+      "engine_scope": "Ford 7.3L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-73:eot",
+      "profile": "ford-73",
+      "label": "Engine Oil Temperature",
+      "unit": "fahrenheit",
+      "txd": "C410F1221310",
+      "rxf": "046245130610",
+      "rxd": "3010",
+      "mth": "00090005F060",
+      "evidence": "ford-73.html",
+      "detail_evidence": "detail-25.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-7-3l-diesel-engine-oil-temperature/",
+      "source_model_years": null,
+      "engine_scope": "Ford 7.3L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-60:tft",
+      "profile": "ford-60",
+      "label": "Transmission Fluid Temperature",
+      "unit": "fahrenheit",
+      "txd": "07E1221674",
+      "rxf": "046205160674",
+      "rxd": "3010",
+      "mth": "000100080000",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-20.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-transmission-fluid-temperature/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-60:eot",
+      "profile": "ford-60",
+      "label": "Engine Oil Temperature",
+      "unit": "fahrenheit",
+      "txd": "07E0221310",
+      "rxf": "046245130610",
+      "rxd": "3010",
+      "mth": "00090005F060",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-06.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-engine-oil-temperature/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-60:icp",
+      "profile": "ford-60",
+      "label": "Injection Control Pressure",
+      "unit": "psi",
+      "txd": "07E0221446",
+      "rxf": "046205140646",
+      "rxd": "3010",
+      "mth": "003900640000",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-14.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-injection-control-pressure/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment.",
+        "Vendor cautions that some MY2003/2004 engines may require the separate ICP-voltage recipe."
+      ]
+    },
+    {
+      "id": "ford-60:icv",
+      "profile": "ford-60",
+      "label": "ICP Voltage",
+      "unit": "V",
+      "txd": "07E02216AD",
+      "rxf": "0462451606AD",
+      "rxd": "3008",
+      "mth": "006400330000",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-13.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-injection-control-pressure-voltage/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment.",
+        "Vendor describes this as an alternative on some MY2003/2004 engines; no voltage-to-pressure curve is supplied."
+      ]
+    },
+    {
+      "id": "ford-60:fmp",
+      "profile": "ford-60",
+      "label": "FICM Main Power",
+      "unit": "V",
+      "txd": "07E02209D0",
+      "rxf": "0462450906D0",
+      "rxd": "3010",
+      "mth": "006401000000",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-10.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-ficm-main-power/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-60:flp",
+      "profile": "ford-60",
+      "label": "FICM Logic Power",
+      "unit": "V",
+      "txd": "07E02209CF",
+      "rxf": "0462450906CF",
+      "rxd": "3010",
+      "mth": "006401000000",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-09.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-ficm-logic-power/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-60:syc",
+      "profile": "ford-60",
+      "label": "FICM crank/cam synchronization",
+      "unit": "boolean",
+      "txd": "07E02209CD",
+      "rxf": "0462050906CD",
+      "rxd": "3601",
+      "mth": "000100010000",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-11.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-ficm-sync/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-60:ipr",
+      "profile": "ford-60",
+      "label": "IPR Duty Cycle",
+      "unit": "%",
+      "txd": "07E0221434",
+      "rxf": "046285140634",
+      "rxd": "3008",
+      "mth": "00FA00400000",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-17.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-ipr-duty-cycle/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-60:ia1",
+      "profile": "ford-60",
+      "label": "Intake Air Temperature 1",
+      "unit": "fahrenheit",
+      "txd": "07E0221123",
+      "rxf": "046205110623",
+      "rxd": "3008",
+      "mth": "000200010000",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-15.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-intake-air-temperature-1/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-60:vgt",
+      "profile": "ford-60",
+      "label": "VGT Duty Cycle",
+      "unit": "%",
+      "txd": "07E022096D",
+      "rxf": "04620509066D",
+      "rxd": "3010",
+      "mth": "00647FFF0000",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-21.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-vgt-duty-cycle/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-60:ia2",
+      "profile": "ford-60",
+      "label": "Intake Air Temperature 2",
+      "unit": "fahrenheit",
+      "txd": "07E02216A8",
+      "rxf": "0462051606A8",
+      "rxd": "3010",
+      "mth": "000100010000",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-16.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-intake-air-temperature-2/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-60:mat",
+      "profile": "ford-60",
+      "label": "Manifold Air Temperature",
+      "unit": "fahrenheit",
+      "txd": "07E02216E0",
+      "rxf": "0462051606E0",
+      "rxd": "3008",
+      "mth": "00090005FFD8",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-18.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-manifold-air-temperature/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-60:fss",
+      "profile": "ford-60",
+      "label": "Fan Speed Sensor",
+      "unit": "rpm",
+      "txd": "07E022099F",
+      "rxf": "04620509069F",
+      "rxd": "3010",
+      "mth": "000100040000",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-08.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-fan-speed-sensor/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-60:etp",
+      "profile": "ford-60",
+      "label": "EGR Throttle Position Signal",
+      "unit": "%",
+      "txd": "07E022096C",
+      "rxf": "04620509066C",
+      "rxd": "3010",
+      "mth": "00647FFF0000",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-03.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-egr-throttle-position-signal/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ],
+      "minimum_source_model_year": 2005
+    },
+    {
+      "id": "ford-60:ger",
+      "profile": "ford-60",
+      "label": "Gear",
+      "unit": "gear",
+      "txd": "07E12211B3",
+      "rxf": "0462051106B3",
+      "rxd": "3008",
+      "mth": "000100020000",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-12.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-gear/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-60:cvi",
+      "profile": "ford-60",
+      "label": "VREF",
+      "unit": null,
+      "txd": "07E0221155",
+      "rxf": "046245110655",
+      "rxd": "3010",
+      "mth": "006433330000",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-23.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-vref/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ],
+      "blocked_reason": "source_quantity_unit_requires_review"
+    },
+    {
+      "id": "ford-60:evd",
+      "profile": "ford-60",
+      "label": "EGR Valve Position Desired",
+      "unit": "%",
+      "txd": "07E02209D2",
+      "rxf": "0462050906D2",
+      "rxd": "3010",
+      "mth": "00647FFF0000",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-04.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-egr-valve-position-desired/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-60:ebp",
+      "profile": "ford-60",
+      "label": "Exhaust Back Pressure",
+      "unit": "psi",
+      "txd": "07E0221445",
+      "rxf": "046285140645",
+      "rxd": "3010",
+      "mth": "001D00500000",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-07.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-exhaust-back-pressure/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ],
+      "minimum_source_model_year": 2005
+    },
+    {
+      "id": "ford-60:evm",
+      "profile": "ford-60",
+      "label": "EGR Valve Position Measured",
+      "unit": "%",
+      "txd": "07E02209FE",
+      "rxf": "0462050906FE",
+      "rxd": "3010",
+      "mth": "00647FFF0000",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-05.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-egr-valve-position-measured/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-60:mfd",
+      "profile": "ford-60",
+      "label": "Mass Fuel Desired",
+      "unit": "mg/stroke",
+      "txd": "07E0221412",
+      "rxf": "046245140612",
+      "rxd": "3010",
+      "mth": "006400100000",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-19.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-mass-fuel-desired/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-60:vfd",
+      "profile": "ford-60",
+      "label": "Volume Fuel Desired",
+      "unit": "mm3",
+      "txd": "07E0221411",
+      "rxf": "046245140611",
+      "rxd": "3010",
+      "mth": "006400100000",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-22.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-volume-fuel-desired/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-60:flv",
+      "profile": "ford-60",
+      "label": "Fuel Level",
+      "unit": "%",
+      "txd": "07E02216C1",
+      "rxf": "0462451606C1",
+      "rxd": "3010",
+      "mth": "006401480000",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-45.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ord-lincoln-mercury-cansf-fuel-level/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ]
+    },
+    {
+      "id": "ford-60:bst",
+      "profile": "ford-60",
+      "label": "Boost",
+      "unit": "psi",
+      "txd": "07E0221440",
+      "rxf": "046285140640",
+      "rxd": "3010",
+      "mth": "001D0050XXXX",
+      "evidence": "ford-60.html",
+      "detail_evidence": "detail-02.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-6-0l-diesel-boost/",
+      "source_model_years": null,
+      "engine_scope": "Ford 6.0L diesel",
+      "warnings": [
+        "Source recipe does not establish exact US model-year/engine/ECU fitment."
+      ],
+      "requires_boost_zero_calibration": true
+    },
+    {
+      "id": "gm-vpw:tft",
+      "profile": "gm-vpw",
+      "label": "Transmission Fluid Temperature",
+      "unit": "fahrenheit",
+      "txd": "6C10F1221940(01)",
+      "rxf": "046205190640",
+      "rxd": "3008",
+      "mth": "00090005FFD8",
+      "evidence": "gm-vpw.html",
+      "detail_evidence": "gm-vpw-detail-00.html",
+      "detail_url": "https://www.scangauge.com/xgauge/gm-specific-vpw-transmission-temperature-exc-allison/",
+      "source_model_years": null,
+      "engine_scope": "GM using J1850 VPW",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ],
+      "additional_evidence": [
+        "gm-logging.cs"
+      ],
+      "source_issue_ids": [
+        "xgauge-gm-physical-reply-header"
+      ],
+      "optional_trailing_01": "Explicit source variants; source does not identify which ECU requires suffix; no automatic retry or transmission"
+    },
+    {
+      "id": "gm-vpw:tft-alt",
+      "profile": "gm-vpw",
+      "label": "Alt Trans Fluid Temperature",
+      "unit": "fahrenheit",
+      "txd": "6C18F1221940(01)",
+      "rxf": "046205190640",
+      "rxd": "3008",
+      "mth": "00090005FFD8",
+      "evidence": "gm-vpw.html",
+      "detail_evidence": "gm-vpw-detail-01.html",
+      "detail_url": "https://www.scangauge.com/xgauge/gm-specific-vpw-allison-transmission-temp-5-speed/",
+      "source_model_years": null,
+      "engine_scope": "GM using J1850 VPW",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ],
+      "additional_evidence": [
+        "gm-logging.cs"
+      ],
+      "source_issue_ids": [
+        "xgauge-gm-physical-reply-header"
+      ],
+      "optional_trailing_01": "Explicit source variants; source does not identify which ECU requires suffix; no automatic retry or transmission"
+    },
+    {
+      "id": "gm-vpw:oil-life",
+      "profile": "gm-vpw",
+      "label": "Remaining Oil Life",
+      "unit": "percent",
+      "txd": "6C10F122119F(01)",
+      "rxf": "04628511069F",
+      "rxd": "3008",
+      "mth": "00C800330000",
+      "evidence": "gm-vpw.html",
+      "detail_evidence": "gm-vpw-detail-02.html",
+      "detail_url": "https://www.scangauge.com/xgauge/gm-specific-vpw-remaining-oil-life/",
+      "source_model_years": null,
+      "engine_scope": "GM using J1850 VPW",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ],
+      "additional_evidence": [
+        "gm-logging.cs"
+      ],
+      "source_issue_ids": [
+        "xgauge-gm-physical-reply-header"
+      ],
+      "optional_trailing_01": "Explicit source variants; source does not identify which ECU requires suffix; no automatic retry or transmission"
+    },
+    {
+      "id": "gm-vpw:engine-torque",
+      "profile": "gm-vpw",
+      "label": "Engine Torque",
+      "unit": "ft_lbf",
+      "txd": "6C10F12219DE(01)",
+      "rxf": "0462851906DE",
+      "rxd": "3010",
+      "mth": "000A00020000",
+      "evidence": "gm-vpw.html",
+      "detail_evidence": "gm-vpw-detail-03.html",
+      "detail_url": "https://www.scangauge.com/xgauge/gm-specific-vpw-engine-torque/",
+      "source_model_years": null,
+      "engine_scope": "GM using J1850 VPW",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ],
+      "additional_evidence": [
+        "gm-logging.cs"
+      ],
+      "source_issue_ids": [
+        "xgauge-gm-physical-reply-header"
+      ],
+      "optional_trailing_01": "Explicit source variants; source does not identify which ECU requires suffix; no automatic retry or transmission"
+    },
+    {
+      "id": "gm-vpw:afr",
+      "profile": "gm-vpw",
+      "label": "Air to Fuel Ratio",
+      "unit": "scalar",
+      "txd": "6C10F122119E(01)",
+      "rxf": "04628511069E",
+      "rxd": "3008",
+      "mth": "000100010000",
+      "evidence": "gm-vpw.html",
+      "detail_evidence": "gm-vpw-detail-04.html",
+      "detail_url": "https://www.scangauge.com/xgauge/gm-specific-vpw-air-to-fuel-ratio/",
+      "source_model_years": null,
+      "engine_scope": "GM using J1850 VPW",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ],
+      "additional_evidence": [
+        "gm-logging.cs"
+      ],
+      "source_issue_ids": [
+        "xgauge-gm-physical-reply-header"
+      ],
+      "optional_trailing_01": "Explicit source variants; source does not identify which ECU requires suffix; no automatic retry or transmission"
+    },
+    {
+      "id": "gm-vpw:knock-retard",
+      "profile": "gm-vpw",
+      "label": "Knock Retard",
+      "unit": "degree",
+      "txd": "6C10F12211A6(01)",
+      "rxf": "0462851106A6",
+      "rxd": "3008",
+      "mth": "002D00320000",
+      "evidence": "gm-vpw.html",
+      "detail_evidence": "gm-vpw-detail-05.html",
+      "detail_url": "https://www.scangauge.com/xgauge/gm-specific-vpw-knock-retard/",
+      "source_model_years": null,
+      "engine_scope": "GM using J1850 VPW",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ],
+      "additional_evidence": [
+        "gm-logging.cs"
+      ],
+      "source_issue_ids": [
+        "xgauge-gm-physical-reply-header"
+      ],
+      "optional_trailing_01": "Explicit source variants; source does not identify which ECU requires suffix; no automatic retry or transmission"
+    },
+    {
+      "id": "gm-vpw:bar-v8",
+      "profile": "gm-vpw",
+      "label": "Barometer V8",
+      "unit": "inHg",
+      "txd": "6C10F122119D(01)",
+      "rxf": "04628511069D",
+      "rxd": "3008",
+      "mth": "000300010000",
+      "evidence": "gm-vpw.html",
+      "detail_evidence": "gm-vpw-detail-06.html",
+      "detail_url": "https://www.scangauge.com/xgauge/gm-specific-vpw-barometer-v8/",
+      "source_model_years": null,
+      "engine_scope": "GM using J1850 VPW; explicit V8 engine qualification required",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ],
+      "additional_evidence": [
+        "gm-logging.cs"
+      ],
+      "source_issue_ids": [
+        "xgauge-gm-physical-reply-header"
+      ],
+      "optional_trailing_01": "Explicit source variants; source does not identify which ECU requires suffix; no automatic retry or transmission"
+    },
+    {
+      "id": "gm-vpw:bar-v6",
+      "profile": "gm-vpw",
+      "label": "Barometer V6",
+      "unit": "inHg",
+      "txd": "6C10F1221251(01)",
+      "rxf": "046285120651",
+      "rxd": "3008",
+      "mth": "000300010000",
+      "evidence": "gm-vpw.html",
+      "detail_evidence": "gm-vpw-detail-07.html",
+      "detail_url": "https://www.scangauge.com/xgauge/gm-specific-vpw-barometer-v6/",
+      "source_model_years": null,
+      "engine_scope": "GM using J1850 VPW; explicit V6 engine qualification required",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ],
+      "additional_evidence": [
+        "gm-logging.cs"
+      ],
+      "source_issue_ids": [
+        "xgauge-gm-physical-reply-header"
+      ],
+      "optional_trailing_01": "Explicit source variants; source does not identify which ECU requires suffix; no automatic retry or transmission"
+    },
+    {
+      "id": "gm-vpw:engine-runtime",
+      "profile": "gm-vpw",
+      "label": "Elapsed Time Since Engine Start",
+      "unit": "second",
+      "txd": "6C10F12211A1(01)",
+      "rxf": "0462051106A1",
+      "rxd": "3010",
+      "mth": "000100010000",
+      "evidence": "gm-vpw.html",
+      "detail_evidence": "gm-vpw-detail-08.html",
+      "detail_url": "https://www.scangauge.com/xgauge/gm-specific-vpw-elapsed-time-since-engine-start/",
+      "source_model_years": null,
+      "engine_scope": "GM using J1850 VPW",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ],
+      "additional_evidence": [
+        "gm-logging.cs"
+      ],
+      "source_issue_ids": [
+        "xgauge-gm-physical-reply-header"
+      ],
+      "optional_trailing_01": "Explicit source variants; source does not identify which ECU requires suffix; no automatic retry or transmission"
+    },
+    {
+      "id": "gm-can:tft-allison",
+      "profile": "gm-can",
+      "label": "Transmission Fluid Temperature",
+      "unit": "fahrenheit",
+      "txd": "07E2221940(01)",
+      "rxf": "046205190640",
+      "rxd": "3008",
+      "mth": "00090005FFD8",
+      "evidence": "gm-can.html",
+      "detail_evidence": "gm-can-detail-00.html",
+      "detail_url": "https://www.scangauge.com/xgauge/gm-specific-cansf-allison-transmission-temp-5-speed/",
+      "source_model_years": null,
+      "engine_scope": "GM using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ],
+      "transmission_scope": "Allison, from individual usage-page description; no speed/year inferred from URL slug",
+      "optional_trailing_01": "Explicit source variants; source does not identify which ECU requires suffix; no automatic retry or transmission"
+    },
+    {
+      "id": "gm-can:tft-alt",
+      "profile": "gm-can",
+      "label": "Alt Trans Fluid Temperature",
+      "unit": "fahrenheit",
+      "txd": "07E0221940(01)",
+      "rxf": "046205190640",
+      "rxd": "3008",
+      "mth": "00090005FFD8",
+      "evidence": "gm-can.html",
+      "detail_evidence": "gm-can-detail-01.html",
+      "detail_url": "https://www.scangauge.com/xgauge/gm-specific-cansf-transmission-temperature-exc-allison/",
+      "source_model_years": null,
+      "engine_scope": "GM using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ],
+      "optional_trailing_01": "Explicit source variants; source does not identify which ECU requires suffix; no automatic retry or transmission"
+    },
+    {
+      "id": "gm-can:oil-life",
+      "profile": "gm-can",
+      "label": "Remaining Oil Life",
+      "unit": "percent",
+      "txd": "07E022119F(01)",
+      "rxf": "04628511069F",
+      "rxd": "3008",
+      "mth": "00C800330000",
+      "evidence": "gm-can.html",
+      "detail_evidence": "gm-can-detail-02.html",
+      "detail_url": "https://www.scangauge.com/xgauge/gm-specific-cansf-remaining-oil-life/",
+      "source_model_years": null,
+      "engine_scope": "GM using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ],
+      "optional_trailing_01": "Explicit source variants; source does not identify which ECU requires suffix; no automatic retry or transmission"
+    },
+    {
+      "id": "gm-can:engine-torque",
+      "profile": "gm-can",
+      "label": "Engine Torque",
+      "unit": "ft_lbf",
+      "txd": "07E02219DE(01)",
+      "rxf": "0462851906DE",
+      "rxd": "3010",
+      "mth": "000A00020000",
+      "evidence": "gm-can.html",
+      "detail_evidence": "gm-can-detail-03.html",
+      "detail_url": "https://www.scangauge.com/xgauge/gm-specific-cansf-engine-torque/",
+      "source_model_years": null,
+      "engine_scope": "GM using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ],
+      "optional_trailing_01": "Explicit source variants; source does not identify which ECU requires suffix; no automatic retry or transmission"
+    },
+    {
+      "id": "gm-can:afr",
+      "profile": "gm-can",
+      "label": "Air to Fuel Ratio",
+      "unit": "scalar",
+      "txd": "07E022119E(01)",
+      "rxf": "04628511069E",
+      "rxd": "3008",
+      "mth": "000100010000",
+      "evidence": "gm-can.html",
+      "detail_evidence": "gm-can-detail-04.html",
+      "detail_url": "https://www.scangauge.com/xgauge/gm-specific-cansf-air-to-fuel-ratio/",
+      "source_model_years": null,
+      "engine_scope": "GM using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ],
+      "optional_trailing_01": "Explicit source variants; source does not identify which ECU requires suffix; no automatic retry or transmission"
+    },
+    {
+      "id": "gm-can:bar-v6",
+      "profile": "gm-can",
+      "label": "Barometer V6",
+      "unit": "inHg",
+      "txd": "07E0221251(01)",
+      "rxf": "046285120651",
+      "rxd": "3008",
+      "mth": "000300010000",
+      "evidence": "gm-can.html",
+      "detail_evidence": "gm-can-detail-05.html",
+      "detail_url": "https://www.scangauge.com/xgauge/gm-specific-cansf-barometer-v6/",
+      "source_model_years": null,
+      "engine_scope": "GM using classic11-bit CAN; explicit V6 engine qualification required",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ],
+      "optional_trailing_01": "Explicit source variants; source does not identify which ECU requires suffix; no automatic retry or transmission"
+    },
+    {
+      "id": "gm-can:bar-v8",
+      "profile": "gm-can",
+      "label": "Barometer V8",
+      "unit": "inHg",
+      "txd": "07E022119D(01)",
+      "rxf": "04628511069D",
+      "rxd": "3008",
+      "mth": "000300010000",
+      "evidence": "gm-can.html",
+      "detail_evidence": "gm-can-detail-06.html",
+      "detail_url": "https://www.scangauge.com/xgauge/gm-specific-cansf-barometer-v8/",
+      "source_model_years": null,
+      "engine_scope": "GM using classic11-bit CAN; explicit V8 engine qualification required",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ],
+      "optional_trailing_01": "Explicit source variants; source does not identify which ECU requires suffix; no automatic retry or transmission"
+    },
+    {
+      "id": "gm-can:knock-retard",
+      "profile": "gm-can",
+      "label": "Knock Retard",
+      "unit": "degree",
+      "txd": "07E02211A6(01)",
+      "rxf": "0462851106A6",
+      "rxd": "3008",
+      "mth": "002D00320000",
+      "evidence": "gm-can.html",
+      "detail_evidence": "gm-can-detail-07.html",
+      "detail_url": "https://www.scangauge.com/xgauge/gm-specific-cansf-knock-retard/",
+      "source_model_years": null,
+      "engine_scope": "GM using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ],
+      "optional_trailing_01": "Explicit source variants; source does not identify which ECU requires suffix; no automatic retry or transmission"
+    },
+    {
+      "id": "gm-can:engine-runtime",
+      "profile": "gm-can",
+      "label": "Elapsed Time Since Engine Start",
+      "unit": "second",
+      "txd": "07E02211A1(01)",
+      "rxf": "0462051106A1",
+      "rxd": "3010",
+      "mth": "000100010000",
+      "evidence": "gm-can.html",
+      "detail_evidence": "gm-can-detail-08.html",
+      "detail_url": "https://www.scangauge.com/xgauge/gm-specific-cansf-elapsed-time-since-engine-start/",
+      "source_model_years": null,
+      "engine_scope": "GM using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ],
+      "optional_trailing_01": "Explicit source variants; source does not identify which ECU requires suffix; no automatic retry or transmission"
+    },
+    {
+      "id": "ford-can:tft",
+      "profile": "ford-can",
+      "label": "Transmission Fluid Temperature",
+      "unit": "fahrenheit",
+      "txd": "07E0221E1C",
+      "rxf": "0462051E061C",
+      "rxd": "3010",
+      "mth": "000900500020",
+      "evidence": "ford-can.html",
+      "detail_evidence": "ford-can-detail-00.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-transmission-temperature-alt2/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established.",
+        "OBDb marks1E1C as signed16 while this vendor recipe has no reviewed signed-raw rule; high-bit values stay blocked. Positive arithmetic is independently cross-checked."
+      ],
+      "block_raw_msb_set": true,
+      "source_issue_ids": [
+        "xgauge-ford-can-tft-signedness"
+      ],
+      "additional_evidence": [
+        "obdb-f150.json",
+        "obdb-f150.LICENSE"
+      ],
+      "cross_source_reference": {
+        "repository": "OBDb/Ford-F-150",
+        "commit": "7d4be545db0e1019a528389f673b0642e23b75c4",
+        "pointer": "/commands/22/signals/0",
+        "signal": "F150_TOT",
+        "source_year_filter": {
+          "from": 2009
+        },
+        "scope": "Formula comparison only; does not establish a2000/2005 vehicle binding"
+      }
+    },
+    {
+      "id": "ford-can:tft-alt1",
+      "profile": "ford-can",
+      "label": "Transmission Fluid Temperature (Alternative #1)",
+      "unit": "fahrenheit",
+      "txd": "07E1221E1C",
+      "rxf": "0462051E061C",
+      "rxd": "3010",
+      "mth": "000900500020",
+      "evidence": "ford-can.html",
+      "detail_evidence": "ford-can-detail-01.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-transmission-temperature-alt3/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established.",
+        "OBDb marks1E1C as signed16 while this vendor recipe has no reviewed signed-raw rule; high-bit values stay blocked. Positive arithmetic is independently cross-checked."
+      ],
+      "block_raw_msb_set": true,
+      "source_issue_ids": [
+        "xgauge-ford-can-tft-signedness"
+      ],
+      "additional_evidence": [
+        "obdb-f150.json",
+        "obdb-f150.LICENSE"
+      ],
+      "cross_source_reference": {
+        "repository": "OBDb/Ford-F-150",
+        "commit": "7d4be545db0e1019a528389f673b0642e23b75c4",
+        "pointer": "/commands/22/signals/0",
+        "signal": "F150_TOT",
+        "source_year_filter": {
+          "from": 2009
+        },
+        "scope": "Formula comparison only; does not establish a2000/2005 vehicle binding"
+      }
+    },
+    {
+      "id": "ford-can:tft-alt2",
+      "profile": "ford-can",
+      "label": "Transmission Fluid Temperature (Alternative #2)",
+      "unit": "fahrenheit",
+      "txd": "07E0221674",
+      "rxf": "046205160674",
+      "rxd": "3010",
+      "mth": "000100080000",
+      "evidence": "ford-can.html",
+      "detail_evidence": "ford-can-detail-02.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-transmission-fluid-temperature/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ]
+    },
+    {
+      "id": "ford-can:tft-alt3",
+      "profile": "ford-can",
+      "label": "Transmission Fluid Temperature (Alternative  #3)",
+      "unit": "fahrenheit",
+      "txd": "07E1221674",
+      "rxf": "046205160674",
+      "rxd": "3010",
+      "mth": "000100080000",
+      "evidence": "ford-can.html",
+      "detail_evidence": "ford-can-detail-03.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-transmission-temperature-alt1/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ]
+    },
+    {
+      "id": "ford-can:flv",
+      "profile": "ford-can",
+      "label": "Fuel Level",
+      "unit": "percent",
+      "txd": "07E02216C1",
+      "rxf": "0462451606C1",
+      "rxd": "3010",
+      "mth": "006401480000",
+      "evidence": "ford-can.html",
+      "detail_evidence": "ford-can-detail-04.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ord-lincoln-mercury-cansf-fuel-level/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ],
+      "blocked_reason": "Source fuel-level scale versus percent encoding remains unresolved; same arithmetic as held PWM recipe",
+      "source_issue_ids": [
+        "xgauge-ford-can-fuel-level-scale"
+      ]
+    },
+    {
+      "id": "ford-can:gear-ratio",
+      "profile": "ford-can",
+      "label": "Transmission Gear ratio",
+      "unit": "scalar",
+      "txd": "07E022163B",
+      "rxf": "04624516063B",
+      "rxd": "3008",
+      "mth": "00C8007F0000",
+      "evidence": "ford-can.html",
+      "detail_evidence": "ford-can-detail-05.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-transmission-gear-ratio/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ]
+    },
+    {
+      "id": "ford-can:fuel-pressure",
+      "profile": "ford-can",
+      "label": "Fuel Pressure",
+      "unit": "psi",
+      "txd": "07E00123",
+      "rxf": "044105230000",
+      "rxd": "2810",
+      "mth": "000100570000",
+      "evidence": "ford-can.html",
+      "detail_evidence": "ford-can-detail-06.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-pwm-fuel-pressure-2/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ]
+    },
+    {
+      "id": "ford-can:output-shaft-rpm",
+      "profile": "ford-can",
+      "label": "Transmission Output Shaft Speed",
+      "unit": "rpm",
+      "txd": "07E02211B5",
+      "rxf": "0462051106B5",
+      "rxd": "3010",
+      "mth": "000100040000",
+      "evidence": "ford-can.html",
+      "detail_evidence": "ford-can-detail-07.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-transmission-output-shaft-speed/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ]
+    },
+    {
+      "id": "ford-can:fuel-pump-duty",
+      "profile": "ford-can",
+      "label": "Fuel Pump Duty Cycle",
+      "unit": "percent",
+      "txd": "07E0221672",
+      "rxf": "046205160672",
+      "rxd": "3008",
+      "mth": "006400800000",
+      "evidence": "ford-can.html",
+      "detail_evidence": "ford-can-detail-08.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-fuel-pump-duty-cycle/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ]
+    },
+    {
+      "id": "ford-can:egr-duty",
+      "profile": "ford-can",
+      "label": "EGR Duty Cycle",
+      "unit": "percent",
+      "txd": "07E022113C",
+      "rxf": "04628511063C",
+      "rxd": "3010",
+      "mth": "03E87FFF0000",
+      "evidence": "ford-can.html",
+      "detail_evidence": "ford-can-detail-09.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-egr-duty-cycle/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ]
+    },
+    {
+      "id": "ford-can:fuel-pulse-1",
+      "profile": "ford-can",
+      "label": "Fuel Pump Pulse Width (Bank 1)",
+      "unit": "count",
+      "txd": "07E0221141",
+      "rxf": "046205110641",
+      "rxd": "3010",
+      "mth": "000200010000",
+      "evidence": "ford-can.html",
+      "detail_evidence": "ford-can-detail-10.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-fuel-pump-pulse-width-bank-1/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ]
+    },
+    {
+      "id": "ford-can:fuel-pulse-2",
+      "profile": "ford-can",
+      "label": "Fuel Pump Pulse Width (Bank 2)",
+      "unit": "count",
+      "txd": "07E0221142",
+      "rxf": "046205110642",
+      "rxd": "3010",
+      "mth": "000200010000",
+      "evidence": "ford-can.html",
+      "detail_evidence": "ford-can-detail-11.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-fuel-pump-pulse-width-bank-2/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ]
+    },
+    {
+      "id": "ford-can:converter-ratio",
+      "profile": "ford-can",
+      "label": "Converter Speed Ratio",
+      "unit": "scalar",
+      "txd": "07E02211BA",
+      "rxf": "0462451106BA",
+      "rxd": "3010",
+      "mth": "000100A40000",
+      "evidence": "ford-can.html",
+      "detail_evidence": "ford-can-detail-12.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-converter-speed-ratio/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ]
+    },
+    {
+      "id": "ford-can:cht",
+      "profile": "ford-can",
+      "label": "Cylinder Head Temperature",
+      "unit": "fahrenheit",
+      "txd": "07E0221624",
+      "rxf": "046205160624",
+      "rxd": "3010",
+      "mth": "000200010000",
+      "evidence": "ford-can.html",
+      "detail_evidence": "ford-can-detail-13.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-cylinder-head-temperature/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ]
+    },
+    {
+      "id": "ford-can:converter-torque",
+      "profile": "ford-can",
+      "label": "Torque into torque coverter",
+      "unit": "ft_lbf",
+      "txd": "07E022163A",
+      "rxf": "04620516063A",
+      "rxd": "3008",
+      "mth": "000200010000",
+      "evidence": "ford-can.html",
+      "detail_evidence": "ford-can-detail-14.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-torque-into-torque-coverter/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ]
+    },
+    {
+      "id": "ford-can:converter-torque-alt",
+      "profile": "ford-can",
+      "label": "Alt Torque into torque converter",
+      "unit": "ft_lbf",
+      "txd": "07E122163A",
+      "rxf": "04620516063A",
+      "rxd": "3008",
+      "mth": "000200010000",
+      "evidence": "ford-can.html",
+      "detail_evidence": "ford-can-detail-15.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-torque-into-torque-coverter-alt/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ]
+    },
+    {
+      "id": "ford-can:bar",
+      "profile": "ford-can",
+      "label": "Barometric Pressure",
+      "unit": "inHg",
+      "txd": "07E0221127",
+      "rxf": "046285110627",
+      "rxd": "3008",
+      "mth": "000A00080000",
+      "evidence": "ford-can.html",
+      "detail_evidence": "ford-can-detail-16.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-barometric-pressure/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ]
+    },
+    {
+      "id": "ford-can:line-pressure",
+      "profile": "ford-can",
+      "label": "Torque Converter Line Pressure",
+      "unit": "psi",
+      "txd": "07E02211C0",
+      "rxf": "0462851106C0",
+      "rxd": "3008",
+      "mth": "000500010000",
+      "evidence": "ford-can.html",
+      "detail_evidence": "ford-can-detail-17.html",
+      "detail_url": "https://www.scangauge.com/xgauge/ford-lincoln-mercury-cansf-torque-converter-line-pressure/",
+      "source_model_years": null,
+      "engine_scope": "Ford/Lincoln/Mercury using classic11-bit CAN",
+      "warnings": [
+        "Family/protocol recipe only; exact model-year/engine/transmission/ECU support is not established."
+      ]
+    }
+  ],
+  "source_issues": [
+    {
+      "id": "ford-protocol-year-generalization",
+      "evidence": [
+        "ford-index.html",
+        "ford-pwm.html"
+      ],
+      "finding": "The parent page calls all MY2003-and-earlier Fords PWM, while the PWM detail category allows PWM or CAN during MY2003..2007. No automatic protocol assignment is made from year."
+    },
+    {
+      "id": "ford-60-collection-template",
+      "evidence": [
+        "ford-60.html"
+      ],
+      "finding": "The 6.0L collection intro contains Cruze purchasing text and DPF marketing content. Only reviewed numeric recipe rows and individual usage qualifications are retained."
+    },
+    {
+      "id": "xgauge-format-limitations",
+      "evidence": [
+        "coding.pdf"
+      ],
+      "finding": "The HEX flag is placed in different offset fields by the table and prose. Special1/Special2 flags are undocumented; integer division, overflow and rounding details are incomplete. These variants are excluded; numeric results use exact rational arithmetic and do not emulate device display truncation."
+    },
+    {
+      "id": "xgauge-gm-physical-reply-header",
+      "evidence": [
+        "coding.pdf",
+        "gm-logging.cs",
+        "gm-vpw.html"
+      ],
+      "kind": "protocol_document_disagreement",
+      "description": "Coding PDF generic VPW6C11xx response differs from GM physical destination/source reversal in PCM Hammer. GM VPW supplied-response interpretation uses exact6C+tester+target, qualified to these physical recipes; no universal non-CAN header rule is changed."
+    },
+    {
+      "id": "xgauge-ford-can-fuel-level-scale",
+      "evidence": [
+        "ford-can.html",
+        "ford-can-detail-04.html"
+      ],
+      "kind": "source_scale_unresolved",
+      "description": "Same TXD PID16C1, RXD/MTH and decimal flags as the held PWM fuel-level recipe; original coefficients retained, numeric output blocked."
+    },
+    {
+      "id": "xgauge-ford-can-tft-signedness",
+      "evidence": [
+        "ford-can.html",
+        "ford-can-detail-00.html",
+        "ford-can-detail-01.html",
+        "obdb-f150.json",
+        "obdb-f150.LICENSE"
+      ],
+      "kind": "raw_signedness_requires_configuration_evidence",
+      "description": "Vendor unsigned16 arithmetic disagrees with retained OBDb signed16/16 celsius definition when raw MSB is set. Preserve both scopes; block those vendor outputs rather than reinterpret signed data. Positive-word conversion agrees after unit conversion."
+    }
+  ]
+}

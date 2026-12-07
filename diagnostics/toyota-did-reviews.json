@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "source_id": "toyota-diagnostics-catalog",
+  "repository": "kaikozlov/toyota-diagnostics",
+  "commit": "6df0e24d5e696a33d5dd3acd27234ec26e12cb56",
+  "folder": "references/kaikozlov--toyota-diagnostics",
+  "base_review_sha256": "47cbd43f11e16cdc3891313f4f57e50b154f0bae7fc8201b6b044a4b02f11553",
+  "additional_hashes": {
+    "internal/diagnostic/session.go": "930a8f864de9efd20240ff52f470b95dc43a07f9311b56d717adc90c1231c1de",
+    "cmd/toyo/runtime_read.go": "19486d42a6bf98922bb6e9dcae6d9453a69640efa078f89872eb9093a69149bf",
+    "internal/diagnostic/decode_test.go": "cb4589ee47d5926d8a2032d75057491a69cc70587c38a13c3d6e6a5e4468c350"
+  },
+  "membership_file": "did-memberships.json",
+  "membership_sha256": "4eff1e830a9621f4e73d1940bdd519c0c515257c028422b5970ebbeaa62c7bf4",
+  "membership_categories": 703,
+  "decoder": "p5-linear-msb0-v1",
+  "allowed_protocols": [
+    6,
+    7,
+    8,
+    9
+  ],
+  "integer_division": "truncate_toward_zero_before_offset_and_decimal_point",
+  "native_equivalence_established": false,
+  "vehicle_fitment_established": false,
+  "selected_examples": [
+    {
+      "region": "NA",
+      "category_id": 372,
+      "did": 4161,
+      "definition_id": 234
+    },
+    {
+      "region": "NA",
+      "category_id": 372,
+      "did": 4161,
+      "definition_id": 235
+    },
+    {
+      "region": "NA",
+      "category_id": 395,
+      "did": 4289,
+      "definition_id": 3625
+    },
+    {
+      "region": "NA",
+      "category_id": 396,
+      "did": 4289,
+      "definition_id": 3952
+    }
+  ],
+  "reuse": "Same unresolved project/OEM rights as the base review. Four additional selected P5 descriptors and an independent inventory are published; broader queries/calculations use the ignored local catalog. No source-code port, OEM help/DTC/state corpus, database redistribution or general reuse grant is inferred.",
+  "limits": "Supplied application-response calculation from selected source arithmetic; no native-DLL equivalence, installed ECU, model-year, route/session binding, acquisition, healthy assessment or automatic poll."
+}

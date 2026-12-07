@@ -1,0 +1,20 @@
+OBDb year-filter reference basis
+
+The predicate is independently implemented from the reviewed behavior of
+OBDb/vscode-obdb, commit e009cf3bdfd6eb892c2a34a078643d7404e5acc8:
+src/utils/debugFilterCalculator.ts (isYearAllowedByFilter) and
+src/utils/filterOptimizer.ts. The inspected project license is Apache-2.0:
+https://github.com/OBDb/vscode-obdb/blob/e009cf3bdfd6eb892c2a34a078643d7404e5acc8/LICENSE
+
+The field/type and distinct-year constraints are checked against OBDb/.schemas,
+commit bb631ab0d14170101ae6d2c2711a8a5b513a3b87, signals.json/filterObject.
+That reference is CC-BY-SA-4.0:
+https://github.com/OBDb/.schemas/blob/bb631ab0d14170101ae6d2c2711a8a5b513a3b87/LICENSE
+
+Local differences: empty/missing restrictions are reported as unspecified
+applicability even though the upstream dispatch predicate permits all years.
+Input values are bounded and checked without JavaScript coercion. Duplicate
+years, explicit null bounds, unknown fields and malformed values are rejected.
+Neither a matching command filter nor a nonmatching debug filter proves US
+vehicle, engine, ECU, trim or hardware compatibility. The original source
+definitions and command-ID representations are preserved.

@@ -1,0 +1,2 @@
+# Optional dependency for importing upstream YAML response fixtures.
+PyYAML==6.0.3

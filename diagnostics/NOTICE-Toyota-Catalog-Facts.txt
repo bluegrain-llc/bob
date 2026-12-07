@@ -1,0 +1,45 @@
+Selected Toyota source-catalog facts
+
+kaikozlov/toyota-diagnostics, inspected revision:
+6df0e24d5e696a33d5dd3acd27234ec26e12cb56
+https://github.com/kaikozlov/toyota-diagnostics
+
+The inspected tree and README contain no project LICENSE or explicit database
+redistribution grant. The public catalog identifies GTSplus-derived source
+families. Public availability and an "open-source" description do not establish
+rights to redistribute original Toyota/OEM databases, software or help text.
+
+Original SQLite, schema and source files remain ignored local research evidence.
+The numeric membership index is also local. Independent runtime code reads
+selected layout/scaling facts and returns bounded labels/units; it does not
+port the source project, execute its programs, distribute its database or
+export its OEM DTC/help/state corpus. Compiled references contain two factual
+inventories, four legacy numeric/layout summaries and four P5 descriptors,
+with source hashes. Broader source queries/calculations use the local catalog.
+
+Source generation numbers and NA/EU/JP regions are database classifications,
+not model years or installed-ECU compatibility. Scaling coefficients and PID
+numbers do not establish a wire request, byte order, native conversion behavior,
+healthy range or vehicle write capability. These remain explicit unknowns.
+
+A separate P5 lane checks Service22 group membership/response echoes and
+independently implements selected integer/decimal arithmetic from pinned reader
+evidence. That review does not establish native-DLL equivalence, route/session,
+vehicle fitment or applicability of P5 rules to the older P3/P4 metadata.
+Independent Python and Rust runtimes use the same local reviewed evidence;
+native AI/helper source search and supplied-response calculation do not change
+the database or OEM text redistribution limits above.
+The additional vehicle/install/category/route browser independently expresses
+bounded relational facts from the same ignored source snapshot. Vehicle labels,
+source IDs, installation references and transport metadata establish no US
+model-year/engine or installed-ECU fitment. Missing/opaque route semantics and
+nullable physical addresses remain unresolved. Source/index/test code is pinned
+as evidence and never executed or ported. The existing reuse limits also apply
+to this discovery path; no new project/OEM redistribution grant is inferred.
+
+VIN11 pattern data remains a hash-pinned local extraction. Independent bounded
+candidate matching preserves source wildcard positions, duplicate rows and
+missing/zero targets. The published reference adds only an inventory and source
+limits, without bulk pattern export. Exact regional graph checks are our own
+candidate gate, not a source promise of vehicle fitment. VIN syntax is not
+check-digit/year/manufacturer validation or observed installed-ECU identity.

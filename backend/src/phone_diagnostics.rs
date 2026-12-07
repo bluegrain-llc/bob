@@ -1,0 +1,337 @@
+//! Authenticated retention of unparsed phone replies, separate from compiled observations.
+use super::*;
+use axum::extract::Extension;
+use rusqlite::{Connection, OptionalExtension, params};
+use serde_json::{Value, json};
+use std::{
+    io::{Read, Write},
+    os::unix::fs::PermissionsExt,
+    path::Path,
+};
+
+const CAPTURE_LIMIT: usize = 256 * 1024;
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Vehicle {
+    reference: String,
+    dataset: String,
+    year: u16,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Event {
+    observed_at: String,
+    protocol: u8,
+    request: String,
+    text: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Capture {
+    schema_version: u8,
+    origin: String,
+    vehicle: Vehicle,
+    adapter: String,
+    events: Vec<Event>,
+}
+
+fn unavailable() -> ApiError {
+    ApiError::new(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "phone_capture_unavailable",
+        "Не удалось прочитать или сохранить OBD-запись. Локальная копия остаётся на телефоне",
+    )
+}
+fn safe_directory(path: &Path) -> Result<(), ApiError> {
+    std::fs::create_dir_all(path).map_err(|_| unavailable())?;
+    let meta = std::fs::symlink_metadata(path).map_err(|_| unavailable())?;
+    if !meta.is_dir() || meta.file_type().is_symlink() {
+        return Err(unavailable());
+    }
+    Ok(())
+}
+fn validate(c: &Capture) -> Result<(), ApiError> {
+    if c.schema_version != 1
+        || c.origin != "local_reader_unverified"
+        || c.vehicle.reference.trim().is_empty()
+        || c.vehicle.reference.len() > 64
+        || c.vehicle.reference.chars().any(char::is_control)
+        || c.vehicle.dataset.is_empty()
+        || c.vehicle.dataset.len() > 128
+        || !c
+            .vehicle
+            .dataset
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b))
+        || !(2000..=2026).contains(&c.vehicle.year)
+        || c.adapter.trim().is_empty()
+        || c.adapter.len() > 256
+        || c.adapter.chars().any(char::is_control)
+        || c.events.is_empty()
+        || c.events.len() > 32
+    {
+        return Err(ApiError::invalid());
+    }
+    let mut previous = None;
+    for event in &c.events {
+        if event.observed_at.len() > 40 {
+            return Err(ApiError::invalid());
+        }
+        let timestamp = chrono::DateTime::parse_from_rfc3339(&event.observed_at)
+            .map_err(|_| ApiError::invalid())?;
+        let valid_request = [
+            "0100", "0101", "0105", "010C", "010D", "010F", "0110", "0111", "0120", "0140", "0160",
+            "0900", "0902", "0904", "0906", "03", "07", "0A", "020200", "020500", "020C00",
+            "020D00",
+        ]
+        .contains(&event.request.as_str())
+            || core_readings::Snapshot::selected(&event.request);
+        if !(1..=9).contains(&event.protocol)
+            || !valid_request
+            || event.text.len() > 8192
+            || !event
+                .text
+                .bytes()
+                .all(|b| (9..=13).contains(&b) || (32..=126).contains(&b))
+            || previous.is_some_and(|p| timestamp < p)
+        {
+            return Err(ApiError::invalid());
+        }
+        previous = Some(timestamp);
+    }
+    Ok(())
+}
+
+fn retain(root: &Path, owner: &str, capture: Capture) -> Result<Value, ApiError> {
+    validate(&capture)?;
+    let doc = json!({"schema_version":1,"owner":owner,"origin":capture.origin,
+        "vehicle":capture.vehicle,"adapter":capture.adapter,"events":capture.events});
+    let raw = serde_json::to_vec(&doc).map_err(|_| unavailable())?;
+    if raw.len() > CAPTURE_LIMIT {
+        return Err(ApiError::invalid());
+    }
+    let id = format!("{:x}", Sha256::digest(&raw));
+    safe_directory(root)?;
+    // Shared with the offline importer, which can compile this exact schema/hash later.
+    let folder = root.join("captures");
+    safe_directory(&folder)?;
+    let path = folder.join(format!("{id}.json"));
+    let mut temp = tempfile::NamedTempFile::new_in(&folder).map_err(|_| unavailable())?;
+    temp.write_all(&raw)
+        .and_then(|_| temp.as_file().sync_all())
+        .map_err(|_| unavailable())?;
+    match temp.persist_noclobber(&path) {
+        Ok(_) => (),
+        Err(error) if error.error.kind() == std::io::ErrorKind::AlreadyExists => {
+            if read_raw(&path)? != raw {
+                return Err(unavailable());
+            }
+        }
+        Err(_) => return Err(unavailable()),
+    }
+    let db_path = root.join("phone-captures.sqlite3");
+    if std::fs::symlink_metadata(&db_path).is_ok_and(|m| m.file_type().is_symlink()) {
+        return Err(unavailable());
+    }
+    let db = Connection::open(&db_path).map_err(|_| unavailable())?;
+    std::fs::set_permissions(&db_path, std::fs::Permissions::from_mode(0o600))
+        .map_err(|_| unavailable())?;
+    db.busy_timeout(Duration::from_secs(2))
+        .map_err(|_| unavailable())?;
+    db.execute_batch("CREATE TABLE IF NOT EXISTS phone_captures(capture_id TEXT PRIMARY KEY, owner TEXT NOT NULL, dataset TEXT NOT NULL, year INTEGER NOT NULL, search_text TEXT NOT NULL, summary TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS phone_captures_owner ON phone_captures(owner,dataset,year);").map_err(|_| unavailable())?;
+    let summary = json!({"capture_id":id,"vehicle_claim":doc["vehicle"],"origin":doc["origin"],
+        "adapter_claim":doc["adapter"],"event_count":capture.events.len(),"first_observed_at":capture.events[0].observed_at,
+        "last_observed_at":capture.events.last().unwrap().observed_at,"status":"raw_pending_decode",
+        "physical_validation":false,"vehicle_binding":"unknown","healthy_assessment":null});
+    db.execute(
+        "INSERT OR IGNORE INTO phone_captures VALUES(?1,?2,?3,?4,?5,?6)",
+        params![
+            id,
+            owner,
+            capture.vehicle.dataset,
+            capture.vehicle.year,
+            format!(
+                "{id} {} {}",
+                capture.vehicle.dataset, capture.vehicle.reference
+            ),
+            summary.to_string()
+        ],
+    )
+    .map_err(|_| unavailable())?;
+    Ok(summary)
+}
+
+fn read_raw(path: &Path) -> Result<Vec<u8>, ApiError> {
+    let meta = std::fs::symlink_metadata(path).map_err(|_| unavailable())?;
+    if !meta.is_file() || meta.file_type().is_symlink() || meta.len() > CAPTURE_LIMIT as u64 {
+        return Err(unavailable());
+    }
+    let mut raw = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|f| f.take(CAPTURE_LIMIT as u64 + 1).read_to_end(&mut raw))
+        .map_err(|_| unavailable())?;
+    if raw.len() > CAPTURE_LIMIT {
+        return Err(unavailable());
+    }
+    Ok(raw)
+}
+
+pub(super) fn inspect(root: &Path, owner: &str, id: &str) -> Result<Option<Value>, ApiError> {
+    if id.len() != 64
+        || !id
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    {
+        return Err(ApiError::invalid());
+    }
+    let db = Connection::open_with_flags(
+        root.join("phone-captures.sqlite3"),
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .map_err(|_| unavailable())?;
+    let exists: Option<String> = db
+        .query_row(
+            "SELECT capture_id FROM phone_captures WHERE owner=?1 AND capture_id=?2",
+            params![owner, id],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|_| unavailable())?;
+    if exists.is_none() {
+        return Ok(None);
+    }
+    let raw = read_raw(&root.join("captures").join(format!("{id}.json")))?;
+    if format!("{:x}", Sha256::digest(&raw)) != id {
+        return Err(unavailable());
+    }
+    let doc: Value = serde_json::from_slice(&raw).map_err(|_| unavailable())?;
+    if doc["owner"] != owner {
+        return Err(unavailable());
+    }
+    Ok(Some(
+        json!({"capture_id":id,"raw_integrity_verified":true,"status":"raw_pending_decode","capture":doc,
+        "limits":"Unparsed owner-supplied replies and vehicle claims. A reported protocol is not a verified capability. No ECU/metric binding, complete DTC list or healthy verdict. Inspect or decode with the owner-scoped offline tools."}),
+    ))
+}
+
+pub(super) async fn upload(
+    State(s): State<AppState>,
+    Extension(identity): Extension<conversation::Identity>,
+    Json(capture): Json<Capture>,
+) -> Result<Json<Value>, ApiError> {
+    let root = s.config.diagnostics_root.clone().ok_or_else(unavailable)?;
+    tokio::task::spawn_blocking(move || retain(&root, &identity.0, capture))
+        .await
+        .map_err(|_| unavailable())?
+        .map(Json)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn payload() -> Value {
+        json!({"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"car","dataset":"Ford-F-150","year":2000},"adapter":"ELM TCP, unverified","events":[{"observed_at":"2026-12-07T12:00:00Z","protocol":2,"request":"010C","text":"NO DATA\r"}]})
+    }
+    #[test]
+    fn retention_is_owner_scoped_idempotent_private_and_hash_checked() {
+        let root = tempfile::tempdir().unwrap();
+        let owner = Uuid::new_v4().to_string();
+        let receipt = retain(
+            root.path(),
+            &owner,
+            serde_json::from_value(payload()).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(receipt["status"], "raw_pending_decode");
+        assert_eq!(receipt["healthy_assessment"], Value::Null);
+        let id = receipt["capture_id"].as_str().unwrap();
+        assert_eq!(
+            receipt,
+            retain(
+                root.path(),
+                &owner,
+                serde_json::from_value(payload()).unwrap()
+            )
+            .unwrap()
+        );
+        assert!(inspect(root.path(), "another-owner", id).unwrap().is_none());
+        let args = json!({"operation":"phone_captures","query":id,"dataset":"","year":""});
+        assert_eq!(
+            diagnostics::query_for_owner(Some(root.path()), &args, "another-owner").unwrap()["results"],
+            json!([])
+        );
+        let detail = inspect(root.path(), &owner, id).unwrap().unwrap();
+        assert_eq!(detail["capture"]["owner"], owner);
+        assert_eq!(detail["capture"]["events"][0]["text"], "NO DATA\r");
+        let file = root.path().join("captures").join(format!("{id}.json"));
+        assert_eq!(
+            std::fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        std::fs::write(file, b"{}").unwrap();
+        assert!(inspect(root.path(), &owner, id).is_err());
+    }
+    #[test]
+    fn nonstandard_requests_bad_claims_and_unknown_fields_are_rejected() {
+        for field in ["owner", "path", "transmit_id"] {
+            let mut value = payload();
+            value[field] = json!("injected");
+            assert!(serde_json::from_value::<Capture>(value).is_err());
+        }
+        for request in ["04", "08", "1003", "2701", "2EF19000", "ATZ", "010C\r04"] {
+            let mut value = payload();
+            value["events"][0]["request"] = json!(request);
+            assert!(validate(&serde_json::from_value(value).unwrap()).is_err());
+        }
+        for (path, value) in [
+            ("protocol", json!(10)),
+            ("text", json!("\u{1b}")),
+            ("observed_at", json!("yesterday")),
+            ("text", json!("x".repeat(8193))),
+        ] {
+            let mut doc = payload();
+            doc["events"][0][path] = value;
+            assert!(validate(&serde_json::from_value(doc).unwrap()).is_err());
+        }
+    }
+    #[test]
+    fn selected_24_core_requests_can_be_retained_without_source_files_or_verified_fitment() {
+        let review: Value =
+            serde_json::from_str(include_str!("../../diagnostics/standard-core-reviews.json"))
+                .unwrap();
+        for row in review["metrics"].as_array().unwrap() {
+            let mut value = payload();
+            value["events"][0]["request"] = row["id"].clone();
+            assert!(
+                validate(&serde_json::from_value(value).unwrap()).is_ok(),
+                "{}",
+                row["id"]
+            );
+        }
+        for request in ["015C", "0102", "0141", "020501"] {
+            let mut value = payload();
+            value["events"][0]["request"] = json!(request);
+            assert!(
+                validate(&serde_json::from_value(value).unwrap()).is_err(),
+                "{request}"
+            );
+        }
+    }
+    #[test]
+    fn symlink_destinations_never_receive_capture_data() {
+        let root = tempfile::tempdir().unwrap();
+        let target = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink(target.path(), root.path().join("captures")).unwrap();
+        assert!(
+            retain(
+                root.path(),
+                "owner",
+                serde_json::from_value(payload()).unwrap()
+            )
+            .is_err()
+        );
+        assert_eq!(std::fs::read_dir(target.path()).unwrap().count(), 0);
+    }
+}
