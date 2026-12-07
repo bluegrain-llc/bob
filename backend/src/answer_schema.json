@@ -29,7 +29,12 @@
         "media.unstage",
         "media.delete_preview",
         "messages.send",
-        "sleep"
+        "sleep",
+        "diagnostics.query",
+        "diagnostics.toyota_did",
+        "diagnostics.phone_analysis",
+        "diagnostics.toyota_vehicle",
+        "diagnostics.toyota_vin"
       ]
     },
     "arguments": {

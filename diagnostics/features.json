@@ -1,0 +1,361 @@
+{
+  "scope": "Popular US vehicles, model years 2000 onward; hardware and vehicle data still required for live operations",
+  "features": [
+    {
+      "id": "gm_gmlan_monitor_interpretation",
+      "idea": "Explain GM CAN monitor exceptions and preserve raw reported fields before applying engine-specific numerical corrections or cylinder assignments",
+      "status": "twelve_reviewed_caveats_offline_matcher_and_raw_CAN_capture_AI_app_lookup_implemented",
+      "sources": [
+        "gm-gmlan-mode06",
+        "python-obd",
+        "scapy-automotive"
+      ],
+      "implementation": "diagnostics.gm_can_monitors; diagnostic_gm_can_monitor; mode06 raw annotations on explicit TCP reads and retained owner captures; native diagnostics.query observations/references",
+      "remaining": "Bind source scope to observed installed ECU/calibration, review remaining table triples and year exceptions, validate physical dongle/vehicle acquisition and monitor support/completion. Hybrid/era notes remain references. ID conflict remains unresolved; no health or programming verdict."
+    },
+    {
+      "id": "gm_engine_diagnostic_document_reasoning",
+      "idea": "Find engine-qualified historical manufacturer diagnostic evidence and compare explicitly supplied MAF frequency windows against reviewed failure criteria",
+      "status": "document_locator_two_reviewed_criteria_MCP_and_native_reference_lookup_implemented",
+      "sources": [
+        "gm-diagnostic-parameter-library"
+      ],
+      "implementation": "diagnostics.gm_parameters; diagnostic_gm_parameter_documents; diagnostic_gm_maf_samples; five attributed reference types through diagnostics.query references",
+      "remaining": "Review more primary fault rows, enable/dependency conditions and qualifiers; obtain independent exact installed ECU/calibration bindings and validated frequency acquisition. Source link counts and lexical DTC mentions are not metric coverage. No Hz conversion from g/s, auto-repair, ECU writes or physical tests."
+    },
+    {
+      "id": "legacy_mode06_observations",
+      "idea": "Collect and explain older-car emissions monitor replies while retaining one reported limit per ECU reply and manufacturer interpretation gaps",
+      "status": "legacy_decoder_MCP_functional_TCP_reader_and_owner_capture_observation_lookup_implemented_simulator_only",
+      "sources": [
+        "sae-j1979-2002-legacy-monitors",
+        "gm-class2-mode06",
+        "ford-obd-operation-summaries"
+      ],
+      "implementation": "diagnostics.legacy_mode06; diagnostic_decode_legacy_monitor; ELMClient.read with protocol1..5 and --save-capture; captures previews through authenticated diagnostics.query observations",
+      "remaining": "Exact manufacturer table-ID mapping and scoped conversion of selected replies; same-ECU monitor support/completion mapping, checksums and physical adapter validation. Optional availability absence is not proof of no tests. No live Android transport, control service or programming executor."
+    },
+    {
+      "id": "gm_class2_monitor_interpretation",
+      "idea": "Explain manufacturer-documented invalid monitor results and select source replacement thresholds using exact engine/equipment and DTC-status claims",
+      "status": "reviewed_reference_lookup_and_offline_qualifier_matcher_implemented",
+      "sources": [
+        "gm-class2-mode06"
+      ],
+      "implementation": "diagnostics.gm_monitors; diagnostic_gm_class2_monitor; gm_class2_monitor_caveat and eight vehicle_monitor_applicability records through native AI/app lookup",
+      "remaining": "Exact manufacturer table-ID association and scoped scaling for retained legacy wire replies, installed-ECU binding, current monitor completion and physical validation. The generic legacy codec/TCP reader is implemented separately; numerical comparisons remain source candidates with no vehicle-health or repair verdict."
+    },
+    {
+      "id": "kw1281_measuring_block_observations",
+      "idea": "Interpret self-described older VW/Audi measuring-block formats while retaining unknown sensor identity and the need for a timing-capable K-line interface",
+      "status": "167_format_references_156_numeric_11_display_interface_reference_offline_decoder_MCP_native_AI_app_lookup_implemented",
+      "sources": [
+        "kw1281test"
+      ],
+      "implementation": "diagnostics.kw1281; diagnostic_decode_kw1281; kw1281_value_format_reference and kw1281_interface_reference in diagnostics.query references; partial exact-module kw1281_group_signal_claim for 1C0907379M group 5 with unknown cell position",
+      "remaining": "Exact US vehicle/year/engine/ECU-to-group/cell labels, supplied block association, actual K-line/KKL acquisition and physical tests. Group zero and text/raw label blocks are distinct layouts; no coding, actuation or programming executor."
+    },
+    {
+      "id": "reader_profile_offline_decode",
+      "idea": "Use reader-app vehicle-specific formulas while exposing their empirical scope and blocking unresolved interpretations",
+      "status": "two_pinned_profiles_69_metric_records_50_arithmetic_candidates_19_review_blocks_offline_decoder_MCP_and_native_reference_lookup",
+      "sources": [
+        "obd2-logger-profiles"
+      ],
+      "implementation": "diagnostics.logger_profiles; diagnostic_reader_profile_decode; reader_profile_reference/reader_profile_metric in diagnostics.query references",
+      "remaining": "Obtain raw source validation captures; resolve conflicting voltage/current/sentinel interpretations; exact US engine/ECU software and physical adapter validation; Android BLE acquisition and safe session lifecycle remain missing."
+    },
+    {
+      "id": "source_year_predicate_and_quality_inspection",
+      "idea": "Explain why a source definition selects a year, retain malformed source metadata and compare source-grammar versions without rewriting historical observations",
+      "status": "pinned_range_list_union_interpreter_read_plan_and_measurement_annotations_reference_and_issue_lookup_implemented",
+      "sources": [
+        "obdb-vscode-tooling",
+        "obdb-signal-schema"
+      ],
+      "implementation": "diagnostics.year_filters; source_year_assessment and source_debug_year_assessment; obdb_year_filter_semantics_reference and obdb_year_filter_validation_issue; immutable derivations keep their original policy",
+      "remaining": "A matching filter is source metadata, not US engine/ECU fitment or proven hardware support. Resolve malformed declarations with authoritative evidence; no guessed replacement years or automatic upstream edits."
+    },
+    {
+      "id": "candidate_evidence_gate_audit",
+      "idea": "Let the assistant explain which evidence is missing for a particular vehicle/year before attempting a metric read",
+      "status": "source_pinned_OBDb_candidate_audit_MCP_and_native_AI_app_query_implemented_configuration_readiness_unestablished",
+      "implementation": "diagnostics.readiness; diagnostic_readiness; diagnostics.query readiness; coverage null numerator/fraction; per-year source/decoder/support/addressing/acquisition gates",
+      "remaining": "Positive generation/engine/ECU metric bindings, actual bus/interface evidence, reference-only protocol-family audits and a complete target configuration denominator. Current source-gate passes are not catalog readiness."
+    },
+    {
+      "id": "historical_Nissan_reported_ECM_configuration_reference",
+      "idea": "Compare a supplied full reported ECM number with historical engine/transmission/equipment references before researching the correct official software workflow",
+      "status": "ten_reviewed_2003_US_QR25DE_configuration_rows_54_exact_identifiers_offline_matcher_and_AI_app_reference_context_lookup_implemented",
+      "implementation": "diagnostics.nissan_ecm; diagnostic_match_nissan_ecm_part; manufacturer_reported_ecm_part_reference; diagnostics.query references/context; exact-year Nissan DataScan vendor claims and 2004 primary engine/campaign scope reviews in vehicle context",
+      "sources": [
+        "nissan-r0606-ecm-reference",
+        "nissan-datascan",
+        "nisprog",
+        "nissutils"
+      ],
+      "remaining": "Installed identity acquisition/verification, metric binding, current official VIN/campaign/update eligibility, exact firmware, interface and recovery. Source reported ECM part numbers are not automatically hardware labels, OBD CALIDs or ROM IDs. The historical chart contains no updated targets; no raw Consult driver, kernel or flash operation is implemented."
+    },
+    {
+      "id": "standard_ECU_capability_and_readiness_audit",
+      "idea": "Discover each ECU's advertised standard measurements and retain monitor completion for an inspection/research assistant without guessing support from a model name",
+      "status": "offline_per_ECU_decoder_retained_profile_audit_explicit_TCP_acquisition_and_owner_scoped_Bob_previews_implemented",
+      "implementation": "diagnostics.standard_obd; diagnostic_decode_standard_obd; owner-scoped diagnostic_capture_standard_profile; diagnostics.elm --capture-standard-profile; native observations previews",
+      "sources": [
+        "python-obd",
+        "scapy-automotive",
+        "obd-auto-doctor",
+        "elm-electronics-datasheet"
+      ],
+      "remaining": "Physical validation, phone acquisition, authenticated ECU/session identity, OEM engine/metric bindings, PID 41 semantics, OBDonUDS and jurisdiction-specific inspection logic. No inspection-pass, recent-clear, repair/health or broad catalog-readiness verdict."
+    },
+    {
+      "id": "attributed_retained_measurement_interpretation",
+      "idea": "Interpret a retained ECU response with an explicitly selected source formula while preserving exact bytes, provenance and uncertainty",
+      "status": "pinned_source_decoder_private_immutable_derivations_owner_scoped_MCP_and_native_measurements_query_implemented",
+      "implementation": "diagnostics.capture_metrics; diagnostic_capture_decode_metric and diagnostic_capture_measurements with server-configured owner; CLI derive --save; native diagnostics.query measurements filtered by authenticated owner",
+      "sources": [
+        "obdb",
+        "elm-electronics-datasheet"
+      ],
+      "remaining": "Verified per-engine/ECU metric applicability and trusted physical comparison, outgoing address-extension/session evidence, remaining malformed source metadata and Android ingestion/acquisition. Arithmetic decoding and source integrity do not establish model-wide readiness, health or programming. Native lookup reads compiled saved results without rechecking evidence; offline lookup rechecks retained result/raw/source files."
+    },
+    {
+      "id": "retained_vehicle_ECU_observations",
+      "idea": "Retain raw responses, timestamps and supplied vehicle/engine labels together while keeping ECU replies and unverified provenance separate",
+      "status": "immutable_capture_import_TCP_reader_persistence_owner_scoped_MCP_and_native_Bob_summary_query_implemented",
+      "implementation": "diagnostics.captures; diagnostics.elm --save-capture and optional --capture-calibrations; opt-in --capture-owner MCP diagnostic_capture_search/event with paged detail; diagnostics.query observations binds authenticated owner and exposes bounded payload/calibration previews; optional --capture-standard-profile adds standard bitmap/readiness acquisition and previews",
+      "remaining": "Android Bluetooth/USB acquisition and import UI/API, persistent association across separate read sessions, verified engine/ECU metric applicability, trusted comparison readings and physical validation. Explicit source-pinned decoding candidates and grouped CAN identity/measurement reads are implemented; capture membership does not prove fitment. Native Bob reads compiled data without rechecking raw hashes; offline inspection rechecks evidence. No GM property/PID persistence or write/programming workflow."
+    },
+    {
+      "id": "installed_calibration_reference_comparison",
+      "idea": "Read exact installed software observations and compare them with attributed historical manufacturer configurations before researching an official update",
+      "status": "CAN_09_CALID_CVN_capture_codec_and_historical_Toyota_exact_ID_matcher_implemented",
+      "implementation": "diagnostics.calibration_info; diagnostic_decode_can_calibration; diagnostics.toyota_calibrations; diagnostic_match_toyota_calibration; eight transition references and 17 IDs; typed references in Bob vehicle context",
+      "sources": [
+        "scapy-automotive",
+        "toyota-calibration-bulletin-reference"
+      ],
+      "remaining": "Physical CAN dongle/ECU validation, legacy Mode 09 sequencing, source-pinned engine/metric binding and current official update data. Retained ECU-associated observation bundles are implemented; their supplied labels and origin remain unverified. Source bulletin scope is selected 2012-2013 Toyota 2GR-FE configurations only. CVN authenticity and software update eligibility are not established. No firmware download or flash executor."
+    },
+    {
+      "id": "historical_update_configuration_references",
+      "idea": "Associate a vehicle configuration and affected module with historical software-package and DTC/campaign references before researching an official update",
+      "status": "historical_Subaru_package_index_exact_filters_and_AI_vehicle_context_implemented",
+      "implementation": "diagnostics.subaru_calibrations; 346 module/configuration/package references from a 31-page April 2016 table; MCP diagnostic_calibration_candidates; manufacturer_calibration_references in Bob vehicle context",
+      "sources": [
+        "subaru-j2534-package-reference"
+      ],
+      "remaining": "Current official update data, installed ECU software/hardware/VIN eligibility, exact metric bindings, licensed software/firmware and validated pass-through interface/recovery. Pack Number is not a ROM ID; Canadian-only rows are excluded from default US context. No firmware download or programming is implemented."
+    },
+    {
+      "id": "older_gm_metric_acquisition",
+      "idea": "Acquire older GM VPW measurements with their OS response and source conversion evidence retained for AI interpretation",
+      "status": "explicit_single_PID_TCP_reader_and_CRC_capture_decoder_implemented_simulator_tested",
+      "implementation": "diagnostics.elm.ELMClient.read_gm_pid; CLI --gm-parameter/--gm-unit; diagnostics.gm.prepare_read and decode_elm_capture; offline MCP diagnostic_decode_gm_pid_elm",
+      "sources": [
+        "pcm-hammer",
+        "elm-electronics-datasheet"
+      ],
+      "remaining": "Physical VPW dongle/ECU validation, exact engine/model/year applicability and Android transport integration. Current OS acquisition must yield one literal P01/P59 source candidate; optional 3C0B fallback requires explicit opt-in and primary FFFFFFFF. No RAM reader, dynamic logging, programming or health verdict is implemented."
+    },
+    {
+      "id": "can_monitor_tests",
+      "idea": "Read and inspect CAN Mode 06 monitor results, including unit/scaling IDs and ECU-reported numeric bounds, alongside later DTC and readiness evidence",
+      "status": "CAN_TCP_request_capture_and_application_decoder_implemented_simulator_tested",
+      "implementation": "diagnostics.mode06; MCP diagnostic_decode_can_monitor; diagnostics.elm --request 06xx on detected CAN; 92 unit/scaling references, 87 source monitor labels and 10 source test labels",
+      "remaining": "Physical adapter/vehicle tests, completion/readiness association, operating conditions and exact ECU/software interpretation. Ninety numeric unit rules are enabled; one scale conflict stays blocked and Boolean encodings beyond 0/1 remain unresolved. Source labels are not a verified current SAE revision or model-specific coverage."
+    },
+    {
+      "id": "manufacturer_monitor_interpretation",
+      "idea": "Use manufacturer Mode 06 definitions to interpret recorded monitor-test values before they become generic fault-code or inspection claims",
+      "status": "selected_Ford_references_numeric_conversion_and_engine_system_facts_implemented_offline",
+      "implementation": "diagnostics.ford; MCP diagnostic_ford_monitor_values; 33 Ford monitor references, including 16 reviewed numeric conversions; three exact-MY engine/system facts in vehicle context and Bob lookup",
+      "remaining": "Broader manufacturer/year/engine coverage, correctly associated Mode 06 records, test completion, exact ECU/calibration fitment and physical validation. Generic CAN record/unit decoding now uses diagnostic_decode_can_monitor; the Ford raw-number API still cannot infer a missing CAN unit/scaling ID. Ambiguous J1850 source factors remain blocked; no universal healthy range or pass/fail is inferred."
+    },
+    {
+      "id": "older_gm_controller_identity",
+      "idea": "Use recorded GM OS/controller identities to select exact-OS logger references and expose conflicting service-number claims",
+      "status": "tcp_property_reader_CRC_codec_OS_lookup_and_source_binding_implemented_simulator_tested",
+      "implementation": "diagnostics.elm.ELMClient.read_gm_property and --gm-property CLI on detected VPW protocol 2; diagnostics.gm_identity; MCP diagnostic_decode_gm_elm and diagnostic_gm_controller; 2706 source OS cases and four property references searchable through Bob",
+      "remaining": "Physical adapter/ECU acquisition, Bluetooth/USB Android integration, controller/engine fitment, exact-model applicability and native Bob decoding. Source numeric heuristics remain unexecuted; unresolved/Undefined cases and service-number conflicts are retained. RAM access and programming kernels are not integrated. No generic ELM flash capability is inferred."
+    },
+    {
+      "id": "ecu_firmware_identity_evidence",
+      "idea": "Compare recorded ECU firmware identities across modules before selecting platform-specific measurements or software procedures",
+      "status": "offline_exact_evidence_matcher_and_source_references_implemented",
+      "implementation": "diagnostics.identity; MCP diagnostic_ecu_identity; typed references searchable by Bob; exact model/year platform references in vehicle context",
+      "remaining": "Caller must supply correctly associated final response bytes with source-query prefix already removed. Live query/session/bus acquisition, native Bob matching, essential-ECU and regional/variant rules, physical vehicle identity validation and metric/firmware compatibility binding remain incomplete. A partial or unique source match is not verified fitment."
+    },
+    {
+      "id": "vehicle_configuration_context",
+      "idea": "Identify generation and engine/variant ambiguity before selecting ECU-specific measurements",
+      "status": "offline_context_and_bob_backend_lookup_implemented",
+      "implementation": "diagnostics.applicability; MCP diagnostic_vehicle_context; Bob diagnostics.query context; primary-source conflict reviews; typed Nissan ECM and literal vendor vehicle claims, plus exact-2004 primary QR25DE campaign/engine scope reviews",
+      "remaining": "Generation claims need US model-year review. Match actual engine and ECU identities to metric evidence. Selected primary generation/VIN reviews cover 2025 Camry and 2004 F150/Heritage. Historical Subaru package/configuration references do not supply ECU identity or metric bindings; no general VIN decoder or physical identification has been validated."
+    },
+    {
+      "id": "ai_catalog",
+      "idea": "Ask which measurements exist for a vehicle and inspect their original commands, formulas and provenance",
+      "status": "offline_mcp_and_bob_backend_lookup_implemented",
+      "implementation": "diagnostics.catalog; diagnostics.plans; diagnostics.mcp; backend diagnostics.query",
+      "remaining": "Engine/generation/ECU applicability, configure the catalog on the deployed backend, physical vehicle validation and Android adapter acquisition"
+    },
+    {
+      "id": "ev_cells",
+      "idea": "Summarize simultaneous cell/module voltage spread and temperature spread; follow changes under comparable SOC/load",
+      "status": "implemented_offline",
+      "implementation": "diagnostics.analysis.battery_summary",
+      "remaining": "Vehicle-specific cell/module definitions, live acquisition and reference criteria"
+    },
+    {
+      "id": "energy",
+      "idea": "Measure charge/discharge energy over a recorded interval and identify missing recording periods",
+      "status": "implemented_offline",
+      "implementation": "diagnostics.analysis.energy_summary",
+      "remaining": "Actual logged power, sign convention, timestamp quality; no automatic SOH inference"
+    },
+    {
+      "id": "repair_comparison",
+      "idea": "Compare DTC lists before and after work while retaining ECU and status context",
+      "status": "implemented_offline",
+      "implementation": "diagnostics.analysis.compare_dtcs",
+      "remaining": "Live scans and repeated operation under comparable conditions"
+    },
+    {
+      "id": "dtc_decode",
+      "idea": "Decode standard two-byte fault identifiers and search attributed descriptions",
+      "status": "implemented_offline",
+      "implementation": "diagnostics.decode.decode_dtc_bytes; diagnostics.references",
+      "remaining": "UDS three-byte/status decoding and vehicle-specific troubleshooting"
+    },
+    {
+      "id": "vin_recall",
+      "idea": "Identify the vehicle, then associate diagnostic findings with recall and complaint references",
+      "status": "implemented_online_client",
+      "implementation": "diagnostics.vehicle_info; opt-in network tools in diagnostics.mcp",
+      "remaining": "No VIN-level recall completion status; complaints are unverified reports"
+    },
+    {
+      "id": "standard_obd",
+      "idea": "Read engine/emissions parameters, supported-PID maps, freeze frames and readiness on older cars",
+      "status": "tcp_reader_and_capture_decoder_implemented_unverified_on_vehicle",
+      "implementation": "diagnostics.elm; diagnostics.decode; OBDb SAEJ1979 and upstream response fixtures",
+      "remaining": "Physical dongle tests, Bluetooth/USB Android drivers, readiness and mode-specific semantic decoding; custom legacy and 29-bit extended live addressing"
+    },
+    {
+      "id": "can_replay",
+      "idea": "Decode recorded passive CAN traffic to expose richer data and test tools without a car",
+      "status": "reference_indexed",
+      "implementation": "diagnostics.references DBC index",
+      "remaining": "DBC includes/enums/multiplexing resolution, platform mapping and recording decoder; correct CAN interface/network"
+    },
+    {
+      "id": "charging_control",
+      "idea": "Monitor charging failures, cabin preconditioning and home-automation events",
+      "status": "researched",
+      "sources": [
+        "ovms"
+      ],
+      "remaining": "Vehicle-specific commands, owner controls and supported always-on hardware; telemetry first"
+    },
+    {
+      "id": "used_car_report",
+      "idea": "Combine DTCs, readiness, distance/time since clear, VIN consistency and battery observations into an inspection report",
+      "status": "researched",
+      "sources": [
+        "obdb",
+        "python-obd",
+        "nhtsa-vpic"
+      ],
+      "remaining": "Report and live capture; no universal odometer-tampering verdict"
+    },
+    {
+      "id": "fleet_maintenance",
+      "idea": "Track repeated faults, operating hours, temperatures and fuel/energy consumption across sessions",
+      "status": "researched",
+      "sources": [
+        "ovms",
+        "androbd"
+      ],
+      "remaining": "Persistent vehicle/session store, consent, adaptive sample rates and battery-drain management"
+    },
+    {
+      "id": "service_routines",
+      "idea": "Support specified EPB maintenance, steering calibration, battery registration or service resets",
+      "status": "researched",
+      "sources": [
+        "forscan",
+        "car-scanner",
+        "openvehiclediag",
+        "nissan-datascan"
+      ],
+      "remaining": "Exact ECU/routine definitions, preconditions, supported adapter and controlled validation; no universal routines implemented"
+    },
+    {
+      "id": "coding",
+      "idea": "Back up module configuration, show a proposed change and verify a supported setting after writing",
+      "status": "researched",
+      "sources": [
+        "forscan",
+        "ddt4all"
+      ],
+      "remaining": "Licensed per-module definitions, exact configuration identity, transaction/recovery implementation and test ECU"
+    },
+    {
+      "id": "factory_updates",
+      "idea": "Apply an official calibration update using the manufacturer service workflow",
+      "status": "researched",
+      "sources": [
+        "toyota-tis",
+        "motorcraft"
+      ],
+      "remaining": "Subscription/access, official package, exact ECU identity, validated pass-through hardware, power support and recovery procedure"
+    },
+    {
+      "id": "ecu_reprogramming",
+      "idea": "Provide family-specific programming integrations rather than a universal flash command",
+      "status": "file_identity_and_simos_checksum_inspection",
+      "implementation": "diagnostics.analysis.inspect_firmware; diagnostics.firmware and diagnostic_simos_firmware (Simos18.1/18.6/18.10 layouts, primary/secondary CRC and bounded ECM3); SSM ROM identity extraction in diagnostics.ssm. No flash executor.",
+      "sources": [
+        "nefmoto",
+        "romraider",
+        "vw-flash",
+        "nag52",
+        "pcm-hammer"
+      ],
+      "remaining": "No flash driver or write executor implemented. Need identified ECU, compatible interface, actual validated firmware, signature/compatibility checks, remaining checksum/layout families, verified backup/recovery and test hardware"
+    },
+    {
+      "id": "legacy_chrysler_observations",
+      "idea": "Decode supplied older Chrysler CCD telemetry for voltage, temperature, pressure, speed and distance; search separate SCI message and fault descriptions",
+      "status": "source_tables_and_offline_ccd_decoder_implemented",
+      "implementation": "diagnostics.chrysler; separate reference records; diagnostic_chrysler_ccd MCP tool; Bob reference lookup",
+      "sources": [
+        "chrysler-scanner"
+      ],
+      "remaining": "Exact vehicle/engine/ECU fitment, compatible CCD/SCI acquisition hardware and physical validation; SCI decoder and scanner wrapper driver. No writes implemented."
+    },
+    {
+      "id": "legacy_ecu_profiles",
+      "idea": "Use exact ECU identity and advertised capabilities to select older Subaru measurements; inspect GM physical VPW PID requests and supplied responses",
+      "status": "source_profiles_and_offline_protocol_decoders_implemented",
+      "implementation": "diagnostics.ssm; diagnostics.gm; diagnostics.expressions; separate reference records and MCP tools",
+      "sources": [
+        "romraider",
+        "freessm",
+        "pcm-hammer"
+      ],
+      "remaining": "Raw SSM2 hardware transport, current phone acquisition, physical validation and broader engine/ECU applicability. Explicit single-PID VPW TCP acquisition is now simulator-tested for reviewed P01/P59 source candidates; no writes or programming implemented."
+    },
+    {
+      "id": "subiescope_offline_analysis_research",
+      "idea": "Aligned logging, offline ROM comparison and speed-derived performance estimates can support investigation after provenance and assumptions are known",
+      "status": "app_ideas_registered_no_external_vehicle_database_or_new_ROM_editor_import",
+      "sources": [
+        "subiescope"
+      ],
+      "remaining": "Obtain reusable source-specific vehicle metadata and independently validate any mass/gearing/road-load assumptions before treating performance estimates as measurements. No ECU write/flash operation implemented."
+    }
+  ]
+}

@@ -476,5 +476,294 @@
         "additionalProperties": false
       }
     }
+  },
+  {
+    "tool": "diagnostics.query",
+    "function": {
+      "type": "function",
+      "name": "diagnostics_query",
+      "description": "Read configured offline diagnostic knowledge or retained owner-scoped observation summaries. Operations: status, sources, metrics, plans, evidence, references, context, observations. No connection, writes or flashing. Observations are filtered by authenticated server owner, never a caller owner argument; preserve simulator/unverified origin and supplied vehicle claims. Native summaries do not recheck raw capture hashes. Use empty strings for irrelevant fields. Exact dataset/year are mandatory for plans/evidence/context; use plans for year applicability. At most 10 results. measurements returns explicitly saved attributed decoding candidates/blocked results for the authenticated owner, including source formula/hash, selected ECU, origin and applicability limits; values are not verified vehicle measurements. Native lookup reads compiled results without rechecking raw/source files. readiness requires exact dataset/year and returns source/replay/decoder/transport evidence gates, not an established engine/ECU fitment or model-wide readiness score. Unknown catalog_ready and coverage fractions are null, not zero. coverage_card requires exact dataset/year and returns a named plan matrix with 24 shared standard formulas, source-review items, implementation gaps and EPA configuration variants. It is not complete vehicle compatibility. The percentage target is retired. phone_captures lists authenticated-owner phone snapshot receipts; use a full capture_id as query to retrieve hash-checked original replies. Raw snapshots have status raw_pending_decode and unverified vehicle claims. No phone command is executed by this query.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "status",
+              "sources",
+              "metrics",
+              "plans",
+              "evidence",
+              "references",
+              "context",
+              "observations",
+              "measurements",
+              "readiness",
+              "coverage_card",
+              "phone_captures"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "dataset": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "year": {
+            "type": "string",
+            "maxLength": 4
+          }
+        },
+        "required": [
+          "operation",
+          "query",
+          "dataset",
+          "year"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "diagnostics.toyota_did",
+    "function": {
+      "type": "function",
+      "name": "diagnostics_toyota_did",
+      "description": "Search exact local Toyota source DID membership or interpret supplied reassembled Service22 application bytes. Checks compiled source-review hashes on every call. Does not connect to a vehicle. operation search: exact source region/category, optional did/query/limit; definition_id/protocol/application_response null. operation decode: exact did/definition_id/protocol/application_response required; query/limit null. All fields required; use null for irrelevant fields. Protocol is an ELM protocol number; only6–9 are reviewed. Response includes62 and DID echo, without CAN/ISO-TP headers or ELM text. P5 numeric subset only; P6, states, unknown metadata, negative/pending replies and wrong echoes return explicit holds. Membership DID differs from alternate_did. Source region/generation does not establish model year, installed ECU, route/session, native-DLL equivalence or healthy status. Results are source-based candidates, not observed vehicle measurements. No P3/P4 interpretation, automatic polling, writes, coding or flashing.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "search",
+              "decode"
+            ]
+          },
+          "region": {
+            "type": "string",
+            "enum": [
+              "NA",
+              "EU",
+              "JP"
+            ]
+          },
+          "category_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "did": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 65535
+          },
+          "definition_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 10000000
+          },
+          "protocol": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 255
+          },
+          "application_response": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 2,
+            "maxLength": 8196,
+            "pattern": "^(?:[0-9A-Fa-f]{2})+$"
+          },
+          "query": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 128
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 20
+          }
+        },
+        "required": [
+          "operation",
+          "region",
+          "category_id",
+          "did",
+          "definition_id",
+          "protocol",
+          "application_response",
+          "query",
+          "limit"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "diagnostics.phone_analysis",
+    "function": {
+      "type": "function",
+      "name": "diagnostics_phone_analysis",
+      "description": "Interpret one exact event from an authenticated-owner retained phone capture. First obtain capture_id and event indices from diagnostics.query phone_captures. Checks raw capture hash and owner before reading source evidence; caller cannot provide owner or payload. Select event_index0..31; message_offset0 initially, then returned next_message_offset to page20 complete replies/incomplete streams. Reassembles classic CAN ISO-TP or preserves full legacy headers/checksum bytes. Interprets the selected24 Service01 core formulas using pinned source/license/compiled-definition checks; four source-review policies stay visible. Replies, protocols and ECU addresses remain separate. selected_value is null without an unambiguous same-address reply and earlier same-address/protocol supported-PID chain. interpretation may retain an unselected formula candidate; do not turn it into a supported measurement. Source-null sentinels, negative/pending replies, missing data and parse errors never become zero. Source ranges are encoding limits, not healthy thresholds. Legacy checksums remain unchecked; reported vehicle/protocol/ECU claims are unverified. Fault/readiness/identity/Service02 interpretation is outside this tool scope. On-demand analysis only: no connection, polling, commands, derived-record save, write, coding or flashing. Receipt raw_pending_decode remains unchanged.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "capture_id": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64
+          },
+          "event_index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31
+          },
+          "message_offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          }
+        },
+        "required": [
+          "capture_id",
+          "event_index",
+          "message_offset"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "diagnostics.toyota_vehicle",
+    "function": {
+      "type": "function",
+      "name": "diagnostics_toyota_vehicle",
+      "description": "Discover Toyota source vehicle types and ordered installation-set/ECU-category/route associations from the hash-checked local catalog. operation vehicles: literal label substring query, vehicle_type null. operation connections: exact source vehicle_type, query empty. Region NA/EU/JP is an exact source selector. Offset pages20 results; follow next_offset. All five fields required. Vehicle type IDs and source generation are not model years; a name match does not establish US engine/ECU fitment. Preserves duplicates, unresolved owners/categories, missing routes, nullable physical addresses and unrecovered transport semantics. A raw request_address field is not an inferred CAN/ELM address. No installed sensor, service/session, bitrate, hardware compatibility, automatic scan, connection, polling, writes or programming is established. To inspect definitions, take an exact returned category into the separate Toyota layout/DID tools and preserve their membership/decoder gates.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "vehicles",
+              "connections"
+            ]
+          },
+          "region": {
+            "type": "string",
+            "enum": [
+              "NA",
+              "EU",
+              "JP"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "vehicle_type": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          }
+        },
+        "required": [
+          "operation",
+          "region",
+          "query",
+          "vehicle_type",
+          "offset"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "diagnostics.toyota_vin",
+    "function": {
+      "type": "function",
+      "name": "diagnostics_toyota_vin",
+      "description": "Match caller-supplied VIN syntax against reviewed Toyota first11-byte source patterns. All five fields required: exact region, VIN, paired nullable category_id/route_selector, offset. Null pair scans all source categories; exact pair filters source claims. Pages20; counts and candidate gate use all matches. Preserves duplicate rows, target0, missing targets and missing regional category/route chains. Unique source candidate is not installed engine/ECU fitment; no year/manufacturer/check-digit validation or observed identity. No vehicle I/O, polling or programming. Ordinary tool history applies.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "type": "string",
+            "enum": [
+              "NA",
+              "EU",
+              "JP"
+            ]
+          },
+          "vin": {
+            "type": "string",
+            "minLength": 17,
+            "maxLength": 17
+          },
+          "category_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "route_selector": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 255
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          }
+        },
+        "required": [
+          "region",
+          "vin",
+          "category_id",
+          "route_selector",
+          "offset"
+        ],
+        "additionalProperties": false
+      }
+    }
   }
 ]

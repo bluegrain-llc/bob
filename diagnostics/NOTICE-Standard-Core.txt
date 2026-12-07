@@ -1,0 +1,26 @@
+Selected standard Service01 formula audit
+
+OBDb/SAEJ1979, commit 1abdef6ae0c1b9134c8f2a10911a9daa1354649d:
+https://github.com/OBDb/SAEJ1979
+Definitions are CC-BY-SA-4.0; retain attribution and applicable share-alike
+terms with distributed definitions and derived data. Source LICENSE is kept
+with the immutable snapshot. Upstream requests contact before product launch;
+see the original notice retained in source metadata.
+
+python-OBD, commit a378bdd81d58c67d08050e4244173a9a7dbda73d:
+https://github.com/brendan-w/python-OBD
+Reference command/decoder/UAS files are GPL-2.0-or-later. Their source notices
+credit Donour Sizemore, Secons Ltd., Peter J. Creath and Brendan Whitfield.
+Original notices and LICENSE remain in the source snapshot. This audit reads
+the files statically and independently records selected arithmetic facts; it
+does not execute or embed the upstream Python implementation. Preserve source
+attribution and applicable terms when distributing derived reference data.
+
+The comparison does not choose a standards interpretation for disputed null
+sentinels or timing-direction prose and establishes no vehicle compatibility.
+
+The independent native Rust phone-reading interpreter uses these same reviewed
+arithmetic facts and preserves source attribution, null policies and disputes.
+It rechecks pinned source/license/provenance bytes and the compiled definition;
+it does not execute upstream source code. The notices and applicable reuse
+terms above also accompany this interpretation path and its derived data.

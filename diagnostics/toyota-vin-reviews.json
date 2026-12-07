@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "kind": "vin11-wildcard-source-candidates-v1",
+  "source_id": "toyota-diagnostics-catalog",
+  "repository": "kaikozlov/toyota-diagnostics",
+  "commit": "6df0e24d5e696a33d5dd3acd27234ec26e12cb56",
+  "folder": "references/kaikozlov--toyota-diagnostics",
+  "vehicle_review_sha256": "979b0ec78e39aff34806835ef5543c7e6321157b2eadda678a27a09607b0db36",
+  "decision_file": "vin-decisions.json",
+  "decision_sha256": "e925a8949b6ad61ed0cc86ebf2fb422ead5c4e781fc5e5521d239cf85efd14e8",
+  "source_part_sha256": {
+    "NA": "e089fa415a58801ca3ad78cc78288768aee0d5c421a96752b60f588d61c90776",
+    "EU": "8328cd1d4bdca1af8aaae29c800ad0008582142a36f3c6c7b84a94ee2508ca61",
+    "JP": "c02377dfe5627996bd66f5b8e190d02dd9e30d7d5ca2aa64183c01f612354a79"
+  },
+  "region_row_counts": {
+    "NA": 2402,
+    "EU": 4621,
+    "JP": 414
+  },
+  "prefix_bytes": 11,
+  "wildcard_rule": "bit_i_set_ignores_prefix_position_i",
+  "VIN_syntax": "17_uppercase_ASCII_excluding_I_O_Q_and_not_all_zero_no_check_digit_or_year_validation",
+  "limits": "Caller-supplied VIN syntax and first11-byte source pattern candidates only. No full VIN/check-digit/year/manufacturer validation, observed ECU identity, installed engine/ECU fitment, metric availability or healthy verdict. Source category/route selectors are claims. Duplicates, missing target/link metadata and multiple candidates remain visible. Our graph-link candidate gate is separate from upstream wildcard matching. No connection, polling, route/session request or programming.",
+  "reuse": "No project LICENSE or database redistribution grant found in the inspected pinned tree/README. Catalog identifies GTSplus-derived source families and source records; project visibility does not supply OEM database rights. Originals remain ignored local research evidence. Publish independent inventory and four selected numeric/layout facts only; bounded local source queries, no source-code port, OEM help/DTC/state corpus or database redistribution."
+}

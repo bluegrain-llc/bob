@@ -153,6 +153,10 @@ fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
     Ok(registry()?
         .into_iter()
         .filter(|entry| {
+            if entry["tool"].as_str().is_some_and(|name| name.starts_with("diagnostics."))
+                && data["configuration_dialog"] == true {
+                return false;
+            }
             let capability = match entry["tool"].as_str() {
                 Some("capture.photo") => Some("capture_photo"),
                 Some("media.view_photo") => Some("view_photo"),
@@ -169,7 +173,7 @@ fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
         .collect())
 }
 
-// Parameters are flat objects of strings/string arrays. Reject duplicate keys
+// Parameters are flat scalar/string-array objects. Reject duplicate keys
 // before turning them into Value (which would otherwise keep the last value).
 struct Arguments(serde_json::Map<String, Value>);
 impl<'de> Deserialize<'de> for Arguments {
@@ -214,9 +218,36 @@ fn convert(name: &str, raw: &str) -> Result<String, ApiError> {
     }
     for (key, spec) in properties {
         let value = arguments.get(key).ok_or_else(failed)?;
-        let length = match spec["type"].as_str() {
-            Some("string") => value.as_str().ok_or_else(failed)?.chars().count(),
-            Some("array") => {
+        if spec["enum"]
+            .as_array()
+            .is_some_and(|choices| !choices.contains(value))
+        {
+            return Err(failed());
+        }
+        let kind = if let Some(kind) = spec["type"].as_str() {
+            kind
+        } else {
+            let types = spec["type"].as_array().ok_or_else(failed)?;
+            if types.len()!=2 || types[1]!="null" { return Err(failed()); }
+            if value.is_null() { continue; }
+            types[0].as_str().ok_or_else(failed)?
+        };
+        let length = match kind {
+            "string" => {
+                let text = value.as_str().ok_or_else(failed)?;
+                if let Some(pattern) = spec["pattern"].as_str() {
+                    if pattern!="^(?:[0-9A-Fa-f]{2})+$" || text.is_empty() || text.len()%2!=0
+                        || !text.bytes().all(|b| b.is_ascii_hexdigit()) { return Err(failed()); }
+                }
+                text.chars().count()
+            },
+            "integer" => {
+                let number=value.as_i64().ok_or_else(failed)?;
+                if spec["minimum"].as_i64().is_some_and(|min| number<min)
+                    || spec["maximum"].as_i64().is_some_and(|max| number>max) { return Err(failed()); }
+                continue;
+            },
+            "array" => {
                 let items = value.as_array().ok_or_else(failed)?;
                 if items.iter().any(|x| !x.is_string()) {
                     return Err(failed());
@@ -305,15 +336,24 @@ mod tests {
             let args: serde_json::Map<String, Value> = properties
                 .iter()
                 .map(|(key, spec)| {
-                    let value = match spec["type"].as_str().unwrap() {
+                    let value = if spec["type"].is_array() { Value::Null } else { match spec["type"].as_str().unwrap() {
                         "array" => json!(["11111111-1111-4111-8111-111111111111"]),
+                        "integer" => spec["minimum"].clone(),
+                        "string" if key == "capture_id" => json!("0".repeat(64)),
+                        "string" if key == "vin" => json!("123456789ABCDEFGH"),
                         "string" => json!(if key == "settings_json" {
                             "{\"answer_style\":\"кратко\"}"
+                        } else if key == "year" {
+                            "2000"
+                        } else if let Some(value) =
+                            spec["enum"].as_array().and_then(|values| values.first())
+                        {
+                            value.as_str().unwrap()
                         } else {
                             "fixture"
                         }),
                         _ => panic!("unsupported native schema"),
-                    };
+                    }};
                     (key.clone(), value)
                 })
                 .collect();
@@ -329,6 +369,33 @@ mod tests {
                 );
             }
         }
+        let diagnostics = entries
+            .iter()
+            .find(|e| e["tool"] == "diagnostics.query")
+            .unwrap();
+        assert!(
+            diagnostics["function"]["parameters"]["properties"]["operation"]["enum"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("coverage_card"))
+        );
+        let coverage: Value = serde_json::from_str(&convert("diagnostics_query",
+            &json!({"operation":"coverage_card","query":"","dataset":"Ford-F-150","year":"2000"}).to_string()).unwrap()).unwrap();
+        assert_eq!(coverage["tool"], "diagnostics.query");
+        assert!(
+            diagnostics["function"]["parameters"]["properties"]["operation"]["enum"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("phone_captures"))
+        );
+        assert!(
+            convert(
+                "diagnostics_query",
+                &json!({"operation":"phone_captures","query":"","dataset":"","year":""})
+                    .to_string()
+            )
+            .is_ok()
+        );
         for (name, args) in [
             ("sessions_search", "{\"id\":\"wrong-key\"}"),
             ("capture_photo", "{\"extra\":1}"),
@@ -336,6 +403,10 @@ mod tests {
             ("sessions_delete_preview", "{\"ids\":[4]}"),
             ("configuration_propose", "{\"settings_json\":\"[]\"}"),
             ("sessions_search", "{\"query\":\"a\",\"query\":\"b\"}"),
+            (
+                "diagnostics_query",
+                "{\"operation\":\"flash\",\"query\":\"\",\"dataset\":\"\",\"year\":\"\"}",
+            ),
         ] {
             assert!(convert(name, args).is_err(), "{name}");
         }
@@ -377,11 +448,32 @@ mod tests {
                 .iter()
                 .all(|x| x["name"] != "media_view_photo")
         );
+        assert!(configuration.iter().all(|x| !x["name"].as_str().unwrap().starts_with("diagnostics_")));
         let rules = instructions().unwrap();
         assert!(rules.contains("sessions_search(query)"));
         assert!(rules.contains("configuration_propose(settings_json)"));
         assert!(rules.contains("Удаление всегда сначала preview"));
         assert!(!rules.contains("Используй только JSON по схеме"));
+    }
+    #[test]
+    fn native_toyota_tool_preserves_bounded_integers_and_nullable_fields() {
+        let valid=json!({"operation":"decode","region":"NA","category_id":395,"did":4289,"definition_id":3625,
+            "protocol":6,"application_response":"6210C17800","query":null,"limit":null});
+        let envelope: Value=serde_json::from_str(&convert("diagnostics_toyota_did",&valid.to_string()).unwrap()).unwrap();
+        assert_eq!(envelope["tool"],"diagnostics.toyota_did");
+        let restored: Value=serde_json::from_str(envelope["arguments"].as_str().unwrap()).unwrap();
+        assert_eq!(restored,valid);
+        for (key,value) in [("did",json!(65536)),("did",json!(1.0)),("did",json!(true)),
+            ("category_id",json!(null)),("category_id",json!(0)),("limit",json!(21)),
+            ("application_response",json!("0")),("application_response",json!("62 10 C1")),
+            ("application_response",json!("00".repeat(4099))),("owner",json!("someone")),("region",json!("US"))] {
+            let mut args=valid.clone();args[key]=value;
+            assert!(convert("diagnostics_toyota_did",&args.to_string()).is_err(),"{key}");
+        }
+        let duplicate=valid.to_string().replacen("\"did\":4289","\"did\":4289,\"did\":4289",1);
+        assert!(convert("diagnostics_toyota_did",&duplicate).is_err());
+        let mut missing=valid;missing.as_object_mut().unwrap().remove("did");
+        assert!(convert("diagnostics_toyota_did",&missing.to_string()).is_err());
     }
     #[test]
     fn only_one_complete_native_call_can_request_an_action() {

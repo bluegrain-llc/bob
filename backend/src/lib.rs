@@ -24,9 +24,17 @@ mod claude;
 mod codex_server;
 mod conversation;
 mod deepseek;
+mod diagnostics;
+mod core_readings;
+mod elm_capture;
 mod gemini;
 mod model_output;
 mod openai;
+mod phone_diagnostics;
+mod phone_analysis;
+mod toyota_did;
+mod toyota_vehicle;
+mod toyota_vin;
 mod store;
 mod websocket;
 
@@ -91,6 +99,7 @@ pub struct Config {
     pub conversation_provider: ConversationProvider,
     pub codex_home: PathBuf,
     pub work_root: PathBuf,
+    pub diagnostics_root: Option<PathBuf>,
     pub transcription_timeout: Duration,
     pub codex_timeout: Duration,
     pub request_timeout: Duration,
@@ -231,6 +240,9 @@ impl Config {
                         .join("bob/requests")
                 }),
             transcription_timeout: Duration::from_secs(45),
+            diagnostics_root: env::var_os("BOB_DIAGNOSTICS_ROOT")
+                .filter(|p| !p.is_empty())
+                .map(PathBuf::from),
             codex_timeout: Duration::from_secs(90),
             request_timeout: Duration::from_secs(150),
         })
@@ -286,6 +298,10 @@ pub fn app(config: Config) -> anyhow::Result<Router> {
     codex_server::warm(&state);
     Ok(Router::new()
         .merge(conversation::routes())
+        .route(
+            "/v1/diagnostics/captures",
+            post(phone_diagnostics::upload).layer(DefaultBodyLimit::max(256 * 1024)),
+        )
         .route("/v1/socket", get(websocket::upgrade))
         .route("/v1/ask", post(ask))
         .route_layer(middleware::from_fn_with_state(state.clone(), authorize))

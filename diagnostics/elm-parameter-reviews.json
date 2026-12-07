@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-12-07",
+  "source": {
+    "id": "elm-electronics-datasheet",
+    "path": "reader-app-references/elmscan-toyota/elm-v23.pdf",
+    "url": "https://elmscansoft.ru/files/ELM327DSL%20v2.3.pdf",
+    "publisher": "Elm Electronics",
+    "hosting": "ELMScan vendor mirror; original publisher URL unavailable during this review",
+    "revision": "ELM327DSL v2.3, 98 pages",
+    "sha256": "40a50ed13129c611e3b54c16343e93a8a07ff757c6fe1c491675643ab61ea342",
+    "reuse": "Selected independently expressed format/numeric facts only; no PDF or tables distributed"
+  },
+  "report_format": {
+    "command_reference": "AT PPS",
+    "entry": "two hex slot digits, colon, two hex value digits, whitespace, N or F",
+    "N": "enabled",
+    "F": "disabled",
+    "slots_00_through_2F_include_unsupported_slots": true,
+    "complete_report_is_not_command_support_proof": true,
+    "version_string_is_not_hardware_proof": true,
+    "auto_execute": false
+  },
+  "parameters": [
+    {
+      "id": "1A",
+      "name": "protocol 5 fast-init active interval TiniL",
+      "milliseconds_per_count": 2.5,
+      "factory_value": 10,
+      "source_value_range_hex": "00..FF",
+      "change_effect": "D: after defaults are restored; report alone does not establish activation"
+    },
+    {
+      "id": "1B",
+      "name": "protocol 5 fast-init passive interval TiniH",
+      "milliseconds_per_count": 2.5,
+      "factory_value": 10,
+      "source_value_range_hex": "00..FF",
+      "change_effect": "D: after defaults are restored; report alone does not establish activation"
+    }
+  ]
+}

@@ -41,6 +41,7 @@ async fn main() -> anyhow::Result<()> {
                 std::path::PathBuf::from(std::env::var_os("HOME").unwrap()).join(".codex")
             }),
         work_root: std::env::temp_dir().join("bob-device-test-requests"),
+        diagnostics_root: None,
         transcription_timeout: Duration::from_secs(5),
         codex_timeout: Duration::from_secs(90),
         request_timeout: Duration::from_secs(120),

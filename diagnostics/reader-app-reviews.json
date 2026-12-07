@@ -1,0 +1,763 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-12-07",
+  "reviews": [
+    {
+      "id": "obd-auto-doctor-readiness",
+      "source_id": "obd-auto-doctor",
+      "application": "OBD Auto Doctor",
+      "scope": "Standard emissions diagnostics on compliant vehicles; no per-car fitment established",
+      "facts": {
+        "readiness_groups": [
+          "since DTCs cleared",
+          "this drive cycle"
+        ],
+        "multiple_ECU_support": "Vehicle-dependent; individual controller replies must stay distinct",
+        "exports": "Vendor describes text export of DTC/freeze-frame information",
+        "availability": "Vehicle must implement the requested feature"
+      },
+      "evidence_filenames": [
+        "features.html"
+      ],
+      "limits": "The vendor page is feature research, not an inspection-rule source or a recovered OEM metric database."
+    },
+    {
+      "id": "obd-auto-doctor-mobile-transports",
+      "source_id": "obd-auto-doctor",
+      "application": "OBD Auto Doctor",
+      "scope": "Reviewed application transport support, not this helper app",
+      "facts": {
+        "BLE": "Vendor says each adapter model needs dedicated software support",
+        "classic_Bluetooth_iOS": "Vendor lists specific Made-for-iPhone exceptions; arbitrary classic Bluetooth is not implied",
+        "mobile_USB": "Vendor states its Android/iOS apps do not support USB dongles"
+      },
+      "evidence_filenames": [
+        "adapters.html"
+      ],
+      "limits": "No physical adapter was tested. These application-specific limits are not universal limits of Android, iOS or ELM hardware."
+    },
+    {
+      "id": "obdlink-enhanced-versus-standard",
+      "source_id": "obdlink",
+      "application": "OBDLink / OBDwiz",
+      "scope": "App entitlement/coverage categories; explicit vendor example is a 2012 Chevrolet Malibu",
+      "facts": {
+        "OEM_DTCs_and_live_PIDs": "Vendor separates enhanced fault-code support from enhanced live-parameter support",
+        "2012_Chevrolet_Malibu_example": "The support article describes OEM DTC access but no Chevrolet OEM live parameters in its linked coverage document",
+        "module_lists": "Manufacturer module inventory is conditional; a vehicle may have only a subset",
+        "MXplus_exclusive_addons": "Reviewed article lists GM, Honda/Acura and Hyundai/Kia add-ons as MX+ exclusive"
+      },
+      "evidence_filenames": [
+        "enhanced.html",
+        "coverage-2021.pdf"
+      ],
+      "limits": "This is vendor app coverage, not proof that the car exposes no live data to other tools. The linked PDF is revision 2021-10-21 with mixed-market model lists. No PID requests/formulas or US engine fitment imported."
+    },
+    {
+      "id": "obdlink-ford-network-hardware",
+      "source_id": "obdlink",
+      "application": "OBDLink / FORScan interface research",
+      "scope": "Ford MS-CAN access and EX hardware feature claims; no verified model/ECU coverage",
+      "facts": {
+        "LX_with_Ford_addon": "Vendor says LX cannot reach Ford PIDs on MS-CAN even with the Ford software add-on",
+        "EX_network_switching": "EX vendor documents electronic HS-CAN/MS-CAN switching and Ford J1850 support",
+        "hardware_requirement": "Software definitions and interface network capability must both be present"
+      },
+      "evidence_filenames": [
+        "enhanced.html",
+        "ex.html"
+      ],
+      "limits": "No throughput, all-module or programming compatibility claim is independently verified. The reviewed EX product page also contains a current-batch computer-compatibility notice; it is not a purchase recommendation."
+    },
+    {
+      "id": "nisscan-platform-transports",
+      "source_id": "nissan-datascan",
+      "application": "Nissan DataScan",
+      "scope": "Platform-specific Consult I/II/III software and adapter requirements",
+      "facts": {
+        "Consult_I": "Both platforms use Consult I adapters; an OBDII-shaped plug does not establish generic ELM compatibility",
+        "NDS_II_Windows": "Vendor lists raw OBDII K-line/KKL or K+CAN cables",
+        "NDS_II_Android": "Vendor describes ELM327-based Bluetooth/WiFi/USB adapters and Consult II over K-line",
+        "NDS_III_Android": "Vendor describes ELM327-based adapters and Consult III over CAN, with some later vehicles still requiring K-line/NDS II",
+        "year_scope": "General build-year descriptions are selection leads only, not exact per-vehicle US model-year support"
+      },
+      "evidence_filenames": [
+        "adapters.html",
+        "nds2-android.html",
+        "nds2-windows.html",
+        "nds3-android.html"
+      ],
+      "limits": "No ELM clone or actual vehicle tested here. Do not transfer Windows interface requirements to Android or infer universal 2008 CAN transition."
+    },
+    {
+      "id": "nisscan-US-2000-altima-consult-I",
+      "source_id": "nissan-datascan",
+      "application": "Nissan DataScan I",
+      "kind": "reader_app_vehicle_scope_reference",
+      "scope": "Literal vendor-tested US 2000 Altima example",
+      "vehicle_scope": {
+        "dataset": "Nissan-Altima",
+        "model_years": [
+          2000
+        ],
+        "engine": null,
+        "market": "US explicitly stated by vendor",
+        "US_model_year_independently_verified": false
+      },
+      "facts": {
+        "vendor_profile": "Consult I adapter with an OBDII plug is required in the vendor list",
+        "engine": "Not stated for this exact listed year; not inferred from adjacent older entries"
+      },
+      "evidence_filenames": [
+        "vehicles.html",
+        "adapters.html"
+      ],
+      "limits": "Vendor-tested source claim only; no engine/ECU identity, source metric binding, generic ELM compatibility or physical validation here."
+    },
+    {
+      "id": "nisscan-2004-altima-QR25DE-consult-II",
+      "source_id": "nissan-datascan",
+      "application": "Nissan DataScan II",
+      "kind": "reader_app_vehicle_scope_reference",
+      "scope": "Literal vendor-tested Altima 2004 QR25DE ECM example; source region unspecified",
+      "vehicle_scope": {
+        "dataset": "Nissan-Altima",
+        "model_years": [
+          2004
+        ],
+        "engine": "QR25DE",
+        "market": "unspecified by vendor",
+        "US_model_year_independently_verified": false
+      },
+      "facts": {
+        "module": "ECM",
+        "vendor_profile": "Listed under NDS II tested vehicles; application platform must be selected separately"
+      },
+      "evidence_filenames": [
+        "vehicles.html",
+        "nds2-android.html",
+        "nds2-windows.html"
+      ],
+      "limits": "No chassis-derived year expansion or US-engine fitment inferred. No PID table or request/decoder binding recovered."
+    },
+    {
+      "id": "nisscan-2002-sentra-SE-R-QR25DE-consult-II",
+      "source_id": "nissan-datascan",
+      "application": "Nissan DataScan II",
+      "kind": "reader_app_vehicle_scope_reference",
+      "scope": "Literal vendor-tested Sentra 2002 SE-R QR25DE ECM example; source region unspecified",
+      "vehicle_scope": {
+        "dataset": "Nissan-Sentra",
+        "model_years": [
+          2002
+        ],
+        "engine": "QR25DE",
+        "trim": "SE-R",
+        "market": "unspecified by vendor",
+        "US_model_year_independently_verified": false
+      },
+      "facts": {
+        "module": "ECM",
+        "vendor_profile": "Listed under NDS II tested vehicles; no general all-Sentra/engine claim"
+      },
+      "evidence_filenames": [
+        "vehicles.html",
+        "nds2-android.html",
+        "nds2-windows.html"
+      ],
+      "limits": "No region, trim or model-year extrapolation, verified ECU identity, recovered PID table or metric applicability."
+    },
+    {
+      "id": "nisscan-logging-service-ideas",
+      "source_id": "nissan-datascan",
+      "application": "Nissan DataScan II Android",
+      "scope": "Documented user workflows, not executable helper service routines",
+      "facts": {
+        "video_with_data_log": "Vendor describes recording camera video alongside RPM/speed/brake/accelerator logs for later overlay",
+        "work_support": "Vendor describes idle air volume learning and clearing learned A/F state",
+        "logging": "ECM data/register selection and file recording are described"
+      },
+      "evidence_filenames": [
+        "nds2-functions.html"
+      ],
+      "limits": "Features inspire future helper workflows; exact service commands, ECU preconditions and validation are missing. No clear-learn, idle-learn or video synchronization implementation is claimed."
+    },
+    {
+      "id": "subiescope-interface-split",
+      "source_id": "subiescope",
+      "application": "SubieScope",
+      "scope": "Upstream application transport categories; no US vehicle mapping",
+      "facts": {
+        "K_line": "App distinguishes raw 4800-baud K-line/KKL or OpenPort transport from ASCII ELM standard OBD mode",
+        "CAN": "Newer CAN-only cars use a separate OBD mode; an OBD-shaped plug does not imply raw SSM K-line capability",
+        "upstream_validation": "README reports simulator development and a limited 2009 JDM STI/OpenPort experiment; Windows and other vehicles remain unverified there"
+      },
+      "evidence_filenames": [
+        "readme.md"
+      ],
+      "limits": "Source-version application claims only. No verified US model/year/ECU coverage, physical test by us, flash implementation or permission for external databases follows."
+    },
+    {
+      "id": "subiescope-external-data-rights",
+      "source_id": "subiescope",
+      "application": "SubieScope",
+      "scope": "License/provenance triage of application and external data",
+      "facts": {
+        "project_license": "GPL-3.0",
+        "external_definitions": "External logger/ECU definitions have separate unclear terms in the inspected project documents",
+        "generated_ECU_metadata": "KnownECU source attributes known_ecus.json to Merp/SubaruDefs; do not import under the app license",
+        "Mode22_data": "Generated extended PID data attributes OBDb CC-BY-SA-4.0; already acquired directly here"
+      },
+      "evidence_filenames": [
+        "readme.md"
+      ],
+      "limits": "Source-version application claims only. No verified US model/year/ECU coverage, physical test by us, flash implementation or permission for external databases follows."
+    },
+    {
+      "id": "subiescope-offline-analysis-ideas",
+      "source_id": "subiescope",
+      "application": "SubieScope",
+      "scope": "Feature research only; no metric formulas, ROM tables, service commands or thresholds imported",
+      "facts": {
+        "logging": "CSV logging, aligned traces and comparison views",
+        "virtual_dyno": "Vendor describes speed/RPM-derived estimates using mass/gearing/tyres; these require additional assumptions and are not implemented as a verified power measurement here",
+        "ROM_editor": "Project describes offline editing/comparison/checksum correction and experimental ROM reading; it states it never writes to the car",
+        "guided_tests": "Workflow ideas only; no threshold/repair verdicts or driving instructions imported"
+      },
+      "evidence_filenames": [
+        "readme.md"
+      ],
+      "limits": "Source-version application claims only. No verified US model/year/ECU coverage, physical test by us, flash implementation or permission for external databases follows."
+    },
+    {
+      "id": "mearman-ford-profile-scope",
+      "source_id": "mearman-obd",
+      "application": "Mearman OBD",
+      "scope": "Ford Focus and Ford Ranger selected HS-CAN module profiles, year unspecified",
+      "facts": {
+        "Ford_Focus_units": 9,
+        "Ford_Ranger_units": 20,
+        "module_addresses": "Source-qualified routes; some response offsets inferred, not observed",
+        "year_engine_scope": "Unspecified; no model/year metric applicability established",
+        "WMI": "Maker hint only; does not identify model or ECU",
+        "diagnostic_session": "Source-inferred profile selection; not executed or imported as a requirement"
+      },
+      "evidence_filenames": [
+        "license.txt",
+        "ford-focus.json",
+        "ford-ranger.json",
+        "ford-profiles.test.ts"
+      ],
+      "limits": "Application architecture/reference only. No recovered OEM metric definitions or complete model-wide support."
+    },
+    {
+      "id": "mearman-interface-and-offline-workflow",
+      "source_id": "mearman-obd",
+      "application": "Mearman OBD",
+      "scope": "Selected app transport and offline workflows",
+      "facts": {
+        "offline_web": "Installable offline web app alongside Node CLI",
+        "bus_requirements": "Extra manufacturer buses need suitable transceiver/wiring and adapter implementation; ELM-style syntax alone does not provide them",
+        "source_traceability": "Per-unit origin/inference notes and separate protocol/session fields are useful helper design patterns"
+      },
+      "evidence_filenames": [
+        "license.txt",
+        "readme.md",
+        "ford-gm-stellantis.md"
+      ],
+      "limits": "Upstream platform claims, not a completed mobile driver in this helper; no cited third-party table imported."
+    },
+    {
+      "id": "pcm-hammer-vehicle-page-provenance",
+      "source_id": "pcm-hammer-vehicle-docs",
+      "application": "PCM Hammer project documentation",
+      "scope": "Vehicle/ECU application list source quality",
+      "facts": {
+        "author_disclosure": "Maintainer identifies much of the vehicle information as copied from Google AI and invites corrections",
+        "readiness_use": "Exclude uncorroborated vehicle/year table claims from positive readiness; source-code OS mappings and PID layouts remain separate evidence"
+      },
+      "evidence_filenames": [
+        "supported-pcms.html"
+      ],
+      "limits": "A published project table is not independent primary automotive fitment evidence."
+    },
+    {
+      "id": "elmscan-older-toyota-scope",
+      "source_id": "elmscan-toyota",
+      "application": "ELMScan JDM Diagnostics",
+      "scope": "Vendor older Toyota platform/adapter claims; no exact US configuration binding",
+      "facts": {
+        "vehicle_range_claim": "Toyota/Lexus/Scion, built 1998..2010; Japanese/American/European/Thai markets",
+        "selected_module_claims": [
+          "engine",
+          "automatic transmission",
+          "ABS/VSC/TRC",
+          "SRS",
+          "suspension",
+          "immobilizer"
+        ],
+        "selected_read_features": [
+          "vehicle model/engine/VIN/CALID",
+          "DTCs and freeze frames",
+          "live transmission temperature and gear"
+        ],
+        "exact_US_model_year_engine_binding": false
+      },
+      "evidence_filenames": [
+        "app.html"
+      ],
+      "limits": "Public feature/hardware facts only. No request/bit layout/formula recovered, no exact US engine/ECU support, no physical test or licensed database reuse grant inferred."
+    },
+    {
+      "id": "elmscan-kline-init-requirements",
+      "source_id": "elmscan-toyota",
+      "application": "ELMScan JDM Diagnostics",
+      "scope": "Vendor older Toyota platform/adapter claims; no exact US configuration binding",
+      "facts": {
+        "interface_claims": [
+          "ELM-compatible",
+          "OBDLink",
+          "Bluetooth",
+          "BLE",
+          "Wi-Fi",
+          "USB"
+        ],
+        "some_module_initialization_requires_configurable_TIniL_TwUp": true,
+        "version_string_not_capability_proof": true,
+        "generic_adapter_lacks_required_timing_may_reach_fewer_modules": true,
+        "app_entitlement_does_not_add_missing_adapter_functions": true
+      },
+      "evidence_filenames": [
+        "faq.html",
+        "adapter.html"
+      ],
+      "limits": "Public feature/hardware facts only. No request/bit layout/formula recovered, no exact US engine/ECU support, no physical test or licensed database reuse grant inferred."
+    },
+    {
+      "id": "elmscan-active-versus-read-functions",
+      "source_id": "elmscan-toyota",
+      "application": "ELMScan JDM Diagnostics",
+      "scope": "Vendor older Toyota platform/adapter claims; no exact US configuration binding",
+      "facts": {
+        "vendor_lists_active_tests_clearing_adaptation_reset": true,
+        "feature_inventory_is_not_an_implemented_helper_action": true,
+        "no_vehicle_command_imported": true,
+        "no_generic_programming_or_flash_support_inferred": true
+      },
+      "evidence_filenames": [
+        "app.html"
+      ],
+      "limits": "Public feature/hardware facts only. No request/bit layout/formula recovered, no exact US engine/ECU support, no physical test or licensed database reuse grant inferred."
+    },
+    {
+      "id": "obdlink-toyota-TFT-unit-source-issue",
+      "source_id": "obdlink",
+      "application": "OBDLink transmission documentation source review",
+      "scope": "Selected source formula/unit comparison; no per-vehicle applicability",
+      "facts": {
+        "request_reference": "2182",
+        "article_unit_label": "celsius",
+        "article_pair_arithmetic": "unsigned16 * 7/1000 - 40",
+        "comparison": "This differs from the retained UltraGauge /256-40 Celsius rule; the unit label must be reviewed, not silently selected.",
+        "model_engine_year_scope": null,
+        "selected_value_policy": "no executable formula imported",
+        "healthy_minmax_policy": "UI display bounds are not healthy limits"
+      },
+      "evidence_filenames": [
+        "transmission.html"
+      ],
+      "limits": "Unresolved unit metadata; source formula is not imported as executable or used to replace an existing selected value. Vendor UI bounds do not establish healthy limits."
+    },
+    {
+      "id": "obdlink-ford-TFT-unit-source-issue",
+      "source_id": "obdlink",
+      "application": "OBDLink transmission documentation source review",
+      "scope": "Selected source formula/unit comparison; no per-vehicle applicability",
+      "facts": {
+        "request_reference": "221E1C",
+        "article_unit_label": "celsius",
+        "article_arithmetic": "signed16 * 9/80 + 32",
+        "comparison": "Same arithmetic as Fahrenheit conversion of signed16/16 Celsius. The Celsius label plus separate English conversion is held for review.",
+        "model_engine_year_scope": null,
+        "selected_value_policy": "no executable formula imported",
+        "does_not_resolve_all_raw_signedness_or_vehicle_fitment": true
+      },
+      "evidence_filenames": [
+        "transmission.html"
+      ],
+      "limits": "Unresolved unit metadata; source formula is not imported as executable or used to replace an existing selected value. Vendor UI bounds do not establish healthy limits."
+    },
+    {
+      "id": "arduino-honda-obd-architecture",
+      "source_id": "arduino-honda-obd",
+      "application": "kerpz/ArduinoHondaOBD",
+      "scope": "Author claims Honda ECU before2002 through proprietary3-pin DLC; no exact US Civic/CR-V year/engine mapping.",
+      "evidence_filenames": [
+        "readme.md"
+      ],
+      "facts": {
+        "upstream_support_claim": "Honda ECUs before2002",
+        "architecture": "Custom Arduino reads Honda proprietary DLC and emulates ELM/standard PID replies for Torque over HC-05 Bluetooth. An ELM-looking downstream interface does not prove a generic ELM dongle can speak the upstream Honda protocol.",
+        "hardware": "Dedicated interface MCU and appropriate vehicle electrical transceiver; source wiring alone is not a validated build recommendation.",
+        "fitment": "No exact US model/year/ECU mapping imported",
+        "reuse_state": "No repository license found in inspected tree; source code and metric corpus are not ported"
+      },
+      "auto_execute": false,
+      "vehicle_verified": false,
+      "status": "source_architecture_lead_only"
+    },
+    {
+      "id": "honda-ecu-data-reader-architecture",
+      "source_id": "honda-ecu-data-reader",
+      "application": "andgarriv/Honda-ECU-Data",
+      "scope": "README covers Honda3-pin1992..2001 and an author-tested1998 Civic D14A3 outside requested2000+; no inferred US2000 coverage.",
+      "evidence_filenames": [
+        "readme.md"
+      ],
+      "facts": {
+        "upstream_support_claim": "Honda proprietary3-pin1992..2001, author-tested1998 Civic D14A3",
+        "architecture": "Arduino direct ECU data reader with desktop display, not a generic ELM enhanced-PID table",
+        "field_limits": "Descriptions, table and implementation need cross-checks; the source labels speed scaling as assumed. No conversion imported as vehicle-ready.",
+        "fitment": "Named author example is1998, outside MY2000+; market unstated",
+        "reuse_state": "No repository license found in inspected tree; source code and metric corpus are not ported"
+      },
+      "auto_execute": false,
+      "vehicle_verified": false,
+      "status": "source_architecture_lead_only"
+    },
+    {
+      "id": "hello-obd2-corolla-2005-report",
+      "source_id": "hello-obd2",
+      "application": "hello-obd2 author demonstration",
+      "scope": "Author claims 2005 Corolla standard ISO9141 test; market/engine unknown.",
+      "facts": {
+        "reported_protocol": "ISO9141-2",
+        "reader_architecture": "Direct microcontroller K-line transceiver, not an ELM dongle test",
+        "screenshot_monitor_body_hex": "00072500",
+        "screenshot_data_level": "Four displayed Service01 PID01 data bytes only; no complete wire frame, ECU header, checksum or independent capture",
+        "published_support_list": "Held because formatter repeatedly tests the same high bit and mutates loop counter",
+        "simulator_image": "IMG_0831.jpeg is a simulator demo, not the Corolla observation",
+        "1999_Honda_example": "Outside requested MY2000+ scope",
+        "new_enhanced_definitions": 0
+      },
+      "evidence_filenames": [
+        "readme.md",
+        "reader.ino",
+        "corolla.png",
+        "simulator.jpg"
+      ],
+      "status": "source_research_lead_only",
+      "auto_execute": false,
+      "vehicle_verified": false,
+      "limits": "No metric definition, installed-module support, exact ECU binding or vehicle validation established.",
+      "kind": "reader_app_vehicle_scope_reference",
+      "vehicle_scope": {
+        "dataset": "Toyota-Corolla",
+        "model_years": [
+          2005
+        ],
+        "engine": null,
+        "market": "unspecified"
+      }
+    },
+    {
+      "id": "hello-obd2-source-issues",
+      "source_id": "hello-obd2",
+      "application": "hello-obd2 source audit",
+      "scope": "Static review of pinned source and inconsistent notices.",
+      "facts": {
+        "supported_PID_formatter": "format_01_00 repeatedly tests m[5+i]&0x80 without shifting the data byte and changes k inside its own loop. Published supported-PID lists are unreliable.",
+        "coolant_formula": "format_01_05 subtracts50; retained standard core review uses raw minus40. Source conversion is held.",
+        "receive_checksum": "iso_checksum is used for sending; static receive formatter does not validate incoming checksum before displaying values.",
+        "wiring_issue": "README labels DLC pin12 as power; ToCOM manual p11 shows DLC3 battery at16. Do not reuse wiring as a build instruction.",
+        "license_conflict": "GPLv3 files plus README noncommercial/no-redistribution restriction. No code port authorized by this review."
+      },
+      "evidence_filenames": [
+        "readme.md",
+        "reader.ino",
+        "license.txt",
+        "copying.txt"
+      ],
+      "status": "source_research_lead_only",
+      "auto_execute": false,
+      "vehicle_verified": false,
+      "limits": "No metric definition, installed-module support, exact ECU binding or vehicle validation established."
+    },
+    {
+      "id": "tocom-legacy-transport-and-ECU-selection",
+      "source_id": "tocom",
+      "application": "ToCOM vendor manual",
+      "scope": "Manual revision2019-11-13 pp13–14,21; Toyota family claims, not per-car assignments.",
+      "facts": {
+        "legacy_bus_speeds": [
+          "KWP2000-9600",
+          "KWP2000-10400"
+        ],
+        "bus_speed_is_not_host_console_baud": true,
+        "protocol_eras": "Vendor family-era table is not a universal year cutoff or protocol assignment to any planned car.",
+        "combined_engine_AT": "Older Engine and Autotransmission can be a combined ECU; lack of separate AT entry is not absence of transmission data.",
+        "multiple_ECU_variants": "Vehicle/model-year selection may still require choosing correct installed ECU variant.",
+        "live_data": "Available quantities depend on installed ECU/configuration. All-values polling can be slow on older vehicles.",
+        "automatic_parameter_writes": false
+      },
+      "evidence_filenames": [
+        "manual.pdf"
+      ],
+      "status": "source_research_lead_only",
+      "auto_execute": false,
+      "vehicle_verified": false,
+      "limits": "No metric definition, installed-module support, exact ECU binding or vehicle validation established."
+    },
+    {
+      "id": "tocom-interface-and-export-limits",
+      "source_id": "tocom",
+      "application": "ToCOM product and manual",
+      "scope": "Specialized smart USB interface and diagnostic workflow; no generic ELM interchangeability demonstrated.",
+      "facts": {
+        "interface": "Vendor packages dedicated smart USB-to-OBD interface and software. OS label ELM-USB Interface alone does not prove a generic ELM substitute.",
+        "diagnostic_XML": "Save ECU information exports diagnostic data, not flash memory (manual p17).",
+        "utility_menu": "Shown utilities may not apply to selected ECU; a visible menu is not executable compatibility (p23).",
+        "configuration_revision_limit": "2019 manual says CAN configuration writes, not KWP at that revision; no current universal or helper write capability inferred.",
+        "programming_implemented": false
+      },
+      "evidence_filenames": [
+        "product.html",
+        "manual.pdf"
+      ],
+      "status": "source_research_lead_only",
+      "auto_execute": false,
+      "vehicle_verified": false,
+      "limits": "No metric definition, installed-module support, exact ECU binding or vehicle validation established."
+    },
+    {
+      "id": "tocom-corolla-2000-module-claim",
+      "source_id": "tocom",
+      "application": "ToCOM public US coverage listing",
+      "scope": "Vendor-labelled US corolla 2000 1ZZ-FE; selected variant only.",
+      "facts": {
+        "vendor_engine_label": "1ZZ-FE",
+        "vendor_module_labels": [
+          "Airbag",
+          "ABS",
+          "Engine and Autotransmission"
+        ],
+        "DTC_checkbox_claim": "Listed modules have vendor DTC checkmarks; no command or layout extracted",
+        "count_policy": "Published numbers are vendor maximum feature counts, not recovered definitions or guaranteed available PIDs; not ingested as metrics.",
+        "engine_production_fitment_independently_verified": false,
+        "protocol_request_response_formula": null,
+        "generic_ELM_compatibility_established": false,
+        "source_context": "Other engine variants may be listed; this review selects only the named page.",
+        "manual_reference": "tocom-legacy-transport-and-ECU-selection"
+      },
+      "evidence_filenames": [
+        "corolla-us-2000-1zz-fe.html"
+      ],
+      "status": "source_research_lead_only",
+      "auto_execute": false,
+      "vehicle_verified": false,
+      "limits": "No metric definition, installed-module support, exact ECU binding or vehicle validation established.",
+      "kind": "reader_app_vehicle_scope_reference",
+      "vehicle_scope": {
+        "dataset": "Toyota-Corolla",
+        "model_years": [
+          2000
+        ],
+        "engine": "1ZZ-FE",
+        "market": "US_vendor_label_only"
+      }
+    },
+    {
+      "id": "tocom-corolla-2005-module-claim",
+      "source_id": "tocom",
+      "application": "ToCOM public US coverage listing",
+      "scope": "Vendor-labelled US corolla 2005 1ZZ-FE; selected variant only.",
+      "facts": {
+        "vendor_engine_label": "1ZZ-FE",
+        "vendor_module_labels": [
+          "Airbag",
+          "Immobiliser",
+          "Occupant Detection",
+          "ABS",
+          "Cruise Control",
+          "Engine and Autotransmission"
+        ],
+        "DTC_checkbox_claim": "Listed modules have vendor DTC checkmarks; no command or layout extracted",
+        "count_policy": "Published numbers are vendor maximum feature counts, not recovered definitions or guaranteed available PIDs; not ingested as metrics.",
+        "engine_production_fitment_independently_verified": false,
+        "protocol_request_response_formula": null,
+        "generic_ELM_compatibility_established": false,
+        "source_context": "Other engine variants may be listed; this review selects only the named page.",
+        "manual_reference": "tocom-legacy-transport-and-ECU-selection"
+      },
+      "evidence_filenames": [
+        "corolla-us-2005-1zz-fe.html"
+      ],
+      "status": "source_research_lead_only",
+      "auto_execute": false,
+      "vehicle_verified": false,
+      "limits": "No metric definition, installed-module support, exact ECU binding or vehicle validation established.",
+      "kind": "reader_app_vehicle_scope_reference",
+      "vehicle_scope": {
+        "dataset": "Toyota-Corolla",
+        "model_years": [
+          2005
+        ],
+        "engine": "1ZZ-FE",
+        "market": "US_vendor_label_only"
+      }
+    },
+    {
+      "id": "tocom-camry-2000-module-claim",
+      "source_id": "tocom",
+      "application": "ToCOM public US coverage listing",
+      "scope": "Vendor-labelled US camry 2000 5S-FE; selected variant only.",
+      "facts": {
+        "vendor_engine_label": "5S-FE",
+        "vendor_module_labels": [
+          "Airbag",
+          "Immobiliser",
+          "ABS",
+          "Engine and Autotransmission"
+        ],
+        "DTC_checkbox_claim": "Listed modules have vendor DTC checkmarks; no command or layout extracted",
+        "count_policy": "Published numbers are vendor maximum feature counts, not recovered definitions or guaranteed available PIDs; not ingested as metrics.",
+        "engine_production_fitment_independently_verified": false,
+        "protocol_request_response_formula": null,
+        "generic_ELM_compatibility_established": false,
+        "source_context": "Other engine variants may be listed; this review selects only the named page.",
+        "manual_reference": "tocom-legacy-transport-and-ECU-selection"
+      },
+      "evidence_filenames": [
+        "camry-us-2000-5s-fe.html"
+      ],
+      "status": "source_research_lead_only",
+      "auto_execute": false,
+      "vehicle_verified": false,
+      "limits": "No metric definition, installed-module support, exact ECU binding or vehicle validation established.",
+      "kind": "reader_app_vehicle_scope_reference",
+      "vehicle_scope": {
+        "dataset": "Toyota-Camry",
+        "model_years": [
+          2000
+        ],
+        "engine": "5S-FE",
+        "market": "US_vendor_label_only"
+      }
+    },
+    {
+      "id": "tocom-camry-2005-module-claim",
+      "source_id": "tocom",
+      "application": "ToCOM public US coverage listing",
+      "scope": "Vendor-labelled US camry 2005 2AZ-FE; selected variant only.",
+      "facts": {
+        "vendor_engine_label": "2AZ-FE",
+        "vendor_module_labels": [
+          "Airbag",
+          "Immobiliser",
+          "Occupant Detection",
+          "ABS",
+          "Cruise Control",
+          "Engine and Autotransmission"
+        ],
+        "DTC_checkbox_claim": "Listed modules have vendor DTC checkmarks; no command or layout extracted",
+        "count_policy": "Published numbers are vendor maximum feature counts, not recovered definitions or guaranteed available PIDs; not ingested as metrics.",
+        "engine_production_fitment_independently_verified": false,
+        "protocol_request_response_formula": null,
+        "generic_ELM_compatibility_established": false,
+        "source_context": "Other engine variants may be listed; this review selects only the named page.",
+        "manual_reference": "tocom-legacy-transport-and-ECU-selection"
+      },
+      "evidence_filenames": [
+        "camry-us-2005-2az-fe.html"
+      ],
+      "status": "source_research_lead_only",
+      "auto_execute": false,
+      "vehicle_verified": false,
+      "limits": "No metric definition, installed-module support, exact ECU binding or vehicle validation established.",
+      "kind": "reader_app_vehicle_scope_reference",
+      "vehicle_scope": {
+        "dataset": "Toyota-Camry",
+        "model_years": [
+          2005
+        ],
+        "engine": "2AZ-FE",
+        "market": "US_vendor_label_only"
+      }
+    },
+    {
+      "id": "tocom-rav4-2000-module-claim",
+      "source_id": "tocom",
+      "application": "ToCOM public US coverage listing",
+      "scope": "Vendor-labelled US rav4 2000 3S-FE; selected variant only.",
+      "facts": {
+        "vendor_engine_label": "3S-FE",
+        "vendor_module_labels": [
+          "Airbag",
+          "Engine and Autotransmission"
+        ],
+        "DTC_checkbox_claim": "Listed modules have vendor DTC checkmarks; no command or layout extracted",
+        "count_policy": "Published numbers are vendor maximum feature counts, not recovered definitions or guaranteed available PIDs; not ingested as metrics.",
+        "engine_production_fitment_independently_verified": false,
+        "protocol_request_response_formula": null,
+        "generic_ELM_compatibility_established": false,
+        "source_context": "Other engine variants may be listed; this review selects only the named page.",
+        "manual_reference": "tocom-legacy-transport-and-ECU-selection"
+      },
+      "evidence_filenames": [
+        "rav4-us-2000.html"
+      ],
+      "status": "source_research_lead_only",
+      "auto_execute": false,
+      "vehicle_verified": false,
+      "limits": "No metric definition, installed-module support, exact ECU binding or vehicle validation established.",
+      "kind": "reader_app_vehicle_scope_reference",
+      "vehicle_scope": {
+        "dataset": "Toyota-RAV4",
+        "model_years": [
+          2000
+        ],
+        "engine": "3S-FE",
+        "market": "US_vendor_label_only"
+      }
+    },
+    {
+      "id": "tocom-rav4-2005-module-claim",
+      "source_id": "tocom",
+      "application": "ToCOM public US coverage listing",
+      "scope": "Vendor-labelled US rav4 2005 2AZ-FE; selected variant only.",
+      "facts": {
+        "vendor_engine_label": "2AZ-FE",
+        "vendor_module_labels": [
+          "Airbag",
+          "Immobiliser",
+          "ABS",
+          "Cruise Control",
+          "Engine and Autotransmission"
+        ],
+        "DTC_checkbox_claim": "Listed modules have vendor DTC checkmarks; no command or layout extracted",
+        "count_policy": "Published numbers are vendor maximum feature counts, not recovered definitions or guaranteed available PIDs; not ingested as metrics.",
+        "engine_production_fitment_independently_verified": false,
+        "protocol_request_response_formula": null,
+        "generic_ELM_compatibility_established": false,
+        "source_context": "Other engine variants may be listed; this review selects only the named page.",
+        "manual_reference": "tocom-legacy-transport-and-ECU-selection"
+      },
+      "evidence_filenames": [
+        "rav4-us-2005.html"
+      ],
+      "status": "source_research_lead_only",
+      "auto_execute": false,
+      "vehicle_verified": false,
+      "limits": "No metric definition, installed-module support, exact ECU binding or vehicle validation established.",
+      "kind": "reader_app_vehicle_scope_reference",
+      "vehicle_scope": {
+        "dataset": "Toyota-RAV4",
+        "model_years": [
+          2005
+        ],
+        "engine": "2AZ-FE",
+        "market": "US_vendor_label_only"
+      }
+    }
+  ]
+}

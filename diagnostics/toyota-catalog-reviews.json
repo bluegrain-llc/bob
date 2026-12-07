@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "source_id": "toyota-diagnostics-catalog",
+  "repository": "kaikozlov/toyota-diagnostics",
+  "commit": "6df0e24d5e696a33d5dd3acd27234ec26e12cb56",
+  "folder": "references/kaikozlov--toyota-diagnostics",
+  "database": "catalog/evidence.sqlite",
+  "hashes": {
+    "README.md": "6db8076c7203ade2cbec1ded10cbb0bcbf49f287620c4259f59c7075b8db779d",
+    "catalog/README.md": "7b4c06bc71ebbfb1323ddd64b2c3919a4c288e65ca0d7fa7589586f144d43fce",
+    "catalog/catalog.sqlite": "421899d9cbc588e857d397f3c291d755d26b36de76193c86c15b1199a5aed2f4",
+    "internal/catalog/catalogtest/schema.sql": "870c42a1ae702609694ffc2d01f9f48da0e6ec3e0fe61ccaff64edd5d9c8d227",
+    "internal/catalog/product_legacy_rob.go": "d53135ae92f7aeae62df1673e087bdb67344086940328e1e1ed40071670a2add",
+    "internal/catalog/legacy_unknown_fields.go": "3f073615c774a86ab948ec47f3202e88e66f7d9e5773300f0e9467aa2f236b6b",
+    "internal/diagnostic/decode.go": "ca2626ebf131951fd29a14c218d64947b626173da4c13d72ee018458249b4f3b",
+    "internal/diagnostic/resolver.go": "2a31807ea769a21c88d84823ea97f3a8d2edf4dbf16f29af93ea6fecf06a5ab1",
+    "internal/catalog/source_coverage_test.go": "dfa56698ea7d4557f9edcd2a8842e868f04b7e1bf80c568e52e398a6ae20c846",
+    "tree.json": "da61df52b77ef4e042c72d2d128c6c5bcedea8c4ab76e8f84c4c8bfdb077ac7e",
+    "catalog/evidence.sqlite": "ff09ef63a171bf7c8386435bf9f83c4a7b84af28aa605733423244060eee1091"
+  },
+  "database_schema": "toyota-diagnostics-sqlite-v6",
+  "source_release": "2026.03.002.02",
+  "source_counts": {
+    "ecus": 6408,
+    "vehicle_definitions": 10789,
+    "signal_definitions": 68180,
+    "legacy_freeze_definitions": 52638,
+    "legacy_freeze_entries": 79879,
+    "legacy_response_defs": 0,
+    "legacy_condition_defs": 4550,
+    "item_occurrences": 3071547
+  },
+  "region_ECU_rows": {
+    "EU": 2136,
+    "JP": 2136,
+    "NA": 2136
+  },
+  "selected_entries": [
+    {
+      "region": "NA",
+      "category_id": 1,
+      "entry_id": 28
+    },
+    {
+      "region": "NA",
+      "category_id": 1,
+      "entry_id": 147
+    },
+    {
+      "region": "NA",
+      "category_id": 50,
+      "entry_id": 3893
+    },
+    {
+      "region": "NA",
+      "category_id": 50,
+      "entry_id": 3998
+    }
+  ],
+  "reuse": "No project LICENSE or database redistribution grant found in the inspected pinned tree/README. Catalog identifies GTSplus-derived source families and source records; project visibility does not supply OEM database rights. Originals remain ignored local research evidence. Publish independent inventory and four selected numeric/layout facts only; bounded local source queries, no source-code port, OEM help/DTC/state corpus or database redistribution.",
+  "limits": "Definition metadata only. Catalog generation values are source-family IDs, not model years. NA labels are source region, not installed US ECU fitment. No exact model/year/engine binding, byte-order/conversion-runtime verification, service/route/session recipe, decoded owner observation or vehicle command.",
+  "physical_validation_required_for_preparation": false,
+  "source_code_executed": false,
+  "membership_file": "legacy-memberships.json",
+  "membership_sha256": "a774de9c601cbdb7ec3865376bd751766a2817d83dfb5334972f306febbf7ae0",
+  "membership_categories": 950
+}

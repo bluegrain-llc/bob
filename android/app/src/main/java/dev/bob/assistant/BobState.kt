@@ -117,6 +117,18 @@ class BobPreferences(context: Context) {
             else if (data.getBoolean("local_transcription", true)) TranscriptionEngine.VOSK else TranscriptionEngine.OPENAI
         }
         set(value) { data.edit().putString("transcription_engine", value.name).apply() }
+    var obdHost: String
+        get() = data.getString("obd_host", "").orEmpty()
+        set(value) { data.edit().putString("obd_host", value).apply() }
+    var obdPort: Int
+        get() = data.getInt("obd_port", 35000)
+        set(value) { data.edit().putInt("obd_port", value).apply() }
+    var obdDataset: String
+        get() = data.getString("obd_dataset", "Ford-F-150").orEmpty()
+        set(value) { data.edit().putString("obd_dataset", value).apply() }
+    var obdYear: Int
+        get() = data.getInt("obd_year", 2000)
+        set(value) { data.edit().putInt("obd_year", value).apply() }
     var serverUrl: String
         get() = data.getString("server", BuildConfig.DEFAULT_SERVER_URL) ?: ""
         set(value) { data.edit().putString("server", value.trim().trimEnd('/')).apply() }

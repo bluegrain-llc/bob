@@ -631,6 +631,7 @@ mod tests {
                 codex_prepare_thread: false,
                 conversation_provider: ConversationProvider::Codex,
                 work_root: work,
+                diagnostics_root: None,
                 transcription_timeout: Duration::from_secs(1),
                 codex_timeout: Duration::from_secs(2),
                 request_timeout: Duration::from_secs(5),

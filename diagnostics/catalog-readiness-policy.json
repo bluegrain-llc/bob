@@ -1,0 +1,31 @@
+{
+  "id": "source_data_preparation_v1",
+  "physical_validation_required": false,
+  "purpose": "Prepare attributed diagnostic definitions for later live validation. This is separate from confirmed vehicle support, all-engine applicability, health or programming eligibility.",
+  "required_candidate_gates": [
+    "source_integrity",
+    "decoder_format",
+    "source_review_flags",
+    "nonnull_compiled_example",
+    "quantity_metadata",
+    "read_request_definition"
+  ],
+  "reject_candidate_gates": {
+    "source_year_claim": [
+      "blocked"
+    ],
+    "support_reports": [
+      "blocked"
+    ],
+    "explicit_response_route": [
+      "blocked"
+    ]
+  },
+  "year_scope": "An explicit source-year claim or a non-null upstream example for this recorded year supplies a scoped data candidate. Neither establishes every engine/ECU in the year.",
+  "separate_runtime_evidence": [
+    "configuration_metric_binding",
+    "vehicle_bus_adapter_evidence",
+    "implemented_acquisition"
+  ],
+  "coverage_limits": "Candidate fractions describe the imported OBDb inventory only. At-least-one-definition year coverage is not full metric/module coverage or completion of a named coverage cohort. EPA-listed year/configuration rows are a retained source inventory, not an exhaustive production census. Supplemental SSM/VPW/app references are not in this denominator."
+}

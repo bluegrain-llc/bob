@@ -1,0 +1,21 @@
+OBDb selected source-year measurement candidates
+
+https://github.com/OBDb
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Named cards and diagnostic_plan_metric use the retained original per-nameplate
+signal definitions and test cases under CC-BY-SA-4.0. Preserve the original
+repository/source URL, commit, source SHA-256, JSON pointer, license URL and
+applicable share-alike terms when distributing derived data. Each selected
+card entry retains these fields; original source/LICENSE bytes are checked.
+
+oem-measurement-selection.json selects logical signal IDs only. Repeating an
+existing definition across source-year cards does not create a new sensor or
+grant fitment for other years, engines, ECUs or transmissions. Fixture values
+are upstream examples, not independently observed physical measurements.
+
+The interpreter preserves selected source arithmetic and null policies. It
+does not substitute ScanGauge, UltraGauge or OBDLink formulas or units.
+No healthy ranges, manufacturer programming rights or automatic poll list
+are supplied. Source notices, including any request to contact the source
+maintainers before a product launch, remain applicable. No launch occurs here.

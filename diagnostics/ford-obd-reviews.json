@@ -1,0 +1,619 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-12-07",
+  "evidence_capture": {
+    "kind": "publisher_PDF_web_extracted_text",
+    "path": "manufacturer-references/ford-obd/reviewed-web-extracts.txt",
+    "sha256": "43ddaf657715b31f606ebd17dc57072f071635af5fead1b773ce6ca3efe7dead",
+    "limits": "Hash identifies the stored extracted text, not original PDF bytes. Direct downloads from both official hosts returned HTTP 403; PDF images and bytes were unavailable. Facts reviewed from publisher PDF text with page locators."
+  },
+  "documents": {
+    "gasoline-2000": {
+      "url": "https://www.fordservicecontent.com/ford_content/catalog/motorcraft/obdsm00C.pdf",
+      "model_year": 2000,
+      "fuel": "gasoline",
+      "pages": 57,
+      "revision_note": "Title states 2000 MY; extracted header states November 12, 2007 and includes tracked deletion artifacts. Do not apply to MY 2007."
+    },
+    "gasoline-2004": {
+      "url": "https://www.fordservicecontent.com/ford_content/catalog/motorcraft/OBDSM407.pdf",
+      "model_year": 2004,
+      "fuel": "gasoline",
+      "pages": 98,
+      "revision_note": "Title states 2004 MY. Extracted header year is truncated after November 12, 200; revision date is not reconstructed."
+    }
+  },
+  "monitor_tests": [
+    {
+      "document": "gasoline-2000",
+      "page": 29,
+      "layout": "j1850_tid_cid",
+      "id_a": "4A",
+      "id_b": "30",
+      "measurement": "EGR differential pressure",
+      "source_unit": "inH2O",
+      "signal": {
+        "id": "FORD_2000_4A_30",
+        "fmt": {
+          "len": 16,
+          "mul": 0.0078,
+          "unit": "inH2O",
+          "sign": true
+        }
+      },
+      "decoder_issue": null,
+      "software_scope": "Source says replaced by TID 49 in newer 2000 MY software; actual software identity required.",
+      "raw_encoding": "twos_complement"
+    },
+    {
+      "document": "gasoline-2000",
+      "page": 29,
+      "layout": "j1850_tid_cid",
+      "id_a": "49",
+      "id_b": "30",
+      "measurement": "EGR differential pressure",
+      "source_unit": "inH2O",
+      "signal": {
+        "id": "FORD_2000_49_30",
+        "fmt": {
+          "len": 16,
+          "mul": 0.0078,
+          "unit": "inH2O",
+          "add": -255.5904
+        }
+      },
+      "decoder_issue": null,
+      "software_scope": "Replacement for TID 4A; actual software identity required.",
+      "raw_encoding": "offset_binary"
+    },
+    {
+      "document": "gasoline-2000",
+      "page": 29,
+      "layout": "j1850_tid_cid",
+      "id_a": "4B",
+      "id_b": "30",
+      "measurement": "EGR vacuum-regulator duty cycle",
+      "source_unit": "source_percent",
+      "signal": null,
+      "decoder_issue": "Source factor 0.0000305 is retained as a claim; percent versus fractional unit convention requires review.",
+      "source_factor": 3.05e-05
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 35,
+      "layout": "j1850_tid_cid",
+      "id_a": "03",
+      "id_b": "02",
+      "measurement": "Downstream oxygen switching voltage",
+      "source_unit": "V",
+      "signal": {
+        "id": "FORD_2004_03_02",
+        "fmt": {
+          "len": 16,
+          "mul": 0.00098,
+          "unit": "V"
+        }
+      },
+      "decoder_issue": null,
+      "raw_encoding": "unsigned"
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 37,
+      "layout": "j1850_tid_cid",
+      "id_a": "04",
+      "id_b": "11",
+      "measurement": "Oxygen heater current",
+      "source_unit": "A",
+      "signal": {
+        "id": "FORD_2004_04_11",
+        "fmt": {
+          "len": 16,
+          "mul": 0.003906,
+          "unit": "A"
+        }
+      },
+      "decoder_issue": null,
+      "source_limit_roles": [
+        "maximum",
+        "minimum"
+      ],
+      "role_limit": "Document lists the same TID/CID for maximum and minimum entries. No direction or record role inferred.",
+      "raw_encoding": "unsigned"
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 37,
+      "layout": "j1850_tid_cid",
+      "id_a": "04",
+      "id_b": "21",
+      "measurement": "Oxygen heater current",
+      "source_unit": "A",
+      "signal": {
+        "id": "FORD_2004_04_21",
+        "fmt": {
+          "len": 16,
+          "mul": 0.003906,
+          "unit": "A"
+        }
+      },
+      "decoder_issue": null,
+      "source_limit_roles": [
+        "maximum",
+        "minimum"
+      ],
+      "role_limit": "Document lists the same TID/CID for maximum and minimum entries. No direction or record role inferred.",
+      "raw_encoding": "unsigned"
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 37,
+      "layout": "j1850_tid_cid",
+      "id_a": "04",
+      "id_b": "12",
+      "measurement": "Oxygen heater current",
+      "source_unit": "A",
+      "signal": {
+        "id": "FORD_2004_04_12",
+        "fmt": {
+          "len": 16,
+          "mul": 0.003906,
+          "unit": "A"
+        }
+      },
+      "decoder_issue": null,
+      "source_limit_roles": [
+        "maximum",
+        "minimum"
+      ],
+      "role_limit": "Document lists the same TID/CID for maximum and minimum entries. No direction or record role inferred.",
+      "raw_encoding": "unsigned"
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 37,
+      "layout": "j1850_tid_cid",
+      "id_a": "04",
+      "id_b": "22",
+      "measurement": "Oxygen heater current",
+      "source_unit": "A",
+      "signal": {
+        "id": "FORD_2004_04_22",
+        "fmt": {
+          "len": 16,
+          "mul": 0.003906,
+          "unit": "A"
+        }
+      },
+      "decoder_issue": null,
+      "source_limit_roles": [
+        "maximum",
+        "minimum"
+      ],
+      "role_limit": "Document lists the same TID/CID for maximum and minimum entries. No direction or record role inferred.",
+      "raw_encoding": "unsigned"
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 14,
+      "layout": "j1850_tid_cid",
+      "id_a": "30",
+      "id_b": "11",
+      "measurement": "Secondary-air oxygen voltage",
+      "source_unit": "V",
+      "signal": {
+        "id": "FORD_2004_30_11",
+        "fmt": {
+          "len": 16,
+          "mul": 0.00098,
+          "unit": "V"
+        }
+      },
+      "decoder_issue": null,
+      "engine_qualifier": "2.3L PZEV Focus; source page 13",
+      "priority_dataset_claim": "Ford-Focus",
+      "raw_encoding": "unsigned"
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 14,
+      "layout": "j1850_tid_cid",
+      "id_a": "30",
+      "id_b": "21",
+      "measurement": "Secondary-air oxygen voltage",
+      "source_unit": "V",
+      "signal": {
+        "id": "FORD_2004_30_21",
+        "fmt": {
+          "len": 16,
+          "mul": 0.00098,
+          "unit": "V"
+        }
+      },
+      "decoder_issue": null,
+      "engine_qualifier": "2.3L PZEV Focus; source page 13",
+      "priority_dataset_claim": "Ford-Focus",
+      "raw_encoding": "unsigned"
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 14,
+      "layout": "j1850_tid_cid",
+      "id_a": "31",
+      "id_b": "00",
+      "measurement": "Secondary-air oxygen lean time",
+      "source_unit": "s",
+      "signal": {
+        "id": "FORD_2004_31_00",
+        "fmt": {
+          "len": 16,
+          "mul": 0.125,
+          "unit": "s"
+        }
+      },
+      "decoder_issue": null,
+      "engine_qualifier": "2.3L PZEV Focus; source page 13",
+      "priority_dataset_claim": "Ford-Focus",
+      "raw_encoding": "unsigned"
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 41,
+      "layout": "j1850_tid_cid",
+      "id_a": "42",
+      "id_b": "11",
+      "measurement": "Conventional DPFE hose-test pressure",
+      "source_unit": "inH2O",
+      "signal": {
+        "id": "FORD_2004_42_11",
+        "fmt": {
+          "len": 16,
+          "mul": 0.0078,
+          "unit": "inH2O",
+          "add": -255.5904
+        }
+      },
+      "decoder_issue": null,
+      "system_qualifier": "conventional DPFE",
+      "raw_encoding": "offset_binary"
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 47,
+      "layout": "j1850_tid_cid",
+      "id_a": "43",
+      "id_b": "11",
+      "measurement": "ESM DPFE hose-test voltage",
+      "source_unit": "V",
+      "signal": null,
+      "decoder_issue": "Table identifies TID 43 but its conversion footnote names TID 45. Do not transfer that factor automatically.",
+      "system_qualifier": "ESM DPFE"
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 41,
+      "layout": "j1850_tid_cid",
+      "id_a": "42",
+      "id_b": "12",
+      "measurement": "Conventional DPFE hose-test pressure",
+      "source_unit": "inH2O",
+      "signal": {
+        "id": "FORD_2004_42_12",
+        "fmt": {
+          "len": 16,
+          "mul": 0.0078,
+          "unit": "inH2O",
+          "add": -255.5904
+        }
+      },
+      "decoder_issue": null,
+      "system_qualifier": "conventional DPFE",
+      "raw_encoding": "offset_binary"
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 47,
+      "layout": "j1850_tid_cid",
+      "id_a": "43",
+      "id_b": "12",
+      "measurement": "ESM DPFE hose-test voltage",
+      "source_unit": "V",
+      "signal": null,
+      "decoder_issue": "Table identifies TID 43 but its conversion footnote names TID 45. Do not transfer that factor automatically.",
+      "system_qualifier": "ESM DPFE"
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 42,
+      "layout": "j1850_tid_cid",
+      "id_a": "49",
+      "id_b": "30",
+      "measurement": "EGR flow-test differential pressure",
+      "source_unit": "inH2O",
+      "signal": {
+        "id": "FORD_2004_49_30",
+        "fmt": {
+          "len": 16,
+          "mul": 0.0078,
+          "unit": "inH2O",
+          "add": -255.5904
+        }
+      },
+      "decoder_issue": null,
+      "raw_encoding": "offset_binary"
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 42,
+      "layout": "j1850_tid_cid",
+      "id_a": "4B",
+      "id_b": "30",
+      "measurement": "EGR vacuum-regulator duty cycle",
+      "source_unit": "source_percent",
+      "signal": null,
+      "decoder_issue": "Source factor 0.0000305 is retained as a claim; percent versus fractional unit convention requires review.",
+      "source_factor": 3.05e-05
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 48,
+      "layout": "j1850_tid_cid",
+      "id_a": "45",
+      "id_b": "20",
+      "measurement": "ESM DPFE stuck-open-test voltage",
+      "source_unit": "V",
+      "signal": {
+        "id": "FORD_2004_45_20",
+        "fmt": {
+          "len": 16,
+          "mul": 7.63e-05,
+          "unit": "V"
+        }
+      },
+      "decoder_issue": null,
+      "system_qualifier": "ESM DPFE",
+      "alternative_source_conversion": {
+        "factor": 0.0156,
+        "unit": "ADC_counts"
+      },
+      "raw_encoding": "unsigned"
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 55,
+      "layout": "j1850_tid_cid",
+      "id_a": "4E",
+      "id_b": "31",
+      "measurement": "Stepper EGR MAP delta sum",
+      "source_unit": "inHg",
+      "signal": {
+        "id": "FORD_2004_4E_31",
+        "fmt": {
+          "len": 16,
+          "mul": 0.0078125,
+          "unit": "inHg"
+        }
+      },
+      "decoder_issue": null,
+      "source_limit_roles": [
+        "maximum",
+        "minimum"
+      ],
+      "raw_encoding": "unsigned"
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 55,
+      "layout": "j1850_tid_cid",
+      "id_a": "4F",
+      "id_b": "00",
+      "measurement": "Stepper EGR on-state MAP",
+      "source_unit": "inHg",
+      "signal": {
+        "id": "FORD_2004_4F_00",
+        "fmt": {
+          "len": 16,
+          "mul": 0.0078125,
+          "unit": "inHg"
+        }
+      },
+      "decoder_issue": null,
+      "raw_encoding": "unsigned"
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 35,
+      "layout": "can_mid_tid",
+      "id_a": "02",
+      "id_b": "01",
+      "measurement": "Oxygen 12 switching voltage",
+      "source_unit": "V",
+      "signal": null,
+      "decoder_issue": "CAN unit/scaling-ID record parsing is not implemented; J1850 factors must not be reused."
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 35,
+      "layout": "can_mid_tid",
+      "id_a": "06",
+      "id_b": "01",
+      "measurement": "Oxygen 22 switching voltage",
+      "source_unit": "V",
+      "signal": null,
+      "decoder_issue": "CAN unit/scaling-ID record parsing is not implemented; J1850 factors must not be reused."
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 35,
+      "layout": "can_mid_tid",
+      "id_a": "03",
+      "id_b": "01",
+      "measurement": "Oxygen 13 switching voltage",
+      "source_unit": "V",
+      "signal": null,
+      "decoder_issue": "CAN unit/scaling-ID record parsing is not implemented; J1850 factors must not be reused."
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 35,
+      "layout": "can_mid_tid",
+      "id_a": "07",
+      "id_b": "01",
+      "measurement": "Oxygen 23 switching voltage",
+      "source_unit": "V",
+      "signal": null,
+      "decoder_issue": "CAN unit/scaling-ID record parsing is not implemented; J1850 factors must not be reused."
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 37,
+      "layout": "can_mid_tid",
+      "id_a": "01",
+      "id_b": "81",
+      "measurement": "Oxygen 11 heater current",
+      "source_unit": "A",
+      "signal": null,
+      "decoder_issue": "CAN unit/scaling-ID record parsing is not implemented; J1850 factors must not be reused."
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 37,
+      "layout": "can_mid_tid",
+      "id_a": "05",
+      "id_b": "81",
+      "measurement": "Oxygen 21 heater current",
+      "source_unit": "A",
+      "signal": null,
+      "decoder_issue": "CAN unit/scaling-ID record parsing is not implemented; J1850 factors must not be reused."
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 37,
+      "layout": "can_mid_tid",
+      "id_a": "02",
+      "id_b": "81",
+      "measurement": "Oxygen 12 heater current",
+      "source_unit": "A",
+      "signal": null,
+      "decoder_issue": "CAN unit/scaling-ID record parsing is not implemented; J1850 factors must not be reused."
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 37,
+      "layout": "can_mid_tid",
+      "id_a": "06",
+      "id_b": "81",
+      "measurement": "Oxygen 22 heater current",
+      "source_unit": "A",
+      "signal": null,
+      "decoder_issue": "CAN unit/scaling-ID record parsing is not implemented; J1850 factors must not be reused."
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 37,
+      "layout": "can_mid_tid",
+      "id_a": "03",
+      "id_b": "81",
+      "measurement": "Oxygen 13 heater current",
+      "source_unit": "A",
+      "signal": null,
+      "decoder_issue": "CAN unit/scaling-ID record parsing is not implemented; J1850 factors must not be reused."
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 37,
+      "layout": "can_mid_tid",
+      "id_a": "07",
+      "id_b": "81",
+      "measurement": "Oxygen 23 heater current",
+      "source_unit": "A",
+      "signal": null,
+      "decoder_issue": "CAN unit/scaling-ID record parsing is not implemented; J1850 factors must not be reused."
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 14,
+      "layout": "can_mid_tid",
+      "id_a": "71",
+      "id_b": "80",
+      "measurement": "Secondary-air bank-1 oxygen voltage",
+      "source_unit": "V",
+      "signal": null,
+      "decoder_issue": "CAN unit/scaling-ID record parsing is not implemented; J1850 factors must not be reused.",
+      "engine_qualifier": "2.3L PZEV Focus; source page 13",
+      "priority_dataset_claim": "Ford-Focus"
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 14,
+      "layout": "can_mid_tid",
+      "id_a": "71",
+      "id_b": "81",
+      "measurement": "Secondary-air bank-2 oxygen voltage",
+      "source_unit": "V",
+      "signal": null,
+      "decoder_issue": "CAN unit/scaling-ID record parsing is not implemented; J1850 factors must not be reused.",
+      "engine_qualifier": "2.3L PZEV Focus; source page 13",
+      "priority_dataset_claim": "Ford-Focus"
+    },
+    {
+      "document": "gasoline-2004",
+      "page": 14,
+      "layout": "can_mid_tid",
+      "id_a": "71",
+      "id_b": "82",
+      "measurement": "Secondary-air oxygen lean time",
+      "source_unit": "s",
+      "signal": null,
+      "decoder_issue": "CAN unit/scaling-ID record parsing is not implemented; J1850 factors must not be reused.",
+      "engine_qualifier": "2.3L PZEV Focus; source page 13",
+      "priority_dataset_claim": "Ford-Focus"
+    }
+  ],
+  "applicability_facts": [
+    {
+      "id": "ford-2004-focus-23-pzev-secondary-air",
+      "document": "gasoline-2004",
+      "page": 13,
+      "dataset": "Ford-Focus",
+      "engine_displacement_l": 2.3,
+      "system": "secondary_air",
+      "fact": "The reviewed 2004 summary limits secondary-air equipment to 2.3L PZEV Focus.",
+      "engine_qualifier": "2.3L gasoline, PZEV configuration; does not cover every Focus engine.",
+      "dtcs": [
+        "P0411",
+        "P0412",
+        "P2257",
+        "P2258"
+      ],
+      "related_pages": [
+        14
+      ]
+    },
+    {
+      "id": "ford-2004-ranger-23-thermostat-heater",
+      "document": "gasoline-2004",
+      "page": 69,
+      "dataset": "Ford-Ranger",
+      "engine_displacement_l": 2.3,
+      "system": "thermostat_heater",
+      "fact": "The 2.3L Ranger example uses an electrically heated thermostat.",
+      "engine_qualifier": "Some 2.3L Ranger applications in this summary; exact calibration/ECU remains unidentified.",
+      "dtcs": [
+        "P1432",
+        "P0597"
+      ]
+    },
+    {
+      "id": "ford-2004-ranger-23-intake-swirl",
+      "document": "gasoline-2004",
+      "page": 70,
+      "dataset": "Ford-Ranger",
+      "engine_displacement_l": 2.3,
+      "system": "intake_manifold_swirl",
+      "fact": "The 2.3L Ranger intake-swirl example uses vacuum actuation and an electric solenoid.",
+      "engine_qualifier": "2.3L Ranger example; do not transfer other IMRC variants or all adjacent DTC rows.",
+      "dtcs": []
+    }
+  ]
+}

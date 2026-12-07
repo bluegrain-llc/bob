@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-12-07",
+  "document": {
+    "file": "pdfs/2dda2f7c0748cc0e.pdf",
+    "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2006/2006file6.pdf",
+    "sha256": "d2797119f1ba6ca9b89eddde1a79b06db8c4a0ccade2afc116b7c1daae3b55ae",
+    "bytes": 196461,
+    "text_file": "pdfs/2dda2f7c0748cc0e.txt",
+    "text_sha256": "cb9fccd082fcad9dc068ec4cdb7509acbe2ab6b578f382ed2e279fa8ad44ce9a",
+    "text_pages": 54
+  },
+  "year": 2006,
+  "engine_scope": [
+    {
+      "engine_rpo": "LU3",
+      "engine_liters": 4.3
+    },
+    {
+      "engine_rpo": "LR4",
+      "engine_liters": 4.8
+    },
+    {
+      "engine_rpo": "L33",
+      "engine_liters": 5.3
+    },
+    {
+      "engine_rpo": "L59",
+      "engine_liters": 5.3
+    },
+    {
+      "engine_rpo": "LM7",
+      "engine_liters": 5.3,
+      "hybrid": false
+    },
+    {
+      "engine_rpo": "LQ4",
+      "engine_liters": 6.0,
+      "cng": false
+    },
+    {
+      "engine_rpo": "LQ9",
+      "engine_liters": 6.0
+    },
+    {
+      "engine_rpo": "L18",
+      "engine_liters": 8.1
+    }
+  ],
+  "scope_page": 1,
+  "reviewed_pages": [
+    1,
+    2,
+    3,
+    5
+  ],
+  "criteria": [
+    {
+      "dtc": "P0102",
+      "page": 3,
+      "measurement": "MAF sensor frequency",
+      "unit": "Hz",
+      "operator": "<=",
+      "threshold": 1200,
+      "enable": {
+        "engine_runtime_seconds_min_inclusive": 2,
+        "engine_rpm_min_inclusive": 400,
+        "system_voltage_V_min_inclusive": 8,
+        "conditions_held_seconds_strictly_greater_than": 1
+      },
+      "sample_window": 40,
+      "threshold_sample_count": 6,
+      "sample_period_ms": 100,
+      "mil_type_source": "B",
+      "limits": "Numeric source criterion only. A sequence supplied at the stated cadence does not reproduce ECU scheduling, filtering, persistence, MIL behavior or a diagnosis. No request/PID, installed ECU or current software binding is supplied by this document."
+    },
+    {
+      "dtc": "P0103",
+      "page": 3,
+      "measurement": "MAF sensor frequency",
+      "unit": "Hz",
+      "operator": ">=",
+      "threshold": 13500,
+      "enable": {
+        "engine_runtime_seconds_min_inclusive": 2,
+        "engine_rpm_min_inclusive": 400,
+        "system_voltage_V_min_inclusive": 8,
+        "conditions_held_seconds_strictly_greater_than": 1
+      },
+      "sample_window": 24,
+      "threshold_sample_count": 18,
+      "sample_period_ms": 100,
+      "mil_type_source": "B",
+      "limits": "Numeric source criterion only. A sequence supplied at the stated cadence does not reproduce ECU scheduling, filtering, persistence, MIL behavior or a diagnosis. No request/PID, installed ECU or current software binding is supplied by this document."
+    }
+  ],
+  "source_issues": [
+    {
+      "id": "contradictory-ignition-voltage-inequality",
+      "pages": [
+        1,
+        2
+      ],
+      "dtcs": [
+        "P0030",
+        "P0036",
+        "P0050",
+        "P0056"
+      ],
+      "literal_numeric_expression": "10 > Ignition Voltage > 18 Volts",
+      "issue": "No numeric voltage can satisfy the printed inequality. No corrected sign/order is inferred.",
+      "executable": false
+    },
+    {
+      "id": "ECT-row-names-IAT-voltage",
+      "pages": [
+        5
+      ],
+      "dtcs": [
+        "P0118"
+      ],
+      "issue": "ECT circuit-high row names raw IAT in both voltage criteria. The quantity label conflicts with the described sensor. No substitution or executable criterion is enabled.",
+      "executable": false
+    }
+  ],
+  "limits": "Historical manufacturer source claims. RPO/year and LM7 hybrid or LQ4 CNG exclusions must remain explicit. Numeric sample comparisons are not healthy ranges, ECU fault-state reproduction or verified US vehicle/engine/ECU applicability. No Mode06 IDs or enhanced PID numbers are inferred from DTC codes."
+}

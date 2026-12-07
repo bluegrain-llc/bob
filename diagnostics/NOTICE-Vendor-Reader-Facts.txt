@@ -1,0 +1,67 @@
+ScanGauge selected engineering facts
+
+Linear Logic, LLC, ScanGauge XGauge category/detail and coding references:
+https://www.scangauge.com/support/x-gauge-commands/
+Copyright remains with Linear Logic. Selected numeric wire/conversion facts
+and independent summaries are retained with source URL/hash and qualifications.
+No license to redistribute entire documents, pages, images or compilations is
+asserted. Original vendor documents remain local ignored research evidence.
+
+UltraGauge MX1.4 supplement, June 29, 2023:
+https://ultra-gauge.com/ultragauge/support/UG-MX1.4-Supplement.pdf
+Copyright remains with its publisher. Only selected independent device-field
+facts/corrections are retained; original PDF/images/prose are not distributed.
+Vendor control bytes remain vendor fields, not generic ELM commands.
+
+Additional comparison evidence:
+PCM Hammer, GPL-3.0-only, Protocol.Logging.cs at
+742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550, supplies independently inspected
+physical GM target/tester header reversal; no upstream code is executed.
+Preserve its upstream source notices and LICENSE when distributing derived data.
+https://github.com/PcmHammer/PcmHammer
+
+OBDb/Ford-F-150, CC-BY-SA-4.0, retained source revision and hashes are in
+xgauge-reviews.json. The 1E1C signedness comparison is a limited formula fact,
+not vehicle-year compatibility. Preserve attribution, license link and share-
+alike obligations for distributed derived data. No source policy is overwritten.
+https://github.com/OBDb/Ford-F-150
+https://creativecommons.org/licenses/by-sa/4.0/
+
+ELMScan JDM Diagnostics / ELMScan Software:
+https://elmscansoft.ru/applications/elmscan-toyota
+https://elmscansoft.ru/articles/faq
+https://elmscansoft.ru/articles/adapter-select
+Only independently summarized feature, scope and interface facts are indexed.
+The public APK and native library remain local ignored research evidence.
+Archive/export inventory does not grant rights to distribute software or its
+internal database. No native library execution or license modification occurs.
+
+Elm Electronics ELM327DSL v2.3, pages 71, 72 and 75, hosted by ELMScan:
+https://elmscansoft.ru/files/ELM327DSL%20v2.3.pdf
+Selected PPS format and PP1A/1B numeric facts are independently expressed in
+elm-parameter-reviews.json. No PDF, images or complete tables are distributed.
+The original publisher download was unavailable during this review; the
+document bytes, publisher identity and mirror URL remain attributed separately.
+
+OBDLink transmission support article:
+https://support.obdlink.com/support/solutions/articles/43000708843
+Selected unit/formula inconsistencies remain source-review facts. No vendor
+table or executable metric definition is imported from that article.
+
+SECONS ToCOM public product, selected US Toyota coverage listings and manual:
+https://www.obdtester.com/tocom
+https://www.obdtester.com/tocom-eculist
+https://www.auto-diagnostics.info/pdf/tocom-manual-en.pdf
+Only independent summaries of six engine-labelled scope claims, interface
+requirements and diagnostic workflow limitations are indexed. Copyright stays
+with SECONS. No software, complete table, manual, image or PID database is
+redistributed. Listing maxima are not extracted parameter definitions.
+
+Bruce MacKinnon, hello-obd2, revision
+80a91f1e45f063d3475acfa572be8d9c109a12f2:
+https://github.com/brucemack/hello-obd2
+GPLv3 LICENSE/COPYING coexist with a README noncommercial/no-redistribution
+paragraph. This unresolved conflict does not supply a code-port permission.
+Only independent factual summaries, a four-byte displayed readiness body and
+source-defect descriptions are indexed. Code/images stay ignored local
+evidence. The Corolla author report and simulator demonstration stay distinct.

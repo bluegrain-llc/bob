@@ -1,0 +1,245 @@
+{
+  "id": "US-concrete-coverage-v1",
+  "status": "named_source_matrices_prepared_functional_and_configuration_gaps_open",
+  "region": "US",
+  "model_year_from": 2000,
+  "model_year_through": 2026,
+  "percentage_target": null,
+  "physical_validation_required_for_data_preparation": false,
+  "planning_basis": "Eight initial mainstream US nameplates selected from the existing research scope; not a claim these are the statistically top eight. Explicit year checkpoints are small preparation batches, not coverage of intervening years.",
+  "initial_nameplates": [
+    "Ford-F-150",
+    "Chevrolet-Silverado",
+    "Ford-Explorer",
+    "Toyota-Camry",
+    "Toyota-Corolla",
+    "Toyota-RAV4",
+    "Honda-Civic",
+    "Honda-CR-V"
+  ],
+  "cohorts": [
+    {
+      "id": "older-first",
+      "model_years": [
+        2000,
+        2005
+      ],
+      "nameplate_year_cards": 16,
+      "priority": 1
+    },
+    {
+      "id": "middle-years",
+      "model_years": [
+        2010,
+        2015
+      ],
+      "nameplate_year_cards": 16,
+      "priority": 2
+    },
+    {
+      "id": "recent-years",
+      "model_years": [
+        2020,
+        2025
+      ],
+      "nameplate_year_cards": 16,
+      "priority": 3
+    }
+  ],
+  "configuration_inventory": "For each card enumerate every retained EPA fuel/engine-displacement/cylinder/transmission/drivetrain row, preserving EPA IDs and missing values. Acquire exact engine/ECU/ROM evidence where definitions require it. EPA rows are planning variants, not PID compatibility or an exhaustive production census.",
+  "generic_emissions_workflow": [
+    "adapter capability and detected protocol",
+    "same-ECU supported-PID discovery",
+    "VIN and available ECU identity",
+    "stored DTCs",
+    "pending DTCs when supported",
+    "permanent DTCs when supported",
+    "freeze-frame when supported",
+    "readiness and MIL observations",
+    "selected supported core engine quantities"
+  ],
+  "core_standard_measurements": [
+    {
+      "id": "010C",
+      "name": "engine speed"
+    },
+    {
+      "id": "010D",
+      "name": "vehicle speed"
+    },
+    {
+      "id": "0105",
+      "name": "coolant temperature"
+    },
+    {
+      "id": "010F",
+      "name": "intake air temperature"
+    },
+    {
+      "id": "0146",
+      "name": "ambient air temperature"
+    },
+    {
+      "id": "0104",
+      "name": "calculated load"
+    },
+    {
+      "id": "0143",
+      "name": "absolute load"
+    },
+    {
+      "id": "0111",
+      "name": "throttle position"
+    },
+    {
+      "id": "0145",
+      "name": "relative throttle position"
+    },
+    {
+      "id": "0149",
+      "name": "accelerator pedal position D"
+    },
+    {
+      "id": "010B",
+      "name": "intake manifold absolute pressure"
+    },
+    {
+      "id": "0110",
+      "name": "mass airflow"
+    },
+    {
+      "id": "0133",
+      "name": "barometric pressure"
+    },
+    {
+      "id": "0106",
+      "name": "short-term fuel trim bank 1"
+    },
+    {
+      "id": "0107",
+      "name": "long-term fuel trim bank 1"
+    },
+    {
+      "id": "0108",
+      "name": "short-term fuel trim bank 2"
+    },
+    {
+      "id": "0109",
+      "name": "long-term fuel trim bank 2"
+    },
+    {
+      "id": "010E",
+      "name": "ignition advance"
+    },
+    {
+      "id": "0123",
+      "name": "fuel rail gauge pressure"
+    },
+    {
+      "id": "0142",
+      "name": "control module voltage"
+    },
+    {
+      "id": "012F",
+      "name": "fuel level"
+    },
+    {
+      "id": "011F",
+      "name": "engine run time"
+    },
+    {
+      "id": "0130",
+      "name": "warm-ups since clearing"
+    },
+    {
+      "id": "0121",
+      "name": "distance with MIL on"
+    }
+  ],
+  "quantity_requirement": "Every quantity is conditional on the selected ECU advertising and returning it. Unsupported/unknown/not-applicable are explicit outcomes, not manufactured values or a vehicle coverage failure.",
+  "enhanced_definition_backlog": [
+    {
+      "family": "Ford PWM and CAN",
+      "quantities": [
+        "transmission temperature",
+        "cylinder-head temperature",
+        "oil temperature",
+        "injector control pressure/duty",
+        "FICM voltage and sync where equipped"
+      ],
+      "starting_material": "47 selected ScanGauge recipes plus OBDb; engine-specific scales and qualifiers stay separate"
+    },
+    {
+      "family": "GM VPW and CAN",
+      "quantities": [
+        "transmission temperature",
+        "misfire/monitor evidence",
+        "available engine quantities"
+      ],
+      "starting_material": "195 VPW logger definitions, OBDb and GM primary monitor references; OS/year bindings remain separate"
+    },
+    {
+      "family": "Toyota",
+      "quantities": [
+        "transmission temperature where sourced",
+        "hybrid SOC/current/block voltage/temperature where sourced"
+      ],
+      "starting_material": "OBDb and 38 BETSY NHW20 definitions; Prius 2004..2009 is a separate explicit layout lane, not Camry/RAV4 compatibility"
+    },
+    {
+      "family": "Honda",
+      "quantities": [
+        "transmission/CVT temperature where sourced",
+        "available OEM engine quantities"
+      ],
+      "starting_material": "Inventory existing OBDb definitions first; do not promise a metric until source/route/formula exists"
+    }
+  ],
+  "additional_modules": [
+    "transmission",
+    "ABS/ESC",
+    "airbag/SRS",
+    "body/electrical"
+  ],
+  "module_delivery_rule": "Publish a separate module card per exact sourced configuration: read DTCs/identity first, then named live quantities. Generic emissions readiness never counts as ABS/SRS/body coverage. Unavailable definitions remain an explicit research gap.",
+  "adapter_lanes": [
+    {
+      "lane": "generic ELM-compatible",
+      "scope": "Supported standard read-only OBD and sourced simple OEM reads; require advertised protocol support, including PWM/VPW/ISO/KWP on older vehicles"
+    },
+    {
+      "lane": "enhanced interface",
+      "scope": "Explicit multi-bus switching, raw SSM/CCD/SCI, CAN FD, DoIP or J2534 when the source workflow requires it; do not infer support from an ELM version string"
+    }
+  ],
+  "definition_acceptance": [
+    "attributed retained reusable source",
+    "explicit protocol/request/response/filter",
+    "bit layout and unit/enum",
+    "formula and positive/negative/truncated test cases",
+    "source scope and runtime selector recorded",
+    "known conflicts block the affected value",
+    "queryable by AI and helper reference tools",
+    "no physical test gate"
+  ],
+  "live_feedback_record": [
+    "consented capture and owner",
+    "claimed year/make/model/engine/transmission",
+    "adapter model/firmware and detected capabilities",
+    "observed protocol and ECU identities",
+    "exact request and independent per-ECU raw reply",
+    "missing/negative/malformed responses",
+    "user symptom and operating conditions",
+    "decoder/source revision",
+    "reported outcome and any independent reference reading"
+  ],
+  "live_evidence_rule": "A user report is an observation with provenance. It does not automatically validate an entire model year, all ECUs, a healthy threshold or a programming procedure.",
+  "out_of_current_delivery": [
+    "actuator tests",
+    "fault clearing",
+    "coding/adaptations",
+    "key/security operations",
+    "ECU firmware writes"
+  ],
+  "next_deliverable": "Attach exact sourced OEM and module items to older-first configurations. Common DTC interpretation and frame00 formula binding are implemented; automate same-ECU/frame/route support/cause/quantity joins and direct native freeze-frame formula execution separately. Four core source issues, legacy0A and manufacturer additional frames remain explicit. All48 checkpoint matrices are materialized; physical validation remains deferred."
+}

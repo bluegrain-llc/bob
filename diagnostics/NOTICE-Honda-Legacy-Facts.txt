@@ -1,0 +1,25 @@
+Selected older Honda proprietary-interface facts
+
+Source: Philip Bordado / kerpz, ArduinoHondaOBD
+https://github.com/kerpz/ArduinoHondaOBD
+Inspected commit: 8e990713628a28197eda2bdf094662ca0c86b98a
+
+The inspected complete repository tree and README contain no LICENSE/COPYING
+file or explicit source-code reuse grant. Originals remain ignored local
+research evidence. This module independently expresses selected protocol,
+layout and arithmetic facts with attribution. It does not distribute or port
+upstream source code, images, a firmware binary or the full Torque CSV. No
+code/database redistribution permission is inferred from public visibility.
+
+The17 selected source channel definitions include two mutually exclusive RPM
+variants; they are not17 established vehicle sensors. The18 CSV bit layouts
+describe a private ELM emulator. Some disagree with discrete accesses in the
+source reader. Requests, units, names and computations remain source claims.
+The pre2002 scope and P2T/P30 reports establish no exact US model/year/engine
+binding, generic ELM vehicle access or equivalence with another Honda family.
+
+Independent decimal equations preserve selected integer operations and known
+source bugs. They are not an AVR compiler/float emulator or a Honda factory
+reference. Null/held values, raw bytes, variant differences and attribution
+must accompany derived candidate results. No healthy ranges or physical
+validation are established.

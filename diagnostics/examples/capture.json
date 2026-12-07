@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "owner": "local",
+  "origin": "simulator",
+  "vehicle": {
+    "reference": "generated-example-car",
+    "dataset": "Toyota-Camry",
+    "year": 2012,
+    "engine": "2GR-FE",
+    "drivetrain": "2WD"
+  },
+  "adapter": "Generated example, no physical dongle or vehicle",
+  "events": [
+    {
+      "observed_at": "2026-12-07T12:00:00Z",
+      "protocol": 6,
+      "request": "0904",
+      "transmit_id": "7DF",
+      "text": "7E8 10 13 49 04 01 33 30 36\n7E8 21 37 37 30 30 30 00 00\n7E8 22 00 00 00 00 00 00 00"
+    },
+    {
+      "observed_at": "2026-12-07T12:00:01Z",
+      "protocol": 6,
+      "request": "0906",
+      "transmit_id": "7DF",
+      "text": "7E9 07 49 06 01 89 AB CD EF"
+    },
+    {
+      "observed_at": "2026-12-07T12:00:02Z",
+      "protocol": 6,
+      "request": "010C",
+      "transmit_id": "7DF",
+      "text": "7E8 04 41 0C 1A F8"
+    }
+  ]
+}

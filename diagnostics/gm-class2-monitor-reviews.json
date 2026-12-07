@@ -1,0 +1,655 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-12-07",
+  "document": {
+    "provider": "General Motors",
+    "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/GM%20Class2%20mode%20%2406%20data%20final_dm.pdf",
+    "file": "class2-mode06.pdf",
+    "sha256": "d135251b0fa1f050205ff5f72555e162893bee9e7f4c1c3d64f6855e8a98efd7",
+    "pages": 16,
+    "revision_note": "J1850/Class2 rev3; publication date not established; historical reference, not current service guidance",
+    "reuse": "Copyrighted manufacturer reference. Independently expressed facts and identifiers only; no license to redistribute the full document or prose is inferred."
+  },
+  "review_limits": [
+    "Table IDs are literal manufacturer TID/CID labels; CID bit 7 is not stripped or normalized.",
+    "Clauses reproduce manufacturer scope claims. Their model/year/engine combinations are not independent proof each vehicle configuration existed.",
+    "Buick LaCross and Saab 9.7 are literal source spellings; no unreviewed aliases are applied.",
+    "Trailblazer and Envoy are marked all by the source, still limited to the stated engines.",
+    "VIN engine code is a supplied source-specific engine discriminator; it is not a universal VIN decoder.",
+    "Source scope matches supplied claims only. No ECU identity, monitor support/completion, US fleet denominator or physical validation is established."
+  ],
+  "rules": [
+    {
+      "footnote": 1,
+      "page": 12,
+      "table_id_pairs": [
+        {
+          "tid": "02",
+          "cid": "10"
+        },
+        {
+          "tid": "02",
+          "cid": "12"
+        },
+        {
+          "tid": "02",
+          "cid": "20"
+        },
+        {
+          "tid": "02",
+          "cid": "26"
+        },
+        {
+          "tid": "02",
+          "cid": "46"
+        },
+        {
+          "tid": "04",
+          "cid": "20"
+        },
+        {
+          "tid": "04",
+          "cid": "30"
+        },
+        {
+          "tid": "07",
+          "cid": "0D"
+        },
+        {
+          "tid": "0C",
+          "cid": "20"
+        },
+        {
+          "tid": "0C",
+          "cid": "30"
+        }
+      ],
+      "effect": "Rows marked with footnote 1 use signed 16-bit two-complement arithmetic. The source also notes a phase-out under CARB 98-01. This does not select a vehicle or supply a complete scaling formula.",
+      "scope_clauses": [],
+      "table_rows": [
+        {
+          "tid": "02",
+          "cid": "10",
+          "table_limit_type": "1-Low"
+        },
+        {
+          "tid": "02",
+          "cid": "12",
+          "table_limit_type": "0-High"
+        },
+        {
+          "tid": "02",
+          "cid": "20",
+          "table_limit_type": "0-High"
+        },
+        {
+          "tid": "02",
+          "cid": "26",
+          "table_limit_type": "0-High"
+        },
+        {
+          "tid": "02",
+          "cid": "46",
+          "table_limit_type": "1-Low"
+        },
+        {
+          "tid": "04",
+          "cid": "20",
+          "table_limit_type": "0-High"
+        },
+        {
+          "tid": "04",
+          "cid": "30",
+          "table_limit_type": "0-High"
+        },
+        {
+          "tid": "07",
+          "cid": "0D",
+          "table_limit_type": "0-High"
+        },
+        {
+          "tid": "0C",
+          "cid": "20",
+          "table_limit_type": "0-High"
+        },
+        {
+          "tid": "0C",
+          "cid": "30",
+          "table_limit_type": "0-High"
+        }
+      ]
+    },
+    {
+      "footnote": 2,
+      "page": 12,
+      "table_id_pairs": [
+        {
+          "tid": "05",
+          "cid": "0D"
+        },
+        {
+          "tid": "05",
+          "cid": "8D"
+        }
+      ],
+      "effect": "Value and limit fields may use signed 16-bit encoding (8000..7FFF representing -32768..32767). The source wording leaves encoding uncertain; no automatic reinterpretation is enabled.",
+      "model_years": [
+        2004
+      ],
+      "scope_clauses": [
+        {
+          "model_labels": [
+            "Saturn LS",
+            "Pontiac Grand Am",
+            "Pontiac Sunfire",
+            "Oldsmobile Alero",
+            "Chevrolet Cavalier",
+            "Chevrolet Classic"
+          ],
+          "engines": [
+            {
+              "liters": 2.2,
+              "vin_engine_code": "F"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "footnote": 3,
+      "page": 12,
+      "table_id_pairs": [
+        {
+          "tid": "05",
+          "cid": "43"
+        },
+        {
+          "tid": "05",
+          "cid": "44"
+        }
+      ],
+      "effect": "The two referenced test limits may be interchanged. Do not swap them automatically or trust either as an independent fault threshold.",
+      "model_years": [
+        2004,
+        2005
+      ],
+      "scope_clauses": [
+        {
+          "engines": [
+            {
+              "liters": 4.6,
+              "vin_engine_code": "Y"
+            },
+            {
+              "liters": 4.6,
+              "vin_engine_code": "9"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "footnote": 4,
+      "page": 13,
+      "table_id_pairs": [
+        {
+          "tid": "0E",
+          "cid": "12"
+        },
+        {
+          "tid": "05",
+          "cid": "0A"
+        }
+      ],
+      "effect": "The source identifies these test values as invalid for the specified trucks and engines.",
+      "model_years": [
+        2004,
+        2005
+      ],
+      "scope_clauses": [
+        {
+          "engines": [
+            {
+              "liters": 2.8,
+              "vin_engine_code": "8"
+            },
+            {
+              "liters": 3.5,
+              "vin_engine_code": "6"
+            }
+          ],
+          "truck": true
+        }
+      ]
+    },
+    {
+      "footnote": 5,
+      "page": 13,
+      "table_id_pairs": [
+        {
+          "tid": "04",
+          "cid": "61"
+        },
+        {
+          "tid": "04",
+          "cid": "71"
+        }
+      ],
+      "effect": "For these parallel-hybrid trucks the reported high-limit indication should be a low limit. The source specifies greater-than and less-than comparisons but leaves equality unspecified.",
+      "model_years": [
+        2004,
+        2005,
+        2006,
+        2007
+      ],
+      "scope_clauses": [
+        {
+          "engines": [
+            {
+              "liters": 5.3,
+              "vin_engine_code": "T"
+            }
+          ],
+          "truck": true,
+          "parallel_hybrid": true
+        }
+      ]
+    },
+    {
+      "footnote": 6,
+      "page": 13,
+      "table_id_pairs": [
+        {
+          "tid": "0A",
+          "cid": "01"
+        }
+      ],
+      "effect": "When the raw limit is 58 hex (88 decimal, printed 8.8 seconds), the source identifies invalid or possibly invalid results using the test value and P0446 set-status. Other combinations do not establish validity.",
+      "model_years": [
+        2007
+      ],
+      "scope_clauses": [
+        {
+          "model_labels": [
+            "Buick Rendezvous"
+          ],
+          "engines": [
+            {
+              "liters": 3.5,
+              "vin_engine_code": "8"
+            }
+          ]
+        },
+        {
+          "model_labels": [
+            "Buick LaCross"
+          ],
+          "engines": [
+            {
+              "liters": 3.8,
+              "vin_engine_code": "2"
+            }
+          ]
+        },
+        {
+          "model_labels": [
+            "Pontiac Grand Prix"
+          ],
+          "engines": [
+            {
+              "liters": 3.8,
+              "vin_engine_code": "2"
+            },
+            {
+              "liters": 3.8,
+              "vin_engine_code": "4"
+            }
+          ]
+        }
+      ],
+      "trigger_raw_limit": 88
+    },
+    {
+      "footnote": 7,
+      "page": 14,
+      "table_id_pairs": [
+        {
+          "tid": "0A",
+          "cid": "0C"
+        },
+        {
+          "tid": "0A",
+          "cid": "0D"
+        }
+      ],
+      "effect": "For the listed configurations a reported zero limit should be replaced by an inclusive upper bound of one count.",
+      "model_years": [
+        2005,
+        2006
+      ],
+      "scope_clauses": [
+        {
+          "model_labels": [
+            "Chevrolet Colorado",
+            "GMC Canyon",
+            "Hummer H3"
+          ],
+          "engines": [
+            {
+              "liters": 2.8,
+              "vin_engine_code": "8"
+            },
+            {
+              "liters": 3.5,
+              "vin_engine_code": "6"
+            }
+          ]
+        },
+        {
+          "model_labels": [
+            "Chevrolet Trailblazer",
+            "GMC Envoy",
+            "Buick Rainier",
+            "Saab 9.7",
+            "Isuzu Ascender"
+          ],
+          "engines": [
+            {
+              "liters": 4.2,
+              "vin_engine_code": "S"
+            }
+          ]
+        },
+        {
+          "model_labels": [
+            "Chevrolet Malibu"
+          ],
+          "engines": [
+            {
+              "liters": 2.2,
+              "vin_engine_code": "F"
+            }
+          ]
+        },
+        {
+          "model_labels": [
+            "Chevrolet Cobalt"
+          ],
+          "engines": [
+            {
+              "liters": 2.0,
+              "vin_engine_code": "P"
+            }
+          ],
+          "variant": "SS",
+          "source_label": "Chevrolet Cobalt SS"
+        },
+        {
+          "model_labels": [
+            "Saturn ION"
+          ],
+          "engines": [
+            {
+              "liters": 2.0,
+              "vin_engine_code": "P"
+            }
+          ],
+          "variant": "Redline",
+          "source_label": "Saturn ION Redline"
+        }
+      ],
+      "trigger_raw_limit": 0,
+      "replacement_threshold": {
+        "raw": 1,
+        "printed": "1",
+        "unit": "count"
+      }
+    },
+    {
+      "footnote": 8,
+      "page": 15,
+      "table_id_pairs": [
+        {
+          "tid": "0A",
+          "cid": "0B"
+        }
+      ],
+      "effect": "For the listed configurations a reported zero limit should be replaced by an inclusive upper bound selected using the current active-status of P0450. Printed and raw thresholds are separate source facts; no ratio scaling is inferred.",
+      "model_years": [
+        2005,
+        2006
+      ],
+      "scope_clauses": [
+        {
+          "model_labels": [
+            "Chevrolet Colorado",
+            "GMC Canyon",
+            "Hummer H3"
+          ],
+          "engines": [
+            {
+              "liters": 2.8,
+              "vin_engine_code": "8"
+            },
+            {
+              "liters": 3.5,
+              "vin_engine_code": "6"
+            }
+          ]
+        },
+        {
+          "model_labels": [
+            "Chevrolet Trailblazer",
+            "GMC Envoy",
+            "Buick Rainier",
+            "Saab 9.7",
+            "Isuzu Ascender"
+          ],
+          "engines": [
+            {
+              "liters": 4.2,
+              "vin_engine_code": "S"
+            }
+          ]
+        },
+        {
+          "model_labels": [
+            "Chevrolet Malibu"
+          ],
+          "engines": [
+            {
+              "liters": 2.2,
+              "vin_engine_code": "F"
+            }
+          ]
+        },
+        {
+          "model_labels": [
+            "Chevrolet Cobalt"
+          ],
+          "engines": [
+            {
+              "liters": 2.0,
+              "vin_engine_code": "P"
+            }
+          ],
+          "variant": "SS",
+          "source_label": "Chevrolet Cobalt SS"
+        },
+        {
+          "model_labels": [
+            "Saturn ION"
+          ],
+          "engines": [
+            {
+              "liters": 2.0,
+              "vin_engine_code": "P"
+            }
+          ],
+          "variant": "Redline",
+          "source_label": "Saturn ION Redline"
+        }
+      ],
+      "trigger_raw_limit": 0,
+      "replacement_thresholds": {
+        "not_currently_active": {
+          "raw": 186,
+          "printed": "0.7299"
+        },
+        "currently_active": {
+          "raw": 102,
+          "printed": "0.4000"
+        }
+      }
+    },
+    {
+      "footnote": 9,
+      "page": 16,
+      "table_id_pairs": [
+        {
+          "tid": "0A",
+          "cid": "0A"
+        }
+      ],
+      "effect": "For the listed configurations a reported zero limit should be replaced by the engine/model-group upper bound selected using the current active-status of P0450. Printed and raw thresholds are retained without deriving ratio scaling.",
+      "model_years": [
+        2005,
+        2006
+      ],
+      "scope_clauses": [
+        {
+          "model_labels": [
+            "Chevrolet Colorado",
+            "GMC Canyon"
+          ],
+          "engines": [
+            {
+              "liters": 2.8,
+              "vin_engine_code": "8"
+            },
+            {
+              "liters": 3.5,
+              "vin_engine_code": "6"
+            }
+          ],
+          "group": "A"
+        },
+        {
+          "model_labels": [
+            "Hummer H3"
+          ],
+          "engines": [
+            {
+              "liters": 3.5,
+              "vin_engine_code": "6"
+            }
+          ],
+          "group": "B"
+        },
+        {
+          "model_labels": [
+            "Chevrolet Trailblazer",
+            "GMC Envoy",
+            "Buick Rainier",
+            "Saab 9.7",
+            "Isuzu Ascender"
+          ],
+          "engines": [
+            {
+              "liters": 4.2,
+              "vin_engine_code": "S"
+            }
+          ],
+          "group": "C"
+        },
+        {
+          "model_labels": [
+            "Chevrolet Malibu"
+          ],
+          "engines": [
+            {
+              "liters": 2.2,
+              "vin_engine_code": "F"
+            }
+          ],
+          "group": "D"
+        },
+        {
+          "model_labels": [
+            "Chevrolet Cobalt"
+          ],
+          "engines": [
+            {
+              "liters": 2.0,
+              "vin_engine_code": "P"
+            }
+          ],
+          "variant": "SS",
+          "source_label": "Chevrolet Cobalt SS",
+          "group": "E"
+        },
+        {
+          "model_labels": [
+            "Saturn ION"
+          ],
+          "engines": [
+            {
+              "liters": 2.0,
+              "vin_engine_code": "P"
+            }
+          ],
+          "variant": "Redline",
+          "source_label": "Saturn ION Redline",
+          "group": "E"
+        }
+      ],
+      "trigger_raw_limit": 0,
+      "replacement_thresholds": {
+        "not_currently_active": {
+          "A": {
+            "raw": 161,
+            "printed": "0.6300"
+          },
+          "B": {
+            "raw": 140,
+            "printed": "0.5499"
+          },
+          "C": {
+            "raw": 166,
+            "printed": "0.6500"
+          },
+          "D": {
+            "raw": 102,
+            "printed": "0.4000"
+          },
+          "E": {
+            "raw": 128,
+            "printed": "0.5000"
+          }
+        },
+        "currently_active": {
+          "A": {
+            "raw": 115,
+            "printed": "0.4500"
+          },
+          "B": {
+            "raw": 89,
+            "printed": "0.3499"
+          },
+          "C": {
+            "raw": 89,
+            "printed": "0.3499"
+          },
+          "D": {
+            "raw": 89,
+            "printed": "0.3499"
+          },
+          "E": {
+            "raw": 84,
+            "printed": "0.3302"
+          }
+        }
+      }
+    }
+  ]
+}

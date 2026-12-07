@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "kind": "vehicle-install-route-v1",
+  "source_id": "toyota-diagnostics-catalog",
+  "repository": "kaikozlov/toyota-diagnostics",
+  "commit": "6df0e24d5e696a33d5dd3acd27234ec26e12cb56",
+  "folder": "references/kaikozlov--toyota-diagnostics",
+  "base_review_sha256": "47cbd43f11e16cdc3891313f4f57e50b154f0bae7fc8201b6b044a4b02f11553",
+  "did_review_sha256": "9f51ea7f5b07daa9806fd4e43cdb5baee6e9b8f215964b0a56b90e4721ba9ae8",
+  "additional_hashes": {
+    "internal/catalog/vehicle_index.go": "d40243904b6b8a22d7256fd6f3a272738abe8151005f7b15fe6678473cefbef9",
+    "internal/catalog/vehicle_index_test.go": "774459e4f7627614a3d5e987383da02ed34f34a1b699f91907bc691bddd85dcc",
+    "internal/catalog/topology_access.go": "bdf9a981da771e788c0ab9c98b10d24d1952ab4596d31bf0c3f92d3084e727fe",
+    "internal/diagnostic/resolver_test.go": "462e8b146f42884bb369e5f98081a061e66e54f37c95ba3e6435d87ed115631d"
+  },
+  "selected_examples": [
+    {
+      "region": "NA",
+      "vehicle_type": 10042,
+      "dataset_research_lead": "Toyota-Camry",
+      "source_label": "Camry"
+    },
+    {
+      "region": "NA",
+      "vehicle_type": 10099,
+      "dataset_research_lead": "Toyota-Corolla",
+      "source_label": "Corolla"
+    },
+    {
+      "region": "NA",
+      "vehicle_type": 10245,
+      "dataset_research_lead": "Toyota-RAV4",
+      "source_label": "Rav4"
+    }
+  ],
+  "limits": "Source vehicle/install/category/route associations only. Vehicle type and generation are source selectors, not model years or verified US engine/ECU fitment. Repeated variants/sets/rows remain distinct. No inferred missing route, bitrate, service/session, sensor availability, generic ELM capability, healthy range or vehicle connection. VIN/probe selection and unresolved transport semantics remain separate.",
+  "reuse": "No project LICENSE or database redistribution grant found in the inspected pinned tree/README. Catalog identifies GTSplus-derived source families and source records; project visibility does not supply OEM database rights. Originals remain ignored local research evidence. Publish independent inventory and four selected numeric/layout facts only; bounded local source queries, no source-code port, OEM help/DTC/state corpus or database redistribution."
+}
