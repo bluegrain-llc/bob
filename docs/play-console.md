@@ -48,4 +48,10 @@ apksigner verify --print-certs path/to/garageaid.apk
 
 GitHub `garageaid-*-preview.apk` builds use the Android debug signing identity for sideload testing. They are not Play production builds or proof of ownership of a production signing key. Public release builds embed no server URL or access token; configure your server in the app. Changing the package from `dev.bob.assistant` creates a separate Android app and cannot update the old package or automatically read its private data.
 
+Future [automatic signed releases](releases.md) provide `garageaid-VERSION.apk`
+and `garageaid-VERSION.aab` signed with the key in the GitHub Actions `release`
+environment. Their certificate must match the identity configured in Play
+Console. The separately re-signed `garageaid-0.8.0-production-key-preview.apk` remains a
+debuggable preview. Ownership-proof uploads still require the Console snippet.
+
 Official instructions: [Sign your app](https://developer.android.com/studio/publish/app-signing), [register package names](https://support.google.com/googleplay/android-developer/answer/16761053?hl=en), [certificate fingerprints](https://support.google.com/googleplay/android-developer/answer/16641489), and [automatic registration](https://support.google.com/googleplay/android-developer/answer/16984799?hl=en).

@@ -2,6 +2,8 @@
 
 Android application ID: **`com.bluegrain.garageaid`**. See [Play Console signing and verification](docs/play-console.md) before building the first store release.
 
+[Automatic signed releases](docs/releases.md) build and publish APK, AAB and Linux backend/catalog downloads from version tags using the GitHub Actions `release` environment.
+
 GarageAid defaults to English throughout the interface, offline speech recognition, local speech synthesis, and AI replies. First launch asks you to choose the spoken helper name: **Garage Aid**, **Max**, **Sam**, **Jack**, or **Bob**. You can change it under **Settings → Helper name**. Examples below use the default name.
 
 The Android package has changed from `dev.bob.assistant`. Android installs GarageAid separately; it cannot automatically read the former app's private preferences or local media. Keep the old app installed until any local-only files you need have been preserved. The backend accepts legacy `BOB_*` environment variables when their `GARAGEAID_*` replacements are absent, and reuses existing default conversation storage. `android/bob.properties` remains a private build-configuration fallback; running `scripts/configure.py` writes the new `android/garageaid.properties` without rotating an existing token. `backend/bob-models.json` remains a compatibility alias for configured deployments.
