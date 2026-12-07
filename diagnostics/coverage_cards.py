@@ -219,7 +219,7 @@ def build(root):
     for cohort in plan['cohorts']:
         cohort_rows = 0
         cohort_cards = 0
-        for dataset in plan['initial_nameplates']:
+        for dataset in cohort.get('nameplates', plan['initial_nameplates']):
             for year in cohort['model_years']:
                 if year not in plan.get('nameplate_model_years', {}).get(dataset, cohort['model_years']):
                     continue

@@ -199,12 +199,15 @@ class CoverageCardTests(unittest.TestCase):
                         raw = json.dumps(row)
                         db.execute('INSERT INTO records VALUES(?,?,?,?,?)', (row['kind'], row['scope'], row['key'], raw, raw))
                 summary = coverage_cards.build(root)
-                self.assertEqual(summary['card_count'], 54)
-                self.assertEqual([c['cards'] for c in summary['cohorts']], [18, 18, 18])
+                self.assertEqual(summary['card_count'], 73)
+                self.assertEqual([c['cards'] for c in summary['cohorts']], [18, 18, 18, 19])
                 montero = mcp.call('diagnostic_coverage_card', {'dataset': 'Mitsubishi-Montero', 'year': 2000}, root)
                 self.assertEqual(montero['installed_engine_ECU_binding'], 'not_established')
                 self.assertEqual(montero['source_replayed_OEM_data']['enhanced_source_year_candidate_count'], 0)
                 self.assertIsNone(coverage_cards.query(root, 'Mitsubishi-Montero', 2010))
+                for dataset, years in [('Mitsubishi-Montero', range(2000, 2007)), ('Chevrolet-Traverse', range(2009, 2027))]:
+                    for year in years:
+                        self.assertEqual(coverage_cards.query(root, dataset, year)['year'], year)
                 self.assertIsNone(coverage_cards.query(root, 'Chevrolet-Traverse', 2005))
                 self.assertEqual(mcp.call('diagnostic_coverage_card', {'dataset': 'Chevrolet-Traverse', 'year': 2010}, root)['dataset'], 'Chevrolet-Traverse')
                 self.assertEqual(summary['shared_standard_formula_count'], 24)

@@ -1,5 +1,6 @@
-Current release: ten must-have nameplates and 54 checkpoint cards, including
-Mitsubishi Montero 2000/2005 and Chevrolet Traverse 2010/2015/2020/2025.
+Current release: ten must-have nameplates and 73 cards, including all US
+Mitsubishi Montero years 2000–2006 and Chevrolet Traverse years 2009–2026.
+The [focused data bundle](../docs/obd-priority-release.md) distributes their available source evidence.
 See [the cutoff guide](../docs/obd-cutoff.md) for current scope and limits.
 The detailed research milestones below retain their original counts.
 

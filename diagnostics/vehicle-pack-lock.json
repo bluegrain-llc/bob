@@ -1,0 +1,1628 @@
+{
+  "schema_version": 1,
+  "id": "montero-traverse-v1",
+  "vehicles": {
+    "Mitsubishi-Montero": [
+      2000,
+      2001,
+      2002,
+      2003,
+      2004,
+      2005,
+      2006
+    ],
+    "Chevrolet-Traverse": [
+      2009,
+      2010,
+      2011,
+      2012,
+      2013,
+      2014,
+      2015,
+      2016,
+      2017,
+      2018,
+      2019,
+      2020,
+      2021,
+      2022,
+      2023,
+      2024,
+      2025,
+      2026
+    ]
+  },
+  "sources": [
+    {
+      "repository": "OBDb/SAEJ1979",
+      "license": "CC-BY-SA-4.0"
+    },
+    {
+      "repository": "OBDb/Chevrolet-Traverse",
+      "license": "CC-BY-SA-4.0"
+    },
+    {
+      "repository": "brendan-w/python-OBD",
+      "license": "GPL-2.0-or-later",
+      "use": "Retained source evidence; not executed."
+    },
+    {
+      "url": "https://www.fueleconomy.gov/feg/epadata/vehicles.csv.zip",
+      "use": "Public DOE/EPA configuration inventory; no ECU compatibility inference."
+    }
+  ],
+  "files": {
+    "sources/SAEJ1979/LICENSE": {
+      "sha256": "8cb7fbf0c30ba8728f4d6d276238b43554f41f8b435e23141a54f58560f5844c",
+      "bytes": 20145
+    },
+    "sources/SAEJ1979/default.json": {
+      "sha256": "eff73b10b33de96b9348f4ec280e16950b704ae9f1ec0a1c3a4a6f06079078d7",
+      "bytes": 283498
+    },
+    "sources/SAEJ1979/provenance.json": {
+      "sha256": "2896d5b26afb5bd37041241c550349c806f3b27aae08689f73981879bbf5c5c5",
+      "bytes": 1463
+    },
+    "sources/Chevrolet-Traverse/LICENSE": {
+      "sha256": "8cb7fbf0c30ba8728f4d6d276238b43554f41f8b435e23141a54f58560f5844c",
+      "bytes": 20145
+    },
+    "sources/Chevrolet-Traverse/default.json": {
+      "sha256": "6aeabc49b783a63d7291c57e134d7436bc1e9b938188e161ed0f82a5d98ad4e3",
+      "bytes": 39974
+    },
+    "sources/Chevrolet-Traverse/provenance.json": {
+      "sha256": "c43c22bb865f46871d84849a48a0ba9241a50e0e1b1e8d275b5cf8c8ba023ad1",
+      "bytes": 1522
+    },
+    "fixtures/Chevrolet-Traverse/manifest.json": {
+      "sha256": "fcd44af773653049ec3da3fb9ccd1f78575881a6a875cca540c03f2e04e29b02",
+      "bytes": 46775
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/command_support.yaml": {
+      "sha256": "a895f863ea8171a733389f5df06a560e88e5c5f22b93adbc41559288b8ef5f53",
+      "bytes": 7064
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0101.yaml": {
+      "sha256": "530cd80ccecdc26d3bf1aa1898aadd7ecdc0578b1d6fad0ef201e2f0f2dbec44",
+      "bytes": 465
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0103.yaml": {
+      "sha256": "bf550235d8fb4b45edf7d72bf120e44ea9ef944c6e52d962577af114c5fd12da",
+      "bytes": 114
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0104.yaml": {
+      "sha256": "f96800ef2ecb99ebfc92f28dfaced20b4c9931b19d25a3fa4fc712ff5e26129e",
+      "bytes": 155
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0105.yaml": {
+      "sha256": "97839496eb08a7b66f6f6c08ea90ff79b93710c31e37ce09d4197962abb8f2c2",
+      "bytes": 149
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0106.yaml": {
+      "sha256": "d0388a71b63291659cfc4191a6ed8b8826dc8f84ab90de704cbedb33acc78b33",
+      "bytes": 163
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0107.yaml": {
+      "sha256": "7b4df694c92bd6aaef43083932d6ed7d08d5bc7904189894458be66385b16663",
+      "bytes": 227
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0108.yaml": {
+      "sha256": "d4c0bdcc910c60ae8f20093c87c2d30e0a405ed4ac5c11b9680997f76c9c4236",
+      "bytes": 228
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0109.yaml": {
+      "sha256": "6be25117594b0a6cbc25c18243e331d1a983fb9102d9121e76abee592a72d156",
+      "bytes": 231
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.010C.yaml": {
+      "sha256": "bb0c54cccefd49d12fa421c48ef4371f206abf32e956d552ca37f090a861c53f",
+      "bytes": 210
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.010D.yaml": {
+      "sha256": "d01c9434fa6a3b36e4af328d9c9e697c5f54a3168bef2e043176885061a1df22",
+      "bytes": 143
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.010E.yaml": {
+      "sha256": "62fc75e2d801f8c2a9134f9b00137dbec485aebe6d4ce89987d627486a9f2359",
+      "bytes": 213
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.010F.yaml": {
+      "sha256": "85e3a751ffa18b63672834d557a8233d295c1705cc2f573241563997e051d7fe",
+      "bytes": 197
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0110.yaml": {
+      "sha256": "921aacb37905b9a22f9891b8599e5359a473950dc625a1375128e4d693718a6f",
+      "bytes": 211
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0111.yaml": {
+      "sha256": "b02ae58e67867d3145c8a08bbea46c1709e031980553c6deffb3155215782cf2",
+      "bytes": 155
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.011C.yaml": {
+      "sha256": "ec0a91ec618de5b0a7f3ae753b8c7ef451b4b122050927fc7985e3d4ddbdaa70",
+      "bytes": 102
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0121.yaml": {
+      "sha256": "26eeb5c76dafc93dc6e4a6021a5a318b30372e78509541fa37fbc763261dce0c",
+      "bytes": 96
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0123.yaml": {
+      "sha256": "50157629018da2a8593310b73f8196d560bca119c8195497a04527e7b1e10765",
+      "bytes": 212
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.012E.yaml": {
+      "sha256": "d833c45e55c8e374e13232c0a28a167697449388ae7f18d11eea95a1a987016a",
+      "bytes": 92
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.012F.yaml": {
+      "sha256": "01d55c3adc3e72cea4aaa87093f299b48bb9ba7560e2af11afa6a2c8534fa0c2",
+      "bytes": 155
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0130.yaml": {
+      "sha256": "e5b7b2f084b8fa26e51b130e0482efef33dee03c156cb26e3f5509a471e5b96d",
+      "bytes": 217
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0131.yaml": {
+      "sha256": "80a453e2c5f18152416b125e9de19a6c91a5ead74d510586c6607878f7052c60",
+      "bytes": 225
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0132.yaml": {
+      "sha256": "329c3fc486dc86a0ad2a25ee555682be8e4f62f08638afaa39cff59e0877c6fa",
+      "bytes": 233
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0133.yaml": {
+      "sha256": "af67339a820d8b3785eac8978782ce91b9a90c4b160f7ad7ed8a1ff76595dfde",
+      "bytes": 145
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.013C.yaml": {
+      "sha256": "21653caa1f5e76ece14687aef8cc624c672d2cadd5dfdf8eca588fd13153e428",
+      "bytes": 228
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.013D.yaml": {
+      "sha256": "e5603acd70e4aa23bd6da343c3cea9228e4009109e6874b4b0b8c3506110c950",
+      "bytes": 228
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0141.yaml": {
+      "sha256": "5990b459ded1976535ec003566d403239ca458a0e18c4afe3cfbe8542fef3d07",
+      "bytes": 452
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0142.yaml": {
+      "sha256": "336cf5fc3a582522219a5b5c5da0ea7679773795e9bbb946061ef1509206aea4",
+      "bytes": 218
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0143.yaml": {
+      "sha256": "9a9ba9640a3db6e769584e13689b6365eb2b3c07f06aacae72ecc93b5051966f",
+      "bytes": 241
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0144.yaml": {
+      "sha256": "531aee76cc7326d9d84446d949b5d5142505efb7f5aa615cf4bd2b8dfc3e2e88",
+      "bytes": 229
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0145.yaml": {
+      "sha256": "95ed7181534b91da42ffcf2329149d8bf716688d6b1953cdf5fea51c1ff63bb1",
+      "bytes": 93
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0146.yaml": {
+      "sha256": "6c6a9591e18f75f66f303c6a4695960687a11d29401e70cb15cf91f8d0359c2f",
+      "bytes": 204
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0147.yaml": {
+      "sha256": "70193cf884b04f99b0e5afcb3c917b37d3e984d457ad51168543bc67f998bc21",
+      "bytes": 285
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0149.yaml": {
+      "sha256": "82c8796dc8fd65589dbf685d170e4e107d68c34c54c4af5ba6fdb59c7bb7b566",
+      "bytes": 98
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.014A.yaml": {
+      "sha256": "b380e97e67b915de78bb5a776da676dc32907325407867c7d1817611faa055da",
+      "bytes": 96
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.014C.yaml": {
+      "sha256": "8e450df3441c4e688f321342ae8cdf53b0e31d968b4c2288ce924595623cc1d0",
+      "bytes": 226
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0156.yaml": {
+      "sha256": "e67b376d2dac74194c5d4eb0e79e0845887034b538df4107668671e514ddbf16",
+      "bytes": 230
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.0158.yaml": {
+      "sha256": "ac6c4b4fa0a7ae5a3768c9280ff89fed9c7ad7d5ac4b9811efd9a3cc00834512",
+      "bytes": 237
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.2211A1.yaml": {
+      "sha256": "f47f77cd90ce58f8dd1103f6dad6b633daf1ffad7202c4308c3140e9aeddc893",
+      "bytes": 247
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2011/commands/7E0.7E8.22000D.yaml": {
+      "sha256": "e658d129962c32121659706eda1f7c880e0689678059b069a70517a5ea556ed8",
+      "bytes": 171
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/command_support.yaml": {
+      "sha256": "d5e846fc606b41808c1706a3297bc0a25b037f0ecb5b156714de48631e29af83",
+      "bytes": 5620
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.0101.yaml": {
+      "sha256": "d0e2522614edd7511e9aaa9a01e5db61b2f9c5838adff53c7b27d354ce15461a",
+      "bytes": 2312
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.0104.yaml": {
+      "sha256": "20b45405b5e6f3bd8a11ac8ee58a837eb81079cc00101b23d365a0085d5ea832",
+      "bytes": 450
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.0105.yaml": {
+      "sha256": "c4f7eb5e18bab59d976efd060ecbec5de24bfc8c87c6851d1b2c3b24408e1575",
+      "bytes": 263
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.0106.yaml": {
+      "sha256": "dd25bbdb5a37626f9caf533beabaf1f5dc4aea5099edf170f5894156936e9ac1",
+      "bytes": 167
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.0111.yaml": {
+      "sha256": "c343e169b6dd1e1617bcb24296c02221bf7b5b975e21615e872e374a1d27b094",
+      "bytes": 587
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.0131.yaml": {
+      "sha256": "3c2c9f0b30d355aa8d360b525aaeaf50d5090f51b1019d0ca5bc5f03c26578c3",
+      "bytes": 896
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.0144.yaml": {
+      "sha256": "44f4d562aa556c95e820bece895a99b43d2c8fc20046373aeac87724428f6313",
+      "bytes": 97
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.2211A1.yaml": {
+      "sha256": "7880d47e15aa598ba1fe894148b6cb92fb07478c49e41b8da3bfa369d563900d",
+      "bytes": 516
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.7E8.2211A6.yaml": {
+      "sha256": "2be8574be4132c796895cc0a725b5513d38f252f2705f7f6b45e3e340709d5e5",
+      "bytes": 358
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.7E8.2211EA.yaml": {
+      "sha256": "3c7a02cbf71b05fec03f586037cb3806fa416c321a31a680ce6d7c8d17a287e7",
+      "bytes": 201
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.7E8.2211EB.yaml": {
+      "sha256": "7b80551bae6f383024184e67a8362ab766068b894b96f36668c4a370b0dc04af",
+      "bytes": 302
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.7E8.2211EC.yaml": {
+      "sha256": "5e1cc57a4735bcaea45b5076154f8a0108b38b7ac155d8f5a9fa32d50198939f",
+      "bytes": 122
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.7E8.221200.yaml": {
+      "sha256": "baca37344ba455b8ffdb8f80c7842501a2b0f71e635003d3df6a7737a125614e",
+      "bytes": 199
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.7E8.221205.yaml": {
+      "sha256": "f11bea9ee796e0d0ddae4b5ab2992a35f6ec26de0199590bf97470d7fe4e9699",
+      "bytes": 203
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.7E8.221206.yaml": {
+      "sha256": "07dd15e4140d361d6eee65693dea315cc4a9f23ab23e7d85b6bd8a29985cb972",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.7E8.221207.yaml": {
+      "sha256": "83919cb59a4ef7bf9c6da035a390883c84c02964201edf3b587f905a8ceedb71",
+      "bytes": 203
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.7E8.221208.yaml": {
+      "sha256": "7ba004a1b0a902fccfcaa28d73faf50a490925311527e910b25bb7653d4e0786",
+      "bytes": 203
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.7E8.2212C3.yaml": {
+      "sha256": "fff038702d2d200163f34a542e9f44610bb80aad416b838f10bbacefbf5e44ff",
+      "bytes": 709
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.7E8.2212D9.yaml": {
+      "sha256": "8a25a5b49d1f57eb377b0347cfbd5dfd179f49d4b04915ad6d6f6eaa115a01a9",
+      "bytes": 289
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.7E8.2213AF.yaml": {
+      "sha256": "d5e1107f8f5f63ed38dfe1cc512bccb0da99f0fd0878e7deeb06a5c09e247476",
+      "bytes": 122
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.7E8.221470|fc=1.yaml": {
+      "sha256": "495a271aa211be2d7c6fbe449a474c8e3b70554cadac6da59cb7042c75fe8354",
+      "bytes": 122
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.7E8.22153E|fc=1.yaml": {
+      "sha256": "144f2cf997f32c6494e1f36df8252fbab880004ae7e911c7e1a1eb9024bf88e7",
+      "bytes": 122
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E0.7E8.221940.yaml": {
+      "sha256": "15e6f6848be9902d00704608f06a8551347fe841ac432ebe7e30e464fe33d69b",
+      "bytes": 744
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E2.7EA.221940.yaml": {
+      "sha256": "6b0bf3aa59dad5cd29af4ff13938992ef3df07af2f56791243fb008a89edf4d1",
+      "bytes": 702
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2012/commands/7E2.7EA.221991|fc=1.yaml": {
+      "sha256": "7d1c777406390b14ff70fd3e0ccf07d03659a86ac0268d47e9d460dc803d6169",
+      "bytes": 393
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2015/command_support.yaml": {
+      "sha256": "c151735e904e7a4c2e82a68ab7e6d9a5c4f6022954381e567a0a0fc49452030f",
+      "bytes": 5040
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2015/commands/7E0.0104.yaml": {
+      "sha256": "f96800ef2ecb99ebfc92f28dfaced20b4c9931b19d25a3fa4fc712ff5e26129e",
+      "bytes": 155
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2015/commands/7E0.0105.yaml": {
+      "sha256": "256cdef9ea9998ee64e032d5e34fe17da0e9c9fdd292f8cd75219e6eab0cbc6d",
+      "bytes": 145
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2015/commands/7E0.0106.yaml": {
+      "sha256": "1a882e590b745ed1fa78606197c14b8a0cefb20cb092ccecdf843af6ee0275c9",
+      "bytes": 160
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2015/commands/7E0.0110.yaml": {
+      "sha256": "cf0efffa469ce8e4e8a69a4bf933ec67df6bd5a5d7ad786c26c57587e19a184a",
+      "bytes": 211
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2015/commands/7E0.012F.yaml": {
+      "sha256": "d08ed2456153e5bf7e25e3e76b00a0b36eb2907a41896ae1c572c8d640941d93",
+      "bytes": 211
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2015/commands/7E0.0131.yaml": {
+      "sha256": "8792ff179f36b6afa2d98aa93e7e2c2e18b09f5ea0d3c11f4a807fdc06d5d310",
+      "bytes": 488
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2015/commands/7E0.0144.yaml": {
+      "sha256": "4992278d10c33d90a94cf5df3135501f676c706e0b21597293e094e7d6f59532",
+      "bytes": 290
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2015/commands/7E0.0146.yaml": {
+      "sha256": "ced5d7e3ac920f289b77b7e86a60a157a973d4050b158af7d3665956be1e7a70",
+      "bytes": 90
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2015/commands/7E0.2211A1.yaml": {
+      "sha256": "bee556781a7d4ffd818e034d37fbd02bc094b3d0845e491c416795b96b13dd4a",
+      "bytes": 247
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2015/commands/7E0.7E8.22000D.yaml": {
+      "sha256": "7145c7a1922b0313281891e4e8885c08b66114be037e86a05d3a5cd30169ac1b",
+      "bytes": 239
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2015/commands/7E0.7E8.22153E|fc=1.yaml": {
+      "sha256": "07e90d84fe70f559df40c888ccafb3f84f60ebafbed9f32e116f91f25b651e26",
+      "bytes": 114
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2016/command_support.yaml": {
+      "sha256": "450a390da188f77d10cef13fa77d8fb3a645609cb1f7c5cd32a3e80dedb0d020",
+      "bytes": 5542
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2016/commands/7E0.0104.yaml": {
+      "sha256": "7615a88c1b38a5ce50393dba7ffb8974c636f2f520f62530bfdbec2ce650f3fe",
+      "bytes": 94
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2016/commands/7E0.0105.yaml": {
+      "sha256": "f5d73044ea9d6932869d8e08629169d330de3b260087d42e3f0743f18a171cd0",
+      "bytes": 90
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2016/commands/7E0.0110.yaml": {
+      "sha256": "52689a08aed89a0d51f4366f590f953a1148459866f7bfdf7b84c20b92258d08",
+      "bytes": 91
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2016/commands/7E0.0111.yaml": {
+      "sha256": "030d00e6579ae7f7ccfe774246dbca4582a941c29947159f63264a163adaf5b7",
+      "bytes": 95
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2016/commands/7E0.2211A1.yaml": {
+      "sha256": "6ef5e162f3a145eaf3946d1522b0e890048e3158e33b536a885ec6b940b1ee51",
+      "bytes": 104
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2016/commands/7E0.7E8.22000D.yaml": {
+      "sha256": "1fec43457fb592473d3f6f36a5d313d3f9684fb772fc490fcbeb00fd5501044f",
+      "bytes": 194
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2017/command_support.yaml": {
+      "sha256": "44254da050d27474221fa37263683eb2fc5cb79b9cd8f2a6743422b49127ee1e",
+      "bytes": 1528
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/command_support.yaml": {
+      "sha256": "6d6b7e746bcdbe2873c26cecb51b544693d36d91297aba849e6e20e547583f9c",
+      "bytes": 12568
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/241.641.224005.yaml": {
+      "sha256": "eafaf99a48e244c68f6a4435b5510143e64f3c8088563db7d1ab0dac5b3bb5e1",
+      "bytes": 122
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/241.641.224006.yaml": {
+      "sha256": "ffd0e76c366a36e97894f3e2c80819f1ef814e6c4260467168001fe6878d57f0",
+      "bytes": 122
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/241.641.224007.yaml": {
+      "sha256": "86cfaa3d41fa5a96e873483eadd2a73229105e3d6410422ef8d1b3a42614e1d0",
+      "bytes": 122
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/241.641.224008.yaml": {
+      "sha256": "ae59146d1f5856bfb020404b8f26c5607147436e6474a50825306f75c9f4f86b",
+      "bytes": 122
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/241.641.225005.yaml": {
+      "sha256": "470c121768f80d2b395da42c4e0ce547614790f56f35417cace1fe7ea426dc71",
+      "bytes": 110
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/241.641.225006.yaml": {
+      "sha256": "3113975511938b2403280a6f15dd527f1b6005a7aaace729559e84712a06c392",
+      "bytes": 110
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/241.641.225007.yaml": {
+      "sha256": "9bcce74efb4a0708ca86ebcc24b3e5f12b6eb937add823ebd4e771605c546452",
+      "bytes": 110
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/241.641.225008.yaml": {
+      "sha256": "ad626d380cd43dc0002d4a1aa44e2d37c76ce292ad1cebf28d2b3f2856fc7166",
+      "bytes": 110
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0101.yaml": {
+      "sha256": "7f4d48d263d4ac71181430cd2f15cdc8d39a71fcfad78f9aa776089f991a3150",
+      "bytes": 465
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0103.yaml": {
+      "sha256": "aac08efbc9b2709a5e92f0407d51d0cf44e71e1fa1cdd23b457411709b58ba05",
+      "bytes": 207
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0104.yaml": {
+      "sha256": "f96800ef2ecb99ebfc92f28dfaced20b4c9931b19d25a3fa4fc712ff5e26129e",
+      "bytes": 155
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0105.yaml": {
+      "sha256": "2c3045c6c600181cd951c33f016e7823f8ce07013255dabd992cc925d0f1600a",
+      "bytes": 147
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0106.yaml": {
+      "sha256": "de8686e291bb3de446b3bae6257b0146a2fe6226adf6ad33d4cb1e55c80c7bfc",
+      "bytes": 97
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0107.yaml": {
+      "sha256": "a5a5040b04631440786fd9c4de224dbec57f30c7f744b9af1aac8ded3d32fa11",
+      "bytes": 98
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0108.yaml": {
+      "sha256": "579231a578923741a80b8d2b904f3da06888b10c2117df2472b2f06bfd246ee2",
+      "bytes": 93
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0109.yaml": {
+      "sha256": "a504411310c573b14ef071c19fe73d9a0d60f30d3b498ea788702fe819036dfa",
+      "bytes": 99
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.010A.yaml": {
+      "sha256": "3ead23d9d0a0d802d755b02df5e1332e40a9633dea6bce98539bc77bd71d6efd",
+      "bytes": 143
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.010B.yaml": {
+      "sha256": "f56c20c244f27cc67e28a14f8a0029338c587454cd67cc7c0e985c5794d9f731",
+      "bytes": 88
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.010C.yaml": {
+      "sha256": "38508c3b0f65a9610acffffd7c683753f5788381e9eb1016dd8dc29fcf5ff288",
+      "bytes": 210
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.010D.yaml": {
+      "sha256": "061273bc05dda847f9361d1b8f60c69d8823ece2053d65081568978f68c7060e",
+      "bytes": 200
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.010E.yaml": {
+      "sha256": "8c398b258d70c2d6a458a9d90153a974b67eb2cc0e65d4f08bb32ed665af4b3b",
+      "bytes": 92
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.010F.yaml": {
+      "sha256": "a5de39777f98830efd581395719369b73b39aad2e30ba3183b79ed316d8f79e6",
+      "bytes": 143
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0110.yaml": {
+      "sha256": "0cb47f6dc24cecc4abbdae6ff5ff91a1a9f3654a4091584adc076857c0045732",
+      "bytes": 210
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0111.yaml": {
+      "sha256": "038126602a56e8b741d483e55f2670b47e326ac62da7f720e61b0d3e83ba56ad",
+      "bytes": 155
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.011C.yaml": {
+      "sha256": "ec0a91ec618de5b0a7f3ae753b8c7ef451b4b122050927fc7985e3d4ddbdaa70",
+      "bytes": 102
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0121.yaml": {
+      "sha256": "26eeb5c76dafc93dc6e4a6021a5a318b30372e78509541fa37fbc763261dce0c",
+      "bytes": 96
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0123.yaml": {
+      "sha256": "ee0c272b4d0d4089c6c6a956fd02cd761c8675d093216a6b20345c387facc4c7",
+      "bytes": 153
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.012E.yaml": {
+      "sha256": "5a175874a0eb52bc2a0b0494ab224de228a8ee75c314e0268bf384474efb93ca",
+      "bytes": 290
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.012F.yaml": {
+      "sha256": "4d13ef596bb176e41af78d5534886bad307ee7ade915f34ef01b3f650652d99c",
+      "bytes": 206
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0130.yaml": {
+      "sha256": "96e2b2c60bdcedba718bf2042d158f785eb3255d9821e94e2c536fed8dc15a3d",
+      "bytes": 94
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0131.yaml": {
+      "sha256": "6fbf51f27681d192649b1cdf10168a9880aee4f394e801ebc6b55dfb32da24db",
+      "bytes": 226
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0132.yaml": {
+      "sha256": "6f82f7db9472ee6c490ab398527b8ce00144f35e256ff594b6e23c47d0c5d7de",
+      "bytes": 235
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0133.yaml": {
+      "sha256": "7284bfc3aa03cfce2f68d850b7747c62210971213a5e1332027f9a6112aa7870",
+      "bytes": 91
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.013C.yaml": {
+      "sha256": "4fee39a1a4b3781ce943a1484e2a4e1db9e7336b9173733432812c32c8eb5e67",
+      "bytes": 285
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.013D.yaml": {
+      "sha256": "9bfbc4601c3c1206f1c6bc519fa9b111b9fe658490f5cfaa76b8b0012af2f5cd",
+      "bytes": 285
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0141.yaml": {
+      "sha256": "9efc6cc4bd2091fe9fd36ff6cd670cb4ff3a26e10e27833124d0c42b33ccb075",
+      "bytes": 452
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0142.yaml": {
+      "sha256": "46bbea356d6f9e739a04d9d8f7ddebfe5e6d14a97357b89bcb78a3f182388e42",
+      "bytes": 284
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0143.yaml": {
+      "sha256": "100b83aa05da6ea396602e6b92eca55bbe1d10a7218724209d709f3c422c663f",
+      "bytes": 163
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0144.yaml": {
+      "sha256": "9816e8ec234bd532366c9b2596b394fe0350addc61cf12d8e514c52d648da1d6",
+      "bytes": 226
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0145.yaml": {
+      "sha256": "e3da427becb82523c0604a6644fe7bb6f61d9780cd72b8b9a7372683b1609f56",
+      "bytes": 94
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0146.yaml": {
+      "sha256": "7792a90934d83282d64447740c21f00af85e08b24466558447a7cff7022e469f",
+      "bytes": 146
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0147.yaml": {
+      "sha256": "e56378b201ad14e5904beebbf2b404524a94435e1258b9a8a0bcfa0528223d8a",
+      "bytes": 95
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0149.yaml": {
+      "sha256": "4d94ca9cc2a91a06122f369322f5384ca337180b636b06bc273e1725baef2bdd",
+      "bytes": 163
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.014A.yaml": {
+      "sha256": "cf2fdac5aa420ed3b1178db5492db44f7e96b37e8d803aba45845c0d66935c60",
+      "bytes": 95
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.014C.yaml": {
+      "sha256": "5f885e7297963b8b30c3c2272a10f02399bef984a891a8ee52104269927620f0",
+      "bytes": 161
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0151.yaml": {
+      "sha256": "d4445aba2269655601d9fc0da892eb94670f46f48eb8ed8b3df35ac7b2bacb74",
+      "bytes": 96
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.0168.yaml": {
+      "sha256": "78a60c4b9cbc3e830e2cbf0e8aa7ab6887c147d23b3cfffd5b7a5a6f1573f13e",
+      "bytes": 585
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.016D.yaml": {
+      "sha256": "d0c1912387a2dfa8cab6a978a98679f736cb3b889d5921fafa86415eaa782297",
+      "bytes": 1478
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.2211A1.yaml": {
+      "sha256": "2fe29480d08fe382f82b6c313046f66c101af1e50d1840dfc86c5e800056e044",
+      "bytes": 248
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.22000D.yaml": {
+      "sha256": "420c3884ad156192b8f8a446ef473ea9e8560ea66923a9ebbc49f385962a1553",
+      "bytes": 239
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.220010|fc=1.yaml": {
+      "sha256": "c08a8cef2ce90e3f272ddc09ab03dfdc16c1989321569b9755b55dcb7802e3e7",
+      "bytes": 328
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.220052.yaml": {
+      "sha256": "1d8375bbf4070989cbb912a8c255b7bf4156784fb1928e8a222c863f33a02430",
+      "bytes": 129
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.22005C|fc=1.yaml": {
+      "sha256": "c2f13ff34b570f21a35da8112a9d1ee9e0c7e2d992d03b0b3d2ee3452d9503d2",
+      "bytes": 176
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.221141.yaml": {
+      "sha256": "37bdf67553450ab3c14c8c2c71bafd922abbe9e31434c81395497c6fe60aa4fb",
+      "bytes": 697
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.221145.yaml": {
+      "sha256": "eb1334fbe43c5b55bd017f78e5483bfc758a29deaa3ce594ac911fb6f1a1bb0f",
+      "bytes": 203
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.221154.yaml": {
+      "sha256": "eac47a9909d3d71c8fa4f92eddced9195633f4f4d87c8445ccf2db76ff28e873",
+      "bytes": 185
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.221171.yaml": {
+      "sha256": "b07f07a902fd3cc47f890251d3de53d27e475aecf4a3b1900de9275d6858de29",
+      "bytes": 111
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.2211A6.yaml": {
+      "sha256": "ab5a07851b54278df35354610970b5c9f89a6bb3d2b2077c33b1ab320ded7dd4",
+      "bytes": 191
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.2211EA.yaml": {
+      "sha256": "5372d07d0e0a76c7a765f5148563173b5162773221937a22ad61de3f442d319f",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.2211EB.yaml": {
+      "sha256": "b51a9d2f6aa08e171af3f202db37b9677005f5b225bc5561224a292bb3964ef1",
+      "bytes": 193
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.2211EC.yaml": {
+      "sha256": "bec1cd64fe09c5261483effe40a14fcda36b1c1f431ec477570242186e3a450c",
+      "bytes": 114
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.2211ED.yaml": {
+      "sha256": "a8d95a2a40cf276430e8d6fbeb86811b5eb44bf1da9584bc252d21754968ae1b",
+      "bytes": 114
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.2211F8.yaml": {
+      "sha256": "7419e4308441c5a24b27b1f12c755322a92029eb93f4fa3d24d1c9d15a1d2093",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.2211F9.yaml": {
+      "sha256": "9d23c3063c9dd3e0761ae111e139ba162deba9990e6bd99c755ba536679d170e",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.2211FA.yaml": {
+      "sha256": "49d17edcf23beab1391e7801b239b8870b8df4b140636e853c8b7aa387df141c",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.2211FB.yaml": {
+      "sha256": "cdac104ecd0bd9f83ca09bf26c0c1c664c139244d38ea1ee8abf1d8de89d5aab",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.221200.yaml": {
+      "sha256": "7132e02e564282cd2c91379636efc24106bc58dd3aed91f9581033b8dafbe111",
+      "bytes": 270
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.221201.yaml": {
+      "sha256": "5d749f7d953d838a27ce9681b3a31faf8cccec20637c159e56e029af2d4c3a91",
+      "bytes": 197
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.221202.yaml": {
+      "sha256": "1f9747fbbe2ae07e3333bd4ebd39b9b47456ac90e58af0a424d12645a850f6c7",
+      "bytes": 197
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.221203.yaml": {
+      "sha256": "1b00d62ffabda9f968a5a737c271f8056efc26b99e5d3f3366793329a0e367f5",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.221204.yaml": {
+      "sha256": "b6462fd65655faa421b67a5dc8a4531e9a4b4736911e5d4e02ab2670e250ba21",
+      "bytes": 197
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.221205.yaml": {
+      "sha256": "3dcfcc19880062432f1e494e1de97af393756beae2d09aa383fe7b336b877a7b",
+      "bytes": 197
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.221206.yaml": {
+      "sha256": "99a5c66fbb7d6a9329a7d006e9f9626364c4e5e16fb06841b9eed094f31cb7e0",
+      "bytes": 197
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.221207.yaml": {
+      "sha256": "0d408650affbae5b936c43c0d38558d3cc40fd3fdc3a5492bb95f3882b0343e1",
+      "bytes": 197
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.221208.yaml": {
+      "sha256": "585a9cd54a381d9d87a0bac78bde0d8d12ee4878d470e8a03945503d41c1411b",
+      "bytes": 197
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.2212C3.yaml": {
+      "sha256": "46b7a2ca3871f588e03c868238855e0bbf64af687e3fb85105fd3db519a310bd",
+      "bytes": 222
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.2212C4.yaml": {
+      "sha256": "2e3ffaed7b53918ce4fff42c99679b4ed3ee348cf163e1087b5fb892a37316c0",
+      "bytes": 223
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.2212D9.yaml": {
+      "sha256": "f3b6ee58549a5749aa26554aeee984998e0e4a6bff30c81ae3a5862cc2a179b3",
+      "bytes": 203
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.2213AF.yaml": {
+      "sha256": "65030a71e859d30ab799d7fdc28ba58b47944552fbeafeacdea5f89a45c142b1",
+      "bytes": 211
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.221470|fc=1.yaml": {
+      "sha256": "4508bf3815726bb386d71840efd034a7ca17a4549b50d1a36bd8a9663fe2b5d4",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.22153E|fc=1.yaml": {
+      "sha256": "d37a08f3d6bab366a99177872410cc5bf87edcb99f2b132768ae8a58fc259366",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.221564.yaml": {
+      "sha256": "6c4c0b5fd315426651ca5a755de871db01997a147c9d4162aa11d8ea9cf41aed",
+      "bytes": 204
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.221940.yaml": {
+      "sha256": "a9d8c895ecf96ee6d88abd5239ba37f9e44abad58993f39cab493e1d38a173b5",
+      "bytes": 189
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.2220E3|fc=1.yaml": {
+      "sha256": "38c19ed4673f53752b6f05c0957e948d6f8cc0729b4e718be8b73c23757f30f0",
+      "bytes": 114
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.223201.yaml": {
+      "sha256": "6d5dbd249fa63bf88734fb1314ae1b153df3fdcd30915eb453fd4b343653de5d",
+      "bytes": 695
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.22328A|fc=1.yaml": {
+      "sha256": "f8b5d34e234c5e2dc731094fb0f05778f38c0888e314a50fb5eb32e8e1ac91bd",
+      "bytes": 114
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E0.7E8.223318.yaml": {
+      "sha256": "983e197876f44887857a9f8806a19415744c4970b20bc9ec76bf60d06461c74b",
+      "bytes": 130
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E2.7EA.221940.yaml": {
+      "sha256": "2f647d328b289237d8447a84108ad9e561b45e1835eacfb4ee398ab3c356574e",
+      "bytes": 175
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E2.7EA.221991|fc=1.yaml": {
+      "sha256": "17f8860ac2946c425f0dfa4dc70e5c6ec3eaddc7e7f380f0f7a8a4991e1f47a9",
+      "bytes": 362
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E2.7EA.22199A.yaml": {
+      "sha256": "a210de608ea3571ab8165afb7d4a58cc4f76198ff34132bca69b1b37552d4c77",
+      "bytes": 519
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E2.7EA.221B30|fc=1.yaml": {
+      "sha256": "45df83526a171c5ac2388069b76cda9eb9c9a8c123aa9a1c62054c35f4a246e1",
+      "bytes": 562
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2018/commands/7E2.7EA.22295A|fc=1.yaml": {
+      "sha256": "1d6fbaee05692c30d750a68c60f1797eae077d8ba2e47ccde833836bec290218",
+      "bytes": 190
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2019/command_support.yaml": {
+      "sha256": "9c34be146d91ac1b2a8561510f22a01665d083501571fa6a0472dc1a828341b8",
+      "bytes": 6537
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2019/commands/7E0.2211A1.yaml": {
+      "sha256": "60e7c72f7388a534fd0e1d9a74b6888a8839ea2da3551ba8521c293f5fc5724b",
+      "bytes": 248
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2019/commands/7E0.7E8.22000D.yaml": {
+      "sha256": "16ecc8e0124bda0c2dc06020ec823954394b967e81203bf5f6da2788d7268e4e",
+      "bytes": 170
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2019/commands/7E0.7E8.221154.yaml": {
+      "sha256": "4b07a434b393bc74b4cbad5e16b467b22ff1a0f36c641a0bf37f885a32de9f58",
+      "bytes": 181
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2019/commands/7E0.7E8.2211A6.yaml": {
+      "sha256": "364d55d0343c4fac1115aedecd2bee77355133db806d76f76aeb97345359f1f9",
+      "bytes": 651
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2019/commands/7E0.7E8.2211EA.yaml": {
+      "sha256": "5372d07d0e0a76c7a765f5148563173b5162773221937a22ad61de3f442d319f",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2019/commands/7E0.7E8.2211EB.yaml": {
+      "sha256": "7bb5d38923d61d442e8ff5636aacf7a59f3296ad679279388f421d8de8ec2103",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2019/commands/7E0.7E8.221200.yaml": {
+      "sha256": "19def945c8e19d632b3756babf4ae506aa13295483a59da908fb555fd7d4bf82",
+      "bytes": 193
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2019/commands/7E0.7E8.221205.yaml": {
+      "sha256": "78599d4cd4a950086ca934972341670cf5d0954eb486712c930ef76e788c84fb",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2019/commands/7E0.7E8.221206.yaml": {
+      "sha256": "07dd15e4140d361d6eee65693dea315cc4a9f23ab23e7d85b6bd8a29985cb972",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2019/commands/7E0.7E8.221207.yaml": {
+      "sha256": "6a44bb1fd8f8a0bfdceeed1ac719dd9ed3d17d0ac9b5ee4a6d7e2d37f6ce0a61",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2019/commands/7E0.7E8.221208.yaml": {
+      "sha256": "765188e237a01915c9ec32f69d25997f03c6917e94f1ed3ae678edf9be0f2236",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2019/commands/7E0.7E8.2212C3.yaml": {
+      "sha256": "86b6b36c0877947c69db3d4bf124ff0def8f25cd8a919b1093777c32bbca51a4",
+      "bytes": 222
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2019/commands/7E0.7E8.2212C4.yaml": {
+      "sha256": "a139d46ab6c9aeb45c397478fe74751ae27b6fc179220746c0760a0228c7bdae",
+      "bytes": 222
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2019/commands/7E0.7E8.2212D9.yaml": {
+      "sha256": "375ac92f2ee950c08662d22dbd9c9680c7791a6a0fcc972563f866039f27b645",
+      "bytes": 533
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2019/commands/7E0.7E8.2213AF.yaml": {
+      "sha256": "327cb2f8bdc1128be6c6a31bd926d1dc7131937e0fe9ce1b5fb137bd60742018",
+      "bytes": 211
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2019/commands/7E0.7E8.223318.yaml": {
+      "sha256": "983e197876f44887857a9f8806a19415744c4970b20bc9ec76bf60d06461c74b",
+      "bytes": 130
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2019/commands/7E2.7EA.221940.yaml": {
+      "sha256": "85ab55e30c8c2dd2698f9c2ec6a5e9c6a492b3f5f03c2e83f9fa4b635854e7eb",
+      "bytes": 175
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2021/command_support.yaml": {
+      "sha256": "96cc4f45a42502d970c73e3db9265a48ec2078bdfefc19c236c667fe488c2a4a",
+      "bytes": 6513
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2021/commands/7E0.2211A1.yaml": {
+      "sha256": "ed316900c5567fc7d1fa417c7f08031d06b018f9a5e803daf20d66dab7d357a8",
+      "bytes": 323
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2021/commands/7E0.7E8.22000D.yaml": {
+      "sha256": "399a81b136509fdb50785977d57359c41c42cf4144941980413e315e37a06dc8",
+      "bytes": 302
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2021/commands/7E0.7E8.221154.yaml": {
+      "sha256": "fd90725abe0897bea3e25e1cc5af7c5ea777b5b893e2eedc55e165686e446751",
+      "bytes": 110
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2021/commands/7E0.7E8.2211A6.yaml": {
+      "sha256": "c63cf7b86353906f05f689105ca4b267c9bdab0890a4015f5183f268617e048b",
+      "bytes": 343
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2021/commands/7E0.7E8.2211EA.yaml": {
+      "sha256": "5372d07d0e0a76c7a765f5148563173b5162773221937a22ad61de3f442d319f",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2021/commands/7E0.7E8.2211EB.yaml": {
+      "sha256": "7bb5d38923d61d442e8ff5636aacf7a59f3296ad679279388f421d8de8ec2103",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2021/commands/7E0.7E8.221200.yaml": {
+      "sha256": "5ac725de4b97a56b657db1374396e4c27ca3e87db15379d3b4739cb268038824",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2021/commands/7E0.7E8.221205.yaml": {
+      "sha256": "78599d4cd4a950086ca934972341670cf5d0954eb486712c930ef76e788c84fb",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2021/commands/7E0.7E8.221206.yaml": {
+      "sha256": "07dd15e4140d361d6eee65693dea315cc4a9f23ab23e7d85b6bd8a29985cb972",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2021/commands/7E0.7E8.221207.yaml": {
+      "sha256": "6a44bb1fd8f8a0bfdceeed1ac719dd9ed3d17d0ac9b5ee4a6d7e2d37f6ce0a61",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2021/commands/7E0.7E8.221208.yaml": {
+      "sha256": "765188e237a01915c9ec32f69d25997f03c6917e94f1ed3ae678edf9be0f2236",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2021/commands/7E0.7E8.2212C3.yaml": {
+      "sha256": "04c7af49635352de78adeb158add8ee517a4072ab6d520ec654a3538c38f7694",
+      "bytes": 412
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2021/commands/7E0.7E8.2212C4.yaml": {
+      "sha256": "df8c796c28b410d2d171dcf8d40bfbea5c36b14246afec93c88387dc6c44d51f",
+      "bytes": 409
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2021/commands/7E0.7E8.2212D9.yaml": {
+      "sha256": "ae1c1d404ce14dac6d8fb62237f28204e3648f4064e69943c2df711c80755489",
+      "bytes": 284
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2021/commands/7E0.7E8.2213AF.yaml": {
+      "sha256": "9cdbdfb50a15d84ecfd754676974e3902d7dce218608470afc1c2bd4767dcb15",
+      "bytes": 303
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2021/commands/7E0.7E8.223318.yaml": {
+      "sha256": "6a8ebed50a57e02999f7c4a04ec24ce7c4c9b774da8425a62983463142832b7b",
+      "bytes": 130
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2021/commands/7E0.7E8.223812.yaml": {
+      "sha256": "c299c598d167b3f767d5c801381b0e92a3358b96394276e222adddf6d8971561",
+      "bytes": 297
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2021/commands/7E2.7EA.221940.yaml": {
+      "sha256": "0c4b7e730ee9d3be45418362061128bd22045ce081cae0f8fac4bd01b46caf02",
+      "bytes": 175
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/command_support.yaml": {
+      "sha256": "167f320b7f7f39ef4e8eddff0ee57e4ba7788bb23aeb6ff899f36a41bbf87c90",
+      "bytes": 11347
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/241.641.224005.yaml": {
+      "sha256": "2c39c79819d212b308917219ffd62a3afd3a5fd626332d9aaa3a7676b3041f3c",
+      "bytes": 124
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/241.641.224006.yaml": {
+      "sha256": "16aab626acba5f266fdd358e977f531a6b7a5eba2c27b6304ca23c1dabc72bb4",
+      "bytes": 122
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/241.641.224007.yaml": {
+      "sha256": "4125ecc69ad2a8011a9c92595f68d4a9117bf61758bffa95ed039f31a8fc13a0",
+      "bytes": 122
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/241.641.224008.yaml": {
+      "sha256": "c8c163848b33954df3d340d38b3bff32dee533c9a70eddabc33daead64c0ecfd",
+      "bytes": 122
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/241.641.225005.yaml": {
+      "sha256": "f83796f892e6ef4fa2feb50f8048bd2b91df42f7a68b2a2d617c8cf6fa24c73b",
+      "bytes": 186
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/241.641.225006.yaml": {
+      "sha256": "03e21c43702fad55022afb56c6094227c3712e6632120dae998ca4181e62b486",
+      "bytes": 186
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/241.641.225007.yaml": {
+      "sha256": "69417d76537d3b9bcc4e0d1f39ef03d9d331017a07210fbbeb91c5bf080292e7",
+      "bytes": 259
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/241.641.225008.yaml": {
+      "sha256": "7f4519c5a785b516ca256ea73a5d3f6f0d4994c342a2eeb7bd3b7eba266dc0f8",
+      "bytes": 186
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.0104.yaml": {
+      "sha256": "f96800ef2ecb99ebfc92f28dfaced20b4c9931b19d25a3fa4fc712ff5e26129e",
+      "bytes": 155
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.0105.yaml": {
+      "sha256": "758e7bdcb75a6963299c9c3f6fee136c00c36f9493c5e4e50c40c59febd43366",
+      "bytes": 147
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.010C.yaml": {
+      "sha256": "5a8117b6ff1534b4bc8442479c4b3f030a66f8cbf60ec4afe99f1fb85fd98cf2",
+      "bytes": 212
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.0110.yaml": {
+      "sha256": "58eaa352942638ecda91f1229fc220cc0659b0f2ce4847fd8f151de7a0380c03",
+      "bytes": 209
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.012F.yaml": {
+      "sha256": "da25277882cfbea3d4bd09153bc041be29920fdfd31934650f180b62f2706f1d",
+      "bytes": 212
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.0131.yaml": {
+      "sha256": "16f5c090d5405e601cea3f70527ab3c2d97bf5841646931de24282dad247a7b9",
+      "bytes": 289
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.0143.yaml": {
+      "sha256": "6a40e42d83f9f0998ac788b70f8a22184252f47c116271d9ff52b9cd8966a819",
+      "bytes": 164
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.0144.yaml": {
+      "sha256": "6260c787d3198c2a988e51dd2abb91af3da7df94bc574873a2669cbe65fe1bdf",
+      "bytes": 291
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.0146.yaml": {
+      "sha256": "d96faa6c87860a06437088c749e9be771bdf36eb5d9cf2d06b9051b692248a48",
+      "bytes": 90
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.2211A1.yaml": {
+      "sha256": "99feca1f5280b99c03d0ce39e4e70b4fdb8247ae43fb2307b333cda5bb68293f",
+      "bytes": 247
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.22000D.yaml": {
+      "sha256": "3c859958a1ef8adb08d0b015209f35a45e695146c0a18f5a10ed9bbb924c2542",
+      "bytes": 238
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.220010|fc=1.yaml": {
+      "sha256": "ddbde595ee13d45bbbc3cb6a324780b2ff549a809c501ea4e1bbdc0568813978",
+      "bytes": 257
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.220052.yaml": {
+      "sha256": "1d8375bbf4070989cbb912a8c255b7bf4156784fb1928e8a222c863f33a02430",
+      "bytes": 129
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.22005C|fc=1.yaml": {
+      "sha256": "e50a7bb5c806184caa8c134a2f030cfd1fcc5b0b7b3f1395a9e843f53a546122",
+      "bytes": 242
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.22009D|fc=1.yaml": {
+      "sha256": "8fb69ccbe0518c912ba87c8acd4c3575491fc12da5815258f28d6eacc8038f2d",
+      "bytes": 338
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.221141.yaml": {
+      "sha256": "a2368247355d2171934671eb8afcedcefb3712ebca6dc87ef445aa7a458d0cf5",
+      "bytes": 545
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.221145.yaml": {
+      "sha256": "36badd56b3a3426a4265b23c1996f57ff10fc7ddef1bc70bccf626b0b15f0c77",
+      "bytes": 862
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.221154.yaml": {
+      "sha256": "2df8c75433dc72fe1d8887ddd2d2f0157e5d1fed8ec89b7c6ad0a81df87915ce",
+      "bytes": 183
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.221171.yaml": {
+      "sha256": "b07f07a902fd3cc47f890251d3de53d27e475aecf4a3b1900de9275d6858de29",
+      "bytes": 111
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.2211A6.yaml": {
+      "sha256": "b195c0f905c9c296571e1f04d366f3457891bef30cee56ca7d47f7dcfa7bbfd9",
+      "bytes": 191
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.2211EA.yaml": {
+      "sha256": "ac0954dac64a3584ca5ac9c906d57490002ef71dcdac00447fd40b0d98d09e47",
+      "bytes": 193
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.2211EB.yaml": {
+      "sha256": "7bb5d38923d61d442e8ff5636aacf7a59f3296ad679279388f421d8de8ec2103",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.2211EC.yaml": {
+      "sha256": "bec1cd64fe09c5261483effe40a14fcda36b1c1f431ec477570242186e3a450c",
+      "bytes": 114
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.2211ED.yaml": {
+      "sha256": "a8d95a2a40cf276430e8d6fbeb86811b5eb44bf1da9584bc252d21754968ae1b",
+      "bytes": 114
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.2211F8.yaml": {
+      "sha256": "5b067d2d6ad13dc5dc67fc3af45e9b8fa212252fcfe6ed26994256943a70296a",
+      "bytes": 193
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.2211F9.yaml": {
+      "sha256": "d4e847ddff18d5482acc76a64c31ed8e9416598d1f77549e769dbc06a2f1f9cf",
+      "bytes": 193
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.2211FA.yaml": {
+      "sha256": "49d17edcf23beab1391e7801b239b8870b8df4b140636e853c8b7aa387df141c",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.2211FB.yaml": {
+      "sha256": "cdac104ecd0bd9f83ca09bf26c0c1c664c139244d38ea1ee8abf1d8de89d5aab",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.221200.yaml": {
+      "sha256": "7132e02e564282cd2c91379636efc24106bc58dd3aed91f9581033b8dafbe111",
+      "bytes": 270
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.221201.yaml": {
+      "sha256": "fee77b5b3e06786f87218f471e5ff2ba9a17785f5da277dc363cd90f9df9cb7e",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.221202.yaml": {
+      "sha256": "db3c238dea4c681372d4ded2b76f5b0a6abdcb34d3412971738111c070ca06ff",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.221203.yaml": {
+      "sha256": "1b00d62ffabda9f968a5a737c271f8056efc26b99e5d3f3366793329a0e367f5",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.221204.yaml": {
+      "sha256": "dece06532d26808ddb42b8fe3e87c90b95ffce1f5c26e8cf7befac3b217edcf8",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.221205.yaml": {
+      "sha256": "78599d4cd4a950086ca934972341670cf5d0954eb486712c930ef76e788c84fb",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.221206.yaml": {
+      "sha256": "07dd15e4140d361d6eee65693dea315cc4a9f23ab23e7d85b6bd8a29985cb972",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.221207.yaml": {
+      "sha256": "6a44bb1fd8f8a0bfdceeed1ac719dd9ed3d17d0ac9b5ee4a6d7e2d37f6ce0a61",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.221208.yaml": {
+      "sha256": "765188e237a01915c9ec32f69d25997f03c6917e94f1ed3ae678edf9be0f2236",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.2212C3.yaml": {
+      "sha256": "7d17cccb5824ecda3b035cba181b1b02651b86c2218659da439f875a710ba5f2",
+      "bytes": 222
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.2212C4.yaml": {
+      "sha256": "1a0ca15cd3b6d4960a828c68d587b690498aca1bc1e12cc953a707a25e820381",
+      "bytes": 222
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.2212D9.yaml": {
+      "sha256": "9c17b83f44916094bbb4af389a9b8524961c95b82ebb894603707684c4548a40",
+      "bytes": 203
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.2213AF.yaml": {
+      "sha256": "d47c64896451d5e3f62fa23d04ff776ff32626fb18f7fa46d66a3a9b43b0b092",
+      "bytes": 212
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.221470|fc=1.yaml": {
+      "sha256": "4508bf3815726bb386d71840efd034a7ca17a4549b50d1a36bd8a9663fe2b5d4",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.22153E|fc=1.yaml": {
+      "sha256": "d37a08f3d6bab366a99177872410cc5bf87edcb99f2b132768ae8a58fc259366",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.221564.yaml": {
+      "sha256": "284bc787689d55f33d17677079b84d02632938d5b9a29f4203d2e2d6fac83e62",
+      "bytes": 444
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.221940.yaml": {
+      "sha256": "4c113fbbc43de3c0af0bb1b88f9b440c295944daf17e597cd48949d3c8bd7259",
+      "bytes": 791
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.2220E3|fc=1.yaml": {
+      "sha256": "38c19ed4673f53752b6f05c0957e948d6f8cc0729b4e718be8b73c23757f30f0",
+      "bytes": 114
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.223201.yaml": {
+      "sha256": "a52d4204e87dfdb14c23c0a880720601f336d5aa6da3c24b781314fd483510f0",
+      "bytes": 613
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.22328A|fc=1.yaml": {
+      "sha256": "f8b5d34e234c5e2dc731094fb0f05778f38c0888e314a50fb5eb32e8e1ac91bd",
+      "bytes": 114
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.223318.yaml": {
+      "sha256": "6a8ebed50a57e02999f7c4a04ec24ce7c4c9b774da8425a62983463142832b7b",
+      "bytes": 130
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.2236A7|fc=1.yaml": {
+      "sha256": "550f48c8ae0471cf91304b0f24499aff00caa6341cac15801080aba854ac0004",
+      "bytes": 121
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E0.7E8.223812.yaml": {
+      "sha256": "2985bc27ee212537ecd9f63221d7154863466790a388946c650a46c513c645b2",
+      "bytes": 204
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E2.7EA.221940.yaml": {
+      "sha256": "9ceb56664bb6dabcfdf939f49dd56e51c34efe83abc37763df9763804d52791b",
+      "bytes": 175
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E2.7EA.221991|fc=1.yaml": {
+      "sha256": "f6ff25f6312bb2591c2305bcf5a4ddeb6e65facaaf2a664b9afc83b609ac7e43",
+      "bytes": 278
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E2.7EA.22199A.yaml": {
+      "sha256": "7a2808233f0ce98d92f4def8d03de99d03e6459b10ffc88af684fe8e8e13f6bd",
+      "bytes": 519
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E2.7EA.221B30|fc=1.yaml": {
+      "sha256": "f501ba894da8168886a8b43787bde04db738d26e39cca9664c959045d2218ef0",
+      "bytes": 266
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2022/commands/7E2.7EA.22295A|fc=1.yaml": {
+      "sha256": "a1f426d52211b64ca247fb4f79e8f274b2ab02cdca917ea4963eb8055cb6d628",
+      "bytes": 263
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/command_support.yaml": {
+      "sha256": "a676801769a8eb4674633d49f6030f9421533f61fbf63be90ee55b6a28402465",
+      "bytes": 13591
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/241.641.224005.yaml": {
+      "sha256": "460bca8d62c20f223c0ce1e72aa5ce5ba8c3fb9647eadb172d0b0fa8f27d1ab9",
+      "bytes": 122
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/241.641.224006.yaml": {
+      "sha256": "39613d34bad9519f41617b7fb5b428fbb0987fd29659ae9f6040e99c2ff7b9bb",
+      "bytes": 122
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/241.641.224007.yaml": {
+      "sha256": "d42ef83f1f27f111265b071cddc37d8ecc36e9952d40ff2e0157f636a74dd8bc",
+      "bytes": 122
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/241.641.224008.yaml": {
+      "sha256": "4deca27f4e15149eb29dae1a9a5e65f687751853cca92aa9815b3e3f015aa29b",
+      "bytes": 122
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/241.641.225005.yaml": {
+      "sha256": "4aed71fe1937cdae1e82e63e88ce31f97aa54253aed3da86b93a92c99cceb885",
+      "bytes": 333
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/241.641.225006.yaml": {
+      "sha256": "0d675db0e7dcc9cbba639fdd721db22648c53ee6e156a1220cffc4544d20b764",
+      "bytes": 332
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/241.641.225007.yaml": {
+      "sha256": "380b615cf4cb40a9162693841a28e1c0581f4da7db7fad33b98b21408a74384c",
+      "bytes": 330
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/241.641.225008.yaml": {
+      "sha256": "f7364ef98eb9dac67b1c9374fd7be73b3390621d4d46e6f4ef3d542d19cd1c30",
+      "bytes": 334
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0101.yaml": {
+      "sha256": "7f4d48d263d4ac71181430cd2f15cdc8d39a71fcfad78f9aa776089f991a3150",
+      "bytes": 465
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0103.yaml": {
+      "sha256": "348b47766384711de7a2c64dac17c37979cd74c64e1b06c12a6faf5fdd8de662",
+      "bytes": 117
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0104.yaml": {
+      "sha256": "f96800ef2ecb99ebfc92f28dfaced20b4c9931b19d25a3fa4fc712ff5e26129e",
+      "bytes": 155
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0105.yaml": {
+      "sha256": "ee3cbee0a605f73cea88267d71858734f155fc9c5d79a9aab66fd0b82576b4c7",
+      "bytes": 145
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0106.yaml": {
+      "sha256": "e97ee26f9c966723aa7a2f6d5aba981d2ca866331e25288804f09dce4eb7ffe5",
+      "bytes": 159
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0107.yaml": {
+      "sha256": "8496ca162db9e984baa8a04c1ea731bf6bcd403f7b46070e4c6404cef9452c09",
+      "bytes": 100
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0108.yaml": {
+      "sha256": "be6db90dd40a9f918288e1aa48f196cae7a6c4e24e1920ed956bb34eb657b999",
+      "bytes": 485
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0109.yaml": {
+      "sha256": "2e156cb088c377cbf2e3a558029ff5596a61e33d5e319e036503bcae33d2a7f6",
+      "bytes": 98
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.010A.yaml": {
+      "sha256": "fea58688934403bc4980c6ba5ed0f7d7828115ef4f7d8fbb7cf46863d08de67d",
+      "bytes": 143
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.010C.yaml": {
+      "sha256": "12be8f56e02abf2594995db5641c3e2afcdfc1965b053d2d5aea33942a9eb922",
+      "bytes": 211
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.010D.yaml": {
+      "sha256": "788d562e34377d342e09cda6e7cf6ffd7e9aa8574addd4a9b8cb2809b737a66c",
+      "bytes": 142
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.010F.yaml": {
+      "sha256": "51a2e2d68d2f07bdc3f29a3d509bc0649861f36dd8ff6852c243a331d0f43c9b",
+      "bytes": 143
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0110.yaml": {
+      "sha256": "cf5818b39abe43cb3e79faa6decfb77b4e05a7790f10d0759653cb72fbc4c332",
+      "bytes": 211
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0111.yaml": {
+      "sha256": "b02a5ef39beff86694085832c65b2c80b2896819a4fd3ec0ffc528dd88d3a808",
+      "bytes": 242
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.011C.yaml": {
+      "sha256": "ec0a91ec618de5b0a7f3ae753b8c7ef451b4b122050927fc7985e3d4ddbdaa70",
+      "bytes": 102
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0121.yaml": {
+      "sha256": "26eeb5c76dafc93dc6e4a6021a5a318b30372e78509541fa37fbc763261dce0c",
+      "bytes": 96
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0123.yaml": {
+      "sha256": "321c0abddd46f1b94f48101619fb80039bd67b8558c0105e08cef7169381efdc",
+      "bytes": 214
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.012F.yaml": {
+      "sha256": "8dd6ea5af6957ca8e9b7c4f0f15483fc9680437aadbf084a2b5ca04c1a662f7c",
+      "bytes": 206
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0130.yaml": {
+      "sha256": "f0d6f8e3493c9e0546cebe285acc9d171ecae12f93b57eab97d6cbf7a1a15824",
+      "bytes": 154
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0131.yaml": {
+      "sha256": "51b8dd10adc387427ce9618542600e4b2d67bd642a216b21cda18f67a2993daa",
+      "bytes": 383
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0141.yaml": {
+      "sha256": "3bec80a5a426ffc7fa72a762a06db098544be2a707c08e10a9ba56fc3d12e1bd",
+      "bytes": 871
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0142.yaml": {
+      "sha256": "d1b66b1cc0a466c6c5fc517aa3688a68b9bb84afaa4d08f94b1aa47e2cdc26a5",
+      "bytes": 218
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0143.yaml": {
+      "sha256": "e0467b8b274a4c42862300e62dc1679667d977c6b13e262060b1e1bfd929f2ad",
+      "bytes": 164
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0144.yaml": {
+      "sha256": "d21f2aef36ac62442b26b986ba0a91cd999713277acd3959c9ca4162bf935f41",
+      "bytes": 289
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0146.yaml": {
+      "sha256": "e1161fa980569731a79988898f3be334fe59dcf7d5da699223597321280368d0",
+      "bytes": 310
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0147.yaml": {
+      "sha256": "7c2d855a4a853075071931ffb1ca961dc8d3562f2e3cf2b439645e076cbce465",
+      "bytes": 349
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0149.yaml": {
+      "sha256": "0860a7e336ce795863a60d6e5cfa45d77baf5b08153eaa364a1973fc86a7695d",
+      "bytes": 98
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.014A.yaml": {
+      "sha256": "09a909017d73a446d53dbdaa247564d265f8e35ad1b979644b5c098d10211757",
+      "bytes": 95
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0151.yaml": {
+      "sha256": "d4445aba2269655601d9fc0da892eb94670f46f48eb8ed8b3df35ac7b2bacb74",
+      "bytes": 96
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.0162.yaml": {
+      "sha256": "e1715ce90b02b42e23bab35fc887c8e9269ff2e08348d8f22c26b3de04427c73",
+      "bytes": 149
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.016D.yaml": {
+      "sha256": "4dfda4d37c22ba710f52f937fa55c4d570d63f3e488331ba9633ff1dfe391f81",
+      "bytes": 1478
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.019D.yaml": {
+      "sha256": "fd171274236f706aa77c21b5934923c2a23b0aa7aefa9a168b8748225de954a7",
+      "bytes": 313
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.019E.yaml": {
+      "sha256": "3bbf3d7b0e3ea847d023c45ee09a11e5ec4fc02006a79984a3af2e41d924f433",
+      "bytes": 161
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.01A6.yaml": {
+      "sha256": "d8f4a4ea58713f97215e7b39f0f706fef476319da81e0fc2ce0c3ba5fcabe311",
+      "bytes": 363
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.01C3.yaml": {
+      "sha256": "ef85487824a16a82559d31dffbd11134d58c78d735900e5c4b74ef4708ca885d",
+      "bytes": 607
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.2211A1.yaml": {
+      "sha256": "ad9afb65d86cd7d57b4491184c603cf2215777b34ed1d4ff31fc926d88c9155c",
+      "bytes": 347
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.22000D.yaml": {
+      "sha256": "d3dc8476daed5e07317ca172e7d7f1ba2ab3e4153465632ae9d4f6398b9f655f",
+      "bytes": 330
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.220010|fc=1.yaml": {
+      "sha256": "87bbd1bb2dd0883f284f596550004624e011c1e87a9baaa3e1b0079ab57a5e00",
+      "bytes": 327
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.220052.yaml": {
+      "sha256": "1d8375bbf4070989cbb912a8c255b7bf4156784fb1928e8a222c863f33a02430",
+      "bytes": 129
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.22005C|fc=1.yaml": {
+      "sha256": "89feb1ea506763910dca33c45883340f2c22ef6babe20ba270c166e387f2dd2d",
+      "bytes": 374
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.22009D|fc=1.yaml": {
+      "sha256": "25aba33f1420e164d33a99fbc3a9d400e62b793b07c55168d89bd6dbc996e848",
+      "bytes": 237
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.221141.yaml": {
+      "sha256": "4c373f97d4cdd7b7ca97d18d234381ea9146dc9d4dd5515ea37b33bea21a8f0b",
+      "bytes": 184
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.221145.yaml": {
+      "sha256": "e31b2f6aa8b9c234923ec845aa2d974b9eb659c847d49b5745c0e4bd32d52a68",
+      "bytes": 203
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.221154.yaml": {
+      "sha256": "39cebe944f7b66442129b6c54b9daeba1be83bc2365c37507769884c25dbe8c4",
+      "bytes": 182
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.221171.yaml": {
+      "sha256": "b07f07a902fd3cc47f890251d3de53d27e475aecf4a3b1900de9275d6858de29",
+      "bytes": 111
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.2211A6.yaml": {
+      "sha256": "b195c0f905c9c296571e1f04d366f3457891bef30cee56ca7d47f7dcfa7bbfd9",
+      "bytes": 191
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.2211EA.yaml": {
+      "sha256": "768ca8a2dfce9a155e90911e22c6921cc35098ed5871ade674cb4a5fa499902a",
+      "bytes": 270
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.2211EB.yaml": {
+      "sha256": "b51a9d2f6aa08e171af3f202db37b9677005f5b225bc5561224a292bb3964ef1",
+      "bytes": 193
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.2211EC.yaml": {
+      "sha256": "bec1cd64fe09c5261483effe40a14fcda36b1c1f431ec477570242186e3a450c",
+      "bytes": 114
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.2211ED.yaml": {
+      "sha256": "a8d95a2a40cf276430e8d6fbeb86811b5eb44bf1da9584bc252d21754968ae1b",
+      "bytes": 114
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.2211F8.yaml": {
+      "sha256": "c98099acf2783f6841feb04d2412ce09f8ef47da569ccd0dc1c8ba290424032f",
+      "bytes": 193
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.2211F9.yaml": {
+      "sha256": "9d23c3063c9dd3e0761ae111e139ba162deba9990e6bd99c755ba536679d170e",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.2211FA.yaml": {
+      "sha256": "49d17edcf23beab1391e7801b239b8870b8df4b140636e853c8b7aa387df141c",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.2211FB.yaml": {
+      "sha256": "cdac104ecd0bd9f83ca09bf26c0c1c664c139244d38ea1ee8abf1d8de89d5aab",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.221200.yaml": {
+      "sha256": "7132e02e564282cd2c91379636efc24106bc58dd3aed91f9581033b8dafbe111",
+      "bytes": 270
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.221201.yaml": {
+      "sha256": "5d749f7d953d838a27ce9681b3a31faf8cccec20637c159e56e029af2d4c3a91",
+      "bytes": 197
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.221202.yaml": {
+      "sha256": "db3c238dea4c681372d4ded2b76f5b0a6abdcb34d3412971738111c070ca06ff",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.221203.yaml": {
+      "sha256": "1b00d62ffabda9f968a5a737c271f8056efc26b99e5d3f3366793329a0e367f5",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.221204.yaml": {
+      "sha256": "dece06532d26808ddb42b8fe3e87c90b95ffce1f5c26e8cf7befac3b217edcf8",
+      "bytes": 118
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.221205.yaml": {
+      "sha256": "af3312963ad0e1bbded52cf9169f06f7b7a26802147c854af147854874dc4085",
+      "bytes": 197
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.221206.yaml": {
+      "sha256": "99a5c66fbb7d6a9329a7d006e9f9626364c4e5e16fb06841b9eed094f31cb7e0",
+      "bytes": 197
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.221207.yaml": {
+      "sha256": "0d408650affbae5b936c43c0d38558d3cc40fd3fdc3a5492bb95f3882b0343e1",
+      "bytes": 197
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.221208.yaml": {
+      "sha256": "93efb93f47cca9f7def132185298c21977ecf66951f5791ab0308ba68c325310",
+      "bytes": 276
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.2212C3.yaml": {
+      "sha256": "46b7a2ca3871f588e03c868238855e0bbf64af687e3fb85105fd3db519a310bd",
+      "bytes": 222
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.2212C4.yaml": {
+      "sha256": "c58e9611a2c5262ac0ffd50ff8631ca727a5e4f97f5b347a7d3cf49f9b64ff6b",
+      "bytes": 313
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.2212D9.yaml": {
+      "sha256": "63994d7a6482afc9f046356a2df1d26ad6f5ed55aa0782191285165f4ce85446",
+      "bytes": 202
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.2213AF.yaml": {
+      "sha256": "7815d4cf7546eed056c035875dfd4b1201c6e3e9cfc1886d4d7c70be5bf14db9",
+      "bytes": 212
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.221470|fc=1.yaml": {
+      "sha256": "4508bf3815726bb386d71840efd034a7ca17a4549b50d1a36bd8a9663fe2b5d4",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.22153E|fc=1.yaml": {
+      "sha256": "d37a08f3d6bab366a99177872410cc5bf87edcb99f2b132768ae8a58fc259366",
+      "bytes": 116
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.221564.yaml": {
+      "sha256": "5bb2ddd367be76d36b12d7513005eb821dfe8916607f8acbd43192598f38eaec",
+      "bytes": 202
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.221940.yaml": {
+      "sha256": "7b90396a62c418c75ce63548d78f468997fcf8bb032140aa911c0edca026c0c9",
+      "bytes": 641
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.2220E3|fc=1.yaml": {
+      "sha256": "38c19ed4673f53752b6f05c0957e948d6f8cc0729b4e718be8b73c23757f30f0",
+      "bytes": 114
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.223201.yaml": {
+      "sha256": "c8e47e38a4a08b3ccaf28c28e014e7ebbb84d3f279ea05175a8c50c92d8f681d",
+      "bytes": 777
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.22328A|fc=1.yaml": {
+      "sha256": "f8b5d34e234c5e2dc731094fb0f05778f38c0888e314a50fb5eb32e8e1ac91bd",
+      "bytes": 114
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.223318.yaml": {
+      "sha256": "6a8ebed50a57e02999f7c4a04ec24ce7c4c9b774da8425a62983463142832b7b",
+      "bytes": 130
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.2236A7|fc=1.yaml": {
+      "sha256": "a379d1838dbfd5f638bba11b9a0ec1a277e7dc5609df1f968737d5f1d754e2ea",
+      "bytes": 121
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E0.7E8.223812.yaml": {
+      "sha256": "15f0fb54d23c77e6d7a44d7c429ca21521a58d35864d3da42fb1c5ec0de4f49a",
+      "bytes": 315
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E2.7EA.221940.yaml": {
+      "sha256": "26a98cc0b89dfd27c4cf7ea3fc4198522d899fd38aa111bc66f5d1f4508a12e0",
+      "bytes": 176
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E2.7EA.221991|fc=1.yaml": {
+      "sha256": "8af06e97aea3c19a6a9f2f6ab38a055b23d078d535e406c5e2bb2d082806b567",
+      "bytes": 283
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E2.7EA.22199A.yaml": {
+      "sha256": "4df3b4688609eabf85f4ca6d9b0caaf17c6f84d4b9a194a9d8606d71c0176ce8",
+      "bytes": 279
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E2.7EA.221B30|fc=1.yaml": {
+      "sha256": "0a24300ec3b7d01a13bc6340b50e67e29f9704c35a9d5fade45267d26cc4e422",
+      "bytes": 193
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2023/commands/7E2.7EA.22295A|fc=1.yaml": {
+      "sha256": "72ec2441c04edb5ddfbe849b012f57ec1b9e46fd871adc50181503832fd6de80",
+      "bytes": 190
+    },
+    "fixtures/Chevrolet-Traverse/tests/test_cases/2024/command_support.yaml": {
+      "sha256": "5dd19cd6d2f6c64de63c19484d8e0147f620a9ac7ff50a655706bbfe059d0dfa",
+      "bytes": 3568
+    },
+    "references/brendan-w--python-OBD/LICENSE": {
+      "sha256": "a45d0bb572ed792ed34627a72621834b3ba92aab6e2cc4e04301dee7a728d753",
+      "bytes": 18027
+    },
+    "references/brendan-w--python-OBD/README.md": {
+      "sha256": "c2a9dd0acc8f579b6cf920c8ac8edec7bf9aa0e7d6740c4fb851491721db93bb",
+      "bytes": 1990
+    },
+    "references/brendan-w--python-OBD/metadata.json": {
+      "sha256": "61841c28581c9b9c1290ace5dfff2c61146a114c64cb49c7d70cfdff7ca784c9",
+      "bytes": 1289
+    },
+    "references/brendan-w--python-OBD/obd/UnitsAndScaling.py": {
+      "sha256": "3e15bd3d85330a6e4dd9bfbf4ed0933470df071a42d6748c8f650df39d88ce22",
+      "bytes": 7304
+    },
+    "references/brendan-w--python-OBD/obd/codes.py": {
+      "sha256": "926e454460e1af1c570050485f4f9d2b959adc24a861fbf2dbc020b332ef4f8e",
+      "bytes": 129662
+    },
+    "references/brendan-w--python-OBD/obd/commands.py": {
+      "sha256": "4d84fc4deacae80de2fffdb7ed4a2547789da447b454595389e580eead250a1d",
+      "bytes": 37192
+    },
+    "references/brendan-w--python-OBD/obd/decoders.py": {
+      "sha256": "7a167d553e38338415853de03d5877622550d3ded4038aaa3f8f8c724357b1e3",
+      "bytes": 13759
+    },
+    "references/brendan-w--python-OBD/obd/protocols/protocol_can.py": {
+      "sha256": "6e363f1f89166f8ac7c79e6ac5fd28a10b4531d475909503995329dcaaa7941e",
+      "bytes": 12348
+    },
+    "references/brendan-w--python-OBD/obd/protocols/protocol_legacy.py": {
+      "sha256": "ffaf79f3623995dd523f6afa77e4339d7905c3241a8e0014b7a6c2b1ade649bd",
+      "bytes": 7164
+    },
+    "references/brendan-w--python-OBD/tests/test_decoders.py": {
+      "sha256": "769cf346acc8371518324b33eca5ab15a374d9de71a3d93b69b5b7093f2977f3",
+      "bytes": 14211
+    },
+    "references/fueleconomy.gov/snapshot.json": {
+      "sha256": "30c90844d6d7d80461750ad08b2212980514538c94be41159ffdbd759d6a9f2c",
+      "bytes": 570
+    },
+    "references/fueleconomy.gov/vehicles.csv": {
+      "sha256": "b8d177982bdee2decec93e06f83dfbae00bb791fcacb3ecac265447e0c59c23a",
+      "bytes": 21950673
+    },
+    "references/fueleconomy.gov/vehicles.csv.zip": {
+      "sha256": "5aedc6ba26b38ffbfa7c5995a3c686b51af7151b7becc63e350a4d94ca4e25b4",
+      "bytes": 2233015
+    }
+  }
+}

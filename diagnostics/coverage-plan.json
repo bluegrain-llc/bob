@@ -1,12 +1,12 @@
 {
-  "id": "US-concrete-coverage-v2",
+  "id": "US-concrete-coverage-v3",
   "status": "named_source_matrices_prepared_functional_and_configuration_gaps_open",
   "region": "US",
   "model_year_from": 2000,
   "model_year_through": 2026,
   "percentage_target": null,
   "physical_validation_required_for_data_preparation": false,
-  "planning_basis": "Ten must-have US nameplates: eight initial mainstream priorities plus user-requested Mitsubishi Montero and Chevrolet Traverse. Checkpoint years are preparation batches, not coverage of intervening years. The two added nameplates are restricted to checkpoint years present in the retained EPA snapshot.",
+  "planning_basis": "Eight initial US nameplates keep six checkpoint years each. User-requested Mitsubishi Montero covers every retained US year 2000\u20132006; Chevrolet Traverse covers every retained US year 2009\u20132026. Source/configuration cards are not installed ECU support.",
   "initial_nameplates": [
     "Ford-F-150",
     "Chevrolet-Silverado",
@@ -46,6 +46,36 @@
       ],
       "nameplate_year_cards": 18,
       "priority": 3
+    },
+    {
+      "id": "must-have-other-years",
+      "nameplates": [
+        "Mitsubishi-Montero",
+        "Chevrolet-Traverse"
+      ],
+      "model_years": [
+        2001,
+        2002,
+        2003,
+        2004,
+        2006,
+        2009,
+        2011,
+        2012,
+        2013,
+        2014,
+        2016,
+        2017,
+        2018,
+        2019,
+        2021,
+        2022,
+        2023,
+        2024,
+        2026
+      ],
+      "nameplate_year_cards": 19,
+      "priority": 1
     }
   ],
   "configuration_inventory": "For each card enumerate every retained EPA fuel/engine-displacement/cylinder/transmission/drivetrain row, preserving EPA IDs and missing values. Acquire exact engine/ECU/ROM evidence where definitions require it. EPA rows are planning variants, not PID compatibility or an exhaustive production census.",
@@ -243,17 +273,36 @@
     "key/security operations",
     "ECU firmware writes"
   ],
-  "next_deliverable": "Attach exact sourced OEM and module items to older-first configurations. Common DTC interpretation and frame00 formula binding are implemented; automate same-ECU/frame/route support/cause/quantity joins and direct native freeze-frame formula execution separately. Four core source issues, legacy0A and manufacturer additional frames remain explicit. All54 checkpoint matrices are materialized; physical validation remains deferred.",
+  "next_deliverable": "Attach exact sourced OEM and module items to older-first configurations. Common DTC interpretation and frame00 formula binding are implemented; automate same-ECU/frame/route support/cause/quantity joins and direct native freeze-frame formula execution separately. Four core source issues, legacy0A and manufacturer additional frames remain explicit. 73 named matrices are materialized, including all 25 Montero/Traverse year cards; physical validation remains deferred.",
   "nameplate_model_years": {
     "Mitsubishi-Montero": [
       2000,
-      2005
+      2001,
+      2002,
+      2003,
+      2004,
+      2005,
+      2006
     ],
     "Chevrolet-Traverse": [
+      2009,
       2010,
+      2011,
+      2012,
+      2013,
+      2014,
       2015,
+      2016,
+      2017,
+      2018,
+      2019,
       2020,
-      2025
+      2021,
+      2022,
+      2023,
+      2024,
+      2025,
+      2026
     ]
   }
 }
