@@ -67,6 +67,32 @@ Use `--no-build-cache --no-configuration-cache` to compare an uncached build or
 diagnose cache behavior. Device and live-provider checks remain separate from
 JVM tests and lint.
 
+## Automated checks
+
+GitHub Actions runs [backend checks](../.github/workflows/backend.yml) and
+[Android checks](../.github/workflows/android.yml) independently on pull requests
+and pushes to `main`. Path filters run only the affected stack; each workflow's
+own changes trigger its checks. Documentation-only changes skip both. Manual
+workflow dispatch is also available. A newer run cancels an older run for the
+same workflow and ref.
+
+The backend job runs formatting, Clippy and all Rust unit/integration tests with
+the lockfile and Rust 1.93.0. It installs bubblewrap and permits user namespaces
+on the disposable runner so subprocess-isolation tests execute normally.
+Cargo dependencies and dependency build outputs are cached together.
+
+The Android job uses JDK 17, caches Gradle dependencies/task outputs and the
+checksum-pinned Russian model, then builds both debug APKs, runs JVM tests and
+checks lint in one Gradle invocation. It uses `bobDistribution=true` and no
+private connection settings. Failure reports are retained for seven days.
+Configuration-cache state is reused locally but is not uploaded by the Gradle
+action without an encryption key. Fork pull requests only read the Gradle and
+Rust caches; same-repository pull requests can populate their scoped caches.
+
+These checks require no provider credentials, emulator or physical phone. They
+compile device tests but do not execute device or live-provider checks. APK
+distribution and backend deployment remain explicit local operations.
+
 ## Known limits
 
 Acoustic fixtures are synthesized Russian speech played through the phone's speaker into its actual microphone, without injecting audio into VoiceEngine. The installed offline voice `ru-ru-x-ruf-local`, audible media volume, and padded PCM fixtures produced the passing microphone and service tests above. Earlier runs with media muted or the generic `ru-RU-language` pronunciation did not activate Bob. Two additional service-test runs also missed activation with «что видно на изображении?», despite earlier passes with that wording; the network-recovery test subsequently passed using «что это за деталь?». Acoustic coupling is sensitive to voice, phrasing, and device placement; these runs do not establish a field accuracy rate.
