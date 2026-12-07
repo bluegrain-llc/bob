@@ -16,83 +16,181 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
+import java.util.UUID
 
-/** Collection and upload are separate explicit actions in existing device settings. */
 @Composable internal fun ObdSettings(prefs: GarageAidPreferences, dismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val account = prefs.accountKey
     val store = remember(account) { ObdCaptureStore(context, account) }
-    var host by rememberSaveable { mutableStateOf(prefs.obdHost) }
-    var port by rememberSaveable { mutableStateOf(prefs.obdPort.toString()) }
-    var dataset by rememberSaveable { mutableStateOf(prefs.obdDataset) }
-    var year by rememberSaveable { mutableStateOf(prefs.obdYear.toString()) }
-    var menu by remember { mutableStateOf(false) }
+    var host by rememberSaveable(account) { mutableStateOf(prefs.obdHost) }
+    var port by rememberSaveable(account) { mutableStateOf(prefs.obdPort.toString()) }
+    var dataset by rememberSaveable(account) { mutableStateOf(prefs.obdDataset) }
+    var year by rememberSaveable(account) { mutableStateOf(prefs.obdYear.toString()) }
+    var name by rememberSaveable(account) { mutableStateOf("") }
+    var selectedId by rememberSaveable(account) { mutableStateOf("") }
+    var adding by rememberSaveable(account) { mutableStateOf(false) }
+    var cars by remember(account) { mutableStateOf(emptyList<ObdVehicle>()) }
+    var models by remember(account) { mutableStateOf(emptyList<String>()) }
+    var carMenu by remember { mutableStateOf(false) }
+    var modelMenu by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var syncing by remember { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
-    var pending by remember { mutableStateOf<JSONObject?>(null) }
+    var pending by remember(account) { mutableStateOf<JSONObject?>(null) }
     var status by remember { mutableStateOf("Connect your phone to the adapter Wi-Fi and enter its address.") }
+    var syncStatus by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val selected = cars.firstOrNull { it.id == selectedId }
+
+    suspend fun refresh() {
+        syncing = true
+        val client = BackendClient(prefs)
+        suspend fun metadata(path: String, body: JSONObject? = null) = withTimeout(5_000) { client.json(path, body) }
+        try {
+            check(prefs.accountKey == account) { "The account changed. Open OBD-II again." }
+            val rows = JSONObject(metadata("/v1/diagnostics/vehicles")).getJSONArray("vehicles")
+            val remote = (0 until rows.length()).map { ObdVehicle.from(rows.getJSONObject(it)) }
+            check(prefs.accountKey == account) { "The account changed. Open OBD-II again." }
+            cars.filter { local -> remote.none { it.id == local.id } }.forEach { car ->
+                check(prefs.accountKey == account) { "The account changed. Open OBD-II again." }
+                metadata("/v1/diagnostics/vehicles", car.json())
+            }
+            val merged = (remote + cars).distinctBy { it.id }
+            withContext(Dispatchers.IO) { store.saveVehicles(merged) }
+            cars = merged
+            if (selectedId.isEmpty()) selectedId = cars.firstOrNull()?.id.orEmpty()
+            val catalog = JSONObject(metadata("/v1/diagnostics/models")).getJSONArray("models")
+            check(prefs.accountKey == account) { "The account changed. Open OBD-II again." }
+            models = (0 until catalog.length()).map { catalog.getJSONObject(it).getString("dataset") }
+            syncStatus = if (models.isEmpty()) "The model catalog is empty. You can enter a model manually." else "The car list and model catalog are up to date."
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            syncStatus = e.userMessage("Could not refresh the list. Check your internet connection and try again. Saved cars are available offline.")
+        } finally { client.close(); syncing = false }
+    }
+
     LaunchedEffect(store) {
-        try { pending = withContext(Dispatchers.IO) { store.load() } }
-        catch (_: Exception) { currentCoroutineContext().ensureActive(); error = true; status = "The local capture is corrupt. Create a new capture." }
-        finally { loaded = true }
+        try {
+            val saved = withContext(Dispatchers.IO) { store.vehicles() to store.load() }
+            cars = saved.first; pending = saved.second
+            if (selectedId.isEmpty()) selectedId = cars.firstOrNull()?.id.orEmpty()
+            adding = adding || cars.isEmpty()
+        } catch (_: Exception) {
+            currentCoroutineContext().ensureActive(); error = true
+            status = "Could not open local records. Close OBD-II and try again."
+            return@LaunchedEffect
+        }
+        loaded = true
+        if (prefs.serverUrl.isNotBlank() && prefs.token.isNotBlank()) refresh()
     }
     fun close() { job?.cancel(); dismiss() }
     AlertDialog(onDismissRequest = ::close, title = { Text("OBD-II over Wi-Fi") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Capture a standard engine snapshot. Bluetooth and other modules are not supported yet.")
+            if (cars.isNotEmpty()) Box {
+                OutlinedButton(onClick = { carMenu = true }, enabled = loaded && !busy && !syncing,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(selected?.let { "${it.name} · ${it.dataset} · ${it.year}" } ?: "Select a car")
+                }
+                DropdownMenu(carMenu, { carMenu = false }) {
+                    cars.forEach { car -> DropdownMenuItem(text = { Text("${car.name} · ${car.dataset} · ${car.year}") }, onClick = {
+                        selectedId = car.id; adding = false; carMenu = false
+                    }) }
+                }
+            }
+            if (!adding) TextButton(onClick = { adding = true }, enabled = loaded && !busy && !syncing, modifier = Modifier.heightIn(min = 48.dp)) { Text("Add a car") }
+            if (adding) {
+                OutlinedTextField(name, { name = it.take(64) }, label = { Text("Car name") }, placeholder = { Text("Customer name or order number") },
+                    enabled = loaded && !busy && !syncing, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(dataset, { dataset = it.take(128) }, label = { Text("Make and model") }, supportingText = { Text("Catalog identifier, for example Toyota-Camry") },
+                    enabled = loaded && !busy && !syncing, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (models.isNotEmpty()) Box {
+                    TextButton(onClick = { modelMenu = true }, enabled = !busy && !syncing, modifier = Modifier.heightIn(min = 48.dp)) { Text("Choose from the catalog") }
+                    DropdownMenu(modelMenu, { modelMenu = false }) { models.forEach { model ->
+                        DropdownMenuItem(text = { Text(model) }, onClick = { dataset = model; modelMenu = false })
+                    } }
+                }
+                OutlinedTextField(year, { year = it.take(4) }, label = { Text("Model year (2000–2099)") }, enabled = loaded && !busy && !syncing,
+                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                Text("The name distinguishes cars of the same model. Records are available only in your account.", style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(enabled = loaded && !busy && !syncing, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+                    val car = try { ObdVehicle(UUID.randomUUID().toString(), name.trim(), dataset.trim(), year.toIntOrNull() ?: 0) } catch (_: Exception) {
+                        error = true; status = "Enter a name, a hyphenated model identifier using Latin letters, and a year from 2000 to 2099."; return@OutlinedButton
+                    }
+                    busy = true
+                    job = scope.launch {
+                        try {
+                            val updated = listOf(car) + cars
+                            withContext(Dispatchers.IO) { store.saveVehicles(updated) }
+                            cars = updated; selectedId = car.id; adding = false; name = ""
+                            prefs.obdDataset = car.dataset; prefs.obdYear = car.year
+                            error = false; status = "The car is saved on your phone. It will be registered with GarageAid during synchronization or upload."
+                            if (prefs.serverUrl.isNotBlank() && prefs.token.isNotBlank()) refresh()
+                        } catch (e: Exception) {
+                            currentCoroutineContext().ensureActive(); error = true; status = e.userMessage("Could not save the car. Try again.")
+                        } finally { busy = false }
+                    }
+                }) { Text("Save car") }
+                if (cars.isNotEmpty()) TextButton(onClick = { adding = false }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel adding") }
+            }
+            TextButton(enabled = loaded && !busy && !syncing && prefs.serverUrl.isNotBlank() && prefs.token.isNotBlank(),
+                onClick = { scope.launch { refresh() } }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (syncing) "Refreshing…" else "Refresh from the server") }
+            if (syncStatus.isNotEmpty()) Text(syncStatus, style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(host, { host = it.take(15) }, label = { Text("Adapter IPv4 address") }, enabled = !busy,
                 singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
             OutlinedTextField(port, { port = it.take(5) }, label = { Text("TCP port") }, enabled = !busy,
                 singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-            Box {
-                OutlinedButton(onClick = { menu = true }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(dataset) }
-                DropdownMenu(menu, { menu = false }) { ObdCaptureStore.datasets.forEach { name ->
-                    DropdownMenuItem(text = { Text(name) }, onClick = { dataset = name; menu = false })
-                } }
-            }
-            OutlinedTextField(year, { year = it.take(4) }, label = { Text("Model year (2000–2026)") }, enabled = !busy,
-                singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-            Text("Model and year are supplied by you. Parameter availability depends on the vehicle and adapter.", style = MaterialTheme.typography.bodySmall)
-            Button(enabled = loaded && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+            Text("Model and year are supplied claims. Each parameter depends on the car and adapter.", style = MaterialTheme.typography.bodySmall)
+            Button(enabled = loaded && selected != null && !adding && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+                val car = selected ?: return@Button
                 val selectedPort = port.toIntOrNull()
-                val selectedYear = year.toIntOrNull()
-                if (selectedPort == null || selectedPort !in 1..65535 || selectedYear == null || selectedYear !in 2000..2026 ||
+                if (selectedPort == null || selectedPort !in 1..65535 ||
                     !Regex("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}").matches(host) || host.split('.').any { it.toIntOrNull() !in 0..255 }) {
-                    error = true; status = "Check the IPv4 address, port (1–65535), and model year."; return@Button
+                    error = true; status = "Check the IPv4 address and port (1–65535)."; return@Button
                 }
-                prefs.obdHost = host; prefs.obdPort = selectedPort; prefs.obdDataset = dataset; prefs.obdYear = selectedYear
+                prefs.obdHost = host; prefs.obdPort = selectedPort
                 busy = true; error = false; status = "Connecting to the adapter…"
                 job = scope.launch {
                     try {
-                        val read = ObdReader.snapshot(host, selectedPort) { count -> scope.launch { status = "Responses received: $count" } }
-                        pending = withContext(Dispatchers.IO) { store.save(dataset, selectedYear, read) }
-                        status = if (read.interrupted) "Connection interrupted. Received responses are saved on your phone." else "Capture saved on your phone. You can send it to GarageAid."
+                        val read = ObdReader.snapshot(host, selectedPort) { count -> scope.launch { status = "Replies received: $count" } }
+                        pending = withContext(Dispatchers.IO) { store.save(car, read) }
+                        status = if (read.interrupted) "The connection was interrupted. Received replies are saved on your phone." else "The capture is saved on your phone. You can send it to GarageAid."
                     } catch (e: Exception) {
                         currentCoroutineContext().ensureActive(); error = true; status = e.userMessage("Could not read the adapter. Check Wi-Fi, its address, and power.")
                     } finally { busy = false }
                 }
             }) { Text("Read and save") }
             if (pending != null) {
-                Text(pending!!.getJSONObject("vehicle").let { "Latest capture: ${it.getString("dataset")} · ${it.getInt("year")} · ${pending!!.getJSONArray("events").length()} responses" }, style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(enabled = !busy && prefs.serverUrl.isNotBlank() && prefs.token.isNotBlank(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+                Text(pending!!.getJSONObject("vehicle").let { v ->
+                    val carName = cars.firstOrNull { it.reference == v.getString("reference") }?.name
+                    "Latest capture: ${carName ?: v.getString("reference")} · ${v.getString("dataset")} · ${v.getInt("year")} · ${pending!!.getJSONArray("events").length()} replies"
+                }, style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(enabled = loaded && !busy && !syncing && prefs.serverUrl.isNotBlank() && prefs.token.isNotBlank(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+                    val capture = pending ?: return@OutlinedButton
                     busy = true; error = false; status = "Sending the saved capture…"
                     job = scope.launch {
                         val client = BackendClient(prefs)
                         try {
                             check(prefs.accountKey == account) { "The account changed. Open OBD-II again." }
-                            val receipt = JSONObject(client.json("/v1/diagnostics/captures", pending))
-                            status = "Capture available for GarageAid analysis. ID: ${receipt.getString("capture_id")}. Your local copy is saved."
+                            val reference = capture.getJSONObject("vehicle").getString("reference")
+                            if (reference.startsWith("vehicle:")) {
+                                val car = cars.firstOrNull { it.reference == reference } ?: throw IllegalStateException("The capture car was not found. Refresh the list.")
+                                client.json("/v1/diagnostics/vehicles", car.json())
+                            }
+                            check(prefs.accountKey == account) { "The account changed. Open OBD-II again." }
+                            val receipt = JSONObject(client.json("/v1/diagnostics/captures", capture))
+                            status = "The capture is available to GarageAid for analysis. ID: ${receipt.getString("capture_id")}. The local copy is retained."
                         } catch (e: Exception) {
                             currentCoroutineContext().ensureActive(); error = true; status = e.userMessage("Sending failed. Reconnect to the internet and try again. The capture is saved on your phone.")
                         } finally { client.close(); busy = false }
                     }
                 }) { Text("Send capture to GarageAid") }
             }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (busy || syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(status, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
     }, confirmButton = { TextButton(onClick = ::close, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (busy) "Cancel and close" else "Close") } })

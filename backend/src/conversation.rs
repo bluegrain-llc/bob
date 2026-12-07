@@ -1030,9 +1030,15 @@ fn execute_tool(
         }
     }
     match name {
-        "diagnostics.query" if !is_config => {
-            diagnostics::query_for_owner(s.config.diagnostics_root.as_deref(), args, owner)
+        "diagnostics.query" if !is_config && args["operation"] == "vehicles" => {
+            vehicles::query(&s.store, owner, args)
         }
+        "diagnostics.query" if !is_config => diagnostics::query_with_roots(
+            s.config.diagnostics_root.as_deref(),
+            &s.config.diagnostics_data_root(),
+            args,
+            owner,
+        ),
         "diagnostics.toyota_vehicle" if !is_config => {
             toyota_vehicle::query(s.config.diagnostics_root.as_deref(), args)
         }
@@ -1042,9 +1048,12 @@ fn execute_tool(
         "diagnostics.toyota_did" if !is_config => {
             toyota_did::query(s.config.diagnostics_root.as_deref(), args)
         }
-        "diagnostics.phone_analysis" if !is_config => {
-            phone_analysis::query(s.config.diagnostics_root.as_deref(), args, owner)
-        }
+        "diagnostics.phone_analysis" if !is_config => phone_analysis::query_with_roots(
+            s.config.diagnostics_root.as_deref(),
+            &s.config.diagnostics_data_root(),
+            args,
+            owner,
+        ),
         "media.view_photo" if turn_id.is_some() && !is_config => {
             let id = text_arg(args, "id")?;
             if args.as_object().is_none_or(|args| args.len() != 1)

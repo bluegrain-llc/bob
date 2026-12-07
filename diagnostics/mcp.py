@@ -87,8 +87,8 @@ ONLINE = [tool("vehicle_reference_lookup", "Send the supplied VIN/year or make/m
 CAPTURE_TOOLS = [
     tool("diagnostic_capture_standard_profile", "Audit one explicitly selected ECU/protocol/address-extension in an owner-scoped retained capture. Keeps declared routes separate, checks bitmap chain ordering and stops on missing/duplicate/negative/malformed replies; never unions different ECUs' advertised PIDs. Retains PID 01 readiness observations, missing replies, incomplete streams, origin and raw hash. This is supplied capability evidence, not authenticated ECU identity, vehicle-wide catalog readiness or inspection eligibility. No connection or write.", {"capture_id": {"type": "string", "minLength": 64, "maxLength": 64}, "protocol": {"type": "integer", "minimum": 1, "maximum": 9}, "ecu": {"type": "string", "minLength": 3, "maxLength": 8}, "receive_extension": {"type": "integer", "minimum": 0, "maximum": 255}}, ["capture_id", "protocol", "ecu"]),
     tool("diagnostic_capture_decode_metric", "Interpret one explicitly selected retained ECU reply with an exact pinned OBDb source dataset/pointer/hash. Verifies raw capture, source/license hashes and compiled formula; checks request echo, source year conditions and supported addressing. Standard SAEJ1979 Service 01 formulas can decode selected legacy/CAN application bytes without adopting CAN template addresses as fitment. Returns a candidate or blocked reasons; retains debug flags and origin. Does not prove engine/ECU metric support or health. Read-only: does not save results or connect.", {"capture_id": {"type": "string", "minLength": 64, "maxLength": 64}, "event_index": {"type": "integer", "minimum": 0, "maximum": 63}, "message_index": {"type": "integer", "minimum": 0, "maximum": 100000}, "definition_dataset": STRING, "definition_pointer": STRING, "source_sha256": {"type": "string", "minLength": 64, "maxLength": 64}}, ["capture_id", "event_index", "message_index", "definition_dataset", "definition_pointer", "source_sha256"]),
-    tool("diagnostic_capture_measurements", "Find explicitly saved attributed decoding candidates or blocked results for the server-configured owner. Rechecks retained result/raw/source evidence and index agreement, without reinterpreting historical values using a new decoder. Preserve origin, debug/year conditions and missing engine/ECU fitment. No connection or write.", {"query": {"type": "string", "maxLength": 256}, "dataset": STRING, "year": {"type": "integer", "minimum": 2000, "maximum": 2026}, "limit": {"type": "integer", "minimum": 1, "maximum": 100}}),
-    tool("diagnostic_capture_search", "Search retained vehicle/ECU capture summaries for the server-configured owner only. Rechecks immutable raw hashes and index agreement. Vehicle/engine/timestamps remain supplied claims; origin distinguishes simulator and unverified reads. No connection or write.", {"query": {"type": "string", "maxLength": 256}, "dataset": STRING, "year": {"type": "integer", "minimum": 2000, "maximum": 2026}, "limit": {"type": "integer", "minimum": 1, "maximum": 100}}),
+    tool("diagnostic_capture_measurements", "Find explicitly saved attributed decoding candidates or blocked results for the server-configured owner. Rechecks retained result/raw/source evidence and index agreement, without reinterpreting historical values using a new decoder. Preserve origin, debug/year conditions and missing engine/ECU fitment. No connection or write.", {"query": {"type": "string", "maxLength": 256}, "dataset": STRING, "year": {"type": "integer", "minimum": 2000, "maximum": 2099}, "limit": {"type": "integer", "minimum": 1, "maximum": 100}}),
+    tool("diagnostic_capture_search", "Search retained vehicle/ECU capture summaries for the server-configured owner only. Rechecks immutable raw hashes and index agreement. Vehicle/engine/timestamps remain supplied claims; origin distinguishes simulator and unverified reads. No connection or write.", {"query": {"type": "string", "maxLength": 256}, "dataset": STRING, "year": {"type": "integer", "minimum": 2000, "maximum": 2099}, "limit": {"type": "integer", "minimum": 1, "maximum": 100}}),
     tool("diagnostic_capture_event", "Inspect one retained event for the server-configured owner, including raw ATH1 text, per-ECU application replies, incomplete streams, CAN CALID/CVN and legacy Mode06 observations. Pages messages/incomplete streams in groups of 20 using message_offset and reports next_message_offset. Rechecks raw hash. Same capture membership does not establish engine/metric fitment or physical validation. No writes, live connection or flash support.", {"capture_id": {"type": "string", "minLength": 64, "maxLength": 64}, "event_index": {"type": "integer", "minimum": 0, "maximum": 63}, "message_offset": {"type": "integer", "minimum": 0, "maximum": 100000}}, ["capture_id"]),
 ]
 
@@ -140,7 +140,8 @@ def validate(value, schema, depth=0):
         raise ValueError("Invalid enumeration")
 
 
-def call(name, arguments, root, online=False, capture_owner=None):
+def call(name, arguments, root, online=False, capture_owner=None, capture_root=None):
+    data_root = capture_root if capture_root is not None else root
     available = TOOLS + (ONLINE if online else []) + (CAPTURE_TOOLS if capture_owner is not None else [])
     definition = next((t for t in available if t["name"] == name), None)
     if definition is None:
@@ -199,15 +200,15 @@ def call(name, arguments, root, online=False, capture_owner=None):
     if name == "diagnostic_decode_standard_obd":
         return standard_obd.decode_input(**arguments)
     if name == "diagnostic_capture_standard_profile":
-        return standard_obd.retained_profile(root, capture_owner, **arguments)
+        return standard_obd.retained_profile(data_root, capture_owner, **arguments)
     if name == "diagnostic_capture_decode_metric":
-        return capture_metrics.derive(root, capture_owner, **arguments)
+        return capture_metrics.derive(data_root, capture_owner, catalog_root=root, **arguments)
     if name == "diagnostic_capture_measurements":
-        return capture_metrics.search(root, capture_owner, **arguments)
+        return capture_metrics.search(data_root, capture_owner, catalog_root=root, **arguments)
     if name == "diagnostic_capture_search":
-        return captures.search(root, capture_owner, **arguments)
+        return captures.search(data_root, capture_owner, **arguments)
     if name == "diagnostic_capture_event":
-        return captures.inspect(root, capture_owner, **arguments)
+        return captures.inspect(data_root, capture_owner, **arguments)
     if name == "diagnostic_match_toyota_calibration":
         return toyota_calibrations.match(root, **arguments)
     if name == "diagnostic_decode_can_calibration":
@@ -279,7 +280,7 @@ def call(name, arguments, root, online=False, capture_owner=None):
     return vehicle_info.lookup(**arguments)
 
 
-def serve(root, online=False, capture_owner=None):
+def serve(root, online=False, capture_owner=None, capture_root=None):
     if capture_owner is not None:
         captures.owner_key(capture_owner)
     initialized = ready = False
@@ -316,7 +317,7 @@ def serve(root, online=False, capture_owner=None):
                 result = {"tools": TOOLS + (ONLINE if online else []) + (CAPTURE_TOOLS if capture_owner is not None else [])}
             elif method == "tools/call":
                 try:
-                    value = call(params.get("name"), params.get("arguments", {}), root, online, capture_owner)
+                    value = call(params.get("name"), params.get("arguments", {}), root, online, capture_owner, capture_root)
                     result = {"content": [{"type": "text", "text": json.dumps(value, ensure_ascii=False, allow_nan=False)}], "isError": False}
                 except (ValueError, TypeError, KeyError, OSError, sqlite3.Error, OverflowError) as error:
                     result = {"content": [{"type": "text", "text": str(error)}], "isError": True}
@@ -335,5 +336,6 @@ if __name__ == "__main__":
     parser.add_argument("--root", type=Path, default=catalog.DEFAULT_ROOT)
     parser.add_argument("--enable-online", action="store_true")
     parser.add_argument("--capture-owner", type=captures.owner_key, help="Enable capture lookup for exactly local or one backend owner UUID")
+    parser.add_argument("--capture-root", type=Path, help="Private captures/results directory, separate from the shared --root catalog")
     args = parser.parse_args()
-    serve(args.root, args.enable_online, args.capture_owner)
+    serve(args.root, args.enable_online, args.capture_owner, args.capture_root)

@@ -164,7 +164,7 @@ def compile_payload(payload):
     _label(vehicle["reference"], 64)
     if not isinstance(vehicle["dataset"], str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", vehicle["dataset"]):
         raise ValueError("Invalid claimed vehicle dataset")
-    if type(vehicle["year"]) is not int or not 2000 <= vehicle["year"] <= 2026:
+    if type(vehicle["year"]) is not int or not 2000 <= vehicle["year"] <= 2099:
         raise ValueError("Invalid claimed US vehicle model year")
     for field in ("engine", "drivetrain"):
         if field in vehicle:
@@ -318,7 +318,7 @@ def search(root, owner, query="", dataset=None, year=None, limit=20):
     owner_key(owner)
     if not isinstance(query, str) or len(query) > 256 or len(query.split()) > 8 or type(limit) is not int or not 1 <= limit <= 100:
         raise ValueError("Invalid capture search bounds")
-    if year is not None and (type(year) is not int or not 2000 <= year <= 2026):
+    if year is not None and (type(year) is not int or not 2000 <= year <= 2099):
         raise ValueError("Invalid capture year")
     if dataset is not None and (not isinstance(dataset, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", dataset)):
         raise ValueError("Invalid capture dataset")

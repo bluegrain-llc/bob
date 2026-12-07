@@ -64,7 +64,7 @@ fn validate(c: &Capture) -> Result<(), ApiError> {
             .dataset
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b))
-        || !(2000..=2026).contains(&c.vehicle.year)
+        || !(2000..=2099).contains(&c.vehicle.year)
         || c.adapter.trim().is_empty()
         || c.adapter.len() > 256
         || c.adapter.chars().any(char::is_control)
@@ -116,6 +116,10 @@ fn retain(root: &Path, owner: &str, capture: Capture) -> Result<Value, ApiError>
     // Shared with the offline importer, which can compile this exact schema/hash later.
     let folder = root.join("captures");
     safe_directory(&folder)?;
+    std::fs::set_permissions(root, std::fs::Permissions::from_mode(0o700))
+        .map_err(|_| unavailable())?;
+    std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o700))
+        .map_err(|_| unavailable())?;
     let path = folder.join(format!("{id}.json"));
     let mut temp = tempfile::NamedTempFile::new_in(&folder).map_err(|_| unavailable())?;
     temp.write_all(&raw)
@@ -221,7 +225,14 @@ pub(super) async fn upload(
     Extension(identity): Extension<conversation::Identity>,
     Json(capture): Json<Capture>,
 ) -> Result<Json<Value>, ApiError> {
-    let root = s.config.diagnostics_root.clone().ok_or_else(unavailable)?;
+    vehicles::check_capture(
+        &s.store,
+        &identity.0,
+        &capture.vehicle.reference,
+        &capture.vehicle.dataset,
+        capture.vehicle.year,
+    )?;
+    let root = s.config.diagnostics_data_root();
     tokio::task::spawn_blocking(move || retain(&root, &identity.0, capture))
         .await
         .map_err(|_| unavailable())?

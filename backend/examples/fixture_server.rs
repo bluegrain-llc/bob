@@ -43,6 +43,7 @@ async fn main() -> anyhow::Result<()> {
             }),
         work_root: std::env::temp_dir().join("garageaid-device-test-requests"),
         diagnostics_root: None,
+        diagnostics_data_root: None,
         transcription_timeout: Duration::from_secs(5),
         codex_timeout: Duration::from_secs(90),
         request_timeout: Duration::from_secs(120),

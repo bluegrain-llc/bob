@@ -18,6 +18,12 @@ Source: [bluegrain-llc/bob](https://github.com/bluegrain-llc/bob).
 
 ## Run the backend
 
+OBD model discovery and individual car registration now use server data. Shared
+knowledge stays under `GARAGEAID_DIAGNOSTICS_ROOT`; private capture data uses
+`GARAGEAID_DIAGNOSTICS_DATA_ROOT`. See [vehicle provisioning and migration](docs/vehicle-provisioning.md)
+for storage boundaries, adding models/cars without another APK release, and
+the remaining reader/decoder limits.
+
 Requires Rust, a logged-in Codex CLI supporting `--ignore-user-config` and `--ephemeral`, and Tailscale on the server. The phone needs Tailscale for a private tailnet address; it can use a public HTTPS endpoint without Tailscale or ADB forwarding. An OpenAI API key is optional for cloud transcription (`gpt-transcribe`) or the direct OpenAI conversational provider. Codex is authenticated independently from transcription. The API key stays on Linux.
 
 Conversational turns also require `--strict-config`, `model_instructions_file` and the settings in [GarageAid's invocation profile](backend/src/codex_profile.txt). Codex 0.171.0 was verified with this profile. Unsupported settings fail the request; they do not silently restore the coding-agent prompt. The [latency notes](docs/latency.md) include phone measurements and opt-in provider comparisons.
