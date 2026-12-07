@@ -52,7 +52,7 @@ async fn serve(mut socket: WebSocket, s: AppState, owner: Identity) {
                     Ok(Input::Turn { request }) => {
                         let id = request.id;
                         if running.is_some() || device.is_some_and(|d| d != request.device_id) {
-                            Some(error(Some(id), ApiError::new(StatusCode::CONFLICT, "socket_busy", "Дождитесь текущего ответа")))
+                            Some(error(Some(id), ApiError::new(StatusCode::CONFLICT, "socket_busy", "Wait for the current answer")))
                         } else {
                             device = Some(request.device_id);
                             running = Some(Running { id, task: Box::pin(conversation::run_turn(s.clone(), owner.clone(), request, Some(events.clone()))) });

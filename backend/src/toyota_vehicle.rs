@@ -21,7 +21,7 @@ fn unavailable() -> ApiError {
     ApiError::new(
         StatusCode::SERVICE_UNAVAILABLE,
         "toyota_source_unavailable",
-        "Локальные источники Toyota недоступны или не прошли проверку. Подключение к автомобилю не выполнялось",
+        "Local Toyota sources are unavailable or failed verification. No vehicle connection was made",
     )
 }
 

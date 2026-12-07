@@ -305,7 +305,7 @@ def serve(root, online=False, capture_owner=None):
             if method == "initialize" and not initialized:
                 version = params.get("protocolVersion")
                 result = {"protocolVersion": version if version in PROTOCOLS else "2025-11-25", "capabilities": {"tools": {}},
-                          "serverInfo": {"name": "bob-diagnostics", "version": "0.2.0"},
+                          "serverInfo": {"name": "garageaid-diagnostics", "version": "0.2.0"},
                           "instructions": "Source definitions and supplied observations only. No live vehicle, coding or programming executor. Do not claim source-present counts are verified coverage."}
                 initialized = True
             elif method == "ping":

@@ -19,10 +19,10 @@
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
     </queries>
-    <application android:label="Боб" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules" android:usesCleartextTraffic="true" android:supportsRtl="true" android:icon="@drawable/ic_bob">
+    <application android:label="@string/app_name" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules" android:usesCleartextTraffic="true" android:supportsRtl="true" android:icon="@drawable/ic_garageaid">
         <activity android:name=".MainActivity" android:exported="true" >
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity>
-        <service android:name=".BobService" android:exported="false" android:foregroundServiceType="microphone|camera|mediaProjection" />
+        <service android:name=".GarageAidService" android:exported="false" android:foregroundServiceType="microphone|camera|mediaProjection" />
     </application>
 </manifest>

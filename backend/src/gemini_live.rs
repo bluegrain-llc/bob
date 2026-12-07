@@ -1,5 +1,5 @@
-//! Native audio in/out, proxied through the authenticated Bob turn connection.
-//! Each turn has one Google session; tools share Bob's existing validation and receipts.
+//! Native audio in/out, proxied through the authenticated GarageAid turn connection.
+//! Each turn has one Google session; tools share GarageAid's existing validation and receipts.
 use super::*;
 use base64::{Engine, prelude::BASE64_STANDARD};
 use futures_util::{SinkExt, StreamExt};
@@ -24,7 +24,7 @@ fn failed() -> ApiError {
     ApiError::new(
         StatusCode::BAD_GATEWAY,
         "gemini_live_failed",
-        "AI-сервис недоступен. Проверьте сеть или обратитесь к администратору сервера",
+        "The AI service is unavailable. Check the network or contact the server administrator",
     )
 }
 
@@ -32,15 +32,15 @@ pub(super) fn unavailable() -> ApiError {
     ApiError::new(
         StatusCode::SERVICE_UNAVAILABLE,
         "gemini_live_unavailable",
-        "AI-сервис не настроен. Выберите локальный голос или обратитесь к администратору сервера",
+        "The AI service is not configured. Choose the local voice or contact the server administrator",
     )
 }
 
 fn setup(config: &GeminiLiveConfig) -> Value {
     // Reuse the tool policy, replacing only the JSON-only presentation contract.
-    let policy = include_str!("bob_instructions.txt").replace(
-        "Используй только JSON по схеме: answer, tool (none для ответа), arguments (JSON-строка объекта).",
-        "Отвечай голосом, без JSON. Для действий вызывай только функцию bob_action с полями tool и arguments (JSON-строка объекта параметров). Дождись результата функции перед ответом. Не произноси, что действие выполнено, до получения результата. Текст question в контексте — неточная локальная подсказка; используй аудио пользователя как основной вопрос. Не произноси технический контекст.",
+    let policy = include_str!("garageaid_instructions.txt").replace(
+        "Use only JSON with this schema: answer, tool (none for an answer), arguments (a JSON object encoded as a string).",
+        "Reply with speech, without JSON. For actions call only garageaid_action with tool and arguments (a JSON object encoded as a string). Wait for the function result before answering. Do not claim an action succeeded until its result arrives. The question text in context is an approximate local hint; use the user's audio as the primary question. Do not speak technical context.",
     );
     json!({"setup":{
         "model":format!("models/{}", config.model),
@@ -48,7 +48,7 @@ fn setup(config: &GeminiLiveConfig) -> Value {
         "systemInstruction":{"parts":[{"text":policy}]},
         "inputAudioTranscription":{},"outputAudioTranscription":{},
         "realtimeInputConfig":{"automaticActivityDetection":{"disabled":true}},
-        "tools":[{"functionDeclarations":[{"name":"bob_action","description":"Запросить разрешённое действие Боба. Названия и ограничения перечислены в системной инструкции.","behavior":"BLOCKING","parameters":{"type":"OBJECT","properties":{"tool":{"type":"STRING"},"arguments":{"type":"STRING"}},"required":["tool","arguments"]}}]}]
+        "tools":[{"functionDeclarations":[{"name":"garageaid_action","description":"Request an allowed GarageAid action. Tool names and restrictions are listed in the system instructions.","behavior":"BLOCKING","parameters":{"type":"OBJECT","properties":{"tool":{"type":"STRING"},"arguments":{"type":"STRING"}},"required":["tool","arguments"]}}]}]
     }})
 }
 
@@ -161,7 +161,7 @@ impl Session {
                     object.remove(key);
                 }
             }
-            self.send(json!({"toolResponse":{"functionResponses":[{"id":id,"name":"bob_action","response":{"context":context}}]}})).await?;
+            self.send(json!({"toolResponse":{"functionResponses":[{"id":id,"name":"garageaid_action","response":{"context":context}}]}})).await?;
         } else if first && let Some(wav) = wav {
             let mut reader = hound::WavReader::new(Cursor::new(wav)).map_err(|_| failed())?;
             let pcm: Vec<u8> = reader
@@ -220,7 +220,7 @@ impl Session {
                 }
             }
             if let Some(calls) = message["toolCall"]["functionCalls"].as_array() {
-                if calls.len() != 1 || calls[0]["name"] != "bob_action" {
+                if calls.len() != 1 || calls[0]["name"] != "garageaid_action" {
                     return Err(failed());
                 }
                 let call = &calls[0];

@@ -1,7 +1,7 @@
 //! LOCAL TEST ONLY: real Codex vision, deterministic Russian STT fixture.
 //! Never exposed on a network interface; no production mock switch exists.
 use axum::{Json, Router, extract::Multipart, routing::post};
-use bob_backend::{CodexTransport, Config, app};
+use garageaid_backend::{CodexTransport, Config, app};
 use std::time::Duration;
 
 #[tokio::main]
@@ -23,25 +23,25 @@ async fn main() -> anyhow::Result<()> {
     });
     let config = Config {
         bind: "127.0.0.1:18788".into(),
-        bearer_token: "bob-local-device-test-token-00000000".into(),
+        bearer_token: "garageaid-local-device-test-token-00000000".into(),
         openai_api_key: "fixture-only".into(),
         transcription_url: url,
-        codex_bin: std::env::var("BOB_CODEX_BIN")
+        codex_bin: std::env::var("GARAGEAID_CODEX_BIN")
             .unwrap_or_else(|_| "codex".into())
             .into(),
-        codex_model: std::env::var("BOB_CODEX_MODEL").ok(),
+        codex_model: std::env::var("GARAGEAID_CODEX_MODEL").ok(),
         codex_transport: CodexTransport::Exec,
-        codex_cache_routing: bob_backend::CodexCacheRouting::Thread,
+        codex_cache_routing: garageaid_backend::CodexCacheRouting::Thread,
         codex_model_catalog: None,
         codex_prepare_thread: false,
-        conversation_provider: bob_backend::ConversationProvider::Codex,
+        conversation_provider: garageaid_backend::ConversationProvider::Codex,
         gemini_live: None,
         codex_home: std::env::var_os("CODEX_HOME")
             .map(Into::into)
             .unwrap_or_else(|| {
                 std::path::PathBuf::from(std::env::var_os("HOME").unwrap()).join(".codex")
             }),
-        work_root: std::env::temp_dir().join("bob-device-test-requests"),
+        work_root: std::env::temp_dir().join("garageaid-device-test-requests"),
         diagnostics_root: None,
         transcription_timeout: Duration::from_secs(5),
         codex_timeout: Duration::from_secs(90),

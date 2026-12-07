@@ -12,7 +12,7 @@ import tomllib
 import uuid
 
 assert not any(name in os.environ for name in
-               ('OPENAI_API_KEY', 'BOB_BEARER_TOKEN', 'GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'DEEPSEEK_API_KEY'))
+               ('OPENAI_API_KEY', 'GARAGEAID_BEARER_TOKEN', 'GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'DEEPSEEK_API_KEY'))
 
 home, work = pathlib.Path(__HOME__), pathlib.Path(__WORK__)
 config = tomllib.loads((home / 'config.toml').read_text())
@@ -146,7 +146,7 @@ for line in sys.stdin:
             send({'id': request['id'], 'result': result})
         if mode == 'echo':
             send({'method': 'item/completed', 'params': {'threadId': tid, 'turnId': 'turn-' + tid, 'item': {'type': 'userMessage', 'content': params['input']}}})
-        text = json.dumps({'answer': 'Четыре', 'tool': 'none', 'arguments': '{}'}, ensure_ascii=False)
+        text = json.dumps({'answer': 'Four', 'tool': 'none', 'arguments': '{}'}, ensure_ascii=False)
         if mode == 'oversized':
             text = 'x' * 16001
         send({'method': 'item/completed', 'params': {'threadId': 'stale-thread', 'turnId': 'stale-turn', 'item': {'type': 'agentMessage', 'text': 'do not accept'}}})

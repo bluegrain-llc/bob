@@ -101,9 +101,9 @@ def build(root):
         inputs[name] = sha(catalog.PACKAGE / name)
     for name in {name for w in WORKFLOWS for name in w['evidence']}:
         inputs[name] = sha(catalog.PACKAGE / name)
-    for name in ('android/app/src/main/java/dev/bob/assistant/ObdReader.kt',
-                 'android/app/src/main/java/dev/bob/assistant/ObdCaptureStore.kt',
-                 'android/app/src/main/java/dev/bob/assistant/ObdSettings.kt',
+    for name in ('android/app/src/main/java/com/bluegrain/garageaid/ObdReader.kt',
+                 'android/app/src/main/java/com/bluegrain/garageaid/ObdCaptureStore.kt',
+                 'android/app/src/main/java/com/bluegrain/garageaid/ObdSettings.kt',
                  'backend/src/phone_diagnostics.rs', 'backend/src/toyota_did.rs',
                  'backend/src/openai_tools.json', 'backend/src/answer_schema.json',
                  'backend/src/conversation.rs', 'backend/src/openai.rs', 'backend/Cargo.toml',

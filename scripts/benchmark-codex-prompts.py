@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opt-in live Codex A/B: old coding instructions versus Bob's own instructions.
+"""Opt-in live Codex A/B: old coding instructions versus GarageAid's own instructions.
 
 Uses the logged-in Codex account. Sends only fixture text and a synthetic red JPEG.
 Each CLI phase has a fresh private directory, the production schema, ignored user
@@ -13,7 +13,7 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-RULES = (ROOT / "backend/src/bob_instructions.txt").read_text()
+RULES = (ROOT / "backend/src/garageaid_instructions.txt").read_text()
 SCHEMA = (ROOT / "backend/src/answer_schema.json").read_text()
 IMAGE = (ROOT / "backend/tests/fixtures/latency-red.jpg").read_bytes()
 PROFILE = (ROOT / "backend/src/codex_profile.txt").read_text().splitlines()
@@ -25,7 +25,7 @@ QUESTIONS = {
 
 
 def phase(mode, payload, image, model, profile, effort=None, tier=None):
-    with tempfile.TemporaryDirectory(prefix="bob-prompt-bench-") as directory:
+    with tempfile.TemporaryDirectory(prefix="garageaid-prompt-bench-") as directory:
         root = Path(directory)
         (root / "schema.json").write_text(SCHEMA)
         answer = root / "answer.json"

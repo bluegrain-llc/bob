@@ -1,0 +1,305 @@
+package com.bluegrain.garageaid
+
+import android.content.Context
+import android.graphics.Bitmap
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+
+/** UI state survives activity recreation; durable choices live in private preferences. */
+data class GarageAidState(
+    val helperName: String = AssistantName.DEFAULT,
+    val navigationRequest: NavigationRequest? = null,
+    val running: Boolean = false,
+    val mode: ListeningMode = ListeningMode.ASLEEP,
+    val activity: InteractionActivity = InteractionActivity.IDLE,
+    val selectedDialog: String? = null,
+    val sessions: List<LibraryDatabase.Session> = emptyList(),
+    val dialogPreviews: Map<String, String> = emptyMap(),
+    val dialogSearchQuery: String = "",
+    val dialogSearchMatches: List<String> = emptyList(),
+    val history: List<LibraryDatabase.Message> = emptyList(),
+    val media: List<LibraryDatabase.Media> = emptyList(),
+    val attachments: List<String> = emptyList(),
+    val needsScreenConsent: Boolean = false,
+    val needsCameraPermission: Boolean = false,
+    val pendingConfirmation: Boolean = false,
+    val status: String = "Choose what GarageAid can see",
+    val transcript: String = "",
+    val answer: String = "",
+    val needsResume: Boolean = false,
+    val voiceMissing: Boolean = false,
+    val preview: Bitmap? = null,
+    val audioLevel: Float = 0f,
+    val photoSource: String = "",
+    val videoSource: String = "",
+)
+data class NavigationRequest(val destination: String, val id: String = java.util.UUID.randomUUID().toString())
+object GarageAidRuntime {
+    @Volatile internal var voiceDiagnostics: ((String) -> Unit)? = null
+    val state = MutableStateFlow(GarageAidState())
+    fun status(text: String) { state.update { it.copy(status = text) } }
+}
+enum class TranscriptionEngine(val label: String, val statusLabel: String) {
+    VOSK("On phone (Vosk)", "on phone (Vosk)"),
+    ANDROID("Android (on device)", "Android (on device)"),
+    OPENAI("OpenAI (paid)", "via OpenAI"),
+}
+enum class VoiceProvider(val label: String) {
+    LOCAL("Local voice"),
+    GEMINI_LIVE("AI service (paid)"),
+}
+class GarageAidPreferences(context: Context) {
+    private val data = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
+    init {
+        ServerAddress.migrate(data, BuildConfig.DEFAULT_SERVER_URL, BuildConfig.PREVIOUS_SERVER_URLS.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet())
+        if (!data.contains("video_source")) {
+            val previous = data.getString("source", "").orEmpty()
+            data.edit().putString("video_source", previous.takeIf { it.startsWith("camera:") }.orEmpty()).apply()
+        }
+        val previous = data.getString("source", "").orEmpty()
+        if (!BuildConfig.HEADSET_ENABLED && previous.startsWith("headset:")) {
+            data.edit().putString("parked_headset_source", previous).putString("source", "camera:0").apply()
+        }
+    }
+    val helperNameConfigured: Boolean get() = data.contains("helper_name")
+    var helperName: String
+        get() = data.getString("helper_name", AssistantName.DEFAULT)?.takeIf(AssistantName::valid) ?: AssistantName.DEFAULT
+        set(value) { require(AssistantName.valid(value)); data.edit().putString("helper_name", value).commit() }
+    internal val accountKey: String get() = ServerAddress.accountKey(data, serverUrl, token)
+    private fun draftKey(session: String?): String {
+        return "draft:$accountKey:${session ?: "new"}"
+    }
+    fun draft(session: String?) = data.getString(draftKey(session), "") ?: ""
+    fun draft(session: String?, text: String) { data.edit().putString(draftKey(session), text).apply() }
+    var deviceId: String
+        get() = data.getString("device_id", null) ?: java.util.UUID.randomUUID().toString().also { data.edit().putString("device_id", it).commit() }
+        set(value) { data.edit().putString("device_id", value).commit() }
+    var selectedDialog: String?
+        get() = data.getString("selected_dialog", null)
+        set(value) { data.edit().putString("selected_dialog", value).commit() }
+    var selectionRevision: Long
+        get() = data.getLong("selection_revision", 0)
+        set(value) { data.edit().putLong("selection_revision", value).commit() }
+    var previousDialog: String?
+        get() = data.getString("previous_dialog", null)
+        set(value) { data.edit().putString("previous_dialog", value).commit() }
+    var ttsRate: Float
+        get() = data.getFloat("tts_rate", 1f)
+        set(value) { data.edit().putFloat("tts_rate", value).apply() }
+    var voiceProvider: VoiceProvider
+        get() = VoiceProvider.entries.firstOrNull { it.name == data.getString("voice_provider", null) } ?: VoiceProvider.LOCAL
+        set(value) { data.edit().putString("voice_provider", value.name).apply() }
+    var ttsVoice: String
+        get() = data.getString("tts_voice", "") ?: ""
+        set(value) { data.edit().putString("tts_voice", value).apply() }
+    var recordingSeconds: Int
+        get() = data.getInt("recording_seconds", 120)
+        set(value) { data.edit().putInt("recording_seconds", value).apply() }
+    var recordingMiB: Int
+        get() = data.getInt("recording_mib", 200)
+        set(value) { data.edit().putInt("recording_mib", value).apply() }
+    var source: String
+        get() = data.getString("source", "") ?: ""
+        set(value) {
+            require(BuildConfig.HEADSET_ENABLED || !value.startsWith("headset:")) { "Headset support is disabled" }
+            data.edit().putString("source", value).apply()
+        }
+    // Keep the existing key and accessor for older app versions and configuration actions.
+    var photoSource: String
+        get() = source
+        set(value) { source = value }
+    var videoSource: String
+        get() = data.getString("video_source", "").orEmpty()
+        set(value) {
+            require(value.isEmpty() || supportsVideo(value)) { "This source does not support video" }
+            data.edit().putString("video_source", value).apply()
+        }
+    fun setCaptureSources(photo: String, video: String) {
+        require(photo == "screen" || supportsVideo(photo) || BuildConfig.HEADSET_ENABLED && Regex("headset:(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}").matches(photo)) { "Choose a photo source" }
+        require(video.isEmpty() || supportsVideo(video)) { "This source does not support video" }
+        data.edit().putString("source", photo).putString("video_source", video).apply()
+    }
+    var wanted: Boolean
+        get() = data.getBoolean("wanted", false)
+        set(value) { data.edit().putBoolean("wanted", value).apply() }
+    var transcriptionEngine: TranscriptionEngine
+        get() {
+            val saved = data.getString("transcription_engine", null)
+            return if (saved != null) TranscriptionEngine.entries.firstOrNull { it.name == saved } ?: TranscriptionEngine.VOSK
+            else if (data.getBoolean("local_transcription", true)) TranscriptionEngine.VOSK else TranscriptionEngine.OPENAI
+        }
+        set(value) { data.edit().putString("transcription_engine", value.name).apply() }
+    var obdHost: String
+        get() = data.getString("obd_host", "").orEmpty()
+        set(value) { data.edit().putString("obd_host", value).apply() }
+    var obdPort: Int
+        get() = data.getInt("obd_port", 35000)
+        set(value) { data.edit().putInt("obd_port", value).apply() }
+    var obdDataset: String
+        get() = data.getString("obd_dataset", "Ford-F-150").orEmpty()
+        set(value) { data.edit().putString("obd_dataset", value).apply() }
+    var obdYear: Int
+        get() = data.getInt("obd_year", 2000)
+        set(value) { data.edit().putInt("obd_year", value).apply() }
+    var serverUrl: String
+        get() = data.getString("server", BuildConfig.DEFAULT_SERVER_URL) ?: ""
+        set(value) { data.edit().putString("server", value.trim().trimEnd('/')).apply() }
+    var token: String
+        get() = data.getString("token", BuildConfig.DEFAULT_BEARER_TOKEN) ?: ""
+        set(value) { data.edit().putString("token", value.trim()).apply() }
+}
+
+/** Only app-authored recovery messages can be shown verbatim. */
+internal fun Exception.userMessage(fallback: String): String = message?.takeIf { it in userFacingErrors } ?: fallback
+
+private val userFacingErrors = setOf(
+    "Action already accepted",
+    "Allow camera access using Camera access, then repeat the command",
+    "Allow microphone access",
+    "Allow nearby devices access for headset Wi-Fi",
+    "Allow nearby devices access for the headset",
+    "Allow screen capture using Screen access, then repeat the command",
+    "Android English is unavailable",
+    "Android callback",
+    "Android could not hear your question. Repeat it or choose Vosk",
+    "Android could not read the audio question. Repeat it or choose Vosk",
+    "Android recognition timed out. Repeat your question or choose Vosk",
+    "Another app interrupted speech playback",
+    "Another app is using audio",
+    "Answer playback interrupted",
+    "Answer playback stopped",
+    "Attachment unavailable",
+    "Capture already in progress",
+    "Capture canceled",
+    "Choose a photo source",
+    "Conflicting photo fragments",
+    "Connection closed",
+    "Connection interrupted. Your draft is saved",
+    "Corrupt audio recording",
+    "Corrupt headset photo packet",
+    "Corrupt headset response",
+    "Could not apply the speech rate",
+    "Could not connect the headset",
+    "Could not enable headset notifications",
+    "Could not enable headset responses",
+    "Could not extract a video frame",
+    "Could not hear your question on the phone. Repeat it or choose OpenAI in settings",
+    "Could not open the microphone",
+    "Could not read headset services",
+    "Could not read the photo",
+    "Could not record audio. The video was not saved",
+    "Could not record video with audio",
+    "Could not save the cleaned video",
+    "Could not save the server address",
+    "Could not send the headset command",
+    "Could not send the question. Your draft is saved",
+    "Could not send the result. Your file is saved",
+    "Could not speak the answer. Check the English voice",
+    "Could not start speech synthesis. Install an English voice in Android settings",
+    "Could not start the AI voice service",
+    "Dialog not found",
+    "Download English (United States) in Android text-to-speech settings",
+    "Enable Android location to connect to headset Wi-Fi",
+    "Enable Bluetooth",
+    "English speech synthesis did not respond. Check the voice in Android settings and tap Continue",
+    "English speech synthesis error",
+    "File unavailable",
+    "Headset Wi-Fi disconnected. Originals are preserved",
+    "Headset support is disabled",
+    "Invalid AI service audio",
+    "Invalid headset packet",
+    "Invalid headset packet length",
+    "Invalid photo fragment",
+    "Invalid photo header",
+    "Invalid photo size",
+    "Invalid server response",
+    "Label saved",
+    "Multiple identical USB cameras are connected. Keep only one connected",
+    "No English voice is available. Install English (United States) in Android text-to-speech settings",
+    "No active video recording",
+    "No headset camera channel",
+    "No headset camera notifications",
+    "No headset photo",
+    "No headset response",
+    "No matching dialogs",
+    "No new headset file",
+    "No screen image has arrived yet. Check screen sharing",
+    "No valid confirmation is pending. Request deletion again",
+    "Pair the headset in Bluetooth settings first",
+    "Photo transfer is incomplete",
+    "Photos are unavailable during video recording",
+    "Playback canceled",
+    "Reduce attachment count or size to use the AI voice service",
+    "Say the label after a colon",
+    "Screen sharing ended",
+    "Screen sharing ended. Tap Continue",
+    "Search for a dialog first, then say its number from the list",
+    "Sending requires an explicit command",
+    "Source unavailable",
+    "Specify a file: the last photo or its number from the list",
+    "Speech playback interrupted",
+    "Speech playback timed out. The answer is on screen. Repeat your question",
+    "Speech volume is muted. Turn it up using the volume button and repeat your question",
+    "The AI service answer is too long",
+    "The Android English model download is incomplete. Connect to the internet and check again",
+    "The English voice is unavailable",
+    "The USB camera disconnected. Connect it and repeat the command",
+    "The USB camera does not support resolutions up to 1280\u00d7720",
+    "The audio question is empty. Repeat your question",
+    "The camera does not support 720p recording",
+    "The camera does not support audio synchronization",
+    "The device action expired",
+    "The dialog changed",
+    "The file has no video",
+    "The file has not been cleaned yet and cannot be sent",
+    "The headset camera is unavailable",
+    "The headset created multiple files. Import stopped; originals are preserved",
+    "The headset did not provide a file list",
+    "The headset file list is too large",
+    "The headset file transfer is incomplete",
+    "The headset is not connected",
+    "The headset packet is too large",
+    "The headset photo is corrupt",
+    "The headset photo is too large",
+    "The headset queue is full",
+    "The headset recording is too large",
+    "The headset returned an invalid Wi-Fi name",
+    "The headset sent an invalid photo",
+    "The image is stale. Check the source",
+    "The microphone does not support 16 kHz recording",
+    "The microphone is in use by another app",
+    "The microphone is unavailable. Check permissions and tap Continue",
+    "The microphone stopped sending audio",
+    "The phone cannot keep up with speech recognition. Restart listening",
+    "The previous request was interrupted or is still running. Your draft is saved; ask a new question",
+    "The recording exceeds the size limit. The original remains on the headset",
+    "The selected camera is unavailable",
+    "The selected camera is unavailable. Connect it and tap Continue",
+    "The server confirmation expired",
+    "The server returned an answer for a different request",
+    "The server returned an empty answer",
+    "The server returned an invalid response. Check the server address",
+    "The source did not provide a photo",
+    "The video exceeds two minutes",
+    "The video has no audio",
+    "The video has no frames",
+    "This device does not support video with AAC audio",
+    "This headset does not support the E12/GlassX camera",
+    "This phone does not support the AI voice service",
+    "This photo is unavailable in the current dialog. Attach the photo you need",
+    "This source does not support video",
+    "This source does not support video recording",
+    "Too many frames",
+    "Too many headset files",
+    "Unknown camera timestamps",
+    "Unknown device action",
+    "Unknown server event",
+    "Unsupported AI service audio",
+    "Unsupported Android version",
+    "Unsupported image format",
+    "Unsupported setting",
+    "Video exceeded the size limit",
+    "Video is already recording",
+    "Video is disabled. Choose a video camera in Settings",
+    "You can attach up to four files per message",
+)

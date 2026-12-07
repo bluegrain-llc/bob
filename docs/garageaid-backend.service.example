@@ -1,0 +1,20 @@
+[Unit]
+Description=GarageAid English workshop voice and vision backend
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/absolute/path/to/garageaid/backend
+EnvironmentFile=/absolute/path/to/garageaid/backend/.env
+# Include the directory containing Codex in PATH, or set GARAGEAID_CODEX_BIN in .env.
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/absolute/path/to/garageaid/backend/target/release/garageaid-backend
+Restart=on-failure
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=10
+UMask=0077
+
+[Install]
+WantedBy=default.target

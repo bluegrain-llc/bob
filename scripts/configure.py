@@ -19,10 +19,11 @@ address = args.bind or subprocess.check_output(['tailscale', 'ip', '-4'], text=T
 assert 1 <= args.port <= 65535
 address = str(ipaddress.IPv4Address(address))
 assert ipaddress.IPv4Address(address) in ipaddress.IPv4Network('100.64.0.0/10'), 'Use the Linux Tailscale IPv4'
-props = root / 'android' / 'bob.properties'
+props = root / 'android' / 'garageaid.properties'
+source_props = props if props.exists() else root / 'android' / 'bob.properties'
 previous_props = {}
-if props.exists():
-    for line in props.read_text().splitlines():
+if source_props.exists():
+    for line in source_props.read_text().splitlines():
         if '=' in line and not line.startswith('#'):
             key, value = line.split('=', 1)
             previous_props[key] = value
@@ -49,11 +50,15 @@ if env.exists():
             key, raw = line.split('=', 1)
             parsed = shlex.split(raw, comments=True)
             values[key] = parsed[0] if parsed else ''
-values.setdefault('BOB_BEARER_TOKEN', secrets.token_urlsafe(36))
+# Preserve existing credentials and choices when adopting the new names.
+for key, value in list(values.items()):
+    if key.startswith('BOB_'):
+        values.setdefault('GARAGEAID_' + key[4:], value)
+values.setdefault('GARAGEAID_BEARER_TOKEN', secrets.token_urlsafe(36))
 if not values.get('OPENAI_API_KEY'):
     values['OPENAI_API_KEY'] = os.getenv('OPENAI_API_KEY', '')
-values['BOB_BIND'] = f'{address}:{args.port}'
-values['BOB_CODEX_BIN'] = subprocess.check_output(['which', 'codex'], text=True).strip()
+values['GARAGEAID_BIND'] = f'{address}:{args.port}'
+values['GARAGEAID_CODEX_BIN'] = subprocess.check_output(['which', 'codex'], text=True).strip()
 # dotenv single-quoted values avoid expansion and keep spaces in paths.
 with env.open('w') as output:
     os.chmod(env, 0o600)
@@ -62,8 +67,8 @@ with env.open('w') as output:
         output.write(f"{key}='{value.strip(chr(39))}'\n")
 with props.open('w') as output:
     os.chmod(props, 0o600)
-    output.write(f'serverUrl={endpoint}\nbearerToken={values["BOB_BEARER_TOKEN"].strip(chr(39))}\n')
+    output.write(f'serverUrl={endpoint}\nbearerToken={values["GARAGEAID_BEARER_TOKEN"].strip(chr(39))}\n')
     if aliases:
         output.write('previousServerUrls=' + ','.join(aliases) + '\n')
-print(f'Configured Bob for {endpoint}. Secret files have mode 0600.')
+print(f'Configured GarageAid for {endpoint}. Secret files have mode 0600.')
 print('Local transcription needs no OpenAI key. Set OPENAI_API_KEY in backend/.env only for cloud transcription.' if not values.get('OPENAI_API_KEY') else 'An OpenAI key is configured for optional cloud transcription; its validity has not been checked.')

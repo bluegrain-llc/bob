@@ -1,0 +1,5 @@
+# Optional debug APK defaults. Copy to garageaid.properties; keep it private.
+serverUrl=https://your-host.your-tailnet.ts.net/garageaid
+# Optional one-time migration of saved URLs for this SAME backend. Local data stays in its original namespace.
+# previousServerUrls=http://100.64.0.1:18787,http://127.0.0.1:18790
+bearerToken=replace-with-the-shared-token-at-least-32-characters

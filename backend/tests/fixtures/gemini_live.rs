@@ -87,11 +87,11 @@ impl LiveProvider {
             }
             ws_send(
                 &mut socket,
-                json!({"serverContent":{"inputTranscription":{"text":"Что это за деталь?"}}}),
+                json!({"serverContent":{"inputTranscription":{"text":"Что это за part?"}}}),
             )
             .await;
             if ["photo", "denied"].contains(&mode) {
-                ws_send(&mut socket, json!({"toolCall":{"functionCalls":[{"id":"capture-one","name":"bob_action","args":{"tool":"capture.photo","arguments":"{}"}}]}})).await;
+                ws_send(&mut socket, json!({"toolCall":{"functionCalls":[{"id":"capture-one","name":"garageaid_action","args":{"tool":"capture.photo","arguments":"{}"}}]}})).await;
                 if mode == "photo" {
                     let context = ws_event(&mut socket).await;
                     assert_eq!(context["clientContent"]["turnComplete"], false);
@@ -104,26 +104,26 @@ impl LiveProvider {
                         receipt["toolResponse"]["functionResponses"][0]["id"],
                         "capture-one"
                     );
-                    assert!(receipt.to_string().contains("Свежий снимок получен"));
+                    assert!(receipt.to_string().contains("Fresh photo received"));
                 }
             }
             if mode == "create" {
-                ws_send(&mut socket, json!({"toolCall":{"functionCalls":[{"id":"create-one","name":"bob_action","args":{"tool":"sessions.create","arguments":"{\"title\":\"Тормоза\"}"}}]}})).await;
+                ws_send(&mut socket, json!({"toolCall":{"functionCalls":[{"id":"create-one","name":"garageaid_action","args":{"tool":"sessions.create","arguments":"{\"title\":\"Тормоза\"}"}}]}})).await;
                 let receipt = ws_event(&mut socket).await;
                 assert_eq!(
                     receipt["toolResponse"]["functionResponses"][0]["id"],
                     "create-one"
                 );
-                assert!(receipt.to_string().contains("ещё не применено"));
+                assert!(receipt.to_string().contains("not yet been applied"));
             }
             if !["cancel", "denied"].contains(&mode) {
-                ws_send(&mut socket, json!({"serverContent":{"outputTranscription":{"text":"Это генератор."},"modelTurn":{"parts":[{"inlineData":{"mimeType":if mode == "bad-rate" {"audio/pcm;rate=16000"} else {"audio/pcm;rate=24000"},"data":BASE64_STANDARD.encode([0_u8;4800])}}]}}})).await;
+                ws_send(&mut socket, json!({"serverContent":{"outputTranscription":{"text":"Это alternator."},"modelTurn":{"parts":[{"inlineData":{"mimeType":if mode == "bad-rate" {"audio/pcm;rate=16000"} else {"audio/pcm;rate=24000"},"data":BASE64_STANDARD.encode([0_u8;4800])}}]}}})).await;
                 if mode != "disconnect" {
                     ws_send(&mut socket, json!({"serverContent":{"turnComplete":true}})).await;
                 }
             }
             if mode != "disconnect" {
-                // A cancelled/finished Bob turn drops the upstream session; no replay.
+                // A cancelled/finished GarageAid turn drops the upstream session; no replay.
                 while let Some(Ok(message)) = socket.next().await {
                     if matches!(message, WsMessage::Close(_)) {
                         break;
@@ -147,7 +147,7 @@ impl LiveProvider {
         )
         .await;
         fixture.server.abort();
-        fixture.config.gemini_live = Some(bob_backend::GeminiLiveConfig {
+        fixture.config.gemini_live = Some(garageaid_backend::GeminiLiveConfig {
             api_key: "live-fixture-secret".into(),
             endpoint: self.endpoint.clone(),
             model: "gemini-4-live".into(),
@@ -219,15 +219,15 @@ async fn audio_in_out_capture_receipts_transcripts_and_history_use_only_live() {
     );
     let result = ws_event(&mut socket).await;
     assert_eq!(result["type"], "result", "{result}");
-    assert_eq!(result["response"]["transcript"], "Что это за деталь?");
-    assert_eq!(result["response"]["answer"], "Это генератор.");
+    assert_eq!(result["response"]["transcript"], "Что это за part?");
+    assert_eq!(result["response"]["answer"], "Это alternator.");
     assert_eq!(result["response"]["voice_provider"], "GEMINI_LIVE");
     assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 0);
     let messages = f
         .get_json(&format!("/v1/sessions/{session}/messages"))
         .await;
-    assert!(messages.to_string().contains("Что это за деталь?"));
-    assert!(messages.to_string().contains("Это генератор."));
+    assert!(messages.to_string().contains("Что это за part?"));
+    assert!(messages.to_string().contains("Это alternator."));
     // Reconciliation returns text/history without replaying audio or camera work.
     ws_send(&mut socket, json!({"type":"turn","request":body})).await;
     assert_eq!(ws_event(&mut socket).await, result);
@@ -279,7 +279,7 @@ async fn invalid_audio_and_connection_failure_leave_no_completed_answer() {
             !f.get_json(&format!("/v1/sessions/{session}/messages"))
                 .await
                 .to_string()
-                .contains("Это генератор.")
+                .contains("Это alternator.")
         );
     }
 }

@@ -3,7 +3,7 @@
 This module builds an attributed diagnostic knowledge catalog for common US
 vehicles from model year 2000 onward. It is a separate Python 3.10+ toolset,
 using the standard library for runtime tools. Importing upstream YAML fixtures
-also uses the optional pinned PyYAML dependency. Bob's Rust tool executor exposes
+also uses the optional pinned PyYAML dependency. GarageAid's Rust tool executor exposes
 read-only catalog lookup when configured. Android has an explicit Wi-Fi/TCP
 standard snapshot and owner upload; Bluetooth/USB pairing remains unimplemented. A TCP ELM reader
 is implemented and tested against a local stream simulator; no physical dongle,
@@ -556,7 +556,7 @@ Example MCP client configuration, with the working directory set to this repo:
 ```json
 {
   "mcpServers": {
-    "bob-diagnostics": {
+    "garageaid-diagnostics": {
       "command": "python3",
       "args": ["-m", "diagnostics.mcp"],
       "cwd": "/absolute/path/to/this/repository"
@@ -586,7 +586,7 @@ cannot simply be resolved by choosing the newest generation. Engine descriptions
 in generation prose are retained as source text and are not parsed into fitment.
 
 `applicability build` materializes the same context in `vehicle-context.sqlite3`
-for Bob's `diagnostics.query` operation `context`, with exact `dataset` and
+for GarageAid's `diagnostics.query` operation `context`, with exact `dataset` and
 `year`. Rebuild after reference or read-plan changes. It records both input
 database hashes and audits all 3,402 priority nameplate/year slots. This includes
 empty source slots, not a claim that all those vehicles existed. The audit
@@ -624,11 +624,11 @@ matcher does not implement upstream essential-ECU, fuzzy, VIN or driving-support
 rules. No live query, diagnostic session or write occurs.
 
 The separate `ecu_firmware_fingerprint`, `ecu_fingerprint_platform` and
-`ecu_identity_query_reference` types are searchable through MCP and Bob's native
+`ecu_identity_query_reference` types are searchable through MCP and GarageAid's native
 reference lookup. Query references retain symbolic requests, expected prefixes,
 buses, multiplexing and session configuration for further inspection; expressions
 are not evaluated or dispatched. The matcher itself is currently an offline MCP/
-Python feature. Bob's context lookup includes platform references only where an
+Python feature. GarageAid's context lookup includes platform references only where an
 explicit source model label and year match; it still reports missing ECU/metric
 binding and unverified market applicability. Platform initializer/inheritance
 effects and footnotes require review. The source archive, extracted files,
@@ -663,9 +663,9 @@ explicitly identify use of the separate SAEJ1979 formula dataset; enhanced cases
 require the vehicle definition. Mixed/unsupported addressing and decoder
 disagreements stay visible instead of being counted as passing coverage.
 
-## Bob backend access
+## GarageAid backend access
 
-Set `BOB_DIAGNOSTICS_ROOT` to the absolute artifact directory when starting the
+Set `GARAGEAID_DIAGNOSTICS_ROOT` to the absolute artifact directory when starting the
 backend, for example `/path/to/bob/artifacts/obd-catalog`. This is server-owned
 configuration; model arguments cannot select paths or SQL. No Python process is
 required for runtime lookup. Build/import the data before enabling the tool.
@@ -678,7 +678,7 @@ have not established year applicability. Results are limited to ten; query words
 narrow the result. All databases open read-only. With no configured root the
 tool returns `available:false`; a missing/corrupt index returns an error.
 
-The tool uses Bob's existing AI tool loop and authenticated `/v1/tools` endpoint,
+The tool uses GarageAid's existing AI tool loop and authenticated `/v1/tools` endpoint,
 including device-selection and revision checks. It is unavailable in a
 configuration dialog. Example arguments for either caller:
 
@@ -695,7 +695,7 @@ server's environment. Preserve upstream licenses/notices with deployed indexes.
 from Ford's public OBD operation summaries. The reviewed scope is MY 2000 and
 MY 2004 gasoline systems: 33 monitor references, including 16 reviewed numeric
 conversions, plus three MY 2004 Focus/Ranger 2.3L system facts. These references
-are searchable through MCP and Bob's native reference lookup. Exact-year facts
+are searchable through MCP and GarageAid's native reference lookup. Exact-year facts
 also appear in `manufacturer_monitor_references` in vehicle context. The Focus
 secondary-air fact retains its PZEV qualifier; the Ranger thermostat example
 does not establish every 2.3L Ranger calibration.
@@ -833,7 +833,7 @@ Subaru/Toyota context enrichment to 63. Venza remains a supplemental reference.
 The bulletin requires Techstream or an approved J2534 interface for updating;
 no firmware, flash procedure or generic-ELM programming is implemented.
 
-These two codecs/matchers are offline MCP tools. Bob's existing native
+These two codecs/matchers are offline MCP tools. GarageAid's existing native
 `diagnostics.query` exposes their typed source references and materialized
 vehicle contexts; native matching/decoding is not added or deployed here.
 
@@ -898,7 +898,7 @@ reader path, without proving physical hardware or measurement accuracy. With
 `--save-capture` alone, legacy standard reads can also be retained; the GM
 property/PID acquisition workflow does not yet support persistence.
 
-For Bob, an operator imports with `owner` set to the backend's owner UUID
+For GarageAid, an operator imports with `owner` set to the backend's owner UUID
 (`users.id`), or supplies `--capture-owner OWNER_UUID` to the reader. Never
 use an authorization token as this value. `diagnostics.query` operation
 `observations` searches summaries and their bounded payload/calibration previews,
@@ -965,7 +965,7 @@ and index agreement without reinterpreting old values with a new decoder.
 Missing/changed evidence fails lookup rather than silently presenting a stale
 validated value. Saving is CLI-only; both new MCP tools are read-only.
 
-Bob's native `diagnostics.query` operation `measurements` reads saved results
+GarageAid's native `diagnostics.query` operation `measurements` reads saved results
 for its authenticated owner, with optional dataset/year/query filters. It
 keeps blocked/null results and source conditions visible. Native queries read
 compiled results without rechecking evidence files; their envelope explicitly
@@ -1049,7 +1049,7 @@ select voltage from the first byte of a two-byte reply.
 GM bit-mapped definitions additionally use the source's explicit bit index and
 literal true/false labels; labels such as `On,Off` are data, not arithmetic.
 Their compiled records are separately searchable as `ssm_ecu_metric` and
-`gm_vpw_pid_metric`, including through Bob's existing reference lookup.
+`gm_vpw_pid_metric`, including through GarageAid's existing reference lookup.
 
 `diagnostic_gm_controller` adds exact OS-ID source lookup and supplied VPW
 property-message decoding. Inputs can supply decimal `os_id`, or
@@ -1115,7 +1115,7 @@ locations remain source references requiring controller-specific acquisition;
 no kernel or memory-read driver is implemented. Protocol layouts are bound to
 reviewed source hashes; source changes require review before re-enabling them.
 `gm_os_controller_reference` and `gm_identity_property_reference` are searchable
-through MCP and Bob's native reference lookup; the decoder itself is currently
+through MCP and GarageAid's native reference lookup; the decoder itself is currently
 an offline MCP/Python feature. The explicit TCP reader can execute the four
 reviewed VPW property requests. No programming, security access or live vehicle
 test was added.
@@ -1181,7 +1181,7 @@ different message IDs can use different temperature offsets. Unknown layouts
 return no metrics. Distance values do not establish an odometer-tampering finding.
 
 Search `chrysler_legacy_message`, `chrysler_legacy_dtc` and
-`chrysler_ccd_metric` through the reference tools or Bob. Legacy one-byte fault
+`chrysler_ccd_metric` through the reference tools or GarageAid. Legacy one-byte fault
 identifiers remain distinct from SAE two-byte DTCs. Table entries include
 descriptions of writes and actuator operations as references only; these are
 never converted into executable read plans. SCI is indexed but has no decoder
@@ -1224,7 +1224,7 @@ version matches and unambiguous valid offsets. Missing address information,
 conflicting rows and unsupported headers remain unverified.
 
 Search `ecu_firmware_layout` and `ecu_calibration_reference` through the reference
-tools or Bob. The CSV also contains other Simos families; market/year fitment is
+tools or GarageAid. The CSV also contains other Simos families; market/year fitment is
 unknown and questionable address ranges remain flagged. A shared project prefix
 does not prove the selected ECU family. These records are not OBD metric plans.
 
@@ -1295,7 +1295,7 @@ MIT with component exceptions. python-OBD DTC data is GPL-2.0-or-later; the
 RomRaider snapshot carries its project GPL notice. Licenses and original source
 files remain alongside generated data. Dependencies and individual files may
 have additional terms; no proprietary app database or OEM firmware has been
-declared licensed for redistribution or embedded into Bob.
+declared licensed for redistribution or embedded into GarageAid.
 
 ## Per-ECU standard capability and readiness evidence
 
@@ -1358,7 +1358,7 @@ legacy protocol 3 evidence, explicitly marked `simulator`; it is not a real car.
 Import it with `python3 -m diagnostics.captures import diagnostics/examples/standard-profile.json`.
 Use the returned capture ID with protocol `3`, ECU `486B10` and the configured
 owner `local` to inspect its profile through MCP. Saved capture previews expose
-standard observations through Bob's authenticated `observations` query too.
+standard observations through GarageAid's authenticated `observations` query too.
 The native query reads compiled summaries; MCP/profile lookup rechecks raw
 hashes. Older indexes containing these PIDs need an explicit re-import of the
 same immutable capture file to refresh their compiled preview. The raw hash
@@ -1368,7 +1368,7 @@ stays unchanged; lookup does not silently rewrite an old index.
 
 [reader-app-reviews.json](reader-app-reviews.json) contains four selected factual
 reviews from OBD Auto Doctor and OBDLink vendor documents. They compile as
-`reader_app_capability_reference`, searchable through reference lookup and Bob's
+`reader_app_capability_reference`, searchable through reference lookup and GarageAid's
 native `references` operation. They describe readiness/export ideas, mobile
 transport limits, enhanced DTC versus live-parameter coverage, and Ford network
 reachability. They contain no proprietary PID requests or decoding formulas.
@@ -1624,7 +1624,7 @@ no car was connected and no physical lamp state was measured.
 `diagnostics.logger_profiles` imports two pinned Apache-2.0 JSON profiles from
 NathanNam/obd2-logger. It adds 69 `reader_profile_metric` records and two
 `reader_profile_reference` records to the separate reference index. Search them
-with `diagnostic_reference_search` or Bob's `diagnostics.query` operation
+with `diagnostic_reference_search` or GarageAid's `diagnostics.query` operation
 `references`, for example query `reader_profile_metric mg2_torque`.
 
 The source reports testing a 2020 Lexus RX450hL and a 2026 Kia Niro LX Hybrid
@@ -1661,7 +1661,7 @@ clamping or a health verdict. Source notes and formulas remain unchanged.
 The Kia session requirement is recorded; this decoder does not enter a session,
 poll, connect or write. Referenced raw empirical captures are unavailable here.
 
-Bob's native reference/context lookup exposes the indexed evidence and review
+GarageAid's native reference/context lookup exposes the indexed evidence and review
 blocks through authenticated AI/app calls. Numerical decoding is currently the
 Python/MCP/CLI function above, not a native `diagnostics.query` operation. Native
 lookup does not revalidate source hashes. Neither interface proves physical
@@ -1681,7 +1681,7 @@ US year/engine/ECU applicability. These records are outside the OBDb readiness
 candidate denominator and do not raise catalog readiness.
 
 The separate index exposes `kw1281_value_format_reference`,
-`kw1281_interface_reference`, and `kw1281_group_signal_claim`. Search Bob's
+`kw1281_interface_reference`, and `kw1281_group_signal_claim`. Search GarageAid's
 `diagnostics.query(operation=references)` with `KW1281-format-083`,
 `KW1281-K-line`, or `1C0907379M`. The last claim records an upstream test comment
 about ESP part 1C0907379M, group 5 and brake-pressure format 83. It has no cell
@@ -1717,7 +1717,7 @@ The source uses a raw KKL/legacy Ross-Tech VCP interface, with 5-baud wakeup,
 keyword handling and per-byte complements. Current TCP ELM ASCII acquisition
 does not implement KW1281; compatibility of an arbitrary generic dongle remains
 unknown. No live K-line driver, coding, actuator, security-access or flash
-operation is implemented here. Bob's native backend exposes indexed references;
+operation is implemented here. GarageAid's native backend exposes indexed references;
 Python/MCP/CLI supplies the offline decoder. Native lookup does not recheck raw
 source evidence at lookup.
 
@@ -1733,7 +1733,7 @@ values, source tampering and authenticated AI/helper propagation.
 
 The registered [GM manufacturer reference](https://gsi.ext.gm.com/gmspo/mode6/pdf/GM%20Class2%20mode%20%2406%20data%20final_dm.pdf)
 provides nine reviewed historical caveats for J1850/Class2 Mode06 results.
-Search `gm_class2_monitor_caveat` through MCP or Bob's `diagnostics.query`
+Search `gm_class2_monitor_caveat` through MCP or GarageAid's `diagnostics.query`
 references operation. Exact priority vehicle contexts add conditional facts
 for 2005–2006 Colorado, Trailblazer, Malibu and Cobalt SS. Engine displacement,
 VIN engine code, SS/Redline variant and truck/hybrid qualifiers remain required
@@ -1829,7 +1829,7 @@ routes remain unsupported. It does not automatically discover or poll all
 monitor tests. Legacy checksums are retained with
 `checksum_checked_by_this_module:false`. Manufacturer caveats still apply.
 
-Retained `legacy_monitor_response` previews reach Bob's authenticated AI/app
+Retained `legacy_monitor_response` previews reach GarageAid's authenticated AI/app
 `diagnostics.query` observations operation. Owner-scoped MCP capture tools
 recheck raw evidence and expose full details. Malformed replies keep their raw
 payload and `legacy_monitor_decode_issue`. Underlying TCP simulation, raw-byte
@@ -2482,7 +2482,7 @@ caller-supplied `owner` or path fields. It publishes a private immutable
 schema1 JSON file at `captures/<capture_id>.json` and an independent
 `phone-captures.sqlite3` receipt index. The content hash includes the assigned
 owner. Repeated uploads of identical content are idempotent. Enable this path
-with the existing `BOB_DIAGNOSTICS_ROOT`; no service was deployed here.
+with the existing `GARAGEAID_DIAGNOSTICS_ROOT`; no service was deployed here.
 
 Native `diagnostics.query(operation="phone_captures", query="", dataset="",
 year="")` lists up to ten owner receipts. Use a complete capture ID as query

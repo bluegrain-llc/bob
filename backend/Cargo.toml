@@ -1,5 +1,5 @@
 [package]
-name = "bob-backend"
+name = "garageaid-backend"
 version = "0.1.0"
 edition = "2024"
 

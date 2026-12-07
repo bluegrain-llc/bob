@@ -11,7 +11,7 @@ fn failed() -> ApiError {
     ApiError::new(
         StatusCode::BAD_GATEWAY,
         "agent_failed",
-        "Боб не смог ответить. Проверьте ключ, модель и доступ к OpenAI API на сервере",
+        "GarageAid could not answer. Check the server API key, model, and OpenAI API access",
     )
 }
 
@@ -53,12 +53,12 @@ pub(super) async fn run(
         }
         let response = state.client.post(endpoint).bearer_auth(api_key).json(&body).send().await.map_err(|_|failed())?;
         if response.status() != StatusCode::OK {
-            eprintln!("Боб: OpenAI API вернул HTTP {}",response.status());
+            eprintln!("GarageAid: OpenAI API returned HTTP {}",response.status());
             return Err(failed());
         }
         let bytes = model_output::read(response).await.map_err(|_|failed())?;
         parse(&bytes)
-    }).await.map_err(|_|ApiError::new(StatusCode::GATEWAY_TIMEOUT,"agent_timeout","Боб не успел ответить. Повторите вопрос"))?
+    }).await.map_err(|_|ApiError::new(StatusCode::GATEWAY_TIMEOUT,"agent_timeout","GarageAid timed out. Repeat your question"))?
 }
 
 #[derive(Deserialize)]
@@ -122,17 +122,17 @@ fn registry() -> Result<Vec<Value>, ApiError> {
 }
 
 fn instructions() -> Result<String, ApiError> {
-    let mut rules = include_str!("bob_instructions.txt").to_owned();
-    let directive = "Используй только JSON по схеме: answer, tool (none для ответа), arguments (JSON-строка объекта).";
+    let mut rules = include_str!("garageaid_instructions.txt").to_owned();
+    let directive = "Use only JSON with this schema: answer, tool (none for an answer), arguments (a JSON object encoded as a string).";
     if rules.matches(directive).count() != 1 {
         return Err(failed());
     }
-    rules = rules.replace(directive,"Для ответа без действия вызови bob_answer(answer). Для действия вызови одну соответствующую функцию с её типизированными параметрами.");
+    rules = rules.replace(directive,"For an answer without an action call garageaid_answer(answer). For an action call the appropriate function with its typed parameters.");
     let start = rules
-        .find("Для capture.photo, capture.video_start и capture.video_stop arguments")
+        .find("For capture.photo, capture.video_start and capture.video_stop, arguments")
         .ok_or_else(failed)?;
-    let end = start + rules[start..].find("Видеоинструменты").ok_or_else(failed)?;
-    rules.replace_range(start..end, "Инструменты съёмки не принимают параметров. ");
+    let end = start + rules[start..].find("Video tools").ok_or_else(failed)?;
+    rules.replace_range(start..end, "Capture tools take no parameters. ");
     rules = rules.replace(
         "configuration.propose(settings)",
         "configuration.propose(settings_json)",
@@ -359,7 +359,7 @@ mod tests {
                             "string" if key == "capture_id" => json!("0".repeat(64)),
                             "string" if key == "vin" => json!("123456789ABCDEFGH"),
                             "string" => json!(if key == "settings_json" {
-                                "{\"answer_style\":\"кратко\"}"
+                                "{\"answer_style\":\"brief\"}"
                             } else if key == "year" {
                                 "2000"
                             } else if let Some(value) =
@@ -383,7 +383,7 @@ mod tests {
                 assert_eq!(
                     serde_json::from_str::<Value>(converted["arguments"].as_str().unwrap())
                         .unwrap(),
-                    json!({"settings":{"answer_style":"кратко"}})
+                    json!({"settings":{"answer_style":"brief"}})
                 );
             }
         }
@@ -417,7 +417,7 @@ mod tests {
         for (name, args) in [
             ("sessions_search", "{\"id\":\"wrong-key\"}"),
             ("capture_photo", "{\"extra\":1}"),
-            ("bob_answer", "{\"answer\":null}"),
+            ("garageaid_answer", "{\"answer\":null}"),
             ("sessions_delete_preview", "{\"ids\":[4]}"),
             ("configuration_propose", "{\"settings_json\":\"[]\"}"),
             ("sessions_search", "{\"query\":\"a\",\"query\":\"b\"}"),
@@ -474,8 +474,8 @@ mod tests {
         let rules = instructions().unwrap();
         assert!(rules.contains("sessions_search(query)"));
         assert!(rules.contains("configuration_propose(settings_json)"));
-        assert!(rules.contains("Удаление всегда сначала preview"));
-        assert!(!rules.contains("Используй только JSON по схеме"));
+        assert!(rules.contains("Deletion always requires preview first"));
+        assert!(!rules.contains("Use only JSON with this schema"));
     }
     #[test]
     fn native_toyota_tool_preserves_bounded_integers_and_nullable_fields() {

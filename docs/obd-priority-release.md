@@ -1,10 +1,10 @@
 # Montero and Traverse data release
 
-Bob 0.7.1 distributes the data needed by the existing AI/helper diagnostic tools.
+GarageAid 0.8.0 distributes the data needed by the existing AI/helper diagnostic tools.
 The Linux bundle contains the backend, a prepared catalog, the pinned source
 evidence and a launcher. It does not require the private workspace catalog.
 
-Download `bob-obd-montero-traverse-0.7.1-linux-x86_64.tar.gz` from the release,
+Download `garageaid-obd-montero-traverse-0.8.0-linux-x86_64.tar.gz` from the release,
 verify it with `SHA256SUMS`, and extract it into a new directory. Configure the
 backend's usual server/account/provider environment, then run:
 
@@ -12,11 +12,11 @@ backend's usual server/account/provider environment, then run:
 ./start-backend.sh
 ```
 
-The launcher sets `BOB_DIAGNOSTICS_ROOT` to the included `catalog` directory.
+The launcher sets `GARAGEAID_DIAGNOSTICS_ROOT` to the included `catalog` directory.
 It does not install a service or deploy over an existing server. Install the
-0.7.1 Android preview and select this backend under **Конфигурация → Сервер**.
+0.8.0 Android preview and select this backend under **Settings → Server**.
 
-Try asking Bob about **Mitsubishi Montero 2003** or **Chevrolet Traverse 2012**.
+Try asking GarageAid about **Mitsubishi Montero 2003** or **Chevrolet Traverse 2012**.
 Ask for configuration variants, available source quantities and missing engine/
 ECU bindings. All seven Montero years from 2000–2006 and all eighteen Traverse
 years from 2009–2026 have cards. The wider plan has 73 cards; the focused bundle
@@ -56,7 +56,7 @@ and [#51](https://github.com/bluegrain-llc/bob/issues/51).
 
 ## Verify and rebuild the pack
 
-From a matching Bob source checkout:
+From a matching GarageAid source checkout:
 
 ```sh
 python3 -m diagnostics.vehicle_pack verify --root /path/to/catalog
@@ -64,7 +64,7 @@ python3 -m venv .venv-diagnostics
 .venv-diagnostics/bin/pip install -r diagnostics/requirements-data.txt
 .venv-diagnostics/bin/python -m diagnostics.vehicle_pack build \
   --source /path/to/catalog --output /path/to/new-catalog
-BOB_PYTHON=.venv-diagnostics/bin/python scripts/build-obd-priority-bundle.sh \
+GARAGEAID_PYTHON=.venv-diagnostics/bin/python scripts/build-obd-priority-bundle.sh \
   /path/to/catalog /path/to/new-bundle.tar.gz
 ```
 

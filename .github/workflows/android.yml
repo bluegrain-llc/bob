@@ -54,18 +54,18 @@ jobs:
           if (( ${#packages[@]} )); then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "${packages[@]}"
           fi
-      - name: Restore the pinned Russian speech model
+      - name: Restore the pinned English speech model
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: android/app/src/main/assets/vosk-model-small-ru-0.22
-          key: vosk-ru-${{ hashFiles('scripts/fetch-model.sh') }}
+          path: android/app/src/main/assets/vosk-model-small-en-us-0.15
+          key: vosk-en-us-${{ hashFiles('scripts/fetch-model.sh') }}
       - name: Verify model availability
         run: scripts/fetch-model.sh
       - name: Build APKs, run JVM tests and lint
         run: >-
           android/gradlew -p android
           assembleDebug assembleDebugAndroidTest testDebugUnitTest lintDebug
-          -PbobDistribution=true --max-workers=2 --console=plain
+          -PgarageaidDistribution=true --max-workers=2 --console=plain
       - name: Retain failure reports
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

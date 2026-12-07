@@ -13,13 +13,13 @@ parser.add_argument('audio', type=Path, help='16kHz, mono, PCM16 WAV, <=22 secon
 parser.add_argument('image', type=Path, help='JPEG, <=6 megapixels')
 parser.add_argument('--width', type=int, required=True)
 parser.add_argument('--height', type=int, required=True)
-parser.add_argument('--url', default=os.getenv('BOB_URL', 'http://127.0.0.1:18787'))
+parser.add_argument('--url', default=os.getenv('GARAGEAID_URL', 'http://127.0.0.1:18787'))
 args = parser.parse_args()
-token = os.environ.get('BOB_BEARER_TOKEN')
+token = os.environ.get('GARAGEAID_BEARER_TOKEN')
 if not token:
-    raise SystemExit('Set BOB_BEARER_TOKEN in your shell; never pass it on the command line.')
+    raise SystemExit('Set GARAGEAID_BEARER_TOKEN in your shell; never pass it on the command line.')
 request_id = str(uuid.uuid4())
-boundary = 'bob-' + uuid.uuid4().hex
+boundary = 'garageaid-' + uuid.uuid4().hex
 body = bytearray()
 
 def field(name, data, filename=None, mime=None):

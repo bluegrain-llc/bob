@@ -40,7 +40,7 @@ fn unavailable() -> ApiError {
     ApiError::new(
         StatusCode::SERVICE_UNAVAILABLE,
         "phone_capture_unavailable",
-        "Не удалось прочитать или сохранить OBD-запись. Локальная копия остаётся на телефоне",
+        "Could not read or save the OBD capture. The local copy remains on your phone",
     )
 }
 fn safe_directory(path: &Path) -> Result<(), ApiError> {

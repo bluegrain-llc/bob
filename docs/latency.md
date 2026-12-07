@@ -38,12 +38,12 @@ Reproduce after installing both APKs:
 
 ```sh
 adb -s <serial> shell am instrument -w \
-  -e class dev.bob.assistant.SpeechLatencyDeviceTest -e bobSpeechLatency true \
-  dev.bob.assistant.test/androidx.test.runner.AndroidJUnitRunner
-adb -s <serial> logcat -d -s BobSpeechLatency:I
+  -e class com.bluegrain.garageaid.SpeechLatencyDeviceTest -e garageaidSpeechLatency true \
+  com.bluegrain.garageaid.test/androidx.test.runner.AndroidJUnitRunner
+adb -s <serial> logcat -d -s GarageAidSpeechLatency:I
 adb -s <serial> shell am instrument -w \
-  -e class dev.bob.assistant.InteractionDeviceTest -e bobInteractionE2E true \
-  dev.bob.assistant.test/androidx.test.runner.AndroidJUnitRunner
+  -e class com.bluegrain.garageaid.InteractionDeviceTest -e garageaidInteractionE2E true \
+  com.bluegrain.garageaid.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 ## Experiment 2: push model capture requests over WebSocket
@@ -70,21 +70,21 @@ The offline `InteractionDeviceTest` passed in 58.338 s with the unreachable back
 ```sh
 cargo test --locked --manifest-path backend/Cargo.toml websocket_push_removes_device_action_poll_wait -- --nocapture
 adb -s <serial> shell am instrument -w \
-  -e class dev.bob.assistant.TurnSocketDeviceTest \
-  dev.bob.assistant.test/androidx.test.runner.AndroidJUnitRunner
+  -e class com.bluegrain.garageaid.TurnSocketDeviceTest \
+  com.bluegrain.garageaid.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 ### Model transport probes
 
-Small isolated probes also used a persistent Codex app-server, a short Russian prompt, fresh ephemeral threads, the same arithmetic question and no tools. Three Terra runs over stdio reached the first text delta in 2.574/2.842/2.606 s; three over local WebSocket took 3.090/3.728/2.985 s. These sequential tiny samples do not establish a transport ranking, but do not support claiming a model speedup from WebSocket alone. A Luna/stdio probe took 2.462/3.478/2.898 s and did not improve the median. No model or service-tier change was deployed from these probes. Their prompts differ from the full Bob orchestration, so comparison to the baseline is exploratory.
+Small isolated probes also used a persistent Codex app-server, a short Russian prompt, fresh ephemeral threads, the same arithmetic question and no tools. Three Terra runs over stdio reached the first text delta in 2.574/2.842/2.606 s; three over local WebSocket took 3.090/3.728/2.985 s. These sequential tiny samples do not establish a transport ranking, but do not support claiming a model speedup from WebSocket alone. A Luna/stdio probe took 2.462/3.478/2.898 s and did not improve the median. No model or service-tier change was deployed from these probes. Their prompts differ from the full GarageAid orchestration, so comparison to the baseline is exploratory.
 
 ## Experiment 3: remove the coding-agent prompt and unused tools
 
-Codex previously received its general coding-agent instructions plus Bob's Russian rules as the user prompt. Conversational turns now use the supported `model_instructions_file` replacement with the same Bob rules. The private temporary file contains only app-owned text. The question, selected history, settings and tool results remain JSON on stdin. The app-tool schema is unchanged. A shared per-invocation profile disables shell, subagents, manual file-image viewing, image generation, sleep, apps, plugins, workflows, Code Mode, planning and web search. Image attachments still reach the model directly. The read-only sandbox, ignored user config/rules, ephemeral working directories, cancellation and execution bounds remain in force. Strict configuration rejects unsupported settings.
+Codex previously received its general coding-agent instructions plus GarageAid's Russian rules as the user prompt. Conversational turns now use the supported `model_instructions_file` replacement with the same GarageAid rules. The private temporary file contains only app-owned text. The question, selected history, settings and tool results remain JSON on stdin. The app-tool schema is unchanged. A shared per-invocation profile disables shell, subagents, manual file-image viewing, image generation, sleep, apps, plugins, workflows, Code Mode, planning and web search. Image attachments still reach the model directly. The read-only sandbox, ignored user config/rules, ephemeral working directories, cancellation and execution bounds remain in force. Strict configuration rejects unsupported settings.
 
 `scripts/benchmark-codex-prompts.py` compares the prior coding prompt with this exact profile and schema. It starts a fresh private CLI directory for every phase, alternates order between repeats, uses three repeats per case, checks that ordinary/negated questions do not request capture, and checks that a visual question requests the synthetic red photo and correctly answers after receiving it. It sends only fixture text/image through the existing Codex login; it uses no phone/backend credential.
 
-| Fixture | Previous samples (ms) | Bob profile samples (ms) | Previous median (ms) | Bob median (ms) |
+| Fixture | Previous samples (ms) | GarageAid profile samples (ms) | Previous median (ms) | GarageAid median (ms) |
 |---|---|---|---:|---:|
 | Text arithmetic | 4,197 / 7,548 / 3,669 | 3,469 / 3,451 / 3,621 | 4,197 | 3,469 |
 | Model photo decision plus image answer | 10,210 / 9,555 / 6,910 | 7,039 / 8,200 / 6,983 | 9,555 | 7,039 |
@@ -151,12 +151,12 @@ The live dialog regression also passed (72.818 s total): wake-plus-question, fol
 
 ```sh
 adb -s <serial> shell am instrument -w \
-  -e class dev.bob.assistant.WakePreparationDeviceTest -e bobWakePreparation true \
-  dev.bob.assistant.test/androidx.test.runner.AndroidJUnitRunner
-adb -s <serial> logcat -d -s BobWakePreparation:I
+  -e class com.bluegrain.garageaid.WakePreparationDeviceTest -e garageaidWakePreparation true \
+  com.bluegrain.garageaid.test/androidx.test.runner.AndroidJUnitRunner
+adb -s <serial> logcat -d -s GarageAidWakePreparation:I
 ```
 
-For a baseline comparison, build the same fixture with the pre-0.4.4 service and select only `prepareWhileSpeakingRemovesFirstTurnSyncWait` with `-e bobExpectPrepared false`. This fixture uses neither a production credential nor a cloud model.
+For a baseline comparison, build the same fixture with the pre-0.4.4 service and select only `prepareWhileSpeakingRemovesFirstTurnSyncWait` with `-e garageaidExpectPrepared false`. This fixture uses neither a production credential nor a cloud model.
 
 ## Full phone measurements and recovery fixes — 0.4.5
 
@@ -193,7 +193,7 @@ The stable build passes 23 Rust tests, clippy with warnings denied, 11 Android J
 
 ## Other providers and smaller models — 2026-12-05
 
-`scripts/benchmark-bob-providers.py` sends Bob's production instructions and structured answer schema with synthetic Russian questions and a 64×64 red JPEG. A photo trial must request `capture.photo` and then describe the supplied image. No device actions execute. CLI phases use fresh private directories, disabled native tools and a 90-second bound. Only fixtures go upstream; existing logged-in accounts are used for Codex and Claude. Claude access through the user's CLI is not a free Anthropic API account or proof of zero additional charges.
+`scripts/benchmark-garageaid-providers.py` sends GarageAid's production instructions and structured answer schema with synthetic Russian questions and a 64×64 red JPEG. A photo trial must request `capture.photo` and then describe the supplied image. No device actions execute. CLI phases use fresh private directories, disabled native tools and a 90-second bound. Only fixtures go upstream; existing logged-in accounts are used for Codex and Claude. Claude access through the user's CLI is not a free Anthropic API account or proof of zero additional charges.
 
 Three core trials per case/model produced these medians. The photo column sums two model phases and excludes real acquisition, upload, speech recognition and playback. It must not be compared directly with the full-phone 12.230-second result above.
 
@@ -216,22 +216,22 @@ Seven additional fixture checks cover video start/stop, history recall, new-dial
 Gemini's direct REST adapter targets free-tier-eligible `gemini-3.5-flash-lite` and `gemini-3.6-flash` with minimal thinking, stateless requests, no built-in tools and a fresh HTTPS connection per phase. It reads `GEMINI_API_KEY` from the environment or ignored private `backend/.env`, never from command arguments. Authentication was not available for the initial comparison: the pre-existing Google credentials returned insufficient scope, and no cloud services or billing settings were changed. **No Gemini latency result is claimed.** The adapter's request/response shape is checked locally; live compatibility and quota remain to be verified after key setup. HTTP/quota failures are recorded rather than retried invisibly.
 
 ```sh
-python3 scripts/benchmark-bob-providers.py --models terra haiku sonnet --repeats 3
-python3 scripts/benchmark-bob-providers.py --models haiku sonnet \
+python3 scripts/benchmark-garageaid-providers.py --models terra haiku sonnet --repeats 3
+python3 scripts/benchmark-garageaid-providers.py --models haiku sonnet \
   --cases video_start video_stop context isolation search delete mechanical --repeats 1
 # Opt in after configuring a free-tier key privately:
-python3 scripts/benchmark-bob-providers.py --models gemini_lite gemini_flash --repeats 3
+python3 scripts/benchmark-garageaid-providers.py --models gemini_lite gemini_flash --repeats 3
 ```
 
-Bob still starts **one `codex exec` per model step**, including two for a photo turn. The phone/backend WebSocket is persistent; it does not make Codex persistent. Current `codex app-server` offers stdio and WebSocket transports, but its CLI lacks the invocation's `--ignore-user-config` and `--ignore-rules` options. An equivalent isolated setup needs verification before replacing production. Prior tiny-prompt app-server probes were not full Bob comparisons and do not establish an end-to-end saving. App-server reuse and direct provider APIs remain experiments, not deployed changes.
+GarageAid still starts **one `codex exec` per model step**, including two for a photo turn. The phone/backend WebSocket is persistent; it does not make Codex persistent. Current `codex app-server` offers stdio and WebSocket transports, but its CLI lacks the invocation's `--ignore-user-config` and `--ignore-rules` options. An equivalent isolated setup needs verification before replacing production. Prior tiny-prompt app-server probes were not full GarageAid comparisons and do not establish an end-to-end saving. App-server reuse and direct provider APIs remain experiments, not deployed changes.
 
 Official interfaces: [Claude CLI](https://code.claude.com/docs/en/cli-reference), [Claude thinking/model settings](https://code.claude.com/docs/en/model-config), [Anthropic pricing/access](https://platform.claude.com/docs/en/about-claude/pricing), [Gemini Interactions REST](https://aistudio.google.com/api-reference/interactions-api/create-interaction), [Gemini Flash-Lite pricing](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite#pricing), [Gemini Flash pricing](https://aistudio.google.com/docs/models/gemini-3.6-flash#pricing).
 
 ## Experiment 7: persistent isolated Codex runtime
 
-Conversational turns can now use `BOB_CODEX_TRANSPORT=app-server`. The existing `exec` default and `/v1/ask` compatibility path remain available. Codex 0.171.0 stays running behind a serialized stdio JSON-RPC connection. Every model step creates a new ephemeral thread with Bob's instructions, a read-only sandbox, disabled coding tools, the same structured output schema, effort `none` and Fast processing. Selected-dialog history remains in SQLite and is supplied explicitly; no thread is resumed across dialogs or model steps.
+Conversational turns can now use `GARAGEAID_CODEX_TRANSPORT=app-server`. The existing `exec` default and `/v1/ask` compatibility path remain available. Codex 0.171.0 stays running behind a serialized stdio JSON-RPC connection. Every model step creates a new ephemeral thread with GarageAid's instructions, a read-only sandbox, disabled coding tools, the same structured output schema, effort `none` and Fast processing. Selected-dialog history remains in SQLite and is supplied explicitly; no thread is resumed across dialogs or model steps.
 
-The app-server CLI lacks exec's ignore-user-config/rules flags. A Linux `bwrap` mount namespace exposes an auth-only TOML file in place of user configuration and empty user rules/skills/instruction files. It preserves the account-pool/credential-store metadata that exec itself retains, allows normal credential refresh, and leaves host configuration unchanged. Startup fails closed when configuration cannot be parsed or the mount/runtime is unavailable. Explicit `BOB_CODEX_TRANSPORT=exec` plus a backend restart rolls back the transport; failures never silently enable coding tools or retry a model request.
+The app-server CLI lacks exec's ignore-user-config/rules flags. A Linux `bwrap` mount namespace exposes an auth-only TOML file in place of user configuration and empty user rules/skills/instruction files. It preserves the account-pool/credential-store metadata that exec itself retains, allows normal credential refresh, and leaves host configuration unchanged. Startup fails closed when configuration cannot be parsed or the mount/runtime is unavailable. Explicit `GARAGEAID_CODEX_TRANSPORT=exec` plus a backend restart rolls back the transport; failures never silently enable coding tools or retry a model request.
 
 Backend startup and authenticated selection synchronization can initialize the runtime in the background. Initialization receives no dialog content and starts no model turn; its deadline is five seconds. A turn still has a 90-second model-phase bound and the existing six-tool/150-second orchestration limits. Cancellation takes the runtime out of the cache and kills its whole process group. Protocol errors also retire it; a later explicit request starts fresh. Completed threads are unsubscribed with zero unload delay. Failed housekeeping preserves the completed answer and retires the process instead of caching a damaged RPC stream.
 
@@ -254,7 +254,7 @@ Eight new process/protocol tests pass alongside the existing 23 integration test
 ```sh
 cargo build --locked --release --manifest-path backend/Cargo.toml
 # Requires Python requests and an authenticated Codex account; makes live Fast calls.
-python3 scripts/benchmark-bob-transports.py > /tmp/bob-transports.jsonl
+python3 scripts/benchmark-garageaid-transports.py > /tmp/garageaid-transports.jsonl
 ```
 
 The physical Samsung disconnected from ADB before the fresh speech/camera timing run. No temporary profiling APK was installed, and the source hooks were removed again. The last physical-phone evidence remains the earlier 0.4.5 exec measurements above; the new app-server transport has **not** yet had an audible end-to-end measurement. Gemini still requires the promised private API key. Background-noise endpoint adaptation remains a separate candidate; no silence policy changed in this experiment.
@@ -263,9 +263,9 @@ The thread lifecycle and protocol are documented in the [official app-server int
 
 ## Experiment 8: remove more Codex prompt overhead (not deployed)
 
-A local, unauthenticated loopback Responses fixture captured synthetic model requests from Codex 0.171.0. It received no authentication header and made no external model call. Despite the legacy disable flags in Bob's profile, Terra's model catalog still selected Code Mode and exposed JavaScript execution and collaboration descriptions. This explains much of the remaining prompt overhead; disabling an older feature flag does not prove that the current model request has no native tools.
+A local, unauthenticated loopback Responses fixture captured synthetic model requests from Codex 0.171.0. It received no authentication header and made no external model call. Despite the legacy disable flags in GarageAid's profile, Terra's model catalog still selected Code Mode and exposed JavaScript execution and collaboration descriptions. This explains much of the remaining prompt overhead; disabling an older feature flag does not prove that the current model request has no native tools.
 
-An isolated app-server comparison added these current settings, preserving Bob's instructions, schema, model, effort, Fast tier and environment/permission information:
+An isolated app-server comparison added these current settings, preserving GarageAid's instructions, schema, model, effort, Fast tier and environment/permission information:
 
 ```toml
 agents.enabled = false
@@ -290,7 +290,7 @@ The current text prompt had 4,992 cached input tokens; the smaller prompt had ze
 
 ## Experiment 9: persistent Claude CLI (comparison only)
 
-`scripts/benchmark-bob-claude-runtime.py` compares fresh Claude CLI invocations with one running `claude --print --input-format stream-json --output-format stream-json` process. Both use the same Bob rules, structured-output schema, synthetic text/red JPEG fixtures, pinned `claude-haiku-5-5`, low effort, existing local login, disabled native tools/customizations and no on-disk session persistence. Complete structured results are validated; partial JSON is not treated as an answer. Each phase has a 90-second deadline, failure stops the run and teardown kills the fixture process group.
+`scripts/benchmark-garageaid-claude-runtime.py` compares fresh Claude CLI invocations with one running `claude --print --input-format stream-json --output-format stream-json` process. Both use the same GarageAid rules, structured-output schema, synthetic text/red JPEG fixtures, pinned `claude-haiku-5-5`, low effort, existing local login, disabled native tools/customizations and no on-disk session persistence. Complete structured results are validated; partial JSON is not treated as an answer. Each phase has a 90-second deadline, failure stops the run and teardown kills the fixture process group.
 
 The first persistent text turn took about 1.74 s including most CLI initialization. It is excluded from the warm comparison below. Three alternating repeats per case then passed, as did that first turn (19 results):
 
@@ -309,14 +309,14 @@ The existing Claude login is subscription access, not evidence of a free Anthrop
 Reproduce with fixture data only (requires the installed authenticated Claude CLI and uses its account allowance):
 
 ```sh
-python3 scripts/benchmark-bob-claude-runtime.py --model haiku --repeats 3
+python3 scripts/benchmark-garageaid-claude-runtime.py --model haiku --repeats 3
 ```
 
 The published script also passed all seven results of a fresh one-repeat live run after adding deadline enforcement and cumulative-counter handling. Its warm text/photo/negative times were 862/3,214/788 ms; the slower photo repeat illustrates serving variability. No physical-phone validation was possible in these experiments because the Samsung was disconnected.
 
 ## Experiment 10: share cache routing without sharing dialogs
 
-`BOB_CODEX_CACHE_ROUTING=template` is an opt-in for the persistent app-server. Codex 0.171.0 uses an ephemeral root fork's metadata session ID for cache routing. Each model step now forks a fresh ephemeral child from one runtime-private, one-line metadata file containing only a UUID, runtime metadata and Bob's static instructions. The source never contains a question, image, tool result or answer. A read-only mount prevents the runtime from appending to it. Children have separate IDs and working directories, receive bounded application-owned history, and never become another child's source. Cancellation removes the runtime/template; the next explicit request creates a new key. Initialization makes no model turn.
+`GARAGEAID_CODEX_CACHE_ROUTING=template` is an opt-in for the persistent app-server. Codex 0.171.0 uses an ephemeral root fork's metadata session ID for cache routing. Each model step now forks a fresh ephemeral child from one runtime-private, one-line metadata file containing only a UUID, runtime metadata and GarageAid's static instructions. The source never contains a question, image, tool result or answer. A read-only mount prevents the runtime from appending to it. Children have separate IDs and working directories, receive bounded application-owned history, and never become another child's source. Cancellation removes the runtime/template; the next explicit request creates a new key. Initialization makes no model turn.
 
 The implementation checks that the fork response is ephemeral before sending user input. Unsupported forks and protocol errors fail closed without an automatic retry. The default `thread` route, exec transport and compatibility API remain available. The path-based fork and rollout metadata format depend on Codex 0.171.0; an upgrade needs revalidation. This route also selects a legacy native harness with fewer unused tool/collaboration descriptions: arithmetic input fell from about 7,073 to 4,783 tokens. Its warm cached prefix was about 4,608 tokens. The measured gain therefore cannot be attributed solely to cache routing.
 
@@ -336,7 +336,7 @@ A preceding standalone app-server prototype passed all 25 results (three paired 
 
 ```sh
 cargo build --locked --release --manifest-path backend/Cargo.toml
-python3 scripts/benchmark-bob-transports.py \
+python3 scripts/benchmark-garageaid-transports.py \
   --transports app-server app-server-template --repeats 3
 ```
 
@@ -372,15 +372,15 @@ Backend model-phase timers for this exact trial were 3.045 and 2.272 seconds. Su
 
 Fresh prestarted Claude Haiku 5.5 processes preserve per-request isolation, unlike experiment 9's history-retaining process. Starting each fresh CLI 1.5 seconds before text input / 1.0 second before an image step, then accepting its complete structured result without waiting for CLI exit, passed 34 fixture results. Text median fell from 1,894 to 763 ms; photo from 5,649 to 3,317 ms. Preparation time is excluded to represent overlap with speaking/capture. Accepting strict JSON within an exact single Markdown fence instead of Claude's schema-output wrapper passed 16 further results, with 624 ms text and 2,254 ms photo medians. Unwrapped strict-JSON parsing failed three of sixteen cases. These are private prototypes, not a production Claude adapter or free Anthropic API measurement, and exclude phone costs.
 
-CPU-only llama.cpp b13007 probes of Qwen3.5 0.8B and 2B tested a smaller local model instead of making unsupported speed estimates. Warm arithmetic medians were 576 and 806 ms, but the full Bob action/answer suite passed only 9/16 and 8/16 cases. A shorter action-only router reached 228–415 ms while passing only 3/11 cases, including unsafe capture decisions on negated/unrelated requests. A 2B native-tool variant passed 3/10. These models were rejected; the existing Ollama service and production provider were not changed. Gemini's promised private key remains absent, so no Gemini speed result is claimed.
+CPU-only llama.cpp b13007 probes of Qwen3.5 0.8B and 2B tested a smaller local model instead of making unsupported speed estimates. Warm arithmetic medians were 576 and 806 ms, but the full GarageAid action/answer suite passed only 9/16 and 8/16 cases. A shorter action-only router reached 228–415 ms while passing only 3/11 cases, including unsafe capture decisions on negated/unrelated requests. A 2B native-tool variant passed 3/10. These models were rejected; the existing Ollama service and production provider were not changed. Gemini's promised private key remains absent, so no Gemini speed result is claimed.
 
 ## Experiment 11: remove native coding tools through model metadata
 
-The older `features.code_mode=false` flag does not override Terra's catalog-selected Code Mode. An isolated metadata profile sets direct tool mode, disables the native shell/Node REPL/patch tools and advertises no experimental tools. Current collaboration/skill flags suppress unused native guidance. Bob's structured app-tool schema and instructions are unchanged: the model still decides when to capture and Rust still authenticates, validates and executes actions.
+The older `features.code_mode=false` flag does not override Terra's catalog-selected Code Mode. An isolated metadata profile sets direct tool mode, disables the native shell/Node REPL/patch tools and advertises no experimental tools. Current collaboration/skill flags suppress unused native guidance. GarageAid's structured app-tool schema and instructions are unchanged: the model still decides when to capture and Rust still authenticates, validates and executes actions.
 
-The optional app-server setting `BOB_CODEX_MODEL_CATALOG` snapshots a deployment-owned JSON catalog into a private 0600 runtime file mounted read-only. Reads are bounded to 512 KiB; missing, invalid, empty and oversized catalogs fail without retrying another profile. The included `backend/bob-models.json` contains Terra metadata for Codex 0.171.0 and no account or app data. It requires revalidation with CLI/model changes; custom deployments should maintain metadata for their selected models. Unset the variable and restart to restore bundled metadata. Conversation settings cannot read or edit the catalog. Default, exec and compatibility behavior remain unchanged.
+The optional app-server setting `GARAGEAID_CODEX_MODEL_CATALOG` snapshots a deployment-owned JSON catalog into a private 0600 runtime file mounted read-only. Reads are bounded to 512 KiB; missing, invalid, empty and oversized catalogs fail without retrying another profile. The included `backend/garageaid-models.json` contains Terra metadata for Codex 0.171.0 and no account or app data. It requires revalidation with CLI/model changes; custom deployments should maintain metadata for their selected models. Unset the variable and restart to restore bundled metadata. Conversation settings cannot read or edit the catalog. Default, exec and compatibility behavior remain unchanged.
 
-An unauthenticated loopback Responses fixture confirmed zero native tools in the request while preserving the selected model, Bob instructions, app schema, effort, Fast tier and read-only permissions. The compact checked-in metadata produces the same model request as the full experimental metadata after normalizing generated message IDs and temporary working directories. Arithmetic input fell from about 4,785 to 1,517 tokens; the warm cached prefix was about 1,408 tokens. These are model request measurements, not estimates from file size.
+An unauthenticated loopback Responses fixture confirmed zero native tools in the request while preserving the selected model, GarageAid instructions, app schema, effort, Fast tier and read-only permissions. The compact checked-in metadata produces the same model request as the full experimental metadata after normalizing generated message IDs and temporary working directories. Arithmetic input fell from about 4,785 to 1,517 tokens; the warm cached prefix was about 1,408 tokens. These are model request measurements, not estimates from file size.
 
 The standalone app-server probe alternated three repeats per case and passed all 25 action/context checks. Text median improved 2,714→2,239 ms, photo 4,596→4,212 ms and negation 2,532→2,084 ms. The actual Rust API comparison also passed all eighteen timed trials and four video/history/isolation checks:
 
@@ -393,7 +393,7 @@ The standalone app-server probe alternated three repeats per case and passed all
 These fixtures exclude real microphone, camera, device transport and playback. The first candidate photo and final candidate text were substantially slower than their paired baselines, despite the improved medians. Three repeats do not establish tail latency or a universal gain. Both variants use immutable empty-template forks and Terra/none/Fast. All 37 Rust tests pass, including catalog snapshot isolation, read-only mounting, failure without fallback and the existing cancellation/native-tool rejection suite; clippy passes with warnings denied.
 
 ```sh
-python3 scripts/benchmark-bob-transports.py \
+python3 scripts/benchmark-garageaid-transports.py \
   --transports app-server-template app-server-app-tools --repeats 3
 ```
 
@@ -405,13 +405,13 @@ A fresh phone baseline with the catalog disabled completed two trials, then fail
 
 ## Experiment 12: DeepSeek API with user-provided authentication
 
-`scripts/benchmark-bob-deepseek.py` reads `DEEPSEEK_API_KEY` from the environment or private `backend/.env`, sends only the same synthetic Russian fixtures/red JPEG, and never executes app tools. The supplied key is stored privately with 0600 permissions and is not printed or committed. All provider API keys are removed from both Codex subprocess paths; the 37-test Rust run also passed with dummy provider secrets present in its parent environment.
+`scripts/benchmark-garageaid-deepseek.py` reads `DEEPSEEK_API_KEY` from the environment or private `backend/.env`, sends only the same synthetic Russian fixtures/red JPEG, and never executes app tools. The supplied key is stored privately with 0600 permissions and is not printed or committed. All provider API keys are removed from both Codex subprocess paths; the 37-test Rust run also passed with dummy provider secrets present in its parent environment.
 
 Authenticated model discovery exposes `deepseek-flash` (DeepSeek-V4.1-Flash, text/image) and `deepseek-v4-pro` (text only). Pro photo trials are explicitly skipped, not counted as passes. Both use thinking disabled. Flash's image support is documented in the [official vision guide](https://api-docs.deepseek.com/guides/vision/).
 
 The first fresh-HTTPS JSON-mode arithmetic smoke passed in 2,015 ms (first content delta 1,921 ms, uncached prompt). A three-repeat JSON-mode batch during heavy host memory pressure gave Flash text 9,103/8,753/1,699 ms, photo 24,141/5,525/4,317 ms and negation 8,323/1,456/1,435 ms. Flash passed 9/9 checks; Pro returned unparsable JSON on two of three arithmetic requests. These samples are retained but do not establish normal provider latency.
 
-The next run used DeepSeek's [strict function-call mode](https://api-docs.deepseek.com/guides/tool_calls/), with only `bob_response` declared. Its arguments are the unchanged Bob answer/action schema; the function is an output channel and never executes code. The API validates the schema, and the fixture client validates the complete result and action arguments. Thinking remains disabled. HTTPS reuse retains no model conversation state: each request supplies only its explicit fixture payload/history.
+The next run used DeepSeek's [strict function-call mode](https://api-docs.deepseek.com/guides/tool_calls/), with only `garageaid_response` declared. Its arguments are the unchanged GarageAid answer/action schema; the function is an output channel and never executes code. The API validates the schema, and the fixture client validates the complete result and action arguments. Thinking remains disabled. HTTPS reuse retains no model conversation state: each request supplies only its explicit fixture payload/history.
 
 | Flow | Flash samples (ms) | Flash median | Pro samples (ms) | Pro median |
 |---|---|---:|---|---:|
@@ -424,20 +424,20 @@ All fifteen supported timed trials and fourteen additional video/history/isolati
 These are direct API component timings, excluding microphone endpointing/recognition, actual camera acquisition/save, phone/backend orchestration and TTS. They are not a physical-phone result or proof of the 500 ms goal. Codex remains the production provider. The existing Codex component measurements use its native harness and either the Rust orchestration or standalone app-server fixture, so cross-provider speed ratios are provisional until measured through the same backend/phone path. DeepSeek account use is not evidence of free API access.
 
 ```sh
-python3 scripts/benchmark-bob-deepseek.py --models flash pro \
+python3 scripts/benchmark-garageaid-deepseek.py --models flash pro \
   --cases text photo negative --repeats 3 --reuse-connection --output-mode strict-tool
-python3 scripts/benchmark-bob-deepseek.py --models flash pro \
+python3 scripts/benchmark-garageaid-deepseek.py --models flash pro \
   --cases video_start video_stop context isolation search delete mechanical \
   --repeats 1 --reuse-connection --output-mode strict-tool
 ```
 
 ## Experiment 13: Antigravity CLI after Google sign-in
 
-Installed the official `agy` 1.5.25 Linux CLI, verified its archive checksum, and completed personal Google OAuth. Its authenticated `usage` and `models` commands succeeded. Access and refresh credentials remain in the CLI's private 0600 credential file, outside Git; the one-time code and token values are not included here. Bob's production provider is unchanged. This login is not a Gemini AI Studio API key or evidence of direct Gemini REST access.
+Installed the official `agy` 1.5.25 Linux CLI, verified its archive checksum, and completed personal Google OAuth. Its authenticated `usage` and `models` commands succeeded. Access and refresh credentials remain in the CLI's private 0600 credential file, outside Git; the one-time code and token values are not included here. GarageAid's production provider is unchanged. This login is not a Gemini AI Studio API key or evidence of direct Gemini REST access.
 
 The account advertises Gemini 4 Hydrogen at Low, Medium, High and XHigh effort. Tests used `gemini-4-hydrogen-low` with explicit Low effort and credit overages disabled. The initial structured-output arithmetic smoke passed in 9,048 ms, with two native model turns and 13,204 reported input tokens. Its strict permission mode produced no native actions. This was one initial sample, not a paired estimate of schema overhead.
 
-The subsequent single-turn JSON run used Bob's unchanged answer/action schema in the prompt and validated the complete response locally. Every phase started in a fresh empty directory and a new CLI conversation. Explicit permission rules deny commands, file access, URLs and MCP; the CLI still advertises 60 native tools and supplies its coding instructions. Native tools were never invoked. This harness differs from the direct API clients and cannot establish a controlled cross-provider speed ratio.
+The subsequent single-turn JSON run used GarageAid's unchanged answer/action schema in the prompt and validated the complete response locally. Every phase started in a fresh empty directory and a new CLI conversation. Explicit permission rules deny commands, file access, URLs and MCP; the CLI still advertises 60 native tools and supplies its coding instructions. Native tools were never invoked. This harness differs from the direct API clients and cannot establish a controlled cross-provider speed ratio.
 
 | Text fixture | Samples | Median |
 |---|---|---:|
@@ -449,16 +449,16 @@ All six timed checks and seven further video-start/video-stop/context/isolation/
 The [documented streamed CLI input](https://antigravity.google/docs/cli/headless/) accepts only text content blocks. This fixture therefore explicitly skips image trials; it does not establish that the underlying model lacks vision. The [official settings schema](https://antigravity.google/schemas/v1/settings.json) defines the permission rules and credit-overage switch used by the published runner. No phone recognition, real capture or TTS costs are included. These results do not support a production switch for speed, and the 500 ms speech-to-audio goal remains unmet.
 
 ```sh
-python3 scripts/benchmark-bob-antigravity.py --cases text negative --repeats 3
-python3 scripts/benchmark-bob-antigravity.py \
+python3 scripts/benchmark-garageaid-antigravity.py --cases text negative --repeats 3
+python3 scripts/benchmark-garageaid-antigravity.py \
   --cases video_start video_stop context isolation search delete mechanical --repeats 1
 # Optional native structured-output comparison:
-python3 scripts/benchmark-bob-antigravity.py --mode schema --cases text --repeats 1
+python3 scripts/benchmark-garageaid-antigravity.py --mode schema --cases text --repeats 1
 ```
 
 ## Experiment 14: DeepSeek through the same backend orchestration
 
-Add an opt-in `BOB_CONVERSATION_PROVIDER=deepseek` adapter using the tested Flash model and strict `bob_response` output function. It uses the existing application-owned history, authentication, tool executor, capture-result validation and cancellation guards. Requests disable thinking, reuse the backend's HTTPS pool, and have no native coding harness. Complete non-streaming responses are bounded and validated before any action is dispatched. Transport errors, redirects, truncated output and invalid envelopes fail without retries or provider fallback. `/v1/ask` retains Codex; the default conversational provider remains Codex.
+Add an opt-in `GARAGEAID_CONVERSATION_PROVIDER=deepseek` adapter using the tested Flash model and strict `garageaid_response` output function. It uses the existing application-owned history, authentication, tool executor, capture-result validation and cancellation guards. Requests disable thinking, reuse the backend's HTTPS pool, and have no native coding harness. Complete non-streaming responses are bounded and validated before any action is dispatched. Transport errors, redirects, truncated output and invalid envelopes fail without retries or provider fallback. `/v1/ask` retains Codex; the default conversational provider remains Codex.
 
 The paired fixture runs both providers through the same release Rust backend, authenticated sessions/turns, SQLite and simulated device-result flow. Codex uses template cache routing with the optional model catalog disabled; DeepSeek uses its direct API. Every timed trial gets a newly selected dialog, the same Russian question and synthetic 64-pixel red JPEG. The runner alternates provider order across three repeats. The 1.5-second post-selection preparation allowance is excluded for both; DeepSeek's first HTTPS request remains in its first sample.
 
@@ -472,7 +472,7 @@ All 26 results pass: eighteen timed trials plus video start/stop, dialog recall 
 
 ```sh
 cargo build --locked --release --manifest-path backend/Cargo.toml
-python3 scripts/benchmark-bob-transports.py \
+python3 scripts/benchmark-garageaid-transports.py \
   --transports app-server-template deepseek --repeats 3
 ```
 
@@ -511,19 +511,19 @@ The representative median DeepSeek photo trial totals **5.269 s**:
 
 ## Experiment 15: selectable providers and model quality limits
 
-Keep Codex as the default while allowing deployment configuration to select DeepSeek Flash/Pro, Gemini Interactions API, or the existing Claude CLI login. `BOB_DEEPSEEK_MODEL`, `BOB_GEMINI_MODEL`, and `BOB_CLAUDE_MODEL` select the model for that provider; the permitted per-user overrides are provider-specific. All paths use the same authenticated sessions, bounded SQL history, capture-result checks, confirmation requirements and cancellation guards. The Gemini and Claude adapters share the bounded response/envelope validator with DeepSeek. They do not fall back to Codex or another API account.
+Keep Codex as the default while allowing deployment configuration to select DeepSeek Flash/Pro, Gemini Interactions API, or the existing Claude CLI login. `GARAGEAID_DEEPSEEK_MODEL`, `GARAGEAID_GEMINI_MODEL`, and `GARAGEAID_CLAUDE_MODEL` select the model for that provider; the permitted per-user overrides are provider-specific. All paths use the same authenticated sessions, bounded SQL history, capture-result checks, confirmation requirements and cancellation guards. The Gemini and Claude adapters share the bounded response/envelope validator with DeepSeek. They do not fall back to Codex or another API account.
 
 DeepSeek Pro is text-only. The backend masks model-requested photo capture, rejects explicit images/video frames before a Pro API call, and explains the missing capability. Local capture remains available. Pro can request video controls because those commands return recording status rather than analyzed frames.
 
 Gemini uses the [Interactions API](https://aistudio.google.com/api-reference/interactions-api/create-interaction), `store:false`, the current API revision, explicit structured output and Minimal effort for Flash Lite/3.6 Flash (Low for the other selected model names). A separate Gemini API key is still absent; request-contract, image flow, history/isolation, cancellation and failure tests use an HTTP fixture. The consumer Antigravity login is not used as an API key. No live Gemini API speed result is claimed. A separate primary-agent CLI experiment reduced its prompt to 3,601 reported input tokens and took 3.793 s for one arithmetic answer, but still advertised 60 native tools. Two synthetic image @-mention probes explicitly could not see the staged JPEG. That CLI remains available to the benchmark script; it is not a verified multimodal backend provider.
 
-Claude starts one fresh local CLI per model step at Low effort, using the existing login. Its native tools, MCP, hooks, user settings, slash commands and native session persistence are disabled. It accepts explicit JPEGs over stdin and only returns a validated successful terminal result. Cancellation/timeout kills its process group, including descendants. Startup and any internal CLI retries remain inside Bob's existing deadlines. This establishes a selectable provider; it does not yet remove its per-step process startup cost.
+Claude starts one fresh local CLI per model step at Low effort, using the existing login. Its native tools, MCP, hooks, user settings, slash commands and native session persistence are disabled. It accepts explicit JPEGs over stdin and only returns a validated successful terminal result. Cancellation/timeout kills its process group, including descendants. Startup and any internal CLI retries remain inside GarageAid's existing deadlines. This establishes a selectable provider; it does not yet remove its per-step process startup cost.
 
 The initial live Rust model-selection suite retained 22 passing results, one Pro video-start HTTP 502, and three explicit Pro image skips. A separate Claude run passed text (2.548 s), simulated photo (5.351 s), negated capture (1.980 s), video stop and both history checks, but rejected one video-start request with HTTP 400. Later targeted video-start repeats passed for both providers. These repeats do not erase the original failures.
 
 Categorical diagnostics then identified Pro responses with non-object JSON inside the encoded arguments and, in another case, an invalid envelope. Logs contain fixed error categories, not model content, authentication headers or upstream bodies. A stricter argument pattern and a separate schema branch with an exact empty-argument enum were tested. Each still retained a Pro video-start failure. Both experimental schemas were removed; Rust's validation was preserved. A later full forced-function suite retained 13/13 passing Flash checks, 13/13 Claude checks, but only 3/10 passing Pro checks (plus three image skips). Its failures are retained rather than excluded from timing summaries. The benchmark now records failed quality cases and continues the suite instead of losing the remaining cases to an uncaught exception.
 
-Pro now explicitly uses `response_format:json_object`, without native output functions, and includes examples of the unchanged Bob envelope. This is the selected protocol for Pro, not a retry or provider fallback. Complete one-choice, non-truncated output still passes the same local field/type/tool/argument-object validation before the authenticated executor sees it. The new live suite passes all ten supported checks, with three explicit image skips: text samples 1.781/1.319/1.366 s (median 1.366 s), negated capture 1.589/1.167/0.902 s (median 1.167 s), both video controls, context and new-dialog isolation. These small samples do not establish a tail guarantee.
+Pro now explicitly uses `response_format:json_object`, without native output functions, and includes examples of the unchanged GarageAid envelope. This is the selected protocol for Pro, not a retry or provider fallback. Complete one-choice, non-truncated output still passes the same local field/type/tool/argument-object validation before the authenticated executor sees it. The new live suite passes all ten supported checks, with three explicit image skips: text samples 1.781/1.319/1.366 s (median 1.366 s), negated capture 1.589/1.167/0.902 s (median 1.167 s), both video controls, context and new-dialog isolation. These small samples do not establish a tail guarantee.
 
 The latest complete Flash strict-function run passes 13/13 checks: text 0.859/0.888/0.837 s (median 0.859 s), simulated photo 1.987/1.662/1.951 s (median 1.951 s), negated capture 0.654/0.816/0.755 s (median 0.755 s), video controls and history/isolation. Claude 2.1.336 with Haiku 5.5 also passes 13/13 in that run: text 2.328/1.830/2.560 s (median 2.328 s), photo 4.923/5.221/5.414 s (median 5.221 s), negated capture 2.045/2.041/1.817 s (median 2.041 s). Each trial starts a new dialog; order alternates, no preparation allowance is excluded, and capture receipts are synthetic. They include backend/orchestration but exclude phone endpointing, actual camera, and TTS. Only successful samples contribute timings; failures are counted separately above.
 
@@ -532,13 +532,13 @@ The extended parameter-bearing tool run passes all 21 checks across Flash, Pro J
 An isolated Codex template regression smoke passes arithmetic, model-selected photo and negated capture. Its individual timings (3.913/4.502/1.845 s) are smoke results, not a new controlled speed comparison.
 
 ```sh
-python3 scripts/benchmark-bob-transports.py \
+python3 scripts/benchmark-garageaid-transports.py \
   --transports deepseek-flash deepseek-pro claude-haiku --repeats 3 --warmup-delay 0
-python3 scripts/benchmark-bob-transports.py \
+python3 scripts/benchmark-garageaid-transports.py \
   --transports deepseek-flash deepseek-pro claude-haiku \
   --repeats 1 --cases text --extended-quality --warmup-delay 0
 # Once GEMINI_API_KEY is configured:
-python3 scripts/benchmark-bob-transports.py \
+python3 scripts/benchmark-garageaid-transports.py \
   --transports gemini-lite gemini-flash --repeats 3 --warmup-delay 0
 ```
 
@@ -546,7 +546,7 @@ The default production provider remains Codex. Configuration/credentials and con
 
 ## Experiment 16: local semantic turn completion
 
-The [Smart Turn 3.2 model](https://github.com/pipecat-ai/smart-turn) supports Russian and analyzes audio rather than the transcript. Test its CPU ONNX classifier as a possible replacement for the fixed silence wait, without changing Bob's endpointing or sending any audio to an API.
+The [Smart Turn 3.2 model](https://github.com/pipecat-ai/smart-turn) supports Russian and analyzes audio rather than the transcript. Test its CPU ONNX classifier as a possible replacement for the fixed silence wait, without changing GarageAid's endpointing or sending any audio to an API.
 
 Use the 8,679,182-byte CPU checkpoint at Hugging Face revision `f766f81d3cfdf7737ac64aad813d91bbfd56bf93`, SHA-256 `2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f`. The reviewed [Pipecat Whisper feature helper](https://github.com/pipecat-ai/pipecat/blob/3b2dccd843c65d1632631ceac248a5128fb32242/src/pipecat/audio/turn/smart_turn/_whisper_features.py) is pinned to SHA-256 `139b047d10dee42ad5b4894489012e515a882d8f5e2bffe8ad27b30728fc9968`. The runner rejects other weights/helper bytes before loading them.
 
@@ -564,23 +564,23 @@ At 300 ms of silence, the completion probabilities are:
 | Video command ends | «Нет, не надо» after 900 ms | 0.9740 |
 | «Не фотографируй» ends | Arithmetic question after 700 ms | 0.9777 |
 
-A 0.5 or 0.9 threshold cuts off the video cancellation and other continuations. A threshold above the normal question's score cannot separate it from the unfinished clause with the higher score. The detector is rejected for production endpointing. This small synthetic probe cannot characterize general Russian accuracy, but its failures are sufficient to reject using it to authorize early actions in Bob. The existing silence wait remains in place and the 500 ms end-to-end goal remains unmet.
+A 0.5 or 0.9 threshold cuts off the video cancellation and other continuations. A threshold above the normal question's score cannot separate it from the unfinished clause with the higher score. The detector is rejected for production endpointing. This small synthetic probe cannot characterize general Russian accuracy, but its failures are sufficient to reject using it to authorize early actions in GarageAid. The existing silence wait remains in place and the 500 ms end-to-end goal remains unmet.
 
 With local copies of the pinned model/helper and the Irina voice/config, reproduce without a phone or cloud API:
 
 ```sh
 # Isolated environment: numpy 2.5.5, onnxruntime 1.32.0, piper-tts 1.9.0.
-OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python scripts/benchmark-bob-turn-detector.py \
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python scripts/benchmark-garageaid-turn-detector.py \
   --model /path/to/smart-turn-v3.2-cpu.onnx \
   --features /path/to/_whisper_features.py \
   --voice /path/to/ru_RU-irina-medium.onnx
 ```
 
-The [model files](https://huggingface.co/pipecat-ai/smart-turn-v3/tree/f766f81d3cfdf7737ac64aad813d91bbfd56bf93) and [Piper voice card](https://huggingface.co/rhasspy/piper-voices/blob/main/ru/ru_RU/irina/medium/MODEL_CARD) describe their sources. Voice weights, generated audio and downloaded code are not bundled with Bob or committed.
+The [model files](https://huggingface.co/pipecat-ai/smart-turn-v3/tree/f766f81d3cfdf7737ac64aad813d91bbfd56bf93) and [Piper voice card](https://huggingface.co/rhasspy/piper-voices/blob/main/ru/ru_RU/irina/medium/MODEL_CARD) describe their sources. Voice weights, generated audio and downloaded code are not bundled with GarageAid or committed.
 
 ## Experiment 17: separate Claude startup, output protocol and shutdown
 
-The reproducible `benchmark-bob-claude-fresh.py` compares schema output with prompt-constrained JSON and a fresh empty process prepared 1.5 seconds before input. Every model step has its own private process; none retains another step's native history. All 64 synthetic action/answer fixtures pass, including photo, negation, video controls, history/isolation, search and deletion preview. No actual capture or deletion executes. These are existing Claude-login measurements, not free Anthropic API access.
+The reproducible `benchmark-garageaid-claude-fresh.py` compares schema output with prompt-constrained JSON and a fresh empty process prepared 1.5 seconds before input. Every model step has its own private process; none retains another step's native history. All 64 synthetic action/answer fixtures pass, including photo, negation, video controls, history/isolation, search and deletion preview. No actual capture or deletion executes. These are existing Claude-login measurements, not free Anthropic API access.
 
 Three-repeat response medians, including successful CLI exit, are:
 
@@ -608,23 +608,23 @@ All 30 paired Rust API checks pass, including each variant's model video start/s
 Retained artifacts: `artifacts/bob-claude-fresh-isolated.jsonl` and `artifacts/bob-claude-terminal-comparison.jsonl`. Reproduce with a saved previous release binary and the newly built candidate:
 
 ```sh
-python3 scripts/benchmark-bob-claude-fresh.py --repeats 3 --extended
-python3 scripts/benchmark-bob-transports.py --transports claude-haiku \
-  --baseline-binary /path/to/previous/bob-backend \
+python3 scripts/benchmark-garageaid-claude-fresh.py --repeats 3 --extended
+python3 scripts/benchmark-garageaid-transports.py --transports claude-haiku \
+  --baseline-binary /path/to/previous/garageaid-backend \
   --repeats 3 --warmup-delay 0 --extended-quality
 ```
 
 ## Experiment 18: shorter DeepSeek function results
 
-DeepSeek supports client-executed [strict function calls](https://api-docs.deepseek.com/guides/tool_calls/) in non-thinking mode. Compare the current forced `bob_response(answer,tool,arguments)` with native app functions and with two smaller output functions. Every variant sends explicit bounded fixture context, uses pooled non-streaming HTTPS, disables thinking and executes no real app action.
+DeepSeek supports client-executed [strict function calls](https://api-docs.deepseek.com/guides/tool_calls/) in non-thinking mode. Compare the current forced `garageaid_response(answer,tool,arguments)` with native app functions and with two smaller output functions. Every variant sends explicit bounded fixture context, uses pooled non-streaming HTTPS, disables thinking and executes no real app action.
 
-The first native-tool prototype passes 29/32 fixtures. It includes one wrong color answer, a baseline deletion request that incorrectly asks to close the dialog, and a native deletion-preview response rejected because the prototype disallowed text beside a tool call. Correct that native parser rule and add a strict `bob_answer` variant: the second run passes 47/48, retaining a wrong white answer for the red image. The full-native plain-text variant passes its 16 checks in that run, but the earlier wrong-color result remains evidence against a broad quality claim. Neither full-native variant is shipped.
+The first native-tool prototype passes 29/32 fixtures. It includes one wrong color answer, a baseline deletion request that incorrectly asks to close the dialog, and a native deletion-preview response rejected because the prototype disallowed text beside a tool call. Correct that native parser rule and add a strict `garageaid_answer` variant: the second run passes 47/48, retaining a wrong white answer for the red image. The full-native plain-text variant passes its 16 checks in that run, but the earlier wrong-color result remains evidence against a broad quality claim. Neither full-native variant is shipped.
 
-Splitting output into `bob_answer(answer)` and `bob_action(tool,arguments)` retains strict typed results and reduces generated fields. Both variants pass all 32 core fixtures (16 each). Direct API medians improve 0.848→0.612 s text, 1.739→1.557 s photo and 0.811→0.721 s negation. Reported text completion tokens fall from 71 to 40; photo totals fall from 149–152 to 97. These samples motivate the implementation; they do not establish a universal speedup.
+Splitting output into `garageaid_answer(answer)` and `garageaid_action(tool,arguments)` retains strict typed results and reduces generated fields. Both variants pass all 32 core fixtures (16 each). Direct API medians improve 0.848→0.612 s text, 1.739→1.557 s photo and 0.811→0.721 s negation. Reported text completion tokens fall from 71 to 40; photo totals fall from 149–152 to 97. These samples motivate the implementation; they do not establish a universal speedup.
 
 Additional blind JPEG checks reveal important visual limits. Across five solid colors and three repeats, baseline passes 8/15 and split 10/15. Several black/white images produce appropriate uncertainty about a blank image, but others produce definitely wrong colors. Repeat with an explicit central colored square against a gray background: both protocols pass all 30 checks, 15 each. No expected color appears in the question, metadata or tool result. These synthetic results neither prove workshop vision accuracy nor show that changing the protocol fixes hallucination. Original failures are retained.
 
-`BOB_DEEPSEEK_OUTPUT=split` is therefore opt-in for Flash; `envelope` remains the default and explicit rollback. Pro keeps its separate JSON mode. The split adapter requires exactly one complete strict call with no outside text, maps it to Bob's existing envelope and applies the same bounded validator and authenticated executor. It preserves every app action from the common tool enumeration. Unknown/extra/duplicate fields, invalid encoded arguments, unknown tools, partial output, multiple calls, refusals and excess response bytes fail without retries or protocol/provider fallback. No capture is performed before the model asks for it.
+`GARAGEAID_DEEPSEEK_OUTPUT=split` is therefore opt-in for Flash; `envelope` remains the default and explicit rollback. Pro keeps its separate JSON mode. The split adapter requires exactly one complete strict call with no outside text, maps it to GarageAid's existing envelope and applies the same bounded validator and authenticated executor. It preserves every app action from the common tool enumeration. Unknown/extra/duplicate fields, invalid encoded arguments, unknown tools, partial output, multiple calls, refusals and excess response bytes fail without retries or protocol/provider fallback. No capture is performed before the model asks for it.
 
 The paired comparison of actual isolated Rust backends uses the saved `e5d614c` binary and the split candidate, alternating order with a fresh dialog for each timed case. All 30 checks pass, including video start/stop, selected history, new-dialog isolation, parameter-bearing search and deletion preview for each binary; no deletion confirmation executes.
 
@@ -636,16 +636,16 @@ The paired comparison of actual isolated Rust backends uses the saved `e5d614c` 
 
 These preliminary medians improve by 11%, 9% and 5%. The final text candidate is slower than its paired baseline. No preparation is excluded, but microphone endpointing/recognition, real camera acquisition/save, phone transport and TTS are outside these backend timings. The 500 ms end-to-end goal remains unmet. Codex remains the configured production provider, and no replacement-phone performance result is claimed.
 
-Artifacts: `bob-deepseek-native-tools.jsonl` (first prototype), `bob-deepseek-native-tools-v2.jsonl`, `bob-deepseek-split-tools.jsonl` (core plus solid colors), `bob-deepseek-split-vision-objects.jsonl`, and `bob-deepseek-split-rust-comparison.jsonl`, under `artifacts/`. The prototype's initial mixed-text rejection can be reproduced with `--reject-mixed-native`; the corrected behavior is the default.
+Artifacts: `garageaid-deepseek-native-tools.jsonl` (first prototype), `garageaid-deepseek-native-tools-v2.jsonl`, `garageaid-deepseek-split-tools.jsonl` (core plus solid colors), `garageaid-deepseek-split-vision-objects.jsonl`, and `garageaid-deepseek-split-rust-comparison.jsonl`, under `artifacts/`. The prototype's initial mixed-text rejection can be reproduced with `--reject-mixed-native`; the corrected behavior is the default.
 
 ```sh
-python3 scripts/benchmark-bob-native-tools.py --repeats 3
-python3 scripts/benchmark-bob-native-tools.py --variants envelope split \
+python3 scripts/benchmark-garageaid-native-tools.py --repeats 3
+python3 scripts/benchmark-garageaid-native-tools.py --variants envelope split \
   --repeats 3 --vision-checks --vision-pattern solid
-python3 scripts/benchmark-bob-native-tools.py --variants envelope split \
+python3 scripts/benchmark-garageaid-native-tools.py --variants envelope split \
   --repeats 3 --vision-only --vision-pattern object
-BOB_DEEPSEEK_OUTPUT=split python3 scripts/benchmark-bob-transports.py \
-  --transports deepseek-flash --baseline-binary /path/to/e5d614c/bob-backend \
+GARAGEAID_DEEPSEEK_OUTPUT=split python3 scripts/benchmark-garageaid-transports.py \
+  --transports deepseek-flash --baseline-binary /path/to/e5d614c/garageaid-backend \
   --repeats 3 --warmup-delay 0 --extended-quality
 ```
 
@@ -653,9 +653,9 @@ The image probes require Pillow. Requests use the configured DeepSeek account al
 
 ## Experiment 19: verify upstream transport and prepare empty threads
 
-Bob already uses an upstream Responses WebSocket with the built-in OpenAI provider in Codex 0.171.0. The old `responses_websockets` feature flags are removed. The documented [`supports_websockets` provider capability](https://learn.chatgpt.com/docs/config-file/config-reference) controls the current transport. Setting `model_providers.openai.supports_websockets=false` passed one CLI configuration command but did **not** disable the actual connection; the initial probe using that override was discarded. Do not infer the protocol from accepted flags or from the app-to-backend WebSocket.
+GarageAid already uses an upstream Responses WebSocket with the built-in OpenAI provider in Codex 0.171.0. The old `responses_websockets` feature flags are removed. The documented [`supports_websockets` provider capability](https://learn.chatgpt.com/docs/config-file/config-reference) controls the current transport. Setting `model_providers.openai.supports_websockets=false` passed one CLI configuration command but did **not** disable the actual connection; the initial probe using that override was discarded. Do not infer the protocol from accepted flags or from the app-to-backend WebSocket.
 
-The reproducible `benchmark-bob-upstream.py` uses identical custom OpenAI providers differing only in this capability. Its unauthenticated loopback Responses fixture observes actual WebSocket handshakes/frames, SSE requests and deliberate WebSocket rejection/fallback. The wrapper records only fixed connection/fallback event names and timestamps. No headers, request bodies or raw Codex stderr are retained. A matched live comparison through isolated Rust backends passes all 32 checks with every transport label verified and no fallback. Both variants use the same custom provider ID and empty-template routing; this is not a comparison of different models or a guarantee about built-in provider cache behavior.
+The reproducible `benchmark-garageaid-upstream.py` uses identical custom OpenAI providers differing only in this capability. Its unauthenticated loopback Responses fixture observes actual WebSocket handshakes/frames, SSE requests and deliberate WebSocket rejection/fallback. The wrapper records only fixed connection/fallback event names and timestamps. No headers, request bodies or raw Codex stderr are retained. A matched live comparison through isolated Rust backends passes all 32 checks with every transport label verified and no fallback. Both variants use the same custom provider ID and empty-template routing; this is not a comparison of different models or a guarantee about built-in provider cache behavior.
 
 | Backend fixture | WebSocket samples (ms) | HTTP samples (ms) | WebSocket median | HTTP median |
 |---|---|---|---:|---:|
@@ -677,7 +677,7 @@ A direct protocol prototype compares fresh-thread creation at input time with cr
 
 Each photo step in that prototype receives its own preparation allowance, so its response total cannot be treated as a phone result. Full wall time is worse when no preceding activity overlaps preparation. The first prototype samples overlap a separate two-request transport smoke; the later Rust measurements below run without another live benchmark. The public prepared-script smoke passes after packaging the prototype.
 
-`BOB_CODEX_PREPARE_THREAD=true` adds a single optional empty thread to the actual persistent runtime. Startup/wake can prepare it while the user speaks; completing a model step can prepare the next while the device captures or plays speech. Preparation receives only static instructions, model and sandbox settings. A thread is consumed once, has a unique private working directory, and expires after 30 seconds without automatic replenishment. Expired or differently configured model preparation is unsubscribed before user input. Failed preparation, cleanup, cancellation or protocol validation retires the runtime. The five-second background deadline remains; no 1.5-second sleep is added to production. `false` is the default and rollback. Existing bounded schema validation, authenticated tools, confirmations, cancellation and deduplication remain in force.
+`GARAGEAID_CODEX_PREPARE_THREAD=true` adds a single optional empty thread to the actual persistent runtime. Startup/wake can prepare it while the user speaks; completing a model step can prepare the next while the device captures or plays speech. Preparation receives only static instructions, model and sandbox settings. A thread is consumed once, has a unique private working directory, and expires after 30 seconds without automatic replenishment. Expired or differently configured model preparation is unsubscribed before user input. Failed preparation, cleanup, cancellation or protocol validation retires the runtime. The five-second background deadline remains; no 1.5-second sleep is added to production. `false` is the default and rollback. Existing bounded schema validation, authenticated tools, confirmations, cancellation and deduplication remain in force.
 
 Compare the saved `8911a20` binary with the prepared candidate through actual isolated Rust APIs, alternating order, creating a new dialog for each timed case. Both receive the same explicit 1.5-second window after selection, representing speech after wake and excluded from the table. That window is 1.5 seconds per trial, not per model step; the backend adds no artificial camera or preparation delay. All 30 checks pass, including each variant's model video start/stop, selected history, new-dialog isolation, parameter-bearing search and deletion preview. No deletion confirmation executes.
 
@@ -691,20 +691,20 @@ Text and negation improve by 59% and 24%; photo regresses by 15% in this batch. 
 
 Rust timings include backend HTTP, orchestration, validated model steps and synthetic device tool results. They exclude the stated selection/speech window, actual microphone endpointing/transcription, camera acquisition/save, phone transport and first audible TTS. No replacement-phone timing is available: Xiaomi still rejects the main APK. The existing 1.2-second silence endpoint alone exceeds the 500 ms end-to-end goal, which remains unmet. Provider selection, Terra/none/Fast, dialogs and capture permissions are unchanged.
 
-Retained artifacts under `artifacts/`: `bob-codex-upstream-comparison.jsonl`, `bob-upstream-wire-public-verification.jsonl`, `bob-codex-upstream-public-smoke.jsonl`, `bob-prepared-thread-comparison.jsonl`, `bob-prepared-public-smoke.jsonl`, `bob-prepared-wire-fixture.jsonl`, `bob-prepared-rust-comparison.jsonl`, and `bob-prepared-rust-photo-followup.jsonl`. They contain synthetic fixtures only.
+Retained artifacts under `artifacts/`: `garageaid-codex-upstream-comparison.jsonl`, `garageaid-upstream-wire-public-verification.jsonl`, `garageaid-codex-upstream-public-smoke.jsonl`, `garageaid-prepared-thread-comparison.jsonl`, `garageaid-prepared-public-smoke.jsonl`, `garageaid-prepared-wire-fixture.jsonl`, `garageaid-prepared-rust-comparison.jsonl`, and `garageaid-prepared-rust-photo-followup.jsonl`. They contain synthetic fixtures only.
 
 ```sh
 # No model API calls: actual CLI/backend against loopback Responses fixtures.
-python3 scripts/benchmark-bob-upstream.py
-BOB_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-bob-upstream.py
+python3 scripts/benchmark-garageaid-upstream.py
+GARAGEAID_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-garageaid-upstream.py
 # Existing Codex account allowance, not free API access.
-python3 scripts/benchmark-bob-upstream.py --live --repeats 3
-python3 scripts/benchmark-bob-prepared.py --live --repeats 3
-BOB_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-bob-transports.py \
-  --transports app-server-template --baseline-binary /path/to/8911a20/bob-backend \
+python3 scripts/benchmark-garageaid-upstream.py --live --repeats 3
+python3 scripts/benchmark-garageaid-prepared.py --live --repeats 3
+GARAGEAID_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-garageaid-transports.py \
+  --transports app-server-template --baseline-binary /path/to/8911a20/garageaid-backend \
   --repeats 3 --warmup-delay 1.5 --extended-quality
-BOB_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-bob-transports.py \
-  --transports app-server-template --baseline-binary /path/to/8911a20/bob-backend \
+GARAGEAID_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-garageaid-transports.py \
+  --transports app-server-template --baseline-binary /path/to/8911a20/garageaid-backend \
   --repeats 5 --warmup-delay 1.5 --cases photo --skip-quality
 ```
 
@@ -715,7 +715,7 @@ Test the existing API account independently of the Codex login. These requests u
 
 Compare GPT-5.4 Nano, GPT-4.1 Mini and GPT-5.4 Mini before implementing a provider. The first strict JSON-envelope prototype passes only 13/16, 8/16 and 12/16 cases respectively: wrong image colors, invalid encoded arguments and multiple assistant messages remain failures. An initial GPT-4.1 SSE parser rejected `[DONE]` after a completed response; correcting that parser passes its compatibility smoke but does not remove the later model failures. Forcing one strict envelope function improves Nano to 14/16 and Mini to 16/16; Nano still misses photo capture and deletion preview. Do not select Nano solely on model size or a short answer's speed.
 
-Mini's envelope still fails a parameter-bearing search through the real Rust API (HTTP 400), and a repeated diagnostic reproduces it once in five searches. Use typed native functions instead of encoding app arguments as a JSON string. `bob_answer(answer)` handles ordinary replies; every common app tool has a corresponding strict function with explicit parameters. Rust maps exactly one complete call into the existing envelope, validates names/types/bounds/duplicate keys, then uses the authenticated executor. No model action bypasses ownership, confirmation, selection, cancellation or deduplication checks. Unavailable capture functions are omitted; unknown, partial, refused, mixed and multiple-call responses fail without retries or fallback.
+Mini's envelope still fails a parameter-bearing search through the real Rust API (HTTP 400), and a repeated diagnostic reproduces it once in five searches. Use typed native functions instead of encoding app arguments as a JSON string. `garageaid_answer(answer)` handles ordinary replies; every common app tool has a corresponding strict function with explicit parameters. Rust maps exactly one complete call into the existing envelope, validates names/types/bounds/duplicate keys, then uses the authenticated executor. No model action bypasses ownership, confirmation, selection, cancellation or deduplication checks. Unavailable capture functions are omitted; unknown, partial, refused, mixed and multiple-call responses fail without retries or fallback.
 
 The direct native prototype passes 16/16 core cases and 24/24 extended cases. The latter include 15 blind color checks (five central colored squares on gray, three repeats each) and nine negation/correction/quoted-command/unrelated/capability cases. Expected colors appear only in the validator. Earlier envelope checks of the original solid red image also pass three repeats. These small synthetic checks are not workshop vision or speech-recognition accuracy measurements. A direct warm text sample reaches 419 ms, but this is neither the Rust-backend median nor phone latency.
 
@@ -731,25 +731,25 @@ The final comparison alternates prepared Codex and native Mini/Fast through isol
 
 Preliminary medians improve by 52%, 68% and 65%. These timings include backend HTTP/orchestration, complete validated model results and synthetic device receipts. They exclude the stated 1.5-second window, microphone endpointing/transcription, real camera acquisition/save, phone transport and TTS. The existing 1.2-second silence endpoint alone exceeds the 500 ms end-to-end goal, which remains unmet. A final capability tightening also revokes photo while recording; the final-source focused quality rerun passes 14/14 across both providers. Five repeated Mini search/preview sequences pass 10/10; one search needs two calls and its extra cost is retained. No claim of exact end-to-end or uniform per-request improvement follows.
 
-`BOB_CONVERSATION_PROVIDER=openai` selects the optional new provider, with `BOB_OPENAI_MODEL=gpt-5.4-mini`, `BOB_OPENAI_SERVICE_TIER=fast` (or `default`) and private `OPENAI_API_KEY`. Requests use pooled non-streaming HTTPS, `store:false`, explicit bounded application history and selected images, without CLI startup or remote conversation continuation. GPT-5/6 combinations must support effort `none` or fail. Codex remains the configured/default provider; other providers remain selectable. Cancellation discards unfinished responses but cannot promise to stop provider computation/billing.
+`GARAGEAID_CONVERSATION_PROVIDER=openai` selects the optional new provider, with `GARAGEAID_OPENAI_MODEL=gpt-5.4-mini`, `GARAGEAID_OPENAI_SERVICE_TIER=fast` (or `default`) and private `OPENAI_API_KEY`. Requests use pooled non-streaming HTTPS, `store:false`, explicit bounded application history and selected images, without CLI startup or remote conversation continuation. GPT-5/6 combinations must support effort `none` or fail. Codex remains the configured/default provider; other providers remain selectable. Cancellation discards unfinished responses but cannot promise to stop provider computation/billing.
 
-Retained synthetic evidence under `artifacts/`: `bob-direct-openai-comparison.jsonl`, `bob-direct-openai-functions.jsonl`, `bob-direct-openai-mini-fast.jsonl`, `bob-direct-openai-mini-solid.jsonl`, `bob-direct-openai-mini-extended.jsonl`, `bob-direct-openai-rust-comparison.jsonl`, `bob-direct-openai-rust-search-diagnostic.jsonl`, `bob-direct-openai-native.jsonl`, `bob-direct-openai-native-extended.jsonl`, `bob-direct-openai-native-rust-comparison.jsonl`, `bob-direct-openai-context-rust-comparison.jsonl`, `bob-direct-openai-final-rust-comparison.jsonl`, `bob-direct-openai-final-quality.jsonl` and `bob-direct-openai-final-search-diagnostic.jsonl`. Raw prototype protocols/patterns differ as described above; compare only matching fixtures.
+Retained synthetic evidence under `artifacts/`: `garageaid-direct-openai-comparison.jsonl`, `garageaid-direct-openai-functions.jsonl`, `garageaid-direct-openai-mini-fast.jsonl`, `garageaid-direct-openai-mini-solid.jsonl`, `garageaid-direct-openai-mini-extended.jsonl`, `garageaid-direct-openai-rust-comparison.jsonl`, `garageaid-direct-openai-rust-search-diagnostic.jsonl`, `garageaid-direct-openai-native.jsonl`, `garageaid-direct-openai-native-extended.jsonl`, `garageaid-direct-openai-native-rust-comparison.jsonl`, `garageaid-direct-openai-context-rust-comparison.jsonl`, `garageaid-direct-openai-final-rust-comparison.jsonl`, `garageaid-direct-openai-final-quality.jsonl` and `garageaid-direct-openai-final-search-diagnostic.jsonl`. Raw prototype protocols/patterns differ as described above; compare only matching fixtures.
 
 ```sh
 # Explicit opt-in: uses API account allowance; never prints the key.
-python3 scripts/benchmark-bob-openai.py --live --object --repeats 3
-python3 scripts/benchmark-bob-openai.py --live --extended-only
-BOB_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-bob-transports.py \
+python3 scripts/benchmark-garageaid-openai.py --live --object --repeats 3
+python3 scripts/benchmark-garageaid-openai.py --live --extended-only
+GARAGEAID_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-garageaid-transports.py \
   --transports app-server-template openai-mini --repeats 3 \
   --warmup-delay 1.5 --extended-quality
-BOB_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-bob-transports.py \
+GARAGEAID_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-garageaid-transports.py \
   --transports app-server-template openai-mini --quality-only \
   --warmup-delay 1.5 --extended-quality
 ```
 
 ## Experiment 21: native Realtime audio and turn detection
 
-Test a separate host prototype using the authenticated [Realtime WebSocket interface](https://developers.openai.com/api/docs/guides/realtime), native Russian input/output audio and Bob's common app-tool definitions. Requests use API billing/allowance, not the Codex login or free access. No app action executes, and no real microphone, camera or personal audio is used. Production remains on Codex; this experiment adds no Android Realtime implementation.
+Test a separate host prototype using the authenticated [Realtime WebSocket interface](https://developers.openai.com/api/docs/guides/realtime), native Russian input/output audio and GarageAid's common app-tool definitions. Requests use API billing/allowance, not the Codex login or free access. No app action executes, and no real microphone, camera or personal audio is used. Production remains on Codex; this experiment adds no Android Realtime implementation.
 
 The [VAD interface](https://developers.openai.com/api/docs/guides/realtime-vad) supports silence-based and semantic turn detection. Each trial opens a fresh session, streams synthetic PCM16/24 kHz in 20 ms chunks, and observes function requests without executing them. Realtime 2.1 Mini uses minimal reasoning and Marin output. A pass requires a complete correct final answer, no completed function request, and no returned audible response before the full input ends. Cancelled transcript fragments without audio are not audible responses. This is a small synthetic check, not workshop accuracy or production action validation.
 
@@ -771,19 +771,19 @@ Manual mode receives an oracle end signal and excludes real endpointing. Its 432
 
 Excluded setup is measured. Connection plus configuration takes 1,146 / 488 / 563 ms for manual, 1,028 / 465 / 473 ms for server-1200, and 976 / 417 / 377 ms for semantic-high. These are cumulative setup intervals; connection time is already included. Counting setup and the question, wall-time medians to first audio are 4,268 / 5,490 / 4,945 ms respectively. Offline fixture preparation adds 148 ms to load the voice and 115 ms to synthesize the text once. A persistent socket might amortize connection setup, but that is untested. Android capture, transport, scheduling/playback and real tool round trips are also absent.
 
-Keep the existing production endpoint and provider. This prototype neither establishes sub-500 ms performance nor validates the app's full action/confirmation/cancellation protocol. All 42 live trials, including failures, remain in `artifacts/bob-realtime-{smoke,model-comparison,corrections,calibration,final-text,unfinished}.jsonl`. `bob-realtime-prototype-audit.jsonl` preserves revised verdicts alongside original ones. Nine offline verdict fixtures cover early audio, complete versus partial calls, cancelled fragments, incomplete/error output and missing audio.
+Keep the existing production endpoint and provider. This prototype neither establishes sub-500 ms performance nor validates the app's full action/confirmation/cancellation protocol. All 42 live trials, including failures, remain in `artifacts/bob-realtime-{smoke,model-comparison,corrections,calibration,final-text,unfinished}.jsonl`. `garageaid-realtime-prototype-audit.jsonl` preserves revised verdicts alongside original ones. Nine offline verdict fixtures cover early audio, complete versus partial calls, cancelled fragments, incomplete/error output and missing audio.
 
 Reproduce in isolated Python 3.12 with `websockets==17.4`, `numpy==2.5.5`, `piper-tts==1.9.0` and `onnxruntime==1.32.0`. Supply local `ru_RU-irina-medium.onnx` and its JSON configuration; measured voice SHA-256 is `8ff38212d23da300bbe3705c645e6e5b9475f0bfde01558eb17813e22acaaaaa`. Audio and voice weights are not committed.
 
 ```sh
-python3 scripts/benchmark-bob-realtime.py --self-test
+python3 scripts/benchmark-garageaid-realtime.py --self-test
 # Explicit opt-in: API billing/allowance; OPENAI_API_KEY stays private.
-python3 scripts/benchmark-bob-realtime.py --live --voice /path/to/ru_RU-irina-medium.onnx \
+python3 scripts/benchmark-garageaid-realtime.py --live --voice /path/to/ru_RU-irina-medium.onnx \
   --cases text --vad manual server_1200 semantic_high --repeats 3
-python3 scripts/benchmark-bob-realtime.py --live --voice /path/to/ru_RU-irina-medium.onnx \
+python3 scripts/benchmark-garageaid-realtime.py --live --voice /path/to/ru_RU-irina-medium.onnx \
   --cases photo_cancel video_cancel negative --vad server_200 semantic_high \
   --models gpt-realtime-2.1-mini gpt-realtime-mini
-python3 scripts/benchmark-bob-realtime.py --live --voice /path/to/ru_RU-irina-medium.onnx \
+python3 scripts/benchmark-garageaid-realtime.py --live --voice /path/to/ru_RU-irina-medium.onnx \
   --cases unfinished --vad semantic_high semantic_medium
 ```
 
@@ -804,10 +804,10 @@ A two-trial manual smoke passes: connection/configuration falls from 1,200 to 22
 
 Reused reset/configuration costs range from 189–241 ms for 2.1 Mini and 188–253 ms for older Mini; reset acknowledgment alone takes 63–90 and 59–80 ms respectively. These setup intervals precede the question and are excluded from response timing. Reuse eliminates a new connection but does not eliminate endpoint/model delays. Every automatic result remains above 500 ms, and the earlier server-200 correction failures still apply. No further correction calls or production integration are justified by these results. The sub-500 ms manual results still require an oracle end signal and exclude phone playback.
 
-Retain `bob-realtime-reuse-smoke.jsonl` and `bob-realtime-reuse-text.jsonl`; the complete experiment now has 62 live synthetic trials, not counting derived audit rows. Reproduce the matrix with the previous voice/dependencies and:
+Retain `garageaid-realtime-reuse-smoke.jsonl` and `garageaid-realtime-reuse-text.jsonl`; the complete experiment now has 62 live synthetic trials, not counting derived audit rows. Reproduce the matrix with the previous voice/dependencies and:
 
 ```sh
-python3 scripts/benchmark-bob-realtime.py --live --reuse-session \
+python3 scripts/benchmark-garageaid-realtime.py --live --reuse-session \
   --voice /path/to/ru_RU-irina-medium.onnx --cases text \
   --vad manual server_200 semantic_high \
   --models gpt-realtime-2.1-mini gpt-realtime-mini --repeats 3
@@ -819,7 +819,7 @@ The host already runs Ollama 0.18.2 on a Ryzen 9 9950X3D with 32 logical CPUs an
 
 Separately test compatible [Qwen3 0.6B](https://ollama.com/library/qwen3:0.6b), whose downloaded model digest is `7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435`, Q4_K_M, 751.63M reported parameters. Local inference uses no external API or credentials. The runtime reports 1,017,908,224 loaded bytes, zero VRAM bytes and 4,096 context tokens. Request eight CPU threads, temperature zero, thinking off and a two-minute keep-alive. The [chat interface](https://docs.ollama.com/api/chat) accepts the existing application schema through `format`; [structured output](https://docs.ollama.com/capabilities/structured-outputs) constrains shape, while the same local validators still check the result. No real tool executes. This text-only model receives photo capability false and is not a photo-answer replacement.
 
-Use unchanged Bob instructions, synthetic Russian questions and explicit fixture history through loopback HTTP. The first text request succeeds in **21,168 ms**, including 447 ms model load, 19,546 ms prompt evaluation (843 tokens) and 1,064 ms generation (23 tokens). These runtime components do not add exactly to wall time because the API also has scheduling/serialization overhead. This is a cold request; its load/prefill cost is retained.
+Use unchanged GarageAid instructions, synthetic Russian questions and explicit fixture history through loopback HTTP. The first text request succeeds in **21,168 ms**, including 447 ms model load, 19,546 ms prompt evaluation (843 tokens) and 1,064 ms generation (23 tokens). These runtime components do not add exactly to wall time because the API also has scheduling/serialization overhead. This is a cold request; its load/prefill cost is retained.
 
 The subsequent quality run retains all nine outcomes:
 
@@ -837,13 +837,13 @@ The subsequent quality run retains all nine outcomes:
 
 Only **3/9** quality cases pass. The smaller model is rejected for both latency and correctness on this CPU setup; no provider, prompt or default changes. The 1,448 ms warm arithmetic result is slower than the prior direct cloud Mini backend median and still excludes microphone endpointing, phone transport and audible playback. These are sequential exploratory samples on a shared host, not a controlled hardware ranking. No repetitions or larger local models are justified as a deployment candidate by this failed batch.
 
-Retain `artifacts/bob-local-qwen-smoke.jsonl`, `bob-local-qwen-quality.jsonl`, `bob-local-hardware.json` and `bob-local-vision-unavailable.json`. No weights or generated audio are committed. The runner fixes its endpoint to loopback, rejects remote-model metadata, bounds every phase to 30 seconds, validates complete output and retains failure timings. It does not download a model or alter the shared service automatically.
+Retain `artifacts/bob-local-qwen-smoke.jsonl`, `garageaid-local-qwen-quality.jsonl`, `garageaid-local-hardware.json` and `garageaid-local-vision-unavailable.json`. No weights or generated audio are committed. The runner fixes its endpoint to loopback, rejects remote-model metadata, bounds every phase to 30 seconds, validates complete output and retains failure timings. It does not download a model or alter the shared service automatically.
 
 ```sh
 # Explicit download; use an existing compatible local Ollama service.
 ollama pull qwen3:0.6b
-python3 scripts/benchmark-bob-local.py --run --cases text
-python3 scripts/benchmark-bob-local.py --run
+python3 scripts/benchmark-garageaid-local.py --run --cases text
+python3 scripts/benchmark-garageaid-local.py --run
 ```
 
 ## Status after experiments 1–22
@@ -857,9 +857,9 @@ No further deployable latency change emerges from experiments 21–22. Preserve 
 
 ## Experiment 23: Antigravity ACP and a fresh DeepSeek comparison
 
-Recheck the existing Antigravity Google login, rather than substituting the Gemini API. Antigravity CLI 1.5.25 works without a Gemini API key. Its persistent ACP process advertises image support; select `gemini-4-hydrogen-low` explicitly because a new session otherwise defaults to High. Each model phase gets a fresh session, no MCP servers or default customizations, denied native actions and disabled Google One credit overages. The process reports free-tier access. Synthetic fixtures request Bob tool envelopes; no real application tool executes.
+Recheck the existing Antigravity Google login, rather than substituting the Gemini API. Antigravity CLI 1.5.25 works without a Gemini API key. Its persistent ACP process advertises image support; select `gemini-4-hydrogen-low` explicitly because a new session otherwise defaults to High. Each model phase gets a fresh session, no MCP servers or default customizations, denied native actions and disabled Google One credit overages. The process reports free-tier access. Synthetic fixtures request GarageAid tool envelopes; no real application tool executes.
 
-Use the same synthetic Russian text, negated capture and two-step photo questions for the Rust backend candidates. Codex uses the prepared app-server template with reasoning disabled and Fast mode; DeepSeek Flash and Pro use their direct APIs through Bob's existing strict production envelope. Three samples per case produce these medians:
+Use the same synthetic Russian text, negated capture and two-step photo questions for the Rust backend candidates. Codex uses the prepared app-server template with reasoning disabled and Fast mode; DeepSeek Flash and Pro use their direct APIs through GarageAid's existing strict production envelope. Three samples per case produce these medians:
 
 | Route | Text | Photo, two model steps | Negated capture |
 |---|---:|---:|---:|
@@ -875,15 +875,15 @@ The Rust recheck passes 44/45 strict checks: Flash 16/16, Codex 16/16 and Pro 12
 
 Fresh Antigravity CLI passes 6/6 timing fixtures and 7/7 additional quality fixtures. Persistent ACP passes 9/9 core fixtures, including three successful photo flows, and independently recognizes blue, green and yellow synthetic images in 3/3 blind checks. The packaged runner passes a further 5/5 smoke checks. This supersedes the earlier CLI-only image limitation: Antigravity does accept images through ACP. No native file, shell or network action executes. A failed case is retained and stops the ACP runner without a retry.
 
-Retain the complete synthetic rows in `artifacts/bob-provider-recheck.jsonl`, `bob-antigravity-recheck.jsonl`, `bob-antigravity-quality-recheck.jsonl`, `bob-antigravity-acp-recheck.jsonl`, `bob-antigravity-acp-colors.jsonl` and `bob-antigravity-acp-packaged-smoke.jsonl`. No user media or credentials are included. The ACP runner requires Python 3.11+, installed `agy`, its existing login and optional Pillow for blind colors.
+Retain the complete synthetic rows in `artifacts/bob-provider-recheck.jsonl`, `garageaid-antigravity-recheck.jsonl`, `garageaid-antigravity-quality-recheck.jsonl`, `garageaid-antigravity-acp-recheck.jsonl`, `garageaid-antigravity-acp-colors.jsonl` and `garageaid-antigravity-acp-packaged-smoke.jsonl`. No user media or credentials are included. The ACP runner requires Python 3.11+, installed `agy`, its existing login and optional Pillow for blind colors.
 
 ```sh
-BOB_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-bob-transports.py \
+GARAGEAID_CODEX_PREPARE_THREAD=true python3 scripts/benchmark-garageaid-transports.py \
   --transports app-server-template deepseek-flash deepseek-pro \
   --cases text photo negative --repeats 3 --extended-quality
-python3 scripts/benchmark-bob-antigravity.py --cases text negative --repeats 3
-python3 scripts/benchmark-bob-antigravity-acp.py \
+python3 scripts/benchmark-garageaid-antigravity.py --cases text negative --repeats 3
+python3 scripts/benchmark-garageaid-antigravity-acp.py \
   --cases text photo negative --repeats 3 --blind-colors
 ```
 
-Following the owner's explicit selection, the deployed private backend configuration now selects `deepseek` / `deepseek-flash`, retaining the strict envelope and all alternative providers. Restart and public health checks succeed. The Xiaomi passes authenticated HTTPS shutdown and model-selected fresh/repeated photos plus video start/stop through the public endpoint (2/2 tests, 82.860 s total). That is whole-test duration with typed fixture input, not answer latency or an acoustic-recognition result. DeepSeek uses the existing API account's billing; it is not free-tier Antigravity access. Normal Bob is reopened after instrumentation.
+Following the owner's explicit selection, the deployed private backend configuration now selects `deepseek` / `deepseek-flash`, retaining the strict envelope and all alternative providers. Restart and public health checks succeed. The Xiaomi passes authenticated HTTPS shutdown and model-selected fresh/repeated photos plus video start/stop through the public endpoint (2/2 tests, 82.860 s total). That is whole-test duration with typed fixture input, not answer latency or an acoustic-recognition result. DeepSeek uses the existing API account's billing; it is not free-tier Antigravity access. Normal GarageAid is reopened after instrumentation.

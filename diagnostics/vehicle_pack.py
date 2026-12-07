@@ -99,8 +99,8 @@ def build(source, output):
         for notice in notices:
             shutil.copyfile(notice, root / notice.name)
         (root / 'README.txt').write_text(
-            'Bob Montero / Chevrolet Traverse diagnostic source pack\n\n'
-            'Set BOB_DIAGNOSTICS_ROOT to this directory before starting bob-backend.\n'
+            'GarageAid Montero / Chevrolet Traverse diagnostic source pack\n\n'
+            'Set GARAGEAID_DIAGNOSTICS_ROOT to this directory before starting garageaid-backend.\n'
             'AI/helper diagnostics.query supports coverage_card, metrics, plans, context and readiness.\n'
             'Use dataset Mitsubishi-Montero with years 2000..2006, or Chevrolet-Traverse with years 2009..2026.\n'
             'Montero OEM support is missing; standard OBD quantities require actual ECU support.\n'
@@ -112,7 +112,7 @@ def build(source, output):
             'python-OBD reference source: GPL-2.0-or-later; retained as unexecuted evidence with LICENSE.\n'
             'DOE/EPA configurations: public downloadable reference data; source and snapshot hashes retained.\n\n'
             'Verify: python3 -m diagnostics.vehicle_pack verify --root PATH\n'
-            'Rebuild offline from a matching Bob source checkout (requires PyYAML):\n'
+            'Rebuild offline from a matching GarageAid source checkout (requires PyYAML):\n'
             'python3 -m diagnostics.vehicle_pack build --source PATH --output NEW_PATH\n'
         )
         files = {p.relative_to(root).as_posix(): {'bytes': p.stat().st_size, 'sha256': digest(p.read_bytes())}

@@ -149,7 +149,7 @@ fn analyze(
                 return Err(ApiError::new(
                     StatusCode::SERVICE_UNAVAILABLE,
                     "standard_source_unavailable",
-                    "Источники OBD-величин недоступны. Исходная запись сохранена",
+                    "OBD sources are unavailable. The original capture is saved",
                 ));
             };
             row["source_integrity_verified"] = json!(true);
