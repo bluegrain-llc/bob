@@ -410,6 +410,26 @@ async fn stalled_upload_times_out_and_releases_admission() {
         fixture.config.bearer_token
     );
     stream.write_all(headers.as_bytes()).await.unwrap();
+    // Wait for the real HTTP server to admit the incomplete upload before
+    // advancing its deadline. Keep socket and subprocess I/O on real time.
+    tokio::time::timeout(Duration::from_secs(2), async {
+        while fixture.ask(false).await.status() != StatusCode::CONFLICT {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("Stalled upload was not admitted");
+    tokio::time::pause();
+    tokio::time::advance(fixture.config.request_timeout - Duration::from_secs(1)).await;
+    tokio::task::yield_now().await;
+    let mut byte = [0];
+    assert_eq!(
+        stream.try_read(&mut byte).unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock,
+        "Upload timed out before its deadline"
+    );
+    tokio::time::advance(Duration::from_secs(1)).await;
+    tokio::time::resume();
     let mut response = Vec::new();
     tokio::time::timeout(Duration::from_secs(6), stream.read_to_end(&mut response))
         .await
