@@ -253,7 +253,7 @@ with standard_fixture(root) as review:
                 if bits > 65536 || start > 65536 {
                     return Err(unavailable());
                 }
-                maximum = maximum.max(((start + bits + 7) / 8) as usize);
+                maximum = maximum.max((start + bits).div_ceil(8) as usize);
             }
             let mut request_data = command.as_object().ok_or_else(unavailable)?.clone();
             request_data.remove("signals");

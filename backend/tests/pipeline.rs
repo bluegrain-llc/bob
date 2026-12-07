@@ -212,28 +212,73 @@ pathlib.Path(args[args.index('--output-last-message')+1]).write_text('Это т�
 #[tokio::test]
 async fn toyota_native_tool_reports_missing_source_and_rejects_implicit_transmission() {
     let f = Fixture::new("", Duration::ZERO, StatusCode::OK).await;
-    let device=uuid::Uuid::new_v4();let session=uuid::Uuid::new_v4();
-    f.session(session,false).await;f.select(device,session,1).await;
-    let args=serde_json::json!({"operation":"decode","region":"NA","category_id":395,"did":4289,"definition_id":3625,
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let args = serde_json::json!({"operation":"decode","region":"NA","category_id":395,"did":4289,"definition_id":3625,
         "protocol":6,"application_response":"6210C17800","query":null,"limit":null});
-    let response=f.post_json("/v1/tools",f.tool_body(device,session,1,"Toyota bytes","diagnostics.toyota_did",args.clone())).await;
-    assert_eq!(response.status(),StatusCode::SERVICE_UNAVAILABLE);
-    for (key,value) in [("execute",serde_json::json!(true)),("owner",serde_json::json!("other")),
-        ("did",serde_json::Value::Null),("protocol",serde_json::json!(true))] {
-        let mut bad=args.clone();bad[key]=value;
-        let response=f.post_json("/v1/tools",f.tool_body(device,session,1,"Toyota bytes","diagnostics.toyota_did",bad)).await;
-        assert_eq!(response.status(),StatusCode::BAD_REQUEST,"{key}");
+    let response = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Toyota bytes",
+                "diagnostics.toyota_did",
+                args.clone(),
+            ),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    for (key, value) in [
+        ("execute", serde_json::json!(true)),
+        ("owner", serde_json::json!("other")),
+        ("did", serde_json::Value::Null),
+        ("protocol", serde_json::json!(true)),
+    ] {
+        let mut bad = args.clone();
+        bad[key] = value;
+        let response = f
+            .post_json(
+                "/v1/tools",
+                f.tool_body(
+                    device,
+                    session,
+                    1,
+                    "Toyota bytes",
+                    "diagnostics.toyota_did",
+                    bad,
+                ),
+            )
+            .await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{key}");
     }
-    let configuration=uuid::Uuid::new_v4();f.session(configuration,true).await;f.select(device,configuration,2).await;
-    let response=f.post_json("/v1/tools",f.tool_body(device,configuration,2,"Toyota bytes","diagnostics.toyota_did",args)).await;
-    assert_eq!(response.status(),StatusCode::BAD_REQUEST);
+    let configuration = uuid::Uuid::new_v4();
+    f.session(configuration, true).await;
+    f.select(device, configuration, 2).await;
+    let response = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                configuration,
+                2,
+                "Toyota bytes",
+                "diagnostics.toyota_did",
+                args,
+            ),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     f.assert_clean();
 }
 
 #[tokio::test]
 #[ignore = "Requires the hash-pinned ignored Toyota research snapshot; run explicitly after preparation"]
 async fn toyota_native_prepared_source_calculation_reaches_ai_and_helper() {
-    let script=r#"
+    let script = r#"
 import json
 data=json.loads(sys.stdin.read())
 if not data.get('tool_results'):
@@ -251,8 +296,8 @@ else:
     output={'answer':json.dumps(result),'tool':'none','arguments':'{}'}
 pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(json.dumps(output))
 "#;
-    let f=Fixture::new(script,Duration::ZERO,StatusCode::OK).await;
-    let root=f.config.diagnostics_root.as_ref().unwrap();
+    let f = Fixture::new(script, Duration::ZERO, StatusCode::OK).await;
+    let root = f.config.diagnostics_root.as_ref().unwrap();
     let prepare=std::process::Command::new("python3")
         .current_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap())
         .args(["-c",r#"
@@ -274,37 +319,111 @@ for name in names:
             shutil.copyfile(source,target)
     else:shutil.copyfile(source,target)
 "#,root.to_str().unwrap()]).output().unwrap();
-    assert!(prepare.status.success(),"{}",String::from_utf8_lossy(&prepare.stderr));
-    let device=uuid::Uuid::new_v4();let session=uuid::Uuid::new_v4();
-    f.session(session,false).await;f.select(device,session,1).await;
-    let ai=f.post_json("/v1/turns",f.turn_body(device,session,1,"Calculate supplied Toyota response")).await;
-    let status=ai.status();
-    let ai:serde_json::Value=ai.json().await.unwrap();
-    assert_eq!(status,StatusCode::OK,"{ai}");
-    let result:serde_json::Value=serde_json::from_str(ai["answer"].as_str().unwrap()).unwrap();
-    let args=serde_json::json!({"operation":"decode","region":"NA","category_id":395,"did":4289,"definition_id":3625,
+    assert!(
+        prepare.status.success(),
+        "{}",
+        String::from_utf8_lossy(&prepare.stderr)
+    );
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let ai = f
+        .post_json(
+            "/v1/turns",
+            f.turn_body(device, session, 1, "Calculate supplied Toyota response"),
+        )
+        .await;
+    let status = ai.status();
+    let ai: serde_json::Value = ai.json().await.unwrap();
+    assert_eq!(status, StatusCode::OK, "{ai}");
+    let result: serde_json::Value = serde_json::from_str(ai["answer"].as_str().unwrap()).unwrap();
+    let args = serde_json::json!({"operation":"decode","region":"NA","category_id":395,"did":4289,"definition_id":3625,
         "protocol":6,"application_response":"6210C17800","query":null,"limit":null});
-    let helper=f.post_json("/v1/tools",f.tool_body(device,session,1,"Toyota bytes","diagnostics.toyota_did",args.clone())).await;
-    assert_eq!(helper.status(),StatusCode::OK);
-    assert_eq!(helper.json::<serde_json::Value>().await.unwrap(),result);
-    let search=serde_json::json!({"operation":"search","region":"NA","category_id":395,"did":4289,"definition_id":null,
+    let helper = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Toyota bytes",
+                "diagnostics.toyota_did",
+                args.clone(),
+            ),
+        )
+        .await;
+    assert_eq!(helper.status(), StatusCode::OK);
+    assert_eq!(helper.json::<serde_json::Value>().await.unwrap(), result);
+    let search = serde_json::json!({"operation":"search","region":"NA","category_id":395,"did":4289,"definition_id":null,
         "protocol":null,"application_response":null,"query":"Transmission","limit":20});
-    let response=f.post_json("/v1/tools",f.tool_body(device,session,1,"Toyota search","diagnostics.toyota_did",search)).await;
-    assert_eq!(response.status(),StatusCode::OK);
-    let response:serde_json::Value=response.json().await.unwrap();
-    assert!(response["results"].as_array().unwrap().iter().any(|r|r["definition_id"]==3625 && r["value"].is_null()));
-    for (bytes,status) in [("6230C17800","response_echo_mismatch"),("7F2278","response_pending"),("6210C178","short_signal_data")] {
-        let mut changed=args.clone();changed["application_response"]=serde_json::json!(bytes);
-        let response=f.post_json("/v1/tools",f.tool_body(device,session,1,"Toyota bytes","diagnostics.toyota_did",changed)).await;
-        assert_eq!(response.status(),StatusCode::OK);
-        let response:serde_json::Value=response.json().await.unwrap();
-        assert_eq!(response["results"][0]["status"],status);assert!(response["results"][0]["decoded"].is_null());
+    let response = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Toyota search",
+                "diagnostics.toyota_did",
+                search,
+            ),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let response: serde_json::Value = response.json().await.unwrap();
+    assert!(
+        response["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["definition_id"] == 3625 && r["value"].is_null())
+    );
+    for (bytes, status) in [
+        ("6230C17800", "response_echo_mismatch"),
+        ("7F2278", "response_pending"),
+        ("6210C178", "short_signal_data"),
+    ] {
+        let mut changed = args.clone();
+        changed["application_response"] = serde_json::json!(bytes);
+        let response = f
+            .post_json(
+                "/v1/tools",
+                f.tool_body(
+                    device,
+                    session,
+                    1,
+                    "Toyota bytes",
+                    "diagnostics.toyota_did",
+                    changed,
+                ),
+            )
+            .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let response: serde_json::Value = response.json().await.unwrap();
+        assert_eq!(response["results"][0]["status"], status);
+        assert!(response["results"][0]["decoded"].is_null());
     }
-    let review:serde_json::Value=serde_json::from_str(include_str!("../../diagnostics/toyota-did-reviews.json")).unwrap();
-    let pinned=root.join(review["folder"].as_str().unwrap()).join("cmd/toyo/runtime_read.go");
-    std::fs::write(pinned,b"changed local source evidence").unwrap();
-    let response=f.post_json("/v1/tools",f.tool_body(device,session,1,"Toyota bytes","diagnostics.toyota_did",args)).await;
-    assert_eq!(response.status(),StatusCode::SERVICE_UNAVAILABLE);
+    let review: serde_json::Value =
+        serde_json::from_str(include_str!("../../diagnostics/toyota-did-reviews.json")).unwrap();
+    let pinned = root
+        .join(review["folder"].as_str().unwrap())
+        .join("cmd/toyo/runtime_read.go");
+    std::fs::write(pinned, b"changed local source evidence").unwrap();
+    let response = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Toyota bytes",
+                "diagnostics.toyota_did",
+                args,
+            ),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
     f.assert_clean();
 }
 
@@ -330,8 +449,14 @@ pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(jso
     let root = f.config.diagnostics_root.as_ref().unwrap();
     std::fs::create_dir(root).unwrap();
     let import = std::process::Command::new("python3")
-        .current_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR" )).parent().unwrap())
-        .args(["-c", r#"
+        .current_dir(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .parent()
+                .unwrap(),
+        )
+        .args([
+            "-c",
+            r#"
 import sys,json,sqlite3
 from pathlib import Path
 from diagnostics import toyota_did
@@ -343,14 +468,26 @@ with sqlite3.connect(Path(sys.argv[1])/'references.sqlite3') as db:
     for row in rows:
         raw=json.dumps(row)
         db.execute('INSERT INTO records VALUES(?,?,?,?)',(row['kind'],row['key'],raw,raw))
-"#, root.to_str().unwrap()])
-        .output().unwrap();
-    assert!(import.status.success(), "{}", String::from_utf8_lossy(&import.stderr));
+"#,
+            root.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        import.status.success(),
+        "{}",
+        String::from_utf8_lossy(&import.stderr)
+    );
     let device = uuid::Uuid::new_v4();
     let session = uuid::Uuid::new_v4();
     f.session(session, false).await;
     f.select(device, session, 1).await;
-    let ai = f.post_json("/v1/turns", f.turn_body(device, session, 1, "Toyota source DID")).await;
+    let ai = f
+        .post_json(
+            "/v1/turns",
+            f.turn_body(device, session, 1, "Toyota source DID"),
+        )
+        .await;
     assert_eq!(ai.status(), StatusCode::OK);
     let ai: serde_json::Value = ai.json().await.unwrap();
     let result: serde_json::Value = serde_json::from_str(ai["answer"].as_str().unwrap()).unwrap();
@@ -359,7 +496,10 @@ with sqlite3.connect(Path(sys.argv[1])/'references.sqlite3') as db:
     assert_eq!(helper.status(), StatusCode::OK);
     let helper: serde_json::Value = helper.json().await.unwrap();
     assert_eq!(helper, result);
-    assert_eq!(helper["results"][0]["definition"]["metric_configuration_binding"], "not_established");
+    assert_eq!(
+        helper["results"][0]["definition"]["metric_configuration_binding"],
+        "not_established"
+    );
 }
 
 #[tokio::test]
@@ -385,8 +525,14 @@ pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(jso
     let root = f.config.diagnostics_root.as_ref().unwrap();
     std::fs::create_dir(root).unwrap();
     let import = std::process::Command::new("python3")
-        .current_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap())
-        .args(["-c", r#"
+        .current_dir(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .parent()
+                .unwrap(),
+        )
+        .args([
+            "-c",
+            r#"
 import sys,json,sqlite3
 from pathlib import Path
 from diagnostics import toyota_catalog
@@ -398,14 +544,26 @@ with sqlite3.connect(Path(sys.argv[1])/'references.sqlite3') as db:
     for row in rows:
         raw=json.dumps(row)
         db.execute('INSERT INTO records VALUES(?,?,?,?)',(row['kind'],row['key'],raw,raw))
-"#, root.to_str().unwrap()])
-        .output().unwrap();
-    assert!(import.status.success(), "{}", String::from_utf8_lossy(&import.stderr));
+"#,
+            root.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        import.status.success(),
+        "{}",
+        String::from_utf8_lossy(&import.stderr)
+    );
     let device = uuid::Uuid::new_v4();
     let session = uuid::Uuid::new_v4();
     f.session(session, false).await;
     f.select(device, session, 1).await;
-    let ai = f.post_json("/v1/turns", f.turn_body(device, session, 1, "Toyota source layout")).await;
+    let ai = f
+        .post_json(
+            "/v1/turns",
+            f.turn_body(device, session, 1, "Toyota source layout"),
+        )
+        .await;
     assert_eq!(ai.status(), StatusCode::OK);
     let ai: serde_json::Value = ai.json().await.unwrap();
     let result: serde_json::Value = serde_json::from_str(ai["answer"].as_str().unwrap()).unwrap();
@@ -514,8 +672,14 @@ pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(jso
     let root = f.config.diagnostics_root.as_ref().unwrap();
     std::fs::create_dir(root).unwrap();
     let import = std::process::Command::new("python3")
-        .current_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap())
-        .args(["-c", r#"
+        .current_dir(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .parent()
+                .unwrap(),
+        )
+        .args([
+            "-c",
+            r#"
 import sys,json,sqlite3
 from pathlib import Path
 from diagnostics import honda_legacy
@@ -527,68 +691,241 @@ with sqlite3.connect(Path(sys.argv[1])/'references.sqlite3') as db:
     for row in rows:
         raw=json.dumps(row)
         db.execute('INSERT INTO records VALUES(?,?,?,?)',(row['kind'],row['key'],raw,raw))
-"#, root.to_str().unwrap()])
-        .output().unwrap();
-    assert!(import.status.success(), "{}", String::from_utf8_lossy(&import.stderr));
+"#,
+            root.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        import.status.success(),
+        "{}",
+        String::from_utf8_lossy(&import.stderr)
+    );
     let device = uuid::Uuid::new_v4();
     let session = uuid::Uuid::new_v4();
     f.session(session, false).await;
     f.select(device, session, 1).await;
-    let ai = f.post_json("/v1/turns", f.turn_body(device, session, 1, "Honda source trim")).await;
+    let ai = f
+        .post_json(
+            "/v1/turns",
+            f.turn_body(device, session, 1, "Honda source trim"),
+        )
+        .await;
     assert_eq!(ai.status(), StatusCode::OK);
     let ai: serde_json::Value = ai.json().await.unwrap();
     let result: serde_json::Value = serde_json::from_str(ai["answer"].as_str().unwrap()).unwrap();
     let args = serde_json::json!({"operation":"references","query":"honda-legacy:short_term_fuel_trim","dataset":"","year":""});
-    let helper = f.post_json("/v1/tools", f.tool_body(device, session, 1, "Honda source trim", "diagnostics.query", args)).await;
+    let helper = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Honda source trim",
+                "diagnostics.query",
+                args,
+            ),
+        )
+        .await;
     assert_eq!(helper.status(), StatusCode::OK);
     let helper: serde_json::Value = helper.json().await.unwrap();
     assert_eq!(helper, result);
-    assert_eq!(helper["results"][0]["definition"]["source_variant"], "hobd_uni2/readEcuData");
+    assert_eq!(
+        helper["results"][0]["definition"]["source_variant"],
+        "hobd_uni2/readEcuData"
+    );
 }
 
 #[tokio::test]
 async fn phone_analysis_checks_owner_hash_scope_and_raw_error_outcomes_without_import() {
     use serde_json::json;
-    use sha2::{Digest,Sha256};
-    let f=Fixture::new("",Duration::ZERO,StatusCode::OK).await;
-    let body=json!({"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"analysis","dataset":"Toyota-Camry","year":2015},"adapter":"unverified test endpoint","events":[
+    use sha2::{Digest, Sha256};
+    let f = Fixture::new("", Duration::ZERO, StatusCode::OK).await;
+    let body = json!({"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"analysis","dataset":"Toyota-Camry","year":2015},"adapter":"unverified test endpoint","events":[
         {"observed_at":"2026-12-07T12:00:00Z","protocol":6,"request":"010C","text":"NO DATA\r"},
         {"observed_at":"2026-12-07T12:00:01Z","protocol":6,"request":"010C","text":"7E8 03 7F 01 78\r"},
         {"observed_at":"2026-12-07T12:00:02Z","protocol":6,"request":"010C","text":"CAN ERROR\r"},
         {"observed_at":"2026-12-07T12:00:03Z","protocol":6,"request":"010C","text":"7E8 04 41 0C 1A F8\r"}]});
-    let receipt=f.post_json("/v1/diagnostics/captures",body).await.json::<serde_json::Value>().await.unwrap();
-    let id=receipt["capture_id"].as_str().unwrap();let args=json!({"capture_id":id,"event_index":0,"message_offset":0});
-    let device=uuid::Uuid::new_v4();let session=uuid::Uuid::new_v4();f.session(session,false).await;f.select(device,session,1).await;
-    for (index,status) in [(0,"no_complete_reply"),(2,"capture_parse_error")] {
-        let mut args=args.clone();args["event_index"]=json!(index);
-        let response=f.post_json("/v1/tools",f.tool_body(device,session,1,"OBD analysis","diagnostics.phone_analysis",args)).await;
-        assert_eq!(response.status(),StatusCode::OK);let value:serde_json::Value=response.json().await.unwrap();
-        assert_eq!(value["status"],status);assert_eq!(value["results"],json!([]));assert_eq!(value["raw_capture_integrity_verified"],true);
+    let receipt = f
+        .post_json("/v1/diagnostics/captures", body)
+        .await
+        .json::<serde_json::Value>()
+        .await
+        .unwrap();
+    let id = receipt["capture_id"].as_str().unwrap();
+    let args = json!({"capture_id":id,"event_index":0,"message_offset":0});
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    for (index, status) in [(0, "no_complete_reply"), (2, "capture_parse_error")] {
+        let mut args = args.clone();
+        args["event_index"] = json!(index);
+        let response = f
+            .post_json(
+                "/v1/tools",
+                f.tool_body(
+                    device,
+                    session,
+                    1,
+                    "OBD analysis",
+                    "diagnostics.phone_analysis",
+                    args,
+                ),
+            )
+            .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let value: serde_json::Value = response.json().await.unwrap();
+        assert_eq!(value["status"], status);
+        assert_eq!(value["results"], json!([]));
+        assert_eq!(value["raw_capture_integrity_verified"], true);
     }
-    let mut pending=args.clone();pending["event_index"]=json!(1);
-    let response=f.post_json("/v1/tools",f.tool_body(device,session,1,"OBD pending","diagnostics.phone_analysis",pending)).await;
-    assert_eq!(response.json::<serde_json::Value>().await.unwrap()["results"][0]["status"],"response_pending");
-    let mut positive=args.clone();positive["event_index"]=json!(3);
-    assert_eq!(f.post_json("/v1/tools",f.tool_body(device,session,1,"Missing source","diagnostics.phone_analysis",positive)).await.status(),StatusCode::SERVICE_UNAVAILABLE);
-    for (key,value) in [("owner",json!("other")),("event_index",json!(32)),("event_index",json!(true)),("message_offset",json!(100001)),("capture_id",json!("../capture"))] {
-        let mut bad=args.clone();bad[key]=value;
-        assert_eq!(f.post_json("/v1/tools",f.tool_body(device,session,1,"Bad selector","diagnostics.phone_analysis",bad)).await.status(),StatusCode::BAD_REQUEST);
+    let mut pending = args.clone();
+    pending["event_index"] = json!(1);
+    let response = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "OBD pending",
+                "diagnostics.phone_analysis",
+                pending,
+            ),
+        )
+        .await;
+    assert_eq!(
+        response.json::<serde_json::Value>().await.unwrap()["results"][0]["status"],
+        "response_pending"
+    );
+    let mut positive = args.clone();
+    positive["event_index"] = json!(3);
+    assert_eq!(
+        f.post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Missing source",
+                "diagnostics.phone_analysis",
+                positive
+            )
+        )
+        .await
+        .status(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    for (key, value) in [
+        ("owner", json!("other")),
+        ("event_index", json!(32)),
+        ("event_index", json!(true)),
+        ("message_offset", json!(100001)),
+        ("capture_id", json!("../capture")),
+    ] {
+        let mut bad = args.clone();
+        bad[key] = value;
+        assert_eq!(
+            f.post_json(
+                "/v1/tools",
+                f.tool_body(
+                    device,
+                    session,
+                    1,
+                    "Bad selector",
+                    "diagnostics.phone_analysis",
+                    bad
+                )
+            )
+            .await
+            .status(),
+            StatusCode::BAD_REQUEST
+        );
     }
-    let store=rusqlite::Connection::open(f.config.work_root.with_extension("sqlite3")).unwrap();
-    let other_token="phone-analysis-another-owner-token-00000000";
-    store.execute("INSERT INTO users VALUES(?1,?2)",rusqlite::params![uuid::Uuid::new_v4().to_string(),Sha256::digest(other_token.as_bytes()).to_vec()]).unwrap();drop(store);
-    let other_device=uuid::Uuid::new_v4();let other_session=uuid::Uuid::new_v4();let other=reqwest::Client::new();
-    let response=other.post(format!("{}/v1/sessions",f.url)).bearer_auth(other_token).json(&json!({"id":other_session,"title":"other"})).send().await.unwrap();
-    assert_eq!(response.status(),StatusCode::OK);
+    let store = rusqlite::Connection::open(f.config.work_root.with_extension("sqlite3")).unwrap();
+    let other_token = "phone-analysis-another-owner-token-00000000";
+    store
+        .execute(
+            "INSERT INTO users VALUES(?1,?2)",
+            rusqlite::params![
+                uuid::Uuid::new_v4().to_string(),
+                Sha256::digest(other_token.as_bytes()).to_vec()
+            ],
+        )
+        .unwrap();
+    drop(store);
+    let other_device = uuid::Uuid::new_v4();
+    let other_session = uuid::Uuid::new_v4();
+    let other = reqwest::Client::new();
+    let response = other
+        .post(format!("{}/v1/sessions", f.url))
+        .bearer_auth(other_token)
+        .json(&json!({"id":other_session,"title":"other"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
     let response=other.post(format!("{}/v1/device-events",f.url)).bearer_auth(other_token).json(&json!({"id":uuid::Uuid::new_v4(),"device_id":other_device,"revision":1,"selected_session_id":other_session,"kind":"select","expires_at":epoch()+30})).send().await.unwrap();
-    assert_eq!(response.status(),StatusCode::OK);
-    let response=other.post(format!("{}/v1/tools",f.url)).bearer_auth(other_token).json(&f.tool_body(other_device,other_session,1,"Other owner","diagnostics.phone_analysis",args.clone())).send().await.unwrap();
-    assert_eq!(response.status(),StatusCode::OK);assert_eq!(response.json::<serde_json::Value>().await.unwrap()["results"],json!([]));
-    let config=uuid::Uuid::new_v4();f.session(config,true).await;f.select(device,config,2).await;
-    assert_eq!(f.post_json("/v1/tools",f.tool_body(device,config,2,"Configuration","diagnostics.phone_analysis",args.clone())).await.status(),StatusCode::BAD_REQUEST);
-    f.select(device,session,3).await;
-    let root=f.config.diagnostics_root.as_ref().unwrap();std::fs::write(root.join("captures").join(format!("{id}.json")),b"changed").unwrap();
-    assert_eq!(f.post_json("/v1/tools",f.tool_body(device,session,3,"Changed raw","diagnostics.phone_analysis",args)).await.status(),StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(response.status(), StatusCode::OK);
+    let response = other
+        .post(format!("{}/v1/tools", f.url))
+        .bearer_auth(other_token)
+        .json(&f.tool_body(
+            other_device,
+            other_session,
+            1,
+            "Other owner",
+            "diagnostics.phone_analysis",
+            args.clone(),
+        ))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.json::<serde_json::Value>().await.unwrap()["results"],
+        json!([])
+    );
+    let config = uuid::Uuid::new_v4();
+    f.session(config, true).await;
+    f.select(device, config, 2).await;
+    assert_eq!(
+        f.post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                config,
+                2,
+                "Configuration",
+                "diagnostics.phone_analysis",
+                args.clone()
+            )
+        )
+        .await
+        .status(),
+        StatusCode::BAD_REQUEST
+    );
+    f.select(device, session, 3).await;
+    let root = f.config.diagnostics_root.as_ref().unwrap();
+    std::fs::write(root.join("captures").join(format!("{id}.json")), b"changed").unwrap();
+    assert_eq!(
+        f.post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                3,
+                "Changed raw",
+                "diagnostics.phone_analysis",
+                args
+            )
+        )
+        .await
+        .status(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
     f.assert_clean();
 }
 
@@ -596,7 +933,7 @@ async fn phone_analysis_checks_owner_hash_scope_and_raw_error_outcomes_without_i
 #[ignore = "Requires ignored prepared standard core sources and catalog; run explicitly"]
 async fn phone_analysis_prepared_sources_reach_ai_and_helper_from_owner_upload() {
     use serde_json::json;
-    let script=r#"
+    let script = r#"
 import json
 data=json.loads(sys.stdin.read());results=data.get('tool_results',[])
 if not results:
@@ -615,7 +952,8 @@ else:
     output={'answer':json.dumps(result),'tool':'none','arguments':'{}'}
 pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(json.dumps(output))
 "#;
-    let f=Fixture::new(script,Duration::ZERO,StatusCode::OK).await;let root=f.config.diagnostics_root.as_ref().unwrap();
+    let f = Fixture::new(script, Duration::ZERO, StatusCode::OK).await;
+    let root = f.config.diagnostics_root.as_ref().unwrap();
     let prepare=std::process::Command::new("python3").current_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap()).args(["-c",r#"
 from pathlib import Path
 import sys,os,errno,shutil
@@ -631,26 +969,114 @@ except OSError as error:
     if error.errno!=errno.EXDEV:raise
     shutil.copyfile(catalog.DEFAULT_ROOT/'catalog.sqlite3',destination/'catalog.sqlite3')
 "#,root.to_str().unwrap()]).output().unwrap();
-    assert!(prepare.status.success(),"{}",String::from_utf8_lossy(&prepare.stderr));
-    let body=json!({"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"synthetic sample","dataset":"Toyota-Camry","year":2015},"adapter":"unverified test endpoint","events":[
+    assert!(
+        prepare.status.success(),
+        "{}",
+        String::from_utf8_lossy(&prepare.stderr)
+    );
+    let body = json!({"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"synthetic sample","dataset":"Toyota-Camry","year":2015},"adapter":"unverified test endpoint","events":[
         {"observed_at":"2026-12-07T12:00:00Z","protocol":6,"request":"0100","text":"7E8 06 41 00 00 10 00 00\r7E9 06 41 00 00 00 00 00\r"},
         {"observed_at":"2026-12-07T12:00:01Z","protocol":6,"request":"010C","text":"7E8 04 41 0C 1A F8\r7E9 04 41 0C 00 00\r"},
         {"observed_at":"2026-12-07T12:00:02Z","protocol":6,"request":"010C","text":"7E8 04 41 0C FF FF\r"}]});
-    let receipt=f.post_json("/v1/diagnostics/captures",body).await.json::<serde_json::Value>().await.unwrap();let id=receipt["capture_id"].as_str().unwrap();
-    let device=uuid::Uuid::new_v4();let session=uuid::Uuid::new_v4();f.session(session,false).await;f.select(device,session,1).await;
-    let ai=f.post_json("/v1/turns",f.turn_body(device,session,1,"Interpret saved OBD bytes")).await;
-    let status=ai.status();let ai:serde_json::Value=ai.json().await.unwrap();assert_eq!(status,StatusCode::OK,"{ai}");
-    let result:serde_json::Value=serde_json::from_str(ai["answer"].as_str().unwrap()).unwrap();
-    let args=json!({"capture_id":id,"event_index":1,"message_offset":0});
-    let helper=f.post_json("/v1/tools",f.tool_body(device,session,1,"OBD reading","diagnostics.phone_analysis",args.clone())).await;
-    assert_eq!(helper.status(),StatusCode::OK);assert_eq!(helper.json::<serde_json::Value>().await.unwrap(),result);
-    let mut null=args.clone();null["event_index"]=json!(2);
-    let null=f.post_json("/v1/tools",f.tool_body(device,session,1,"Upper sentinel","diagnostics.phone_analysis",null)).await.json::<serde_json::Value>().await.unwrap();
-    assert!(null["results"][0]["selected_value"].is_null());assert_eq!(null["results"][0]["interpretation"]["status"],"source_null");
-    std::fs::write(root.join("sources/SAEJ1979/LICENSE"),b"changed source license").unwrap();
-    assert_eq!(f.post_json("/v1/tools",f.tool_body(device,session,1,"Changed source","diagnostics.phone_analysis",args)).await.status(),StatusCode::SERVICE_UNAVAILABLE);
-    let raw=f.post_json("/v1/tools",f.tool_body(device,session,1,"Receipt unchanged","diagnostics.query",json!({"operation":"phone_captures","query":id,"dataset":"","year":""}))).await.json::<serde_json::Value>().await.unwrap();
-    assert_eq!(raw["results"][0]["status"],"raw_pending_decode");f.assert_clean();
+    let receipt = f
+        .post_json("/v1/diagnostics/captures", body)
+        .await
+        .json::<serde_json::Value>()
+        .await
+        .unwrap();
+    let id = receipt["capture_id"].as_str().unwrap();
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let ai = f
+        .post_json(
+            "/v1/turns",
+            f.turn_body(device, session, 1, "Interpret saved OBD bytes"),
+        )
+        .await;
+    let status = ai.status();
+    let ai: serde_json::Value = ai.json().await.unwrap();
+    assert_eq!(status, StatusCode::OK, "{ai}");
+    let result: serde_json::Value = serde_json::from_str(ai["answer"].as_str().unwrap()).unwrap();
+    let args = json!({"capture_id":id,"event_index":1,"message_offset":0});
+    let helper = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "OBD reading",
+                "diagnostics.phone_analysis",
+                args.clone(),
+            ),
+        )
+        .await;
+    assert_eq!(helper.status(), StatusCode::OK);
+    assert_eq!(helper.json::<serde_json::Value>().await.unwrap(), result);
+    let mut null = args.clone();
+    null["event_index"] = json!(2);
+    let null = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Upper sentinel",
+                "diagnostics.phone_analysis",
+                null,
+            ),
+        )
+        .await
+        .json::<serde_json::Value>()
+        .await
+        .unwrap();
+    assert!(null["results"][0]["selected_value"].is_null());
+    assert_eq!(
+        null["results"][0]["interpretation"]["status"],
+        "source_null"
+    );
+    std::fs::write(
+        root.join("sources/SAEJ1979/LICENSE"),
+        b"changed source license",
+    )
+    .unwrap();
+    assert_eq!(
+        f.post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Changed source",
+                "diagnostics.phone_analysis",
+                args
+            )
+        )
+        .await
+        .status(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    let raw = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Receipt unchanged",
+                "diagnostics.query",
+                json!({"operation":"phone_captures","query":id,"dataset":"","year":""}),
+            ),
+        )
+        .await
+        .json::<serde_json::Value>()
+        .await
+        .unwrap();
+    assert_eq!(raw["results"][0]["status"], "raw_pending_decode");
+    f.assert_clean();
 }
 
 #[tokio::test]
@@ -2895,7 +3321,7 @@ applicability.build(root)
 }
 
 #[tokio::test]
-async fn toyota_hybrid_layout_measurements_and_INF_observations_reach_ai_and_app() {
+async fn toyota_hybrid_layout_measurements_and_inf_observations_reach_ai_and_app() {
     let script = r#"
 import json
 payload=json.loads(sys.stdin.read().split('\n')[-1])
@@ -3947,25 +4373,59 @@ async fn missing_saved_photo_returns_error_without_substituting_a_capture() {
 
 #[tokio::test]
 async fn toyota_vehicle_selectors_fail_before_missing_source_and_configuration_is_blocked() {
-    let f=Fixture::new("",Duration::ZERO,StatusCode::OK).await;
-    let device=uuid::Uuid::new_v4();let session=uuid::Uuid::new_v4();
-    f.session(session,false).await;f.select(device,session,1).await;
-    let args=serde_json::json!({"operation":"vehicles","region":"NA","query":"Camry","vehicle_type":null,"offset":0});
-    for (key,value) in [("owner",serde_json::json!("other")),("execute",serde_json::json!(true)),
-        ("offset",serde_json::json!(true)),("vehicle_type",serde_json::json!(10042)),("year",serde_json::json!(2000))] {
-        let mut bad=args.clone();bad[key]=value;
-        let result=f.post_json("/v1/tools",f.tool_body(device,session,1,"Toyota source","diagnostics.toyota_vehicle",bad)).await;
-        assert_eq!(result.status(),StatusCode::BAD_REQUEST);
+    let f = Fixture::new("", Duration::ZERO, StatusCode::OK).await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let args = serde_json::json!({"operation":"vehicles","region":"NA","query":"Camry","vehicle_type":null,"offset":0});
+    for (key, value) in [
+        ("owner", serde_json::json!("other")),
+        ("execute", serde_json::json!(true)),
+        ("offset", serde_json::json!(true)),
+        ("vehicle_type", serde_json::json!(10042)),
+        ("year", serde_json::json!(2000)),
+    ] {
+        let mut bad = args.clone();
+        bad[key] = value;
+        let result = f
+            .post_json(
+                "/v1/tools",
+                f.tool_body(
+                    device,
+                    session,
+                    1,
+                    "Toyota source",
+                    "diagnostics.toyota_vehicle",
+                    bad,
+                ),
+            )
+            .await;
+        assert_eq!(result.status(), StatusCode::BAD_REQUEST);
     }
-    let configuration=uuid::Uuid::new_v4();f.session(configuration,true).await;f.select(device,configuration,2).await;
-    let result=f.post_json("/v1/tools",f.tool_body(device,configuration,2,"Toyota source","diagnostics.toyota_vehicle",args)).await;
-    assert_eq!(result.status(),StatusCode::BAD_REQUEST);
+    let configuration = uuid::Uuid::new_v4();
+    f.session(configuration, true).await;
+    f.select(device, configuration, 2).await;
+    let result = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                configuration,
+                2,
+                "Toyota source",
+                "diagnostics.toyota_vehicle",
+                args,
+            ),
+        )
+        .await;
+    assert_eq!(result.status(), StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]
 #[ignore = "requires hash-pinned Toyota source snapshot; run explicitly in release"]
 async fn toyota_vehicle_prepared_search_and_connections_reach_ai_and_helper() {
-    let script=r#"
+    let script = r#"
 import json
 data=json.loads(sys.stdin.read());results=data.get('tool_results',[])
 if not results:
@@ -3988,8 +4448,8 @@ else:
     output={'answer':json.dumps(result),'tool':'none','arguments':'{}'}
 pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(json.dumps(output))
 "#;
-    let f=Fixture::new(script,Duration::ZERO,StatusCode::OK).await;
-    let root=f.config.diagnostics_root.as_ref().unwrap();
+    let f = Fixture::new(script, Duration::ZERO, StatusCode::OK).await;
+    let root = f.config.diagnostics_root.as_ref().unwrap();
     let prepared=std::process::Command::new("python3")
         .current_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap())
         .args(["-c",r#"
@@ -4008,48 +4468,137 @@ for name in names:
             shutil.copyfile(source,target)
     else:shutil.copyfile(source,target)
 "#,root.to_str().unwrap()]).output().unwrap();
-    assert!(prepared.status.success(),"{}",String::from_utf8_lossy(&prepared.stderr));
-    let device=uuid::Uuid::new_v4();let session=uuid::Uuid::new_v4();
-    f.session(session,false).await;f.select(device,session,1).await;
-    let ai=f.post_json("/v1/turns",f.turn_body(device,session,1,"Browse Toyota source routes")).await;
-    let status=ai.status();let ai:serde_json::Value=ai.json().await.unwrap();
-    assert_eq!(status,StatusCode::OK,"{ai}");
-    let expected:serde_json::Value=serde_json::from_str(ai["answer"].as_str().unwrap()).unwrap();
-    let args=serde_json::json!({"operation":"connections","region":"NA","query":"","vehicle_type":10042,"offset":0});
-    let result=f.post_json("/v1/tools",f.tool_body(device,session,1,"Toyota source","diagnostics.toyota_vehicle",args.clone())).await;
-    assert_eq!(result.status(),StatusCode::OK);assert_eq!(result.json::<serde_json::Value>().await.unwrap(),expected);
-    let mut unknown=args.clone();unknown["vehicle_type"]=serde_json::json!(65535);
-    let result=f.post_json("/v1/tools",f.tool_body(device,session,1,"Toyota source","diagnostics.toyota_vehicle",unknown)).await;
-    assert_eq!(result.status(),StatusCode::BAD_REQUEST);
-    let review:serde_json::Value=serde_json::from_str(include_str!("../../diagnostics/toyota-vehicle-reviews.json")).unwrap();
-    let file=root.join(review["folder"].as_str().unwrap()).join("internal/catalog/vehicle_index.go");
-    std::fs::write(file,b"changed local source evidence").unwrap();
-    let result=f.post_json("/v1/tools",f.tool_body(device,session,1,"Toyota source","diagnostics.toyota_vehicle",args)).await;
-    assert_eq!(result.status(),StatusCode::SERVICE_UNAVAILABLE);
+    assert!(
+        prepared.status.success(),
+        "{}",
+        String::from_utf8_lossy(&prepared.stderr)
+    );
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let ai = f
+        .post_json(
+            "/v1/turns",
+            f.turn_body(device, session, 1, "Browse Toyota source routes"),
+        )
+        .await;
+    let status = ai.status();
+    let ai: serde_json::Value = ai.json().await.unwrap();
+    assert_eq!(status, StatusCode::OK, "{ai}");
+    let expected: serde_json::Value = serde_json::from_str(ai["answer"].as_str().unwrap()).unwrap();
+    let args = serde_json::json!({"operation":"connections","region":"NA","query":"","vehicle_type":10042,"offset":0});
+    let result = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Toyota source",
+                "diagnostics.toyota_vehicle",
+                args.clone(),
+            ),
+        )
+        .await;
+    assert_eq!(result.status(), StatusCode::OK);
+    assert_eq!(result.json::<serde_json::Value>().await.unwrap(), expected);
+    let mut unknown = args.clone();
+    unknown["vehicle_type"] = serde_json::json!(65535);
+    let result = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Toyota source",
+                "diagnostics.toyota_vehicle",
+                unknown,
+            ),
+        )
+        .await;
+    assert_eq!(result.status(), StatusCode::BAD_REQUEST);
+    let review: serde_json::Value = serde_json::from_str(include_str!(
+        "../../diagnostics/toyota-vehicle-reviews.json"
+    ))
+    .unwrap();
+    let file = root
+        .join(review["folder"].as_str().unwrap())
+        .join("internal/catalog/vehicle_index.go");
+    std::fs::write(file, b"changed local source evidence").unwrap();
+    let result = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Toyota source",
+                "diagnostics.toyota_vehicle",
+                args,
+            ),
+        )
+        .await;
+    assert_eq!(result.status(), StatusCode::SERVICE_UNAVAILABLE);
 }
 
 #[tokio::test]
 async fn toyota_vin_helper_requires_exact_selectors_and_excludes_configuration() {
-    let f=Fixture::new("",Duration::ZERO,StatusCode::OK).await;
-    let device=uuid::Uuid::new_v4();let session=uuid::Uuid::new_v4();
-    f.session(session,false).await;f.select(device,session,1).await;
-    let args=serde_json::json!({"region":"NA","vin":"123456789ABCDEFGH","category_id":null,"route_selector":null,"offset":0});
-    for (key,value) in [("owner",serde_json::json!("other")),("execute",serde_json::json!(true)),
-        ("category_id",serde_json::json!(1)),("vin",serde_json::json!("0".repeat(17))),
-        ("year",serde_json::json!(2000)),("offset",serde_json::json!(true))] {
-        let mut bad=args.clone();bad[key]=value;
-        let result=f.post_json("/v1/tools",f.tool_body(device,session,1,"VIN source","diagnostics.toyota_vin",bad)).await;
-        assert_eq!(result.status(),StatusCode::BAD_REQUEST);
+    let f = Fixture::new("", Duration::ZERO, StatusCode::OK).await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let args = serde_json::json!({"region":"NA","vin":"123456789ABCDEFGH","category_id":null,"route_selector":null,"offset":0});
+    for (key, value) in [
+        ("owner", serde_json::json!("other")),
+        ("execute", serde_json::json!(true)),
+        ("category_id", serde_json::json!(1)),
+        ("vin", serde_json::json!("0".repeat(17))),
+        ("year", serde_json::json!(2000)),
+        ("offset", serde_json::json!(true)),
+    ] {
+        let mut bad = args.clone();
+        bad[key] = value;
+        let result = f
+            .post_json(
+                "/v1/tools",
+                f.tool_body(
+                    device,
+                    session,
+                    1,
+                    "VIN source",
+                    "diagnostics.toyota_vin",
+                    bad,
+                ),
+            )
+            .await;
+        assert_eq!(result.status(), StatusCode::BAD_REQUEST);
     }
-    let configuration=uuid::Uuid::new_v4();f.session(configuration,true).await;f.select(device,configuration,2).await;
-    let result=f.post_json("/v1/tools",f.tool_body(device,configuration,2,"VIN source","diagnostics.toyota_vin",args)).await;
-    assert_eq!(result.status(),StatusCode::BAD_REQUEST);
+    let configuration = uuid::Uuid::new_v4();
+    f.session(configuration, true).await;
+    f.select(device, configuration, 2).await;
+    let result = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                configuration,
+                2,
+                "VIN source",
+                "diagnostics.toyota_vin",
+                args,
+            ),
+        )
+        .await;
+    assert_eq!(result.status(), StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]
 #[ignore = "requires hash-pinned Toyota VIN source snapshot; run explicitly in release"]
 async fn toyota_vin_prepared_candidates_reach_ai_and_helper() {
-    let script=r#"
+    let script = r#"
 import json
 data=json.loads(sys.stdin.read());results=data.get('tool_results',[])
 if not results:
@@ -4065,8 +4614,8 @@ else:
     output={'answer':json.dumps(result),'tool':'none','arguments':'{}'}
 pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(json.dumps(output))
 "#;
-    let f=Fixture::new(script,Duration::ZERO,StatusCode::OK).await;
-    let root=f.config.diagnostics_root.as_ref().unwrap();
+    let f = Fixture::new(script, Duration::ZERO, StatusCode::OK).await;
+    let root = f.config.diagnostics_root.as_ref().unwrap();
     let prepared=std::process::Command::new("python3")
         .current_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap())
         .args(["-c",r#"
@@ -4085,22 +4634,80 @@ for name in names:
             shutil.copyfile(source,target)
     else:shutil.copyfile(source,target)
 "#,root.to_str().unwrap()]).output().unwrap();
-    assert!(prepared.status.success(),"{}",String::from_utf8_lossy(&prepared.stderr));
-    let device=uuid::Uuid::new_v4();let session=uuid::Uuid::new_v4();
-    f.session(session,false).await;f.select(device,session,1).await;
-    let ai=f.post_json("/v1/turns",f.turn_body(device,session,1,"Inspect this synthetic VIN source candidate")).await;
-    let status=ai.status();let ai:serde_json::Value=ai.json().await.unwrap();
-    assert_eq!(status,StatusCode::OK,"{ai}");
-    let expected:serde_json::Value=serde_json::from_str(ai["answer"].as_str().unwrap()).unwrap();
-    let args=serde_json::json!({"region":"NA","vin":"000BR00E030123456","category_id":1,"route_selector":33,"offset":0});
-    let result=f.post_json("/v1/tools",f.tool_body(device,session,1,"VIN source","diagnostics.toyota_vin",args.clone())).await;
-    assert_eq!(result.status(),StatusCode::OK);assert_eq!(result.json::<serde_json::Value>().await.unwrap(),expected);
-    let mut bad=args.clone();bad["route_selector"]=serde_json::Value::Null;
-    let result=f.post_json("/v1/tools",f.tool_body(device,session,1,"VIN source","diagnostics.toyota_vin",bad)).await;
-    assert_eq!(result.status(),StatusCode::BAD_REQUEST);
-    let review:serde_json::Value=serde_json::from_str(include_str!("../../diagnostics/toyota-vin-reviews.json")).unwrap();
-    let file=root.join(review["folder"].as_str().unwrap()).join(review["decision_file"].as_str().unwrap());
-    std::fs::write(file,b"changed VIN evidence").unwrap();
-    let result=f.post_json("/v1/tools",f.tool_body(device,session,1,"VIN source","diagnostics.toyota_vin",args)).await;
-    assert_eq!(result.status(),StatusCode::SERVICE_UNAVAILABLE);
+    assert!(
+        prepared.status.success(),
+        "{}",
+        String::from_utf8_lossy(&prepared.stderr)
+    );
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let ai = f
+        .post_json(
+            "/v1/turns",
+            f.turn_body(
+                device,
+                session,
+                1,
+                "Inspect this synthetic VIN source candidate",
+            ),
+        )
+        .await;
+    let status = ai.status();
+    let ai: serde_json::Value = ai.json().await.unwrap();
+    assert_eq!(status, StatusCode::OK, "{ai}");
+    let expected: serde_json::Value = serde_json::from_str(ai["answer"].as_str().unwrap()).unwrap();
+    let args = serde_json::json!({"region":"NA","vin":"000BR00E030123456","category_id":1,"route_selector":33,"offset":0});
+    let result = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "VIN source",
+                "diagnostics.toyota_vin",
+                args.clone(),
+            ),
+        )
+        .await;
+    assert_eq!(result.status(), StatusCode::OK);
+    assert_eq!(result.json::<serde_json::Value>().await.unwrap(), expected);
+    let mut bad = args.clone();
+    bad["route_selector"] = serde_json::Value::Null;
+    let result = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "VIN source",
+                "diagnostics.toyota_vin",
+                bad,
+            ),
+        )
+        .await;
+    assert_eq!(result.status(), StatusCode::BAD_REQUEST);
+    let review: serde_json::Value =
+        serde_json::from_str(include_str!("../../diagnostics/toyota-vin-reviews.json")).unwrap();
+    let file = root
+        .join(review["folder"].as_str().unwrap())
+        .join(review["decision_file"].as_str().unwrap());
+    std::fs::write(file, b"changed VIN evidence").unwrap();
+    let result = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "VIN source",
+                "diagnostics.toyota_vin",
+                args,
+            ),
+        )
+        .await;
+    assert_eq!(result.status(), StatusCode::SERVICE_UNAVAILABLE);
 }

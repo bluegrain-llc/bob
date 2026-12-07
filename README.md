@@ -181,6 +181,10 @@ Swipe left across the conversation or tap the handle on the right edge to open t
 
 ## Diagnostic knowledge catalog
 
+The [OBD test cutoff](docs/obd-cutoff.md) documents the preview APK, backend
+setup, test scenarios and current limits. Remaining work is split into
+[four GitHub epics and sixteen issues](docs/obd-backlog.md).
+
 The [diagnostic module](diagnostics/README.md) imports attributed vehicle metric definitions and model-year response evidence for common US vehicles from 2000 onward. Its offline MCP tools and Bob’s native diagnostics.query expose source lookup, decoding references and vehicle-year read candidates. Set BOB_DIAGNOSTICS_ROOT to the built artifact directory to enable backend lookup. Source presence and passing upstream examples do not establish all-engine compatibility or real-car validation. Android Devices → OBD-II provides a fixed standard-read Wi-Fi/TCP snapshot and separate raw-reply upload; `diagnostics.query` with `phone_captures` retrieves authenticated-owner receipts and hash-checked originals. Bluetooth/USB, automatic selected-ECU polling and ECU programming remain open. See [phone capture scope](diagnostics/README.md#android-wi-fitcp-standard-snapshot).
 
 Toyota VIN source-candidate matching is now available through native AI/helper and offline MCP. It preserves missing targets and ambiguous matches across 7,437 source rules; a unique source candidate does not establish a model year, engine or installed ECU. See [usage and limits](diagnostics/README.md#toyota-vin-source-candidates).

@@ -153,8 +153,11 @@ fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
     Ok(registry()?
         .into_iter()
         .filter(|entry| {
-            if entry["tool"].as_str().is_some_and(|name| name.starts_with("diagnostics."))
-                && data["configuration_dialog"] == true {
+            if entry["tool"]
+                .as_str()
+                .is_some_and(|name| name.starts_with("diagnostics."))
+                && data["configuration_dialog"] == true
+            {
                 return false;
             }
             let capability = match entry["tool"].as_str() {
@@ -228,25 +231,36 @@ fn convert(name: &str, raw: &str) -> Result<String, ApiError> {
             kind
         } else {
             let types = spec["type"].as_array().ok_or_else(failed)?;
-            if types.len()!=2 || types[1]!="null" { return Err(failed()); }
-            if value.is_null() { continue; }
+            if types.len() != 2 || types[1] != "null" {
+                return Err(failed());
+            }
+            if value.is_null() {
+                continue;
+            }
             types[0].as_str().ok_or_else(failed)?
         };
         let length = match kind {
             "string" => {
                 let text = value.as_str().ok_or_else(failed)?;
-                if let Some(pattern) = spec["pattern"].as_str() {
-                    if pattern!="^(?:[0-9A-Fa-f]{2})+$" || text.is_empty() || text.len()%2!=0
-                        || !text.bytes().all(|b| b.is_ascii_hexdigit()) { return Err(failed()); }
+                if let Some(pattern) = spec["pattern"].as_str()
+                    && (pattern != "^(?:[0-9A-Fa-f]{2})+$"
+                        || text.is_empty()
+                        || !text.len().is_multiple_of(2)
+                        || !text.bytes().all(|b| b.is_ascii_hexdigit()))
+                {
+                    return Err(failed());
                 }
                 text.chars().count()
-            },
+            }
             "integer" => {
-                let number=value.as_i64().ok_or_else(failed)?;
-                if spec["minimum"].as_i64().is_some_and(|min| number<min)
-                    || spec["maximum"].as_i64().is_some_and(|max| number>max) { return Err(failed()); }
+                let number = value.as_i64().ok_or_else(failed)?;
+                if spec["minimum"].as_i64().is_some_and(|min| number < min)
+                    || spec["maximum"].as_i64().is_some_and(|max| number > max)
+                {
+                    return Err(failed());
+                }
                 continue;
-            },
+            }
             "array" => {
                 let items = value.as_array().ok_or_else(failed)?;
                 if items.iter().any(|x| !x.is_string()) {
@@ -336,24 +350,28 @@ mod tests {
             let args: serde_json::Map<String, Value> = properties
                 .iter()
                 .map(|(key, spec)| {
-                    let value = if spec["type"].is_array() { Value::Null } else { match spec["type"].as_str().unwrap() {
-                        "array" => json!(["11111111-1111-4111-8111-111111111111"]),
-                        "integer" => spec["minimum"].clone(),
-                        "string" if key == "capture_id" => json!("0".repeat(64)),
-                        "string" if key == "vin" => json!("123456789ABCDEFGH"),
-                        "string" => json!(if key == "settings_json" {
-                            "{\"answer_style\":\"кратко\"}"
-                        } else if key == "year" {
-                            "2000"
-                        } else if let Some(value) =
-                            spec["enum"].as_array().and_then(|values| values.first())
-                        {
-                            value.as_str().unwrap()
-                        } else {
-                            "fixture"
-                        }),
-                        _ => panic!("unsupported native schema"),
-                    }};
+                    let value = if spec["type"].is_array() {
+                        Value::Null
+                    } else {
+                        match spec["type"].as_str().unwrap() {
+                            "array" => json!(["11111111-1111-4111-8111-111111111111"]),
+                            "integer" => spec["minimum"].clone(),
+                            "string" if key == "capture_id" => json!("0".repeat(64)),
+                            "string" if key == "vin" => json!("123456789ABCDEFGH"),
+                            "string" => json!(if key == "settings_json" {
+                                "{\"answer_style\":\"кратко\"}"
+                            } else if key == "year" {
+                                "2000"
+                            } else if let Some(value) =
+                                spec["enum"].as_array().and_then(|values| values.first())
+                            {
+                                value.as_str().unwrap()
+                            } else {
+                                "fixture"
+                            }),
+                            _ => panic!("unsupported native schema"),
+                        }
+                    };
                     (key.clone(), value)
                 })
                 .collect();
@@ -448,7 +466,11 @@ mod tests {
                 .iter()
                 .all(|x| x["name"] != "media_view_photo")
         );
-        assert!(configuration.iter().all(|x| !x["name"].as_str().unwrap().starts_with("diagnostics_")));
+        assert!(
+            configuration
+                .iter()
+                .all(|x| !x["name"].as_str().unwrap().starts_with("diagnostics_"))
+        );
         let rules = instructions().unwrap();
         assert!(rules.contains("sessions_search(query)"));
         assert!(rules.contains("configuration_propose(settings_json)"));
@@ -457,23 +479,42 @@ mod tests {
     }
     #[test]
     fn native_toyota_tool_preserves_bounded_integers_and_nullable_fields() {
-        let valid=json!({"operation":"decode","region":"NA","category_id":395,"did":4289,"definition_id":3625,
+        let valid = json!({"operation":"decode","region":"NA","category_id":395,"did":4289,"definition_id":3625,
             "protocol":6,"application_response":"6210C17800","query":null,"limit":null});
-        let envelope: Value=serde_json::from_str(&convert("diagnostics_toyota_did",&valid.to_string()).unwrap()).unwrap();
-        assert_eq!(envelope["tool"],"diagnostics.toyota_did");
-        let restored: Value=serde_json::from_str(envelope["arguments"].as_str().unwrap()).unwrap();
-        assert_eq!(restored,valid);
-        for (key,value) in [("did",json!(65536)),("did",json!(1.0)),("did",json!(true)),
-            ("category_id",json!(null)),("category_id",json!(0)),("limit",json!(21)),
-            ("application_response",json!("0")),("application_response",json!("62 10 C1")),
-            ("application_response",json!("00".repeat(4099))),("owner",json!("someone")),("region",json!("US"))] {
-            let mut args=valid.clone();args[key]=value;
-            assert!(convert("diagnostics_toyota_did",&args.to_string()).is_err(),"{key}");
+        let envelope: Value =
+            serde_json::from_str(&convert("diagnostics_toyota_did", &valid.to_string()).unwrap())
+                .unwrap();
+        assert_eq!(envelope["tool"], "diagnostics.toyota_did");
+        let restored: Value =
+            serde_json::from_str(envelope["arguments"].as_str().unwrap()).unwrap();
+        assert_eq!(restored, valid);
+        for (key, value) in [
+            ("did", json!(65536)),
+            ("did", json!(1.0)),
+            ("did", json!(true)),
+            ("category_id", json!(null)),
+            ("category_id", json!(0)),
+            ("limit", json!(21)),
+            ("application_response", json!("0")),
+            ("application_response", json!("62 10 C1")),
+            ("application_response", json!("00".repeat(4099))),
+            ("owner", json!("someone")),
+            ("region", json!("US")),
+        ] {
+            let mut args = valid.clone();
+            args[key] = value;
+            assert!(
+                convert("diagnostics_toyota_did", &args.to_string()).is_err(),
+                "{key}"
+            );
         }
-        let duplicate=valid.to_string().replacen("\"did\":4289","\"did\":4289,\"did\":4289",1);
-        assert!(convert("diagnostics_toyota_did",&duplicate).is_err());
-        let mut missing=valid;missing.as_object_mut().unwrap().remove("did");
-        assert!(convert("diagnostics_toyota_did",&missing.to_string()).is_err());
+        let duplicate = valid
+            .to_string()
+            .replacen("\"did\":4289", "\"did\":4289,\"did\":4289", 1);
+        assert!(convert("diagnostics_toyota_did", &duplicate).is_err());
+        let mut missing = valid;
+        missing.as_object_mut().unwrap().remove("did");
+        assert!(convert("diagnostics_toyota_did", &missing.to_string()).is_err());
     }
     #[test]
     fn only_one_complete_native_call_can_request_an_action() {

@@ -7,7 +7,10 @@ pub(super) fn hex(bytes: &[u8]) -> String {
 }
 
 pub(super) fn bytes(text: &str) -> Result<Vec<u8>, String> {
-    if text.is_empty() || text.len() % 2 != 0 || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if text.is_empty()
+        || !text.len().is_multiple_of(2)
+        || !text.bytes().all(|b| b.is_ascii_hexdigit())
+    {
         return Err("invalid_hex_bytes".into());
     }
     (0..text.len())
@@ -76,7 +79,7 @@ pub(super) fn parse(text: &str, protocol: u8, request: &str) -> Result<Value, St
         }
         if protocol >= 6 {
             let width = if [6, 8].contains(&protocol) { 3 } else { 8 };
-            if compact.len() <= width || (compact.len() - width) % 2 != 0 {
+            if compact.len() <= width || !(compact.len() - width).is_multiple_of(2) {
                 return Err("missing_CAN_header_or_malformed_data".into());
             }
             let ecu = &compact[..width];
