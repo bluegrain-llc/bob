@@ -42,7 +42,18 @@ jobs:
           cache-read-only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
       - name: Install Android SDK packages
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;35.0.0'
+          # Hosted images normally include these packages. Avoid starting the
+          # SDK manager and fetching repository metadata when both are present.
+          packages=()
+          if [[ ! -f "$ANDROID_HOME/platforms/android-36/package.xml" || ! -f "$ANDROID_HOME/platforms/android-36/android.jar" ]]; then
+            packages+=('platforms;android-36')
+          fi
+          if [[ ! -f "$ANDROID_HOME/build-tools/35.0.0/package.xml" || ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt2" ]]; then
+            packages+=('build-tools;35.0.0')
+          fi
+          if (( ${#packages[@]} )); then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "${packages[@]}"
+          fi
       - name: Restore the pinned Russian speech model
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
