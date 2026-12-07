@@ -295,6 +295,40 @@ mod tests {
     use super::*;
 
     #[test]
+    #[ignore = "requires the explicit redistributable vehicle pack"]
+    fn released_priority_pack_serves_native_queries_and_standard_analysis() {
+        let root = std::env::var_os("BOB_TEST_VEHICLE_PACK")
+            .map(std::path::PathBuf::from)
+            .expect("set BOB_TEST_VEHICLE_PACK to the verified release pack");
+        for (dataset, first, last) in [
+            ("Mitsubishi-Montero", 2000, 2006),
+            ("Chevrolet-Traverse", 2009, 2026),
+        ] {
+            for year in first..=last {
+                let args = json!({"operation":"coverage_card","query":"","dataset":dataset,"year":year.to_string()});
+                let result = query(Some(&root), &args).unwrap();
+                let cards = result["results"].as_array().unwrap();
+                assert_eq!(cards.len(), 1);
+                assert_eq!(cards[0]["year"], year);
+                assert_eq!(cards[0]["installed_engine_ECU_binding"], "not_established");
+                assert!(cards[0]["configuration_count"].as_u64().unwrap() > 0);
+            }
+        }
+        let metrics = query(Some(&root), &json!({"operation":"metrics","query":"temperature","dataset":"Chevrolet-Traverse","year":""})).unwrap();
+        assert!(!metrics["results"].as_array().unwrap().is_empty());
+        let plans = query(Some(&root), &json!({"operation":"plans","query":"temperature","dataset":"Chevrolet-Traverse","year":"2012"})).unwrap();
+        assert!(!plans["results"].as_array().unwrap().is_empty());
+        let missing = query(
+            Some(&root),
+            &json!({"operation":"metrics","query":"","dataset":"Mitsubishi-Montero","year":""}),
+        )
+        .unwrap();
+        assert_eq!(missing["results"], json!([]));
+        // The same distributed pins must also open the native phone interpreter.
+        super::super::core_readings::Snapshot::open(&root).unwrap();
+    }
+
+    #[test]
     fn candidate_audit_preserves_unknown_readiness_and_exact_year() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("readiness.sqlite3");

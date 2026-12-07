@@ -1,0 +1,85 @@
+{
+  "release_version": "0.7.1",
+  "status": "software_and_distributed_pack_verified",
+  "python_tests": 410,
+  "backend_default_checks": 135,
+  "prepared_pack_native_checks": 1,
+  "Android_JVM_tests": 33,
+  "Android_lint": "passed",
+  "rustfmt": "passed",
+  "clippy_warnings_denied": "passed",
+  "MCP_stdio_calls": 30,
+  "MCP_expected_rejections": 4,
+  "physical_vehicle_tests": 0,
+  "running_backend_deployed": false,
+  "pack": {
+    "id": "montero-traverse-v1",
+    "vehicles": {
+      "Mitsubishi-Montero": {
+        "years": [
+          2000,
+          2001,
+          2002,
+          2003,
+          2004,
+          2005,
+          2006
+        ],
+        "cards": 7,
+        "configuration_rows": 12,
+        "installed_engine_ECU_binding": "not_established",
+        "enhanced_source_year_candidates": 0
+      },
+      "Chevrolet-Traverse": {
+        "years": [
+          2009,
+          2010,
+          2011,
+          2012,
+          2013,
+          2014,
+          2015,
+          2016,
+          2017,
+          2018,
+          2019,
+          2020,
+          2021,
+          2022,
+          2023,
+          2024,
+          2025,
+          2026
+        ],
+        "cards": 18,
+        "configuration_rows": 40,
+        "installed_engine_ECU_binding": "not_established",
+        "enhanced_source_year_candidates": 220
+      }
+    },
+    "total_cards": 73,
+    "definition_records": 1228,
+    "source_lock_sha256": "eca19ef3bfbf4caf2aecba38b7b9215b4f8e0290293dda6504f90d1d5951d683",
+    "limits": "Source-year candidates and EPA configurations are not installed ECU compatibility. Montero has standard formulas and configuration evidence only; no Montero-specific OEM definitions. Other OEM databases, owner records and vehicle I/O are absent."
+  },
+  "pack_manifest_sha256": "25b3201d0f1a8a9c2c1c9579a9599dba8b89a18ae2160ef0fc549a817b190ea6",
+  "artifacts": {
+    "bob-0.7.1-preview.apk": {
+      "sha256": "a79eec5544288456be0583ed6f863fd3b9119edbb40ff3abc44c8d0deca5222b",
+      "bytes": 127234972
+    },
+    "bob-obd-montero-traverse-0.7.1-linux-x86_64.tar.gz": {
+      "sha256": "1546c34680d5f920e7a18200aadf0e2ee9ace3ab27412c7127432bf4fd9108ac",
+      "bytes": 13892482
+    }
+  },
+  "logs_sha256": {
+    "obd-priority-native-pack-tests.log": "4c3ba966f6e11eb767ec2f366434988b81164737e074be8b9bb7b4f7c0af95ae",
+    "obd-priority-android-checks.log": "2eb927db71d6f567ebcc813f69af0f9e194a696c1dd167b685f242ac7fddc01e",
+    "obd-priority-python-tests.log": "2a1d7f12a8dc91646ba1e3abd52eb8cab7049b631fae59f5949188a1262f8456",
+    "obd-priority-backend-tests.log": "b637779fe29869f9292c7b2d1cb27b8abea5cfa000f873217320cb29a3f0dd03",
+    "obd-priority-bundle-build.log": "1f2954514b1c1d1fa1af98ed0659688d1913aa50f2723ba557a1c838b73a3967",
+    "obd-priority-clippy.log": "ebda005b35195728f720d18f4ef0927f1d4fc7e13ae11e79f554d708dc63a06a",
+    "obd-priority-android-build.log": "f6895cc47cbe9861a335db0dcd61597336ab1b340f8c755fff5e8299ef410320"
+  }
+}

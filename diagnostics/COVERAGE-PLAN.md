@@ -1,3 +1,5 @@
+Current delivery: 73 named cards, including every retained US Mitsubishi Montero year from 2000–2006 and Chevrolet Traverse year from 2009–2026. The [0.7.1 data bundle](../docs/obd-priority-release.md) distributes their available evidence. Earlier checkpoint milestone counts below remain historical.
+
 # Concrete US coverage plan
 
 The user retired the 80% target on 2026-12-07. Work is accepted by named
