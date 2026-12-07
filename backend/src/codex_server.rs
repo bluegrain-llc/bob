@@ -27,7 +27,7 @@ const PREPARED_TTL: Duration = Duration::from_secs(30);
 struct PreparedThread {
     id: String,
     model: String,
-    created: std::time::Instant,
+    created: tokio::time::Instant,
     _directory: tempfile::TempDir,
 }
 
@@ -372,7 +372,7 @@ impl Server {
                 .as_deref()
                 .unwrap_or("gpt-6.1-terra")
                 .to_owned(),
-            created: std::time::Instant::now(),
+            created: tokio::time::Instant::now(),
             _directory: directory,
         })
     }
@@ -969,7 +969,27 @@ mod tests {
         f.state.config.codex_prepare_thread = true;
         warm(&f.state);
         let id = prepared(&f).await;
-        timeout(PREPARED_TTL + Duration::from_secs(3), async {
+        // Start the real subprocess before pausing time. Advance only the TTL;
+        // resume before waiting on its unsubscribe response and later requests.
+        tokio::time::pause();
+        tokio::time::advance(PREPARED_TTL - Duration::from_secs(1)).await;
+        assert_eq!(
+            f.state
+                .codex_server
+                .lock()
+                .await
+                .as_ref()
+                .unwrap()
+                .prepared
+                .as_ref()
+                .unwrap()
+                .id,
+            id
+        );
+        assert!(!f.state.config.work_root.join("unsubscribed").exists());
+        tokio::time::advance(Duration::from_secs(1)).await;
+        tokio::time::resume();
+        timeout(Duration::from_secs(3), async {
             loop {
                 let empty = f
                     .state
