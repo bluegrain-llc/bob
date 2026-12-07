@@ -50,8 +50,17 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -127,15 +136,12 @@ internal fun durationLabel(ms:Long)="%02d:%02d".format(ms/60000,ms/1000%60)
 }
 
 internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title:String,val phrase:String)
-@Composable internal fun ActionRail(state:BobState,onAction:(String)->Unit) {
+@Composable internal fun ActionRail(state:BobState,onAction:(String)->Unit,hintsEnabled:Boolean=true) {
     val actions=listOf(
         RailAction("photo",R.drawable.ui_photo,"Сделать фото","Боб, фото"),
         RailAction("video",R.drawable.ui_video,if(state.activity==InteractionActivity.RECORDING)"Завершить видео" else "Записать видео",if(state.activity==InteractionActivity.RECORDING)"Боб, стоп видео" else "Боб, видео"),
         RailAction("voice",R.drawable.ui_mic,if(!state.running)"Запустить Боба" else if(state.mode==ListeningMode.ASLEEP)"Разбудить Боба" else "Режим сна",if(!state.running)"Нажмите, чтобы включить микрофон" else if(state.mode==ListeningMode.ASLEEP)"Боб, проснись" else "Боб, спи"),
-        RailAction("typing",R.drawable.ui_keyboard,"Написать вопрос","Боб, текст"),
-        RailAction("devices",R.drawable.ui_devices,"Устройства","Боб, устройства"),
-        RailAction("media",R.drawable.ui_media,"Медиа","Боб, медиа"),
-        RailAction("sessions",R.drawable.ui_history,"Диалоги","Боб, диалоги"))
+        RailAction("typing",R.drawable.ui_keyboard,"Написать вопрос","Боб, текст"))
     val list=rememberLazyListState(initialFirstVisibleItemIndex=2)
     var focused by rememberSaveable { mutableIntStateOf(2) }
     val scope=rememberCoroutineScope()
@@ -153,7 +159,23 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
         snapshotFlow { list.layoutInfo.let { info -> val center=(info.viewportStartOffset+info.viewportEndOffset)/2;info.visibleItemsInfo.minByOrNull { abs(it.offset+it.size/2-center) }?.index } }
             .distinctUntilChanged().collect { it?.let { focused=it } }
     }
-    Column(Modifier.fillMaxWidth().padding(top=8.dp,bottom=12.dp)) {
+    val action=actions[focused]
+    var hintVisible by remember(action) { mutableStateOf(true) }
+    LaunchedEffect(action) {
+        delay(3000)
+        hintVisible=false
+    }
+    val hintGap=with(LocalDensity.current) { 8.dp.roundToPx() }
+    val hintPosition=remember(hintGap) {
+        object:PopupPositionProvider {
+            override fun calculatePosition(anchorBounds:IntRect,windowSize:IntSize,layoutDirection:LayoutDirection,popupContentSize:IntSize):IntOffset {
+                val left=anchorBounds.left+(anchorBounds.width-popupContentSize.width)/2
+                val top=anchorBounds.top-popupContentSize.height-hintGap
+                return IntOffset(left.coerceIn(0,(windowSize.width-popupContentSize.width).coerceAtLeast(0)),top.coerceAtLeast(0))
+            }
+        }
+    }
+    Box(Modifier.fillMaxWidth().padding(top=8.dp,bottom=12.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val side=(maxWidth-80.dp)/2
             LazyRow(state=list,flingBehavior=fling,contentPadding=PaddingValues(horizontal=side.coerceAtLeast(0.dp)),modifier=Modifier.fillMaxWidth().height(104.dp).semantics { contentDescription="Быстрые действия. Прокрутите влево или вправо" },verticalAlignment=Alignment.CenterVertically) {
@@ -176,9 +198,13 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().heightIn(min=66.dp).padding(horizontal=20.dp,vertical=8.dp).semantics(mergeDescendants=true){liveRegion=LiveRegionMode.Polite},horizontalAlignment=Alignment.CenterHorizontally) {
-            Text(actions[focused].title,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(if(state.running||focused!=2)"«${actions[focused].phrase}»" else actions[focused].phrase,style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.Medium,modifier=Modifier.padding(top=4.dp))
+        if(hintVisible&&hintsEnabled)Popup(popupPositionProvider=hintPosition,properties=PopupProperties(focusable=false,dismissOnBackPress=false,dismissOnClickOutside=false)) {
+            Surface(modifier=Modifier.padding(horizontal=16.dp).widthIn(max=360.dp).semantics(mergeDescendants=true){liveRegion=LiveRegionMode.Polite},shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.inverseSurface,contentColor=MaterialTheme.colorScheme.inverseOnSurface) {
+                Column(Modifier.padding(horizontal=20.dp,vertical=12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                    Text(action.title,style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center)
+                    Text(if(state.running||focused!=2)"«${action.phrase}»" else action.phrase,style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.Medium,textAlign=TextAlign.Center,modifier=Modifier.padding(top=4.dp))
+                }
+            }
         }
     }
 }

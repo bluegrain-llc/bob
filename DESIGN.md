@@ -140,7 +140,7 @@ The application calls `MaterialTheme` without a custom `Typography`, inheriting 
 
 The app fills the available window inside system-bar and IME insets. Main content normally uses the page spacing token for horizontal insets. Conversation messages have page-sized gaps; configuration groups use the group token. Rows expose labels and current values in one vertical hierarchy.
 
-Phones request fixed portrait orientation in `MainActivity.onCreate` through the default orientation resource. The `sw600dp` resource restores unspecified orientation for larger screens; see [Android’s orientation guidance](https://developer.android.com/develop/adaptive-apps/cookbook/orientation-restriction). Turning a phone does not switch its app layout. At widths of at least `840dp`, `MainActivity` adds a Material `NavigationRail`. Smaller widths use the page bar, overflow navigation and the conversation's scrolling action strip. Management pages and asset detail provide Back in the page bar. This is an implemented breakpoint, not evidence of tablet usability testing.
+Phones request fixed portrait orientation in `MainActivity.onCreate` through the default orientation resource. The `sw600dp` resource restores unspecified orientation for larger screens; see [Android’s orientation guidance](https://developer.android.com/develop/adaptive-apps/cookbook/orientation-restriction). Turning a phone does not switch its app layout. At widths of at least `840dp`, `MainActivity` adds a Material `NavigationRail`. Smaller widths use the right-side navigation menu and the conversation's tools-only scrolling action strip. Management pages and asset detail provide Back in the page bar. The edge handle remains available on expanded screens for activity and Stop/Start access.
 
 The conversation uses a lazy vertical list with automatic scrolling to recent content. User bubbles cap their width at `320dp`; assistant answers use the content width. Media uses an adaptive grid with `150dp` minimum cells, control-sized horizontal gaps and page-sized vertical gaps. Thumbnails are square. Asset detail uses a flexible media region above metadata in a scrollable viewport capped at `280dp` and the attachment action.
 
@@ -176,11 +176,11 @@ The composer is a tonal pill holding Back and a multiline `BasicTextField`, foll
 
 ### Navigation
 
-The native page bar carries the current title, concise listening/activity state on the conversation, Back on management pages, and an overflow or device action. The expanded navigation rail has conversation, dialogs, media, devices and configuration destinations. Configuration groups use flat icon/title/value rows and reveal focused native dialogs.
+The conversation fills the screen without a title bar or overflow button. Swiping left across its message area opens a right-side modal navigation menu; a 48×64dp edge target with a quiet handle provides a tap and accessibility alternative on compact screens. The menu contains conversation, dialogs, media, devices and configuration, followed by current activity and Stop/Start. A right swipe, outside tap, close button or Android Back dismisses it. Menu selection preserves the current dialog. Management pages keep their title and Back; Devices keeps its add action. Expanded screens retain the navigation rail. Configuration groups use flat icon/title/value rows and focused native dialogs.
 
 ### Focused action strip
 
-The conversation action strip uses a center-snapping horizontal `LazyRow`. Photo, video, voice, typing, devices, media and dialogs share one ordered strip. Scrolling changes focus without executing an action. Tapping a neighboring action scrolls it into focus; tapping the focused action activates it. Focus and the short caption update as the nearest icon crosses the center. Neighbor taps and release snaps use a 140 ms decelerating tween without an inertial approach; the focused circle changes size in 100 ms. Android Remove animations makes these transitions immediate. A moving strip cannot execute an action. A short action label and voice hint appear below the strip, including `«Боб, фото»`. Voice action copy changes with stopped, asleep and awake states.
+The conversation action strip uses a center-snapping horizontal `LazyRow`. Only photo, video, voice and typing share the ordered strip; navigation belongs to the menu. Scrolling changes focus without executing an action. Tapping a neighboring action scrolls it into focus; tapping the focused action activates it. Focus and the short caption update as the nearest icon crosses the center. Neighbor taps and release snaps use a 140 ms decelerating tween without an inertial approach; the focused circle changes size in 100 ms. Android Remove animations makes these transitions immediate. A moving strip cannot execute an action. A short action label and voice hint float above the strip in an opaque inverse-surface popup, including `«Боб, фото»`. The popup overlays the conversation without reserving layout space, disappears after three seconds and restarts when the focused action or its command changes. It is suppressed while navigation is open. Conversation and strip gestures have separate hit regions. Voice action copy changes with stopped, asleep and awake states.
 
 ### Media detail and confirmations
 
@@ -191,7 +191,7 @@ Attachment staging, sending for analysis, renaming and deletion are distinct act
 ### Do:
 
 - **Do** use semantic native color roles and the inherited Material 3 type scale.
-- **Do** keep the short Russian focused hint beside the current action state.
+- **Do** show the short Russian focused hint above the strip for three seconds.
 - **Do** retain page insets, quiet rows and native progressive disclosure.
 - **Do** distinguish local attachment from sending and identify the item before deletion.
 - **Do** use real local media in production and native vector icons for controls.

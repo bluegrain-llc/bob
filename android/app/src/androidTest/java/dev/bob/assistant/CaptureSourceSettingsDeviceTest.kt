@@ -124,7 +124,7 @@ class CaptureSourceSettingsDeviceTest {
             scenario = ActivityScenario.launch(MainActivity::class.java)
             scenario.onActivity { it.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
             waitFor(45_000) { BobRuntime.state.value.running && BobRuntime.state.value.status.startsWith("Спит") }
-            device.findObject(UiSelector().description("Действия Боба")).click()
+            device.findObject(UiSelector().description("Открыть меню навигации")).click()
             click("Конфигурация"); click("Камеры и устройства")
             click("Источник фото"); click(photo.second); click("Сохранить источники")
             waitFor { prefs.photoSource == photo.first && prefs.videoSource.isEmpty() }

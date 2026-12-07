@@ -150,9 +150,11 @@ GlassX has independent Jieli Bluetooth OTA and camera OTA paths. The AP camera u
 An empty emulator can use the silent test-only `FixtureSpeechService`: install the test APK, launch `dev.bob.assistant.test/dev.bob.assistant.FixtureSpeechActivity` once to clear its stopped state, then select `dev.bob.assistant.test` in `tts_default_synth`. Its default-category service registration lets Android discover it. It lives only in the test APK, produces silent PCM and makes no acoustic or natural-speech quality claim. Restore the previous TTS engine afterward; normal Bob does not select the fixture engine.
 
 
-## Native navigation (0.5.0)
+## Native navigation (0.5.1)
 
-The approved conversation layout is implemented in Compose. Its horizontally snapping action strip enlarges the centered icon and shows the short voice phrase; the first tap on a neighboring action only focuses it. A second tap activates it. Text mode uses the persistent per-dialog draft and Android keyboard. Back returns to voice actions; management and file-detail screens honor system Back.
+The approved conversation layout is implemented in Compose without a conversation title bar or overflow button. A left swipe across messages opens the right-side navigation menu for dialogs, media, devices and configuration. A compact-screen edge handle provides the same action by tap or accessibility. A right swipe, outside tap, close button or Android Back closes the menu. Stop/Start and activity state live in the menu; expanded screens retain their navigation rail.
+
+The horizontally snapping action strip contains only photo, video, microphone and keyboard tools. It enlarges the centered icon and shows its short voice phrase in an overlay above the strip for three seconds; the first tap on a neighboring action only focuses it. A second tap activates it. Text mode uses the persistent per-dialog draft and Android keyboard. Back returns to voice actions; management and file-detail screens honor system Back.
 
 Exact awake-only voice shortcuts navigate to text, devices, dialogs, media and configuration without uploading a question. The recognition grammar retains whole-utterance and negation checks. The short video-stop form shares the sample-boundary cleanup used by the longer form. Full Stop still releases the microphone; only an explicit tap restarts it.
 
