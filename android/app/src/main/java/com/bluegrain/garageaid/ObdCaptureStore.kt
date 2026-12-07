@@ -6,19 +6,44 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
+import java.util.UUID
+
+internal data class ObdVehicle(val id: String, val name: String, val dataset: String, val year: Int) {
+    init {
+        require(UUID.fromString(id).toString() == id && name.isNotBlank() && name.toByteArray().size <= 128 && name.none(Char::isISOControl))
+        require(Regex("[A-Za-z0-9_.-]{1,128}").matches(dataset) && year in 2000..2099)
+    }
+    val reference get() = "vehicle:$id"
+    fun json() = JSONObject().put("id", id).put("name", name).put("dataset", dataset).put("year", year)
+    companion object {
+        fun from(json: JSONObject) = ObdVehicle(json.getString("id"), json.getString("name"), json.getString("dataset"), json.getInt("year"))
+    }
+}
 
 /** Pending upload is scoped to the configured backend account. */
 internal class ObdCaptureStore(context: Context, account: String) {
     private val directory = File(context.filesDir, "obd/${digest(account.toByteArray())}")
     private val pending get() = AtomicFile(File(directory, "pending.json"))
+    private val garage get() = AtomicFile(File(directory, "vehicles.json"))
+    fun vehicles(): List<ObdVehicle> {
+        if (!garage.baseFile.exists()) return emptyList()
+        val rows = JSONArray(garage.openRead().use { it.readBytes().toString(Charsets.UTF_8) })
+        return (0 until rows.length()).map { ObdVehicle.from(rows.getJSONObject(it)) }
+    }
+    fun saveVehicles(vehicles: List<ObdVehicle>) {
+        check(directory.mkdirs() || directory.isDirectory)
+        val rows = JSONArray()
+        vehicles.forEach { rows.put(it.json()) }
+        write(garage, rows.toString().toByteArray(Charsets.UTF_8))
+    }
     fun load(): JSONObject? = if (pending.baseFile.exists()) JSONObject(pending.openRead().use { it.readBytes().toString(Charsets.UTF_8) }) else null
-    fun save(dataset: String, year: Int, read: ObdRead): JSONObject {
-        require(dataset in datasets && year in 2000..2026)
+    fun save(vehicle: ObdVehicle, read: ObdRead): JSONObject {
+        ObdVehicle.from(vehicle.json())
         val events = JSONArray()
         read.events.forEach { event -> events.put(JSONObject().put("observed_at", event.observedAt)
             .put("protocol", event.protocol).put("request", event.request).put("text", event.text)) }
         val capture = JSONObject().put("schema_version", 1).put("origin", "local_reader_unverified")
-            .put("vehicle", JSONObject().put("reference", "phone snapshot").put("dataset", dataset).put("year", year))
+            .put("vehicle", JSONObject().put("reference", vehicle.reference).put("dataset", vehicle.dataset).put("year", vehicle.year))
             .put("adapter", "User-configured ELM-compatible TCP endpoint, unverified").put("events", events)
         check(directory.mkdirs() || directory.isDirectory)
         val bytes = capture.toString().toByteArray(Charsets.UTF_8)
@@ -34,8 +59,6 @@ internal class ObdCaptureStore(context: Context, account: String) {
         catch (error: Exception) { file.failWrite(stream); throw error }
     }
     companion object {
-        val datasets = listOf("Ford-F-150", "Chevrolet-Silverado", "Ford-Explorer", "Toyota-Camry",
-            "Toyota-Corolla", "Toyota-RAV4", "Honda-Civic", "Honda-CR-V")
         private fun digest(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     }
 }

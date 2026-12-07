@@ -57,7 +57,7 @@ def _year_filter(value, year):
     return assessment["status"], assessment["blocked"]
 
 
-def derive(root, owner, capture_id, event_index, message_index, definition_dataset, definition_pointer, source_sha256):
+def derive(root, owner, capture_id, event_index, message_index, definition_dataset, definition_pointer, source_sha256, catalog_root=None):
     summary, events = captures.load(root, capture_id, owner)
     if type(event_index) is not int or not 0 <= event_index < len(events):
         raise ValueError("Invalid capture event index")
@@ -66,7 +66,7 @@ def derive(root, owner, capture_id, event_index, message_index, definition_datas
     if type(message_index) is not int or not 0 <= message_index < len(messages):
         raise ValueError("Select one complete reply by its absolute message index")
     selected = messages[message_index]
-    source = definition(root, definition_dataset, definition_pointer, source_sha256)
+    source = definition(catalog_root if catalog_root is not None else root, definition_dataset, definition_pointer, source_sha256)
     request = source["request"]
     reasons, warnings = [], []
     year_assessment = year_filters.evaluate(request.get("filter"), summary["vehicle_claim"]["year"])
@@ -165,13 +165,13 @@ def save(root, owner, **selectors):
     return indexed
 
 
-def search(root, owner, query="", dataset=None, year=None, limit=20):
+def search(root, owner, query="", dataset=None, year=None, limit=20, catalog_root=None):
     captures.owner_key(owner)
     if not isinstance(query, str) or len(query) > 256 or len(query.split()) > 8 or type(limit) is not int or not 1 <= limit <= 100:
         raise ValueError("Invalid derived measurement search bounds")
     if dataset is not None and (not isinstance(dataset, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", dataset)):
         raise ValueError("Invalid derived vehicle dataset")
-    if year is not None and (type(year) is not int or not 2000 <= year <= 2026):
+    if year is not None and (type(year) is not int or not 2000 <= year <= 2099):
         raise ValueError("Invalid derived vehicle year")
     database = root / "capture-metrics.sqlite3"
     if not database.exists():
@@ -198,7 +198,7 @@ def search(root, owner, query="", dataset=None, year=None, limit=20):
                 raise ValueError("Derived owner/index integrity failure")
             captures.load(root, result["capture_id"], owner)
             src = result["definition"]
-            if definition(root, src["dataset"], src["pointer"], src["source_sha256"]) != src:
+            if definition(catalog_root if catalog_root is not None else root, src["dataset"], src["pointer"], src["source_sha256"]) != src:
                 raise ValueError("Stored source definition disagrees with pinned evidence")
             size += len(raw.encode())
             if size > 512 * 1024:
@@ -210,6 +210,7 @@ def search(root, owner, query="", dataset=None, year=None, limit=20):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=catalog.DEFAULT_ROOT)
+    parser.add_argument("--catalog-root", type=Path, help="Read formula evidence here; keep private captures/results under --root")
     subcommands = parser.add_subparsers(dest="command", required=True)
     run = subcommands.add_parser("derive")
     run.add_argument("capture_id")

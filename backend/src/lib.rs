@@ -38,6 +38,7 @@ mod store;
 mod toyota_did;
 mod toyota_vehicle;
 mod toyota_vin;
+mod vehicles;
 mod websocket;
 
 const MAX_BODY: usize = 80 * 1024 * 1024;
@@ -111,11 +112,19 @@ pub struct Config {
     pub codex_home: PathBuf,
     pub work_root: PathBuf,
     pub diagnostics_root: Option<PathBuf>,
+    /// Private captures and observations, independent of catalog releases.
+    pub diagnostics_data_root: Option<PathBuf>,
     pub transcription_timeout: Duration,
     pub codex_timeout: Duration,
     pub request_timeout: Duration,
 }
 impl Config {
+    fn diagnostics_data_root(&self) -> PathBuf {
+        self.diagnostics_data_root
+            .clone()
+            .unwrap_or_else(|| self.work_root.with_extension("diagnostics"))
+    }
+
     pub fn from_env() -> anyhow::Result<Self> {
         let token = crate::environment::var("GARAGEAID_BEARER_TOKEN")
             .map_err(|_| anyhow::anyhow!("Set GARAGEAID_BEARER_TOKEN"))?;
@@ -260,6 +269,9 @@ impl Config {
             diagnostics_root: crate::environment::var_os("GARAGEAID_DIAGNOSTICS_ROOT")
                 .filter(|p| !p.is_empty())
                 .map(PathBuf::from),
+            diagnostics_data_root: crate::environment::var_os("GARAGEAID_DIAGNOSTICS_DATA_ROOT")
+                .filter(|p| !p.is_empty())
+                .map(PathBuf::from),
             codex_timeout: Duration::from_secs(90),
             request_timeout: Duration::from_secs(150),
         })
@@ -286,6 +298,22 @@ struct AppState {
 }
 
 pub fn app(config: Config) -> anyhow::Result<Router> {
+    if config.diagnostics_data_root.is_none()
+        && let Some(root) = &config.diagnostics_root
+    {
+        anyhow::ensure!(
+            ![
+                "phone-captures.sqlite3",
+                "captures.sqlite3",
+                "capture-metrics.sqlite3",
+                "captures",
+                "capture-metrics"
+            ]
+            .iter()
+            .any(|name| root.join(name).exists()),
+            "Existing private diagnostic data in GARAGEAID_DIAGNOSTICS_ROOT: set GARAGEAID_DIAGNOSTICS_DATA_ROOT to that directory to retain access, or move the private data to a separate directory first (docs/vehicle-provisioning.md)"
+        );
+    }
     std::fs::create_dir_all(&config.work_root)?;
     #[cfg(unix)]
     {
@@ -315,6 +343,15 @@ pub fn app(config: Config) -> anyhow::Result<Router> {
     codex_server::warm(&state);
     Ok(Router::new()
         .merge(conversation::routes())
+        .route("/v1/diagnostics/models", get(vehicles::models))
+        .route(
+            "/v1/diagnostics/vehicles",
+            get(vehicles::list).post(vehicles::create),
+        )
+        .route(
+            "/v1/diagnostics/vehicles/{id}/captures",
+            get(vehicles::captures),
+        )
         .route(
             "/v1/diagnostics/captures",
             post(phone_diagnostics::upload).layer(DefaultBodyLimit::max(256 * 1024)),

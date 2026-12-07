@@ -234,7 +234,12 @@ fn analyze(
     Ok(result)
 }
 
-pub(super) fn query(root: Option<&Path>, args: &Value, owner: &str) -> Result<Value, ApiError> {
+pub(super) fn query_with_roots(
+    root: Option<&Path>,
+    data: &Path,
+    args: &Value,
+    owner: &str,
+) -> Result<Value, ApiError> {
     let q: Query = serde_json::from_value(args.clone()).map_err(|_| ApiError::invalid())?;
     if q.capture_id.len() != 64
         || !q
@@ -251,7 +256,10 @@ pub(super) fn query(root: Option<&Path>, args: &Value, owner: &str) -> Result<Va
             json!({"available":false,"reason":"diagnostic_catalog_not_configured","live_vehicle_connection":false}),
         );
     };
-    let Some(detail) = phone_diagnostics::inspect(root, owner, &q.capture_id)? else {
+    if !data.join("phone-captures.sqlite3").exists() {
+        return Ok(json!({"available":true,"results":[],"live_vehicle_connection":false}));
+    }
+    let Some(detail) = phone_diagnostics::inspect(data, owner, &q.capture_id)? else {
         return Ok(json!({"available":true,"results":[],"live_vehicle_connection":false}));
     };
     let doc = &detail["capture"];

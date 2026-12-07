@@ -1,5 +1,9 @@
 # Diagnostic catalog and AI tools
 
+See [vehicle provisioning and storage isolation](../docs/vehicle-provisioning.md)
+for server-supplied model choices, persistent individual cars, separate private
+capture storage and migration from the previous shared directory.
+
 This module builds an attributed diagnostic knowledge catalog for common US
 vehicles from model year 2000 onward. It is a separate Python 3.10+ toolset,
 using the standard library for runtime tools. Importing upstream YAML fixtures
@@ -2481,8 +2485,10 @@ read-only snapshot claims, derives owner from server authorization and rejects
 caller-supplied `owner` or path fields. It publishes a private immutable
 schema1 JSON file at `captures/<capture_id>.json` and an independent
 `phone-captures.sqlite3` receipt index. The content hash includes the assigned
-owner. Repeated uploads of identical content are idempotent. Enable this path
-with the existing `GARAGEAID_DIAGNOSTICS_ROOT`; no service was deployed here.
+owner. Repeated uploads of identical content are idempotent. Private uploads use
+`GARAGEAID_DIAGNOSTICS_DATA_ROOT` (default: the work-root path with `.diagnostics`
+extension); source evidence still uses `GARAGEAID_DIAGNOSTICS_ROOT`. No service was
+deployed here. See the migration guide above for existing capture directories.
 
 Native `diagnostics.query(operation="phone_captures", query="", dataset="",
 year="")` lists up to ten owner receipts. Use a complete capture ID as query

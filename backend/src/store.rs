@@ -17,6 +17,7 @@ impl Store {
         }
         db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
           CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, token_hash BLOB UNIQUE NOT NULL);
+          CREATE TABLE IF NOT EXISTS vehicles(owner TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, dataset TEXT NOT NULL, year INTEGER NOT NULL, PRIMARY KEY(owner,id));
           CREATE TABLE IF NOT EXISTS devices(owner TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 0, selected TEXT, PRIMARY KEY(owner,id));
           CREATE TABLE IF NOT EXISTS sessions(owner TEXT NOT NULL, id TEXT NOT NULL, title TEXT NOT NULL, created INTEGER NOT NULL, closed INTEGER, configuration INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(owner,id));
           CREATE TABLE IF NOT EXISTS messages(owner TEXT NOT NULL, id TEXT NOT NULL, session TEXT NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(owner,id));

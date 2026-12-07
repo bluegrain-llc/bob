@@ -36,11 +36,25 @@ fn query(root: Option<&Path>, args: &Value) -> Result<Value, ApiError> {
     query_scoped(root, args, None)
 }
 
+#[cfg(test)]
 pub(super) fn query_for_owner(
     root: Option<&Path>,
     args: &Value,
     owner: &str,
 ) -> Result<Value, ApiError> {
+    query_scoped(root, args, Some(owner))
+}
+
+pub(super) fn query_with_roots(
+    catalog: Option<&Path>,
+    data: &Path,
+    args: &Value,
+    owner: &str,
+) -> Result<Value, ApiError> {
+    let root = match args["operation"].as_str() {
+        Some("observations" | "measurements" | "phone_captures") => Some(data),
+        _ => catalog,
+    };
     query_scoped(root, args, Some(owner))
 }
 
@@ -72,7 +86,7 @@ fn query_scoped(root: Option<&Path>, args: &Value, owner: Option<&str>) -> Resul
         None
     } else {
         let value = q.year.parse::<i64>().map_err(|_| ApiError::invalid())?;
-        if !(2000..=2026).contains(&value) {
+        if !(2000..=2099).contains(&value) {
             return Err(ApiError::invalid());
         }
         Some(value)

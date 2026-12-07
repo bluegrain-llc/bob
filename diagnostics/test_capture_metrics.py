@@ -34,6 +34,29 @@ def selection(summary, **overrides):
 
 
 class CaptureMetricTests(unittest.TestCase):
+    def test_shared_formulas_and_private_captures_use_separate_roots(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            shared, private = root / 'catalog', root / 'private'
+            shared.mkdir()
+            src = formula(shared)
+            doc = document()
+            doc['vehicle']['year'] = 2027
+            doc['vehicle']['reference'] = 'vehicle:33333333-3333-4333-8333-333333333333'
+            summary = captures.retain(private, encode(doc))
+            args = {**selection(summary), **src}
+            decoded = mcp.call('diagnostic_capture_decode_metric', args, shared,
+                               capture_owner=OWNER, capture_root=private)
+            self.assertEqual(decoded['decoded']['value'], 1726)
+            saved = cm.save(private, OWNER, catalog_root=shared, **args)
+            self.assertEqual(cm.search(private, OWNER, catalog_root=shared, year=2027)[0]['derivation_id'], saved['derivation_id'])
+            self.assertFalse((shared / 'captures').exists())
+            self.assertFalse((shared / 'capture-metrics.sqlite3').exists())
+            self.assertFalse((private / 'catalog.sqlite3').exists())
+            with self.assertRaises(ValueError):
+                mcp.call('diagnostic_capture_decode_metric', args, shared,
+                         capture_owner=OTHER, capture_root=private)
+
     def test_reviewed_year_union_decodes_selected_reply_without_fitment_verdict(self):
         for rule in ({"from": 2015, "to": 2009, "years": [2012]}, {"from": 2010, "years": [2001]},
                      {"to": 2009, "years": [2012]}):

@@ -122,6 +122,7 @@ impl Fixture {
             codex_home: root.path().join("codex-home"),
             work_root: root.path().join("requests"),
             diagnostics_root: Some(root.path().join("diagnostics")),
+            diagnostics_data_root: Some(root.path().join("diagnostics")),
             transcription_timeout: Duration::from_secs(2),
             codex_timeout: Duration::from_millis(500),
             request_timeout: Duration::from_secs(4),
@@ -4711,4 +4712,231 @@ for name in names:
         )
         .await;
     assert_eq!(result.status(), StatusCode::SERVICE_UNAVAILABLE);
+}
+
+#[tokio::test]
+async fn vehicle_provisioning_is_dynamic_persistent_and_isolates_car_histories() {
+    use axum::{body::Body, http::Request};
+    use http_body_util::BodyExt;
+    use serde_json::{Value, json};
+    use sha2::{Digest, Sha256};
+    use tower::ServiceExt;
+    async fn request(
+        router: &Router,
+        token: &str,
+        path: &str,
+        body: Option<Value>,
+    ) -> (StatusCode, Value) {
+        let mut req = Request::builder()
+            .uri(path)
+            .header("authorization", format!("Bearer {token}"));
+        let body = if let Some(value) = body {
+            req = req
+                .method("POST")
+                .header("content-type", "application/json");
+            Body::from(value.to_string())
+        } else {
+            Body::empty()
+        };
+        let response = router
+            .clone()
+            .oneshot(req.body(body).unwrap())
+            .await
+            .unwrap();
+        let status = response.status();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        (status, serde_json::from_slice(&bytes).unwrap())
+    }
+    let f = Fixture::new("", Duration::ZERO, StatusCode::OK).await;
+    let mut config = f.config.clone();
+    config.diagnostics_data_root = None; // Production default is separate from catalog.
+    let data = config.work_root.with_extension("diagnostics");
+    let catalog = config.diagnostics_root.as_ref().unwrap();
+    std::fs::create_dir_all(catalog).unwrap();
+    let db = rusqlite::Connection::open(catalog.join("coverage-cards.sqlite3")).unwrap();
+    db.execute_batch("CREATE TABLE cards(dataset TEXT,year INTEGER); INSERT INTO cards VALUES('Brand-First',2026);").unwrap();
+    let router = app(config.clone()).unwrap();
+    let token = &config.bearer_token;
+    let other_token = "another-owner-token-which-is-long-enough";
+    let store_db = rusqlite::Connection::open(config.work_root.with_extension("sqlite3")).unwrap();
+    store_db
+        .execute(
+            "INSERT INTO users VALUES(?1,?2)",
+            rusqlite::params![
+                uuid::Uuid::new_v4().to_string(),
+                Sha256::digest(other_token.as_bytes()).as_slice()
+            ],
+        )
+        .unwrap();
+
+    let (status, models) = request(&router, token, "/v1/diagnostics/models", None).await;
+    assert_eq!(status, StatusCode::OK);
+    db.execute_batch("INSERT INTO cards VALUES('NewBrand-NewModel',2027);")
+        .unwrap();
+    let (_, new_models) = request(&router, token, "/v1/diagnostics/models", None).await;
+    assert_ne!(models["revision"], new_models["revision"]);
+    assert_eq!(new_models["models"][1]["dataset"], "NewBrand-NewModel");
+
+    let first = uuid::Uuid::new_v4().to_string();
+    let second = uuid::Uuid::new_v4().to_string();
+    let car = |id: &str| json!({"id":id,"name":format!("Customer {id}"),"dataset":"NewBrand-NewModel","year":2027});
+    for id in [&first, &second] {
+        for _ in 0..2 {
+            assert_eq!(
+                request(&router, token, "/v1/diagnostics/vehicles", Some(car(id)))
+                    .await
+                    .0,
+                StatusCode::OK
+            );
+        }
+    }
+    assert_eq!(
+        request(&router, other_token, "/v1/diagnostics/vehicles", None)
+            .await
+            .1["vehicles"],
+        json!([])
+    );
+    let body = json!({"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":format!("vehicle:{first}"),"dataset":"NewBrand-NewModel","year":2027},"adapter":"Synthetic TCP stream","events":[{"observed_at":"2026-12-07T12:00:00Z","protocol":6,"request":"010C","text":"NO DATA\r"}]});
+    assert_eq!(
+        request(
+            &router,
+            other_token,
+            "/v1/diagnostics/captures",
+            Some(body.clone())
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    let mut wrong_model = body.clone();
+    wrong_model["vehicle"]["dataset"] = json!("Brand-Other");
+    assert_eq!(
+        request(
+            &router,
+            token,
+            "/v1/diagnostics/captures",
+            Some(wrong_model)
+        )
+        .await
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+    let (status, receipt) = request(
+        &router,
+        token,
+        "/v1/diagnostics/captures",
+        Some(body.clone()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        request(&router, token, "/v1/diagnostics/captures", Some(body))
+            .await
+            .1,
+        receipt
+    );
+    let path = |id: &str| format!("/v1/diagnostics/vehicles/{id}/captures");
+    assert_eq!(
+        request(&router, token, &path(&first), None).await.1["results"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        request(&router, token, &path(&second), None).await.1["results"],
+        json!([])
+    );
+    assert_eq!(
+        request(&router, other_token, &path(&first), None).await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert!(data.join("phone-captures.sqlite3").exists());
+    assert!(!catalog.join("phone-captures.sqlite3").exists());
+    let raw = data
+        .join("captures")
+        .join(format!("{}.json", receipt["capture_id"].as_str().unwrap()));
+    let before = std::fs::read(&raw).unwrap();
+
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let (status, cars) = request(
+        &router,
+        token,
+        "/v1/tools",
+        Some(f.tool_body(
+            device,
+            session,
+            1,
+            "Cars",
+            "diagnostics.query",
+            json!({"operation":"vehicles","query":first,"dataset":"","year":""}),
+        )),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(cars["results"][0]["id"], first);
+    let (_, captures) = request(&router, token, "/v1/tools", Some(f.tool_body(device, session, 1, "Car readings", "diagnostics.query",
+        json!({"operation":"phone_captures","query":format!("vehicle:{first}"),"dataset":"","year":"2027"})))).await;
+    assert_eq!(captures["results"][0], receipt);
+    let (status, analysis) = request(
+        &router,
+        token,
+        "/v1/tools",
+        Some(f.tool_body(
+            device,
+            session,
+            1,
+            "Car analysis",
+            "diagnostics.phone_analysis",
+            json!({"capture_id":receipt["capture_id"],"event_index":0,"message_offset":0}),
+        )),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(analysis["raw_capture_integrity_verified"], true);
+    assert_eq!(analysis["capture_id"], receipt["capture_id"]);
+
+    // A new catalog release and a new Router leave private state intact.
+    drop(db);
+    std::fs::rename(
+        catalog.join("coverage-cards.sqlite3"),
+        catalog.join("old-cards.sqlite3"),
+    )
+    .unwrap();
+    let replacement = rusqlite::Connection::open(catalog.join("coverage-cards.sqlite3")).unwrap();
+    replacement.execute_batch("CREATE TABLE cards(dataset TEXT,year INTEGER); INSERT INTO cards VALUES('Another-NewModel',2028);").unwrap();
+    let reopened = app(config.clone()).unwrap();
+    assert_eq!(
+        request(&reopened, token, "/v1/diagnostics/vehicles", None)
+            .await
+            .1["vehicles"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(
+        request(&reopened, token, &path(&first), None).await.1["results"][0],
+        receipt
+    );
+    assert_eq!(std::fs::read(raw).unwrap(), before);
+    assert_eq!(
+        request(&reopened, token, "/v1/diagnostics/models", None)
+            .await
+            .1["models"][0]["dataset"],
+        "Another-NewModel"
+    );
+    assert_eq!(
+        request(&reopened, "wrong-token", "/v1/diagnostics/models", None)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+
+    let private = config.work_root.with_extension("diagnostics");
+    config.diagnostics_root = Some(private);
+    assert!(app(config).is_err()); // Legacy data requires an explicit storage choice.
 }
