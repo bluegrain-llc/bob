@@ -28,6 +28,7 @@ mod diagnostics;
 mod core_readings;
 mod elm_capture;
 mod gemini;
+mod gemini_live;
 mod model_output;
 mod openai;
 mod phone_diagnostics;
@@ -85,6 +86,14 @@ pub enum DeepSeekOutput {
 }
 
 #[derive(Clone)]
+pub struct GeminiLiveConfig {
+    pub api_key: String,
+    pub endpoint: String,
+    pub model: String,
+    pub voice: String,
+}
+
+#[derive(Clone)]
 pub struct Config {
     pub bind: String,
     pub bearer_token: String,
@@ -97,6 +106,7 @@ pub struct Config {
     pub codex_model_catalog: Option<PathBuf>,
     pub codex_prepare_thread: bool,
     pub conversation_provider: ConversationProvider,
+    pub gemini_live: Option<GeminiLiveConfig>,
     pub codex_home: PathBuf,
     pub work_root: PathBuf,
     pub diagnostics_root: Option<PathBuf>,
@@ -118,6 +128,12 @@ impl Config {
             bind: env::var("BOB_BIND").unwrap_or_else(|_| "127.0.0.1:18787".into()),
             bearer_token: token,
             openai_api_key: key.clone(),
+            gemini_live: env::var("GEMINI_API_KEY").or_else(|_| env::var("GOOGLE_API_KEY")).ok().filter(|key| !key.trim().is_empty()).map(|api_key| GeminiLiveConfig {
+                api_key,
+                endpoint: "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent".into(),
+                model: env::var("BOB_GEMINI_LIVE_MODEL").unwrap_or_else(|_| "gemini-4-live".into()),
+                voice: env::var("BOB_GEMINI_LIVE_VOICE").unwrap_or_else(|_| "Kore".into()),
+            }),
             transcription_url: "https://api.openai.com/v1/audio/transcriptions".into(),
             codex_bin: env::var("BOB_CODEX_BIN")
                 .unwrap_or_else(|_| "codex".into())

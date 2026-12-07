@@ -82,9 +82,11 @@ class BobService : LifecycleService() {
             wakeLock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bob:listening").apply { acquire() }
             scope.launch {
                 try {
-                    val talker = RussianSpeaker(this@BobService).also { speaker = it }
-                    try { talker.initialize(); talker.configure(prefs.ttsVoice, prefs.ttsRate) }
-                    catch (e: Exception) { currentCoroutineContext().ensureActive(); BobRuntime.state.update { it.copy(voiceMissing = true) }; throw e }
+                    if (prefs.voiceProvider == VoiceProvider.LOCAL) {
+                        val talker = RussianSpeaker(this@BobService).also { speaker = it }
+                        try { talker.initialize(); talker.configure(prefs.ttsVoice, prefs.ttsRate) }
+                        catch (e: Exception) { currentCoroutineContext().ensureActive(); BobRuntime.state.update { it.copy(voiceMissing = true) }; throw e }
+                    }
                     val engine = VoiceEngine(this@BobService, scope,
                         onTrigger = { BobRuntime.status("Слушаю пробуждение…") },
                         onClip = { clip -> scope.launch { acceptClip(clip) } },
@@ -337,6 +339,9 @@ class BobService : LifecycleService() {
         interaction.activity(InteractionActivity.THINKING); refresh()
         turn = scope.launch {
             var draft: LibraryDatabase.Message? = null
+            val liveVoice = prefs.voiceProvider == VoiceProvider.GEMINI_LIVE
+            val liveSpeaker = if (liveVoice) LiveAudioSpeaker(this@BobService, this) else null
+            var liveMuted = recording != null
             var requestRevision = interaction.revision
             try {
                 val routed = if (clip == null) CommandRouter.route(local, true) else null
@@ -344,7 +349,7 @@ class BobService : LifecycleService() {
                 if (retry == null && explicitIds == null && localOperation(local)) { if (interaction.activity in setOf(InteractionActivity.THINKING, InteractionActivity.IDLE)) idle(); return@launch }
                 val session = ensureDialog(); val revision = interaction.revision
                 requestRevision = revision
-                val transcript = if (clip == null) local else when (prefs.transcriptionEngine) {
+                val transcript = if (clip == null) local else if (liveVoice) null else when (prefs.transcriptionEngine) {
                     TranscriptionEngine.VOSK -> if (waking) local else clip.localTranscript!!.getOrThrow()
                     TranscriptionEngine.ANDROID -> AndroidSpeechTranscriber.transcribe(this@BobService, clip.wav).let { if (waking) CommandRouter.stripWake(it) else it }
                     TranscriptionEngine.OPENAI -> null
@@ -380,11 +385,32 @@ class BobService : LifecycleService() {
                 val payload = (savedPayload ?: JSONObject()).put("id", message.id).put("device_id", prefs.deviceId).put("session_id", session).put("revision", revision)
                     .put("text", savedPayload?.opt("text") ?: transcript ?: JSONObject.NULL).put("audio", savedPayload?.opt("audio") ?: if (transcript == null) android.util.Base64.encodeToString(clip!!.wav, android.util.Base64.NO_WRAP) else JSONObject.NULL)
                     .put("attachments", attachments).put("device_context", deviceContext(message.text))
+                if (liveVoice) payload.put("voice_provider", VoiceProvider.GEMINI_LIVE.name).put("transcript_hint", local)
+                else { payload.remove("voice_provider"); payload.remove("transcript_hint") }
                 withContext(Dispatchers.IO) {
                     payloadFile.parentFile?.mkdirs()
                     payloadFile.outputStream().use { it.write(payload.toString().toByteArray()); it.fd.sync() }
                 }
-                val response = requestTurn(payload, message, session, revision)
+                val response = requestTurn(payload, message, session, revision, beforeAction = { action ->
+                    if (liveVoice && action.optString("name") == "capture.video_start") { liveMuted = true; liveSpeaker?.close(); voice?.playback(null) }
+                }) { event ->
+                    check(liveVoice && interaction.accepts(session, revision)) { "Диалог изменился" }
+                    when (event.getString("type")) {
+                        "voice_text" -> {
+                            val answer = event.getString("text")
+                            check(answer.length <= 16_000) { "Слишком длинный ответ AI-сервиса" }
+                            if (!liveMuted) voice?.playback(answer)
+                            BobRuntime.state.update { it.copy(answer = answer) }
+                        }
+                        "audio" -> {
+                            check(event.getInt("sample_rate") == 24000) { "Неподдерживаемый звук AI-сервиса" }
+                            if (!liveMuted) liveSpeaker!!.append(android.util.Base64.decode(event.getString("data"), android.util.Base64.DEFAULT))
+                            if (!liveMuted && interaction.activity != InteractionActivity.SPEAKING) {
+                                interaction.activity(InteractionActivity.SPEAKING); refresh(); BobRuntime.status("Говорит · AI-сервис")
+                            }
+                        }
+                    }
+                }
                 if (!interaction.accepts(session, revision) || response.getLong("revision") != revision || response.getString("session_id") != session || response.getString("request_id") != message.id) return@launch
                 requestId = null; payloadFile.delete()
                 message.text = response.getString("transcript"); message.status = "sent"; library.index.save(message)
@@ -395,7 +421,9 @@ class BobService : LifecycleService() {
                 if (action != null && actionResult != null) runCatching { backend!!.json("/v1/tool-results", JSONObject().put("id", action.getString("id")).put("turn_id", message.id).put("revision", revision).put("result", actionResult).put("expires_at", action.getLong("expires_at"))) }
                 BobRuntime.state.update { it.copy(transcript = message.text, answer = actionResult?.optString("message")?.takeIf { it.isNotEmpty() } ?: response.getString("answer")) }
                 refresh()
-                if (interaction.mode == ListeningMode.AWAKE && recording == null && queuedSend == null) {
+                if (liveVoice) {
+                    if (!liveMuted && interaction.accepts(session, revision)) liveSpeaker?.finish()
+                } else if (interaction.mode == ListeningMode.AWAKE && recording == null && queuedSend == null) {
                     interaction.activity(InteractionActivity.SPEAKING); voice?.playback(BobRuntime.state.value.answer); refresh()
                     try { speaker?.speak(BobRuntime.state.value.answer) } finally { voice?.playback(null) }
                 }
@@ -408,17 +436,20 @@ class BobService : LifecycleService() {
                 if (e is BackendException && e.code == "session_not_found" && interaction.revision == requestRevision) recoverMissingSession()
                 idle(e.russianMessage("Не удалось ответить. Файлы и черновик сохранены"))
             } finally {
+                liveSpeaker?.close()
+                if (liveVoice) voice?.playback(null)
                 draft?.let { if (it.status == "sending") { it.status = "draft"; library.index.save(it) } }
                 refresh()
             }
         }
     }
     /** Tool requests arrive immediately on the same connection as the model turn. */
-    private suspend fun requestTurn(payload: JSONObject, message: LibraryDatabase.Message, session: String, revision: Long): JSONObject {
+    private suspend fun requestTurn(payload: JSONObject, message: LibraryDatabase.Message, session: String, revision: Long, beforeAction: (JSONObject) -> Unit = {}, voiceEvent: (JSONObject) -> Unit = {}): JSONObject {
         val handled = mutableSetOf<String>()
-        return backend!!.turn(payload) { action ->
+        return backend!!.turn(payload, voiceEvent) { action ->
             check(interaction.accepts(session, revision)) { "Диалог изменился" }
             check(handled.add(action.getString("id"))) { "Действие уже принято" }
+            beforeAction(action)
             captureForModel(action, message, session, revision).also {
                 currentCoroutineContext().ensureActive()
                 check(interaction.accepts(session, revision)) { "Диалог изменился" }

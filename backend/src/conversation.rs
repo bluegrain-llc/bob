@@ -31,6 +31,7 @@ fn missing_session() -> ApiError {
 }
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
+        .route("/v1/voice", get(voice_configuration))
         .route("/v1/transcribe", post(transcription))
         .route("/v1/tools", post(direct_tool))
         .route("/v1/sessions", get(sessions).post(create))
@@ -42,6 +43,11 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/v1/turns/{id}/cancel", post(cancel))
         .route("/v1/tool-results", post(tool_result))
         .route("/v1/configuration", get(configuration))
+}
+async fn voice_configuration(State(s): State<AppState>) -> Json<Value> {
+    Json(
+        json!({"gemini_live":{"available":s.config.gemini_live.is_some(),"model":s.config.gemini_live.as_ref().map(|config| &config.model)}}),
+    )
 }
 #[derive(Deserialize)]
 struct Search {
@@ -231,6 +237,10 @@ pub(super) struct Turn {
     revision: i64,
     text: Option<String>,
     audio: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    voice_provider: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    transcript_hint: Option<String>,
     #[serde(default)]
     attachments: Vec<Attachment>,
     #[serde(default)]
@@ -361,12 +371,30 @@ pub(super) async fn run_turn(
     mut b: Turn,
     events: Option<tokio::sync::mpsc::Sender<Value>>,
 ) -> Result<Json<Value>, ApiError> {
-    if b.text.is_some() == b.audio.is_some()
+    let live_requested = b.voice_provider.as_deref() == Some("GEMINI_LIVE");
+    if b.voice_provider
+        .as_deref()
+        .is_some_and(|provider| !["LOCAL", "GEMINI_LIVE"].contains(&provider))
+        || b.transcript_hint
+            .as_ref()
+            .is_some_and(|hint| hint.len() > 16_000)
+        || b.text.is_some() == b.audio.is_some()
         || b.attachments.len() > 4
         || b.device_context.to_string().len() > 100_000
     {
         return Err(invalid());
     }
+    if live_requested && s.config.gemini_live.is_none() {
+        return Err(gemini_live::unavailable());
+    }
+    if live_requested && events.is_none() {
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "voice_socket_required",
+            "Для AI-сервиса используйте голосовое соединение приложения",
+        ));
+    }
+    let live_events = events.clone();
     let fingerprint = format!(
         "{:x}",
         Sha256::digest(serde_json::to_vec(&b).map_err(storage)?)
@@ -449,7 +477,8 @@ pub(super) async fn run_turn(
         id: id.clone(),
     };
     let operation = async {
-        let text = if let Some(text) = b.text.take() {
+        let mut live_audio = None;
+        let mut text = if let Some(text) = b.text.take() {
             text.trim().to_owned()
         } else {
             let bytes = BASE64_STANDARD
@@ -459,7 +488,15 @@ pub(super) async fn run_turn(
                 return Err(invalid());
             }
             validate_audio(&bytes)?;
-            transcribe(&s, bytes).await?
+            if live_requested {
+                live_audio = Some(bytes);
+                b.transcript_hint
+                    .take()
+                    .filter(|text| !text.trim().is_empty())
+                    .unwrap_or_else(|| "Голосовой вопрос".into())
+            } else {
+                transcribe(&s, bytes).await?
+            }
         };
         if text.is_empty() || text.len() > 16_000 {
             return Err(invalid());
@@ -549,6 +586,7 @@ pub(super) async fn run_turn(
             }
         }
         if let ConversationProvider::DeepSeek { model, .. } = &config.conversation_provider
+            && !live_requested
             && model != deepseek::MODEL
         {
             if b.device_context.is_null() {
@@ -596,39 +634,69 @@ pub(super) async fn run_turn(
         let mut results = Vec::new();
         let mut action = Value::Null;
         let mut answer = String::new();
+        let mut live = if live_requested {
+            Some(
+                gemini_live::Session::connect(
+                    config
+                        .gemini_live
+                        .as_ref()
+                        .ok_or_else(gemini_live::unavailable)?,
+                    live_events.ok_or_else(gemini_live::unavailable)?,
+                    b.id,
+                )
+                .await?,
+            )
+        } else {
+            None
+        };
         for step in 0..=6 {
             let prompt = json!({"history":history,"question":text,"attachments":references,"previous_tool_results":previous_results,"tool_results":results,"device_context":b.device_context,"configuration_dialog":config_session,"settings":settings}).to_string();
-            let raw = match &config.conversation_provider {
-                ConversationProvider::OpenAi { .. } => {
-                    openai::run(&s, &config, &prompt, &images).await?
+            let raw = if let Some(live) = live.as_mut() {
+                let output = live
+                    .step(&prompt, &images, live_audio.as_deref(), step == 0)
+                    .await?;
+                if live_audio.is_some() && !live.transcript.trim().is_empty() {
+                    text = live.transcript.trim().to_owned();
                 }
-                ConversationProvider::DeepSeek {
-                    api_key,
-                    endpoint,
-                    model,
-                    ..
-                } => deepseek::run(&s, &config, api_key, endpoint, model, &prompt, &images).await?,
-                ConversationProvider::Gemini {
-                    api_key,
-                    endpoint,
-                    model,
-                } => gemini::run(&s, &config, api_key, endpoint, model, &prompt, &images).await?,
-                ConversationProvider::Claude { binary, model } => {
-                    claude::run(&config, binary, model, &prompt, &images).await?
-                }
-                ConversationProvider::Codex
-                    if config.codex_transport == CodexTransport::AppServer =>
-                {
-                    codex_server::run(&s, &config, &prompt, &images).await?
-                }
-                ConversationProvider::Codex => {
-                    run_codex_output(
-                        &config,
-                        &prompt,
-                        &images,
-                        Some(include_str!("bob_instructions.txt")),
-                    )
-                    .await?
+                output
+            } else {
+                match &config.conversation_provider {
+                    ConversationProvider::OpenAi { .. } => {
+                        openai::run(&s, &config, &prompt, &images).await?
+                    }
+                    ConversationProvider::DeepSeek {
+                        api_key,
+                        endpoint,
+                        model,
+                        ..
+                    } => {
+                        deepseek::run(&s, &config, api_key, endpoint, model, &prompt, &images)
+                            .await?
+                    }
+                    ConversationProvider::Gemini {
+                        api_key,
+                        endpoint,
+                        model,
+                    } => {
+                        gemini::run(&s, &config, api_key, endpoint, model, &prompt, &images).await?
+                    }
+                    ConversationProvider::Claude { binary, model } => {
+                        claude::run(&config, binary, model, &prompt, &images).await?
+                    }
+                    ConversationProvider::Codex
+                        if config.codex_transport == CodexTransport::AppServer =>
+                    {
+                        codex_server::run(&s, &config, &prompt, &images).await?
+                    }
+                    ConversationProvider::Codex => {
+                        run_codex_output(
+                            &config,
+                            &prompt,
+                            &images,
+                            Some(include_str!("bob_instructions.txt")),
+                        )
+                        .await?
+                    }
                 }
             };
             #[derive(Deserialize)]
@@ -775,6 +843,16 @@ pub(super) async fn run_turn(
             }
             if result.get("device_action").is_some() {
                 action = result["device_action"].clone();
+                if let Some(live) = live.as_mut() {
+                    let context = json!({"tool_result":result,"status":"Действие подготовлено, но ещё не применено на устройстве. Кратко сообщи об этом голосом. Больше не вызывай инструменты в этом ходе."}).to_string();
+                    let spoken: Output =
+                        serde_json::from_str(&live.step(&context, &images, None, false).await?)
+                            .map_err(storage)?;
+                    if spoken.tool != "none" {
+                        return Err(invalid());
+                    }
+                    answer = spoken.answer;
+                }
                 break;
             }
             results.push(json!({"tool":output.tool,"result":result}));
@@ -782,7 +860,7 @@ pub(super) async fn run_turn(
         if answer.trim().is_empty() {
             answer = "Действие подготовлено".into();
         }
-        let response = json!({"request_id":b.id,"session_id":b.session_id,"revision":b.revision,"transcript":text,"answer":answer,"action":action});
+        let response = json!({"request_id":b.id,"session_id":b.session_id,"revision":b.revision,"transcript":text,"answer":answer,"action":action,"voice_provider":if live_requested { "GEMINI_LIVE" } else { "LOCAL" }});
         let mut db = s.store.0.lock().unwrap();
         let tx = db.transaction().map_err(storage)?;
         let valid:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM turns t JOIN devices d ON t.owner=d.owner AND t.device=d.id WHERE t.owner=?1 AND t.id=?2 AND t.status='running' AND d.revision=t.revision AND d.selected=t.session)",params![u.0,id],|r|r.get(0)).map_err(storage)?;

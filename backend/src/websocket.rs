@@ -87,6 +87,11 @@ async fn serve(mut socket: WebSocket, s: AppState, owner: Identity) {
             }
             result = async { running.as_mut().expect("guarded active turn").task.as_mut().await }, if running.is_some() => {
                 let id = running.take().expect("completed turn").id;
+                // Audio/text events queued by the completed future must precede
+                // its result; otherwise the client could miss the final PCM chunk.
+                while let Ok(event) = incoming.try_recv() {
+                    if event["request_id"] == id.to_string() && send(&mut socket, event).await.is_err() { return; }
+                }
                 let output = match result {
                     Ok(Json(response)) => json!({"type":"result","request_id":id,"response":response}),
                     Err(e) => error(Some(id), e),

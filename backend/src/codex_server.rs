@@ -27,7 +27,7 @@ const PREPARED_TTL: Duration = Duration::from_secs(30);
 struct PreparedThread {
     id: String,
     model: String,
-    created: std::time::Instant,
+    created: tokio::time::Instant,
     _directory: tempfile::TempDir,
 }
 
@@ -372,7 +372,7 @@ impl Server {
                 .as_deref()
                 .unwrap_or("gpt-6.1-terra")
                 .to_owned(),
-            created: std::time::Instant::now(),
+            created: tokio::time::Instant::now(),
             _directory: directory,
         })
     }
@@ -630,6 +630,7 @@ mod tests {
                 codex_model_catalog: None,
                 codex_prepare_thread: false,
                 conversation_provider: ConversationProvider::Codex,
+                gemini_live: None,
                 work_root: work,
                 diagnostics_root: None,
                 transcription_timeout: Duration::from_secs(1),
@@ -742,10 +743,24 @@ mod tests {
     #[tokio::test]
     async fn timeout_rejects_late_response_and_restarts_cleanly() {
         let f = Fixture::new();
-        let e = f.answer("hang").await.unwrap_err();
+        let answer = f.answer("hang");
+        tokio::pin!(answer);
+        let marker = f.state.config.work_root.join("descendant");
+        // Complete real subprocess startup before advancing the request clock.
+        tokio::select! {
+            result = &mut answer => panic!("Hanging request completed before clock advancement: {result:?}"),
+            () = wait_for(|| marker.exists()) => {}
+        }
+        let descendant = std::fs::read_to_string(marker).unwrap().parse().unwrap();
+        tokio::time::pause();
+        // Poll once without letting Tokio auto-advance an idle paused runtime.
+        assert!(futures_util::FutureExt::now_or_never(answer.as_mut()).is_none());
+        tokio::time::advance(f.state.config.codex_timeout).await;
+        let e = answer.await.unwrap_err();
+        tokio::time::resume();
         assert_eq!(e.code, "agent_timeout");
         let pid = f.pids()[0];
-        wait_for(|| !running(pid)).await;
+        wait_for(|| !running(pid) && !running(descendant)).await;
         assert!(f.state.codex_server.lock().await.is_none());
         assert!(f.answer("normal").await.is_ok());
         assert_eq!(2, f.pids().len());
@@ -969,7 +984,27 @@ mod tests {
         f.state.config.codex_prepare_thread = true;
         warm(&f.state);
         let id = prepared(&f).await;
-        timeout(PREPARED_TTL + Duration::from_secs(3), async {
+        // Start the real subprocess before pausing time. Advance only the TTL;
+        // resume before waiting on its unsubscribe response and later requests.
+        tokio::time::pause();
+        tokio::time::advance(PREPARED_TTL - Duration::from_secs(1)).await;
+        assert_eq!(
+            f.state
+                .codex_server
+                .lock()
+                .await
+                .as_ref()
+                .unwrap()
+                .prepared
+                .as_ref()
+                .unwrap()
+                .id,
+            id
+        );
+        assert!(!f.state.config.work_root.join("unsubscribed").exists());
+        tokio::time::advance(Duration::from_secs(1)).await;
+        tokio::time::resume();
+        timeout(Duration::from_secs(3), async {
             loop {
                 let empty = f
                     .state

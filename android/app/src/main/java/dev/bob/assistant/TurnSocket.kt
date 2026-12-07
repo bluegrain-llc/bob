@@ -68,7 +68,7 @@ internal class TurnSocket(private val client: OkHttpClient, private val prefs: B
             active?.close(error)
         }
     }
-    suspend fun turn(payload: JSONObject, action: suspend (JSONObject) -> JSONObject): JSONObject = turns.withLock {
+    suspend fun turn(payload: JSONObject, voiceEvent: (JSONObject) -> Unit = {}, action: suspend (JSONObject) -> JSONObject): JSONObject = turns.withLock {
         val connection = connect()
         val id = payload.getString("id")
         val messages = Channel<JSONObject>(16)
@@ -79,6 +79,7 @@ internal class TurnSocket(private val client: OkHttpClient, private val prefs: B
             withTimeout(160_000) {
                 for (message in messages) {
                     when (message.getString("type")) {
+                        "audio", "voice_text" -> voiceEvent(message)
                         "action" -> {
                             val request = message.getJSONObject("action")
                             val result = action(request)

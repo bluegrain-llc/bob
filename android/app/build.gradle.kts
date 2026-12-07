@@ -14,8 +14,8 @@ android {
         applicationId = "dev.bob.assistant"
         minSdk = 30
         targetSdk = 35
-        versionCode = 20
-        versionName = "0.5.1"
+        versionCode = 21
+        versionName = "0.6.0"
         // Parked until explicitly re-enabled in source; no runtime setting enables it.
         buildConfigField("boolean", "HEADSET_ENABLED", "false")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -57,5 +57,15 @@ dependencies {
     androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }
 
-// A fresh checkout must fetch the exact model before packaging an APK.
-tasks.named("preBuild") { doFirst { check(file("src/main/assets/vosk-model-small-ru-0.22/am/final.mdl").exists()) { "Run ../scripts/fetch-model.sh before building Bob" } } }
+// Only asset packaging needs the model; JVM tests and lint work without it.
+val verifySpeechModel by tasks.registering {
+    // Capture the file at configuration time, not the Gradle script at execution.
+    val acousticModel = layout.projectDirectory.file("src/main/assets/vosk-model-small-ru-0.22/am/final.mdl").asFile
+    doLast {
+        check(acousticModel.isFile) { "Run ../scripts/fetch-model.sh before building Bob" }
+    }
+}
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+    // A separate prerequisite also runs when merged assets come from cache.
+    dependsOn(verifySpeechModel)
+}
