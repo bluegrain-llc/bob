@@ -6092,3 +6092,286 @@ shutil.copyfile(source/'catalog.sqlite3',destination/'catalog.sqlite3')
     f.assert_clean();
     }).await.expect("authenticated freeze test exceeded 60 seconds");
 }
+
+#[tokio::test]
+#[ignore = "Requires retained pinned source catalog; run explicitly with GARAGEAID_TEST_CATALOG"]
+async fn fault_readiness_authenticated_ai_and_helper_preserve_context_and_integrity() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+    use serde_json::json;
+    use sha2::{Digest, Sha256};
+    let script = r#"
+import json
+data=json.loads(sys.stdin.read());results=data.get('tool_results',[])
+if not results:
+    output={'answer':'','tool':'diagnostics.query','arguments':json.dumps(dict(operation='phone_captures',query='',dataset='',year=''))}
+elif 'event_index' not in results[-1]['result']:
+    capture=results[-1]['result']['results'][0]['capture_id']
+    output={'answer':'','tool':'diagnostics.phone_analysis','arguments':json.dumps(dict(capture_id=capture,event_index=0,message_offset=0))}
+else:
+    r=results[-1]['result'];a,b=r['results']
+    assert r['raw_capture_integrity_verified'] and r['source_integrity_verified']
+    assert a['interpretation']['codes']==['P0130'] and b['interpretation']['codes']==[]
+    assert r['event_capture_complete'] is False and r['incomplete'][0]['ecu']=='7EA'
+    assert all(x['selected_value'] is None and x['complete_vehicle_fault_inventory'] is False for x in r['results'])
+    output={'answer':json.dumps(r),'tool':'none','arguments':'{}'}
+pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(json.dumps(output))
+"#;
+    let f = Fixture::new(script, Duration::ZERO, StatusCode::OK).await;
+    let root = f.config.diagnostics_root.as_ref().unwrap();
+    let source = std::env::var("GARAGEAID_TEST_CATALOG").expect("GARAGEAID_TEST_CATALOG");
+    let prepare = tokio::time::timeout(Duration::from_secs(30), tokio::process::Command::new("python3")
+        .kill_on_drop(true)
+        .current_dir(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .parent()
+                .unwrap(),
+        )
+        .args([
+            "-c",
+            r#"
+import json,sys,shutil
+from pathlib import Path
+from diagnostics import emission_faults
+from diagnostics.fault_readiness_vectors import cases
+source,destination=map(Path,sys.argv[1:])
+names=set(emission_faults.review()['source_sha256'])
+names.update(json.loads(Path('diagnostics/readiness-reviews.json').read_bytes())['source_sha256'])
+destination.mkdir(parents=True,exist_ok=True)
+(destination/'fault-readiness-vectors.json').write_text(json.dumps(cases()))
+for name in names:
+    path=destination/name;path.parent.mkdir(parents=True,exist_ok=True)
+    shutil.copyfile(source/name,path)
+shutil.copyfile(source/'catalog.sqlite3',destination/'catalog.sqlite3')
+"#,
+            &source,
+            root.to_str().unwrap(),
+        ])
+        .output()).await.expect("fault-readiness source preparation exceeded 30 seconds").unwrap();
+    assert!(
+        prepare.status.success(),
+        "{}",
+        String::from_utf8_lossy(&prepare.stderr)
+    );
+    let cases: serde_json::Value=serde_json::from_slice(&std::fs::read(root.join("fault-readiness-vectors.json")).unwrap()).unwrap();
+    let mut body = json!({"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"synthetic-fault-readiness","dataset":"Ford-F-150","year":2000},"adapter":"simulator","events":cases.as_array().unwrap().iter().find(|c|c["name"]=="mixed_partial_faults").unwrap()["events"]});
+    let receipt = f.post_json("/v1/diagnostics/captures", body.clone()).await;
+    assert_eq!(receipt.status(), StatusCode::OK);
+    let receipt: serde_json::Value = receipt.json().await.unwrap();
+    assert_eq!(receipt["status"], "raw_pending_decode");
+    let id = receipt["capture_id"].as_str().unwrap();
+    let raw = root.join("captures").join(format!("{id}.json"));
+    let original = std::fs::read(&raw).unwrap();
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let response = f
+        .post_json(
+            "/v1/turns",
+            f.turn_body(device, session, 1, "Interpret retained fault-readiness frame"),
+        )
+        .await;
+    let status = response.status();
+    let ai: serde_json::Value = response.json().await.unwrap();
+    assert_eq!(status, StatusCode::OK, "{ai}");
+    let ai: serde_json::Value = serde_json::from_str(ai["answer"].as_str().unwrap()).unwrap();
+    let args = json!({"capture_id":id,"event_index":0,"message_offset":0});
+    let response = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Inspect fault-readiness",
+                "diagnostics.phone_analysis",
+                args.clone(),
+            ),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let helper = response.json::<serde_json::Value>().await.unwrap();
+    assert_eq!(helper,ai);
+    // Exercise the real authenticated production route across every protocol,
+    // malformed reply and monitor polarity vector; expected semantics come from Python.
+    for case in cases.as_array().unwrap(){
+        body["events"]=case["events"].clone();
+        let response=f.post_json("/v1/diagnostics/captures",body.clone()).await;
+        assert_eq!(response.status(),StatusCode::OK,"{}",case["name"]);
+        let receipt:serde_json::Value=response.json().await.unwrap();
+        let response=f.post_json("/v1/tools",f.tool_body(device,session,1,"Retained emissions parity","diagnostics.phone_analysis",json!({"capture_id":receipt["capture_id"],"event_index":0,"message_offset":0}))).await;
+        let status=response.status();let actual:serde_json::Value=response.json().await.unwrap();
+        assert_eq!(status,StatusCode::OK,"{} {actual}",case["name"]);
+        assert_eq!(actual["event_capture_complete"],case["parsed"]["capture_complete"]);
+        assert_eq!(actual["incomplete"],case["parsed"]["incomplete"]);
+        assert_eq!(actual["results"].as_array().unwrap().len(),case["expected"].as_array().unwrap().len());
+        for (i,expected) in case["expected"].as_array().unwrap().iter().enumerate(){
+            let row=&actual["results"][i];
+            assert_eq!(row["reply"]["ecu"],case["parsed"]["messages"][i]["ecu"]);
+            if expected.is_null(){assert!(row["interpretation"].is_null());continue;}
+            for (key,value) in expected.as_object().unwrap(){
+                if ["limits","layout_source","layout_sources","catalog_ready"].contains(&key.as_str()){continue;}
+                assert_eq!(&row["interpretation"][key],value,"{} {key}",case["name"]);
+            }
+        }
+    }
+    println!("{} authenticated fault/readiness parity cases passed",cases.as_array().unwrap().len());
+    assert_eq!(std::fs::read(&raw).unwrap(), original);
+    let mut injected = args.clone();
+    injected["owner"] = json!("owner");
+    assert_eq!(
+        f.post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Injected owner",
+                "diagnostics.phone_analysis",
+                injected
+            )
+        )
+        .await
+        .status(),
+        StatusCode::BAD_REQUEST
+    );
+
+    // A separately authenticated user must learn nothing, even with a valid ID.
+    let other_token = "fault-readiness-other-owner-token-000000000000000000";
+    let store = rusqlite::Connection::open(f.config.work_root.with_extension("sqlite3")).unwrap();
+    store
+        .execute(
+            "INSERT INTO users VALUES(?1,?2)",
+            rusqlite::params![
+                uuid::Uuid::new_v4().to_string(),
+                Sha256::digest(other_token.as_bytes()).to_vec()
+            ],
+        )
+        .unwrap();
+    drop(store);
+    let other = reqwest::Client::new();
+    let other_device = uuid::Uuid::new_v4();
+    let other_session = uuid::Uuid::new_v4();
+    assert_eq!(
+        other
+            .post(format!("{}/v1/sessions", f.url))
+            .bearer_auth(other_token)
+            .json(&json!({"id":other_session,"title":"other"}))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(other.post(format!("{}/v1/device-events",f.url)).bearer_auth(other_token).json(&json!({"id":uuid::Uuid::new_v4(),"device_id":other_device,"revision":1,"selected_session_id":other_session,"kind":"select","expires_at":epoch()+30})).send().await.unwrap().status(),StatusCode::OK);
+    let response = other
+        .post(format!("{}/v1/tools", f.url))
+        .bearer_auth(other_token)
+        .json(&f.tool_body(
+            other_device,
+            other_session,
+            1,
+            "Private fault-readiness",
+            "diagnostics.phone_analysis",
+            args.clone(),
+        ))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.json::<serde_json::Value>().await.unwrap()["results"],
+        json!([])
+    );
+    // Exercise missing and corrupt fault-layout evidence.
+    for file in [
+        "protocol-references/j1979-2002/j1979-2002.pdf",
+        "references/secdev--scapy/scapy/contrib/automotive/obd/services.py",
+    ] {
+        let path = root.join(file);
+        let bytes = std::fs::read(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(
+            f.post_json(
+                "/v1/tools",
+                f.tool_body(
+                    device,
+                    session,
+                    1,
+                    "Missing source",
+                    "diagnostics.phone_analysis",
+                    args.clone()
+                )
+            )
+            .await
+            .status(),
+            StatusCode::SERVICE_UNAVAILABLE
+        );
+        std::fs::write(&path, b"corrupt").unwrap();
+        assert_eq!(
+            f.post_json(
+                "/v1/tools",
+                f.tool_body(
+                    device,
+                    session,
+                    1,
+                    "Corrupt source",
+                    "diagnostics.phone_analysis",
+                    args.clone()
+                )
+            )
+            .await
+            .status(),
+            StatusCode::SERVICE_UNAVAILABLE
+        );
+        std::fs::write(path, bytes).unwrap();
+    }
+    body["events"]=cases.as_array().unwrap().iter().find(|c|c["name"]=="mixed_partial_readiness").unwrap()["events"].clone();
+    let r=f.post_json("/v1/diagnostics/captures",body.clone()).await.json::<serde_json::Value>().await.unwrap();
+    let readiness_args=json!({"capture_id":r["capture_id"],"event_index":0,"message_offset":0});
+    for file in ["references/brendan-w--python-OBD/obd/decoders.py","references/brendan-w--python-OBD/obd/codes.py","references/brendan-w--python-OBD/LICENSE"]{
+        let path=root.join(file);let original=std::fs::read(&path).unwrap();
+        for corrupt in [false,true]{
+            if corrupt {std::fs::write(&path,b"corrupt").unwrap();}else{std::fs::remove_file(&path).unwrap();}
+            assert_eq!(f.post_json("/v1/tools",f.tool_body(device,session,1,"Unavailable readiness evidence","diagnostics.phone_analysis",readiness_args.clone())).await.status(),StatusCode::SERVICE_UNAVAILABLE);
+        }
+        std::fs::write(path,original).unwrap();
+    }
+    let raw_result = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Receipt",
+                "diagnostics.query",
+                json!({"operation":"phone_captures","query":id,"dataset":"","year":""}),
+            ),
+        )
+        .await
+        .json::<serde_json::Value>()
+        .await
+        .unwrap();
+    assert_eq!(raw_result["results"][0]["status"], "raw_pending_decode");
+    assert_eq!(std::fs::read(&raw).unwrap(), original);
+    std::fs::write(&raw, b"corrupt").unwrap();
+    assert_eq!(
+        f.post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Corrupt raw",
+                "diagnostics.phone_analysis",
+                args
+            )
+        )
+        .await
+        .status(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    f.assert_clean();
+    }).await.expect("authenticated fault-readiness test exceeded 60 seconds");
+}

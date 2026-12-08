@@ -2867,3 +2867,21 @@ See [the current runtime and eighteen checkpoint preparation guide](../docs/toyo
 Exact source-frame selection, P3/P4 placement and both conversion contexts now
 have independent native/Python implementations. Installed engine/ECU-to-source
 recipe joins remain an explicit open requirement of issue #35.
+
+## Native retained faults and readiness
+
+The authenticated native `diagnostics.phone_analysis` operation also interprets
+retained Service03/07/0A faults and Service01 PID01 readiness, per complete
+response address. It shares reviewed Python semantics, preserves legacy fragment,
+unchecked checksum and unreviewed legacy0A limits, and exposes MIL/count and
+spark/compression monitors without inspection or health conclusions. See
+[the native contract and validation command](../docs/obd-fault-readiness.md).
+Raw receipts stay `raw_pending_decode`; no DTC clearing or connection occurs.
+
+Fault execution requires every retained source/hash in
+`emission-fault-reviews.json`, including the external SAE APR2002 PDF. The public
+priority pack lacks those external prerequisites and fails closed. PID01
+requires the python-OBD originals/license listed in `readiness-reviews.json`.
+These prerequisites are checked after authenticated owner and raw-hash checks.
+Missing/corrupt evidence preserves the saved raw capture. Pack expansion is
+separate work; no copyrighted source asset is redistributed here.

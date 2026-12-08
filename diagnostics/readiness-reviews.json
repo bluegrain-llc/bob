@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-12-08",
+  "purpose": "Reuse reviewed standard_obd PID01 layout, including unnamed positions and incomplete polarity; no inspection or health verdict.",
+  "sources": [
+    {
+      "url": "https://github.com/brendan-w/python-OBD/blob/a378bdd81d58c67d08050e4244173a9a7dbda73d/obd/decoders.py#L280",
+      "sha256": "7a167d553e38338415853de03d5877622550d3ded4038aaa3f8f8c724357b1e3",
+      "license": "GPL-2.0-or-later",
+      "scope": "PID 01 bit layout and incomplete-bit polarity"
+    },
+    {
+      "url": "https://github.com/brendan-w/python-OBD/blob/a378bdd81d58c67d08050e4244173a9a7dbda73d/obd/codes.py#L2108",
+      "sha256": "926e454460e1af1c570050485f4f9d2b959adc24a861fbf2dbc020b332ef4f8e",
+      "license": "GPL-2.0-or-later",
+      "scope": "Spark/compression monitor labels; unnamed positions stay uninterpreted"
+    },
+    {
+      "url": "https://github.com/secdev/scapy/blob/9192d1460fdf2770526394e3f26d2ea1e26f7409/scapy/contrib/automotive/obd/pid/pids_00_1F.py#L17",
+      "sha256": "7f2b0814d9418c2df8fe38f26fb681c9d5350925dbd20e61765c0c8187ba18af",
+      "license": "GPL-2.0-only",
+      "scope": "PID 00 bitmap bit order only. Its PID 01 layout disagrees with python-OBD and is NOT used for readiness."
+    }
+  ],
+  "source_sha256": {
+    "references/brendan-w--python-OBD/obd/decoders.py": "7a167d553e38338415853de03d5877622550d3ded4038aaa3f8f8c724357b1e3",
+    "references/brendan-w--python-OBD/obd/codes.py": "926e454460e1af1c570050485f4f9d2b959adc24a861fbf2dbc020b332ef4f8e",
+    "references/brendan-w--python-OBD/LICENSE": "a45d0bb572ed792ed34627a72621834b3ba92aab6e2cc4e04301dee7a728d753"
+  }
+}
