@@ -72,12 +72,22 @@ JVM tests and lint.
 
 ## Automated checks
 
-GitHub Actions runs [backend checks](../.github/workflows/backend.yml) and
-[Android checks](../.github/workflows/android.yml) independently on pull requests
-and pushes to `main`. Path filters run only the affected stack; each workflow's
-own changes trigger its checks. Documentation-only changes skip both. Manual
-workflow dispatch is also available. A newer run cancels an older run for the
-same workflow and ref.
+GitHub Actions runs [backend checks](../.github/workflows/backend.yml),
+[Android checks](../.github/workflows/android.yml),
+[diagnostic checks](../.github/workflows/diagnostics.yml) and
+[tooling checks](../.github/workflows/tooling.yml) independently on pull requests
+and pushes to `main`. Path filters run the affected suites; each workflow's own
+changes trigger its checks. Diagnostic changes also run Rust checks because the
+backend embeds diagnostic review data and tests its Python-generated catalogs.
+Script changes run tooling tests without starting Rust or diagnostic checks.
+Workflow changes always run tooling tests. Documentation-only changes skip the
+checks. Manual workflow dispatch is also available. A newer run cancels an older
+run for the same workflow and ref.
+
+Diagnostic checks install the pinned fixture dependency and run all diagnostic
+Python tests. Tooling checks run configuration and release Python tests once per
+change. Signed releases call these same workflows and require both suites,
+backend checks and Android checks before building release artifacts.
 
 The backend job runs formatting, Clippy and all Rust unit/integration tests with
 the lockfile and Rust 1.93.0. It installs bubblewrap and permits user namespaces

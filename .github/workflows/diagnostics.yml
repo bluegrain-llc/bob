@@ -1,0 +1,36 @@
+name: Diagnostic checks
+
+on:
+  pull_request:
+    paths:
+      - 'diagnostics/**'
+      - '.github/workflows/diagnostics.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'diagnostics/**'
+      - '.github/workflows/diagnostics.yml'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: diagnostics-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  diagnostics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Prepare diagnostic fixture dependency
+        run: |
+          python3 -m venv .venv-diagnostics
+          .venv-diagnostics/bin/pip install -r diagnostics/requirements-data.txt
+      - name: Run generated diagnostic tests
+        run: .venv-diagnostics/bin/python -m unittest discover -s diagnostics -p 'test_*.py'
