@@ -234,7 +234,8 @@ fn validate(c: &Capture) -> Result<(), ApiError> {
             "020500", "020C00", "020D00",
         ]
         .contains(&event.request.as_str())
-            || core_readings::Snapshot::selected(&event.request);
+            || core_readings::Snapshot::selected(&event.request)
+            || freeze_frame::selected(&event.request);
         if !(1..=9).contains(&event.protocol)
             || !valid_request
             || event.text.len() > 8192
@@ -537,7 +538,7 @@ mod tests {
                 row["id"]
             );
         }
-        for request in ["015C", "0102", "0141", "020501"] {
+        for request in ["015C", "0102", "0141", "02050000"] {
             let mut value = payload();
             value["events"][0]["request"] = json!(request);
             assert!(

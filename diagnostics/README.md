@@ -2347,7 +2347,51 @@ native `diagnostics.query` operation `observations`. Full owner inspection keeps
 raw replies, slots and provenance. Native summaries do not execute freeze-frame
 formulas or recheck raw/source files. Reimport the original immutable capture
 to refresh its derived index after a decoder change; stale Python indexes are
-rejected. The generic ELM transport remains conditional on actual adapter and
+rejected.
+
+The separate native `diagnostics.phone_analysis` tool now interprets retained
+Service02 events on demand through both the authenticated AI turn and helper
+endpoint. It first verifies owner and raw-capture hash; the caller supplies only
+`capture_id`, `event_index` and `message_offset`. Retention accepts canonical
+read-only `02 PID frame` requests, including support blocks, unreviewed PIDs and
+additional manufacturer frames. It sends no commands and saves no derived record.
+
+For frame00 quantities, `interpretation` preserves the supplied-response Python
+formula result and original42/PID/frame payload. `selected_value` additionally
+requires exactly one earlier cause request/reply reporting a stored frame, and
+an earlier ordered Service02 support chain, in this capture with the same full
+reported ECU address/protocol/frame. Another ECU, Service01 support, future
+context, duplicate attempts, incomplete streams or out-of-order bitmap chains
+cannot establish that join. `cause` and `support` expose the context checks.
+Cause0000, missing/unsupported/malformed evidence, negative/pending responses and
+source-null candidates remain distinct from numeric zero. Nonzero manufacturer
+frames have no reviewed quantity layout. All four standard-core source-review
+issues and their arithmetic alternatives remain visible. Reported routes and
+installed identity remain unverified, and legacy checksum bytes stay unchecked.
+
+Native Service02 execution requires the retained source root configured through
+`GARAGEAID_DIAGNOSTICS_ROOT`: every file/hash in `emission-fault-reviews.json`,
+plus the standard-core source/license files, SAEJ1979 provenance and matching
+compiled definitions in `catalog.sqlite3` for a selected quantity. Layout
+verification is exposed in `freeze_frame_source`; formula verification is
+separate in `formula_source_integrity_verified`. Missing or altered evidence
+returns unavailable while the original `raw_pending_decode` receipt stays intact.
+The redistributable priority pack omits the SAE J1979 PDF and some Scapy layout
+inputs, so that pack alone does not execute this tool's Service02 path. The PDF
+remains external evidence; its public mirror does not grant redistribution rights.
+
+Run the generated parity/join cases with `cargo test --manifest-path
+backend/Cargo.toml --lib freeze_frame`. With the full pinned retained source root,
+run the normally ignored source/authentication checks explicitly:
+
+```sh
+GARAGEAID_TEST_CATALOG=/path/to/retained/obd-catalog cargo test --manifest-path backend/Cargo.toml retained_freeze_sources_owner_hash_and_python_parity -- --ignored
+GARAGEAID_TEST_CATALOG=/path/to/retained/obd-catalog cargo test --manifest-path backend/Cargo.toml freeze_frame_authenticated_ai_and_helper_preserve_context_and_integrity -- --ignored
+```
+
+These are synthetic supplied-response checks, not physical vehicle validation.
+Later consented connections and problem reports supply physical validation.
+The generic ELM transport remains conditional on actual adapter and
 vehicle protocol support; phone Bluetooth/USB acquisition remains open.
 
 Source review and independent wire facts are in

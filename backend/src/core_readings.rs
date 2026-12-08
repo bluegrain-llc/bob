@@ -22,7 +22,7 @@ fn unavailable() -> ApiError {
 fn sha(data: &[u8]) -> String {
     format!("{:x}", Sha256::digest(data))
 }
-fn read(path: &Path, expected: Option<&str>, limit: u64) -> Result<Vec<u8>, ApiError> {
+pub(super) fn read(path: &Path, expected: Option<&str>, limit: u64) -> Result<Vec<u8>, ApiError> {
     for p in path.ancestors().filter(|p| !p.as_os_str().is_empty()) {
         if std::fs::symlink_metadata(p)
             .map_err(|_| unavailable())?
@@ -342,7 +342,37 @@ with standard_fixture(root) as review:
         if !payload.starts_with(&[0x41, pid]) {
             return Err("service_PID_echo_mismatch".into());
         }
-        let data = &payload[2..];
+        self.quantity(request, &payload[2..], result)
+    }
+
+    // Apply the pinned arithmetic directly to Service02 data, preserving its wire context.
+    pub(super) fn freeze_quantity(
+        &self,
+        request: &str,
+        data: &[u8],
+        mut result: Value,
+    ) -> Result<Value, String> {
+        let reading = self
+            .readings
+            .get(request)
+            .ok_or("outside_selected_core_scope")?;
+        result["unit"] = reading.review["expected_source_unit"].clone();
+        result["source_issue_ids"] = reading.review["source_issue_ids"].clone();
+        result["source"] = reading.source.clone();
+        result["quantity_interpretation"] =
+            json!("selected_core_formula_with_original_Service02_context");
+        result["validity_note"] = json!(
+            "Stored frame and cause must be established separately from the same ECU/frame/route; no current-value substitution or cross-event joining is performed."
+        );
+        self.quantity(request, data, result)
+    }
+
+    fn quantity(&self, request: &str, data: &[u8], mut result: Value) -> Result<Value, String> {
+        let reading = self
+            .readings
+            .get(request)
+            .ok_or("outside_selected_core_scope")?;
+        let row = &reading.review;
         let width = row["byte_width"].as_u64().ok_or("invalid_width")? as usize;
         if data.len() < width || data.len() > reading.maximum {
             return Err("truncated_or_excess_quantity_bytes".into());

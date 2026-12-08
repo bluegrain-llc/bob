@@ -5837,3 +5837,256 @@ async fn honda_owner_upload_is_immutable_scoped_and_readable_by_native_helper() 
         f.assert_clean();
     }).await.expect("Honda API test exceeded 30 seconds");
 }
+
+#[tokio::test]
+#[ignore = "Requires retained pinned source catalog; run explicitly with GARAGEAID_TEST_CATALOG"]
+async fn freeze_frame_authenticated_ai_and_helper_preserve_context_and_integrity() {
+    use serde_json::json;
+    use sha2::{Digest, Sha256};
+    let script = r#"
+import json
+data=json.loads(sys.stdin.read());results=data.get('tool_results',[])
+if not results:
+    output={'answer':'','tool':'diagnostics.query','arguments':json.dumps(dict(operation='phone_captures',query='',dataset='',year=''))}
+elif 'event_index' not in results[-1]['result']:
+    capture=results[-1]['result']['results'][0]['capture_id']
+    output={'answer':'','tool':'diagnostics.phone_analysis','arguments':json.dumps(dict(capture_id=capture,event_index=2,message_offset=0))}
+else:
+    r=results[-1]['result'];a,b=r['results']
+    assert r['raw_capture_integrity_verified'] and r['source_integrity_verified']
+    assert a['selected_value']==1726 and a['interpretation']['payload']=='420C001AF8'
+    assert a['cause']['observation']['cause_dtc']=='P0130'
+    assert a['support']['status']=='advertised_in_earlier_same_address_frame_reply'
+    assert a['interpretation']['source_review_required'] is True
+    assert b['selected_value'] is None and b['status']=='frame_reported_not_stored'
+    output={'answer':json.dumps({'capture_id':r['capture_id'],'selected_values':[x['selected_value'] for x in r['results']],'statuses':[x['status'] for x in r['results']]}),'tool':'none','arguments':'{}'}
+pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(json.dumps(output))
+"#;
+    let f = Fixture::new(script, Duration::ZERO, StatusCode::OK).await;
+    let root = f.config.diagnostics_root.as_ref().unwrap();
+    let source = std::env::var("GARAGEAID_TEST_CATALOG").expect("GARAGEAID_TEST_CATALOG");
+    let prepare = std::process::Command::new("python3")
+        .current_dir(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .parent()
+                .unwrap(),
+        )
+        .args([
+            "-c",
+            r#"
+import json,sys,shutil
+from pathlib import Path
+from diagnostics import standard_core,emission_faults
+source,destination=map(Path,sys.argv[1:])
+names=set(emission_faults.review()['source_sha256'])
+for name,folder in [('obdb','sources/SAEJ1979'),('python_obd','references/brendan-w--python-OBD')]:
+    names.update(folder+'/'+p for p in standard_core.REVIEW['sources'][name]['hashes'])
+names.add('sources/SAEJ1979/provenance.json')
+for name in names:
+    path=destination/name;path.parent.mkdir(parents=True,exist_ok=True)
+    shutil.copyfile(source/name,path)
+shutil.copyfile(source/'catalog.sqlite3',destination/'catalog.sqlite3')
+"#,
+            &source,
+            root.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        prepare.status.success(),
+        "{}",
+        String::from_utf8_lossy(&prepare.stderr)
+    );
+    let body = json!({"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"synthetic-freeze","dataset":"Ford-F-150","year":2000},"adapter":"simulator","events":[
+        {"observed_at":"2026-12-07T12:00:00Z","protocol":6,"request":"020200","text":"7E8 05 42 02 00 01 30\r7E9 05 42 02 00 00 00\r"},
+        {"observed_at":"2026-12-07T12:00:00Z","protocol":6,"request":"020000","text":"7E8 07 42 00 00 FF FF FF FF\r7E9 07 42 00 00 FF FF FF FF\r"},
+        {"observed_at":"2026-12-07T12:00:00Z","protocol":6,"request":"020C00","text":"7E8 05 42 0C 00 1A F8\r7E9 05 42 0C 00 00 00\r"}]});
+    let receipt = f.post_json("/v1/diagnostics/captures", body).await;
+    assert_eq!(receipt.status(), StatusCode::OK);
+    let receipt: serde_json::Value = receipt.json().await.unwrap();
+    assert_eq!(receipt["status"], "raw_pending_decode");
+    let id = receipt["capture_id"].as_str().unwrap();
+    let raw = root.join("captures").join(format!("{id}.json"));
+    let original = std::fs::read(&raw).unwrap();
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let response = f
+        .post_json(
+            "/v1/turns",
+            f.turn_body(device, session, 1, "Interpret retained freeze frame"),
+        )
+        .await;
+    let status = response.status();
+    let ai: serde_json::Value = response.json().await.unwrap();
+    assert_eq!(status, StatusCode::OK, "{ai}");
+    let ai: serde_json::Value = serde_json::from_str(ai["answer"].as_str().unwrap()).unwrap();
+    let args = json!({"capture_id":id,"event_index":2,"message_offset":0});
+    let response = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Inspect freeze",
+                "diagnostics.phone_analysis",
+                args.clone(),
+            ),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let helper = response.json::<serde_json::Value>().await.unwrap();
+    assert_eq!(
+        json!({"capture_id":helper["capture_id"],"selected_values":[helper["results"][0]["selected_value"],helper["results"][1]["selected_value"]],"statuses":[helper["results"][0]["status"],helper["results"][1]["status"]]}),
+        ai
+    );
+    assert_eq!(std::fs::read(&raw).unwrap(), original);
+    let mut injected = args.clone();
+    injected["owner"] = json!("owner");
+    assert_eq!(
+        f.post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Injected owner",
+                "diagnostics.phone_analysis",
+                injected
+            )
+        )
+        .await
+        .status(),
+        StatusCode::BAD_REQUEST
+    );
+
+    // A separately authenticated user must learn nothing, even with a valid ID.
+    let other_token = "freeze-other-owner-token-000000000000000000";
+    let store = rusqlite::Connection::open(f.config.work_root.with_extension("sqlite3")).unwrap();
+    store
+        .execute(
+            "INSERT INTO users VALUES(?1,?2)",
+            rusqlite::params![
+                uuid::Uuid::new_v4().to_string(),
+                Sha256::digest(other_token.as_bytes()).to_vec()
+            ],
+        )
+        .unwrap();
+    drop(store);
+    let other = reqwest::Client::new();
+    let other_device = uuid::Uuid::new_v4();
+    let other_session = uuid::Uuid::new_v4();
+    assert_eq!(
+        other
+            .post(format!("{}/v1/sessions", f.url))
+            .bearer_auth(other_token)
+            .json(&json!({"id":other_session,"title":"other"}))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(other.post(format!("{}/v1/device-events",f.url)).bearer_auth(other_token).json(&json!({"id":uuid::Uuid::new_v4(),"device_id":other_device,"revision":1,"selected_session_id":other_session,"kind":"select","expires_at":epoch()+30})).send().await.unwrap().status(),StatusCode::OK);
+    let response = other
+        .post(format!("{}/v1/tools", f.url))
+        .bearer_auth(other_token)
+        .json(&f.tool_body(
+            other_device,
+            other_session,
+            1,
+            "Private freeze",
+            "diagnostics.phone_analysis",
+            args.clone(),
+        ))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.json::<serde_json::Value>().await.unwrap()["results"],
+        json!([])
+    );
+    // Exercise missing layout evidence, corrupt layout evidence, and corrupt formula evidence.
+    for file in [
+        "protocol-references/j1979-2002/j1979-2002.pdf",
+        "references/secdev--scapy/scapy/contrib/automotive/obd/services.py",
+        "sources/SAEJ1979/LICENSE",
+    ] {
+        let path = root.join(file);
+        let bytes = std::fs::read(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(
+            f.post_json(
+                "/v1/tools",
+                f.tool_body(
+                    device,
+                    session,
+                    1,
+                    "Missing source",
+                    "diagnostics.phone_analysis",
+                    args.clone()
+                )
+            )
+            .await
+            .status(),
+            StatusCode::SERVICE_UNAVAILABLE
+        );
+        std::fs::write(&path, b"corrupt").unwrap();
+        assert_eq!(
+            f.post_json(
+                "/v1/tools",
+                f.tool_body(
+                    device,
+                    session,
+                    1,
+                    "Corrupt source",
+                    "diagnostics.phone_analysis",
+                    args.clone()
+                )
+            )
+            .await
+            .status(),
+            StatusCode::SERVICE_UNAVAILABLE
+        );
+        std::fs::write(path, bytes).unwrap();
+    }
+    let raw_result = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Receipt",
+                "diagnostics.query",
+                json!({"operation":"phone_captures","query":id,"dataset":"","year":""}),
+            ),
+        )
+        .await
+        .json::<serde_json::Value>()
+        .await
+        .unwrap();
+    assert_eq!(raw_result["results"][0]["status"], "raw_pending_decode");
+    assert_eq!(std::fs::read(&raw).unwrap(), original);
+    std::fs::write(&raw, b"corrupt").unwrap();
+    assert_eq!(
+        f.post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Corrupt raw",
+                "diagnostics.phone_analysis",
+                args
+            )
+        )
+        .await
+        .status(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    f.assert_clean();
+}

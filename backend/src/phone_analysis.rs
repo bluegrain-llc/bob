@@ -10,7 +10,7 @@ struct Query {
     event_index: u8,
     message_offset: u32,
 }
-const LIMITS: &str = "Owner-supplied standard OBD interpretation candidates. Reported protocol/address and vehicle labels are unverified. Source ranges are encoding limits, not healthy ranges. Legacy checksum bytes are retained but unchecked. No outgoing route/session identity, installed engine/ECU fitment, complete module scan, vehicle connection, persistent derived observation or programming operation is established. Fault/readiness and freeze-frame interpretation are separate tools.";
+const LIMITS: &str = "Owner-supplied standard OBD interpretation candidates. Reported protocol/address and vehicle labels are unverified. Source ranges are encoding limits, not healthy ranges. Legacy checksum bytes are retained but unchecked. No outgoing route/session identity, installed engine/ECU fitment, complete module scan, vehicle connection, persistent derived observation or programming operation is established. Fault/readiness interpretation is separate. Retained Service02 frame00 quantities require earlier cause and support evidence from the same full ECU address/protocol/frame; outgoing routing remains unverified.";
 
 fn support(events: &[Value], event_index: usize, protocol: u8, ecu: &str, pid: u8) -> Value {
     let mut base = 0_u8;
@@ -92,7 +92,7 @@ fn support(events: &[Value], event_index: usize, protocol: u8, ecu: &str, pid: u
         "meaning":"Earlier events from the same retained capture and reported protocol/full address only. Never unions ECUs or uses future replies. Outgoing routing and authenticated ECU identity are not recorded."})
 }
 
-fn analyze(
+pub(super) fn analyze(
     doc: &Value,
     event_index: usize,
     offset: usize,
@@ -134,7 +134,20 @@ fn analyze(
         let matching = messages.iter().filter(|m| m["ecu"] == ecu).count();
         let mut row = json!({"message_index":index,"reply":message,"interpretation":null,"selected_value":null,
             "same_address_reply_count":matching,"source_integrity_verified":false,"support":null});
-        if message["status"] != "positive_response" {
+        if freeze_frame::selected(request) {
+            row["source_integrity_verified"] = json!(source.is_some());
+            let freeze = freeze_frame::row(
+                doc,
+                event_index,
+                message,
+                matching,
+                incomplete.iter().any(|m| m["ecu"] == ecu),
+                source,
+            );
+            row.as_object_mut()
+                .unwrap()
+                .extend(freeze.as_object().unwrap().clone());
+        } else if message["status"] != "positive_response" {
             row["status"] = if message["status"] == "negative_response"
                 && message["negative_response_code"] == "78"
             {
@@ -293,7 +306,8 @@ pub(super) fn query_with_roots(
             .ok_or_else(ApiError::invalid)? as u8,
         request,
     );
-    let needs_source = core_readings::Snapshot::selected(request)
+    let needs_source = (core_readings::Snapshot::selected(request)
+        || freeze_frame::core_request(request).is_some())
         && parsed.as_ref().is_ok_and(|p| {
             p["messages"].as_array().is_some_and(|m| {
                 m.iter()
@@ -307,12 +321,25 @@ pub(super) fn query_with_roots(
     } else {
         None
     };
+    let freeze_source = if freeze_frame::selected(request) {
+        Some(freeze_frame::audit(root)?)
+    } else {
+        None
+    };
     let mut result = analyze(
         doc,
         q.event_index as usize,
         q.message_offset as usize,
         source.as_ref(),
     )?;
+    if let Some(layout) = freeze_source {
+        result["source_integrity_verified"] = json!(true);
+        result["formula_source_integrity_verified"] = json!(source.is_some());
+        result["freeze_frame_source"] = layout;
+        result["freeze_frame_join_limits"] = json!(
+            "Only one earlier request/reply per context from this capture is eligible. Same full reported ECU/protocol/frame only; no future evidence or Service01 support. Bitmap chain must be observed in order. Repeated attempts remain ambiguous. Outgoing routes, checksum validation and installed identity are not established."
+        );
+    }
     if standard_identity::selected(request) {
         result["standard_identity"] =
             standard_identity::analyze(root, doc, q.event_index as usize)?;
