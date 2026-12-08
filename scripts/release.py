@@ -49,6 +49,15 @@ def checked_assets(directory, version):
     return hashes
 
 
+def find_release(repo, tag):
+    pages = json.loads(run('gh', 'api', '--paginate', '--slurp',
+                           f'repos/{repo}/releases?per_page=100'))
+    releases = [release for page in pages for release in page if release['tag_name'] == tag]
+    if len(releases) > 1:
+        raise ValueError('Multiple releases have the requested tag')
+    return releases[0] if releases else None
+
+
 def publish(root, tag, commit):
     version = metadata(root, 'refs/tags/' + tag)['version']
     if not re.fullmatch(r'[0-9a-f]{40}', commit):
@@ -59,10 +68,8 @@ def publish(root, tag, commit):
     repo = json.loads(run('gh', 'repo', 'view', '--json', 'nameWithOwner'))['nameWithOwner']
     if run('gh', 'api', f'repos/{repo}/commits/{tag}', '--jq', '.sha').strip() != commit:
         raise ValueError('Release tag moved away from the verified commit')
-    existing = json.loads(run('gh', 'api', '--paginate', '--slurp', f'repos/{repo}/releases?per_page=100'))
-    releases = [release for page in existing for release in page if release['tag_name'] == tag]
-    if releases:
-        release = releases[0]
+    release = find_release(repo, tag)
+    if release:
         if not release['draft']:
             raise ValueError('Refusing to modify an already published release')
         if release['target_commitish'] != commit:
@@ -75,9 +82,13 @@ def publish(root, tag, commit):
             'The Linux archive includes the rebuilt backend and verified Montero/Traverse catalog. '
             'Verify downloads using SHA256SUMS. No backend service is deployed. '
             'Play upload still requires matching Play Console signing configuration.')
+        release = find_release(repo, tag)
+        if not release or not release['draft'] or release['target_commitish'] != commit:
+            raise ValueError('Created draft does not match the verified commit')
     run('gh', 'release', 'upload', tag, '--repo', repo, '--clobber',
         *(str(directory / name) for name in sorted(hashes)))
-    uploaded = json.loads(run('gh', 'api', f'repos/{repo}/releases/tags/{tag}'))
+    # The tag endpoint can omit drafts; use the ID returned by the authenticated list.
+    uploaded = json.loads(run('gh', 'api', f"repos/{repo}/releases/{release['id']}"))
     if (not uploaded['draft'] or uploaded['target_commitish'] != commit
             or {asset['name']: asset.get('digest') for asset in uploaded['assets']} != hashes):
         raise ValueError('Uploaded release asset digests do not match; release remains a draft')
