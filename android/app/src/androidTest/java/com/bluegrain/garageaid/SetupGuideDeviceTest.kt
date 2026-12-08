@@ -1,0 +1,136 @@
+package com.bluegrain.garageaid
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.File
+
+class SetupGuideDeviceTest {
+    @Test fun contextualQuestionsUseReadOnlyAIAndNeverReplayAnAction() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = GarageAidPreferences(context)
+        val url = prefs.serverUrl; val token = prefs.token
+        val server = MockWebServer()
+        val requests = java.util.concurrent.LinkedBlockingQueue<JSONObject>()
+        server.enqueue(MockResponse().setBody("{\"gemini_live\":{\"available\":false}}"))
+        server.enqueue(MockResponse().setBody("{}"))
+        server.enqueue(MockResponse().setBody("{}"))
+        server.enqueue(MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                val message = JSONObject(text)
+                if (message.optString("type") != "turn") return
+                val request = message.getJSONObject("request"); requests.put(request)
+                val event = JSONObject().put("request_id", request.getString("id"))
+                if (requests.size == 1) event.put("type", "result").put("response", JSONObject().put("answer", "Your shared camera is used for both photos and video."))
+                else event.put("type", "action").put("action", JSONObject().put("id", "must-not-run").put("name", "capture.photo"))
+                webSocket.send(event.toString())
+            }
+        }))
+        server.start()
+        prefs.serverUrl = server.url("/").toString().trimEnd('/'); prefs.token = "setup-fixture-token-0000000000000000000000"
+        val client = SetupGuideClient(prefs)
+        try {
+            assertFalse(client.available())
+            assertTrue(withTimeout(10_000) { client.ask("Why one camera?", 2, false, JSONObject().put("camera", "camera:0")) }.contains("both photos and video"))
+            val request = checkNotNull(requests.peek())
+            assertTrue(request.getJSONObject("device_context").getBoolean("setup_guide"))
+            assertEquals(0, request.getJSONObject("device_context").getJSONObject("capabilities").length())
+            assertFalse(request.has("voice_provider"))
+            assertEquals(2, request.getJSONObject("device_context").getInt("step"))
+            val failure = runCatching { withTimeout(10_000) { client.ask("Take a photo", 2, true, JSONObject()) } }.exceptionOrNull()
+            assertNotNull("Setup must reject device actions", failure)
+            assertEquals("No failed question is automatically resubmitted", 2, requests.size)
+            assertEquals(VoiceProvider.GEMINI_LIVE.name, requests.last().getString("voice_provider"))
+        } finally { client.close(); server.shutdown(); prefs.serverUrl = url; prefs.token = token }
+    }
+    @Test fun illustratedSetupPersistsAndFinishesWithoutStartingListening() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
+        val before = storage.all.toMap()
+        val runtime = GarageAidRuntime.state.value
+        val device = UiDevice.getInstance(instrumentation)
+        var activity: android.app.Activity? = null
+        try {
+            storage.edit().putBoolean("setup_complete", false).putInt("setup_step", 0).remove("helper_name").remove("voice_provider").commit()
+            GarageAidRuntime.state.value = GarageAidState(needsResume = true)
+            assertEquals(VoiceProvider.GEMINI_LIVE, GarageAidPreferences(context).voiceProvider)
+            activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            assertNotNull(device.wait(Until.findObject(By.text("Let’s get you ready.")), 10_000))
+            assertNotNull(device.findObject(By.text("Let’s set up")))
+            screenshot(device, context, "setup-welcome.png")
+            device.findObject(By.text("Let’s set up")).click()
+            assertNotNull(device.wait(Until.findObject(By.text("What should I answer to?")), 5000))
+            device.findObject(By.text("Sam")).click()
+            device.findObject(By.text("Continue")).click()
+            assertNotNull(device.wait(Until.findObject(By.text("Show me your point of view.")), 5000))
+            screenshot(device, context, "setup-camera.png")
+            instrumentation.runOnMainSync { activity.recreate() }
+            assertNotNull(device.wait(Until.findObject(By.text("Show me your point of view.")), 5000))
+            assertFalse(GarageAidPreferences(context).setupComplete)
+            assertEquals("Sam", GarageAidPreferences(context).helperName)
+            device.findObject(By.text("Continue")).click()
+            assertNotNull(device.wait(Until.findObject(By.text("You’re in control of access.")), 5000))
+            screenshot(device, context, "setup-permissions.png")
+            device.findObject(By.text("Continue")).click()
+            assertNotNull(device.wait(Until.findObject(By.text("Keep the useful moments.")), 5000))
+            device.findObject(By.text("Continue")).click()
+            assertNotNull(device.wait(Until.findObject(By.text("All set. Let’s get to work.")), 5000))
+            screenshot(device, context, "setup-review.png")
+            assertNotNull(device.wait(Until.findObject(By.text("Finish setup")), 5000))
+            device.wait(Until.findObject(By.text("Finish setup")), 5000).click()
+            assertTrue(GarageAidPreferences(context).setupComplete)
+            assertFalse(GarageAidRuntime.state.value.running)
+            assertNull(device.findObject(By.text("All set. Let’s get to work.")))
+        } finally {
+            instrumentation.runOnMainSync { activity?.finish() }
+            val editor = storage.edit().clear()
+            before.forEach { (key,value) -> when (value) {
+                is String -> editor.putString(key,value); is Boolean -> editor.putBoolean(key,value)
+                is Int -> editor.putInt(key,value); is Long -> editor.putLong(key,value); is Float -> editor.putFloat(key,value)
+                is Set<*> -> { @Suppress("UNCHECKED_CAST") editor.putStringSet(key,value as Set<String>) }
+            } }
+            editor.commit(); GarageAidRuntime.state.value = runtime
+        }
+    }
+    @Test fun cameraRetentionAndSharedSelectionSurvivePreferencesRecreation() {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        val storage=context.getSharedPreferences("garageaid",Context.MODE_PRIVATE)
+        val keys=listOf("source","video_source","active_camera","camera_last_use","camera_pending")
+        val previous=storage.all.filterKeys { it in keys }
+        try {
+            val prefs=GarageAidPreferences(context)
+            prefs.setConfiguredCamera("camera:0");prefs.selectCamera("camera:1")
+            assertEquals("camera:1",GarageAidPreferences(context).videoSource)
+            prefs.cameraUsed("camera:1",System.currentTimeMillis()-119_000)
+            assertEquals("camera:1",GarageAidPreferences(context).photoSource)
+            prefs.cameraUsed("camera:1",System.currentTimeMillis()-120_001)
+            assertEquals("camera:0",GarageAidPreferences(context).videoSource)
+            prefs.selectCamera("camera:1")
+            assertEquals("camera:1",GarageAidPreferences(context).photoSource)
+            assertEquals("camera:0",prefs.configuredCamera)
+        } finally {
+            val edit=storage.edit();keys.forEach { edit.remove(it) }
+            previous.forEach { (key,value)->when(value){ is String->edit.putString(key,value);is Long->edit.putLong(key,value);is Boolean->edit.putBoolean(key,value) } };edit.commit()
+        }
+    }
+    private fun screenshot(device: UiDevice, context: Context, name: String) {
+        device.waitForIdle()
+        android.os.SystemClock.sleep(5500) // Let transient system notification banners leave the capture.
+        device.takeScreenshot(File(context.getExternalFilesDir(null), name))
+    }
+}

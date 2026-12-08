@@ -40,6 +40,9 @@ class GarageAidService : LifecycleService() {
     private var remoteConfirmation: String? = null
     private var screenData: Intent? = null
     private var starting = false
+    private var recordingCamera: String? = null
+    private var recordingLastTouch = 0L
+    private val voiceAvailability = VoiceAvailability()
     override fun onCreate() {
         super.onCreate(); prefs = GarageAidPreferences(this); library = LocalLibrary(this, prefs); library.recover()
         interaction = InteractionCoordinator(prefs.selectedDialog?.takeIf { library.index.session(it) != null }, prefs.selectionRevision + 1)
@@ -93,7 +96,7 @@ class GarageAidService : LifecycleService() {
                         onError = { message -> scope.launch { fail(message) } },
                         onAudioLevel = { level -> GarageAidRuntime.state.update { it.copy(audioLevel = level) } },
                         onHypothesis = { GarageAidRuntime.voiceDiagnostics?.invoke("wake: $it") },
-                        helperName = prefs.helperName, dialogMode = true, onPcm = { samples, length, offset -> recording?.append(samples, length, offset, voice?.sampleTimeNanos ?: android.os.SystemClock.elapsedRealtimeNanos()) })
+                        helperName = prefs.helperName, dialogMode = true, onPcm = { samples, length, offset -> recording?.append(samples, length, offset, voice?.sampleTimeNanos ?: android.os.SystemClock.elapsedRealtimeNanos()); recordingCamera?.let { if (System.currentTimeMillis() - recordingLastTouch >= 1000) { recordingLastTouch = System.currentTimeMillis(); prefs.cameraUsed(it) } } })
                     voice = engine; engine.start(); idle()
                 } catch (e: Exception) { currentCoroutineContext().ensureActive(); fail(e.userMessage("Could not start GarageAid. Check permissions")) }
             }
@@ -115,7 +118,7 @@ class GarageAidService : LifecycleService() {
         voice?.setAwake(interaction.mode == ListeningMode.AWAKE); voice?.resume()
         refresh()
         if (interaction.mode == ListeningMode.ASLEEP) GarageAidRuntime.state.update { it.copy(needsScreenConsent = false, needsCameraPermission = false) }
-        GarageAidRuntime.status(message ?: if (recording != null) "Recording video with audio. Say: ${prefs.helperName}, stop recording" else if (interaction.mode == ListeningMode.ASLEEP) "Asleep. Say: ${prefs.helperName}, wake up" else "Listening. Ask a question or say: ${prefs.helperName}, sleep")
+        GarageAidRuntime.status(message ?: if (recording != null) "Recording video with audio. Say: ${prefs.helperName}, stop recording" else if (interaction.mode == ListeningMode.ASLEEP) "Asleep. Say: ${prefs.helperName}, wake up" else if (GarageAidRuntime.state.value.voiceFallback) "Listening with Vosk · Gemini unavailable. Local commands stay on your phone" else "Listening. Ask a question or say: ${prefs.helperName}, sleep")
     }
     private fun cancelWork() {
         preparation?.cancel(); preparation = null
@@ -193,11 +196,22 @@ class GarageAidService : LifecycleService() {
             }
             return
         }
+        val cameraRequest = Regex("^(?:${Regex.escape(prefs.helperName.lowercase())},? )?(?:switch to|use) (?:the )?(front|rear) camera[.!]?$", RegexOption.IGNORE_CASE).matchEntire(text.trim())
+        if (cameraRequest != null && interaction.mode == ListeningMode.AWAKE) {
+            scope.launch {
+                if (recording != null || turn?.isActive == true) { GarageAidRuntime.status("Finish the current action before switching cameras"); return@launch }
+                val camera = CameraInventory.resolve(CameraInventory.list(this@GarageAidService, prefs), cameraRequest.groupValues[1])
+                if (camera == null) idle("That camera is unavailable or ambiguous. Open Devices to choose it")
+                else { prefs.selectCamera(camera); source?.close(); source = null; refresh(); idle("Using the ${cameraRequest.groupValues[1]} camera for photos and video") }
+            }
+            return
+        }
         val command = CommandRouter.route(text, interaction.mode == ListeningMode.AWAKE, prefs.helperName)
         if (command != null) { command(command, null); return }
         if (interaction.mode == ListeningMode.AWAKE) acceptAsk(text)
     }
     private fun acceptAsk(text: String, clip: VoiceClip? = null) {
+        if (Regex("^(?:switch to|use) (?:the )?(front|rear) camera[.!]?$", RegexOption.IGNORE_CASE).matches(text.trim())) { acceptText(text); return }
         if (interaction.activity in setOf(InteractionActivity.IDLE, InteractionActivity.RECORDING)) {
             submit(text, clip); return
         }
@@ -232,7 +246,7 @@ class GarageAidService : LifecycleService() {
             LocalCommand.SLEEP, LocalCommand.CANCEL, LocalCommand.VIDEO_STOP -> {
                 cancelWork()
                 if (command.command == LocalCommand.SLEEP) interaction.sleep()
-                val current = recording; recording = null; voice?.filming(false)
+                val current = recording; recording = null; recordingCamera?.let { prefs.cameraUsed(it) }; recordingCamera = null; voice?.filming(false)
                 if (current != null) {
                     interaction.activity(InteractionActivity.FINALIZING); refresh(); GarageAidRuntime.status("Cleaning and saving video…")
                     turn = scope.launch { try { withContext(NonCancellable) { current.finish(clip?.startSample) }; idle("Video cleaned and saved on your phone") }
@@ -261,28 +275,30 @@ class GarageAidService : LifecycleService() {
             }
         }
     }
-    private suspend fun photo(): LibraryDatabase.Media {
+    private suspend fun photo(camera: String = prefs.source, rememberUse: Boolean = true): LibraryDatabase.Media {
         GarageAidRuntime.status("Taking a photo…")
-        val capture = openSource()
+        val capture = openSource(camera)
         try {
             var frame: VisualFrame? = if (capture is CameraSource || capture is HeadsetSource || capture is UsbCameraSource) capture.capture() else null
             repeat(30) { if (frame == null) { frame = runCatching { capture.capture() }.getOrNull(); if (frame == null) delay(100) } }
-            return withContext(Dispatchers.IO) { library.savePhoto(checkNotNull(frame) { "The source did not provide a photo" }, interaction.selected) }
+            val item = withContext(Dispatchers.IO) { library.savePhoto(checkNotNull(frame) { "The source did not provide a photo" }, interaction.selected) }
+            if (rememberUse) prefs.cameraUsed(camera)
+            return item
         } finally { capture.close(); if (source === capture) source = null; GarageAidRuntime.state.update { it.copy(preview = null) } }
     }
-    private suspend fun openSource(): VisualSource {
+    private suspend fun openSource(camera: String): VisualSource {
         source?.close(); source = null
-        if (supportsVideo(prefs.source)) requireCamera()
-        val types = captureServiceTypes() or if (prefs.photoSource == "screen") ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0
-        if (prefs.source == "screen" && screenData == null) {
+        if (supportsVideo(camera)) requireCamera()
+        val types = captureServiceTypes() or (if (camera == "screen") ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else if (supportsVideo(camera)) ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else 0)
+        if (camera == "screen" && screenData == null) {
             GarageAidRuntime.state.update { it.copy(needsScreenConsent = true) }
             error("Allow screen capture using Screen access, then repeat the command")
         }
         startForeground(1, notification(), types)
-        return (if (prefs.source == "screen") {
+        return (if (camera == "screen") {
             val projection = getSystemService(MediaProjectionManager::class.java).getMediaProjection(android.app.Activity.RESULT_OK, screenData!!); screenData = null
             ScreenSource(this, checkNotNull(projection)) { scope.launch { source?.close(); source = null; GarageAidRuntime.status("Screen sharing ended") } }
-        } else if (prefs.source.startsWith("usb:")) UsbCameraSource.open(this, prefs.source) { GarageAidRuntime.status("The USB camera is unavailable. Connect it and repeat the command") } else if (prefs.source.startsWith("headset:")) HeadsetSource(this, prefs.source) else CameraSource.open(this, this, prefs.source, onFrame = { bitmap -> GarageAidRuntime.state.update { it.copy(preview = bitmap) } }, onLost = { GarageAidRuntime.status("Camera unavailable") })).also { source = it }
+        } else if (camera.startsWith("usb:")) UsbCameraSource.open(this, camera) { GarageAidRuntime.status("The USB camera is unavailable. Connect it and repeat the command") } else if (camera.startsWith("headset:")) HeadsetSource(this, camera) else CameraSource.open(this, this, camera, onFrame = { bitmap -> GarageAidRuntime.state.update { it.copy(preview = bitmap) } }, onLost = { GarageAidRuntime.status("Camera unavailable") })).also { source = it }
     }
     private fun requireCamera() {
         if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -303,11 +319,13 @@ class GarageAidService : LifecycleService() {
         requireCamera()
         source?.close(); source = null
         startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
-        val recorder = VideoRecorder(this, this, library, prefs.videoSource, interaction.selected, scope, prefs.recordingSeconds, prefs.recordingMiB) {
+        val videoCamera = prefs.videoSource
+        val recorder = VideoRecorder(this, this, library, videoCamera, interaction.selected, scope, prefs.recordingSeconds, prefs.recordingMiB) {
             command(RoutedCommand(LocalCommand.VIDEO_STOP), null)
         }
         recorder.start()
         recording = recorder
+        recordingCamera = videoCamera; prefs.cameraUsed(videoCamera)
         interaction.activity(InteractionActivity.RECORDING); voice?.filming(true); refresh(); GarageAidRuntime.status("Recording video with audio. Say: ${prefs.helperName}, stop recording")
     }
     private suspend fun syncSelection(kind: String = "select", expectedRevision: Long? = null) = syncMutex.withLock {
@@ -339,17 +357,18 @@ class GarageAidService : LifecycleService() {
         interaction.activity(InteractionActivity.THINKING); refresh()
         turn = scope.launch {
             var draft: LibraryDatabase.Message? = null
-            val liveVoice = prefs.voiceProvider == VoiceProvider.GEMINI_LIVE
+            val liveVoice = useGeminiVoice()
             val liveSpeaker = if (liveVoice) LiveAudioSpeaker(this@GarageAidService, this) else null
             var liveMuted = recording != null
             var requestRevision = interaction.revision
             try {
+                if (!liveVoice) ensureLocalSpeaker()
                 val routed = if (clip == null) CommandRouter.route(local, true, prefs.helperName) else null
                 if (routed != null) { command(routed, clip); return@launch }
                 if (retry == null && explicitIds == null && localOperation(local)) { if (interaction.activity in setOf(InteractionActivity.THINKING, InteractionActivity.IDLE)) idle(); return@launch }
                 val session = ensureDialog(); val revision = interaction.revision
                 requestRevision = revision
-                val transcript = if (clip == null) local else if (liveVoice) null else when (prefs.transcriptionEngine) {
+                val transcript = if (clip == null) local else if (liveVoice) null else when (if (prefs.voiceProvider == VoiceProvider.GEMINI_LIVE) TranscriptionEngine.VOSK else prefs.transcriptionEngine) {
                     TranscriptionEngine.VOSK -> if (waking) local else clip.localTranscript!!.getOrThrow()
                     TranscriptionEngine.ANDROID -> AndroidSpeechTranscriber.transcribe(this@GarageAidService, clip.wav).let { if (waking) CommandRouter.stripWake(it, prefs.helperName) else it }
                     TranscriptionEngine.OPENAI -> null
@@ -433,8 +452,9 @@ class GarageAidService : LifecycleService() {
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 syncedRevision = null
+                if (liveVoice) { voiceAvailability.failed(android.os.SystemClock.elapsedRealtime()); GarageAidRuntime.state.update { it.copy(voiceFallback = true) }; ensureLocalSpeaker() }
                 if (e is BackendException && e.code == "session_not_found" && interaction.revision == requestRevision) recoverMissingSession()
-                idle(e.userMessage("Could not answer. Your files and draft are saved"))
+                idle(if (liveVoice) "Gemini is unavailable. Vosk is active for your next question. Your draft is saved; no action was repeated" else e.userMessage("Could not answer. Your files and draft are saved"))
             } finally {
                 liveSpeaker?.close()
                 if (liveVoice) voice?.playback(null)
@@ -442,6 +462,20 @@ class GarageAidService : LifecycleService() {
                 refresh()
             }
         }
+    }
+    private suspend fun useGeminiVoice(): Boolean {
+        if (prefs.voiceProvider != VoiceProvider.GEMINI_LIVE) { GarageAidRuntime.state.update { it.copy(voiceFallback = false) }; return false }
+        val available = voiceAvailability.check(true, android.os.SystemClock.elapsedRealtime()) {
+            JSONObject(backend!!.json("/v1/voice")).getJSONObject("gemini_live").getBoolean("available")
+        }
+        GarageAidRuntime.state.update { it.copy(voiceFallback = !available) }
+        return available
+    }
+    private suspend fun ensureLocalSpeaker() {
+        if (speaker != null) return
+        val talker = EnglishSpeaker(this)
+        try { talker.initialize(); talker.configure(prefs.ttsVoice, prefs.ttsRate); speaker = talker }
+        catch (e: Exception) { talker.close(); currentCoroutineContext().ensureActive(); GarageAidRuntime.state.update { it.copy(voiceMissing = true) } }
     }
     /** Tool requests arrive immediately on the same connection as the model turn. */
     private suspend fun requestTurn(payload: JSONObject, message: LibraryDatabase.Message, session: String, revision: Long, beforeAction: (JSONObject) -> Unit = {}, voiceEvent: (JSONObject) -> Unit = {}): JSONObject {
@@ -459,7 +493,10 @@ class GarageAidService : LifecycleService() {
     private suspend fun captureForModel(action: JSONObject, message: LibraryDatabase.Message, session: String, revision: Long): JSONObject {
         val name = action.getString("name")
         val arguments = action.getJSONObject("arguments")
-        check(if (name == "media.view_photo") arguments.length() == 1 && arguments.optString("id").isNotBlank()
+        check(if (name == "cameras.list") arguments.length() == 0
+            else if (name == "cameras.select") arguments.length() == 1 && arguments.optString("id").isNotBlank()
+            else if (name == "cameras.inspect") arguments.length() == 1 && arguments.optJSONArray("ids")?.length() in 1..4
+            else if (name == "media.view_photo") arguments.length() == 1 && arguments.optString("id").isNotBlank()
             else name in setOf("capture.photo", "capture.video_start", "capture.video_stop") && arguments.length() == 0) { "Unknown device action" }
         check(action.getLong("revision") == revision && interaction.accepts(session, revision)
             && action.getLong("expires_at") >= System.currentTimeMillis() / 1000) { "Capture request expired" }
@@ -469,6 +506,35 @@ class GarageAidService : LifecycleService() {
         library.index.save(LibraryDatabase.Action().apply { this.id = id; result = JSONObject().put("error", "Capture was interrupted. Repeat your question").toString() })
         val result = try {
             when (name) {
+                "cameras.list" -> cameraContext()
+                "cameras.select" -> {
+                    check(recording == null) { "Stop and save the video before switching cameras" }
+                    val rows = CameraInventory.list(this, prefs)
+                    val camera = checkNotNull(CameraInventory.resolve(rows, arguments.getString("id"))) { "The selected camera is unavailable. Connect it and tap Continue" }
+                    prefs.selectCamera(camera); source?.close(); source = null; refresh()
+                    cameraContext().put("selected", camera)
+                }
+                "cameras.inspect" -> {
+                    check(recording == null) { "Photos are unavailable during video recording" }
+                    val ids = arguments.getJSONArray("ids").strings()
+                    check(ids.distinct().size == ids.size)
+                    val rows = CameraInventory.list(this, prefs)
+                    val selectedCamera = prefs.source
+                    val attachments = JSONArray(); val errors = JSONArray()
+                    for (camera in ids) {
+                        check(CameraInventory.resolve(rows, camera) == camera) { "Source unavailable" }
+                        try {
+                            val item = withTimeout(20_000) { photo(camera, camera == selectedCamera) }
+                            attachments.put(MediaAttachments.prepare(this, item, prefs, backend!!))
+                            message.attachments = JSONArray((JSONArray(message.attachments).strings() + item.id).distinct()).toString()
+                            library.index.save(message)
+                        } catch (e: Exception) {
+                            currentCoroutineContext().ensureActive()
+                            errors.put(JSONObject().put("source_id", camera).put("error", e.userMessage("This camera view is unavailable. Check its connection and permissions")))
+                        }
+                    }
+                    cameraContext().put("attachments", attachments).put("errors", errors)
+                }
                 "media.view_photo" -> {
                     val item = checkNotNull(library.questionPhotos(session).firstOrNull { it.id == arguments.getString("id") }) { "This photo is unavailable in the current dialog. Attach the photo you need" }
                     GarageAidRuntime.status("Looking at the saved photo…")
@@ -486,7 +552,7 @@ class GarageAidService : LifecycleService() {
                 }
                 "capture.video_stop" -> {
                     val current = checkNotNull(recording) { "No active video recording" }
-                    recording = null; voice?.filming(false); interaction.activity(InteractionActivity.FINALIZING); refresh()
+                    recording = null; recordingCamera?.let { prefs.cameraUsed(it) }; recordingCamera = null; voice?.filming(false); interaction.activity(InteractionActivity.FINALIZING); refresh()
                     GarageAidRuntime.status("Cleaning and saving video…")
                     val item = withContext(NonCancellable) { current.finish() }
                     JSONObject().put("recording", false).put("media", JSONObject().put("id", item.id).put("kind", "video")
@@ -541,7 +607,8 @@ class GarageAidService : LifecycleService() {
                 GarageAidRuntime.state.update { it.copy(dialogSearchQuery = query, dialogSearchMatches = items.map { item -> item.id }) }
                 sessionMatches = items.map { it.id }; report(items.mapIndexed { i, item -> "${i + 1}. ${item.title}, ${date(item.created)}${if (item.closed) ", closed" else ""}" }.joinToString("\n").ifEmpty { "No dialogs found" })
             }
-            words.startsWith("switch to ") -> {
+            words.startsWith("switch to ") && (words.contains("dialog") || words.contains("conversation") ||
+                Regex("^switch to (?:the )?(?:first|second|third|one|two|three|[0-9]+)$").matches(words)) -> {
                 val id = ordinal(words)?.let { sessionMatches.getOrNull(it) }; check(id != null) { "Search for a dialog first, then say its number from the list" }; select(id)
             }
             words.startsWith("start a new dialog") || words.startsWith("new dialog") -> { val title = words.substringAfter("about ", "New dialog"); select(library.newSession(title).id) }
@@ -633,13 +700,13 @@ class GarageAidService : LifecycleService() {
         prefs.previousDialog = interaction.selected; select(library.newSession("GarageAid setup", true).id)
     }
     private fun finishConfiguration() { select(prefs.previousDialog?.takeIf { library.index.session(it) != null }); prefs.previousDialog = null; report("Setup finished") }
-    private fun deviceContext(text: String): JSONObject {
+    private suspend fun deviceContext(text: String): JSONObject {
         val mediaRequest = Regex("photo|video|media|snapshot").containsMatchIn(text.lowercase())
         val ids = if (mediaRequest) library.index.media().take(100).map { it.id } else mediaMatches.take(100)
         val photos = library.questionPhotos(interaction.selected)
         val photoIds = photos.map { it.id }.toSet()
-        return JSONObject().put("helper_name", prefs.helperName)
-        .put("capabilities", JSONObject().put("capture_photo", captureEnabled() && recording == null)
+        return JSONObject().put("helper_name", prefs.helperName).put("cameras", cameraContext())
+        .put("capabilities", JSONObject().put("cameras", captureEnabled() && recording == null).put("capture_photo", captureEnabled() && recording == null)
             .put("view_photo", captureEnabled() && photos.isNotEmpty())
             .put("video_start", captureEnabled() && recording == null && supportsVideo(prefs.videoSource))
             .put("video_stop", captureEnabled() && recording != null))
@@ -651,6 +718,9 @@ class GarageAidService : LifecycleService() {
             .map { library.mediaJson(it).put("can_view", it.id in photoIds) }))
         .put("settings", appSettings())
     }
+    private suspend fun cameraContext() = JSONObject().put("cameras", CameraInventory.list(this, prefs))
+        .put("selected", recordingCamera ?: prefs.source).put("configured_default", prefs.configuredCamera)
+        .put("retention", "Two minutes after last successful use; explicit camera choices take priority until used")
     private fun captureEnabled() = interaction.mode == ListeningMode.AWAKE && interaction.selected?.let { library.index.session(it)?.configuration } != true
     private fun appSettings() = JSONObject().put("transcription_provider", prefs.transcriptionEngine.name).put("tts_rate", prefs.ttsRate).put("tts_voice", prefs.ttsVoice).put("source", prefs.photoSource).put("photo_source", prefs.photoSource).put("video_source", prefs.videoSource).put("recording_seconds", prefs.recordingSeconds).put("recording_mib", prefs.recordingMiB)
     private suspend fun executeAction(action: JSONObject, userText: String): JSONObject {
@@ -731,6 +801,7 @@ class GarageAidService : LifecycleService() {
     }
     override fun onDestroy() {
         val current = recording; recording = null
+        recordingCamera?.let { prefs.cameraUsed(it) }; recordingCamera = null
         val pendingTurn = turn; val pendingId = requestId
         interaction.sleep(); prefs.selectionRevision = interaction.revision
         val selected = interaction.selected; val revision = interaction.revision

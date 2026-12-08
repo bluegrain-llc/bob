@@ -33,12 +33,12 @@ This is a product mechanism, not a claim of market exclusivity or proven repair 
 - After setup, opening GarageAid starts wake-only listening: **Asleep**. **«Garage Aid, wake up»** enters conversational listening: **Listening**. Ordinary speech while asleep does not start AI questions.
 - While awake, complete questions enter the selected dialog without another wake phrase. **«Garage Aid, sleep»** ends conversational listening and retains the dialog. **Stop** releases the microphone and capture resources; wake words cannot work while fully stopped.
 - The main app surfaces are the conversation, dialogs, media library and configuration. Spoken management commands and on-screen actions share the same underlying operations.
-- Photos and video can come from phone cameras or a connected UVC USB camera. Screen capture is a separate photo source. Photo and video sources are selected independently.
+- Photos and video can come from phone cameras or a connected UVC USB camera. The owner now requires one shared camera setting for photos and video; the native app uses this shared default and persists an active override for two minutes after last use, with explicit AI/user selection taking precedence. Screen capture remains a separate photo-only capability outside the shared camera selection.
 - English TTS provides spoken answers, with a written answer retained on screen. During video recording, AI replies stay on screen instead of being spoken into the recording.
 
 ## Capabilities and Constraints
 
-The owner confirmed a future product direction on 2026-12-06: pair different cameras and other hardware, including OBD readers. The native device destination lists available cameras, supports independent photo/video sources, and reserves a clearly unavailable OBD-II row for future adapters. OBD pairing and diagnostic data are proposed features, not current functionality; adapter protocols and compatibility remain undecided.
+The owner confirmed a future product direction on 2026-12-06: pair different cameras and other hardware, including OBD readers. The native device destination lists available cameras, supports a shared photo/video camera selection, and reserves a clearly unavailable OBD-II row for future adapters. OBD pairing and diagnostic data are proposed features, not current functionality; adapter protocols and compatibility remain undecided.
 
 - Dialog selection, history, drafts, settings and ready media persist. Startup and process recovery return to wake-only listening; interrupted requests and device actions are not replayed automatically.
 - Local commands capture photos and start/stop video without uploading the media. A visual question can authorize a model-requested fresh photo or reuse of a relevant photo from the current dialog. Unrelated library photos are not uploaded automatically.
@@ -47,8 +47,8 @@ The owner confirmed a future product direction on 2026-12-06: pair different cam
 - One microphone stream supplies recognition and video audio. Recognition remains available during replies, photo capture and recording; local stop, sleep and cancellation controls remain available offline.
 - Camera/USB permissions and Android screen-capture consent apply. USB compatibility depends on the connected device; duplicate identical USB camera models are rejected rather than selected ambiguously. Bluetooth headset support is currently parked and disabled.
 - Screen video recording is unavailable. Camera video uses H.264/AAC, with default limits of 120 seconds and 200 MiB. Only successfully finalized recordings become available in the library.
-- Local Vosk transcription is the default. Android on-device recognition is an alternative on supported devices; paid OpenAI transcription is an explicit choice. There is no silent paid transcription fallback.
-- AI answers require the configured backend and provider account. Provider changes and credentials are explicit deployment settings; failures do not silently switch accounts or providers.
+- The owner’s required default is Gemini AI voice, with automatic local Vosk recognition when Gemini is unavailable. Initial configuration must not ask for a provider choice. This is implemented with an illustrated native assistant-led guide; see [the binding setup contract](docs/design/onboarding.md). Android on-device and paid OpenAI recognition remain advanced explicit settings.
+- AI answers require the configured backend and provider account. Gemini-to-Vosk voice fallback is required; it does not create offline AI answers or authorize a switch to another paid account. Provider credentials remain deployment settings.
 - Deletion previews identify the affected items and require explicit confirmation. Configuration proposals also require explicit application. Local capture, sending, cancellation and destructive actions must remain distinguishable.
 - Private media and credentials belong in app/private deployment storage. Repository documentation must not include credentials, configured APKs or private camera images.
 
@@ -58,6 +58,7 @@ The owner confirmed a future product direction on 2026-12-06: pair different cam
 
 - The owner selected **GarageAid** and Android application ID **com.bluegrain.garageaid** on 2026-12-07. GarageAid is the product name in every language.
 - On 2026-12-07 the owner requested English defaults for the UI, recognition, commands, TTS, and AI replies, with first-run helper-name selection. The default spoken name is **Garage Aid**; Max, Sam, Jack, and Bob are also available. Settings can change the name after setup. Voice hints and grammars follow the chosen name.
+- On 2026-12-07 the owner made illustrated, assistant-led initial setup a paramount rule: explain every setting being established, default to Gemini with Vosk fallback, and do not ask for a provider choice. The design draft and mandatory rules are in [docs/design/onboarding.md](docs/design/onboarding.md); future changes must preserve them.
 - The assistant, controls, status messages and recovery instructions are English-first. Assistant answers are direct and concise by default.
 - Keep established command terminology, especially **Asleep**, **Listening**, **Stop**, **Dialogs**, **Media** and **Settings**.
 - The existing app icon is at `android/app/src/main/res/drawable/ic_garageaid.xml`.

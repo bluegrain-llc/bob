@@ -70,8 +70,8 @@ def publish(root, tag, commit):
     else:
         run('gh', 'release', 'create', tag, '--repo', repo, '--verify-tag', '--target', commit,
             '--draft', '--title', f'GarageAid {version}', '--generate-notes',
-            '--notes', 'Signed release APK and AAB with empty server/token defaults. '
-            'The APK is not debuggable. Configure the server in Settings. '
+            '--notes', 'Signed release APK and AAB with preconfigured server access. '
+            'The APK is not debuggable. Fresh installs connect without entering a server address or token. '
             'The Linux archive includes the rebuilt backend and verified Montero/Traverse catalog. '
             'Verify downloads using SHA256SUMS. No backend service is deployed. '
             'Play upload still requires matching Play Console signing configuration.')

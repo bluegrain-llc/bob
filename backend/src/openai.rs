@@ -160,7 +160,11 @@ fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
             {
                 return false;
             }
+            if data["device_context"]["setup_guide"] == true && entry["tool"] != "none" {
+                return false;
+            }
             let capability = match entry["tool"].as_str() {
+                Some("cameras.list" | "cameras.inspect" | "cameras.select") => Some("cameras"),
                 Some("capture.photo") => Some("capture_photo"),
                 Some("media.view_photo") => Some("view_photo"),
                 Some("capture.video_start") => Some("video_start"),

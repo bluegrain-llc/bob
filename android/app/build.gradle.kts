@@ -10,7 +10,17 @@ val garageaid = Properties().apply {
     file.takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 val distributionBuild = providers.gradleProperty("garageaidDistribution").orNull == "true"
-fun configString(key: String) = "\"" + (if (distributionBuild) "" else garageaid.getProperty(key, "")).replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+val connectionEnvironment = mapOf(
+    "serverUrl" to "GARAGEAID_APP_SERVER_URL",
+    "bearerToken" to "GARAGEAID_APP_BEARER_TOKEN",
+    "previousServerUrls" to "GARAGEAID_APP_PREVIOUS_SERVER_URLS",
+)
+fun configString(key: String): String {
+    val value = if (distributionBuild) "" else providers.environmentVariable(connectionEnvironment.getValue(key))
+        .orElse(garageaid.getProperty(key, "")).get()
+    return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"")
+        .replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t") + "\""
+}
 android {
     namespace = "com.bluegrain.garageaid"
     compileSdk = 36
@@ -18,22 +28,14 @@ android {
         applicationId = "com.bluegrain.garageaid"
         minSdk = 30
         targetSdk = 36
-        versionCode = 24
-        versionName = "0.8.0"
+        versionCode = 25
+        versionName = "0.9.0"
         // Parked until explicitly re-enabled in source; no runtime setting enables it.
         buildConfigField("boolean", "HEADSET_ENABLED", "false")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "DEFAULT_SERVER_URL", configString("serverUrl"))
         buildConfigField("String", "PREVIOUS_SERVER_URLS", configString("previousServerUrls"))
         buildConfigField("String", "DEFAULT_BEARER_TOKEN", configString("bearerToken"))
-    }
-    buildTypes {
-        getByName("release") {
-            // Play recipients configure their own server; deployment secrets never ship.
-            buildConfigField("String", "DEFAULT_SERVER_URL", "\"\"")
-            buildConfigField("String", "PREVIOUS_SERVER_URLS", "\"\"")
-            buildConfigField("String", "DEFAULT_BEARER_TOKEN", "\"\"")
-        }
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

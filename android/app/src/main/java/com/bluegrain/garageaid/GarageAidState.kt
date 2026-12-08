@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.update
 /** UI state survives activity recreation; durable choices live in private preferences. */
 data class GarageAidState(
     val helperName: String = AssistantName.DEFAULT,
+    val voiceFallback: Boolean = false,
     val navigationRequest: NavigationRequest? = null,
     val running: Boolean = false,
     val mode: ListeningMode = ListeningMode.ASLEEP,
@@ -51,6 +52,7 @@ enum class VoiceProvider(val label: String) {
 class GarageAidPreferences(context: Context) {
     private val data = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
     init {
+        if (!data.contains("setup_complete")) data.edit().putBoolean("setup_complete", data.contains("helper_name")).commit()
         ServerAddress.migrate(data, BuildConfig.DEFAULT_SERVER_URL, BuildConfig.PREVIOUS_SERVER_URLS.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet())
         if (!data.contains("video_source")) {
             val previous = data.getString("source", "").orEmpty()
@@ -87,7 +89,7 @@ class GarageAidPreferences(context: Context) {
         get() = data.getFloat("tts_rate", 1f)
         set(value) { data.edit().putFloat("tts_rate", value).apply() }
     var voiceProvider: VoiceProvider
-        get() = VoiceProvider.entries.firstOrNull { it.name == data.getString("voice_provider", null) } ?: VoiceProvider.LOCAL
+        get() = VoiceProvider.entries.firstOrNull { it.name == data.getString("voice_provider", null) } ?: VoiceProvider.GEMINI_LIVE
         set(value) { data.edit().putString("voice_provider", value.name).apply() }
     var ttsVoice: String
         get() = data.getString("tts_voice", "") ?: ""
@@ -99,26 +101,33 @@ class GarageAidPreferences(context: Context) {
         get() = data.getInt("recording_mib", 200)
         set(value) { data.edit().putInt("recording_mib", value).apply() }
     var source: String
-        get() = data.getString("source", "") ?: ""
-        set(value) {
-            require(BuildConfig.HEADSET_ENABLED || !value.startsWith("headset:")) { "Headset support is disabled" }
-            data.edit().putString("source", value).apply()
-        }
-    // Keep the existing key and accessor for older app versions and configuration actions.
+        get() = CameraSelection.resolve(configuredCamera, data.getString("active_camera", "").orEmpty(), data.getLong("camera_last_use", 0), data.getBoolean("camera_pending", false), System.currentTimeMillis())
+        set(value) { setConfiguredCamera(value) }
+    val configuredCamera: String get() = data.getString("source", "").orEmpty()
     var photoSource: String
         get() = source
-        set(value) { source = value }
+        set(value) { setConfiguredCamera(value) }
     var videoSource: String
-        get() = data.getString("video_source", "").orEmpty()
-        set(value) {
-            require(value.isEmpty() || supportsVideo(value)) { "This source does not support video" }
-            data.edit().putString("video_source", value).apply()
-        }
-    fun setCaptureSources(photo: String, video: String) {
-        require(photo == "screen" || supportsVideo(photo) || BuildConfig.HEADSET_ENABLED && Regex("headset:(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}").matches(photo)) { "Choose a photo source" }
-        require(video.isEmpty() || supportsVideo(video)) { "This source does not support video" }
-        data.edit().putString("source", photo).putString("video_source", video).apply()
+        get() = source.takeIf(::supportsVideo).orEmpty()
+        set(value) { if (value.isNotEmpty()) setConfiguredCamera(value) }
+    fun setConfiguredCamera(value: String) {
+        require(value.isEmpty() || value == "screen" || supportsVideo(value) || BuildConfig.HEADSET_ENABLED && value.startsWith("headset:")) { "Source unavailable" }
+        check(data.edit().putString("source", value).putString("video_source", value.takeIf(::supportsVideo).orEmpty())
+            .remove("active_camera").remove("camera_pending").remove("camera_last_use").commit())
     }
+    fun selectCamera(value: String) {
+        require(value.isNotBlank())
+        check(data.edit().putString("active_camera", value).putBoolean("camera_pending", true).commit())
+    }
+    fun cameraUsed(value: String, now: Long = System.currentTimeMillis()) {
+        check(data.edit().putString("active_camera", value).putLong("camera_last_use", now).putBoolean("camera_pending", false).commit())
+    }
+    fun setCaptureSources(photo: String, video: String) { setConfiguredCamera(photo.ifEmpty { video }) }
+    var setupStep: Int
+        get() = data.getInt("setup_step", 0).coerceIn(0, 5)
+        set(value) { data.edit().putInt("setup_step", value.coerceIn(0, 5)).commit() }
+    val setupComplete: Boolean get() = data.getBoolean("setup_complete", data.contains("helper_name"))
+    fun finishSetup() { check(data.edit().putBoolean("setup_complete", true).putInt("setup_step", 0).commit()) }
     var wanted: Boolean
         get() = data.getBoolean("wanted", false)
         set(value) { data.edit().putBoolean("wanted", value).apply() }

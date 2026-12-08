@@ -766,5 +766,67 @@
         "additionalProperties": false
       }
     }
+  },
+  {
+    "tool": "cameras.list",
+    "function": {
+      "type": "function",
+      "name": "cameras_list",
+      "description": "List all known cameras with source identities, capabilities, access and the configured/effective shared default.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "cameras.inspect",
+    "function": {
+      "type": "function",
+      "name": "cameras_inspect",
+      "description": "Inspect current source-labeled views from up to four available cameras to resolve visual confusion. Use further batches for more cameras. Does not select a camera or start video.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 4
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "cameras.select",
+    "function": {
+      "type": "function",
+      "name": "cameras_select",
+      "description": "Select a shared photo/video camera by exact inventory id. Honor explicit user camera intent. Does not capture, record or change the configured persistent default.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    }
   }
 ]

@@ -172,6 +172,29 @@ Authenticated `GET /v1/voice` reports `gemini_live.available` and the deployment
 
 A Live turn uses `/v1/socket` with the normal request plus `voice_provider:"GEMINI_LIVE"` and optional `transcript_hint`. Supply either typed `text` or a validated 16 kHz mono PCM16 WAV in `audio`. The hint is approximate local recognition; Google receives the original question audio and its transcript supplies voice history. The backend opens one Google WebSocket for this turn, sends raw PCM with explicit activity boundaries, supplies bounded SQLite history and validates the same images, tools, capabilities, revisions and receipts as other providers. Function calls cannot execute arbitrary code. The Google connection closes on completion, cancellation, timeout or disconnect; another explicit question starts a new session without replaying audio or camera work.
 
-Alongside existing `action` events, the server streams `{"type":"voice_text","request_id":"…","text":"accumulated spoken text"}` and `{"type":"audio","request_id":"…","sample_rate":24000,"data":"base64 PCM16 mono"}` before `result`. Audio totals are limited to 120 seconds per turn. Android queues bounded PCM, uses assistant volume/audio focus and waits for the final samples to play. Sleep, Stop, selection changes and a completed replacement utterance discard queued speech. Video suppresses speech playback. Completed answers and transcripts persist normally; replay/status reconciliation restores text without repeating audio. Errors retain drafts and files and never fall back to another provider.
+Alongside existing `action` events, the server streams `{"type":"voice_text","request_id":"…","text":"accumulated spoken text"}` and `{"type":"audio","request_id":"…","sample_rate":24000,"data":"base64 PCM16 mono"}` before `result`. Audio totals are limited to 120 seconds per turn. Android queues bounded PCM, uses assistant volume/audio focus and waits for the final samples to play. Sleep, Stop, selection changes and a completed replacement utterance discard queued speech. Video suppresses speech playback. Completed answers and transcripts persist normally; replay/status reconciliation restores text without repeating audio. Errors retain drafts and files without replaying the failed turn. From 0.9.0, Gemini is the default for fresh installations; if its availability check fails, the next question uses bundled Vosk text recognition and the normal backend reasoning provider. A Live-turn error activates Vosk for subsequent questions with a 30-second Gemini retry cooldown. Recovery probes do not submit or replay questions, captures or actions. Advanced explicit Local mode remains supported.
 
 Live turns require WebSocket transport. Oversized attachments that exceed the app's 16 MiB send allowance are rejected before submission, with a request to reduce them, rather than silently losing speech through HTTP. Gemini is used for completed questions, not an always-open full-duplex microphone. Existing video-attachment transcription continues to use the selected clip recognizer; Google Live does not replace that separate file-processing path.
+
+## Illustrated setup and shared cameras (0.9.0)
+
+The native first-run guide explains every setting with illustrations, optional
+spoken explanations and contextual read-only AI questions. It preserves progress
+and requests permissions individually; finishing never starts capture/listening.
+Normal builds include server access. See [binding product rules](design/onboarding.md).
+
+`device_context.cameras` supplies the fresh supported camera inventory, selected
+source and configured default. `cameras.list {}` refreshes it;
+`cameras.inspect {"ids":["camera:0","camera:1"]}` requests up to four distinct
+source-labeled snapshots sequentially; `cameras.select {"id":"camera:1"}`
+changes the active camera without capture. Inspection uses validated JPEG
+attachments and retains source IDs, timestamps and dimensions. The existing
+revision, permission, cancellation, receipt and at-most-once rules apply.
+Recording blocks switching and inspection. Known IP/headset transport gaps
+remain unavailable; supported phone and USB/UVC sources are exposed honestly.
+
+One configured default applies to both photo and video. An active override is
+persisted until 120 seconds after its last successful use. Explicit user/AI
+selection takes immediate precedence until first use. Successful use refreshes
+the timestamp; active recording refreshes it through stop. Dialog and wake
+lifecycle do not control expiry. Inspection of another view does not select it.
