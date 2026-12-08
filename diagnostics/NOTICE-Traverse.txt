@@ -1,0 +1,23 @@
+Chevrolet Traverse preparation evidence
+
+OBDb/Chevrolet-Traverse contributors, CC-BY-SA-4.0:
+https://github.com/OBDb/Chevrolet-Traverse
+Revision a7bdfc6f0ebb31c45c07018e828a89470acfbbf1.
+Original full definition, license and provenance retained unchanged under
+traverse-evidence/Chevrolet-Traverse/. Original source-year fixture/support
+selection retains command pointers and SHA-256 digests; fixture-selection.json
+records the archive revision and hashes. GarageAid review annotations and
+extracted source layouts retain this attribution and the same source-data license.
+OBDb asks products to contact support@clutch.engineering before launch and links
+https://discord.gg/AdJNJqF5vC ; the original notice remains in provenance.json.
+
+General Motors manufacturer diagnostic matrices and monitor references:
+https://gsi.ext.gm.com/gmspo/mode6/
+Selected independently transcribed identifiers and independently summarized facts
+retain each primary URL, SHA-256 and reviewed PDF page. Copyrighted manufacturer
+PDFs, prose and images are not distributed; public availability is not a license.
+Grouped certification rows do not establish a Cartesian product of configurations,
+controller hardware, calibration, installed support, DID route or healthy limits.
+
+DOE/EPA retained configuration rows retain original record IDs and provenance.
+These references prepare diagnostics; they do not establish installed compatibility.

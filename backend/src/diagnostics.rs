@@ -371,6 +371,52 @@ mod tests {
             15625
         );
         assert!(mut_source["results"][0]["definition"]["Montero_binding"].is_null());
+        for year in 2009..=2026 {
+            let references = query(
+                Some(&root),
+                &json!({"operation":"references",
+                "query":format!("traverse_checkpoint_preparation traverse-checkpoint:{year}"),
+                "dataset":"","year":""}),
+            )
+            .unwrap();
+            let rows = references["results"].as_array().unwrap();
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0]["definition"]["year"], year);
+            assert!(rows[0]["definition"]["installed_binding"].is_null());
+            assert_eq!(
+                rows[0]["definition"]["module_outcomes"]["SRS"],
+                "missing_exact_Traverse_module_recipe"
+            );
+        }
+        let traverse_fact = query(
+            Some(&root),
+            &json!({"operation":"references",
+            "query":"traverse_manufacturer_fact gm-matrix:2025:LK0","dataset":"","year":""}),
+        )
+        .unwrap();
+        assert_eq!(
+            traverse_fact["results"][0]["definition"]["engine_RPO"],
+            "LK0"
+        );
+        assert_eq!(
+            traverse_fact["results"][0]["definition"]["transmission_labels"],
+            json!(["MF8"])
+        );
+        let thermal_route = query(
+            Some(&root),
+            &json!({"operation":"references",
+            "query":"traverse_source_read_recipe traverse-source:TRAVERSE_ATF_T_VAR_3","dataset":"","year":""}),
+        )
+        .unwrap();
+        assert_eq!(
+            thermal_route["results"][0]["definition"]["transmit_id"],
+            "7E1"
+        );
+        assert_eq!(
+            thermal_route["results"][0]["definition"]["response_ecu"],
+            "7E9"
+        );
+        assert!(thermal_route["results"][0]["definition"]["installed_binding"].is_null());
         // The same distributed pins must also open the native phone interpreter.
         super::super::core_readings::Snapshot::open(&root).unwrap();
     }

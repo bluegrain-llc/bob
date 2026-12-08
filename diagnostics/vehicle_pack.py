@@ -1,7 +1,7 @@
 """Build a redistributable Montero/Traverse catalog from pinned public evidence.
 
 External catalog inputs are limited to vehicle-pack-lock.json. The checked
-repository Montero evidence selection is also retained. Owner captures,
+repository Montero and Traverse evidence selections is also retained. Owner captures,
 credentials, other OEM databases and unrelated local research are never inputs.
 """
 import argparse
@@ -13,7 +13,7 @@ import shutil
 import sqlite3
 import tempfile
 
-from . import applicability, catalog, coverage_cards, fixtures, plans, readiness, references, montero_recipes
+from . import applicability, catalog, coverage_cards, fixtures, plans, readiness, references, montero_recipes, traverse_recipes
 
 LOCK_PATH = catalog.PACKAGE / 'vehicle-pack-lock.json'
 MANIFEST = 'vehicle-pack-manifest.json'
@@ -96,13 +96,21 @@ def build(source, output):
                    'source_lock_sha256': digest(lock_bytes),
                    'limits': 'Source-year candidates and EPA configurations are not installed ECU compatibility. Montero adds historical PCM/ROM facts and separately labeled source-only MUT formulas; exact Montero enhanced read definitions and installed bindings remain unresolved. Other OEM databases, owner records and vehicle I/O are absent.'}
         catalog.save(root / 'vehicle-pack-summary.json', summary)
-        notices = [catalog.PACKAGE / 'NOTICE-Standard-Core.txt', catalog.PACKAGE / 'NOTICE-OBDb-Year-Filters.txt', catalog.PACKAGE / 'NOTICE-Montero.txt']
+        notices = [catalog.PACKAGE / 'NOTICE-Standard-Core.txt', catalog.PACKAGE / 'NOTICE-OBDb-Year-Filters.txt', catalog.PACKAGE / 'NOTICE-Montero.txt', catalog.PACKAGE / 'NOTICE-Traverse.txt']
         montero_manifest, montero_payloads = montero_recipes.inputs()
         evidence_root = root / 'montero-evidence'
         evidence_root.mkdir()
         catalog.save(evidence_root / 'manifest.json', montero_manifest)
         for name, data in montero_payloads.items():
             target = evidence_root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        traverse_manifest, traverse_payloads, _ = traverse_recipes.inputs()
+        traverse_root = root / 'traverse-evidence'
+        traverse_root.mkdir()
+        catalog.save(traverse_root / 'manifest.json', traverse_manifest)
+        for name, data in traverse_payloads.items():
+            target = traverse_root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
         for notice in notices:
@@ -115,6 +123,8 @@ def build(source, output):
             'Montero enhanced read bindings are missing; standard quantities require actual ECU support.\n'
             'Historical PCM/ROM facts and source-only MUT formulas are available through references.\n'
             'For references use empty dataset/year and query montero_checkpoint_preparation or libmut:rpm.\n'
+            'Traverse manufacturer matrix facts and held/source-only read recipes are available through references.\n'
+            'For references use empty dataset/year and query traverse_checkpoint_preparation or traverse-source:TRAVERSE_ATF_T.\n'
             'Traverse source examples do not prove all engines, controllers or intervening years.\n'
             'No vehicle connection, coding, clearing or programming occurs.\n\n'
             'OBDb/SAEJ1979 and OBDb/Chevrolet-Traverse: CC-BY-SA-4.0.\n'
