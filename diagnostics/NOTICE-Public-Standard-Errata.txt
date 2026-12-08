@@ -1,0 +1,34 @@
+Public standard test pack: retained upstream reference errata
+
+The python-OBD originals at a378bdd81d58c67d08050e4244173a9a7dbda73d
+are preserved byte for byte with their GPL-2.0-or-later license. The following
+comments describe upstream code inaccurately; they are not authoritative
+GarageAid conversion, framing, fitment or healthy-range claims. GarageAid
+statically inspects selected source facts and uses independent interpreters;
+it never imports or executes these retained originals.
+
+In references/brendan-w--python-OBD/obd/decoders.py:
+
+- Line 198 says injection timing ends at 301 degrees. The adjacent two-byte
+  arithmetic actually gives (65535 - 26880) / 128 = 301.9921875 degrees at FFFF.
+  The retained upstream test rounds that endpoint to approximately 302.
+- Line 214 says fuel rate ends at 3212 L/hour. Its adjacent arithmetic and
+  retained test give 65535 * 0.05 = 3276.75 L/hour.
+- Line 398 gives decimal bytes (16,35), but its displayed hex 41 23 and binary
+  01000001 00100011 mean (65,35), which encode C0123. Bytes 10 23 encode P1023.
+- Line 164 states an evaporation-pressure range of -8192 to 8192 Pa, but its
+  implementation sign-extends BOTH bytes independently. Body 80 80 therefore
+  yields (-128 * 256 - 128) / 4 = -8224 Pa. This is a discrepancy within the
+  upstream reference, not endorsement of that implementation as a standard.
+
+In references/brendan-w--python-OBD/obd/protocols/protocol_legacy.py:
+
+- Line 122 says the single-frame branch excludes mode/PID bytes. parse_frame
+  removes only the three-byte header and checksum; that branch assigns the
+  remainder unchanged, including the illustrated 41 00 prefix. The subsequent
+  upstream decoder removes those two bytes.
+
+These annotations accompany every newly prepared public pack. They leave all
+source digests, original attributions and license bytes unchanged. Encoding
+ranges are not healthy ranges, and neither original code nor generated tests
+establish installed vehicle compatibility or physical validation.

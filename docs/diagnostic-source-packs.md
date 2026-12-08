@@ -21,6 +21,8 @@ Each input has an exact byte count and SHA-256 in
 [`source-pack-lock.json`](../diagnostics/source-pack-lock.json). Upstream
 commits, licenses, source notices and original metadata are pinned. Source
 Python is retained for static inspection, never imported or executed.
+The distributed `NOTICE-Public-Standard-Errata.txt` identifies five factual
+errors in the original upstream comments; the pinned originals remain intact.
 
 The command stages only positively listed input paths, builds the catalog,
 references, plans, vehicle context, readiness, coverage-card and fixture-evidence SQLite indexes,
@@ -104,7 +106,9 @@ history. Never edit an activated version in place.
 
 A missing/corrupt pinned input or failed index build reports `unavailable`,
 cleans its stage, and preserves the previous active and all older valid
-versions. `status` verifies the active version and includes the last attempt;
+versions. SQLite errors use the same structured failure path, including a
+first-ever failed preparation. If storage cannot accept a failure receipt, the
+CLI still exits unsuccessfully; its previous on-disk receipt can remain stale. `status` verifies the active version and includes the last attempt;
 an unavailable requested refresh does not falsely erase a working older pack.
 A corrupt active version fails verification instead of being silently reused.
 Repeat preparation after repairing the checkout; no automatic source upgrade,

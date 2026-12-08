@@ -125,8 +125,10 @@ def verify(root):
 
 def status(store):
     active = store / 'active'
+    attempt = json.loads((store / 'last-attempt.json').read_bytes()) if (store / 'last-attempt.json').is_file() else None
     if not active.is_symlink():
-        return {'status': 'unavailable', 'reason': 'No successfully prepared active pack', 'versions': []}
+        return {'status': 'unavailable', 'reason': 'No successfully prepared active pack',
+                'versions': [], 'last_attempt': attempt}
     target = os.readlink(active)
     # Never follow an arbitrary store symlink outside its version directory.
     if not target.startswith('versions/') or len(Path(target).parts) != 2:
@@ -135,8 +137,7 @@ def status(store):
     result = verify(root)
     result['root'] = str(root.absolute())
     result['versions'] = sorted(p.name for p in (store / 'versions').iterdir() if p.is_dir())
-    if (store / 'last-attempt.json').is_file():
-        result['last_attempt'] = json.loads((store / 'last-attempt.json').read_bytes())
+    result['last_attempt'] = attempt
     return result
 
 
@@ -185,7 +186,7 @@ def prepare(store):
                     # Existing builders consume only the clean stage plus reviewed tracked evidence.
                     vehicle_pack.compile_catalog(root)
                     standard_core.audit(root)
-                    for notice in ('NOTICE-Standard-Core.txt',):
+                    for notice in ('NOTICE-Standard-Core.txt', 'NOTICE-Public-Standard-Errata.txt'):
                         (root / notice).write_bytes((catalog.PACKAGE / notice).read_bytes())
                     optional = optional_state(root)
                     (root / 'optional-packs.json').write_bytes(encoded(optional))
@@ -209,7 +210,7 @@ def prepare(store):
             pointer.symlink_to('versions/' + version)
             os.replace(pointer, store / 'active')
             return receipt
-        except (OSError, ValueError, KeyError, RuntimeError) as error:
+        except (OSError, ValueError, KeyError, RuntimeError, sqlite3.Error) as error:
             catalog.save(store / 'last-attempt.json', {'status': 'unavailable', 'requested_version': version,
                          'active_version': before['version'] if before else None,
                          'active_preserved': (store / 'active').is_symlink(), 'error': str(error)})
@@ -226,7 +227,7 @@ def main():
         parser.error('verify requires --root')
     try:
         result = prepare(args.store) if args.operation == 'prepare' else status(args.store) if args.operation == 'status' else verify(args.root)
-    except (OSError, ValueError, KeyError, RuntimeError) as error:
+    except (OSError, ValueError, KeyError, RuntimeError, sqlite3.Error) as error:
         print(json.dumps({'status': 'unavailable', 'error': str(error)}, indent=2))
         raise SystemExit(1) from error
     print(json.dumps(result, indent=2))

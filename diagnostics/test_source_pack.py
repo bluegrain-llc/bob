@@ -1,5 +1,6 @@
 """Real clean-stage compilation, retention and public boundary checks."""
-from contextlib import closing
+from contextlib import closing, redirect_stdout
+import io
 import json
 import os
 from pathlib import Path
@@ -113,6 +114,44 @@ class SourcePackTests(unittest.TestCase):
         self.assertEqual(receipt['status'], 'unavailable')
         self.assertEqual(receipt['active_version'], old.name)
         self.assertEqual(len(source_pack.status(self.store)['versions']), 1)
+
+    def test_real_sqlite_full_refresh_reports_unavailable_without_losing_active(self):
+        source_pack.prepare(self.store)
+        old = self.active()
+
+        def disk_full(stage):
+            with catalog.database_build(stage / 'catalog.sqlite3') as db:
+                db.execute('PRAGMA max_page_count=1')
+                db.execute('CREATE TABLE exceeds_one_page (value TEXT)')
+
+        with patch.object(source_pack, 'recipe', return_value={'new_sqlite_build': True}), \
+                patch.object(source_pack.vehicle_pack, 'compile_catalog', disk_full):
+            with self.assertRaisesRegex(sqlite3.OperationalError, 'full'):
+                source_pack.prepare(self.store)
+        self.assertEqual(self.active(), old)
+        self.assertEqual(source_pack.verify(old)['status'], 'verified')
+        self.assertEqual(list(self.store.glob('.prepare-*')), [])
+        attempt = json.loads((self.store / 'last-attempt.json').read_bytes())
+        self.assertEqual(attempt['status'], 'unavailable')
+        self.assertIn('full', attempt['error'])
+        self.assertEqual(source_pack.status(self.store)['last_attempt']['status'], 'unavailable')
+        output = io.StringIO()
+        empty = self.root / 'first-failed-preparation'
+        with patch.object(sys, 'argv', ['source_pack', 'prepare', '--store', str(empty)]), \
+                patch.object(source_pack.vehicle_pack, 'compile_catalog', disk_full), \
+                redirect_stdout(output):
+            with self.assertRaises(SystemExit) as error:
+                source_pack.main()
+        self.assertEqual(error.exception.code, 1)
+        failure = json.loads(output.getvalue())
+        self.assertEqual(failure['status'], 'unavailable')
+        self.assertIn('full', failure['error'])
+        first = source_pack.status(empty)
+        self.assertEqual(first['status'], 'unavailable')
+        self.assertEqual(first['last_attempt']['status'], 'unavailable')
+        self.assertFalse(first['last_attempt']['active_preserved'])
+        self.assertFalse((empty / 'active').exists())
+        self.assertEqual(list(empty.glob('.prepare-*')), [])
 
     def test_pinned_input_corruption_never_activates_new_version(self):
         source_pack.prepare(self.store)
