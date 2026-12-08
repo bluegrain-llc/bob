@@ -10,6 +10,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 class ObdUsbTest {
+    private val endpoints = listOf(ObdUsbEndpoint(2, 0x80, 64), ObdUsbEndpoint(2, 0, 64))
     private val identity = ObdUsbIdentity("/dev/bus/usb/001/002", 1002, 0x0403, 0x6001)
     private class Permission(override val identity: ObdUsbIdentity) : ObdUsbPermissionHost {
         var present = true; var allowed = false; var listening = false; var cancelled = false; var requests = 0
@@ -53,11 +54,11 @@ class ObdUsbTest {
         else -> "NO DATA\r>"
     }
     @Test fun exactProfilesRejectCamerasCompositeAndUnknownBridges() {
-        assertEquals("ftdi_6001", ObdUsbProfiles.find(0x0403, 0x6001, listOf(255))!!.id)
-        assertEquals("ftdi_6015", ObdUsbProfiles.find(0x0403, 0x6015, listOf(255))!!.id)
-        assertNull(ObdUsbProfiles.find(0x0403, 0x6001, listOf(14)))
-        assertNull(ObdUsbProfiles.find(0x0403, 0x6001, listOf(255, 14)))
-        assertNull(ObdUsbProfiles.find(0x10c4, 0xea60, listOf(255)))
+        assertEquals("ftdi_6001", ObdUsbProfiles.find(0x0403, 0x6001, listOf(255), endpoints)!!.id)
+        assertEquals("ftdi_6015", ObdUsbProfiles.find(0x0403, 0x6015, listOf(255), endpoints)!!.id)
+        assertNull(ObdUsbProfiles.find(0x0403, 0x6001, listOf(14), endpoints))
+        assertNull(ObdUsbProfiles.find(0x0403, 0x6001, listOf(255, 14), endpoints))
+        assertNull(ObdUsbProfiles.find(0x10c4, 0xea60, listOf(255), endpoints))
         assertEquals(26, ObdUsbProfiles.divisor(115200)); assertEquals(0xc04e, ObdUsbProfiles.divisor(38400)); assertEquals(0x4138, ObdUsbProfiles.divisor(9600))
         assertEquals(listOf(Triple(0, 0, 1), Triple(1, 0x0303, 1), Triple(2, 0, 1), Triple(3, 0xc04e, 0), Triple(4, 8, 1), Triple(9, 16, 1)), ObdUsbProfiles.controls(38400))
         try { ObdUsbProfiles.divisor(0); fail("Unknown rate accepted") } catch (_: IOException) { }
@@ -183,12 +184,15 @@ class ObdUsbTest {
     @Test fun cancellationDuringUsbReadRetainsPrefixAndClosesOnlySelectedAttachment() = runBlocking {
         val selectedSerial = Serial { command -> if (command == "0100") "7E8 06 41" else response(command) }
         val otherSerial = Serial(::response)
+        val otherIdentity = identity.copy(name = "/dev/bus/usb/001/001", deviceId = 1001)
+        val attachments = linkedMapOf(otherIdentity.name to (otherIdentity to otherSerial), identity.name to (identity to selectedSerial))
         val byteSeen = CompletableDeferred<Unit>()
         var retained: ObdRead? = null
         val connector = object : ObdConnector {
             override val description = "Selected simulated USB attachment"
             override suspend fun open(): ObdLink {
-                val link = ObdUsbSerialLink(selectedSerial)
+                val chosen = findObdUsbAttachment(attachments, identity) { it.first }.second
+                val link = ObdUsbSerialLink(chosen)
                 var count = 0
                 return object : ObdLink by link {
                     override suspend fun read(): Int {
@@ -203,6 +207,7 @@ class ObdUsbTest {
         try {
             withTimeout(1000) { byteSeen.await() }; job.cancelAndJoin()
             assertTrue(selectedSerial.closed.get()); assertFalse(otherSerial.closed.get())
+            assertTrue(otherSerial.commands.isEmpty())
             assertEquals("7E8 06 41", retained!!.setupEvents.last().text)
             assertFalse(retained!!.setupEvents.last().complete)
         } finally { job.cancelAndJoin(); otherSerial.close() }
@@ -315,6 +320,22 @@ class ObdUsbTest {
             assertEquals("7E8 06 41", retained!!.setupEvents.last().text)
             assertFalse(retained!!.setupEvents.last().complete); assertTrue(closed.get())
         } finally { publish.countDown(); job.cancelAndJoin() }
+    }
+    @Test fun unsupportedBulkGeometryNeverProducesAnEnabledInventoryProfile() {
+        for (geometry in listOf(emptyList(), endpoints.take(1), endpoints.map { it.copy(packetSize = 512) },
+            endpoints.map { it.copy(type = 3) }, endpoints + ObdUsbEndpoint(2, 0x80, 64))) {
+            assertNull(ObdUsbProfiles.find(0x0403, 0x6001, listOf(255), geometry))
+            assertNull(ObdUsbProfiles.find(0x0403, 0x6015, listOf(255), geometry))
+        }
+        assertNotNull(ObdUsbProfiles.find(0x0403, 0x6001, listOf(255), endpoints))
+    }
+    @Test fun attachmentSelectionRequiresExactPathAndCurrentIdentity() {
+        val other = identity.copy(name = "/dev/bus/usb/001/001", deviceId = 1001)
+        val rows = linkedMapOf(other.name to other, identity.name to identity)
+        assertEquals(identity, findObdUsbAttachment(rows, identity) { it })
+        for (selected in listOf(identity.copy(name = "missing"), identity.copy(deviceId = 22), identity.copy(product = 0x6015))) {
+            try { findObdUsbAttachment(rows, selected) { it }; fail("Mismatched attachment accepted") } catch (_: IOException) { }
+        }
     }
     @Test fun partialUsbWritesFailWithoutRetryOrCommandReplay() = runBlocking {
         val serial = Serial { null }; serial.shortWrite = true

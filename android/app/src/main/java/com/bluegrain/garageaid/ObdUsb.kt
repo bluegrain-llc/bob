@@ -18,8 +18,15 @@ internal object ObdUsb {
     private fun manager(context: Context) = context.getSystemService(UsbManager::class.java)
         ?: throw ObdTransportException("USB host access is unavailable on this phone")
     fun identity(device: UsbDevice) = ObdUsbIdentity(device.deviceName, device.deviceId, device.vendorId, device.productId)
-    private fun profile(device: UsbDevice) = ObdUsbProfiles.find(device.vendorId, device.productId,
-        (0 until device.interfaceCount).map { device.getInterface(it).interfaceClass })
+    private fun profile(device: UsbDevice): ObdUsbProfile? {
+        val endpoints = if (device.interfaceCount == 1) device.getInterface(0).let { usbInterface ->
+            (0 until usbInterface.endpointCount).map { usbInterface.getEndpoint(it).let { endpoint ->
+                ObdUsbEndpoint(endpoint.type, endpoint.direction, endpoint.maxPacketSize)
+            } }
+        } else emptyList()
+        return ObdUsbProfiles.find(device.vendorId, device.productId,
+            (0 until device.interfaceCount).map { device.getInterface(it).interfaceClass }, endpoints)
+    }
     fun inventory(context: Context): List<ObdUsbRow> {
         val manager = manager(context)
         return manager.deviceList.values.sortedBy { it.deviceName }.take(64).map { device ->
@@ -27,8 +34,8 @@ internal object ObdUsb {
             ObdUsbRow(identity(device), "${profile?.label ?: "Unsupported USB device"} · %04X:%04X · ${device.deviceName}".format(device.vendorId, device.productId), profile, manager.hasPermission(device))
         }
     }
-    internal fun device(context: Context, selected: ObdUsbIdentity): UsbDevice = manager(context).deviceList[selected.name]
-        ?.takeIf { identity(it) == selected } ?: throw ObdTransportException("The selected USB adapter disconnected. Reconnect and select it again")
+    internal fun device(context: Context, selected: ObdUsbIdentity): UsbDevice =
+        findObdUsbAttachment(manager(context).deviceList, selected, ::identity)
     fun watch(context: Context, changed: (ObdUsbIdentity?) -> Unit): Closeable {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {

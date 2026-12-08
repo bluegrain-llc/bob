@@ -10,12 +10,16 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.net.SocketTimeoutException
 
 internal data class ObdUsbProfile(val id: String, val product: Int, val label: String)
+internal data class ObdUsbEndpoint(val type: Int, val direction: Int, val packetSize: Int)
 internal object ObdUsbProfiles {
     val all = listOf(ObdUsbProfile("ftdi_6001", 0x6001, "FTDI FT232R-compatible"),
         ObdUsbProfile("ftdi_6015", 0x6015, "FTDI FT-X-compatible"))
     val baudRates = listOf(115200, 38400, 9600)
-    fun find(vendor: Int, product: Int, classes: List<Int>): ObdUsbProfile? =
-        if (vendor == 0x0403 && classes == listOf(0xff)) all.firstOrNull { it.product == product } else null
+    fun find(vendor: Int, product: Int, classes: List<Int>, endpoints: List<ObdUsbEndpoint>): ObdUsbProfile? {
+        val bulk = endpoints.filter { it.type == 2 }
+        val geometry = bulk.size == 2 && bulk.all { it.packetSize == 64 } && bulk.map { it.direction }.toSet() == setOf(0, 0x80)
+        return if (vendor == 0x0403 && classes == listOf(0xff) && geometry) all.firstOrNull { it.product == product } else null
+    }
     fun controls(baud: Int) = listOf(Triple(0, 0, 1), Triple(1, 0x0303, 1), Triple(2, 0, 1),
         Triple(3, divisor(baud), 0), Triple(4, 8, 1), Triple(9, 16, 1))
     // FTDI's 3 MHz base clock, encoded eighth-divisors for these three UART rates.
@@ -174,3 +178,7 @@ internal class ObdUsbPermissionRoute(private val action: String, private val sel
 
 internal fun usbDetachAffectsAcquisition(transport: String, selected: ObdUsbIdentity?, detached: ObdUsbIdentity?) =
     transport == "usb" && detached != null && selected == detached
+
+internal fun <T> findObdUsbAttachment(devices: Map<String, T>, selected: ObdUsbIdentity, identify: (T) -> ObdUsbIdentity): T =
+    devices[selected.name]?.takeIf { identify(it) == selected }
+        ?: throw ObdTransportException("The selected USB adapter disconnected. Reconnect and select it again")
