@@ -67,7 +67,7 @@ fn timestamp(s: &str) -> bool {
 fn hash(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
-fn decoder_version() -> Value {
+pub(super) fn decoder_version() -> Value {
     let mut digest = Sha256::new();
     for bytes in [
         include_bytes!("phone_analysis.rs").as_slice(),
@@ -75,6 +75,7 @@ fn decoder_version() -> Value {
         include_bytes!("core_readings.rs").as_slice(),
         include_bytes!("freeze_frame.rs").as_slice(),
         include_bytes!("faults_readiness.rs").as_slice(),
+        include_bytes!("standard_identity.rs").as_slice(),
     ] {
         digest.update((bytes.len() as u64).to_be_bytes());
         digest.update(bytes);
@@ -83,9 +84,9 @@ fn decoder_version() -> Value {
         "source_review_sha256":hash(include_bytes!("../../diagnostics/standard-core-reviews.json")),
         "freeze_frame_review_sha256":hash(include_bytes!("../../diagnostics/emission-fault-reviews.json")),
         "readiness_review_sha256":hash(include_bytes!("../../diagnostics/readiness-reviews.json")),
-        "meaning":"Exact compiled analysis implementation and bundled source review at report submission; not a claim that this capture was decoded"})
+        "meaning":"Exact compiled analysis implementation and bundled source reviews; interpretation is established only by a saved derived review, not by a problem report submission"})
 }
-fn open(root: &FsPath) -> Result<Connection, ApiError> {
+pub(super) fn open(root: &FsPath) -> Result<Connection, ApiError> {
     std::fs::create_dir_all(root).map_err(|_| unavailable())?;
     if !std::fs::symlink_metadata(root).is_ok_and(|m| m.is_dir() && !m.file_type().is_symlink()) {
         return Err(unavailable());
@@ -102,10 +103,13 @@ fn open(root: &FsPath) -> Result<Connection, ApiError> {
     db.busy_timeout(Duration::from_secs(2))
         .map_err(|_| unavailable())?;
     db.execute_batch("CREATE TABLE IF NOT EXISTS problem_reports(owner TEXT NOT NULL,id TEXT NOT NULL,request_hash TEXT NOT NULL,digest TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(owner,id));
+        CREATE TABLE IF NOT EXISTS obd_revision_outcomes(owner TEXT NOT NULL,revision_id TEXT NOT NULL,id TEXT NOT NULL,digest TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(owner,revision_id,id));
+        CREATE TABLE IF NOT EXISTS obd_revisions(owner TEXT NOT NULL,id TEXT NOT NULL,capture_id TEXT NOT NULL,request_hash TEXT NOT NULL,digest TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(owner,id));
+        CREATE INDEX IF NOT EXISTS obd_revisions_capture ON obd_revisions(owner,capture_id);
         CREATE TABLE IF NOT EXISTS problem_outcomes(owner TEXT NOT NULL,report_id TEXT NOT NULL,id TEXT NOT NULL,digest TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(owner,report_id,id));").map_err(|_| unavailable())?;
     Ok(db)
 }
-fn read_db(root: &FsPath) -> Result<Connection, ApiError> {
+pub(super) fn read_db(root: &FsPath) -> Result<Connection, ApiError> {
     let path = root.join("problem-reports.sqlite3");
     if !std::fs::symlink_metadata(root).is_ok_and(|m| m.is_dir() && !m.file_type().is_symlink())
         || !std::fs::symlink_metadata(&path)
@@ -119,7 +123,7 @@ fn read_db(root: &FsPath) -> Result<Connection, ApiError> {
         .map_err(|_| unavailable())?;
     Ok(db)
 }
-fn checked(raw: String, digest: String, max: usize) -> Result<Value, ApiError> {
+pub(super) fn checked(raw: String, digest: String, max: usize) -> Result<Value, ApiError> {
     if raw.len() > max || hash(raw.as_bytes()) != digest {
         return Err(unavailable());
     }

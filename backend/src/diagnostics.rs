@@ -52,7 +52,10 @@ pub(super) fn query_with_roots(
     owner: &str,
 ) -> Result<Value, ApiError> {
     let root = match args["operation"].as_str() {
-        Some("observations" | "measurements" | "phone_captures" | "problem_reports") => Some(data),
+        Some(
+            "observations" | "measurements" | "phone_captures" | "problem_reports"
+            | "obd_observations",
+        ) => Some(data),
         _ => catalog,
     };
     query_scoped(root, args, Some(owner))
@@ -74,6 +77,7 @@ fn query_scoped(root: Option<&Path>, args: &Value, owner: Option<&str>) -> Resul
         "coverage_card",
         "phone_captures",
         "problem_reports",
+        "obd_observations",
     ]
     .contains(&q.operation.as_str())
         || q.query.len() > 256
@@ -106,6 +110,13 @@ fn query_scoped(root: Option<&Path>, args: &Value, owner: Option<&str>) -> Resul
         && owner.is_none()
     {
         return Err(ApiError::invalid());
+    }
+    if q.operation == "obd_observations" {
+        return obd_observations::query(
+            root.ok_or_else(ApiError::invalid)?,
+            owner.ok_or_else(ApiError::invalid)?,
+            args,
+        );
     }
     if q.operation == "problem_reports" {
         let owner = owner.ok_or_else(ApiError::invalid)?;

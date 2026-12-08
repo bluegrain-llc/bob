@@ -72,4 +72,38 @@ class ObdReportTest {
             file.writeBytes(ByteArray(320*1024+1));try{alice.reports();fail()}catch(_:IllegalArgumentException){}
         } finally {root.deleteRecursively()}
     }
+    @Test fun analysisPendingSaveIsImmutableAcrossReopenAndRetainedAfterFailure() {
+        val root=Files.createTempDirectory("analysis-test").toFile()
+        try {
+            val store=ObdReportStore(File(root,"alice")); val id=UUID.randomUUID().toString()
+            val request=JSONObject().put("id",UUID.randomUUID().toString()).put("review_sha256","a".repeat(64)).put("consent",true)
+            store.saveObservation(id,request)
+            val reopened=ObdReportStore(File(root,"alice"))
+            assertEquals(request.toString(),reopened.pendingObservation(id)!!.toString())
+            assertNull(ObdReportStore(File(root,"bob")).pendingObservation(id))
+            try { reopened.saveObservation(id,JSONObject(request.toString()).put("consent",false)); fail() } catch (_:IllegalStateException) { }
+            assertEquals(true,reopened.pendingObservation(id)!!.getBoolean("consent"))
+            reopened.observationSent(id,request);assertNull(reopened.pendingObservation(id))
+            assertEquals(1,File(root,"alice").listFiles()!!.count{it.name.endsWith(".analysis-sent")})
+        } finally {root.deleteRecursively()}
+    }
+    @Test fun unreadablePendingAnalysisIsRetainedAndRequiresExplicitRecovery() {
+        val root=Files.createTempDirectory("analysis-recovery-test").toFile()
+        try {
+            val store=ObdReportStore(root);val id=UUID.randomUUID().toString()
+            val file=File(root,"$id.analysis-pending")
+            assertFalse(store.restoreObservation(id).unreadable)
+            file.writeText("{")
+            val malformed=store.restoreObservation(id)
+            assertTrue(malformed.unreadable);assertNull(malformed.request);assertEquals("{",file.readText())
+            file.writeBytes(ByteArray(320*1024+1))
+            val oversized=store.restoreObservation(id)
+            assertTrue(oversized.unreadable);assertNull(oversized.request);assertEquals(320*1024+1,file.length().toInt())
+            store.dismissObservation(id)
+            assertFalse(file.exists());assertFalse(store.restoreObservation(id).unreadable)
+            val exact=JSONObject().put("id",UUID.randomUUID().toString()).put("consent",true)
+            store.saveObservation(id,exact)
+            assertEquals(exact.toString(),store.restoreObservation(id).request!!.toString())
+        } finally {root.deleteRecursively()}
+    }
 }
