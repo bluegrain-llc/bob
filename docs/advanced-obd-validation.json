@@ -87,7 +87,8 @@
     "changed_bytes": 211259,
     "full_flash_bytes_verified": 262144,
     "EEPROM_bytes_verified": 4096,
-    "pages_written_per_attempt": 960,
+    "pages_per_complete_transfer": 960,
+    "page_count_scope": "Normalized from the replay helper legacy pages_written_per_attempt label: 960 pages in a complete transfer; interrupted attempts can stop earlier. This is not a measured write count for every attempt.",
     "bootloader_sha256": "fdef04c5b772b0b4cc6e8919f90036ae88217cf3f0c17c399ef09fa8742db711",
     "evidence": {
       "plan_sha256": "88b32aad8f721d23983af166b4a9a86761fd58ecc4105e75bb0bb280b2fad5f4",
