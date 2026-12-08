@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.*
@@ -28,6 +29,7 @@ class HelperNameDeviceTest {
             activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             assertNotNull(device.wait(Until.findObject(By.text("What should I answer to?")), 10_000))
             device.findObject(By.text("Sam")).click()
+            device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 0.4f)
             assertNotNull(device.wait(Until.findObject(By.textContains("Say: Sam, wake up")), 5000))
             device.findObject(By.text("Continue")).click()
             assertTrue(GarageAidPreferences(context).helperNameConfigured)

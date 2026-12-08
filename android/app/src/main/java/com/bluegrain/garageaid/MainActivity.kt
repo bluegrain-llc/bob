@@ -333,10 +333,15 @@ class MainActivity : ComponentActivity() {
 
     @Composable private fun DevicesScreen(state: GarageAidState) {
         var picking by remember { mutableStateOf(false) }
+        var activeCamera by remember { mutableStateOf(prefs.source) }
+        LaunchedEffect(state.photoSource) {
+            while (true) { activeCamera = prefs.source; kotlinx.coroutines.delay(1000) }
+        }
         val editable = !state.running || state.activity == InteractionActivity.IDLE
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
             SectionTitle("Cameras")
             SettingRow(R.drawable.ui_photo, "Photo and video camera", sourceLabel(prefs.configuredCamera), { picking = true }, editable)
+            Text("Active camera: ${sourceLabel(activeCamera)}", style = MaterialTheme.typography.titleMedium)
             Text("One configured default for photos and video. Ask to switch to the front, rear or a connected camera. A used camera is remembered for two minutes after its last use.", style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = { requestCameras() }) { Text("Find cameras") }
             if (selected.startsWith("usb:")) TextButton(onClick = { if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestCameras() else runCatching { UsbCameraSource.requestPermission(this@MainActivity, selected) } }) { Text("USB camera access") }

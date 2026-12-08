@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
@@ -78,6 +79,11 @@ internal class SetupGuideClient(private val prefs: GarageAidPreferences) : AutoC
     var speakerReady by remember { mutableStateOf(false) }
     var accessRevision by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+    val guideScroll = rememberScrollState()
+    LaunchedEffect(step, reply) {
+        if (reply.isBlank()) guideScroll.scrollTo(0)
+        else snapshotFlow { guideScroll.maxValue }.collectLatest { guideScroll.animateScrollTo(it) }
+    }
     val client = remember { SetupGuideClient(prefs) }
     val speaker = remember { EnglishSpeaker(context) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { accessRevision++ }
@@ -102,7 +108,7 @@ internal class SetupGuideClient(private val prefs: GarageAidPreferences) : AutoC
         LinearProgressIndicator(progress = { (step + 1) / 6f }, modifier = Modifier.fillMaxWidth())
         Text(when (gemini) { true -> "Gemini AI · Vosk on standby"; false -> "Local guide · Vosk available on your phone"; null -> "Checking Gemini · local guide available" },
             style = MaterialTheme.typography.labelSmall, modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 24.dp, vertical = 10.dp))
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(guideScroll).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             val atlas = remember { BitmapFactory.decodeResource(context.resources, R.drawable.setup_atlas) }
             val panel = remember(page.panel) { val w = atlas.width / 2; val h = atlas.height / 2; Bitmap.createBitmap(atlas, page.panel % 2 * w, page.panel / 2 * h, w, h) }
             Image(panel.asImageBitmap(), "Illustration explaining ${page.title.lowercase()}", Modifier.fillMaxWidth().height(160.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(16.dp)), contentScale = ContentScale.Fit)

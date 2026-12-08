@@ -20,6 +20,32 @@ import org.junit.Test
 import java.io.File
 
 class SetupGuideDeviceTest {
+    @Test fun devicesShowsActiveCameraAndUpdatesAfterLastUseExpires() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
+        val before = storage.all.toMap()
+        val runtime = GarageAidRuntime.state.value
+        val device = UiDevice.getInstance(instrumentation)
+        var activity: android.app.Activity? = null
+        try {
+            val prefs = GarageAidPreferences(context)
+            prefs.finishSetup(); prefs.setConfiguredCamera("camera:0"); prefs.selectCamera("camera:1")
+            GarageAidRuntime.state.value = GarageAidState(needsResume = true)
+            activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            device.wait(Until.findObject(By.desc("Open navigation menu")), 5000).click()
+            device.wait(Until.findObject(By.text("Devices")), 5000).click()
+            assertNotNull(device.wait(Until.findObject(By.textContains("Active camera: Front")), 5000))
+            screenshot(device, context, "setup-devices.png")
+            prefs.cameraUsed("camera:1", System.currentTimeMillis() - 120_001)
+            assertNotNull(device.wait(Until.findObject(By.textContains("Active camera: Rear")), 5000))
+            assertEquals("camera:0", prefs.configuredCamera)
+            assertFalse(GarageAidRuntime.state.value.running)
+        } finally {
+            instrumentation.runOnMainSync { activity?.finish() }
+            restore(storage, before); GarageAidRuntime.state.value = runtime
+        }
+    }
     @Test fun contextualQuestionsUseReadOnlyAIAndNeverReplayAnAction() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = GarageAidPreferences(context)
@@ -86,6 +112,7 @@ class SetupGuideDeviceTest {
             device.findObject(By.text("Continue")).click()
             assertNotNull(device.wait(Until.findObject(By.text("You’re in control of access.")), 5000))
             screenshot(device, context, "setup-permissions.png")
+            device.findObject(By.scrollable(true))?.scroll(androidx.test.uiautomator.Direction.DOWN, 0.5f)
             device.findObject(By.text("Continue")).click()
             assertNotNull(device.wait(Until.findObject(By.text("Keep the useful moments.")), 5000))
             device.findObject(By.text("Continue")).click()
@@ -93,18 +120,13 @@ class SetupGuideDeviceTest {
             screenshot(device, context, "setup-review.png")
             assertNotNull(device.wait(Until.findObject(By.text("Finish setup")), 5000))
             device.wait(Until.findObject(By.text("Finish setup")), 5000).click()
+            assertTrue(device.wait(Until.gone(By.text("All set. Let’s get to work.")), 5000))
             assertTrue(GarageAidPreferences(context).setupComplete)
             assertFalse(GarageAidRuntime.state.value.running)
             assertNull(device.findObject(By.text("All set. Let’s get to work.")))
         } finally {
             instrumentation.runOnMainSync { activity?.finish() }
-            val editor = storage.edit().clear()
-            before.forEach { (key,value) -> when (value) {
-                is String -> editor.putString(key,value); is Boolean -> editor.putBoolean(key,value)
-                is Int -> editor.putInt(key,value); is Long -> editor.putLong(key,value); is Float -> editor.putFloat(key,value)
-                is Set<*> -> { @Suppress("UNCHECKED_CAST") editor.putStringSet(key,value as Set<String>) }
-            } }
-            editor.commit(); GarageAidRuntime.state.value = runtime
+            restore(storage, before); GarageAidRuntime.state.value = runtime
         }
     }
     @Test fun cameraRetentionAndSharedSelectionSurvivePreferencesRecreation() {
@@ -132,5 +154,14 @@ class SetupGuideDeviceTest {
         device.waitForIdle()
         android.os.SystemClock.sleep(5500) // Let transient system notification banners leave the capture.
         device.takeScreenshot(File(context.getExternalFilesDir(null), name))
+    }
+    private fun restore(storage: android.content.SharedPreferences, before: Map<String, *>) {
+        val editor = storage.edit().clear()
+        before.forEach { (key,value) -> when (value) {
+            is String -> editor.putString(key,value); is Boolean -> editor.putBoolean(key,value)
+            is Int -> editor.putInt(key,value); is Long -> editor.putLong(key,value); is Float -> editor.putFloat(key,value)
+            is Set<*> -> { @Suppress("UNCHECKED_CAST") editor.putStringSet(key,value as Set<String>) }
+        } }
+        editor.commit()
     }
 }

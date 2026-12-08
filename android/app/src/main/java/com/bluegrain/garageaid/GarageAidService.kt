@@ -511,6 +511,7 @@ class GarageAidService : LifecycleService() {
                     check(recording == null) { "Stop and save the video before switching cameras" }
                     val rows = CameraInventory.list(this, prefs)
                     val camera = checkNotNull(CameraInventory.resolve(rows, arguments.getString("id"))) { "The selected camera is unavailable. Connect it and tap Continue" }
+                    check(camera == arguments.getString("id")) { "Source unavailable" }
                     prefs.selectCamera(camera); source?.close(); source = null; refresh()
                     cameraContext().put("selected", camera)
                 }
