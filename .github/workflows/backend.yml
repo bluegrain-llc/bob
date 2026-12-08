@@ -70,3 +70,9 @@ jobs:
         run: cargo clippy --locked --manifest-path backend/Cargo.toml --all-targets -- -D warnings
       - name: Run unit and integration tests
         run: cargo test --locked --manifest-path backend/Cargo.toml
+      - name: Verify native queries against clean public source pack
+        run: |
+          mkdir -p artifacts
+          python3 -S -m diagnostics.source_pack prepare --store artifacts/ci-public-pack > artifacts/ci-public-pack-preparation.json
+          GARAGEAID_TEST_PUBLIC_PACK=$(python3 -c "from pathlib import Path; print(Path('artifacts/ci-public-pack/active').resolve())") \
+            cargo test --locked --manifest-path backend/Cargo.toml fresh_public_pack_serves_native_queries_and_honest_source_gates -- --ignored

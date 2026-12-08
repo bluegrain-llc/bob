@@ -6,7 +6,7 @@
   "model_year_through": 2026,
   "percentage_target": null,
   "physical_validation_required_for_data_preparation": false,
-  "planning_basis": "Eight initial US nameplates keep six checkpoint years each. User-requested Mitsubishi Montero covers every retained US year 2000\u20132006; Chevrolet Traverse covers every retained US year 2009\u20132026. Source/configuration cards are not installed ECU support.",
+  "planning_basis": "Eight initial US nameplates keep six checkpoint years each. User-requested Mitsubishi Montero covers every retained US year 2000–2006; Chevrolet Traverse covers every retained US year 2009–2026. Source/configuration cards are not installed ECU support.",
   "initial_nameplates": [
     "Ford-F-150",
     "Chevrolet-Silverado",
@@ -304,5 +304,56 @@
       2025,
       2026
     ]
+  },
+  "source_pack_expansion": {
+    "baseline": "48 checkpoints: eight original US nameplates at 2000/2005/2010/2015/2020/2025; Montero and Traverse remain additional mandatory matrices, not substitutes.",
+    "stage_1_adjacent_years": {
+      "priority": 1,
+      "nameplates": [
+        "Ford-F-150",
+        "Chevrolet-Silverado",
+        "Ford-Explorer",
+        "Toyota-Camry",
+        "Toyota-Corolla",
+        "Toyota-RAV4",
+        "Honda-Civic",
+        "Honda-CR-V"
+      ],
+      "years": [
+        2001,
+        2004,
+        2006,
+        2009,
+        2011,
+        2014,
+        2016,
+        2019,
+        2021,
+        2024,
+        2026
+      ],
+      "gate": "Prepare each retained US configuration; exact engine/ECU/calibration/route joins and function evidence stay explicit; no inferred carryover from a neighboring year."
+    },
+    "stage_2_additional_nameplates": {
+      "priority": 2,
+      "candidates": [
+        "Chevrolet-Equinox",
+        "Nissan-Rogue",
+        "Nissan-Altima",
+        "Toyota-Tacoma",
+        "Jeep-Grand-Cherokee",
+        "Hyundai-Elantra"
+      ],
+      "years": [
+        2000,
+        2005,
+        2010,
+        2015,
+        2020,
+        2025
+      ],
+      "gate": "Planning candidates, not a sales ranking or support claim. First confirm US sale/model-year existence; mark nonexistent years not applicable; pin lawful source evidence, enumerate configurations and expose unavailable functions."
+    },
+    "measurement": "Report named configuration/function preparation independently of source, definition and reference counts; physical reports later supply hardware validation."
   }
 }

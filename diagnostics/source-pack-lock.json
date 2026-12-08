@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "id": "public-standard-v1",
+  "distribution": "redistributable",
+  "sources": [
+    {
+      "id": "obdb:SAEJ1979",
+      "revision": "1abdef6ae0c1b9134c8f2a10911a9daa1354649d",
+      "license": "CC-BY-SA-4.0",
+      "reuse": "Definitions and derived data retain attribution and share-alike; original LICENSE and notice included."
+    },
+    {
+      "id": "brendan-w/python-OBD",
+      "revision": "a378bdd81d58c67d08050e4244173a9a7dbda73d",
+      "license": "GPL-2.0-or-later",
+      "reuse": "Unmodified reference source and license retained; statically inspected, never executed."
+    },
+    {
+      "id": "secdev/scapy",
+      "revision": "9192d1460fdf2770526394e3f26d2ea1e26f7409",
+      "license": "GPL-2.0-only",
+      "reuse": "Unmodified identity reference source and license retained; never executed."
+    }
+  ],
+  "files": {
+    "sources/SAEJ1979/LICENSE": {
+      "sha256": "8cb7fbf0c30ba8728f4d6d276238b43554f41f8b435e23141a54f58560f5844c",
+      "bytes": 20145
+    },
+    "sources/SAEJ1979/default.json": {
+      "sha256": "eff73b10b33de96b9348f4ec280e16950b704ae9f1ec0a1c3a4a6f06079078d7",
+      "bytes": 283498
+    },
+    "sources/SAEJ1979/provenance.json": {
+      "sha256": "2896d5b26afb5bd37041241c550349c806f3b27aae08689f73981879bbf5c5c5",
+      "bytes": 1463
+    },
+    "references/brendan-w--python-OBD/LICENSE": {
+      "sha256": "a45d0bb572ed792ed34627a72621834b3ba92aab6e2cc4e04301dee7a728d753",
+      "bytes": 18027
+    },
+    "references/brendan-w--python-OBD/README.md": {
+      "sha256": "c2a9dd0acc8f579b6cf920c8ac8edec7bf9aa0e7d6740c4fb851491721db93bb",
+      "bytes": 1990
+    },
+    "references/brendan-w--python-OBD/metadata.json": {
+      "sha256": "61841c28581c9b9c1290ace5dfff2c61146a114c64cb49c7d70cfdff7ca784c9",
+      "bytes": 1289
+    },
+    "references/brendan-w--python-OBD/obd/UnitsAndScaling.py": {
+      "sha256": "3e15bd3d85330a6e4dd9bfbf4ed0933470df071a42d6748c8f650df39d88ce22",
+      "bytes": 7304
+    },
+    "references/brendan-w--python-OBD/obd/codes.py": {
+      "sha256": "926e454460e1af1c570050485f4f9d2b959adc24a861fbf2dbc020b332ef4f8e",
+      "bytes": 129662
+    },
+    "references/brendan-w--python-OBD/obd/commands.py": {
+      "sha256": "4d84fc4deacae80de2fffdb7ed4a2547789da447b454595389e580eead250a1d",
+      "bytes": 37192
+    },
+    "references/brendan-w--python-OBD/obd/decoders.py": {
+      "sha256": "7a167d553e38338415853de03d5877622550d3ded4038aaa3f8f8c724357b1e3",
+      "bytes": 13759
+    },
+    "references/brendan-w--python-OBD/obd/protocols/protocol_can.py": {
+      "sha256": "6e363f1f89166f8ac7c79e6ac5fd28a10b4531d475909503995329dcaaa7941e",
+      "bytes": 12348
+    },
+    "references/brendan-w--python-OBD/obd/protocols/protocol_legacy.py": {
+      "sha256": "ffaf79f3623995dd523f6afa77e4339d7905c3241a8e0014b7a6c2b1ade649bd",
+      "bytes": 7164
+    },
+    "references/brendan-w--python-OBD/tests/test_decoders.py": {
+      "sha256": "769cf346acc8371518324b33eca5ab15a374d9de71a3d93b69b5b7093f2977f3",
+      "bytes": 14211
+    },
+    "references/secdev--scapy/LICENSE": {
+      "bytes": 18092,
+      "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+    },
+    "references/secdev--scapy/scapy/contrib/automotive/obd/iid/iids.py": {
+      "bytes": 5313,
+      "sha256": "2ae05d61195ef2dfabc9abdd60649abcbea0707123b325cef6498e1cfbbe66af"
+    }
+  }
+}

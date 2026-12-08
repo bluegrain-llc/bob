@@ -1,0 +1,22 @@
+name: Diagnostic source packs
+
+on:
+  pull_request:
+    paths: ['diagnostics/**', 'docs/diagnostic-source-packs.md', '.github/workflows/diagnostic-source-packs.yml']
+  push:
+    branches: [main]
+    paths: ['diagnostics/**', 'docs/diagnostic-source-packs.md', '.github/workflows/diagnostic-source-packs.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  source-pack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Verify clean-checkout preparation, refresh and private boundaries
+        run: python3 -S -m unittest diagnostics.test_source_pack -v

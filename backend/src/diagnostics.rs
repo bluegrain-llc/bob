@@ -325,6 +325,53 @@ mod tests {
     use super::*;
 
     #[test]
+    #[ignore = "requires python3 -m diagnostics.source_pack prepare and GARAGEAID_TEST_PUBLIC_PACK"]
+    fn fresh_public_pack_serves_native_queries_and_honest_source_gates() {
+        let root = crate::environment::var_os("GARAGEAID_TEST_PUBLIC_PACK")
+            .map(std::path::PathBuf::from)
+            .expect("set GARAGEAID_TEST_PUBLIC_PACK to the immutable prepared root");
+        for operation in ["status", "sources", "metrics", "references"] {
+            let result = query(
+                Some(&root),
+                &json!({"operation":operation,"query":"","dataset":"","year":""}),
+            )
+            .unwrap();
+            assert_eq!(result["available"], true, "{operation}");
+        }
+        let metrics = query(
+            Some(&root),
+            &json!({"operation":"metrics","query":"engine","dataset":"SAEJ1979","year":""}),
+        )
+        .unwrap();
+        assert!(!metrics["results"].as_array().unwrap().is_empty());
+        for operation in ["plans", "evidence", "context", "readiness", "coverage_card"] {
+            let result = query(
+                Some(&root),
+                &json!({"operation":operation,"query":"","dataset":"Ford-F-150","year":"2000"}),
+            )
+            .unwrap();
+            assert_eq!(result["available"], true, "{operation}");
+        }
+        super::super::core_readings::Snapshot::open(&root).unwrap();
+        super::super::faults_readiness::audit(&root, "0101").unwrap();
+        assert!(super::super::faults_readiness::audit(&root, "03").is_err());
+        assert!(super::super::faults_readiness::audit(&root, "020200").is_err());
+        let vectors: Value = serde_json::from_str(include_str!(
+            "../../diagnostics/standard-identity-vectors.json"
+        ))
+        .unwrap();
+        let case = &vectors["cases"][0];
+        let doc = json!({"events":case["events"],"vehicle":{}});
+        let identity = super::super::standard_identity::analyze(
+            &root,
+            &doc,
+            case["event_index"].as_u64().unwrap() as usize,
+        )
+        .unwrap();
+        assert_eq!(identity["status"], case["expected_status"]);
+    }
+
+    #[test]
     #[ignore = "requires the explicit redistributable vehicle pack"]
     fn released_priority_pack_serves_native_queries_and_standard_analysis() {
         let root = crate::environment::var_os("GARAGEAID_TEST_VEHICLE_PACK")
