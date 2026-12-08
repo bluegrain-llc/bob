@@ -9,14 +9,6 @@ on:
         description: Build and verify artifacts without publishing (main or a version tag)
         type: boolean
         default: true
-  pull_request:
-    paths:
-      - '.github/workflows/**'
-      - 'scripts/release.py'
-      - 'scripts/sign-android-release.py'
-      - 'scripts/test_release.py'
-      - 'scripts/android_connection.py'
-      - 'scripts/test_android_connection.py'
 
 permissions:
   contents: read
@@ -27,16 +19,9 @@ concurrency:
 
 jobs:
   tooling:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+    uses: ./.github/workflows/tooling.yml
 
   prepare:
-    if: github.event_name != 'pull_request'
     needs: tooling
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -69,8 +54,12 @@ jobs:
     needs: prepare
     uses: ./.github/workflows/backend.yml
 
+  diagnostics-checks:
+    needs: prepare
+    uses: ./.github/workflows/diagnostics.yml
+
   build:
-    needs: [prepare, android-checks, backend-checks]
+    needs: [prepare, android-checks, backend-checks, diagnostics-checks]
     runs-on: ubuntu-24.04
     environment: release
     timeout-minutes: 40
