@@ -943,7 +943,9 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "minLength": 1,
+            "maxLength": 78
           },
           "request_hex": {
             "type": [

@@ -113,6 +113,9 @@ fn calculate(eq: &str, raw: u32) -> Result<f64, ApiError> {
     Ok(n)
 }
 fn inspect(source_root: Option<&Path>, q: &Reading) -> Result<Value, ApiError> {
+    if q.recipe_id.len() > honda_suite_read::MAX_RECIPE_BYTES {
+        return Err(ApiError::invalid());
+    }
     let request = bytes(&q.request_hex, 5)?;
     let reply = bytes(&q.reply_hex, 4096)?;
     let legacy: Value = serde_json::from_slice(LEGACY).map_err(|_| unavailable())?;
@@ -316,6 +319,12 @@ pub(super) fn query(
         ]
         .iter()
         .any(|k| !fields.contains_key(*k))
+    {
+        return Err(ApiError::invalid());
+    }
+    if args["recipe_id"]
+        .as_str()
+        .is_some_and(|r| r.len() > honda_suite_read::MAX_RECIPE_BYTES)
     {
         return Err(ApiError::invalid());
     }

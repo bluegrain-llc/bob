@@ -6,6 +6,7 @@ use std::{
     os::unix::ffi::OsStrExt,
     path::{Component, Path},
 };
+pub(super) const MAX_RECIPE_BYTES: usize = 78;
 const REVIEW: &[u8] = include_bytes!("../../diagnostics/honda-suite-reviews.json");
 fn unavailable() -> ApiError {
     ApiError::new(
@@ -148,23 +149,30 @@ fn convert(eq: i64, c: &[f64], points: &[(f64, f64)], inputs: &[f64]) -> Result<
     Ok(value)
 }
 fn selector(recipe: &str) -> Result<(&str, u16, u32), ApiError> {
-    let pieces: Vec<_> = recipe.split(':').collect();
-    if pieces.len() != 3
-        || pieces[0].is_empty()
-        || pieces[0].len() > 64
-        || !pieces[0]
+    if recipe.len() > MAX_RECIPE_BYTES {
+        return Err(ApiError::invalid());
+    }
+    let mut pieces = recipe.split(':');
+    let system = pieces.next().ok_or_else(ApiError::invalid)?;
+    let identifier = pieces.next().ok_or_else(ApiError::invalid)?;
+    let signal = pieces.next().ok_or_else(ApiError::invalid)?;
+    if pieces.next().is_some()
+        || system.is_empty()
+        || system.len() > 64
+        || !system
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"_()-".contains(&b))
     {
         return Err(ApiError::invalid());
     }
-    let did: u16 = pieces[1].parse().map_err(|_| ApiError::invalid())?;
-    let signal: u32 = pieces[2].parse().map_err(|_| ApiError::invalid())?;
-    if signal > 1000000 || recipe != format!("{}:{did}:{signal}", pieces[0]) {
+    let did: u16 = identifier.parse().map_err(|_| ApiError::invalid())?;
+    let signal: u32 = signal.parse().map_err(|_| ApiError::invalid())?;
+    if signal > 1000000 || recipe != format!("{system}:{did}:{signal}") {
         return Err(ApiError::invalid());
     }
-    Ok((pieces[0], did, signal))
+    Ok((system, did, signal))
 }
+
 #[allow(clippy::too_many_arguments)]
 fn interpret(
     db: &Connection,
@@ -600,6 +608,88 @@ mod tests {
         .unwrap();
         assert_eq!(out["raw"], 258);
         assert_eq!(out["decoded"]["value"], 218.0);
+    }
+    #[test]
+    fn selector_limits_keep_maximum_canonical_source_identity() {
+        let system = "A".repeat(64);
+        let maximum = format!("{system}:65535:1000000");
+        assert_eq!(maximum.len(), MAX_RECIPE_BYTES);
+        assert_eq!(
+            selector(&maximum).unwrap(),
+            (system.as_str(), 65535, 1000000)
+        );
+        for invalid in [
+            format!("{maximum}:"),
+            "A:1:1:extra".into(),
+            "A:01:1".into(),
+            "A:1:1000001".into(),
+            "A:65536:1".into(),
+            "é:1:1".into(),
+        ] {
+            assert!(selector(&invalid).is_err());
+        }
+    }
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn oversized_selector_stays_within_memory_limit() {
+        const CHILD: &str = "GARAGEAID_HONDA_SELECTOR_MEMORY_CHILD";
+        if std::env::var(CHILD).as_deref() == Ok("1") {
+            let attack = ":".repeat(64 * 1024 * 1024);
+            assert!(selector(&attack).is_err());
+            return;
+        }
+        use std::os::unix::process::CommandExt;
+        struct ChildGuard(std::process::Child);
+        impl Drop for ChildGuard {
+            fn drop(&mut self) {
+                let _ = self.0.kill();
+                let _ = self.0.wait();
+            }
+        }
+        let mut command = std::process::Command::new(std::env::current_exe().unwrap());
+        command
+            .args([
+                "--exact",
+                "honda_suite_read::tests::oversized_selector_stays_within_memory_limit",
+                "--nocapture",
+            ])
+            .env(CHILD, "1");
+        // Apply the process-local address-space quota before the child executable starts.
+        unsafe {
+            command.pre_exec(|| {
+                let no_core = libc::rlimit {
+                    rlim_cur: 0,
+                    rlim_max: 0,
+                };
+                if libc::setrlimit(libc::RLIMIT_CORE, &no_core) != 0 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                let limit = libc::rlimit {
+                    rlim_cur: 256 * 1024 * 1024,
+                    rlim_max: 256 * 1024 * 1024,
+                };
+                if libc::setrlimit(libc::RLIMIT_AS, &limit) != 0 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+        let mut child = ChildGuard(command.spawn().unwrap());
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        loop {
+            if let Some(status) = child.0.try_wait().unwrap() {
+                assert!(
+                    status.success(),
+                    "memory-limited selector child failed: {status}"
+                );
+                break;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "selector child exceeded ten seconds"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
     #[test]
     fn source_loader_rechecks_hashes_metadata_and_symlink_ancestors() {
