@@ -2,7 +2,8 @@
 
 Issue #34 prepares the six named US checkpoints with source-specific read
 recipes. It does not establish an installed engine/transmission/controller join.
-All operations below are offline; physical validation comes from later live
+The packaged-source helpers operate offline. The existing TCP example below
+communicates with an adapter; physical validation comes from later live
 connections and consented problem reports.
 
 | Checkpoint | Retained DOE/EPA rows |
