@@ -109,19 +109,31 @@ private val GarageAidDark = darkColorScheme(primary=Color(0xFFAFC6FF), onPrimary
 internal fun dateLabel(time:Long,pattern:String="dd.MM · HH:mm")=SimpleDateFormat(pattern,Locale.forLanguageTag("en")).format(Date(time))
 internal fun durationLabel(ms:Long)="%02d:%02d".format(ms/60000,ms/1000%60)
 
-@Composable internal fun Conversation(state:GarageAidState,onCommand:(String)->Unit) {
+@Composable internal fun Conversation(state:GarageAidState,onCommand:(String)->Unit,recovery:@Composable (RecoveryRequest)->Unit = {}) {
     val list=rememberLazyListState()
-    LaunchedEffect(state.selectedDialog,state.history.size,state.answer) { if(list.layoutInfo.totalItemsCount>0)list.animateScrollToItem(list.layoutInfo.totalItemsCount-1) }
+    LaunchedEffect(state.selectedDialog,state.history.size,state.answer,state.recovery) { if(list.layoutInfo.totalItemsCount>0)list.animateScrollToItem(list.layoutInfo.totalItemsCount-1) }
     LazyColumn(state=list,modifier=Modifier.fillMaxSize(),contentPadding=PaddingValues(24.dp),verticalArrangement=Arrangement.spacedBy(24.dp)) {
         if(state.history.isEmpty())item { EmptyState(if(state.mode==ListeningMode.AWAKE)"What are we working on?" else "GarageAid nearby",if(state.running)if(state.mode==ListeningMode.AWAKE)"Ask a question or show a part." else "Say: ${state.helperName}, wake up" else "Tap the microphone to start GarageAid.") }
+        val requests = state.recoveryHistory.filter { it.session == state.selectedDialog }
         items(state.history,key={it.id}) { message ->
             val user=message.role=="user"
             Column(Modifier.fillMaxWidth(),horizontalAlignment=if(user)Alignment.End else Alignment.Start) {
                 if(!user)Text("GarageAid",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary,modifier=Modifier.padding(bottom=10.dp))
                 Text(message.text,style=MaterialTheme.typography.bodyLarge,modifier=if(user)Modifier.widthIn(max=320.dp).clip(RoundedCornerShape(16.dp,16.dp,4.dp,16.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(16.dp) else Modifier.fillMaxWidth())
                 if(message.attachments!="[]")Row(Modifier.padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) { GarageAidIcon(R.drawable.ui_attach,modifier=Modifier.size(16.dp));Text("Dialog attachments",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
-                if(message.status in listOf("draft","interrupted")) { Text("Draft saved",style=MaterialTheme.typography.labelSmall);TextButton(enabled=state.running&&state.mode==ListeningMode.AWAKE,onClick={onCommand("@retry:${message.id}")}){Text("Send draft")} }
+                if(message.status in listOf("draft","interrupted","retryable")) {
+                    Text(if(message.status=="retryable")"Request not accepted. Your draft is saved." else "Draft saved · Completion not confirmed",style=MaterialTheme.typography.labelSmall)
+                    TextButton(enabled=state.activity==InteractionActivity.IDLE,onClick={onCommand("${if(message.status=="retryable")"@retry" else "@check"}:${message.id}")},modifier=Modifier.heightIn(min=48.dp)){Text(if(message.status=="retryable")"Retry question" else "Check request status")}
+                }
+                requests.filter { it.message == message.id }.forEach { request ->
+                    Spacer(Modifier.height(12.dp))
+                    if (request.reviewed) Text("Recovery reviewed · ${dateLabel(request.checkedAt)} · Request the task again when ready", style=MaterialTheme.typography.bodySmall)
+                    else recovery(request)
+                }
             }
+        }
+        requests.filter { it.message == null || state.history.none { message -> message.id == it.message } }.forEach { request ->
+            item(key=request.id) { if (request.reviewed) Text("Recovery reviewed · ${dateLabel(request.checkedAt)}", style=MaterialTheme.typography.bodySmall) else recovery(request) }
         }
         state.selectedDialog?.let { dialog -> item(key="obd-views") { ObdConversationViews(dialog,GarageAidPreferences(LocalContext.current)) } }
         if(state.answer.isNotBlank()&&state.history.lastOrNull()?.text!=state.answer)item { Text(state.answer,style=MaterialTheme.typography.bodyLarge) }
@@ -133,7 +145,7 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
     val actions=listOf(
         RailAction("photo",R.drawable.ui_photo,"Take photo","${state.helperName}, photo"),
         RailAction("video",R.drawable.ui_video,if(state.activity==InteractionActivity.RECORDING)"Stop video" else "Record video",if(state.activity==InteractionActivity.RECORDING)"${state.helperName}, stop video" else "${state.helperName}, video"),
-        RailAction("voice",R.drawable.ui_mic,if(!state.running)"Start GarageAid" else if(state.mode==ListeningMode.ASLEEP)"Wake GarageAid" else "Sleep mode",if(!state.running)"Tap to enable the microphone" else if(state.mode==ListeningMode.ASLEEP)"${state.helperName}, wake up" else "${state.helperName}, sleep"),
+        RailAction("voice",R.drawable.ui_mic,if(state.textOnly)"Enable voice input" else if(!state.running)"Start GarageAid" else if(state.mode==ListeningMode.ASLEEP)"Wake GarageAid" else "Sleep mode",if(state.textOnly)"Tap to enable the microphone" else if(!state.running)"Tap to enable the microphone" else if(state.mode==ListeningMode.ASLEEP)"${state.helperName}, wake up" else "${state.helperName}, sleep"),
         RailAction("typing",R.drawable.ui_keyboard,"Type a question","${state.helperName}, text"))
     val list=rememberLazyListState(initialFirstVisibleItemIndex=2)
     var savedFocus by rememberSaveable { mutableIntStateOf(2) }
@@ -196,7 +208,8 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
     val keyboard=LocalSoftwareKeyboardController.current
     val focus=remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    fun send(){if(text.isNotBlank()&&state.running&&state.mode==ListeningMode.AWAKE){onSend(text);text="";prefs.draft(state.selectedDialog,"")}}
+    val canSend = state.activity == InteractionActivity.IDLE
+    fun send(){if(text.isNotBlank()&&canSend){onSend(text);text="";prefs.draft(state.selectedDialog,"")}}
     Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         Surface(shape=RoundedCornerShape(28.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.weight(1f)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
@@ -204,7 +217,7 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
                 androidx.compose.foundation.text.BasicTextField(text,{text=it;prefs.draft(state.selectedDialog,it)},modifier=Modifier.weight(1f).focusRequester(focus).padding(end=16.dp,top=14.dp,bottom=14.dp).heightIn(max=140.dp),textStyle=MaterialTheme.typography.bodyLarge.copy(color=MaterialTheme.colorScheme.onSurface),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={send()}),decorationBox={inner->if(text.isEmpty())Text("Ask GarageAid…",color=MaterialTheme.colorScheme.onSurfaceVariant);inner()})
             }
         }
-        FilledIconButton(onClick={send()},enabled=state.running&&state.mode==ListeningMode.AWAKE&&text.isNotBlank(),modifier=Modifier.size(56.dp)){GarageAidIcon(R.drawable.ui_send,"Send question")}
+        FilledIconButton(onClick={send()},enabled=canSend&&text.isNotBlank(),modifier=Modifier.size(56.dp)){GarageAidIcon(R.drawable.ui_send,"Send question")}
     }
 }
 
@@ -215,12 +228,16 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
         SettingRow(R.drawable.ui_mic,"Helper name",prefs.helperName,{onSetting("helper-name")})
         if (prefs.voiceProvider == VoiceProvider.LOCAL) SettingRow(R.drawable.ui_mic,"Speech recognition",prefs.transcriptionEngine.label,{onSetting("recognition")})
         SettingRow(R.drawable.ui_chat,"GarageAid voice",if (prefs.voiceProvider == VoiceProvider.GEMINI_LIVE) "AI service · Paid" else "Local · English · ${prefs.ttsRate}×",{onSetting("tts")})
+        SettingRow(R.drawable.ui_mic,"Check voice","Microphone, speech volume and local fallback",{onSetting("voice-check")})
         Spacer(Modifier.height(32.dp));SectionTitle("Camera")
         SettingRow(R.drawable.ui_devices,"Cameras and devices","Photo and video sources",{onSetting("devices")})
         SettingRow(R.drawable.ui_video,"Video limits","${prefs.recordingSeconds} seconds · ${prefs.recordingMiB} MB",{onSetting("limits")})
+        SettingRow(R.drawable.ui_photo,"Recover camera","Check access or select an available view",{onSetting("camera-recovery")})
+        SettingRow(R.drawable.ui_media,"Recording space","Review working space and saved media",{onSetting("storage")})
         Spacer(Modifier.height(32.dp));SectionTitle("OBD")
         SettingRow(R.drawable.ui_obd,"Connect OBD dongle","Bluetooth, Wi-Fi or USB · Pairing help",{onSetting("obd")})
         Spacer(Modifier.height(32.dp));SectionTitle("Connection")
+        SettingRow(R.drawable.ui_devices,"Check connections","Dongle access and AI availability are separate",{onSetting("connections")})
         SettingRow(R.drawable.ui_settings,"Server","Address and access token",{onSetting("server")})
         TextButton(onClick={onSetting("voice-config")},modifier=Modifier.padding(top=24.dp)){GarageAidIcon(R.drawable.ui_mic);Spacer(Modifier.width(12.dp));Text("Configure by voice")}
     }

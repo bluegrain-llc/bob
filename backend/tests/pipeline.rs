@@ -7210,3 +7210,98 @@ async fn shared_obd_tools_use_authenticated_at_most_once_receipts() {
         .unwrap();
     assert!(pending["action"].is_null());
 }
+
+#[tokio::test]
+async fn capture_upload_recovery_checks_receipts_without_replaying_unknown_work() {
+    use serde_json::json;
+    use sha2::{Digest, Sha256};
+    let f = Fixture::new("", Duration::ZERO, StatusCode::OK).await;
+    let body = json!({"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"car","dataset":"Ford-F-150","year":2000},"adapter":"ELM TCP, unverified","events":[{"observed_at":"2026-12-07T12:00:00Z","protocol":6,"request":"010C","text":"NO DATA\r"}]});
+    let id = uuid::Uuid::new_v4();
+    let status_url = format!("{}/v1/diagnostics/capture-uploads/{id}", f.url);
+    let client = reqwest::Client::new();
+    assert_eq!(
+        client.get(&status_url).send().await.unwrap().status(),
+        StatusCode::UNAUTHORIZED
+    );
+    let read = || {
+        client
+            .get(&status_url)
+            .bearer_auth(&f.config.bearer_token)
+            .send()
+    };
+    assert_eq!(
+        read()
+            .await
+            .unwrap()
+            .json::<serde_json::Value>()
+            .await
+            .unwrap()["status"],
+        "not_found"
+    );
+    let route = format!("/v1/diagnostics/captures?upload_id={id}");
+    let uploaded = f.post_json(&route, body.clone()).await;
+    assert_eq!(uploaded.status(), StatusCode::OK);
+    let receipt: serde_json::Value = uploaded.json().await.unwrap();
+    let checked: serde_json::Value = read().await.unwrap().json().await.unwrap();
+    assert_eq!(checked["status"], "complete");
+    assert_eq!(checked["receipt"], receipt);
+    let repeat: serde_json::Value = f
+        .post_json(&route, body.clone())
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(repeat, receipt);
+    let mut changed = body.clone();
+    changed["adapter"] = json!("Different adapter");
+    assert_eq!(
+        f.post_json(&route, changed).await.status(),
+        StatusCode::BAD_REQUEST
+    );
+    let db = rusqlite::Connection::open(f.config.work_root.with_extension("sqlite3")).unwrap();
+    let owner: String = db
+        .query_row("SELECT id FROM users LIMIT 1", [], |r| r.get(0))
+        .unwrap();
+    let token = "capture-status-other-owner-000000000000000000";
+    db.execute(
+        "INSERT INTO users VALUES(?1,?2)",
+        rusqlite::params![
+            uuid::Uuid::new_v4().to_string(),
+            Sha256::digest(token.as_bytes()).to_vec()
+        ],
+    )
+    .unwrap();
+    let hidden: serde_json::Value = client
+        .get(&status_url)
+        .bearer_auth(token)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(hidden["status"], "not_found");
+    db.execute(
+        "UPDATE capture_uploads SET receipt=NULL WHERE owner=?1 AND id=?2",
+        rusqlite::params![owner, id.to_string()],
+    )
+    .unwrap();
+    assert_eq!(
+        read()
+            .await
+            .unwrap()
+            .json::<serde_json::Value>()
+            .await
+            .unwrap()["status"],
+        "unknown"
+    );
+    assert_eq!(
+        f.post_json(&route, body).await.status(),
+        StatusCode::CONFLICT
+    );
+    let count: i64 = db
+        .query_row("SELECT count(*) FROM capture_uploads", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(count, 1);
+}

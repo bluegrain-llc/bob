@@ -59,7 +59,6 @@ internal object ObdBluetooth {
             try { synchronized(rows) { if (rows.size < 64 || device.address in rows) rows[device.address] = row(device) } }
             catch (_: SecurityException) { synchronized(rows) { accessLost = true } }
         }
-        adapter.bondedDevices.forEach(::add)
         if (ble) {
             val scanner = adapter.bluetoothLeScanner ?: throw ObdTransportException("BLE scanning is unavailable on this phone")
             var failure: Int? = null

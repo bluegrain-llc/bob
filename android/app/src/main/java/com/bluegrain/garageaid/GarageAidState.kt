@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.update
 data class GarageAidState(
     val helperName: String = AssistantName.DEFAULT,
     val voiceFallback: Boolean = false,
+    val textOnly: Boolean = false,
+    val recovery: RecoveryRequest? = null,
+    val recoveryHistory: List<RecoveryRequest> = emptyList(),
     val navigationRequest: NavigationRequest? = null,
     val running: Boolean = false,
     val mode: ListeningMode = ListeningMode.ASLEEP,
@@ -67,6 +70,24 @@ class GarageAidPreferences(context: Context) {
         if (!BuildConfig.HEADSET_ENABLED && previous.startsWith("headset:")) {
             data.edit().putString("parked_headset_source", previous).putString("source", "camera:0").apply()
         }
+    }
+    fun recoveries(): List<RecoveryRequest> = runCatching {
+        val rows = org.json.JSONArray(data.getString("recoveries:$accountKey", "[]"))
+        (0 until rows.length()).map { rows.getJSONObject(it) }.map { row -> RecoveryRequest(
+            RecoveryTask.valueOf(row.getString("task")), row.optString("target"), row.getString("id"),
+            row.optString("session").takeIf(String::isNotBlank), row.optString("message").takeIf(String::isNotBlank),
+            row.getLong("checked_at"), row.optBoolean("reviewed")) }
+    }.getOrDefault(emptyList())
+    fun saveRecoveries(rows: List<RecoveryRequest>) {
+        val json = org.json.JSONArray()
+        rows.takeLast(50).forEach { row -> json.put(org.json.JSONObject().put("id", row.id).put("task", row.task.name)
+            .put("target", row.target).put("session", row.session.orEmpty()).put("message", row.message.orEmpty())
+            .put("checked_at", row.checkedAt).put("reviewed", row.reviewed)) }
+        check(data.edit().putString("recoveries:$accountKey", json.toString()).commit())
+    }
+    fun reviewRecoveries(task: RecoveryTask, session: String?) {
+        saveRecoveries(recoveries().map { if (it.task == task && it.session == session) it.copy(reviewed = true) else it })
+        GarageAidRuntime.state.update { it.copy(recoveryHistory = recoveries()) }
     }
     val helperNameConfigured: Boolean get() = data.contains("helper_name")
     var helperName: String
@@ -184,6 +205,9 @@ class GarageAidPreferences(context: Context) {
     var obdBluetoothAddress: String
         get() = data.getString("obd_bluetooth_address", "").orEmpty()
         set(value) { data.edit().putString("obd_bluetooth_address", value).apply() }
+    var obdPairingPending: String
+        get() = data.getString("obd_pairing_pending", "").orEmpty()
+        set(value) { check(data.edit().putString("obd_pairing_pending", value).commit()) }
     var obdHost: String
         get() = data.getString("obd_host", "").orEmpty()
         set(value) { data.edit().putString("obd_host", value).apply() }
@@ -211,6 +235,9 @@ class GarageAidPreferences(context: Context) {
 internal fun Exception.userMessage(fallback: String): String = message?.takeIf { it in userFacingErrors } ?: fallback
 
 private val userFacingErrors = setOf(
+    "Enable voice input before recording video with audio",
+    "Check recording space before starting video",
+    "Speech volume is muted. Your written answer is kept; turn up the speech volume",
     "Action already accepted",
     "Allow camera access using Camera access, then repeat the command",
     "Allow microphone access",

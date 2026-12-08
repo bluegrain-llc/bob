@@ -1,6 +1,6 @@
 //! Authenticated retention of unparsed phone replies, separate from compiled observations.
 use super::*;
-use axum::extract::Extension;
+use axum::extract::{Extension, Path as AxumPath, Query};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 use std::{
@@ -26,7 +26,7 @@ pub(super) struct Event {
     request: String,
     text: String,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Capture {
     schema_version: u8,
@@ -473,9 +473,38 @@ pub(super) fn retain_module_report_checked(
     retain_with_module_requests(root, owner, capture, module_requests)
 }
 
+#[derive(Default, Deserialize)]
+pub(super) struct UploadQuery {
+    upload_id: Option<uuid::Uuid>,
+}
+
+pub(super) async fn upload_status(
+    State(s): State<AppState>,
+    Extension(identity): Extension<conversation::Identity>,
+    AxumPath(id): AxumPath<uuid::Uuid>,
+) -> Result<Json<Value>, ApiError> {
+    let db = s.store.0.lock().map_err(|_| unavailable())?;
+    let receipt: Option<Option<String>> = db
+        .query_row(
+            "SELECT receipt FROM capture_uploads WHERE owner=?1 AND id=?2",
+            params![identity.0, id.to_string()],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|_| unavailable())?;
+    Ok(Json(match receipt {
+        Some(Some(raw)) => {
+            json!({"status":"complete","receipt":serde_json::from_str::<Value>(&raw).map_err(|_| unavailable())?})
+        }
+        Some(None) => json!({"status":"unknown"}),
+        None => json!({"status":"not_found"}),
+    }))
+}
+
 pub(super) async fn upload(
     State(s): State<AppState>,
     Extension(identity): Extension<conversation::Identity>,
+    Query(query): Query<UploadQuery>,
     Json(capture): Json<Capture>,
 ) -> Result<Json<Value>, ApiError> {
     vehicles::check_capture(
@@ -485,11 +514,57 @@ pub(super) async fn upload(
         &capture.vehicle.dataset,
         capture.vehicle.year,
     )?;
+    validate(&capture)?;
+    if let Some(id) = query.upload_id {
+        let fingerprint = format!(
+            "{:x}",
+            Sha256::digest(serde_json::to_vec(&capture).map_err(|_| unavailable())?)
+        );
+        let db = s.store.0.lock().map_err(|_| unavailable())?;
+        let inserted = db
+            .execute(
+                "INSERT OR IGNORE INTO capture_uploads(owner,id,fingerprint) VALUES(?1,?2,?3)",
+                params![identity.0, id.to_string(), fingerprint],
+            )
+            .map_err(|_| unavailable())?;
+        if inserted == 0 {
+            let (prior, receipt): (String, Option<String>) = db
+                .query_row(
+                    "SELECT fingerprint,receipt FROM capture_uploads WHERE owner=?1 AND id=?2",
+                    params![identity.0, id.to_string()],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .map_err(|_| unavailable())?;
+            if prior != fingerprint {
+                return Err(ApiError::invalid());
+            }
+            return match receipt {
+                Some(raw) => Ok(Json(serde_json::from_str(&raw).map_err(|_| unavailable())?)),
+                None => Err(ApiError::new(
+                    StatusCode::CONFLICT,
+                    "upload_outcome_unknown",
+                    "Check the existing upload status before another attempt",
+                )),
+            };
+        }
+    }
     let root = s.config.diagnostics_data_root();
-    tokio::task::spawn_blocking(move || retain(&root, &identity.0, capture))
-        .await
-        .map_err(|_| unavailable())?
-        .map(Json)
+    // This blocking job owns both retention and its receipt even if the HTTP client disconnects.
+    tokio::task::spawn_blocking(move || {
+        let receipt = retain(&root, &identity.0, capture)?;
+        if let Some(id) = query.upload_id {
+            let db = s.store.0.lock().map_err(|_| unavailable())?;
+            db.execute(
+                "UPDATE capture_uploads SET receipt=?3 WHERE owner=?1 AND id=?2",
+                params![identity.0, id.to_string(), receipt.to_string()],
+            )
+            .map_err(|_| unavailable())?;
+        }
+        Ok(receipt)
+    })
+    .await
+    .map_err(|_| unavailable())?
+    .map(Json)
 }
 
 #[cfg(test)]

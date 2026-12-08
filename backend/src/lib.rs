@@ -368,6 +368,10 @@ pub fn app(config: Config) -> anyhow::Result<Router> {
             post(phone_diagnostics::upload).layer(DefaultBodyLimit::max(256 * 1024)),
         )
         .route(
+            "/v1/diagnostics/capture-uploads/{id}",
+            get(phone_diagnostics::upload_status),
+        )
+        .route(
             "/v1/diagnostics/captures/{id}/observations",
             get(obd_observations::history),
         )
