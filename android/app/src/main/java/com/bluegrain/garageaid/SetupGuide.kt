@@ -41,7 +41,7 @@ import java.util.UUID
 internal data class SetupPage(val title: String, val explanation: String, val panel: Int)
 internal val setupPages = listOf(
     SetupPage("Let’s get you ready.", "I’m your setup guide. I’ll explain each choice and help you work hands-free. Gemini is selected automatically, with Vosk recognition on your phone when Gemini is unavailable. Your server access is already set up.", 0),
-    SetupPage("What should I answer to?", "Choose a name for your wake phrase and voice hints. Speech and replies use English. You can change the name later in Settings.", 1),
+    SetupPage("What should I answer to?", "Give me a name of your own for wake phrases and voice hints. Speech and replies use English. You can change the name later in Settings.", 1),
     SetupPage("Show me your point of view.", "Choose one camera for both photos and video. The rear camera is suggested for parts and markings. Captures stay on your phone; sending them for analysis is a separate action. Change your default later in Devices.", 2),
     SetupPage("Let’s set up microphone access.", "Allow the microphone for wake phrases, spoken questions and video narration. Allowing access does not start listening. You’ll start GarageAid yourself after setup.", 1),
     SetupPage("Keep the useful moments.", "Video includes your phone’s microphone audio. Recording ends at the first of the two limits below. Ready clips stay in Media until you send or delete them. You can change these limits later in Settings.", 3),
@@ -78,7 +78,7 @@ internal class SetupGuideClient(private val prefs: GarageAidPreferences) : AutoC
 @Composable internal fun SetupGuide(prefs: GarageAidPreferences, onComplete: () -> Unit) {
     val context = LocalContext.current
     var step by remember { mutableIntStateOf(prefs.setupStep) }
-    var name by remember { mutableStateOf(prefs.helperName) }
+    var name by remember { mutableStateOf(prefs.setupNameDraft) }
     var camera by remember { mutableStateOf(prefs.configuredCamera) }
     var seconds by remember { mutableIntStateOf(prefs.recordingSeconds) }
     var mib by remember { mutableIntStateOf(prefs.recordingMiB) }
@@ -121,7 +121,7 @@ internal class SetupGuideClient(private val prefs: GarageAidPreferences) : AutoC
     val page = setupPages[step]
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(Modifier.widthIn(max = 720.dp).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
-        PageBar(name, if (step > 0) ({ move(step - 1) }) else null, "Your setup guide") {
+        PageBar(name.takeIf(AssistantName::valid)?.let(AssistantName::normalize) ?: prefs.helperName, if (step > 0) ({ move(step - 1) }) else null, "Your setup guide") {
             GarageAidIconButton(R.drawable.ui_mic, "Read this step aloud", {
                 scope.launch { runCatching { check(speakerReady); speaker.speak(page.explanation) }
                     .onFailure { reply = "Spoken explanation is unavailable. You can read every step here." } }
@@ -139,11 +139,7 @@ internal class SetupGuideClient(private val prefs: GarageAidPreferences) : AutoC
             Text(page.explanation, style = MaterialTheme.typography.bodyMedium)
             when (step) {
                 1 -> {
-                    @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AssistantName.choices.forEach { choice -> FilterChip(name == choice, { name = choice; prefs.helperName = choice }, { Text(choice) }) }
-                    }
-                    Text("Say: $name, wake up.", style = MaterialTheme.typography.titleMedium)
+                    AssistantNameInput(name, { name = it; prefs.setupNameDraft = it })
                 }
                 2 -> {
                     cameras.forEach { (id, label) -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -182,6 +178,7 @@ internal class SetupGuideClient(private val prefs: GarageAidPreferences) : AutoC
                 }
                 5 -> {
                     listOf("Helper" to name, "Voice" to "Gemini AI with Vosk fallback", "Photo & video camera" to (cameras.firstOrNull { it.first == camera }?.second ?: "Choose later"), "Recording" to "$seconds seconds / $mib MiB", "Server" to "Preconfigured").forEach { (label, value) -> Text("$label: $value") }
+                    TextButton(onClick = { move(1) }) { Text("Review helper name") }
                     Text(if (microphoneAllowed) "Microphone: Allowed" else "Microphone: Not allowed · use text or allow access later")
                     TextButton(onClick = { move(3) }) { Text("Review microphone access") }
                     Text("Say: $name, wake up.", style = MaterialTheme.typography.titleMedium)
@@ -192,9 +189,10 @@ internal class SetupGuideClient(private val prefs: GarageAidPreferences) : AutoC
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 cancelQuestion()
+                if (step == 1) { name = AssistantName.normalize(name); prefs.helperName = name; prefs.setupNameDraft = name }
                 if (step == 5) { prefs.helperName = name; if (camera.isNotBlank()) prefs.setConfiguredCamera(camera); prefs.recordingSeconds = seconds; prefs.recordingMiB = mib; prefs.finishSetup(); onComplete() }
                 else move(step + 1)
-            }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (step == 0) "Let’s set up" else if (step == 5) "Finish setup" else if (step == 3 && !microphoneAllowed) "Continue without microphone" else "Continue") }
+            }, enabled = step !in listOf(1, 5) || AssistantName.valid(name), modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (step == 0) "Let’s set up" else if (step == 5) "Finish setup" else if (step == 3 && !microphoneAllowed) "Continue without microphone" else "Continue") }
             OutlinedTextField(question, { question = it.take(1000) }, modifier = Modifier.fillMaxWidth(), label = { Text("Ask your setup guide") }, singleLine = false, trailingIcon = {
                 IconButton(enabled = question.isNotBlank() && !busy, onClick = {
                     val asked = question; question = ""; busy = true

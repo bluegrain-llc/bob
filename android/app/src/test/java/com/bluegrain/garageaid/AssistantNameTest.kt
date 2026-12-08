@@ -5,7 +5,7 @@ import org.junit.Test
 
 class AssistantNameTest {
     @Test fun chosenNameControlsWakeRoutingAndDoesNotWakeForAnotherName() {
-        AssistantName.choices.forEach { name ->
+        (AssistantName.choices + listOf("Nova", "Robin", "Blue Bird", "bob")).forEach { name ->
             val other = if (name == "Sam") "Max" else "Sam"
             assertTrue(AssistantName.valid(name))
             assertEquals(LocalCommand.WAKE, CommandRouter.route("$name, wake up", false, name)?.command)
@@ -17,7 +17,25 @@ class AssistantNameTest {
             assertNull(LocalCommandGrammar.confirm("$name do not take a photo", "$name take a photo", name))
         }
         assertFalse(AssistantName.valid("[unk]"))
-        assertFalse(AssistantName.valid("Unknown name"))
+        assertTrue(AssistantName.valid("Unknown name"))
+    }
+    @Test fun ownNamesAreNormalizedAndUnsafeOrOversizedNamesAreRejected() {
+        assertEquals("Blue Bird", AssistantName.normalize("  Blue   Bird  "))
+        assertTrue(AssistantName.valid("  Nova  "))
+        listOf("", " ", "A", "N0va", "Bob\"", "[unk]", "one two three", "A".repeat(25), "Do Not", "No", "never")
+            .forEach { assertFalse(it, AssistantName.valid(it)) }
+        assertTrue(WakePhrases.confirm("bob wake up", "bob wake up", "bob"))
+        assertTrue(WakePhrases.confirm("nova wake up", "nova wake up", "Nova"))
+        assertFalse(WakePhrases.confirm("nova do not wake up", "nova wake up", "Nova"))
+        assertFalse(WakePhrases.confirm("robin wake up", "nova wake up", "Nova"))
+    }
+    @Test fun customNamedConsentUsesTheExistingServerProtocolWithoutRemovingNegation() {
+        assertEquals("apply settings", CommandRouter.serverText("Nova, apply settings", "Nova"))
+        assertEquals("confirm deletion", CommandRouter.serverText("Nova, confirm deletion", "Nova"))
+        assertEquals("send this photo", CommandRouter.serverText("Blue Bird, send this photo", "Blue Bird"))
+        assertEquals("Nova, do not apply settings", CommandRouter.serverText("Nova, do not apply settings", "Nova"))
+        assertEquals("Sam, apply settings", CommandRouter.serverText("Sam, apply settings", "Nova"))
+        assertEquals("Nova is a star", CommandRouter.serverText("Nova is a star", "Nova"))
     }
     @Test fun namedStopKeepsTheOriginalRecordingBoundary() {
         val controls = RecordingControls("Sam")

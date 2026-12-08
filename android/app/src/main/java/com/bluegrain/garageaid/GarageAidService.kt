@@ -402,7 +402,7 @@ class GarageAidService : LifecycleService() {
                 if (!interaction.accepts(session, revision)) return@launch
                 requestId = message.id
                 val payload = (savedPayload ?: JSONObject()).put("id", message.id).put("device_id", prefs.deviceId).put("session_id", session).put("revision", revision)
-                    .put("text", savedPayload?.opt("text") ?: transcript ?: JSONObject.NULL).put("audio", savedPayload?.opt("audio") ?: if (transcript == null) android.util.Base64.encodeToString(clip!!.wav, android.util.Base64.NO_WRAP) else JSONObject.NULL)
+                    .put("text", savedPayload?.opt("text") ?: transcript?.let { CommandRouter.serverText(it, prefs.helperName) } ?: JSONObject.NULL).put("audio", savedPayload?.opt("audio") ?: if (transcript == null) android.util.Base64.encodeToString(clip!!.wav, android.util.Base64.NO_WRAP) else JSONObject.NULL)
                     .put("attachments", attachments).put("device_context", deviceContext(message.text))
                 if (liveVoice) payload.put("voice_provider", VoiceProvider.GEMINI_LIVE.name).put("transcript_hint", local)
                 else { payload.remove("voice_provider"); payload.remove("transcript_hint") }
@@ -667,7 +667,7 @@ class GarageAidService : LifecycleService() {
     }
     private suspend fun directTool(name: String, args: JSONObject, text: String): JSONObject {
         syncSelection()
-        return JSONObject(backend!!.json("/v1/tools", JSONObject().put("id", UUID.randomUUID().toString()).put("device_id", prefs.deviceId).put("session_id", interaction.selected ?: JSONObject.NULL).put("revision", interaction.revision).put("name", name).put("arguments", args).put("text", text).put("expires_at", System.currentTimeMillis() / 1000 + 30)))
+        return JSONObject(backend!!.json("/v1/tools", JSONObject().put("id", UUID.randomUUID().toString()).put("device_id", prefs.deviceId).put("session_id", interaction.selected ?: JSONObject.NULL).put("revision", interaction.revision).put("name", name).put("arguments", args).put("text", CommandRouter.serverText(text, prefs.helperName)).put("expires_at", System.currentTimeMillis() / 1000 + 30)))
     }
     private suspend fun synchronizeSessions(query: String = ""): List<String> {
         val rows = JSONArray(backend!!.json("/v1/sessions?q=" + java.net.URLEncoder.encode(query, "UTF-8")))

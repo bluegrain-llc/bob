@@ -137,6 +137,16 @@ Android settings link supports recovery when permission prompts are unavailable;
 returning to the guide refreshes permission status without losing choices. The
 final review includes microphone status and a link back to that step. After setup,
 the dialog keeps the focused voice hint visible above the bottom action selector.
+The name step starts with an empty editable field on a fresh install. Bob, Sam,
+Max and Jack are optional suggestions. The guide explains that one or two
+syllables are quicker to say and repeat while working; it accepts one or two
+words of English letters, up to 24 characters, with a two-character minimum.
+Negation/conditional command words are excluded to preserve explicit consent.
+Unaccepted name drafts survive activity/process recreation; Continue accepts the
+name. Settings uses the same editor. Existing names remain valid. Common English
+spellings are recommended honestly: unusual names can require the on-screen wake
+button because the bundled local speech vocabulary is finite. See
+[Vosk vocabulary documentation](https://alphacephei.com/vosk/lm).
 Missing AI leaves the illustrated local guide usable; subsequent questions
 recheck availability without replaying a failed question.
 

@@ -29,6 +29,12 @@ object CommandRouter {
     fun stripWake(text: String, helperName: String = AssistantName.DEFAULT) = text.replace(
         Regex("(?i)^\\s*" + helperName.split(' ').joinToString("[ ,.!]+") { Regex.escape(it) } + "[ ,.!]+wake[ ,.!]+up[ ,.!]*"), ""
     ).trim()
+    /** Keep explicit consent compatible with servers that know only the original name suggestions. */
+    fun serverText(text: String, helperName: String): String {
+        val words = normalized(text)
+        val body = words.removePrefix("${normalized(helperName)} ")
+        return if (body == "apply settings" || body == "confirm deletion" || body.startsWith("send ") || body.startsWith("forward ")) body else text
+    }
 }
 
 /** All methods run on the service's Main dispatcher, including UI and voice callbacks. */

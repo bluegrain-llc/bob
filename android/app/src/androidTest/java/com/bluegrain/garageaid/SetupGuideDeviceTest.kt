@@ -194,6 +194,7 @@ class SetupGuideDeviceTest {
             screenshot(device, context, "setup-welcome.png")
             clickSetupText(device, "Let’s set up")
             assertNotNull(freshSetupNode(device, By.text("What should I answer to?"), 5000))
+            device.findObject(By.scrollable(true))?.scroll(androidx.test.uiautomator.Direction.DOWN, 0.4f)
             clickSetupText(device, "Sam")
             clickSetupText(device, "Continue")
             assertNotNull(freshSetupNode(device, By.text("Show me your point of view."), 5000))

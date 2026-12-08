@@ -776,6 +776,7 @@ pub(super) async fn run_turn(
                         revision: b.revision,
                         session: &session,
                         user_text: &text,
+                        helper_name: b.device_context["helper_name"].as_str(),
                         is_config: config_session,
                         turn_id: Some(&id),
                         media: &b.device_context["media"],
@@ -1045,6 +1046,7 @@ struct ToolContext<'a> {
     revision: i64,
     session: &'a str,
     user_text: &'a str,
+    helper_name: Option<&'a str>,
     is_config: bool,
     turn_id: Option<&'a str>,
     media: &'a Value,
@@ -1062,6 +1064,7 @@ fn execute_tool(
         revision,
         session,
         user_text,
+        helper_name,
         is_config,
         turn_id,
         media,
@@ -1226,17 +1229,7 @@ fn execute_tool(
             )
         }
         "sessions.delete_confirm" => {
-            let normalized = spoken(user_text);
-            if ![
-                "confirm deletion",
-                "garage aid confirm deletion",
-                "max confirm deletion",
-                "sam confirm deletion",
-                "jack confirm deletion",
-                "bob confirm deletion",
-            ]
-            .contains(&normalized.as_str())
-            {
+            if without_helper_name(&spoken(user_text), helper_name) != "confirm deletion" {
                 return Err(invalid());
             }
             let mut db = s.store.0.lock().unwrap();
@@ -1322,7 +1315,7 @@ fn execute_tool(
             )
         }
         "configuration.apply" if is_config => {
-            if without_helper_name(&spoken(user_text)) != "apply settings" {
+            if without_helper_name(&spoken(user_text), helper_name) != "apply settings" {
                 return Err(invalid());
             }
             let mut db = s.store.0.lock().unwrap();
@@ -1400,7 +1393,7 @@ fn execute_tool(
         }
         "messages.send" if sending_allowed => {
             let words = spoken(user_text);
-            let words = without_helper_name(&words);
+            let words = without_helper_name(&words, helper_name);
             if !["send ", "forward ", "send ", "send "]
                 .iter()
                 .any(|prefix| words.starts_with(prefix))
@@ -1883,6 +1876,7 @@ async fn direct_tool(
             revision: b.revision,
             session: &session,
             user_text: &b.text,
+            helper_name: None,
             is_config: config,
             turn_id: None,
             media: &Value::Null,
@@ -1935,9 +1929,63 @@ async fn turn_status(
     }))
 }
 
-fn without_helper_name(text: &str) -> &str {
+fn without_helper_name<'a>(text: &'a str, helper_name: Option<&str>) -> &'a str {
+    if let Some(name) = helper_name {
+        let name = spoken(name);
+        // A device-selected name must never consume a negation or conditional consent.
+        if (2..=24).contains(&name.len())
+            && name.split_whitespace().count() <= 2
+            && name.split_whitespace().all(|word| {
+                word.bytes().all(|b| b.is_ascii_alphabetic())
+                    && ![
+                        "no", "not", "never", "dont", "don", "can", "cannot", "if", "say", "said",
+                        "do",
+                    ]
+                    .contains(&word)
+            })
+        {
+            return text.strip_prefix(&format!("{name} ")).unwrap_or(text);
+        }
+        return text;
+    }
     ["garage aid ", "max ", "sam ", "jack ", "bob "]
         .iter()
         .find_map(|name| text.strip_prefix(name))
         .unwrap_or(text)
+}
+
+#[cfg(test)]
+mod helper_name_tests {
+    use super::without_helper_name;
+
+    #[test]
+    fn custom_names_preserve_exact_consent_and_legacy_clients() {
+        assert_eq!(
+            without_helper_name("nova apply settings", Some("Nova")),
+            "apply settings"
+        );
+        assert_eq!(
+            without_helper_name("blue bird confirm deletion", Some("Blue Bird")),
+            "confirm deletion"
+        );
+        assert_eq!(
+            without_helper_name("bob apply settings", None),
+            "apply settings"
+        );
+        assert_eq!(
+            without_helper_name("apply settings", Some("Nova")),
+            "apply settings"
+        );
+        for (text, name) in [
+            ("nova do not apply settings", "Nova"),
+            ("do not apply settings", "Do Not"),
+            ("never confirm deletion", "Never"),
+            ("if i apply settings", "If I"),
+            ("sam apply settings", "Nova"),
+            ("novastar apply settings", "Nova"),
+        ] {
+            assert_ne!(without_helper_name(text, Some(name)), "apply settings");
+            assert_ne!(without_helper_name(text, Some(name)), "confirm deletion");
+        }
+    }
 }
