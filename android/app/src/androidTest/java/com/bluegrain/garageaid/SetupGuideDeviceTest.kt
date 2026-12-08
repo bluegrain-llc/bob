@@ -20,6 +20,45 @@ import org.junit.Test
 import java.io.File
 
 class SetupGuideDeviceTest {
+    /** Revoke microphone access before this opt-in test; restore the device permission afterward. */
+    @Test fun microphoneDenialAndSettingsRecoveryKeepProgress() {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidSetupMicrophoneE2E") == "true")
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
+        val before = storage.all.toMap(); val runtime = GarageAidRuntime.state.value
+        val device = UiDevice.getInstance(instrumentation)
+        assertEquals(android.content.pm.PackageManager.PERMISSION_DENIED, context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO))
+        try {
+            storage.edit().putBoolean("setup_complete", false).putInt("setup_step", 3).putString("helper_name", "Sam").commit()
+            GarageAidRuntime.state.value = GarageAidState(needsResume = true)
+            val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            assertNotNull(freshSetupNode(device, By.text("Microphone: Not allowed")))
+            screenshot(device, context, "setup-microphone-denied.png")
+            clickSetupText(device, "Allow microphone")
+            val deny = freshSetupNode(device, By.res(java.util.regex.Pattern.compile(".*:id/permission_deny_button")))
+            assertNotNull("Android must ask for microphone consent", deny)
+            deny!!.click(); device.waitForIdle()
+            assertNotNull(freshSetupNode(device, By.text("Continue without microphone")))
+            assertFalse(GarageAidRuntime.state.value.running)
+            instrumentation.runOnMainSync { activity.recreate() }
+            assertNotNull(freshSetupNode(device, By.text("Microphone: Not allowed")))
+            assertEquals(3, GarageAidPreferences(context).setupStep)
+            assertEquals("Sam", GarageAidPreferences(context).helperName)
+            device.findObject(By.scrollable(true))?.scroll(androidx.test.uiautomator.Direction.DOWN, 0.35f)
+            clickSetupText(device, "Open Android settings")
+            assertTrue(device.wait(Until.hasObject(By.pkg("com.android.settings")), 5000))
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.RECORD_AUDIO)
+            device.pressBack()
+            assertNotNull(freshSetupNode(device, By.text("Microphone: Allowed")))
+            assertNotNull(freshSetupNode(device, By.text("Continue")))
+            assertEquals(3, GarageAidPreferences(context).setupStep)
+            assertFalse(GarageAidRuntime.state.value.running)
+            screenshot(device, context, "setup-microphone-allowed.png")
+        } finally {
+            finishSetupTestActivities(); restore(storage, before); GarageAidRuntime.state.value = runtime
+        }
+    }
     @Test fun backCancelsBusyGuidanceAndIgnoresALateAnswer() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -164,10 +203,11 @@ class SetupGuideDeviceTest {
             assertFalse(GarageAidPreferences(context).setupComplete)
             assertEquals("Sam", GarageAidPreferences(context).helperName)
             clickSetupText(device, "Continue")
-            assertNotNull(freshSetupNode(device, By.text("You’re in control of access."), 5000))
+            assertNotNull(freshSetupNode(device, By.text("Let’s set up microphone access."), 5000))
             screenshot(device, context, "setup-permissions.png")
             device.findObject(By.scrollable(true))?.scroll(androidx.test.uiautomator.Direction.DOWN, 0.5f)
-            clickSetupText(device, "Continue")
+            val microphoneAllowed = context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            clickSetupText(device, if (microphoneAllowed) "Continue" else "Continue without microphone")
             assertNotNull(freshSetupNode(device, By.text("Keep the useful moments."), 5000))
             clickSetupText(device, "Continue")
             assertNotNull(freshSetupNode(device, By.text("All set. Let’s get to work."), 5000))
@@ -178,6 +218,12 @@ class SetupGuideDeviceTest {
             assertTrue(GarageAidPreferences(context).setupComplete)
             assertFalse(GarageAidRuntime.state.value.running)
             assertNull(device.findObject(By.text("All set. Let’s get to work.")))
+            val hint = checkNotNull(freshSetupNode(device, By.text("Tap to enable the microphone")))
+            val selector = checkNotNull(device.findObject(By.desc("Start GarageAid")))
+            assertTrue("Voice hint must sit above the bottom selector", hint.visibleBounds.bottom < selector.visibleBounds.top)
+            android.os.SystemClock.sleep(4000)
+            assertNotNull("Voice guidance must remain visible after setup", freshSetupNode(device, By.text("Tap to enable the microphone")))
+            screenshot(device, context, "setup-finished-voice-hint.png")
         } finally {
             finishSetupTestActivities()
             restore(storage, before); GarageAidRuntime.state.value = runtime

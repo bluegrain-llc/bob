@@ -131,6 +131,12 @@ The six-step Compose guide persists progress, explains preconfigured server
 access and Gemini/Vosk, offers contextual AI questions through a separate
 read-only setup context, requests permissions explicitly, reviews choices and
 finishes without starting listening or capture. Explanations can be read aloud.
+The access step foregrounds microphone consent with its current Android permission
+status, an explicit Allow action, and a Continue without microphone option. A direct
+Android settings link supports recovery when permission prompts are unavailable;
+returning to the guide refreshes permission status without losing choices. The
+final review includes microphone status and a link back to that step. After setup,
+the dialog keeps the focused voice hint visible above the bottom action selector.
 Missing AI leaves the illustrated local guide usable; subsequent questions
 recheck availability without replaying a failed question.
 
