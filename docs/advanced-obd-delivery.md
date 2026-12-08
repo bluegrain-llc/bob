@@ -126,8 +126,13 @@ was tested in this audit. No Android/OEM/all-car flashing is claimed.
 
 ## Source reuse and remaining work
 
-Public versions retain the locked OBDb CC-BY-SA, python-OBD/Scapy GPL and
-selected module MIT/CC-BY-SA licenses, attribution and companion factual errata.
+Prepared versions contain the locked standard-source OBDb CC-BY-SA and
+python-OBD/Scapy GPL licenses and notices. Selected module MIT/CC-BY-SA
+originals, licenses, attribution and companion errata remain in the
+corresponding source checkout; the pack recipe fingerprints those files and
+indexed cards expose reviewed facts and errata. Distribute the pack with its
+corresponding source checkout as the [pack guide](diagnostic-source-packs.md)
+requires; the prepared directory alone does not contain the module MIT notice.
 Original source code is static evidence and is never executed by preparation.
 App capability maps distribute independently expressed facts and primary-source
 hash receipts, not APKs, vendor pages, activated databases or sessions.
