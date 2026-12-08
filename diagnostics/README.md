@@ -2797,3 +2797,13 @@ replays 65 original selected temperature cases while retaining each ECU's
 value. Installed engine/PCM/ROM joins remain unresolved; neither replay values
 nor vendor engine profiles assign fitment. Existing authenticated AI/app
 reference queries and two read-only source tools expose the same records.
+
+## Silverado checkpoint preparation
+
+[The Silverado guide](SILVERADO-CHECKPOINTS.md) documents 116 retained EPA rows at
+2000/2005/2010/2015/2020/2025, literal P01/P59 OS-gated VPW reads, separate CAN
+routes, monitor/RAM semantics and explicit missing installed/module bindings.
+The small licensed bundle works from a checkout; a full optional source pack is
+still required for existing live Python CLI and manufacturer-PDF workflows.
+MCP and native reference queries expose exact checkpoint/configuration/controller
+and recipe records; no name-based controller selection or arbitrary write exists.

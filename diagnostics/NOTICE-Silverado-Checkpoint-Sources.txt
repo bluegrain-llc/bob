@@ -1,0 +1,27 @@
+Silverado checkpoint source selection
+
+PcmHammer/PcmHammer commit 742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550
+https://github.com/PcmHammer/PcmHammer/tree/742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550
+Original selected C#/XML files are distributed with their GPL-3.0-only LICENSE
+at silverado-evidence/PcmHammer/LICENSE. No kernels, firmware, executable source
+loading, security bypass or programming executor is included. Literal source
+controller/OS and logger claims do not establish vehicle fitment.
+
+OBDb/Chevrolet-Silverado and OBDb/Chevrolet-Silverado-1500
+Original JSON/selected fixture files are distributed under CC-BY-SA-4.0;
+LICENSE files and exact commits/URLs/hashes are retained in the evidence manifest.
+Source data and adaptations keep source namespaces and attribution. They do not
+establish US engine/ECU compatibility. OBDb's retained notice asks products shipping
+with its data to contact support@clutch.engineering and join its Pelican Discord:
+https://discord.gg/AdJNJqF5vC . This workflow does not send messages.
+
+DOE/EPA Fuel Economy downloadable vehicle data
+https://www.fueleconomy.gov/feg/epadata/vehicles.csv.zip
+https://www.fueleconomy.gov/feg/ws/index.shtml
+Selected factual rows retain source vehicle IDs, source CSV hash, retrieval date
+and reuse attribution. No blanket rights claim is made for unrelated site content.
+
+GM manufacturer Class2/CAN monitor documents are not redistributed here.
+The existing tracked review files retain independently expressed facts and source
+hashes; full publisher PDFs remain optional owner-prepared evidence. No OEM
+firmware, credentials or owner raw captures are distributed.

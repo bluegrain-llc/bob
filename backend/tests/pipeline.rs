@@ -5463,3 +5463,101 @@ pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(jso
     );
     f.assert_clean();
 }
+
+#[tokio::test]
+async fn exact_silverado_controller_recipes_reach_authenticated_ai_and_app() {
+    let script = r#"
+import json
+payload=json.loads(sys.stdin.read().split('\n')[-1])
+if not payload['tool_results']:
+    output={'answer':'','tool':'diagnostics.query','arguments':json.dumps({'operation':'references','query':'silverado_configuration_preparation silverado-checkpoint:2000:EPA:16082','dataset':'','year':''})}
+else:
+    r=payload['tool_results'][0]['result']
+    assert r['live_vehicle_connection'] is False and len(r['results'])==1
+    row=r['results'][0]
+    d=row['definition']
+    assert d['EPA_id']=='16082' and d['configuration']['displ']=='4.3'
+    assert d['installed_controller_OS'] is None and d['automatic_enhanced_polling'] is False
+    assert len(d['standard_core']['requests'])==24
+    assert d['module_support']['ABS_ESC']=='unresolved_no_exact_controller_recipe'
+    assert any(c['reference']=='silverado-vpw:TransmissinonFluidTemperature' for c in d['enhanced_recipes'])
+    output={'answer':json.dumps(row),'tool':'none','arguments':'{}'}
+pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(json.dumps(output))
+"#;
+    let f = Fixture::with_key(script, Duration::ZERO, StatusCode::OK, "").await;
+    let root = f.config.diagnostics_root.as_ref().unwrap();
+    std::fs::create_dir(root).unwrap();
+    let imported = tokio::time::timeout(
+        Duration::from_secs(10),
+        tokio::process::Command::new("python3")
+            .kill_on_drop(true)
+            .current_dir(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .parent()
+                    .unwrap(),
+            )
+            .args([
+                "-m",
+                "diagnostics.references",
+                "index",
+                "--root",
+                root.to_str().unwrap(),
+            ])
+            .output(),
+    )
+    .await
+    .expect("Silverado reference importer exceeded 10 seconds")
+    .unwrap();
+    assert!(
+        imported.status.success(),
+        "{}",
+        String::from_utf8_lossy(&imported.stderr)
+    );
+    let before = std::fs::read(root.join("references.sqlite3")).unwrap();
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let ai = f
+        .post_json(
+            "/v1/turns",
+            f.turn_body(device, session, 1, "Silverado source configuration"),
+        )
+        .await;
+    assert_eq!(ai.status(), StatusCode::OK, "{}", ai.text().await.unwrap());
+    let ai: serde_json::Value = ai.json().await.unwrap();
+    let ai: serde_json::Value = serde_json::from_str(ai["answer"].as_str().unwrap()).unwrap();
+    let app = f.post_json("/v1/tools", f.tool_body(device, session, 1, "Silverado source configuration", "diagnostics.query",
+        serde_json::json!({"operation":"references","query":"silverado_configuration_preparation silverado-checkpoint:2000:EPA:16082","dataset":"","year":""}))).await;
+    assert_eq!(app.status(), StatusCode::OK);
+    let app: serde_json::Value = app.json().await.unwrap();
+    assert_eq!(ai, app["results"][0]);
+    let recipe = f.post_json("/v1/tools", f.tool_body(device, session, 1, "Exact Silverado selector", "diagnostics.query",
+        serde_json::json!({"operation":"references","query":"silverado_read_recipe silverado-vpw:EngineSpeed","dataset":"","year":""}))).await;
+    assert_eq!(recipe.status(), StatusCode::OK);
+    let recipe: serde_json::Value = recipe.json().await.unwrap();
+    let d = &recipe["results"][0]["definition"];
+    assert_eq!(d["protocol"], 2);
+    assert_eq!(d["read_request"]["header"], "6C10F0");
+    assert_eq!(d["read_request"]["payload"], "22000C01");
+    assert_eq!(d["response_header_without_crc"], "6CF01062000C");
+    assert_eq!(d["data_bytes"], 2);
+    assert_eq!(d["installed_configuration_binding"], "unresolved");
+    let controller = f.post_json("/v1/tools", f.tool_body(device, session, 1, "Exact source OS", "diagnostics.query",
+        serde_json::json!({"operation":"references","query":"silverado_controller_source silverado-controller:12587603","dataset":"","year":""}))).await;
+    assert_eq!(controller.status(), StatusCode::OK);
+    let controller: serde_json::Value = controller.json().await.unwrap();
+    let c = &controller["results"][0]["definition"];
+    assert_eq!(c["controller_family"], "P59");
+    assert_eq!(c["source_service_number_claim"], 12589463);
+    assert_eq!(c["description_service_number_claim"], 12586243);
+    assert_eq!(
+        c["issues"][0],
+        "source_description_and_service_number_disagree"
+    );
+    assert_eq!(
+        before,
+        std::fs::read(root.join("references.sqlite3")).unwrap()
+    );
+    f.assert_clean();
+}

@@ -10,7 +10,7 @@ import sqlite3
 import sys
 
 from . import analysis, applicability, calibration_info, capture_metrics, captures, catalog, chrysler, decode, elm, firmware, fixtures, ford, gm, gm_can_monitors, gm_identity, gm_monitors, gm_parameters, identity, kw1281, legacy_mode06, logger_profiles, mode06, nissan_ecm, plans, readiness, references, ssm, standard_obd, subaru_calibrations, toyota_calibrations, toyota_hybrid, vehicle_info, xgauge
-from . import coverage_cards, elm_parameters, emission_faults, ford_recipes, honda_legacy, honda_suite, plan_metrics, standard_core, toyota_catalog, toyota_did, toyota_vehicle, toyota_vin
+from . import coverage_cards, elm_parameters, emission_faults, ford_recipes, silverado_recipes, honda_legacy, honda_suite, plan_metrics, standard_core, toyota_catalog, toyota_did, toyota_vehicle, toyota_vin
 
 LIMIT = 2 * 1024 * 1024
 PROTOCOLS = {"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
@@ -25,6 +25,9 @@ def tool(name, description, properties, required=(), online=False):
 
 
 TOOLS = [
+    tool('diagnostic_silverado_configuration', 'Inspect six pinned Silverado checkpoint preparations, paged ten EPA rows at a time. Exact source OS/VPW/CAN recipes remain separate from unresolved installed engine/transmission/controller joins and missing modules. Read only.', {'year':{'type':'integer','enum':list(silverado_recipes.YEARS)}, 'epa_id':STRING, 'offset':{'type':'integer','minimum':0,'maximum':1000}}, ['year']),
+    tool('diagnostic_silverado_controller_read', 'Qualify one pinned P01/P59 VPW PID recipe using supplied ATH1 identity including CRC. Requires unique3C0A exact literal source OS; optional3C0B is allowed only afterFFFFFFFF. Optional metric text is decoded only after source controller/OS gate. Unknown/conflicting identities stay unresolved. No adapter IO, RAM/kernel/security/clear/write or installed fitment claim.', {'parameter':STRING,'identity_capture':{'type':'string','maxLength':131072},'metric_capture':{'type':'string','maxLength':131072},'fallback_capture':{'type':'string','maxLength':131072},'unit':STRING,'controller_family':{'type':'string','enum':['P01','P59']},'protocol':{'type':'integer','enum':[2]}}, ['parameter','identity_capture']),
+    tool('diagnostic_silverado_can_recipe', 'Interpret exact source CAN application bytes with explicit Silverado checkpoint/protocol/route. Source debug and missing installed identity stay visible; compact extended routes are held. No connection or automatic enhanced polling.', {'recipe_id':STRING,'year':{'type':'integer','enum':list(silverado_recipes.YEARS)},'protocol':{'type':'integer','minimum':1,'maximum':9},'transmit_id':STRING,'response_ecu':STRING,'application_response':{'type':'string','minLength':2,'maxLength':128}}, ['recipe_id','year','protocol','transmit_id','response_ecu','application_response']),
     tool('diagnostic_ford_configuration', 'Inspect pinned F-150/Explorer checkpoint preparation, paged ten EPA rows at a time. Exact source selectors/replays remain separate from unresolved installed engine/PCM/ROM joins. Optional exact EPA_id must belong to this checkpoint. No inferred diesel/sibling fitment, automatic polling, vehicle connection or health verdict.', {'dataset': {'type':'string','enum':list(ford_recipes.DATASETS)}, 'year': {'type':'integer','enum':list(ford_recipes.YEARS)}, 'epa_id':STRING, 'offset':{'type':'integer','minimum':0,'maximum':1000}}, ['dataset','year']),
     tool('diagnostic_ford_read_recipe', 'Interpret supplied application bytes with an exact reviewed Ford source recipe, protocol and complete response route. Checks source bundle integrity, echo and geometry; vendor formula issues remain held. Result is a source numeric candidate, never a selected value for an installed engine/PCM/ROM. No vehicle IO or writes.', {'recipe_id':STRING, 'protocol':{'type':'integer','minimum':1,'maximum':9}, 'transmit_id':STRING, 'response_ecu':STRING, 'application_response':{'type':'string','minLength':2,'maxLength':128}}, ['recipe_id','protocol','transmit_id','response_ecu','application_response']),
     tool('diagnostic_toyota_vin', 'Match caller-supplied VIN syntax against reviewed Toyota first11-byte source patterns. All five fields required: exact region, VIN, paired nullable category_id/route_selector, offset. Null pair scans all source categories; exact pair filters source claims. Pages20; counts and candidate gate use all matches. Preserves duplicate rows, target0, missing targets and missing regional category/route chains. Unique source candidate is not installed engine/ECU fitment; no year/manufacturer/check-digit validation or observed identity. No vehicle I/O, polling or programming. Ordinary tool history applies.', {'region':{'type':'string','enum':['NA','EU','JP']}, 'vin':{'type':'string','minLength':17,'maxLength':17}, 'category_id':{'type':['integer','null'],'minimum':1,'maximum':65535}, 'route_selector':{'type':['integer','null'],'minimum':0,'maximum':255}, 'offset':{'type':'integer','minimum':0,'maximum':100000}}, ['region','vin','category_id','route_selector','offset']),
@@ -149,6 +152,12 @@ def call(name, arguments, root, online=False, capture_owner=None, capture_root=N
     if definition is None:
         raise ValueError("Unknown or disabled tool")
     validate(arguments, definition["inputSchema"])
+    if name == 'diagnostic_silverado_configuration':
+        return silverado_recipes.query(**arguments)
+    if name == 'diagnostic_silverado_controller_read':
+        return silverado_recipes.controller_read(**arguments)
+    if name == 'diagnostic_silverado_can_recipe':
+        return silverado_recipes.inspect_can(**arguments)
     if name == 'diagnostic_ford_configuration':
         return ford_recipes.query(**arguments)
     if name == 'diagnostic_ford_read_recipe':
