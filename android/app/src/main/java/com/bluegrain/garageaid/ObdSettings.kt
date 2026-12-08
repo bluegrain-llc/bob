@@ -1,5 +1,12 @@
 package com.bluegrain.garageaid
 
+import android.content.Intent
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,6 +34,24 @@ import java.util.UUID
     val store = remember(account) { ObdCaptureStore(context, account) }
     var host by rememberSaveable(account) { mutableStateOf(prefs.obdHost) }
     var port by rememberSaveable(account) { mutableStateOf(prefs.obdPort.toString()) }
+    var transport by rememberSaveable(account) { mutableStateOf(prefs.obdTransport) }
+    var address by rememberSaveable(account) { mutableStateOf(prefs.obdBluetoothAddress) }
+    var transportMenu by remember { mutableStateOf(false) }
+    var deviceMenu by remember { mutableStateOf(false) }
+    var devices by remember { mutableStateOf(emptyList<ObdBluetoothDevice>()) }
+    var permissionRevision by remember { mutableIntStateOf(0) }
+    val bluetoothAllowed = remember(permissionRevision) { ObdBluetooth.permitted(context) }
+    val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        permissionRevision++
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) permissionRevision++ }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    fun connector(): ObdConnector = if (transport == "tcp") ObdTcpConnector(host, port.toIntOrNull() ?: 0)
+        else ObdBluetoothConnector(context, address, transport == "ble")
     var dataset by rememberSaveable(account) { mutableStateOf(prefs.obdDataset) }
     var year by rememberSaveable(account) { mutableStateOf(prefs.obdYear.toString()) }
     var name by rememberSaveable(account) { mutableStateOf("") }
@@ -43,7 +68,10 @@ import java.util.UUID
     var syncing by remember { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
     var pending by remember(account) { mutableStateOf<JSONObject?>(null) }
-    var status by remember { mutableStateOf("Connect your phone to the adapter Wi-Fi and enter its address.") }
+    var status by remember { mutableStateOf("Choose an adapter profile and device, then discover ECUs.") }
+    LaunchedEffect(transport, permissionRevision) {
+        if (transport != "tcp" && bluetoothAllowed) devices = runCatching { ObdBluetooth.paired(context) }.getOrDefault(emptyList())
+    }
     var syncStatus by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -72,7 +100,7 @@ import java.util.UUID
             syncStatus = if (models.isEmpty()) "The model catalog is empty. You can enter a model manually." else "The car list and model catalog are up to date."
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
-            syncStatus = e.userMessage("Could not refresh the list. Check your internet connection and try again. Saved cars are available offline.")
+            syncStatus = e.obdMessage("Could not refresh the list. Check your internet connection and try again. Saved cars are available offline.")
         } finally { client.close(); syncing = false }
     }
 
@@ -91,9 +119,9 @@ import java.util.UUID
         if (prefs.serverUrl.isNotBlank() && prefs.token.isNotBlank()) refresh()
     }
     fun close() { job?.cancel(); dismiss() }
-    AlertDialog(onDismissRequest = ::close, title = { Text("OBD-II over Wi-Fi") }, text = {
+    AlertDialog(onDismissRequest = ::close, title = { Text("OBD-II adapters") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Discover ECUs, select a complete response address, then read supported standard engine quantities. Bluetooth and other modules are not supported yet.")
+            Text("Select an adapter profile, discover ECUs, then choose a complete response address and read supported standard engine quantities. Other modules require separate sourced recipes.")
             if (cars.isNotEmpty()) Box {
                 OutlinedButton(onClick = { carMenu = true }, enabled = loaded && !busy && !syncing,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
@@ -134,7 +162,7 @@ import java.util.UUID
                             error = false; status = "The car is saved on your phone. It will be registered with GarageAid during synchronization or upload."
                             if (prefs.serverUrl.isNotBlank() && prefs.token.isNotBlank()) refresh()
                         } catch (e: Exception) {
-                            currentCoroutineContext().ensureActive(); error = true; status = e.userMessage("Could not save the car. Try again.")
+                            currentCoroutineContext().ensureActive(); error = true; status = e.obdMessage("Could not save the car. Try again.")
                         } finally { busy = false }
                     }
                 }) { Text("Save car") }
@@ -143,18 +171,80 @@ import java.util.UUID
             TextButton(enabled = loaded && !busy && !syncing && prefs.serverUrl.isNotBlank() && prefs.token.isNotBlank(),
                 onClick = { scope.launch { refresh() } }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (syncing) "Refreshing…" else "Refresh from the server") }
             if (syncStatus.isNotEmpty()) Text(syncStatus, style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(host, { host = it.take(15); discovered = null; ecu = null }, label = { Text("Adapter IPv4 address") }, enabled = !busy,
-                singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(port, { port = it.take(5); discovered = null; ecu = null }, label = { Text("TCP port") }, enabled = !busy,
-                singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+            Box {
+                OutlinedButton(onClick = { transportMenu = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Text(when (transport) { "classic" -> "Bluetooth Classic · ELM SPP"; "ble" -> "BLE · OBDLink CX"; else -> "Wi-Fi · ELM TCP" })
+                }
+                DropdownMenu(transportMenu, { transportMenu = false }) {
+                    listOf("tcp" to "Wi-Fi · ELM TCP", "classic" to "Bluetooth Classic · ELM SPP", "ble" to "BLE · OBDLink CX").forEach { (id, label) ->
+                        DropdownMenuItem(text = { Text(label) }, onClick = {
+                            transport = id; prefs.obdTransport = id; discovered = null; ecu = null; devices = emptyList(); transportMenu = false
+                        })
+                    }
+                }
+            }
+            if (transport == "tcp") {
+                OutlinedTextField(host, { host = it.take(15); discovered = null; ecu = null }, label = { Text("Adapter IPv4 address") }, enabled = !busy,
+                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(port, { port = it.take(5); discovered = null; ecu = null }, label = { Text("TCP port") }, enabled = !busy,
+                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+            } else {
+                Text(if (transport == "ble") "Only the OBDLink CX FFF0/FFF1/FFF2 BLE profile is prepared. Other BLE layouts are unsupported. CX supports CAN and ISO/KWP, not J1850."
+                    else "Use an ELM-compatible adapter exposing the standard Bluetooth Serial Port Profile. An adapter name alone does not establish vehicle compatibility.")
+                Text("Nearby devices access lets GarageAid find and connect to your chosen adapter. Android 11 also requires location permission for scanning; GarageAid does not derive your location. Permission alone does not start a scan, ECU read or upload.")
+                if (!bluetoothAllowed) TextButton(enabled = !busy, onClick = {
+                    permissionRequest.launch(ObdBluetoothPolicy.permissions(android.os.Build.VERSION.SDK_INT, false))
+                }) { Text("Allow Nearby devices access") }
+                TextButton(enabled = !busy, onClick = {
+                    context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }) { Text("Open Android Bluetooth settings") }
+                OutlinedTextField(address, { address = it.uppercase().take(17); prefs.obdBluetoothAddress = address; discovered = null; ecu = null },
+                    label = { Text("Selected Bluetooth address") }, supportingText = { Text("Choose a device below, or enter its known address. Names are unverified.") },
+                    enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (devices.isNotEmpty()) Box {
+                    OutlinedButton(onClick = { deviceMenu = true }, enabled = !busy && bluetoothAllowed, modifier = Modifier.fillMaxWidth()) { Text("Choose Bluetooth device") }
+                    DropdownMenu(deviceMenu, { deviceMenu = false }) {
+                        devices.forEach { device -> DropdownMenuItem(text = { Text("${device.name} · ${device.address} · ${if (device.paired) "paired" else "not paired"}") }, onClick = {
+                            address = device.address; prefs.obdBluetoothAddress = address; discovered = null; ecu = null; deviceMenu = false
+                        }) }
+                    }
+                }
+                TextButton(enabled = !busy && bluetoothAllowed, onClick = {
+                    if (!ObdBluetooth.permitted(context, true)) {
+                        permissionRequest.launch(ObdBluetoothPolicy.permissions(android.os.Build.VERSION.SDK_INT, true))
+                    } else {
+                        busy = true; error = false; status = "Scanning for nearby adapters…"
+                        job = scope.launch {
+                            try {
+                                devices = ObdBluetooth.scan(context, transport == "ble")
+                                status = "${devices.size} devices found. Choose your adapter; unrelated devices may also appear."
+                            } catch (e: Exception) {
+                                currentCoroutineContext().ensureActive(); error = true; status = e.obdMessage("Bluetooth scan failed. Check Android Bluetooth settings.")
+                            } finally { busy = false }
+                        }
+                    }
+                }) { Text("Scan for adapters") }
+                TextButton(enabled = !busy && bluetoothAllowed && address.isNotBlank(), onClick = {
+                    busy = true; error = false; status = "Confirm pairing in Android. Cancelling here stops waiting; an Android pairing dialog may remain open."
+                    job = scope.launch {
+                        try {
+                            ObdBluetooth.pair(context, address)
+                            devices = ObdBluetooth.paired(context); status = "Adapter paired. You can discover ECUs."
+                        } catch (e: Exception) {
+                            currentCoroutineContext().ensureActive(); error = true; status = e.obdMessage("Pairing failed. You can retry in Android Bluetooth settings.")
+                        } finally { busy = false }
+                    }
+                }) { Text("Pair selected adapter") }
+                Text("After a disconnect, choose Discover ECUs or Read and save to create a fresh bounded connection. GarageAid never reconnects and replays commands automatically.", style = MaterialTheme.typography.bodySmall)
+            }
             Text("Model and year are supplied claims. Each parameter depends on the car and adapter.", style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(enabled = loaded && selected != null && !adding && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+            OutlinedButton(enabled = loaded && selected != null && !adding && !busy && (transport == "tcp" || bluetoothAllowed), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
                 val car = selected ?: return@OutlinedButton
                 busy = true; error = false; ecu = null; discovered = null
                 status = "Discovering ECU support…"
                 job = scope.launch {
                     try {
-                        val found = ObdReader.discover(host, port.toIntOrNull() ?: 0, onRetained = { read ->
+                        val found = ObdReader.discover(connector(), onRetained = { read ->
                             pending = withContext(Dispatchers.IO) { store.save(car, read) }
                             if (read.interrupted) status = "Discovery stopped. Its raw setup attempts are saved on your phone."
                         })
@@ -163,7 +253,7 @@ import java.util.UUID
                             else "Protocol ${found.protocol}: select an ECU address. These are reported identities, not verified vehicle fitment."
                     } catch (e: Exception) {
                         currentCoroutineContext().ensureActive(); error = true
-                        status = e.userMessage("Could not discover ECUs. Check the adapter and try again.")
+                        status = e.obdMessage("Could not discover ECUs. Check the adapter and try again.")
                     } finally { busy = false }
                 }
             }) { Text("Discover ECUs") }
@@ -177,19 +267,14 @@ import java.util.UUID
                     }) }
                 }
             }
-            Button(enabled = loaded && selected != null && ecu != null && !adding && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+            Button(enabled = loaded && selected != null && ecu != null && !adding && !busy && (transport == "tcp" || bluetoothAllowed), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
                 val car = selected ?: return@Button
                 val selectedEcu = ecu ?: return@Button
-                val selectedPort = port.toIntOrNull()
-                if (selectedPort == null || selectedPort !in 1..65535 ||
-                    !Regex("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}").matches(host) || host.split('.').any { it.toIntOrNull() !in 0..255 }) {
-                    error = true; status = "Check the IPv4 address and port (1–65535)."; return@Button
-                }
-                prefs.obdHost = host; prefs.obdPort = selectedPort
+                if (transport == "tcp") { prefs.obdHost = host; port.toIntOrNull()?.let { prefs.obdPort = it } }
                 busy = true; error = false; status = "Connecting to the adapter…"
                 job = scope.launch {
                     try {
-                        val read = ObdReader.snapshot(host, selectedPort, selectedEcu,
+                        val read = ObdReader.snapshot(connector(), selectedEcu,
                             progress = { message -> scope.launch { status = message } },
                             onRetained = { partial ->
                                 val saved = withContext(Dispatchers.IO) { store.save(car, partial) }
@@ -200,11 +285,11 @@ import java.util.UUID
                         status = if (read.interrupted) "${read.failure ?: "The read was interrupted"}. Received replies and setup attempts are saved on your phone."
                             else "The capture is saved on your phone. You can send it to GarageAid."
                     } catch (e: Exception) {
-                        currentCoroutineContext().ensureActive(); error = true; status = e.userMessage("Could not read the adapter. Check Wi-Fi, its address, and power.")
+                        currentCoroutineContext().ensureActive(); error = true; status = e.obdMessage("Could not read the adapter. Check its selected profile, permissions, connection and power.")
                     } finally { busy = false }
                 }
             }) { Text("Read and save") }
-            if (busy) TextButton(onClick = { job?.cancel() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel and keep partial capture") }
+            if (busy) TextButton(onClick = { job?.cancel() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel operation; keep received evidence") }
             if (pending != null) {
                 pending!!.optJSONObject("acquisition")?.let { acquisition ->
                     val hasSelection = !acquisition.isNull("ecu")
@@ -241,7 +326,7 @@ import java.util.UUID
                             val receipt = JSONObject(client.json("/v1/diagnostics/captures", capture))
                             status = "The capture is available to GarageAid for analysis. ID: ${receipt.getString("capture_id")}. The local copy is retained."
                         } catch (e: Exception) {
-                            currentCoroutineContext().ensureActive(); error = true; status = e.userMessage("Sending failed. Reconnect to the internet and try again. The capture is saved on your phone.")
+                            currentCoroutineContext().ensureActive(); error = true; status = e.obdMessage("Sending failed. Reconnect to the internet and try again. The capture is saved on your phone.")
                         } finally { client.close(); busy = false }
                     }
                 }) { Text("Send capture to GarageAid") }
@@ -251,3 +336,6 @@ import java.util.UUID
         }
     }, confirmButton = { TextButton(onClick = ::close, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (busy) "Cancel and close" else "Close") } })
 }
+
+private fun Exception.obdMessage(fallback: String): String =
+    if (this is ObdTransportException) message ?: fallback else userMessage(fallback)

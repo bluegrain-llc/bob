@@ -3000,7 +3000,15 @@ with standard_fixture(root),generated_evidence(root),vendor_fixture(root):
     }));
     assert_eq!(
         app["results"][0]["adapter"]["phone_acquisition_driver"],
-        "selected_ECU_conditional_core_WiFi_TCP_simulator_tested"
+        "selected_ECU_conditional_core_TCP_SPP_CX_BLE_simulator_tested"
+    );
+    assert_eq!(
+        app["results"][0]["adapter"]["phone_transport_profiles"][2]["id"],
+        "obdlink_cx_fff0"
+    );
+    assert_eq!(
+        app["results"][0]["adapter"]["phone_transport_profiles"][2]["protocols"],
+        serde_json::json!([3, 4, 5, 6, 7, 8, 9])
     );
     let missing = f.post_json("/v1/tools", f.tool_body(device, session, 1, "Другой год", "diagnostics.query",
         serde_json::json!({"operation":"coverage_card","query":"","dataset":"Ford-F-150","year":"2001"}))).await;
