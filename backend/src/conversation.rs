@@ -744,14 +744,14 @@ pub(super) async fn run_turn(
                     "Use the visible dongle guide to confirm its current selected adapter",
                 ));
             }
-            if output.tool == "obd.guide" && args["operation"] != "status" {
-                if results
+            if output.tool == "obd.guide"
+                && args["operation"] != "status"
+                && results
                     .iter()
                     .any(|result| result["tool"] == "obd.guide" && result["guide_changed"] == true)
-                {
-                    results.push(json!({"tool":"obd.guide","result":{"error":"One guide step per question. Explain the current page and wait for the person."}}));
-                    continue;
-                }
+            {
+                results.push(json!({"tool":"obd.guide","result":{"error":"One guide step per question. Explain the current page and wait for the person."}}));
+                continue;
             }
             if output.tool == "obd.pair"
                 && results.iter().any(|result| result["tool"] == "obd.pair")
