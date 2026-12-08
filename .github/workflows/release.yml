@@ -58,7 +58,7 @@ jobs:
     needs: prepare
     uses: ./.github/workflows/diagnostics.yml
 
-  build:
+  android-build:
     needs: [prepare, android-checks, backend-checks, diagnostics-checks]
     runs-on: ubuntu-24.04
     environment: release
@@ -78,12 +78,6 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          toolchain: '1.93.0'
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          workspaces: backend -> target
       - name: Install release build tools
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
@@ -98,6 +92,40 @@ jobs:
           scripts/fetch-model.sh
           android/gradlew -p android assembleRelease bundleRelease lintRelease \
             --max-workers=2 --console=plain
+      - name: Sign and verify Android artifacts
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS }}
+          ANDROID_SIGNING_CERT_SHA256: ${{ vars.ANDROID_SIGNING_CERT_SHA256 }}
+        run: python3 scripts/sign-android-release.py --version "$RELEASE_VERSION"
+      - name: Retain verified Android artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: signed-android
+          path: |
+            artifacts/releases/*.apk
+            artifacts/releases/*.aab
+          if-no-files-found: error
+          retention-days: 1
+
+  backend-build:
+    needs: [prepare, android-checks, backend-checks, diagnostics-checks]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: '1.93.0'
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: backend -> target
       - name: Rebuild the backend with verified public catalog evidence
         env:
           GH_TOKEN: ${{ github.token }}
@@ -122,16 +150,47 @@ jobs:
           GARAGEAID_TEST_VEHICLE_PACK="$verify_dir/catalog" \
             cargo test --locked --manifest-path backend/Cargo.toml \
             released_priority_pack_serves_native_queries_and_standard_analysis -- --ignored
-      - name: Sign and verify Android artifacts
+      - name: Retain verified backend artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: verified-backend
+          path: artifacts/releases/*.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+  build:
+    needs: [prepare, android-build, backend-build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    env:
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          persist-credentials: false
+      - name: Download verified build artifacts from this run
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS }}
-          ANDROID_SIGNING_CERT_SHA256: ${{ vars.ANDROID_SIGNING_CERT_SHA256 }}
-        run: python3 scripts/sign-android-release.py --version "$RELEASE_VERSION"
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name signed-android --dir artifacts/releases
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name verified-backend --dir artifacts/releases
       - name: Checksum release downloads
         working-directory: artifacts/releases
         run: sha256sum ./*.apk ./*.aab ./*.tar.gz > SHA256SUMS
+      - name: Verify the complete release download set
+        run: |
+          python3 - <<'PY'
+          import os
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, 'scripts')
+          from release import checked_assets
+          checked_assets(Path('artifacts/releases'), os.environ['RELEASE_VERSION'])
+          PY
       - name: Retain verified release artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
