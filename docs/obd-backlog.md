@@ -11,7 +11,7 @@ software evidence, supported profiles and remaining physical checks.
 | Priority | Epic | Status | Child issues |
 | --- | --- | --- | --- |
 | P1 | [Make live OBD acquisition usable on Android](https://github.com/bluegrain-llc/bob/issues/45) | Software preparation complete; [audit](obd-acquisition.md) | [#29](https://github.com/bluegrain-llc/bob/issues/29), [#30](https://github.com/bluegrain-llc/bob/issues/30), [#31](https://github.com/bluegrain-llc/bob/issues/31), [#32](https://github.com/bluegrain-llc/bob/issues/32) |
-| P1 | [Prepare concrete US vehicle coverage from model year 2000](https://github.com/bluegrain-llc/bob/issues/46) | Open | [#33](https://github.com/bluegrain-llc/bob/issues/33), [#34](https://github.com/bluegrain-llc/bob/issues/34), [#35](https://github.com/bluegrain-llc/bob/issues/35), [#36](https://github.com/bluegrain-llc/bob/issues/36), [#50](https://github.com/bluegrain-llc/bob/issues/50), [#51](https://github.com/bluegrain-llc/bob/issues/51) |
+| P1 | [Prepare concrete US vehicle coverage from model year 2000](https://github.com/bluegrain-llc/bob/issues/46) | Open; [evidence and remaining requirements](obd-vehicle-preparation.md) | [#33](https://github.com/bluegrain-llc/bob/issues/33), [#34](https://github.com/bluegrain-llc/bob/issues/34), [#35](https://github.com/bluegrain-llc/bob/issues/35), [#36](https://github.com/bluegrain-llc/bob/issues/36), [#50](https://github.com/bluegrain-llc/bob/issues/50), [#51](https://github.com/bluegrain-llc/bob/issues/51) |
 | P2 | [Complete evidence-based AI diagnostics and observation history](https://github.com/bluegrain-llc/bob/issues/47) | Open | [#37](https://github.com/bluegrain-llc/bob/issues/37), [#38](https://github.com/bluegrain-llc/bob/issues/38), [#39](https://github.com/bluegrain-llc/bob/issues/39), [#40](https://github.com/bluegrain-llc/bob/issues/40) |
 | P2/P3 | [Deliver reproducible source packs and scoped advanced OBD functions](https://github.com/bluegrain-llc/bob/issues/48) | Open | [#41](https://github.com/bluegrain-llc/bob/issues/41), [#42](https://github.com/bluegrain-llc/bob/issues/42), [#43](https://github.com/bluegrain-llc/bob/issues/43), [#44](https://github.com/bluegrain-llc/bob/issues/44) |
 
@@ -32,6 +32,12 @@ evidence](obd-acquisition.md). Physical compatibility remains unverified.
 ### Prepare concrete US vehicle coverage from model year 2000
 
 Prepare named engine/ECU/module read recipes for the ten must-have US nameplates at applicable checkpoints from 2000/2005/2010/2015/2020/2025, older cars first, then expand the US cohort using explicit source evidence.
+
+All six child issues remain open for exact preparation requirements. The
+[current audit](obd-vehicle-preparation.md) separates merged source/runtime
+progress from installed configuration bindings and module gaps. Ford and
+Silverado were reopened after their closed states were checked against their
+unchanged exact-binding requirements.
 
 - [Bind Ford F-150 and Explorer recipes to named US configurations](https://github.com/bluegrain-llc/bob/issues/33) — P1.
 - [Bind Chevrolet Silverado recipes to named US controller configurations](https://github.com/bluegrain-llc/bob/issues/34) — P1.
@@ -70,4 +76,8 @@ modules (#42) and app research (#43) supply additional recipes. Programming
 
 Each issue contains observable acceptance criteria. The vehicle epic covers F-150, Explorer, Silverado, Camry, Corolla, RAV4, Civic and CR-V at 2000/2005/2010/2015/2020/2025, with 2000/2005 first. Montero and Traverse are also must-have, with their applicable years and source gaps defined in #50/#51. Prepare exact source/engine/ECU/function evidence; record unresolved or unsupported cases without converting source inventories into vehicle coverage. Expand to adjacent years and additional popular US nameplates through the source-pack issue.
 
-The parked Toyota P3/P4 prototype belongs to #35 and is excluded from the cutoff runtime. See [the cutoff guide](obd-cutoff.md) for its local archive and testing instructions.
+Toyota P3/P4 supplied-response interpretation is now implemented in native
+AI/helper and Python MCP paths. [Its current preparation guide](toyota-legacy-preparation.md)
+records the remaining exact engine/ECU/source-route join and acquisition
+prerequisites in #35. The [cutoff guide](obd-cutoff.md) preserves the earlier
+parked prototype as historical evidence.
