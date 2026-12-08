@@ -1,4 +1,4 @@
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import hashlib
 import json
 from pathlib import Path
@@ -134,6 +134,18 @@ class HondaSuiteTests(unittest.TestCase):
                 with self.assertRaises(ValueError):honda_suite.search(root,**args)
             result=mcp.call('diagnostic_honda_signal',{'system':'CAN_TEST','identifier':4660,'signal':1,'protocol':6,'application_response':'6212347B'},root)
             self.assertEqual(result['decoded']['value'],83)
+
+    def test_source_main_image_ignores_unpinned_committed_wal_pages(self):
+        with fixture() as (root, folder, publish):
+            with closing(sqlite3.connect(folder / 'facts.db')) as writer:
+                writer.execute('PRAGMA journal_mode=WAL')
+                writer.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+                publish()
+                before = hashlib.sha256((folder / 'facts.db').read_bytes()).hexdigest()
+                writer.execute('UPDATE converter_coefficients SET value=9 WHERE idx=0')
+                writer.commit()
+                self.assertEqual(hashlib.sha256((folder / 'facts.db').read_bytes()).hexdigest(), before)
+                self.assertEqual(self.inspect(root)['decoded'], {'value':83,'unit':'degC'})
 
     def test_inventory_counts_identifiers_separately_and_license_or_db_tamper_fails(self):
         with fixture() as (root, folder, _):

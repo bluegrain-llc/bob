@@ -33,8 +33,8 @@
       "revision": "60d26aed0434fec9b1a7f1da6e9c32cab18a225d"
     },
     "manufacturer-facts.json": {
-      "sha256": "b963cd39d7821829c45bb2f83c96337e19eca29a60dd5d11344cdcece9a05a05",
-      "bytes": 2753,
+      "sha256": "e8150876dc6aa3b1f5de948dd18442471815459d6fe653734d97f73073332310",
+      "bytes": 2866,
       "repository": "GarageAid selected primary source facts",
       "revision": "2026-12-08"
     },

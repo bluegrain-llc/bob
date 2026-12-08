@@ -97,7 +97,7 @@ def records():
                     'scope': f'{dataset}:{year}', 'definition': {'dataset': dataset, 'year': year, 'EPA_id': f['id'],
                     'configuration': f, 'configuration_source': row['provenance'], 'checkpoint_reference': key,
                     'engine_code': None, 'ECU_calibration': None, 'transmission_code': None, 'enhanced_protocol_route': None,
-                    'identity_status': 'unresolved', 'source_conflicts': ['Honda_2005_sedan_GX_sheet_internally_conflicts_CVT_and_4_speed_table'] if f['id'] == '21527' else [],
+                    'identity_status': 'unresolved', 'source_conflicts': ['Honda_2005_sedan_GX_CVT_misleading_shared_4_speed_mileage_heading'] if f['id'] == '21527' else [],
                     'selected_value': None, 'automatic_enhanced_polling': False, 'limits': LIMITS},
                     'provenance': provenance, 'vehicle_verified': False}
 

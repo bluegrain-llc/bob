@@ -2,7 +2,10 @@
 use super::*;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use serde_json::{Value, json};
-use std::path::{Component, Path};
+use std::{
+    os::unix::ffi::OsStrExt,
+    path::{Component, Path},
+};
 const REVIEW: &[u8] = include_bytes!("../../diagnostics/honda-suite-reviews.json");
 fn unavailable() -> ApiError {
     ApiError::new(
@@ -64,8 +67,25 @@ fn source(root: &Path, review_bytes: &[u8]) -> Result<(Connection, Value), ApiEr
     let database = folder.join(relative(
         review["database"].as_str().ok_or_else(unavailable)?,
     )?);
-    let db = Connection::open_with_flags(database, OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .map_err(|_| unavailable())?;
+    // Read only the checked main image; ordinary read-only opens can consume unpinned WAL pages.
+    let absolute = std::fs::canonicalize(database).map_err(|_| unavailable())?;
+    let encoded: String = absolute
+        .as_os_str()
+        .as_bytes()
+        .iter()
+        .map(|b| {
+            if b.is_ascii_alphanumeric() || b"/._-".contains(b) {
+                char::from(*b).to_string()
+            } else {
+                format!("%{b:02X}")
+            }
+        })
+        .collect();
+    let db = Connection::open_with_flags(
+        format!("file:{encoded}?immutable=1"),
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI,
+    )
+    .map_err(|_| unavailable())?;
     db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON")
         .map_err(|_| unavailable())?;
     Ok((db, review))
@@ -613,6 +633,44 @@ mod tests {
         std::fs::rename(folder.join("LICENSE"), &target).unwrap();
         std::os::unix::fs::symlink(target, folder.join("LICENSE")).unwrap();
         assert!(source(root.path(), &bytes).is_err());
+    }
+    #[test]
+    fn pinned_main_image_excludes_unpinned_committed_wal_pages() {
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().join("facts with space?#");
+        std::fs::create_dir(&folder).unwrap();
+        let path = folder.join("facts.db");
+        let writer = Connection::open(&path).unwrap();
+        writer.execute_batch("CREATE TABLE coefficients(value REAL); INSERT INTO coefficients VALUES(1); PRAGMA journal_mode=WAL; PRAGMA wal_checkpoint(TRUNCATE)").unwrap();
+        let digest = format!("{:x}", Sha256::digest(std::fs::read(&path).unwrap()));
+        let review = json!({"folder":"facts with space?#","database":"facts.db","repository":"generated/test","commit":"generated","hashes":{"facts.db":digest}});
+        std::fs::write(
+            folder.join("metadata.json"),
+            serde_json::to_vec(&review).unwrap(),
+        )
+        .unwrap();
+        writer
+            .execute("UPDATE coefficients SET value=9", [])
+            .unwrap();
+        assert_eq!(
+            format!("{:x}", Sha256::digest(std::fs::read(&path).unwrap())),
+            digest
+        );
+        let ordinary =
+            Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        assert_eq!(
+            ordinary
+                .query_row("SELECT value FROM coefficients", [], |r| r.get::<_, f64>(0))
+                .unwrap(),
+            9.0
+        );
+        let (checked, _) = source(root.path(), &serde_json::to_vec(&review).unwrap()).unwrap();
+        assert_eq!(
+            checked
+                .query_row("SELECT value FROM coefficients", [], |r| r.get::<_, f64>(0))
+                .unwrap(),
+            1.0
+        );
     }
     #[test]
     #[ignore = "requires pinned local Honda source and independently generated full-selector Python oracle"]

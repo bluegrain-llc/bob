@@ -36,9 +36,10 @@ P2T/P30/pre-2002 remains unassigned even to the2000 configurations; it is never
 transferred to2005 or later.
 
 The official [2005 Civic sedan sheet](https://hondanews.com/en-US/releases/release-cccb943295af0aec9e25a7004c34c373-2005-honda-civic-sedan-specifications)
-mentions GX CVT fluid capacities while its transmission/mileage tables label
-GX a four-speed automatic. EPA21527 says variable ratios. The row retains this
-conflict. The [2005 CR-V sheet](https://hondanews.com/en-US/honda-automobiles/releases/release-199c5b5152258254520134004c34c33a-2005-honda-cr-v-specifications)
+explicitly identifies GX as CVT in its transmission cell and variable-ratio
+range, agreeing with EPA21527. Its mileage values share a four-speed automatic
+row heading. The row retains that misleading shared heading without treating
+the transmission table as a conflicting GX identity. The [2005 CR-V sheet](https://hondanews.com/en-US/honda-automobiles/releases/release-199c5b5152258254520134004c34c33a-2005-honda-cr-v-specifications)
 separately lists the manual4WD EX. The [2025 Civic sedan](https://hondanews.com/en-US/honda-automobiles/releases/release-c28e8d1efb94e520fef21ff3f800cb30-2025-honda-civic-sedan-specifications-features)
 and [2025 CR-V](https://hondanews.com/en-US/honda-automobiles/releases/2025-honda-cr-v-specifications-and-features)
 sheets distinguish gasoline CVT and hybrid powertrains. Their scope does not
@@ -95,7 +96,8 @@ opened at runtime.
 For HDS use `recipe_id=SYSTEM:identifier:signal`, `rpm_variant=null`, an explicit
 protocol and nullable `converter_id`. Discover selectors with the separate
 local MCP `diagnostic_honda_signals` search. The native interpreter rechecks all
-pinned source/license hashes and metadata, opens the source database read-only,
+pinned source/license hashes and metadata, opens only the checked main SQLite
+image with immutable mode (ignoring unpinned WAL/journal sidecars),
 checks exact echo/packet length/ordered masks, then selects a numeric converter.
 Linear, reciprocal, two-input and right-sided piecewise map equations are
 implemented independently. State text, missing/default/ambiguous conversions,

@@ -4,7 +4,7 @@
     "url": "https://hondanews.com/en-US/releases/release-cccb943295af0aec9e25a7004c34c373-2005-honda-civic-sedan-specifications",
     "retrieved_at": "2026-12-08",
     "snapshot_sha256": "095c4e74fa070c964abc02c79e1fca79edcb083c8dd79c60e98ae9c70484338c",
-    "independent_facts": "US sedan 1668cc. GX rows mention CVT fluid capacities, yet transmission and mileage tables label the GX four-speed automatic. Retain the inconsistency against EPA21527; do not silently replace either claim.",
+    "independent_facts": "US sedan1668cc. GX transmission cell explicitly says CVT, with a variable ratio and CVT fluid capacities. Its mileage values share a four-speed automatic row heading. EPA21527 also specifies variable ratios. Retain the misleading mileage heading without claiming that the transmission table identifies GX as four-speed.",
     "original_distributed": false,
     "reuse": "Selected factual summary and attribution only; no page redistribution grant asserted.",
     "publication_datetime": "2004-09-01T18:43:23Z"
