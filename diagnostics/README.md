@@ -2786,3 +2786,14 @@ The FTDI request/divisor/status geometry was cross-checked against
 [usb-serial-for-android v3.9.0 FtdiSerialDriver](https://github.com/mik3y/usb-serial-for-android/blob/v3.9.0/usbSerialForAndroid/src/main/java/com/hoho/android/usbserial/driver/FtdiSerialDriver.java).
 This implementation uses those protocol facts; no upstream driver dependency,
 OEM definition database or adapter-wide compatibility claim is added.
+
+
+## Ford F-150 and Explorer checkpoint recipes
+
+[Ford checkpoint preparation](FORD-CHECKPOINTS.md) exposes all 103 retained EPA
+variants at the twelve 2000–2025 checkpoints, exact source selectors and
+per-function unresolved outcomes. A hash-checked attributed source bundle
+replays 65 original selected temperature cases while retaining each ECU's
+value. Installed engine/PCM/ROM joins remain unresolved; neither replay values
+nor vendor engine profiles assign fitment. Existing authenticated AI/app
+reference queries and two read-only source tools expose the same records.

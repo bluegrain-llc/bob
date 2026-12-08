@@ -10,7 +10,7 @@ import sqlite3
 import sys
 
 from . import analysis, applicability, calibration_info, capture_metrics, captures, catalog, chrysler, decode, elm, firmware, fixtures, ford, gm, gm_can_monitors, gm_identity, gm_monitors, gm_parameters, identity, kw1281, legacy_mode06, logger_profiles, mode06, nissan_ecm, plans, readiness, references, ssm, standard_obd, subaru_calibrations, toyota_calibrations, toyota_hybrid, vehicle_info, xgauge
-from . import coverage_cards, elm_parameters, emission_faults, honda_legacy, honda_suite, plan_metrics, standard_core, toyota_catalog, toyota_did, toyota_vehicle, toyota_vin
+from . import coverage_cards, elm_parameters, emission_faults, ford_recipes, honda_legacy, honda_suite, plan_metrics, standard_core, toyota_catalog, toyota_did, toyota_vehicle, toyota_vin
 
 LIMIT = 2 * 1024 * 1024
 PROTOCOLS = {"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
@@ -25,6 +25,8 @@ def tool(name, description, properties, required=(), online=False):
 
 
 TOOLS = [
+    tool('diagnostic_ford_configuration', 'Inspect pinned F-150/Explorer checkpoint preparation, paged ten EPA rows at a time. Exact source selectors/replays remain separate from unresolved installed engine/PCM/ROM joins. Optional exact EPA_id must belong to this checkpoint. No inferred diesel/sibling fitment, automatic polling, vehicle connection or health verdict.', {'dataset': {'type':'string','enum':list(ford_recipes.DATASETS)}, 'year': {'type':'integer','enum':list(ford_recipes.YEARS)}, 'epa_id':STRING, 'offset':{'type':'integer','minimum':0,'maximum':1000}}, ['dataset','year']),
+    tool('diagnostic_ford_read_recipe', 'Interpret supplied application bytes with an exact reviewed Ford source recipe, protocol and complete response route. Checks source bundle integrity, echo and geometry; vendor formula issues remain held. Result is a source numeric candidate, never a selected value for an installed engine/PCM/ROM. No vehicle IO or writes.', {'recipe_id':STRING, 'protocol':{'type':'integer','minimum':1,'maximum':9}, 'transmit_id':STRING, 'response_ecu':STRING, 'application_response':{'type':'string','minLength':2,'maxLength':128}}, ['recipe_id','protocol','transmit_id','response_ecu','application_response']),
     tool('diagnostic_toyota_vin', 'Match caller-supplied VIN syntax against reviewed Toyota first11-byte source patterns. All five fields required: exact region, VIN, paired nullable category_id/route_selector, offset. Null pair scans all source categories; exact pair filters source claims. Pages20; counts and candidate gate use all matches. Preserves duplicate rows, target0, missing targets and missing regional category/route chains. Unique source candidate is not installed engine/ECU fitment; no year/manufacturer/check-digit validation or observed identity. No vehicle I/O, polling or programming. Ordinary tool history applies.', {'region':{'type':'string','enum':['NA','EU','JP']}, 'vin':{'type':'string','minLength':17,'maxLength':17}, 'category_id':{'type':['integer','null'],'minimum':1,'maximum':65535}, 'route_selector':{'type':['integer','null'],'minimum':0,'maximum':255}, 'offset':{'type':'integer','minimum':0,'maximum':100000}}, ['region','vin','category_id','route_selector','offset']),
     tool('diagnostic_toyota_vehicle', 'Discover bounded Toyota source vehicle types or their exact ordered install-set/category/route associations. operation vehicles searches a literal label substring with vehicle_type null; connections requires exact source vehicle_type and empty query. Offset pages20 results. Checks source/provenance; missing owners, categories, nullable addresses and unrecovered transport semantics remain visible. Source IDs/generations are not model years. No inferred engine/ECU, generic ELM, service/session, sensor support, live scan or vehicle command.', {'operation': {'type':'string','enum':['vehicles','connections']}, 'region': {'type':'string','enum':['NA','EU','JP']}, 'query': {'type':'string','maxLength':128}, 'vehicle_type': {'type':['integer','null'],'minimum':1,'maximum':65535}, 'offset': {'type':'integer','minimum':0,'maximum':100000}}, ['operation','region','query','vehicle_type','offset']),
     tool('diagnostic_honda_legacy_layout', 'Inspect17 selected older Honda proprietary9600-baud source channel layouts,18 private ELM-emulator bit claims and arithmetic/framing issues. Author reports P2T/P30, with no US model/year/engine binding. Source evidence is rechecked; generic ELM access and HDS HONDA-family equivalence are not established. No vehicle I/O or upstream execution.', {}),
@@ -147,6 +149,10 @@ def call(name, arguments, root, online=False, capture_owner=None, capture_root=N
     if definition is None:
         raise ValueError("Unknown or disabled tool")
     validate(arguments, definition["inputSchema"])
+    if name == 'diagnostic_ford_configuration':
+        return ford_recipes.query(**arguments)
+    if name == 'diagnostic_ford_read_recipe':
+        return ford_recipes.inspect(**arguments)
     if name == 'diagnostic_toyota_did_signals':
         return toyota_did.search(root, **arguments)
     if name == 'diagnostic_toyota_did_signal':

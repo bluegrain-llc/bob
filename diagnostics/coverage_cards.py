@@ -13,6 +13,7 @@ from pathlib import Path
 import sqlite3
 
 from . import catalog, honda_legacy, honda_suite, oem_cohorts, plan_metrics, standard_core, toyota_catalog, toyota_vehicle, toyota_vin
+from . import ford_recipes
 
 PLAN_PATH = catalog.PACKAGE / 'coverage-plan.json'
 LIMITS = ('Planning/source matrix, not completed vehicle support. EPA rows are retained configuration '
@@ -96,6 +97,12 @@ def build(root):
                  'honda_suite.py', 'honda-suite-reviews.json', 'honda_legacy.py', 'honda-legacy-reviews.json',
                  'reader-app-reviews.json', 'sources.json'):
         inputs[name] = sha(catalog.PACKAGE / name)
+    for name in ('ford_recipes.py', 'ford-configuration-reviews.json'):
+        inputs[name] = sha(catalog.PACKAGE / name)
+    inputs['repo/diagnostics/ford-evidence/manifest.json'] = sha(ford_recipes.EVIDENCE / 'manifest.json')
+    ford_manifest, _, _ = ford_recipes.inputs()
+    for name, spec in ford_manifest['files'].items():
+        inputs['repo/diagnostics/ford-evidence/' + name] = spec['sha256']
     for name in ('toyota_catalog.py', 'toyota-catalog-reviews.json', 'toyota_did.py', 'toyota-did-reviews.json',
                  'toyota_vehicle.py', 'toyota-vehicle-reviews.json', 'toyota_vin.py', 'toyota-vin-reviews.json'):
         inputs[name] = sha(catalog.PACKAGE / name)
@@ -247,6 +254,7 @@ def build(root):
                         'configuration_source_url_template': 'https://www.fueleconomy.gov/ws/rest/vehicle/{EPA_id}',
                         'configuration_inventory_status': 'retained_EPA_rows' if configurations else 'source_missing',
                         'installed_engine_ECU_binding': 'not_established',
+                        'ford_configuration_preparation': ford_recipes.card(dataset, year, configurations),
                         'core_quantity_count': len(metrics), 'core_measurements': metrics,
                         'formula_status_counts': dict(formula_statuses),
                         'formula_audit_is_shared_not_repeated_validation': True,

@@ -5377,3 +5377,89 @@ async fn consented_problem_reports_are_owner_scoped_idempotent_and_available_to_
 fn outcome_for_test() -> serde_json::Value {
     serde_json::json!({"schema_version":1,"id":uuid::Uuid::new_v4().to_string(),"created_at":"2026-12-08T12:20:00Z","result":"inconclusive","note":""})
 }
+
+#[tokio::test]
+async fn exact_ford_configuration_sources_reach_authenticated_ai_and_app() {
+    let script = r#"
+import json
+payload=json.loads(sys.stdin.read().split('\n')[-1])
+if not payload['tool_results']:
+    output={'answer':'','tool':'diagnostics.query','arguments':json.dumps({'operation':'references','query':'ford_configuration_preparation ford-checkpoint:Ford-F-150:2000:EPA:16100','dataset':'','year':''})}
+else:
+    r=payload['tool_results'][0]['result']
+    assert r['live_vehicle_connection'] is False and len(r['results'])==1
+    row=r['results'][0]
+    d=row['definition']
+    assert d['EPA_id']=='16100' and d['configuration']['displ']=='4.2'
+    assert d['installed_engine_PCM_ROM'] is None and d['automatic_enhanced_polling'] is False
+    assert len(d['standard_core']['requests'])==24
+    assert d['module_support']['ABS_ESC']=='unresolved'
+    assert all('ford-73' not in c['reference'] and 'ford-60' not in c['reference'] for c in d['enhanced_recipe_candidates'])
+    output={'answer':json.dumps(row),'tool':'none','arguments':'{}'}
+pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(json.dumps(output))
+"#;
+    let f = Fixture::with_key(script, Duration::ZERO, StatusCode::OK, "").await;
+    let root = f.config.diagnostics_root.as_ref().unwrap();
+    std::fs::create_dir(root).unwrap();
+    let imported = tokio::time::timeout(
+        Duration::from_secs(10),
+        tokio::process::Command::new("python3")
+            .kill_on_drop(true)
+            .current_dir(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .parent()
+                    .unwrap(),
+            )
+            .args([
+                "-m",
+                "diagnostics.references",
+                "index",
+                "--root",
+                root.to_str().unwrap(),
+            ])
+            .output(),
+    )
+    .await
+    .expect("Ford reference importer exceeded 10 seconds")
+    .unwrap();
+    assert!(
+        imported.status.success(),
+        "{}",
+        String::from_utf8_lossy(&imported.stderr)
+    );
+    let before = std::fs::read(root.join("references.sqlite3")).unwrap();
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let ai = f
+        .post_json(
+            "/v1/turns",
+            f.turn_body(device, session, 1, "Ford source configuration"),
+        )
+        .await;
+    assert_eq!(ai.status(), StatusCode::OK, "{}", ai.text().await.unwrap());
+    let ai: serde_json::Value = ai.json().await.unwrap();
+    let ai: serde_json::Value = serde_json::from_str(ai["answer"].as_str().unwrap()).unwrap();
+    let app = f.post_json("/v1/tools", f.tool_body(device, session, 1, "Ford source configuration", "diagnostics.query",
+        serde_json::json!({"operation":"references","query":"ford_configuration_preparation ford-checkpoint:Ford-F-150:2000:EPA:16100","dataset":"","year":""}))).await;
+    assert_eq!(app.status(), StatusCode::OK);
+    let app: serde_json::Value = app.json().await.unwrap();
+    assert_eq!(ai, app["results"][0]);
+    let recipe = f.post_json("/v1/tools", f.tool_body(device, session, 1, "Exact Ford selector", "diagnostics.query",
+        serde_json::json!({"operation":"references","query":"ford_read_recipe ford-read:obdb:Ford-F-150:F150_ECT","dataset":"","year":""}))).await;
+    assert_eq!(recipe.status(), StatusCode::OK);
+    let recipe: serde_json::Value = recipe.json().await.unwrap();
+    let d = &recipe["results"][0]["definition"];
+    assert_eq!(d["read_definition"]["transmit_id"], "7E0");
+    assert_eq!(d["read_definition"]["receive_id"], "7E8");
+    assert_eq!(d["read_definition"]["request"], "22038F");
+    assert_eq!(d["read_definition"]["positive_echo"], "62038F");
+    assert_eq!(d["read_definition"]["application_bytes"], 5);
+    assert_eq!(d["configuration_binding"], "unresolved");
+    assert_eq!(
+        before,
+        std::fs::read(root.join("references.sqlite3")).unwrap()
+    );
+    f.assert_clean();
+}

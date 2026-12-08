@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "id": "ford-checkpoints-v1",
+  "datasets": [
+    "Ford-F-150",
+    "Ford-Explorer"
+  ],
+  "years": [
+    2000,
+    2005,
+    2010,
+    2015,
+    2020,
+    2025
+  ],
+  "manufacturer_documents": {
+    "2000": {
+      "url": "https://www.fordtechservice.dealerconnection.com/vdirs/diagnostics/pdf/obdsm00C.pdf",
+      "sha256": "befa6fdcf8d8893a9763455faa33cb2e94cd3cc2644a8eb5c9a548acd0c485cd",
+      "review": "Manufacturer emissions-system overview; no exact installed PCM/ROM-to-enhanced-PID mapping or diagnostic bitrate established.",
+      "reuse": "Selected independently summarized facts only; publisher PDFs are not redistributed.",
+      "reviewed_pages": [
+        1,
+        3,
+        57
+      ],
+      "title": "2000 MY OBD System Operation Summary for Gasoline Engines",
+      "revision": "November 12, 2007",
+      "applicability": "Monitor-summary context only; not an exact model/engine diagnostic command or network assignment. Gasoline summaries do not establish diesel support."
+    },
+    "2005": {
+      "url": "https://www.fordtechservice.dealerconnection.com/vdirs/diagnostics/pdf/OBDSM508.pdf",
+      "sha256": "d6845f4bc633b35498ea5863c9f3d8b3abae1d276d0429d86da70429c7edbfad",
+      "review": "Manufacturer emissions-system overview; no exact installed PCM/ROM-to-enhanced-PID mapping or diagnostic bitrate established.",
+      "reuse": "Selected independently summarized facts only; publisher PDFs are not redistributed.",
+      "reviewed_pages": [
+        1,
+        7,
+        132
+      ],
+      "title": "2005 MY OBD System Operation Summary for Gasoline Engines",
+      "revision": "November 12, 2007",
+      "applicability": "Monitor-summary context only; not an exact model/engine diagnostic command or network assignment. Gasoline summaries do not establish diesel support."
+    },
+    "2010": {
+      "url": "https://www.fordtechservice.dealerconnection.com/vdirs/diagnostics/pdf/OBDSM1001.pdf",
+      "sha256": "a940f92265b97673c1de34d3502f3c7e3da121a4d8c17b9ae60bdd05b9e49cb2",
+      "review": "Manufacturer emissions-system overview; no exact installed PCM/ROM-to-enhanced-PID mapping or diagnostic bitrate established.",
+      "reuse": "Selected independently summarized facts only; publisher PDFs are not redistributed.",
+      "reviewed_pages": [
+        1,
+        4
+      ],
+      "title": "2010 MY OBD System Operation Summary for Gasoline Engines",
+      "revision": "April 6, 2009",
+      "applicability": "Monitor-summary context only; not an exact model/engine diagnostic command or network assignment. Gasoline summaries do not establish diesel support."
+    },
+    "2015": {
+      "url": "https://www.fordtechservice.dealerconnection.com/vdirs/diagnostics/pdf/OBDSM1505.pdf",
+      "sha256": "23efa54db30fbb6ec8fceae0a1953bdebb0caae26222b82960645e9c8ccef078",
+      "review": "Manufacturer emissions-system overview; no exact installed PCM/ROM-to-enhanced-PID mapping or diagnostic bitrate established.",
+      "reuse": "Selected independently summarized facts only; publisher PDFs are not redistributed.",
+      "reviewed_pages": [
+        1
+      ],
+      "title": "2015 MY OBD System Operation Summary for Gasoline Engines",
+      "revision": "October 6, 2014",
+      "applicability": "Monitor-summary context only; not an exact model/engine diagnostic command or network assignment. Gasoline summaries do not establish diesel support."
+    },
+    "2020": {
+      "url": "https://www.fordservicecontent.com/Ford_Content/catalog/motorcraft/OBD_System_Operation_Update.pdf",
+      "sha256": "26202e11dc7726f8a4418f02d9ef079e0fa12f38c24f6f59d92b30299e9812a4",
+      "review": "Manufacturer emissions-system overview; no exact installed PCM/ROM-to-enhanced-PID mapping or diagnostic bitrate established.",
+      "reuse": "Selected independently summarized facts only; publisher PDFs are not redistributed.",
+      "reviewed_pages": [
+        1
+      ],
+      "title": "2020\u20132023 MY OBD System Operation Summary for Gasoline Engines",
+      "revision": "October 23, 2023",
+      "applicability": "Monitor-summary context only; not an exact model/engine diagnostic command or network assignment. Gasoline summaries do not establish diesel support."
+    },
+    "2025": {
+      "url": "https://www.fordservicecontent.com/Ford_Content/catalog/motorcraft/OBDSM2400OUTPUT_16Jul2024_WSM_final_V2_MCS7001.pdf",
+      "sha256": "b58ebbe8e6aaf3990b5f44533b77b91234a311c9bd3d81239c0b032c975a5886",
+      "review": "Manufacturer emissions-system overview; no exact installed PCM/ROM-to-enhanced-PID mapping or diagnostic bitrate established.",
+      "reuse": "Selected independently summarized facts only; publisher PDFs are not redistributed.",
+      "reviewed_pages": [
+        1
+      ],
+      "title": "2024\u20132025 MY V2 OBD System Operation Summary for Gasoline Engines",
+      "revision": "July 16, 2024",
+      "applicability": "Monitor-summary context only; not an exact model/engine diagnostic command or network assignment. Gasoline summaries do not establish diesel support."
+    }
+  },
+  "vendor_recipes": [
+    "ford-pwm:tft",
+    "ford-pwm:cht",
+    "ford-pwm:fuel-pressure",
+    "ford-pwm:flv",
+    "ford-can:tft",
+    "ford-can:tft-alt1",
+    "ford-can:tft-alt2",
+    "ford-can:tft-alt3",
+    "ford-can:cht",
+    "ford-can:fuel-pressure",
+    "ford-can:flv",
+    "ford-73:tft",
+    "ford-73:eot",
+    "ford-73:icp",
+    "ford-60:tft",
+    "ford-60:eot",
+    "ford-60:cvi"
+  ],
+  "source_gaps": {
+    "installed_engine_PCM_ROM_to_metric": "Neither retained OBDb fixtures, vendor recipes, manufacturer monitor summaries nor opendbc platform fingerprints pair a checkpoint EPA engine/transmission row and exact PCM/ROM with these enhanced metric definitions. Keep this join unresolved; no year/name/protocol inference.",
+    "protocol": "Manufacturer 2000 overview names J1850; 2005 overview includes J1850 and CAN. Vendor-era labels disagree. Later OBDb layouts show 11-bit CAN addresses but not bitrate/installed ECU. Detect actual protocol and retain complete response header; never assign PWM/CAN from year alone.",
+    "diesel": "Selected checkpoint EPA rows contain no 7.3L/6.0L engine. Vendor 7.3L/6.0L profiles are not F-150 or Explorer configuration bindings. The 3.0L 2020 diesel is separate; gasoline monitor summaries do not establish its support.",
+    "siblings": "Retained EPA baseModel grouping includes Explorer Sport Trac and F150 Lightning 2000. Keep literal model labels and separate configuration identities; never transfer recipes among siblings."
+  },
+  "functional_source_receive_ids": {
+    "obdb:Ford-F-150:F150_TOT": [
+      "7E8",
+      "7E9",
+      "7EE",
+      "7EF"
+    ],
+    "obdb:Ford-Explorer:EXPLORER_ECT": [
+      "7E8"
+    ]
+  }
+}

@@ -93,6 +93,10 @@ def parse_dbc(text):
 def index(root=DEFAULT_ROOT):
     refs = root / "references"
     records, evidence, rejected_files = [], [], []
+    from . import ford_recipes
+    ford_configuration_records = list(ford_recipes.records())
+    records.extend(ford_configuration_records)
+    evidence.extend(r['provenance'] for r in ford_configuration_records)
     from . import toyota_catalog, toyota_did
     toyota_catalog_records = list(toyota_catalog.records(root))
     records.extend(toyota_catalog_records)
