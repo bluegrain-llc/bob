@@ -7305,3 +7305,196 @@ async fn capture_upload_recovery_checks_receipts_without_replaying_unknown_work(
         .unwrap();
     assert_eq!(count, 1);
 }
+
+const DONGLE_GUIDE: &str = r#"
+import json
+payload=json.loads(sys.stdin.read().split('\n')[-1])
+step=len(payload['tool_results'])
+if step==0:
+    output={'answer':'','tool':'obd.guide','arguments':json.dumps({'token':'visible-page-token','operation':'next','value':'','detail':''})}
+elif step==1:
+    assert payload['device_context']['obd']['guide']['page']=='PHYSICAL'
+    output={'answer':'','tool':'obd.guide','arguments':json.dumps({'token':'new-page-token','operation':'next','value':'','detail':''})}
+else:
+    assert 'One guide step per question' in payload['tool_results'][-1]['result']['error']
+    output={'answer':'Plug in your adapter. I will wait here for you.','tool':'none','arguments':'{}'}
+pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(json.dumps(output))
+"#;
+
+#[tokio::test]
+async fn dongle_guide_uses_one_authenticated_page_action_and_replays_only_the_turn_receipt() {
+    let f = Fixture::with_key(DONGLE_GUIDE, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, true).await;
+    f.select(device, session, 1).await;
+    let mut body = f.capture_body(device, session, "Continue my dongle guide");
+    body["device_context"]["obd_guide_only"] = true.into();
+    body["device_context"]["capabilities"]["obd_guide"] = true.into();
+    let operation = f.post_json("/v1/turns", body.clone());
+    let deliver = async {
+        let action = tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                let action = f
+                    .capture_action(body["id"].as_str().unwrap(), device, 1)
+                    .await;
+                if action["name"] == "obd.guide" {
+                    break action;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!(action["arguments"]["token"], "visible-page-token");
+        let invalid =
+            capture_result_body(&body, &action, serde_json::json!({"guide":{"page":false}}));
+        assert_eq!(
+            f.post_json("/v1/tool-results", invalid).await.status(),
+            StatusCode::BAD_REQUEST
+        );
+        let receipt = capture_result_body(
+            &body,
+            &action,
+            serde_json::json!({"guide":{"token":"new-page-token","page":"PHYSICAL"}}),
+        );
+        let mut stale = receipt.clone();
+        stale["revision"] = 2.into();
+        assert_eq!(
+            f.post_json("/v1/tool-results", stale).await.status(),
+            StatusCode::CONFLICT
+        );
+        assert_eq!(
+            f.post_json("/v1/tool-results", receipt).await.status(),
+            StatusCode::OK
+        );
+    };
+    let (response, ()) = tokio::join!(operation, deliver);
+    let status = response.status();
+    let response: serde_json::Value = response.json().await.unwrap();
+    assert_eq!(status, StatusCode::OK, "{response}");
+    assert_eq!(
+        response["answer"],
+        "Plug in your adapter. I will wait here for you."
+    );
+    assert!(response["action"].is_null());
+    assert_eq!(
+        f.post_json("/v1/turns", body)
+            .await
+            .json::<serde_json::Value>()
+            .await
+            .unwrap(),
+        response
+    );
+    f.assert_clean();
+}
+
+#[tokio::test]
+async fn dongle_guide_cannot_escape_to_pairing_and_first_run_remains_read_only() {
+    let f = Fixture::with_key(OBD_PAIR_ONLY, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, true).await;
+    f.select(device, session, 1).await;
+    let mut body = f.capture_body(device, session, "Pair selected adapter");
+    body["device_context"]["obd_guide_only"] = true.into();
+    body["device_context"]["capabilities"]["obd"] = true.into();
+    let response = f.post_json("/v1/turns", body).await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        response.json::<serde_json::Value>().await.unwrap()["error"]["code"],
+        "guide_tool_only"
+    );
+    let mut body = f.capture_body(device, session, "Pair selected adapter");
+    body["device_context"]["capabilities"]["obd"] = true.into();
+    body["device_context"]["obd"]["guide"] =
+        serde_json::json!({"page":"PAIR","token":"visible-draft"});
+    let response = f.post_json("/v1/turns", body).await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        response.json::<serde_json::Value>().await.unwrap()["error"]["code"],
+        "guide_pairing_required"
+    );
+    let f = Fixture::with_key(DONGLE_GUIDE, Duration::ZERO, StatusCode::OK, "").await;
+    f.session(session, true).await;
+    f.select(device, session, 1).await;
+    for first_run in [false, true] {
+        let mut body = f.capture_body(device, session, "Continue setup");
+        body["device_context"]["setup_guide"] = first_run.into();
+        body["device_context"]["capabilities"]["obd_guide"] = first_run.into();
+        let response = f.post_json("/v1/turns", body).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(
+            response.json::<serde_json::Value>().await.unwrap()["error"]["code"],
+            if first_run {
+                "setup_read_only"
+            } else {
+                "tool_not_allowed"
+            }
+        );
+    }
+    f.assert_clean();
+}
+
+#[tokio::test]
+async fn dongle_guide_capability_is_learned_from_the_opened_native_page_receipt() {
+    let script = r#"
+import json
+payload=json.loads(sys.stdin.read().split('\n')[-1])
+step=len(payload['tool_results'])
+if step==0:
+    assert not payload['device_context']['capabilities'].get('obd_guide',False)
+    output={'answer':'','tool':'obd.setup','arguments':'{}'}
+elif step==1:
+    assert payload['device_context']['capabilities']['obd_guide']
+    assert payload['device_context']['obd']['guide']['page']=='REVIEW'
+    output={'answer':'','tool':'obd.guide','arguments':json.dumps(dict(token='',operation='status',value='',detail=''))}
+else:
+    assert payload['device_context']['obd']['guide']['page']=='REVIEW'
+    output={'answer':'Your saved connection needs a review. I am on that page with you.','tool':'none','arguments':'{}'}
+pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(json.dumps(output))
+"#;
+    let f = Fixture::with_key(script, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let mut body = f.capture_body(device, session, "Connect my dongle");
+    body["device_context"]["capabilities"]["obd"] = true.into();
+    let operation = f.post_json("/v1/turns", body.clone());
+    let deliver = async {
+        for name in ["obd.setup", "obd.guide"] {
+            let action = tokio::time::timeout(Duration::from_secs(5), async {
+                loop {
+                    let action = f
+                        .capture_action(body["id"].as_str().unwrap(), device, 1)
+                        .await;
+                    if action["name"] == name {
+                        break action;
+                    }
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .unwrap();
+            let receipt = capture_result_body(
+                &body,
+                &action,
+                serde_json::json!({"transport":"classic","bluetooth_permission":false,"selected_paired":null,"guide":{"token":"actual-native-token","page":"REVIEW"}}),
+            );
+            assert_eq!(
+                f.post_json("/v1/tool-results", receipt).await.status(),
+                StatusCode::OK
+            );
+        }
+    };
+    let (response, ()) = tokio::join!(operation, deliver);
+    let status = response.status();
+    let response: serde_json::Value = response.json().await.unwrap();
+    assert_eq!(status, StatusCode::OK, "{response}");
+    assert_eq!(
+        response["answer"],
+        "Your saved connection needs a review. I am on that page with you."
+    );
+    f.assert_clean();
+}

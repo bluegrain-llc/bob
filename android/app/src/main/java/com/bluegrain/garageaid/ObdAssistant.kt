@@ -28,7 +28,8 @@ internal object ObdAssistant {
             .put("bluetooth", bluetooth).put("bluetooth_permission", allowed)
             .put("checked_at", readiness.checkedAt).put("bluetooth_power", bluetooth)
             .put("location_enabled", readiness.locationEnabled ?: JSONObject.NULL).put("can_scan", readiness.canScan)
-            .put("pairing_outcome_unknown", prefs.obdPairingPending == prefs.obdBluetoothAddress && prefs.obdBluetoothAddress.isNotBlank())
+            .put("pairing_outcome_unknown", prefs.obdPairingPending.isNotBlank())
+            .put("pairing_pending_address", prefs.obdPairingPending.ifBlank { null } ?: JSONObject.NULL)
             .put("scan_permission", ObdBluetooth.permitted(context, true))
             .put("selected_address", prefs.obdBluetoothAddress)
             .put("selected_paired", selectedPaired ?: JSONObject.NULL)
@@ -41,14 +42,16 @@ internal object ObdAssistant {
 
     suspend fun pairSelected(context: Context, prefs: GarageAidPreferences, userText: String): JSONObject {
         if (!pairingRequested(userText, prefs.helperName)) throw ObdTransportException("To confirm, say: Pair selected adapter")
+        if (ObdGuide.snapshot(prefs) != null) throw ObdTransportException("Use the visible dongle guide to pair its current selection. Review and confirm that device there; no legacy pairing request was sent.")
         if (prefs.obdTransport !in setOf("classic", "ble")) throw ObdTransportException("Open OBD setup and select your Bluetooth adapter profile first")
+        if (prefs.obdTransport == "ble") throw ObdTransportException("OBDLink CX connects inside the dongle guide. Choose Connect selected CX; Android may ask to pair.")
         val address = prefs.obdBluetoothAddress
         if (!BluetoothAdapter.checkBluetoothAddress(address)) throw ObdTransportException("Open OBD setup, scan and choose your adapter first")
-        if (prefs.obdPairingPending == address) throw ObdTransportException("Check pairing status in OBD setup before requesting another pairing attempt")
+        if (prefs.obdPairingPending.isNotBlank()) throw ObdTransportException("Check pairing status in OBD setup before requesting another pairing attempt")
         prefs.obdPairingPending = address
         ObdBluetooth.pair(context, address)
         prefs.obdPairingPending = ""
         return status(context, prefs).put("paired_address", address).put("paired", true)
-            .put("message", "Android confirmed pairing with $address. Vehicle connection has not been tested. Choose Discover ECUs in OBD setup when ready.")
+            .put("message", "Android confirmed pairing with $address. Vehicle connection has not been tested. Choose Test vehicle connection in OBD setup when ready.")
     }
 }

@@ -25,7 +25,7 @@
     "function": {
       "type": "function",
       "name": "sessions_search",
-      "description": "Search this user\u2019s dialog titles/messages ONLY after an explicit request to find/search dialogs. Never use it for an ordinary question or recall within the selected dialog; use provided history and report missing context honestly. Return numbered matches without switching.",
+      "description": "Search this user’s dialog titles/messages ONLY after an explicit request to find/search dialogs. Never use it for an ordinary question or recall within the selected dialog; use provided history and report missing context honestly. Return numbered matches without switching.",
       "strict": true,
       "parameters": {
         "type": "object",
@@ -535,7 +535,7 @@
     "function": {
       "type": "function",
       "name": "diagnostics_toyota_did",
-      "description": "Search exact local Toyota source DID membership or interpret supplied reassembled Service22 application bytes. Checks compiled source-review hashes on every call. Does not connect to a vehicle. operation search: exact source region/category, optional did/query/limit; definition_id/protocol/application_response null. operation decode: exact did/definition_id/protocol/application_response required; query/limit null. All fields required; use null for irrelevant fields. Protocol is an ELM protocol number; only6\u20139 are reviewed. Response includes62 and DID echo, without CAN/ISO-TP headers or ELM text. P5 numeric subset only; P6, states, unknown metadata, negative/pending replies and wrong echoes return explicit holds. Membership DID differs from alternate_did. Source region/generation does not establish model year, installed ECU, route/session, native-DLL equivalence or healthy status. Results are source-based candidates, not observed vehicle measurements. No P3/P4 interpretation, automatic polling, writes, coding or flashing.",
+      "description": "Search exact local Toyota source DID membership or interpret supplied reassembled Service22 application bytes. Checks compiled source-review hashes on every call. Does not connect to a vehicle. operation search: exact source region/category, optional did/query/limit; definition_id/protocol/application_response null. operation decode: exact did/definition_id/protocol/application_response required; query/limit null. All fields required; use null for irrelevant fields. Protocol is an ELM protocol number; only6–9 are reviewed. Response includes62 and DID echo, without CAN/ISO-TP headers or ELM text. P5 numeric subset only; P6, states, unknown metadata, negative/pending replies and wrong echoes return explicit holds. Membership DID differs from alternate_did. Source region/generation does not establish model year, installed ECU, route/session, native-DLL equivalence or healthy status. Results are source-based candidates, not observed vehicle measurements. No P3/P4 interpretation, automatic polling, writes, coding or flashing.",
       "strict": true,
       "parameters": {
         "type": "object",
@@ -1028,6 +1028,54 @@
         "type": "object",
         "properties": {},
         "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "obd.guide",
+    "function": {
+      "type": "function",
+      "name": "obd_guide",
+      "description": "Control the foreground dongle configuration guide one page per user question. Read current status for its exact token, page, allowed operations and listed device IDs. Navigation and edits affect only the draft. request_action proposes a visible control that the person must confirm; it never runs hardware operations or saves. No vehicle reads or uploads.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Exact current device_context.obd.guide.token, empty only for status"
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "status",
+              "next",
+              "back",
+              "choose_transport",
+              "select_device",
+              "set_endpoint",
+              "set_baud",
+              "enter_address",
+              "request_action",
+              "edit_settings"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "description": "Transport classic/ble/tcp/usb; exact listed device ID; documented IP/baud/MAC; or a requestable_controls entry. Empty when unused. For edit_settings: connection, endpoint, address, baud or access."
+          },
+          "detail": {
+            "type": "string",
+            "description": "Documented TCP port for set_endpoint. Empty otherwise."
+          }
+        },
+        "required": [
+          "token",
+          "operation",
+          "value",
+          "detail"
+        ],
         "additionalProperties": false
       }
     }

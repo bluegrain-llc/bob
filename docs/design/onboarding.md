@@ -170,8 +170,9 @@ physical-hardware limits. Setup camera suggestions remain drafts until Finish;
 question drafts and local setup conversation survive interruption without replay.
 Recording pins the shared camera for the lifetime of the recording process, and
 each AI turn carries one camera snapshot across inventory and settings. Ordinary
-assistant capabilities use that snapshot; read-only setup and OBD guides keep
-action capabilities empty.
+assistant capabilities use that snapshot. First-run setup and vehicle-help
+questions remain read-only; the foreground dongle configuration guide exposes
+only its bounded guide operations, without camera, read or upload authority.
 
 ## Contextual OBD setup
 
@@ -179,9 +180,13 @@ Devices and Settings expose separate Camera and OBD sections with a direct
 “Connect OBD dongle” entry. OBD connection controls precede car registration and
 ECU reads. The guide explains supported Bluetooth Classic SPP, OBDLink CX BLE,
 Wi-Fi TCP and FTDI USB profiles; pairing, permissions, discovery, reads and sending
-remain separate actions. Questions in this guide use a read-only AI context with
-actual adapter/permission status and current operation feedback. Local instructions
-and controls remain usable when AI is unavailable.
+remain separate actions. The foreground configuration guide shares its actual
+page, draft, listed identities and allowed operations with AI. AI can navigate
+or edit one draft step per question; device controls and Save require visible
+local confirmation, and Android retains permission/PIN consent. Separate vehicle
+help remains read-only. Local instructions and controls remain usable when AI is
+unavailable. See [the dongle delivery record](dongle-setup.md) for extension
+verification and the scoped finish-review result.
 
 In an active conversation the assistant can refresh phone adapter status, open
 OBD setup, and request Android pairing for the user's explicitly selected

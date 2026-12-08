@@ -18,6 +18,8 @@ object CommandRouter {
         "setup" to LocalCommand.CONFIGURATION, "configure" to LocalCommand.CONFIGURATION, "text" to LocalCommand.TEXT,
         "devices" to LocalCommand.DEVICES, "conversations" to LocalCommand.DIALOGS, "media" to LocalCommand.MEDIA, "settings" to LocalCommand.SETTINGS,
         "obd" to LocalCommand.OBD, "obd setup" to LocalCommand.OBD, "connect obd dongle" to LocalCommand.OBD,
+        "connect my dongle" to LocalCommand.OBD, "connect to dongle" to LocalCommand.OBD,
+        "connect to the dongle" to LocalCommand.OBD, "connect dongle" to LocalCommand.OBD,
     )
     fun route(text: String, awake: Boolean, helperName: String = AssistantName.DEFAULT): RoutedCommand? {
         val words = normalized(text)

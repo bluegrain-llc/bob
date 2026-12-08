@@ -1,0 +1,430 @@
+package com.bluegrain.garageaid
+
+import android.content.Context
+import android.content.Intent
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.File
+import java.net.ServerSocket
+import java.util.Collections
+import java.util.concurrent.Executors
+
+/** Native navigation and explicit-effect checks. No physical adapter is required or simulated in UI. */
+class ObdSetupDeviceTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val device = UiDevice.getInstance(instrumentation)
+    private fun scrollPage(direction: Direction) {
+        val x = device.displayWidth / 2
+        val upper = device.displayHeight * 2 / 5
+        val lower = device.displayHeight * 3 / 4
+        device.swipe(x, if (direction == Direction.DOWN) lower else upper,
+            x, if (direction == Direction.DOWN) upper else lower, 18)
+        android.os.SystemClock.sleep(80)
+    }
+    private fun find(text: String): UiObject2 {
+        repeat(64) { attempt ->
+            freshSetupNode(device, By.text(text), 250)?.let { return it }
+            scrollPage(if (attempt < 32) Direction.DOWN else Direction.UP)
+        }
+        freshSetupNode(device, By.text(text), 500)?.let { return it }
+        error("Dongle control not reachable: $text")
+    }
+    private fun recreate() {
+        instrumentation.runOnMainSync {
+            androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single().recreate()
+        }
+        device.waitForIdle()
+    }
+    private fun control(text: String): UiObject2 {
+        repeat(64) {
+            if (android.os.Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
+            device.findObjects(By.text(text)).forEach { node ->
+                var current: UiObject2? = node
+                while (current != null) {
+                    if (current.isClickable || current.className == "android.widget.Button") return current
+                    current = current.parent
+                }
+            }
+            scrollPage(if (it < 32) Direction.DOWN else Direction.UP)
+        }
+        error("Dongle action not reachable: $text")
+    }
+    private fun tap(text: String) {
+        repeat(3) {
+            try { control(text).click(); device.waitForIdle(); return }
+            catch (_: androidx.test.uiautomator.StaleObjectException) { /* Refresh a changing native semantics tree. */ }
+        }
+        error("Dongle action remained stale: $text")
+    }
+    private fun shot(name: String) {
+        val variant = InstrumentationRegistry.getArguments().getString("dongleVariant") ?: "phone"
+        device.waitForIdle()
+        repeat(20) { scrollPage(if (name.endsWith("-scrolled")) Direction.DOWN else Direction.UP) }
+        android.os.SystemClock.sleep(400) // Let rendered frames catch up with the accessibility tree.
+        device.waitForIdle()
+        device.takeScreenshot(File(context.getExternalFilesDir(null), "dongle-$variant-$name.png"))
+        device.dumpWindowHierarchy(File(context.getExternalFilesDir(null), "dongle-$variant-$name.xml"))
+    }
+    private fun fixture(test: (GarageAidPreferences, android.app.Activity, okhttp3.mockwebserver.MockWebServer) -> Unit) {
+        val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
+        val before = storage.all.toMap(); val runtime = GarageAidRuntime.state.value
+        val automation = androidx.test.uiautomator.Configurator.getInstance()
+        val idleTimeout = automation.waitForIdleTimeout
+        val scrollTimeout = automation.scrollAcknowledgmentTimeout
+        automation.waitForIdleTimeout = 500
+        automation.scrollAcknowledgmentTimeout = 150
+        val server = okhttp3.mockwebserver.MockWebServer()
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest) = okhttp3.mockwebserver.MockResponse().setBody("{}")
+        }
+        server.start()
+        var fixtureAccount: String? = null
+        try {
+            storage.edit().clear().commit()
+            val prefs = GarageAidPreferences(context)
+            prefs.finishSetup(); prefs.helperName = "Sam"; prefs.setConfiguredCamera("camera:0")
+            prefs.saveServer(server.url("/").toString().trimEnd('/'), "dongle-fixture-${java.util.UUID.randomUUID()}")
+            fixtureAccount = prefs.accountKey
+            GarageAidRuntime.state.value = GarageAidState(needsResume = true)
+            val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("obd"))
+            find("OBD dongle")
+            try { test(prefs, activity, server) } catch (e: Throwable) { shot("failure"); throw e }
+            assertFalse("Setup must not start voice or camera", GarageAidRuntime.state.value.running)
+            assertEquals("camera:0", prefs.configuredCamera)
+        } finally {
+            finishSetupTestActivities(); server.shutdown()
+            fixtureAccount?.let { File(context.filesDir, "obd/" + java.security.MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).joinToString("") { b -> "%02x".format(b) }).deleteRecursively() }
+            val edit = storage.edit().clear()
+            before.forEach { (k,v) -> when(v) {
+                is String -> edit.putString(k,v); is Boolean -> edit.putBoolean(k,v); is Int -> edit.putInt(k,v)
+                is Long -> edit.putLong(k,v); is Float -> edit.putFloat(k,v)
+                is Set<*> -> { @Suppress("UNCHECKED_CAST") edit.putStringSet(k,v as Set<String>) }
+            } }
+            edit.commit(); GarageAidRuntime.state.value = runtime
+            automation.waitForIdleTimeout = idleTimeout
+            automation.scrollAcknowledgmentTimeout = scrollTimeout
+        }
+    }
+    private fun guideStatus(prefs: GarageAidPreferences) = kotlinx.coroutines.runBlocking { checkNotNull(ObdGuide.snapshot(prefs)) }
+    private fun guideCommand(prefs: GarageAidPreferences, operation: String, value: String = "", detail: String = "",
+                             id: String = java.util.UUID.randomUUID().toString(), token: String = guideStatus(prefs).getJSONObject("guide").getString("token")) =
+        kotlinx.coroutines.runBlocking { ObdGuide.execute(prefs, id, org.json.JSONObject().put("token", token).put("operation", operation).put("value", value).put("detail", detail)) }
+
+    @Test fun aiGuidesAllProfilesAndCannotReplayStaleStepsOrSaveWithoutConfirmation() = fixture { prefs, _, server ->
+        for ((transport, heading) in listOf("classic" to "Use its own pairing instructions", "ble" to "Plug the CX into the OBD port", "usb" to "Follow the cable", "tcp" to "Find its network name")) {
+            guideCommand(prefs, "choose_transport", transport)
+            find(heading)
+            assertEquals("PHYSICAL", guideStatus(prefs).getJSONObject("guide").getString("page"))
+            assertTrue(guideStatus(prefs).getJSONObject("guide").getString("explanation").isNotBlank())
+            if (transport == "classic") shot("ai-classic-step")
+            guideCommand(prefs, "back")
+        }
+        val oldToken = guideStatus(prefs).getJSONObject("guide").getString("token")
+        val id = java.util.UUID.randomUUID().toString()
+        guideCommand(prefs, "choose_transport", "tcp", id = id)
+        assertTrue(runCatching { guideCommand(prefs, "next", token = oldToken) }.isFailure)
+        assertTrue(runCatching { guideCommand(prefs, "next", id = id) }.isFailure)
+        guideCommand(prefs, "next")
+        find("Join the adapter’s Wi-Fi")
+        guideCommand(prefs, "request_action", "confirm_network")
+        assertFalse(DongleDraft.from(prefs.obdSetupDraft).wifiAcknowledged)
+        shot("ai-confirm-network")
+        find("Dismiss suggestion"); shot("ai-confirm-network-scrolled")
+        val beforeRecreation = guideStatus(prefs).getJSONObject("guide").getString("token")
+        recreate()
+        find("Join the adapter’s Wi-Fi")
+        assertTrue(guideStatus(prefs).getJSONObject("guide").isNull("pending_confirmation"))
+        assertTrue(runCatching { guideCommand(prefs, "next", token = beforeRecreation) }.isFailure)
+        guideCommand(prefs, "request_action", "confirm_network")
+        tap("Confirm: I’ve selected the adapter network")
+        find("Use the adapter’s address")
+        guideCommand(prefs, "set_endpoint", "192.168.0.10", "35001")
+        assertEquals("", prefs.obdHost)
+        guideCommand(prefs, "next")
+        find("Here’s what is set")
+        guideCommand(prefs, "next")
+        assertEquals("", prefs.obdHost)
+        shot("ai-confirm-save")
+        find("Dismiss suggestion"); shot("ai-confirm-save-scrolled")
+        tap("Confirm: Save connection settings")
+        find("Your adapter is configured")
+        assertEquals("192.168.0.10", prefs.obdHost)
+        assertEquals(35001, prefs.obdPort)
+        assertEquals(0, server.requestCount)
+        // A new connect request opens configuration even from the vehicle workspace.
+        tap("Vehicle & readings"); find("Choose a vehicle")
+        assertNull(kotlinx.coroutines.runBlocking { ObdGuide.snapshot(prefs) })
+        GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("obd-guide"))
+        find("Your adapter is configured")
+        assertNotNull(kotlinx.coroutines.runBlocking { ObdGuide.snapshot(prefs) })
+        assertEquals("192.168.0.10", prefs.obdHost)
+        // Leaving the guide revokes AI control; it cannot edit a hidden page.
+        device.pressBack()
+        assertNull(kotlinx.coroutines.runBlocking { ObdGuide.snapshot(prefs) })
+    }
+
+    @Test fun aiGuideSocketKeepsItsClientAcrossPagesAndDoesNotRetryAfterLostReply() = fixture { prefs, _, server ->
+        val turns = java.util.concurrent.atomic.AtomicInteger()
+        val receipts = java.util.concurrent.LinkedBlockingQueue<org.json.JSONObject>()
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): okhttp3.mockwebserver.MockResponse {
+                if (request.path == "/v1/voice") return okhttp3.mockwebserver.MockResponse().setBody("{\"gemini_live\":{\"available\":true}}")
+                if (request.path == "/v1/socket") return okhttp3.mockwebserver.MockResponse().withWebSocketUpgrade(object : okhttp3.WebSocketListener() {
+                    var question = ""
+                    var requestId = ""
+                    override fun onMessage(socket: okhttp3.WebSocket, text: String) {
+                        val message = org.json.JSONObject(text)
+                        if (message.optString("type") == "turn") {
+                            turns.incrementAndGet()
+                            val payload = message.getJSONObject("request")
+                            assertEquals("GEMINI_LIVE", payload.getString("voice_provider"))
+                            assertTrue(payload.getJSONObject("device_context").getBoolean("obd_guide_only"))
+                            question = payload.getString("text")
+                            requestId = payload.getString("id")
+                            val args = org.json.JSONObject().put("token", payload.getJSONObject("device_context").getJSONObject("obd").getJSONObject("guide").getString("token"))
+                                .put("operation", if (question == "Use Wi-Fi") "choose_transport" else "next")
+                                .put("value", if (question == "Use Wi-Fi") "tcp" else "").put("detail", "")
+                            val action = org.json.JSONObject().put("id", java.util.UUID.randomUUID().toString()).put("name", "obd.guide")
+                                .put("revision", 1).put("expires_at", System.currentTimeMillis() / 1000 + 30).put("arguments", args)
+                            socket.send(org.json.JSONObject().put("type", "action").put("request_id", requestId).put("action", action).toString())
+                        } else if (message.optString("type") == "tool_result") {
+                            receipts.add(message.getJSONObject("request").getJSONObject("result"))
+                            if (question == "Continue") socket.close(1011, "fixture disconnect after accepted action")
+                            else socket.send(org.json.JSONObject().put("type", "result").put("request_id", requestId).put("response", org.json.JSONObject().put("answer", "Power your adapter. I am waiting on the physical connection page.")).toString())
+                        }
+                    }
+                })
+                return okhttp3.mockwebserver.MockResponse().setBody("{}")
+            }
+        }
+        GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("obd-guide"))
+        find("Your setup assistant")
+        control("Ask about this step").text = "Use Wi-Fi"
+        tap("Ask AI to help me continue")
+        val first = checkNotNull(receipts.poll(10, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals("PHYSICAL", first.getJSONObject("guide").getString("page"))
+        find("Power your adapter. I am waiting on the physical connection page.")
+        shot("ai-reply-scrolled")
+        control("Ask about this step").text = "Continue"
+        tap("Ask AI to help me continue")
+        val second = checkNotNull(receipts.poll(10, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals("NETWORK", second.getJSONObject("guide").getString("page"))
+        find("Join the adapter’s Wi-Fi")
+        find("AI is unavailable. Your choices are kept; nothing was retried. Use this page’s local instructions and controls.")
+        shot("ai-unavailable-scrolled")
+        recreate(); find("Join the adapter’s Wi-Fi")
+        assertEquals(2, turns.get())
+        assertFalse(DongleDraft.from(prefs.obdSetupDraft).wifiAcknowledged)
+    }
+
+    @Test fun pauseResumeRevokesGuideCommandsAndLegacyPairingCannotTargetSavedAdapter() = fixture { prefs, activity, backend ->
+        val saved = "11:22:33:44:55:66"; val displayed = "AA:BB:CC:DD:EE:FF"
+        prefs.obdTransport = "classic"; prefs.obdBluetoothAddress = saved
+        guideCommand(prefs, "choose_transport", "classic")
+        guideCommand(prefs, "back")
+        guideCommand(prefs, "edit_settings", "address")
+        guideCommand(prefs, "enter_address", displayed)
+        assertEquals(displayed, guideStatus(prefs).getString("selected_address"))
+        val blocked = runCatching { kotlinx.coroutines.runBlocking { ObdAssistant.pairSelected(context, prefs, "Pair selected adapter") } }
+        assertTrue(blocked.exceptionOrNull()?.message.orEmpty().contains("visible dongle guide"))
+        assertEquals(saved, prefs.obdBluetoothAddress)
+        assertEquals("", prefs.obdPairingPending) // No legacy intent was reserved or hardware request started.
+        guideCommand(prefs, "back")
+        guideCommand(prefs, "choose_transport", "tcp")
+        guideCommand(prefs, "next")
+        guideCommand(prefs, "request_action", "confirm_network")
+        val before = guideStatus(prefs).getJSONObject("guide")
+        assertFalse(before.isNull("pending_confirmation"))
+        val token = before.getString("token")
+        val draft = DongleDraft.from(prefs.obdSetupDraft)
+        device.pressHome(); device.waitForIdle(500)
+        assertNull(kotlinx.coroutines.runBlocking { ObdGuide.snapshot(prefs) })
+        context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        var resumed: org.json.JSONObject? = null
+        repeat(60) { if (resumed == null) { resumed = kotlinx.coroutines.runBlocking { ObdGuide.snapshot(prefs) }; android.os.SystemClock.sleep(50) } }
+        val current = checkNotNull(resumed).getJSONObject("guide")
+        instrumentation.runOnMainSync {
+            assertSame(activity, androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single())
+        }
+        assertNotEquals(token, current.getString("token"))
+        assertTrue(current.isNull("pending_confirmation"))
+        assertEquals(draft, DongleDraft.from(prefs.obdSetupDraft))
+        assertTrue(runCatching { guideCommand(prefs, "next", token = token) }.isFailure)
+        assertEquals(draft, DongleDraft.from(prefs.obdSetupDraft))
+        assertEquals(0, backend.requestCount)
+    }
+
+    @Test fun allFourConnectionsAreVisibleAndDraftsAndUnknownPromptsSurviveRecreation() = fixture { prefs, activity, server ->
+        shot("entry")
+        val positions = listOf("Bluetooth", "Bluetooth LE", "Wi-Fi", "USB cable").map { find(it).visibleBounds.top }
+        if (context.resources.configuration.fontScale <= 1.3f) assertTrue(positions.zipWithNext().all { (a,b) -> a < b })
+        repeat(4) { runCatching { device.findObject(By.scrollable(true))?.scroll(Direction.UP, 1f) } }
+        tap("Bluetooth"); find("Use its own pairing instructions"); shot("classic-physical")
+        tap("Check phone access"); find("Get the phone ready"); shot("phone-access")
+        device.pressBack(); device.pressBack(); find("OBD dongle")
+        tap("Bluetooth LE"); find("Plug the CX into the OBD port"); shot("ble-physical")
+        device.pressBack(); tap("USB cable"); find("Follow the cable"); shot("usb-physical")
+        tap("Find attached USB devices"); find("Which USB device is yours?"); shot("usb-empty")
+        device.pressBack(); device.pressBack(); tap("Wi-Fi"); find("Find its network name"); shot("wifi-physical")
+        tap("Connect to adapter Wi-Fi"); find("Join the adapter’s Wi-Fi"); shot("wifi-network")
+        tap("I’ve selected the adapter network"); find("Use the adapter’s address")
+        control("Adapter IPv4 address").text = "192.168.0.10"
+        control("TCP port").text = "35001"
+        device.pressBack() // dismiss IME if present
+        if (freshSetupNode(device, By.text("Use the adapter’s address"), 300) == null) tap("I’ve selected the adapter network")
+        assertEquals("", prefs.obdHost) // Editing is a draft, not active configuration.
+        recreate()
+        find("Use the adapter’s address")
+        assertNotNull(freshSetupNode(device, By.text("192.168.0.10")))
+        assertNotNull(freshSetupNode(device, By.text("35001")))
+        shot("wifi-endpoint")
+        tap("Review connection"); find("Here’s what is set"); shot("review")
+        tap("Save connection settings"); find("Your adapter is configured")
+        assertEquals("192.168.0.10", prefs.obdHost); assertEquals(35001, prefs.obdPort)
+        shot("configured")
+        // Restoring an uncertain intent never requests Android pairing or USB permission again.
+        prefs.obdPairingPending = "AA:BB:CC:DD:EE:FF"
+        prefs.obdSetupDraft = DongleDraft(transport = "ble", address = "11:22:33:44:55:66", adapter = "Selected CX", page = DonglePage.PAIR).json().toString()
+        recreate()
+        find("Check pairing status"); shot("pairing-unknown")
+        assertEquals("AA:BB:CC:DD:EE:FF", prefs.obdPairingPending)
+        assertNull(freshSetupNode(device, By.text("Connect selected CX"), 300))
+        prefs.obdSetupDraft = DongleDraft(transport = "usb", page = DonglePage.USB_ACCESS,
+            usbPending = ObdUsbIdentity("/dev/bus/usb/001/002", 2, 0x0403, 0x6001)).json().toString()
+        recreate()
+        find("Check USB access"); shot("usb-unknown")
+        assertNull(freshSetupNode(device, By.text("Open Android USB prompt"), 300))
+        tap("Check USB access"); find("Choose USB device")
+        assertNull(DongleDraft.from(prefs.obdSetupDraft).usbPending)
+        prefs.obdSetupDraft = DongleDraft(transport = "usb", page = DonglePage.SERIAL).json().toString()
+        recreate()
+        find("Match the serial speed"); shot("usb-speed")
+        tap("38400 baud"); tap("Use 38400 baud"); find("Save connection settings")
+        assertFalse(control("Save connection settings").isEnabled) // No restored attachment/access.
+        prefs.obdPairingPending = ""
+        for ((page, label) in listOf(DonglePage.TYPE to "connection-type", DonglePage.ADDRESS to "manual-address",
+            DonglePage.DETAILS to "details", DonglePage.HELP to "help", DonglePage.PAIR to "classic-pair")) {
+            prefs.obdSetupDraft = DongleDraft(transport = "classic", page = page, address = "AA:BB:CC:DD:EE:FF", adapter = "Manual adapter").json().toString()
+            recreate(); find(page.title); shot(label)
+        }
+        prefs.obdSetupDraft = DongleDraft(transport = "ble", page = DonglePage.PAIR, address = "AA:BB:CC:DD:EE:FF", adapter = "Selected CX").json().toString()
+        recreate(); find("Connect OBDLink CX"); shot("cx-connect")
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test fun voicePairingCannotOverwriteAnotherUnknownTargetOrForceCxBonding() = fixture { prefs, _, backend ->
+        device.pressBack() // Exercise the legacy path outside the foreground guide.
+        assertNull(kotlinx.coroutines.runBlocking { ObdGuide.snapshot(prefs) })
+        prefs.obdTransport = "classic"; prefs.obdBluetoothAddress = "11:22:33:44:55:66"
+        prefs.obdPairingPending = "AA:BB:CC:DD:EE:FF"
+        val blocked = runCatching { kotlinx.coroutines.runBlocking { ObdAssistant.pairSelected(context, prefs, "Pair selected adapter") } }
+        assertTrue(blocked.exceptionOrNull()?.message.orEmpty().contains("Check pairing status"))
+        assertEquals("AA:BB:CC:DD:EE:FF", prefs.obdPairingPending)
+        assertTrue(ObdAssistant.status(context, prefs).getBoolean("pairing_outcome_unknown"))
+        prefs.obdTransport = "ble"; prefs.obdPairingPending = ""
+        val cx = runCatching { kotlinx.coroutines.runBlocking { ObdAssistant.pairSelected(context, prefs, "Pair selected adapter") } }
+        assertTrue(cx.exceptionOrNull()?.message.orEmpty().contains("Connect selected CX"))
+        assertEquals("", prefs.obdPairingPending)
+        assertEquals(0, backend.requestCount)
+    }
+
+    @Test fun deniedNearbyAccessKeepsTheGuideAndOffersAndroidRecoveryWithoutScanning() = fixture { prefs, _, backend ->
+        tap("Bluetooth"); tap("Check phone access")
+        val snapshot = TaskReadiness.bluetooth(context, "")
+        if (snapshot.power == BluetoothPower.PERMISSION_REQUIRED || !snapshot.scanPermission) {
+            tap(if (android.os.Build.VERSION.SDK_INT == 30) "Allow discovery access" else "Allow Nearby devices")
+            val deny = checkNotNull(freshSetupNode(device, By.res("com.android.permissioncontroller:id/permission_deny_button")))
+            shot("android-consent")
+            deny.click()
+            find("Open app permissions"); shot("access-denied")
+            assertEquals("classic", DongleDraft.from(prefs.obdSetupDraft).transport)
+            assertEquals(DonglePage.ACCESS, DongleDraft.from(prefs.obdSetupDraft).page)
+            assertEquals("", prefs.obdPairingPending)
+            assertNull(freshSetupNode(device, By.text("Scan for adapters"), 300))
+        }
+        assertEquals(0, backend.requestCount)
+    }
+
+    @Test fun explicitVehicleTestReadAndSavedEvidenceUseSeparatePagesWithoutAutomaticEffects() = fixture { prefs, activity, backend ->
+        val socket = ServerSocket(0)
+        val commands = Collections.synchronizedList(mutableListOf<String>())
+        val executor = Executors.newSingleThreadExecutor()
+        val releaseDiscovery = java.util.concurrent.CountDownLatch(1)
+        val serving = executor.submit {
+            repeat(2) {
+                socket.accept().use { client ->
+                    val input = client.getInputStream(); val output = client.getOutputStream()
+                    while (true) {
+                        val command = StringBuilder()
+                        while (true) {
+                            val byte = input.read()
+                            if (byte == -1) break
+                            if (byte == 13) break
+                            command.append(byte.toChar())
+                        }
+                        if (command.isEmpty()) break
+                        val cmd = command.toString(); commands += cmd
+                        if (commands.size == 1) releaseDiscovery.await(20, java.util.concurrent.TimeUnit.SECONDS)
+                        val response = when {
+                            cmd == "ATDPN" -> "A6\r"
+                            cmd.startsWith("AT") -> "OK\r"
+                            cmd == "0100" -> "7E8 06 41 00 00 00 00 00\r"
+                            else -> "NO DATA\r"
+                        }
+                        output.write((response + ">").toByteArray(Charsets.US_ASCII)); output.flush()
+                    }
+                }
+            }
+        }
+        try {
+            val receipt = DongleReceipt("tcp", "Test fixture endpoint", "", "127.0.0.1", socket.localPort.toString(), 115200)
+            prefs.saveObdConnection(DongleDraft(transport = "tcp", adapter = receipt.adapter, host = receipt.host, port = receipt.port,
+                wifiAcknowledged = true, receipt = receipt))
+            recreate()
+            find("Your adapter is configured"); tap("Vehicle & readings")
+            find("Which vehicle are you working on?"); shot("vehicles-empty")
+            assertTrue(commands.isEmpty()); assertEquals(0, backend.requestCount)
+            tap("Add a vehicle"); find("Label this vehicle")
+            control("Vehicle name").text = "Workshop fixture"
+            control("Make and model").text = "Toyota-Camry"
+            control("Model year (2000–2099)").text = "2020"
+            device.pressBack()
+            if (freshSetupNode(device, By.text("Label this vehicle"), 300) == null) tap("Add a vehicle")
+            shot("add-vehicle"); tap("Save vehicle on phone")
+            find("Which vehicle are you working on?"); find("Workshop fixture"); shot("vehicles")
+            assertEquals(0, backend.requestCount)
+            tap("Continue with this vehicle"); find("Check the vehicle before reading"); shot("vehicle-test")
+            assertTrue(commands.isEmpty())
+            tap("Test vehicle connection"); find("Cancel waiting; keep evidence"); releaseDiscovery.countDown(); find("Choose an ECU"); find("ECU 7E8"); shot("ecu-results")
+            assertEquals(10, commands.size)
+            tap("ECU 7E8"); tap("Review read plan"); find("A bounded diagnostic snapshot"); shot("read-plan")
+            assertEquals(10, commands.size)
+            tap("Read and save on phone"); find("Evidence stays on your phone"); shot("capture")
+            assertTrue(commands.contains("0902")); assertTrue(commands.contains("0A"))
+            assertFalse(commands.any { it in setOf("04", "08") })
+            val completeCount = commands.size
+            recreate()
+            find("Saved capture"); find("Send capture to GarageAid")
+            assertEquals(completeCount, commands.size); assertEquals(0, backend.requestCount)
+            val store = ObdCaptureStore(context, prefs.accountKey)
+            val prior = store.beginUpload(checkNotNull(store.load()))
+            recreate(); find("Check upload status"); shot("upload-unknown-scrolled")
+            assertEquals(0, backend.requestCount)
+            tap("Check upload status")
+            val checked = checkNotNull(backend.takeRequest(5, java.util.concurrent.TimeUnit.SECONDS))
+            assertEquals("GET", checked.method)
+            assertEquals("/v1/diagnostics/capture-uploads/${prior.getString("id")}", checked.path)
+            assertEquals(completeCount, commands.size)
+            assertEquals("unknown", store.uploadState(checkNotNull(store.load()))!!.getString("status"))
+        } finally { releaseDiscovery.countDown(); socket.close(); serving.cancel(true); executor.shutdownNow() }
+    }
+}

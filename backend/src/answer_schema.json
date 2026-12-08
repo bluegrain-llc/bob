@@ -21,6 +21,7 @@
         "configuration.finish",
         "obd.status",
         "obd.setup",
+        "obd.guide",
         "obd.pair",
         "cameras.list",
         "cameras.inspect",

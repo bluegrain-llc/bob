@@ -64,7 +64,7 @@ internal fun setupHistoryContext(conversation: String): JSONObject {
     return envelope()
 }
 
-/** Real AI questions use a separate read-only device context, never the running assistant. */
+/** Separate question session: first-run/vehicle help is read-only; dongle help has foreground guide operations only. */
 internal class SetupGuideClient(private val androidContext: Context, private val prefs: GarageAidPreferences, private val title: String = "First-run setup guide") : AutoCloseable {
     private val backend = BackendClient(prefs)
     private val availability = VoiceAvailability()
@@ -78,21 +78,38 @@ internal class SetupGuideClient(private val androidContext: Context, private val
         return askContext(question, gemini, JSONObject().put("step", step).put("step_title", setupPages[step].title)
             .put("explanation", setupPages[step].explanation).put("draft_settings", context))
     }
-    suspend fun askContext(question: String, gemini: Boolean, context: JSONObject): String {
+    suspend fun askContext(question: String, gemini: Boolean, context: JSONObject, dongle: ObdConnectionState? = null): String {
         if (!initialized) {
             backend.json("/v1/sessions", JSONObject().put("id", session).put("title", title).put("configuration", true))
             backend.json("/v1/device-events", JSONObject().put("id", UUID.randomUUID().toString()).put("device_id", device).put("revision", 1).put("selected_session_id", session).put("kind", "select").put("expires_at", System.currentTimeMillis() / 1000 + 30))
             initialized = true
         }
-        val cameras = CameraInventory.context(androidContext, prefs)
-        val selected = cameras.getString("selected")
+        val deviceContext = context.put("setup_guide", dongle == null).put("obd_guide_only", dongle != null)
+            .put("capabilities", JSONObject().put("obd_guide", dongle != null))
+        // Dongle guidance has no camera tools. Do not delay it on unrelated camera enumeration.
+        if (dongle == null) {
+            val cameras = CameraInventory.context(androidContext, prefs)
+            val selected = cameras.getString("selected")
+            deviceContext.put("cameras", cameras).put("settings", JSONObject().put("source", selected).put("photo_source", selected)
+                .put("video_source", selected.takeIf(::supportsVideo).orEmpty()))
+        }
         val payload = JSONObject().put("id", UUID.randomUUID().toString()).put("device_id", device).put("session_id", session).put("revision", 1)
-            .put("text", question).put("audio", JSONObject.NULL).put("attachments", JSONArray())
-            .put("device_context", context.put("setup_guide", true).put("capabilities", JSONObject())
-                .put("cameras", cameras).put("settings", JSONObject().put("source", selected).put("photo_source", selected)
-                    .put("video_source", selected.takeIf(::supportsVideo).orEmpty())))
+            .put("text", question).put("audio", JSONObject.NULL).put("attachments", JSONArray()).put("device_context", deviceContext)
         if (gemini) payload.put("voice_provider", VoiceProvider.GEMINI_LIVE.name)
-        return try { backend.turn(payload, {}) { error("Setup guidance cannot execute device actions") }.getString("answer") }
+        var changed = false
+        return try { backend.turn(payload, {}) { action ->
+            checkNotNull(dongle) { "Initial setup guidance cannot execute device actions" }
+            check(action.getString("name") == "obd.guide" && action.getLong("revision") == 1L &&
+                action.getLong("expires_at") >= System.currentTimeMillis() / 1000) { "Guide request expired or unavailable" }
+            val arguments = action.getJSONObject("arguments")
+            val editing = arguments.optString("operation") != "status"
+            if (editing && changed) JSONObject().put("error", "One guide step per question. Explain the current page and wait.")
+            else {
+                if (editing) changed = true
+                try { ObdGuide.execute(prefs, action.getString("id"), arguments) }
+                catch (e: Exception) { currentCoroutineContext().ensureActive(); JSONObject().put("error", e.userMessage("The guide changed. Review this page and ask again.")) }
+            }
+        }.getString("answer") }
         catch (e: Exception) { currentCoroutineContext().ensureActive(); if (gemini) availability.failed(android.os.SystemClock.elapsedRealtime()); throw e }
     }
     override fun close() = backend.close()

@@ -19,6 +19,14 @@ class InteractionTest {
         assertEquals(LocalCommand.PHOTO, LocalCommandGrammar.confirm("garage aid photo", "garage aid photo")!!.command)
         assertNull(LocalCommandGrammar.confirm("garage aid do not photo", "garage aid photo"))
     }
+    @Test fun dongleConnectionCommandsOpenOnlyTheGuideAndRequireAwakeExactSpeech() {
+        listOf("connect my dongle", "connect to dongle", "connect to the dongle", "connect dongle", "connect obd dongle").forEach { text ->
+            assertEquals(LocalCommand.OBD, CommandRouter.route("Sam, $text", true, "Sam")!!.command)
+            assertNull(CommandRouter.route(text, false, "Sam"))
+            assertNull(CommandRouter.route("do not $text", true, "Sam"))
+            assertNull(CommandRouter.route("how do I $text", true, "Sam"))
+        }
+    }
     @Test fun shortVideoStopTracksSplitRecognitionAndPreservesCleanupBoundary() {
         val controls = RecordingControls()
         assertNull(controls.feed("Garage Aid", 100, 1000))
