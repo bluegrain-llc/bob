@@ -25,8 +25,8 @@ LIMITS = ('Planning/source matrix, not completed vehicle support. EPA rows are r
 
 WORKFLOWS = [
     {'id': 'adapter_protocol', 'status': 'partial_implementation',
-     'implemented': 'Explicit TCP ELM connection, protocol initialization/detection and bounded read configuration. Android TCP, Classic SPP and named OBDLink CX BLE snapshots save raw replies locally and supports authenticated owner upload; simulator-tested, not physically validated.',
-     'remaining': 'Phone USB driver, additional named BLE profiles and reliable adapter hardware/capability classification.',
+     'implemented': 'Explicit TCP ELM connection, protocol initialization/detection and bounded read configuration. Android TCP, Classic SPP, named OBDLink CX BLE and prepared FTDI USB serial snapshots save raw replies locally and support authenticated owner upload; simulator-tested, not physically validated.',
+     'remaining': 'Additional named BLE/USB profiles, reliable adapter hardware/capability classification and physical validation of the prepared profiles.',
      'evidence': ['elm.py']},
     {'id': 'same_ECU_supported_PIDs', 'status': 'implemented_read_only',
      'implemented': 'Service01 bitmap collection and selected-ECU retained bitmap-chain audit; never union different ECU replies.',

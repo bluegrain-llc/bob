@@ -1,5 +1,10 @@
 Current delivery: 73 named cards, including every retained US Mitsubishi Montero year from 2000–2006 and Chevrolet Traverse year from 2009–2026. The [0.7.1 data bundle](../docs/obd-priority-release.md) distributes their available evidence. Earlier checkpoint milestone counts below remain historical.
 
+The [current vehicle-preparation audit](../docs/obd-vehicle-preparation.md)
+records merged progress and the exact engine/ECU/module requirements still
+open across all ten nameplates. Cards and source recipes do not establish
+installed vehicle support.
+
 # Concrete US coverage plan
 
 The user retired the 80% target on 2026-12-07. Work is accepted by named
@@ -62,7 +67,7 @@ The ten older Toyota/Honda cards retain source-specific enhanced-data gaps.
 The Toyota P5 supplied-response lane is separate: its exact source categories,
 Service22 DID groups and reviewed numeric arithmetic have no established
 engine/model-year binding. Its inventory and four selected descriptors do not
-close the older P3/P4 gaps or complete any vehicle card.
+establish P3/P4 vehicle fitment or complete any vehicle card.
 Its reviewed local source lookup and supplied-response arithmetic are now
 available to both native AI/helper and MCP; this is an implementation milestone,
 not a model-year compatibility claim.
@@ -76,12 +81,15 @@ AI/helper and MCP. It preserves exact regional ownership, duplicates, missing
 edges, nullable physical addresses and unrecovered transport semantics across
 10,789 source vehicle records. The six older Toyota cards link selected source
 examples; source vehicle IDs and generation values have no established year/
-engine binding. This does not fill P3/P4 request/conversion gaps or establish
-generic ELM access. VIN11 source-pattern selection is now implemented for native
-AI/helper and MCP with explicit placeholder, duplicate and missing-chain states.
+engine binding. Generic ELM access remains unestablished. VIN11 source-pattern
+selection is now implemented for native AI/helper and MCP with explicit
+placeholder, duplicate and missing-chain states.
 Only 678 of 7,437 source rows have exact regional source chains; this does not
-establish year/engine/installed-ECU binding. Probe-based identity selection and
-the older P3/P4 request/conversion work remain open.
+establish year/engine/installed-ECU binding. Probe-based identity selection remains
+open. [P3/P4 supplied-response request/frame selection and conversion](../docs/toyota-legacy-preparation.md)
+are now implemented in native AI/helper and Python MCP paths. Exact installed
+identity/source-route joins, acquisition and held dynamic/support/state/exception
+prerequisites remain separate requirements.
 
 The older Arduino Honda research lead now has selected source framing and
 arithmetic, including17 channel definitions and18 private emulator bit claims.
