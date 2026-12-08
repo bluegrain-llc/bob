@@ -1096,6 +1096,9 @@ fn execute_tool(
         "diagnostics.toyota_vin" if !is_config => {
             toyota_vin::query(s.config.diagnostics_root.as_deref(), args)
         }
+        "diagnostics.toyota_legacy_read" if !is_config => {
+            toyota_legacy_read::query(s.config.diagnostics_root.as_deref(), args)
+        }
         "diagnostics.toyota_did" if !is_config => {
             toyota_did::query(s.config.diagnostics_root.as_deref(), args)
         }

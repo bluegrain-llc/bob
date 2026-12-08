@@ -161,3 +161,10 @@ its files/hashes and `prototype.patch` reproduces the changes on the pre-merge
 VIN cutoff. Follow-up [#35](https://github.com/bluegrain-llc/bob/issues/35) owns completion, including request/support/exception
 gates, live-special versus freeze-basic rules, packed-time display, source
 attribution and full parity/helper verification. It is not part of the preview.
+
+## Subsequent Toyota P3/P4 work
+
+The parked prototype described above is historical. See the
+[current supplied-response and checkpoint preparation](toyota-legacy-preparation.md)
+for its implemented runtime successor and the exact engine/ECU binding work
+that remains open in issue #35.

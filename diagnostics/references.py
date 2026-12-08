@@ -101,6 +101,14 @@ def index(root=DEFAULT_ROOT):
     ford_configuration_records = list(ford_recipes.records())
     records.extend(ford_configuration_records)
     evidence.extend(r['provenance'] for r in ford_configuration_records)
+    from . import toyota_recipes
+    toyota_preparation_records = list(toyota_recipes.records())
+    records.extend(toyota_preparation_records)
+    evidence.extend(r["provenance"] for r in toyota_preparation_records)
+    from . import toyota_legacy_read
+    legacy_runtime_records = list(toyota_legacy_read.records(root))
+    records.extend(legacy_runtime_records)
+    evidence.extend(r["provenance"] for r in legacy_runtime_records)
     from . import toyota_catalog, toyota_did
     toyota_catalog_records = list(toyota_catalog.records(root))
     records.extend(toyota_catalog_records)

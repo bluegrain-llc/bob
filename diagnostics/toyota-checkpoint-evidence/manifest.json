@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "id": "toyota-checkpoints-v1",
+  "files": {
+    "epa-configurations.json": {
+      "bytes": 257947,
+      "sha256": "81420f0278886df048b896c172d11e9068a4faec1c55ffd7880d2c896c90b0cf"
+    },
+    "opendbc/LICENSE": {
+      "bytes": 1059,
+      "sha256": "6543c4a66b46affddae1b9ae1e1992687f0b7191e74ba3a7235388b9f42a6d13"
+    },
+    "opendbc/fingerprints.py": {
+      "bytes": 82361,
+      "sha256": "b6c9166d7bad7e2c01809aebd6365afd27613d1ad87d881e5180b2e2a2876e8b"
+    },
+    "opendbc/values.py": {
+      "bytes": 25169,
+      "sha256": "da33bb73f4865b756a06bfa73eb2efda9277255dc27e7c945741615e9442787e"
+    },
+    "source-recipes.json": {
+      "bytes": 64153,
+      "sha256": "a06c0ca38fba6931a152a0b8ee4bdf90f7aa24269c9dfdba423d7f92f439640c"
+    },
+    "manufacturer-facts.json": {
+      "bytes": 1681,
+      "sha256": "505bf1c791a3201aa908dca8e38e60878a52d96898ca926bc652c9f83eddb63b"
+    }
+  },
+  "sources": {
+    "epa": {
+      "id": "doe-epa-fuel-economy",
+      "url": "https://www.fueleconomy.gov/ws/rest/vehicle/15725",
+      "snapshot_url": "https://www.fueleconomy.gov/feg/epadata/vehicles.csv.zip",
+      "documentation_url": "https://www.fueleconomy.gov/feg/ws/index.shtml",
+      "sha256": "b8d177982bdee2decec93e06f83dfbae00bb791fcacb3ecac265447e0c59c23a",
+      "retrieved_at": "2026-12-07T04:25:25.174510+00:00",
+      "reuse": "Public DOE/EPA downloadable data; retain attribution and snapshot date; no blanket rights assertion for unrelated site content"
+    },
+    "opendbc": {
+      "repository": "commaai/opendbc",
+      "commit": "7ee5b97b6e8b6d456c2c257bf55ec481d99de42c",
+      "license": "MIT",
+      "url": "https://github.com/commaai/opendbc/tree/7ee5b97b6e8b6d456c2c257bf55ec481d99de42c/opendbc/car/toyota"
+    },
+    "toyota": {
+      "repository": "kaikozlov/toyota-diagnostics",
+      "commit": "6df0e24d5e696a33d5dd3acd27234ec26e12cb56",
+      "database_sha256": "ff09ef63a171bf7c8386435bf9f83c4a7b84af28aa605733423244060eee1091",
+      "original_database_distributed": false
+    }
+  }
+}
