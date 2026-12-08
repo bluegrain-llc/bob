@@ -5841,6 +5841,7 @@ async fn honda_owner_upload_is_immutable_scoped_and_readable_by_native_helper() 
 #[tokio::test]
 #[ignore = "Requires retained pinned source catalog; run explicitly with GARAGEAID_TEST_CATALOG"]
 async fn freeze_frame_authenticated_ai_and_helper_preserve_context_and_integrity() {
+    tokio::time::timeout(Duration::from_secs(60), async {
     use serde_json::json;
     use sha2::{Digest, Sha256};
     let script = r#"
@@ -5865,7 +5866,8 @@ pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(jso
     let f = Fixture::new(script, Duration::ZERO, StatusCode::OK).await;
     let root = f.config.diagnostics_root.as_ref().unwrap();
     let source = std::env::var("GARAGEAID_TEST_CATALOG").expect("GARAGEAID_TEST_CATALOG");
-    let prepare = std::process::Command::new("python3")
+    let prepare = tokio::time::timeout(Duration::from_secs(30), tokio::process::Command::new("python3")
+        .kill_on_drop(true)
         .current_dir(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .parent()
@@ -5890,8 +5892,7 @@ shutil.copyfile(source/'catalog.sqlite3',destination/'catalog.sqlite3')
             &source,
             root.to_str().unwrap(),
         ])
-        .output()
-        .unwrap();
+        .output()).await.expect("freeze source preparation exceeded 30 seconds").unwrap();
     assert!(
         prepare.status.success(),
         "{}",
@@ -6089,4 +6090,5 @@ shutil.copyfile(source/'catalog.sqlite3',destination/'catalog.sqlite3')
         StatusCode::SERVICE_UNAVAILABLE
     );
     f.assert_clean();
+    }).await.expect("authenticated freeze test exceeded 60 seconds");
 }

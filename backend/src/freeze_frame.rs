@@ -336,16 +336,28 @@ with patch.object(c,'REVIEW',review),patch.object(c,'REVIEW_PATH',path):
         out.append(case)
     print(json.dumps(out))
 "#;
-        let output = std::process::Command::new("python3")
-            .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap())
-            .args([
-                "-c",
-                script,
-                root.to_str().unwrap(),
-                if generated { "true" } else { "false" },
-            ])
-            .output()
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
             .unwrap();
+        let output = runtime.block_on(async {
+            tokio::time::timeout(
+                std::time::Duration::from_secs(60),
+                tokio::process::Command::new("python3")
+                    .kill_on_drop(true)
+                    .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap())
+                    .args([
+                        "-c",
+                        script,
+                        root.to_str().unwrap(),
+                        if generated { "true" } else { "false" },
+                    ])
+                    .output(),
+            )
+            .await
+            .expect("freeze vector generation exceeded 60 seconds")
+            .unwrap()
+        });
         assert!(
             output.status.success(),
             "{}",
