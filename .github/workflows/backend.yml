@@ -71,8 +71,12 @@ jobs:
       - name: Prepare isolated subprocess tests
         run: |
           if ! command -v bwrap >/dev/null; then
-            sudo apt-get update
-            sudo apt-get install --yes bubblewrap
+            # Hosted runners have package indexes already. Refresh only if an
+            # install fails (for example, because a cached version was removed).
+            if ! sudo apt-get install --yes --no-install-recommends bubblewrap; then
+              sudo apt-get update
+              sudo apt-get install --yes --no-install-recommends bubblewrap
+            fi
           fi
           # These tests exercise real bwrap isolation on this disposable runner.
           if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
