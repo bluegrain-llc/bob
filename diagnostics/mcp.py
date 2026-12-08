@@ -10,7 +10,7 @@ import sqlite3
 import sys
 
 from . import analysis, applicability, calibration_info, capture_metrics, captures, catalog, chrysler, decode, elm, firmware, fixtures, ford, gm, gm_can_monitors, gm_identity, gm_monitors, gm_parameters, identity, kw1281, legacy_mode06, logger_profiles, mode06, nissan_ecm, plans, readiness, references, ssm, standard_obd, subaru_calibrations, toyota_calibrations, toyota_hybrid, vehicle_info, xgauge
-from . import honda_recipes, coverage_cards, elm_parameters, emission_faults, ford_recipes, silverado_recipes, honda_legacy, honda_suite, plan_metrics, standard_core, toyota_recipes, toyota_catalog, toyota_did, toyota_legacy_read, toyota_vehicle, toyota_vin
+from . import montero_recipes, honda_recipes, coverage_cards, elm_parameters, emission_faults, ford_recipes, silverado_recipes, honda_legacy, honda_suite, plan_metrics, standard_core, toyota_recipes, toyota_catalog, toyota_did, toyota_legacy_read, toyota_vehicle, toyota_vin
 
 LIMIT = 2 * 1024 * 1024
 PROTOCOLS = {"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
@@ -26,6 +26,9 @@ def tool(name, description, properties, required=(), online=False):
 
 TOOLS = [
     tool('diagnostic_toyota_configuration', 'Inspect all 18 pinned Camry/Corolla/RAV4 checkpoint preparations, paged ten EPA rows at a time. Exact source graph/frame/entry numeric examples and opendbc ECU firmware remain separate from installed engine/ECU joins. Source vehicle IDs and VIN11 matches do not establish year/fitment. Read only; no automatic enhanced polling.', {'dataset':{'type':'string','enum':list(toyota_recipes.DATASETS)}, 'year':{'type':'integer','enum':list(toyota_recipes.YEARS)}, 'epa_id':STRING, 'offset':{'type':'integer','minimum':0,'maximum':1000}}, ['dataset','year']),
+    tool('diagnostic_montero_configuration', 'Inspect exact US Montero 2000-2006 EPA rows and historical manufacturer PCM/ROM facts. Montero Sport and foreign aliases stay separate; enhanced engine, transmission, ABS, SRS and body read bindings remain explicit gaps.', {'year':{'type':'integer','enum':list(montero_recipes.YEARS)},'epa_id':STRING}, ['year']),
+    tool('diagnostic_montero_identity', 'Match supplied exact year/market/PCM/engine and optional A/T ROM labels to historical Mitsubishi facts. A match is not a wire identity, installed configuration binding, read recipe or update recommendation.', {'year':{'type':'integer','enum':list(montero_recipes.YEARS)},'market':{'type':'string','enum':['US_unspecified','Puerto_Rico']},'PCM_part':STRING,'engine_ROM':STRING,'AT_ROM':STRING}, ['year','market','PCM_part','engine_ROM']),
+    tool('diagnostic_montero_mut_source', 'Interpret source-only libmut raw two-byte serial replies; Montero fitment is unproven. One-byte requests, 15625-baud OpenPort source requirements and unchecked first reply byte remain visible. Never connects, polls or returns a selected vehicle value.', {'recipe_id':STRING,'request_hex':STRING,'reply_hex':{'type':'string','maxLength':16},'controller':{'type':'string','enum':['engine','transmission','ABS','SRS','body']},'outcome':{'type':'string','enum':['reply','timeout','no_data']}}, ['recipe_id','request_hex','reply_hex','controller']),
     tool('diagnostic_silverado_configuration', 'Inspect six pinned Silverado checkpoint preparations, paged ten EPA rows at a time. Exact source OS/VPW/CAN recipes remain separate from unresolved installed engine/transmission/controller joins and missing modules. Read only.', {'year':{'type':'integer','enum':list(silverado_recipes.YEARS)}, 'epa_id':STRING, 'offset':{'type':'integer','minimum':0,'maximum':1000}}, ['year']),
     tool('diagnostic_silverado_controller_read', 'Qualify one pinned P01/P59 VPW PID recipe using supplied ATH1 identity including CRC. Requires unique3C0A exact literal source OS; optional3C0B is allowed only afterFFFFFFFF. Optional metric text is decoded only after source controller/OS gate. Unknown/conflicting identities stay unresolved. No adapter IO, RAM/kernel/security/clear/write or installed fitment claim.', {'parameter':STRING,'identity_capture':{'type':'string','maxLength':131072},'metric_capture':{'type':'string','maxLength':131072},'fallback_capture':{'type':'string','maxLength':131072},'unit':STRING,'controller_family':{'type':'string','enum':['P01','P59']},'protocol':{'type':'integer','enum':[2]}}, ['parameter','identity_capture']),
     tool('diagnostic_silverado_can_recipe', 'Interpret exact source CAN application bytes with explicit Silverado checkpoint/protocol/route. Source debug and missing installed identity stay visible; compact extended routes are held. No connection or automatic enhanced polling.', {'recipe_id':STRING,'year':{'type':'integer','enum':list(silverado_recipes.YEARS)},'protocol':{'type':'integer','minimum':1,'maximum':9},'transmit_id':STRING,'response_ecu':STRING,'application_response':{'type':'string','minLength':2,'maxLength':128}}, ['recipe_id','year','protocol','transmit_id','response_ecu','application_response']),
@@ -155,6 +158,12 @@ def call(name, arguments, root, online=False, capture_owner=None, capture_root=N
     if definition is None:
         raise ValueError("Unknown or disabled tool")
     validate(arguments, definition["inputSchema"])
+    if name == 'diagnostic_montero_configuration':
+        return montero_recipes.query(**arguments)
+    if name == 'diagnostic_montero_identity':
+        return montero_recipes.identify(**arguments)
+    if name == 'diagnostic_montero_mut_source':
+        return montero_recipes.inspect(**arguments)
     if name == 'diagnostic_silverado_configuration':
         return silverado_recipes.query(**arguments)
     if name == 'diagnostic_silverado_controller_read':

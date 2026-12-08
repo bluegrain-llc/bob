@@ -1,0 +1,251 @@
+{
+  "schema_version": 1,
+  "sources": {
+    "PCMUpdates": {
+      "author": "Mitsubishi Motors North America",
+      "url": "https://mitsubishitechinfo.com/epacarb/PCMUpdates.pdf",
+      "sha256": "89ffd464a1484bdda81b0a57847c41ab6e757c646ffdab463b4ed1ab8b572dc4",
+      "revision": "as of 11/14, Database N14081",
+      "reuse": "Primary factual transcription only. Copyrighted PDF and prose are not distributed. Historical update targets, not a complete production census or current update advice."
+    },
+    "libmut": {
+      "author": "Donour Sizemore; Jack Morrison; freediag portions Richard Almeida and Ibex Ltd",
+      "repository": "https://github.com/harshadura/libmut",
+      "commit": "7cd3f1da9bea00652f0ee9dfd40258882a7080f7",
+      "license": "GPL-2.0-or-later",
+      "scope": "OpenPort MUT source definitions; no Montero or transmission fitment established."
+    }
+  },
+  "rows": [
+    {
+      "id": "2001:US_unspecified:MR507699:856221",
+      "year": 2001,
+      "model": "Montero",
+      "market": "US_unspecified",
+      "transmission_claim": null,
+      "PCM_part": "MR507699",
+      "engine_ROM": "856221",
+      "AT_ROM": "828217",
+      "database": "VN04071",
+      "bulletin": "TSB-07-13-002",
+      "source": "PCMUpdates",
+      "PDF_page": 34,
+      "engine_code": null,
+      "transmission_code": null,
+      "read_route": null,
+      "reprogramming_only_interface": {
+        "MIT47295": true,
+        "MB991855_12_to_13_pin": true,
+        "scope": "Historical reprogramming chart only; does not establish read transport, generic J2534 support, pin routing or permission to program."
+      }
+    },
+    {
+      "id": "2001:Puerto_Rico:MR507700:865420",
+      "year": 2001,
+      "model": "Montero",
+      "market": "Puerto_Rico",
+      "transmission_claim": null,
+      "PCM_part": "MR507700",
+      "engine_ROM": "865420",
+      "AT_ROM": "836911",
+      "database": "VN04072",
+      "bulletin": "TSB-07-13-002",
+      "source": "PCMUpdates",
+      "PDF_page": 34,
+      "engine_code": null,
+      "transmission_code": null,
+      "read_route": null,
+      "reprogramming_only_interface": {
+        "MIT47295": true,
+        "MB991855_12_to_13_pin": true,
+        "scope": "Historical reprogramming chart only; does not establish read transport, generic J2534 support, pin routing or permission to program."
+      }
+    },
+    {
+      "id": "2001:Puerto_Rico:MR514089:872320",
+      "year": 2001,
+      "model": "Montero",
+      "market": "Puerto_Rico",
+      "transmission_claim": null,
+      "PCM_part": "MR514089",
+      "engine_ROM": "872320",
+      "AT_ROM": "840806",
+      "database": "VN04073",
+      "bulletin": "TSB-07-13-002",
+      "source": "PCMUpdates",
+      "PDF_page": 34,
+      "engine_code": null,
+      "transmission_code": null,
+      "read_route": null,
+      "reprogramming_only_interface": {
+        "MIT47295": true,
+        "MB991855_12_to_13_pin": true,
+        "scope": "Historical reprogramming chart only; does not establish read transport, generic J2534 support, pin routing or permission to program."
+      }
+    },
+    {
+      "id": "2002:US_unspecified:MR578176:B88216",
+      "year": 2002,
+      "model": "Montero",
+      "market": "US_unspecified",
+      "transmission_claim": null,
+      "PCM_part": "MR578176",
+      "engine_ROM": "B88216",
+      "AT_ROM": "B55705",
+      "database": "VN04074",
+      "bulletin": "TSB-07-13-001 / TSB-07-13-002",
+      "source": "PCMUpdates",
+      "PDF_page": 34,
+      "engine_code": null,
+      "transmission_code": null,
+      "read_route": null,
+      "reprogramming_only_interface": {
+        "MIT47295": true,
+        "MB991855_12_to_13_pin": true,
+        "scope": "Historical reprogramming chart only; does not establish read transport, generic J2534 support, pin routing or permission to program."
+      }
+    },
+    {
+      "id": "2002:Puerto_Rico:MR578464:B99210",
+      "year": 2002,
+      "model": "Montero",
+      "market": "Puerto_Rico",
+      "transmission_claim": null,
+      "PCM_part": "MR578464",
+      "engine_ROM": "B99210",
+      "AT_ROM": "B62602",
+      "database": "VN04075",
+      "bulletin": "TSB-07-13-001 / TSB-07-13-002",
+      "source": "PCMUpdates",
+      "PDF_page": 34,
+      "engine_code": null,
+      "transmission_code": null,
+      "read_route": null,
+      "reprogramming_only_interface": {
+        "MIT47295": true,
+        "MB991855_12_to_13_pin": true,
+        "scope": "Historical reprogramming chart only; does not establish read transport, generic J2534 support, pin routing or permission to program."
+      }
+    },
+    {
+      "id": "2003:US_unspecified:MN132636:B14943",
+      "year": 2003,
+      "model": "Montero",
+      "market": "US_unspecified",
+      "transmission_claim": "4-speed A/T",
+      "PCM_part": "MN132636",
+      "engine_ROM": "B14943",
+      "AT_ROM": "B73308",
+      "database": "VN04076",
+      "bulletin": "TSB-07-13-001 / TSB-07-13-002",
+      "source": "PCMUpdates",
+      "PDF_page": 34,
+      "engine_code": null,
+      "transmission_code": null,
+      "read_route": null,
+      "reprogramming_only_interface": {
+        "MIT47295": true,
+        "MB991855_12_to_13_pin": true,
+        "scope": "Historical reprogramming chart only; does not establish read transport, generic J2534 support, pin routing or permission to program."
+      }
+    },
+    {
+      "id": "2003:US_unspecified:MN132637:B91843",
+      "year": 2003,
+      "model": "Montero",
+      "market": "US_unspecified",
+      "transmission_claim": "5-speed A/T",
+      "PCM_part": "MN132637",
+      "engine_ROM": "B91843",
+      "AT_ROM": "B73212",
+      "database": "VN04077",
+      "bulletin": "TSB-07-13-001 / TSB-07-13-002",
+      "source": "PCMUpdates",
+      "PDF_page": 34,
+      "engine_code": null,
+      "transmission_code": null,
+      "read_route": null,
+      "reprogramming_only_interface": {
+        "MIT47295": true,
+        "MB991855_12_to_13_pin": true,
+        "scope": "Historical reprogramming chart only; does not establish read transport, generic J2534 support, pin routing or permission to program."
+      }
+    },
+    {
+      "id": "2004:US_unspecified:MN153500:B50015",
+      "year": 2004,
+      "model": "Montero",
+      "market": "US_unspecified",
+      "transmission_claim": null,
+      "PCM_part": "MN153500",
+      "engine_ROM": "B50015",
+      "AT_ROM": "B93303",
+      "database": "VN04079",
+      "bulletin": "TSB-07-13-001 / TSB-07-13-002",
+      "source": "PCMUpdates",
+      "PDF_page": 34,
+      "engine_code": null,
+      "transmission_code": null,
+      "read_route": null,
+      "reprogramming_only_interface": {
+        "MIT47295": true,
+        "MB991855_12_to_13_pin": true,
+        "scope": "Historical reprogramming chart only; does not establish read transport, generic J2534 support, pin routing or permission to program."
+      }
+    },
+    {
+      "id": "2005:US_unspecified:1860A014:364818",
+      "year": 2005,
+      "model": "Montero",
+      "market": "US_unspecified",
+      "transmission_claim": null,
+      "PCM_part": "1860A014",
+      "engine_ROM": "364818",
+      "AT_ROM": null,
+      "database": "VN0602K",
+      "bulletin": "TSB-06-13-005",
+      "source": "PCMUpdates",
+      "PDF_page": 34,
+      "engine_code": null,
+      "transmission_code": null,
+      "read_route": null,
+      "reprogramming_only_interface": {
+        "MIT47295": true,
+        "MB991855_12_to_13_pin": true,
+        "scope": "Historical reprogramming chart only; does not establish read transport, generic J2534 support, pin routing or permission to program."
+      }
+    },
+    {
+      "id": "2006:US_unspecified:8631A201:392005",
+      "year": 2006,
+      "model": "Montero",
+      "market": "US_unspecified",
+      "transmission_claim": null,
+      "PCM_part": "8631A201",
+      "engine_ROM": "392005",
+      "AT_ROM": null,
+      "database": "VN05121",
+      "bulletin": "TSB-06-13-005",
+      "source": "PCMUpdates",
+      "PDF_page": 34,
+      "engine_code": null,
+      "transmission_code": null,
+      "read_route": null,
+      "reprogramming_only_interface": {
+        "MIT47295": true,
+        "MB991855_12_to_13_pin": true,
+        "scope": "Historical reprogramming chart only; does not establish read transport, generic J2534 support, pin routing or permission to program."
+      }
+    }
+  ],
+  "excluded_sources": [
+    {
+      "url": "https://www.scangauge.com.au/mitsubishi-x-gauges/",
+      "scope": "Pajero/Triton/Challenger and Pajero Sport CAN gauges; no exact US 2000-2006 Montero claim. Do not borrow."
+    },
+    {
+      "url": "https://www.scangauge.com/support/x-gauge-commands/mitsubishi/",
+      "scope": "CAN model list excludes Montero; no historical US fitment. Do not borrow."
+    }
+  ]
+}

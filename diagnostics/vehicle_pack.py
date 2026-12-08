@@ -1,7 +1,8 @@
 """Build a redistributable Montero/Traverse catalog from pinned public evidence.
 
-Only paths in vehicle-pack-lock.json are copied. Owner captures, credentials,
-other OEM databases and unrelated local research are never pack inputs.
+External catalog inputs are limited to vehicle-pack-lock.json. The checked
+repository Montero evidence selection is also retained. Owner captures,
+credentials, other OEM databases and unrelated local research are never inputs.
 """
 import argparse
 from contextlib import closing
@@ -12,7 +13,7 @@ import shutil
 import sqlite3
 import tempfile
 
-from . import applicability, catalog, coverage_cards, fixtures, plans, readiness, references
+from . import applicability, catalog, coverage_cards, fixtures, plans, readiness, references, montero_recipes
 
 LOCK_PATH = catalog.PACKAGE / 'vehicle-pack-lock.json'
 MANIFEST = 'vehicle-pack-manifest.json'
@@ -93,23 +94,35 @@ def build(source, output):
         summary = {'id': lock['id'], 'vehicles': vehicles, 'total_cards': total_cards,
                    'definition_records': json.loads((root / 'coverage.json').read_bytes())['definition_records'],
                    'source_lock_sha256': digest(lock_bytes),
-                   'limits': 'Source-year candidates and EPA configurations are not installed ECU compatibility. Montero has standard formulas and configuration evidence only; no Montero-specific OEM definitions. Other OEM databases, owner records and vehicle I/O are absent.'}
+                   'limits': 'Source-year candidates and EPA configurations are not installed ECU compatibility. Montero adds historical PCM/ROM facts and separately labeled source-only MUT formulas; exact Montero enhanced read definitions and installed bindings remain unresolved. Other OEM databases, owner records and vehicle I/O are absent.'}
         catalog.save(root / 'vehicle-pack-summary.json', summary)
-        notices = [catalog.PACKAGE / 'NOTICE-Standard-Core.txt', catalog.PACKAGE / 'NOTICE-OBDb-Year-Filters.txt']
+        notices = [catalog.PACKAGE / 'NOTICE-Standard-Core.txt', catalog.PACKAGE / 'NOTICE-OBDb-Year-Filters.txt', catalog.PACKAGE / 'NOTICE-Montero.txt']
+        montero_manifest, montero_payloads = montero_recipes.inputs()
+        evidence_root = root / 'montero-evidence'
+        evidence_root.mkdir()
+        catalog.save(evidence_root / 'manifest.json', montero_manifest)
+        for name, data in montero_payloads.items():
+            target = evidence_root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
         for notice in notices:
             shutil.copyfile(notice, root / notice.name)
         (root / 'README.txt').write_text(
             'GarageAid Montero / Chevrolet Traverse diagnostic source pack\n\n'
             'Set GARAGEAID_DIAGNOSTICS_ROOT to this directory before starting garageaid-backend.\n'
-            'AI/helper diagnostics.query supports coverage_card, metrics, plans, context and readiness.\n'
+            'AI/helper diagnostics.query supports coverage_card, metrics, plans, references, context and readiness.\n'
             'Use dataset Mitsubishi-Montero with years 2000..2006, or Chevrolet-Traverse with years 2009..2026.\n'
-            'Montero OEM support is missing; standard OBD quantities require actual ECU support.\n'
+            'Montero enhanced read bindings are missing; standard quantities require actual ECU support.\n'
+            'Historical PCM/ROM facts and source-only MUT formulas are available through references.\n'
+            'For references use empty dataset/year and query montero_checkpoint_preparation or libmut:rpm.\n'
             'Traverse source examples do not prove all engines, controllers or intervening years.\n'
             'No vehicle connection, coding, clearing or programming occurs.\n\n'
             'OBDb/SAEJ1979 and OBDb/Chevrolet-Traverse: CC-BY-SA-4.0.\n'
             'Original definitions, fixture evidence, provenance, LICENSE and source notices are retained.\n'
             'OBDb requests contact at support@clutch.engineering before product launch.\n'
             'python-OBD reference source: GPL-2.0-or-later; retained as unexecuted evidence with LICENSE.\n'
+            'libmut reference source: GPL-2.0-or-later; originals, license and generated local oracle retained.\n'
+            'Mitsubishi historical controller facts retain primary-document attribution, revision and digest.\n'
             'DOE/EPA configurations: public downloadable reference data; source and snapshot hashes retained.\n\n'
             'Verify: python3 -m diagnostics.vehicle_pack verify --root PATH\n'
             'Rebuild offline from a matching GarageAid source checkout (requires PyYAML):\n'
