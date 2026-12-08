@@ -41,7 +41,7 @@ class HelperNameDeviceTest {
             assertEquals("Sam", GarageAidPreferences(context).helperName)
             assertFalse(GarageAidRuntime.state.value.running)
         } finally {
-            instrumentation.runOnMainSync { activity?.finish() }
+            finishSetupTestActivities()
             storage.edit().putBoolean("setup_complete", oldSetup).putInt("setup_step", oldStep).apply { if (oldName == null) remove("helper_name") else putString("helper_name", oldName) }.commit()
             GarageAidRuntime.state.value = oldState
         }

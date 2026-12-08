@@ -24,6 +24,7 @@ class VoiceAvailabilityTest {
             assertFalse(availability.check(true, 0) { throw IOException(error) })
         }
         assertFalse(availability.check(true, 0) { delay(1000); true })
+        assertFalse(availability.check(true, 0) { withTimeout(1) { delay(1000); true } })
         assertTrue(availability.check(true, 0) { true })
     }
     @Test fun externalCancellationStopsRouting() = runBlocking {

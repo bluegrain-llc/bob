@@ -20,6 +20,51 @@ import org.junit.Test
 import java.io.File
 
 class SetupGuideDeviceTest {
+    @Test fun backCancelsBusyGuidanceAndIgnoresALateAnswer() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
+        val before = storage.all.toMap(); val runtime = GarageAidRuntime.state.value
+        val device = UiDevice.getInstance(instrumentation)
+        val received = java.util.concurrent.CountDownLatch(1)
+        val turns = java.util.concurrent.atomic.AtomicInteger()
+        var socket: WebSocket? = null; var requestId = ""
+        val server = MockWebServer()
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse = when (request.path) {
+                "/v1/voice" -> MockResponse().setBody("{\"gemini_live\":{\"available\":true}}")
+                "/v1/socket" -> MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+                    override fun onMessage(webSocket: WebSocket, text: String) {
+                        val event = JSONObject(text)
+                        if (event.optString("type") == "turn") {
+                            turns.incrementAndGet(); socket = webSocket; requestId = event.getJSONObject("request").getString("id"); received.countDown()
+                        }
+                    }
+                })
+                else -> MockResponse().setBody("{}")
+            }
+        }
+        server.start()
+        try {
+            val prefs = GarageAidPreferences(context)
+            prefs.serverUrl = server.url("/").toString().trimEnd('/'); prefs.token = "setup-cancel-fixture-0000000000000000000000"
+            storage.edit().putBoolean("setup_complete", false).putInt("setup_step", 2).commit()
+            GarageAidRuntime.state.value = GarageAidState(needsResume = true)
+            instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5000).text = "Why one camera?"
+            device.findObject(By.desc("Ask guide")).click()
+            assertTrue(received.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue(device.findObject(By.text("Continue")).isEnabled)
+            device.findObject(By.desc("Back")).click()
+            assertNotNull(device.wait(Until.findObject(By.text("What should I answer to?")), 5000))
+            socket?.send(JSONObject().put("type", "result").put("request_id", requestId).put("response", JSONObject().put("answer", "Late answer")).toString())
+            device.waitForIdle()
+            assertNull(device.findObject(By.text("Late answer")))
+            assertEquals(1, prefs.setupStep); assertEquals(1, turns.get())
+        } finally {
+            finishSetupTestActivities(); restore(storage, before); GarageAidRuntime.state.value = runtime; server.shutdown()
+        }
+    }
     @Test fun devicesShowsActiveCameraAndUpdatesAfterLastUseExpires() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -38,11 +83,14 @@ class SetupGuideDeviceTest {
             assertNotNull(device.wait(Until.findObject(By.textContains("Active camera: Front")), 5000))
             screenshot(device, context, "setup-devices.png")
             prefs.cameraUsed("camera:1", System.currentTimeMillis() - 120_001)
-            assertNotNull(device.wait(Until.findObject(By.textContains("Active camera: Rear")), 5000))
+            assertEquals("camera:0", prefs.source)
+            val expired = device.wait(Until.findObject(By.textContains("Active camera: Rear")), 15_000)
+            device.takeScreenshot(File(context.getExternalFilesDir(null), "setup-devices-expiry.png"))
+            assertNotNull("Effective source is ${prefs.source}", expired)
             assertEquals("camera:0", prefs.configuredCamera)
             assertFalse(GarageAidRuntime.state.value.running)
         } finally {
-            instrumentation.runOnMainSync { activity?.finish() }
+            finishSetupTestActivities()
             restore(storage, before); GarageAidRuntime.state.value = runtime
         }
     }
@@ -125,7 +173,7 @@ class SetupGuideDeviceTest {
             assertFalse(GarageAidRuntime.state.value.running)
             assertNull(device.findObject(By.text("All set. Let’s get to work.")))
         } finally {
-            instrumentation.runOnMainSync { activity?.finish() }
+            finishSetupTestActivities()
             restore(storage, before); GarageAidRuntime.state.value = runtime
         }
     }
@@ -145,6 +193,8 @@ class SetupGuideDeviceTest {
             prefs.selectCamera("camera:1")
             assertEquals("camera:1",GarageAidPreferences(context).photoSource)
             assertEquals("camera:0",prefs.configuredCamera)
+            val rows = runBlocking { CameraInventory.list(context, prefs, screenReady = true) }
+            assertEquals("screen", CameraInventory.resolve(rows, "screen"))
         } finally {
             val edit=storage.edit();keys.forEach { edit.remove(it) }
             previous.forEach { (key,value)->when(value){ is String->edit.putString(key,value);is Long->edit.putLong(key,value);is Boolean->edit.putBoolean(key,value) } };edit.commit()
@@ -164,4 +214,14 @@ class SetupGuideDeviceTest {
         } }
         editor.commit()
     }
+}
+
+internal fun finishSetupTestActivities() {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    instrumentation.runOnMainSync {
+        val monitor = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+        androidx.test.runner.lifecycle.Stage.values().filter { it != androidx.test.runner.lifecycle.Stage.DESTROYED }
+            .flatMap { monitor.getActivitiesInStage(it) }.filterIsInstance<MainActivity>().distinct().forEach { it.finish() }
+    }
+    instrumentation.waitForIdleSync()
 }

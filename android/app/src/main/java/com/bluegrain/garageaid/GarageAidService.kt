@@ -450,7 +450,7 @@ class GarageAidService : LifecycleService() {
                 idle()
                 if (send != null) queueMessage(send.first, send.second)
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
+                currentCoroutineContext().ensureActive()
                 syncedRevision = null
                 if (liveVoice) { voiceAvailability.failed(android.os.SystemClock.elapsedRealtime()); GarageAidRuntime.state.update { it.copy(voiceFallback = true) }; ensureLocalSpeaker() }
                 if (e is BackendException && e.code == "session_not_found" && interaction.revision == requestRevision) recoverMissingSession()
@@ -509,7 +509,7 @@ class GarageAidService : LifecycleService() {
                 "cameras.list" -> cameraContext()
                 "cameras.select" -> {
                     check(recording == null) { "Stop and save the video before switching cameras" }
-                    val rows = CameraInventory.list(this, prefs)
+                    val rows = CameraInventory.list(this, prefs, screenData != null)
                     val camera = checkNotNull(CameraInventory.resolve(rows, arguments.getString("id"))) { "The selected camera is unavailable. Connect it and tap Continue" }
                     check(camera == arguments.getString("id")) { "Source unavailable" }
                     prefs.selectCamera(camera); source?.close(); source = null; refresh()
@@ -519,7 +519,7 @@ class GarageAidService : LifecycleService() {
                     check(recording == null) { "Photos are unavailable during video recording" }
                     val ids = arguments.getJSONArray("ids").strings()
                     check(ids.distinct().size == ids.size)
-                    val rows = CameraInventory.list(this, prefs)
+                    val rows = CameraInventory.list(this, prefs, screenData != null)
                     val selectedCamera = prefs.source
                     val attachments = JSONArray(); val errors = JSONArray()
                     for (camera in ids) {
@@ -719,7 +719,7 @@ class GarageAidService : LifecycleService() {
             .map { library.mediaJson(it).put("can_view", it.id in photoIds) }))
         .put("settings", appSettings())
     }
-    private suspend fun cameraContext() = JSONObject().put("cameras", CameraInventory.list(this, prefs))
+    private suspend fun cameraContext() = JSONObject().put("cameras", CameraInventory.list(this, prefs, screenData != null))
         .put("selected", recordingCamera ?: prefs.source).put("configured_default", prefs.configuredCamera)
         .put("retention", "Two minutes after last successful use; explicit camera choices take priority until used")
     private fun captureEnabled() = interaction.mode == ListeningMode.AWAKE && interaction.selected?.let { library.index.session(it)?.configuration } != true

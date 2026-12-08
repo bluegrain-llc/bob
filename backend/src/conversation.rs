@@ -834,8 +834,19 @@ pub(super) async fn run_turn(
                         object.insert("views".into(), json!(camera_references));
                     }
                     if output.tool == "cameras.select" && outcome["selected"].is_string() {
+                        let video = outcome["cameras"].as_array().is_some_and(|rows| {
+                            rows.iter()
+                                .any(|row| row["id"] == outcome["selected"] && row["video"] == true)
+                        });
                         b.device_context["cameras"] = outcome.clone();
                         b.device_context["settings"]["source"] = outcome["selected"].clone();
+                        b.device_context["settings"]["photo_source"] = outcome["selected"].clone();
+                        b.device_context["settings"]["video_source"] = if video {
+                            outcome["selected"].clone()
+                        } else {
+                            json!("")
+                        };
+                        b.device_context["capabilities"]["video_start"] = json!(video);
                     }
                     outcome
                 } else if matches!(output.tool.as_str(), "capture.photo" | "media.view_photo")

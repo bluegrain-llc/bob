@@ -9,7 +9,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal object CameraInventory {
-    suspend fun list(context: Context, prefs: GarageAidPreferences): JSONArray {
+    suspend fun list(context: Context, prefs: GarageAidPreferences, screenReady: Boolean = false): JSONArray {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         val native = CameraSource.cameras(context)
         val usb = UsbCameraSource.cameras(context)
@@ -23,7 +23,8 @@ internal object CameraInventory {
                 .put("permission_required", !access).put("selected", prefs.source == id).put("configured_default", prefs.configuredCamera == id))
         }
         result.put(JSONObject().put("id", "screen").put("name", "Screen (photo only)").put("type", "screen")
-            .put("photo", true).put("video", false).put("available", false).put("permission_required", true))
+            .put("photo", true).put("video", false).put("connected", true).put("available", screenReady).put("permission_required", !screenReady)
+            .put("selected", prefs.source == "screen").put("configured_default", prefs.configuredCamera == "screen"))
         listOf(prefs.source, prefs.configuredCamera).filter { it.isNotBlank() }.distinct().forEach { id ->
             if ((0 until result.length()).none { result.getJSONObject(it).optString("id") == id })
                 result.put(JSONObject().put("id", id).put("name", "Disconnected camera").put("type", id.substringBefore(':'))

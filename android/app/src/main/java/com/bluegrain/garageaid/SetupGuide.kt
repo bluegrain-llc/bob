@@ -23,10 +23,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -44,10 +45,13 @@ internal val setupPages = listOf(
 /** Real AI questions use a separate read-only device context, never the running assistant. */
 internal class SetupGuideClient(private val prefs: GarageAidPreferences) : AutoCloseable {
     private val backend = BackendClient(prefs)
+    private val availability = VoiceAvailability()
     private val device = UUID.randomUUID().toString()
     private val session = UUID.randomUUID().toString()
     private var initialized = false
-    suspend fun available() = withTimeout(2500) { JSONObject(backend.json("/v1/voice")).getJSONObject("gemini_live").getBoolean("available") }
+    suspend fun available() = availability.check(true, android.os.SystemClock.elapsedRealtime()) {
+        JSONObject(backend.json("/v1/voice")).getJSONObject("gemini_live").getBoolean("available")
+    }
     suspend fun ask(question: String, step: Int, gemini: Boolean, context: JSONObject): String {
         if (!initialized) {
             backend.json("/v1/sessions", JSONObject().put("id", session).put("title", "First-run setup guide").put("configuration", true))
@@ -59,7 +63,8 @@ internal class SetupGuideClient(private val prefs: GarageAidPreferences) : AutoC
             .put("device_context", JSONObject().put("setup_guide", true).put("step", step).put("step_title", setupPages[step].title)
                 .put("explanation", setupPages[step].explanation).put("draft_settings", context).put("capabilities", JSONObject()))
         if (gemini) payload.put("voice_provider", VoiceProvider.GEMINI_LIVE.name)
-        return backend.turn(payload, {}) { error("Setup guidance cannot execute device actions") }.getString("answer")
+        return try { backend.turn(payload, {}) { error("Setup guidance cannot execute device actions") }.getString("answer") }
+        catch (e: Exception) { currentCoroutineContext().ensureActive(); if (gemini) availability.failed(android.os.SystemClock.elapsedRealtime()); throw e }
     }
     override fun close() = backend.close()
 }
@@ -76,6 +81,8 @@ internal class SetupGuideClient(private val prefs: GarageAidPreferences) : AutoC
     var question by remember { mutableStateOf("") }
     var reply by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var questionJob by remember { mutableStateOf<Job?>(null) }
+    var questionRevision by remember { mutableIntStateOf(0) }
     var speakerReady by remember { mutableStateOf(false) }
     var accessRevision by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -92,9 +99,10 @@ internal class SetupGuideClient(private val prefs: GarageAidPreferences) : AutoC
     LaunchedEffect(Unit, accessRevision) {
         cameras = runCatching { CameraSource.cameras(context) + UsbCameraSource.cameras(context) }.getOrDefault(emptyList())
         if (camera.isBlank()) camera = cameras.firstOrNull { it.second.startsWith("Rear") }?.first ?: cameras.firstOrNull()?.first.orEmpty()
-        gemini = runCatching { client.available() }.getOrDefault(false)
+        gemini = client.available()
     }
-    fun move(next: Int) { if (!busy) { step = next.coerceIn(0, 5); prefs.setupStep = step; reply = "" } }
+    fun cancelQuestion() { questionRevision++; questionJob?.cancel(); questionJob = null; busy = false }
+    fun move(next: Int) { cancelQuestion(); step = next.coerceIn(0, 5); prefs.setupStep = step; reply = "" }
     androidx.activity.compose.BackHandler(step > 0) { move(step - 1) }
     val page = setupPages[step]
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -156,19 +164,24 @@ internal class SetupGuideClient(private val prefs: GarageAidPreferences) : AutoC
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
+                cancelQuestion()
                 if (step == 5) { prefs.helperName = name; if (camera.isNotBlank()) prefs.setConfiguredCamera(camera); prefs.recordingSeconds = seconds; prefs.recordingMiB = mib; prefs.finishSetup(); onComplete() }
                 else move(step + 1)
-            }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (step == 0) "Let’s set up" else if (step == 5) "Finish setup" else "Continue") }
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (step == 0) "Let’s set up" else if (step == 5) "Finish setup" else "Continue") }
             OutlinedTextField(question, { question = it.take(1000) }, modifier = Modifier.fillMaxWidth(), label = { Text("Ask your setup guide") }, singleLine = false, trailingIcon = {
                 IconButton(enabled = question.isNotBlank() && !busy, onClick = {
                     val asked = question; question = ""; busy = true
-                    scope.launch {
-                        reply = try {
-                            gemini = runCatching { client.available() }.getOrDefault(false)
-                            client.ask(asked, step, gemini == true, JSONObject().put("helper_name", name).put("camera", camera).put("recording_seconds", seconds).put("recording_mib", mib))
+                    val askedStep = step; val revision = ++questionRevision
+                    val draft = JSONObject().put("helper_name", name).put("camera", camera).put("recording_seconds", seconds).put("recording_mib", mib)
+                    questionJob = scope.launch {
+                        try {
+                            val available = client.available()
+                            if (questionRevision == revision) gemini = available
+                            val answer = client.ask(asked, askedStep, available, draft)
+                            if (questionRevision == revision) reply = answer
                         }
-                        catch (e: Exception) { if (e is CancellationException) throw e; gemini = false; "AI guidance is unavailable. Local guide: ${page.explanation} You can continue with the choices above. No action was repeated." }
-                        finally { busy = false }
+                        catch (_: Exception) { currentCoroutineContext().ensureActive(); if (questionRevision == revision) { gemini = false; reply = "AI guidance is unavailable. Local guide: ${setupPages[askedStep].explanation} You can continue with the choices above. No action was repeated." } }
+                        finally { if (questionRevision == revision) { busy = false; questionJob = null } }
                     }
                 }) { if (busy) CircularProgressIndicator(Modifier.size(20.dp)) else GarageAidIcon(R.drawable.ui_send, "Ask guide") }
             })

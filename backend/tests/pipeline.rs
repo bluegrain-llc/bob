@@ -5056,3 +5056,74 @@ async fn setup_guide_rejects_model_actions_before_execution() {
     );
     f.assert_clean();
 }
+
+const CAMERA_SWITCH_VIDEO: &str = r#"
+import json
+payload=json.loads(sys.stdin.read().split('\n')[-1])
+target=payload['question']
+step=len(payload['tool_results'])
+if step==0:
+    output={'answer':'','tool':'cameras.select','arguments':json.dumps({'id':target})}
+else:
+    video=target!='screen'
+    if step==1: assert payload['device_context']['capabilities']['video_start']==video
+    assert payload['device_context']['settings']['photo_source']==target
+    assert payload['device_context']['settings']['video_source']==(target if video else '')
+    output={'answer':'','tool':'capture.video_start','arguments':'{}'} if video and step==1 else {'answer':'Camera updated.','tool':'none','arguments':'{}'}
+pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(json.dumps(output))
+"#;
+
+#[tokio::test]
+async fn camera_switch_refreshes_video_capability_within_the_same_turn() {
+    for target in ["camera:0", "screen"] {
+        let f = Fixture::with_key(CAMERA_SWITCH_VIDEO, Duration::ZERO, StatusCode::OK, "").await;
+        let device = uuid::Uuid::new_v4();
+        let session = uuid::Uuid::new_v4();
+        f.session(session, false).await;
+        f.select(device, session, 1).await;
+        let mut body = f.capture_body(device, session, target);
+        body["device_context"]["capabilities"]["cameras"] = true.into();
+        body["device_context"]["capabilities"]["video_start"] = (target == "screen").into();
+        let deliver = async {
+            let names = if target == "screen" {
+                vec!["cameras.select"]
+            } else {
+                vec!["cameras.select", "capture.video_start"]
+            };
+            for name in names {
+                let action = tokio::time::timeout(Duration::from_secs(5), async {
+                    loop {
+                        let action = f
+                            .capture_action(body["id"].as_str().unwrap(), device, 1)
+                            .await;
+                        if action["name"] == name {
+                            break action;
+                        }
+                        tokio::time::sleep(Duration::from_millis(10)).await;
+                    }
+                })
+                .await
+                .unwrap();
+                let result = if name == "cameras.select" {
+                    serde_json::json!({"cameras":[{"id":"camera:0","video":true},{"id":"screen","video":false}],"selected":target,"configured_default":"camera:0"})
+                } else {
+                    serde_json::json!({"recording":true})
+                };
+                assert_eq!(
+                    f.post_json(
+                        "/v1/tool-results",
+                        capture_result_body(&body, &action, result)
+                    )
+                    .await
+                    .status(),
+                    StatusCode::OK
+                );
+            }
+        };
+        let (response, ()) = tokio::join!(f.post_json("/v1/turns", body.clone()), deliver);
+        let status = response.status();
+        let result: serde_json::Value = response.json().await.unwrap();
+        assert_eq!(status, StatusCode::OK, "{result}");
+        f.assert_clean();
+    }
+}
