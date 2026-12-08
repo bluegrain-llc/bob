@@ -76,7 +76,11 @@ def inspect(root, parameter, unit=None, os_id=None, response_without_crc=None):
         rows = [json.loads(row[0]) for row in db.execute("SELECT definition FROM records WHERE kind='gm_vpw_pid_metric' AND key=? LIMIT 2", (parameter,))]
     if len(rows) != 1:
         raise ValueError("No unique GM PID definition in the catalog")
-    row = rows[0]
+    return inspect_definition(rows[0], unit, os_id, response_without_crc)
+
+
+def inspect_definition(row, unit=None, os_id=None, response_without_crc=None):
+    """Interpret one already source-validated definition without a catalog lookup."""
     definition = row["definition"]
     if definition["decoder_issue"]:
         raise ValueError(definition["decoder_issue"])
@@ -155,9 +159,15 @@ def prepare_read(root, parameter, unit=None, os_id=None):
 
 def decode_elm_capture(root, text, parameter, unit=None, os_id=None):
     """Decode one ATH1 VPW PID capture, retaining CRC and reply ambiguity."""
-    from . import elm, gm_identity
     reference = inspect(root, parameter, unit, os_id)
-    definition = reference["source"]["definition"]
+    return decode_elm_definition(reference["source"], text, unit, os_id)
+
+
+def decode_elm_definition(row, text, unit=None, os_id=None):
+    """Reuse the exact VPW codec with a pinned packaged source definition."""
+    from . import elm, gm_identity
+    reference = inspect_definition(row, unit, os_id)
+    definition = row["definition"]
     select_conversion(definition, unit)
     command = request(int(definition["parameter"]["pid"], 16))["payload"]
     if not isinstance(text, str) or len(text.encode()) > elm.MAX_REPLY:
@@ -187,7 +197,7 @@ def decode_elm_capture(root, text, parameter, unit=None, os_id=None):
             message.update(status="positive_response", response_without_crc=raw.hex().upper(),
                            raw_value=int.from_bytes(payload[len(expected):], "big", signed=definition["storage"]["signed"]))
             try:
-                decoded = inspect(root, parameter, unit, os_id, raw.hex())["decoded"]
+                decoded = inspect_definition(row, unit, os_id, raw.hex())["decoded"]
             except ValueError as error:
                 # A source formula can be undefined at a valid raw value (for
                 # example a reciprocal at zero). Keep the validated frame;

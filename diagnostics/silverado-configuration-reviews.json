@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "id": "silverado-checkpoints-v1",
+  "dataset": "Chevrolet-Silverado",
+  "years": [
+    2000,
+    2005,
+    2010,
+    2015,
+    2020,
+    2025
+  ],
+  "vpw_parameters": {
+    "EngineSpeed": "RPM",
+    "ECTSensor": "\u00b0C",
+    "TransmissinonFluidTemperature": "C",
+    "TransmissionOilTemperature": "Raw",
+    "TransmissionTemperatureRaw": "Raw"
+  },
+  "obdb_signals": {
+    "Chevrolet-Silverado": [
+      "SILVERADO_ATF_T_VAR_1",
+      "SILVERADO_EOT_7E0",
+      "SILVERADO_VSS"
+    ],
+    "Chevrolet-Silverado-1500": [
+      "SILVERADO1500_ATF_T_VAR_1",
+      "SILVERADO1500_ATF_T",
+      "SILVERADO1500_ATF_T_VAR_6",
+      "SILVERADO1500_TFT",
+      "SILVERADO1500_EOT_7E0",
+      "SILVERADO1500_TRANS_ISS"
+    ]
+  },
+  "protocol_limits": {
+    "VPW": "P01/P59 literal source OS gate and observed ELM protocol2, not a year-based assumption; standard OBD alone cannot prove controller identity.",
+    "CAN": "11bit source selectors correspond to protocols6/8; actual bitrate must be detected. DA18/2AF118 compact extended routes are retained but held until full29bit CAN routing is supplied/reviewed; never treated as literal CAN IDs.",
+    "Class2": "Legacy06 TID/CID monitor tables differ from CAN06 MID/TID/UASID and from VPW22 PID polling; no ID translation or active monitor trigger.",
+    "logger": "Source-specific OS/RAM locations are not a normal diagnostic read route; kernel/security/upload requirements are unimplemented and never executed."
+  },
+  "identity_gap": "No retained source pairs an EPA configuration with an installed controller/OS and metric. Literal OS mappings qualify source recipes only; source service-number conflict is retained.",
+  "module_gaps": {
+    "transmission_identity_DTC": "unresolved_no_exact_controller_recipe",
+    "ABS_ESC": "unresolved_no_exact_controller_recipe",
+    "SRS": "unresolved_no_exact_controller_recipe",
+    "body": "unresolved_no_exact_controller_recipe"
+  },
+  "monitors": {
+    "Class2_review": "gm-class2-monitor-reviews.json",
+    "CAN_review": "gm-can-monitor-reviews.json",
+    "limits": "Historical independently summarized manufacturer scope rules only. Match actual source year/engine clauses through existing decoders; do not infer monitor support or inspection eligibility."
+  }
+}

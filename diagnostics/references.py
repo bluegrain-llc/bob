@@ -93,6 +93,10 @@ def parse_dbc(text):
 def index(root=DEFAULT_ROOT):
     refs = root / "references"
     records, evidence, rejected_files = [], [], []
+    from . import silverado_recipes
+    silverado_records = list(silverado_recipes.records())
+    records.extend(silverado_records)
+    evidence.extend(r["provenance"] for r in silverado_records)
     from . import ford_recipes
     ford_configuration_records = list(ford_recipes.records())
     records.extend(ford_configuration_records)

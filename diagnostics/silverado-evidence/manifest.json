@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "id": "silverado-checkpoints-v1",
+  "files": {
+    "PcmHammer/LICENSE": {
+      "sha256": "8e4927f90ac17ed5f4ea2e268d66326cbc2857fe075f4a6604423d43f6d6df23",
+      "bytes": 36903,
+      "repository": "PcmHammer/PcmHammer",
+      "commit": "742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550",
+      "path": "LICENSE",
+      "url": "https://github.com/PcmHammer/PcmHammer/blob/742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550/LICENSE",
+      "license": "GPL-3.0-only"
+    },
+    "PcmHammer/Apps/PcmLibrary/Misc/PcmInfo.cs": {
+      "sha256": "205a907a1576985fbd1e8d311dc8bdd94c9f37375d7af72e7931ca2641bd37b1",
+      "bytes": 157169,
+      "repository": "PcmHammer/PcmHammer",
+      "commit": "742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550",
+      "path": "Apps/PcmLibrary/Misc/PcmInfo.cs",
+      "url": "https://github.com/PcmHammer/PcmHammer/blob/742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550/Apps/PcmLibrary/Misc/PcmInfo.cs",
+      "license": "GPL-3.0-only"
+    },
+    "PcmHammer/Apps/PcmLibrary/Messages/Protocol.Properties.cs": {
+      "sha256": "467f7011d86cab8189bf2b9da8538f0fae622284b296153db52c9f77200be978",
+      "bytes": 10380,
+      "repository": "PcmHammer/PcmHammer",
+      "commit": "742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550",
+      "path": "Apps/PcmLibrary/Messages/Protocol.Properties.cs",
+      "url": "https://github.com/PcmHammer/PcmHammer/blob/742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550/Apps/PcmLibrary/Messages/Protocol.Properties.cs",
+      "license": "GPL-3.0-only"
+    },
+    "PcmHammer/Apps/PcmLibrary/Messages/BlockId.cs": {
+      "sha256": "8d56cd54edc2427380d4f650c3b02cef201b17c3640646d07dc098652ac7542a",
+      "bytes": 4826,
+      "repository": "PcmHammer/PcmHammer",
+      "commit": "742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550",
+      "path": "Apps/PcmLibrary/Messages/BlockId.cs",
+      "url": "https://github.com/PcmHammer/PcmHammer/blob/742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550/Apps/PcmLibrary/Messages/BlockId.cs",
+      "license": "GPL-3.0-only"
+    },
+    "PcmHammer/Apps/PcmLibrary/Messages/VPW.cs": {
+      "sha256": "5db322512f4334d5513f1d9a46ce62b82b88c173ad120b2bd069a0ed9cee513a",
+      "bytes": 9499,
+      "repository": "PcmHammer/PcmHammer",
+      "commit": "742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550",
+      "path": "Apps/PcmLibrary/Messages/VPW.cs",
+      "url": "https://github.com/PcmHammer/PcmHammer/blob/742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550/Apps/PcmLibrary/Messages/VPW.cs",
+      "license": "GPL-3.0-only"
+    },
+    "PcmHammer/Apps/PcmLibrary/Vehicle.Properties.cs": {
+      "sha256": "b197adb9b1fa02df17c3cc6e5afed012e09a0262f9a58bf259b0f5d198c33abd",
+      "bytes": 9935,
+      "repository": "PcmHammer/PcmHammer",
+      "commit": "742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550",
+      "path": "Apps/PcmLibrary/Vehicle.Properties.cs",
+      "url": "https://github.com/PcmHammer/PcmHammer/blob/742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550/Apps/PcmLibrary/Vehicle.Properties.cs",
+      "license": "GPL-3.0-only"
+    },
+    "PcmHammer/Apps/PcmLibrary/Messages/Protocol.Logging.cs": {
+      "sha256": "4efb981e9be9efb5bf8ef2a4a6b752405101db8dfe20a0eec4b35bbfa0a9bcbe",
+      "bytes": 9027,
+      "repository": "PcmHammer/PcmHammer",
+      "commit": "742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550",
+      "path": "Apps/PcmLibrary/Messages/Protocol.Logging.cs",
+      "url": "https://github.com/PcmHammer/PcmHammer/blob/742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550/Apps/PcmLibrary/Messages/Protocol.Logging.cs",
+      "license": "GPL-3.0-only"
+    },
+    "PcmHammer/Apps/UI/WindowsForms/PcmLogger/Parameters.Standard.xml": {
+      "sha256": "cbedf3696e93138aedfe7f976e2f04481543dd8975236c48563c87f8d328c000",
+      "bytes": 56682,
+      "repository": "PcmHammer/PcmHammer",
+      "commit": "742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550",
+      "path": "Apps/UI/WindowsForms/PcmLogger/Parameters.Standard.xml",
+      "url": "https://github.com/PcmHammer/PcmHammer/blob/742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550/Apps/UI/WindowsForms/PcmLogger/Parameters.Standard.xml",
+      "license": "GPL-3.0-only"
+    },
+    "PcmHammer/Apps/UI/WindowsForms/PcmLogger/Parameters.RAM.xml": {
+      "sha256": "59b5bb86c6898376a695ab636ff8f53fccda1af1f206fdc2f18733574d1118f0",
+      "bytes": 8353,
+      "repository": "PcmHammer/PcmHammer",
+      "commit": "742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550",
+      "path": "Apps/UI/WindowsForms/PcmLogger/Parameters.RAM.xml",
+      "url": "https://github.com/PcmHammer/PcmHammer/blob/742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550/Apps/UI/WindowsForms/PcmLogger/Parameters.RAM.xml",
+      "license": "GPL-3.0-only"
+    },
+    "PcmHammer/Apps/UI/WindowsForms/PcmLogger/Parameters.12587603.xml": {
+      "sha256": "ba15aeaadea9b37e6fc95525e1a529cb4a1b1c90c6e34122648e1d479f3b5eb4",
+      "bytes": 3407,
+      "repository": "PcmHammer/PcmHammer",
+      "commit": "742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550",
+      "path": "Apps/UI/WindowsForms/PcmLogger/Parameters.12587603.xml",
+      "url": "https://github.com/PcmHammer/PcmHammer/blob/742cdceaa4f68cd5b8bcd6da3f0bc1d045d63550/Apps/UI/WindowsForms/PcmLogger/Parameters.12587603.xml",
+      "license": "GPL-3.0-only"
+    },
+    "Chevrolet-Silverado/default.json": {
+      "sha256": "9f9a969172f53d83b1a8ce5ea2742b1874a05c2046eec9e0a70c6a37f5b3d275",
+      "bytes": 37138,
+      "repository": "https://github.com/OBDb/Chevrolet-Silverado",
+      "commit": "34279eaf9fe96b62c115c3eb348f83d19dcedd8c",
+      "license": "CC-BY-SA-4.0",
+      "path": "signalsets/v3/default.json",
+      "url": "https://raw.githubusercontent.com/OBDb/Chevrolet-Silverado/34279eaf9fe96b62c115c3eb348f83d19dcedd8c/signalsets/v3/default.json"
+    },
+    "Chevrolet-Silverado/LICENSE": {
+      "sha256": "8cb7fbf0c30ba8728f4d6d276238b43554f41f8b435e23141a54f58560f5844c",
+      "bytes": 20145,
+      "repository": "https://github.com/OBDb/Chevrolet-Silverado",
+      "commit": "34279eaf9fe96b62c115c3eb348f83d19dcedd8c",
+      "license": "CC-BY-SA-4.0",
+      "path": "LICENSE",
+      "url": "https://raw.githubusercontent.com/OBDb/Chevrolet-Silverado/34279eaf9fe96b62c115c3eb348f83d19dcedd8c/LICENSE"
+    },
+    "Chevrolet-Silverado-1500/default.json": {
+      "sha256": "ad17451788030b93020c3ca6b7db39b66eb73d6483b77bce5dcae5f26e2e115d",
+      "bytes": 66838,
+      "repository": "https://github.com/OBDb/Chevrolet-Silverado-1500",
+      "commit": "a4bd13be6b21c06734baf67d028378d826ae5a60",
+      "license": "CC-BY-SA-4.0",
+      "path": "signalsets/v3/default.json",
+      "url": "https://raw.githubusercontent.com/OBDb/Chevrolet-Silverado-1500/a4bd13be6b21c06734baf67d028378d826ae5a60/signalsets/v3/default.json"
+    },
+    "Chevrolet-Silverado-1500/LICENSE": {
+      "sha256": "8cb7fbf0c30ba8728f4d6d276238b43554f41f8b435e23141a54f58560f5844c",
+      "bytes": 20145,
+      "repository": "https://github.com/OBDb/Chevrolet-Silverado-1500",
+      "commit": "a4bd13be6b21c06734baf67d028378d826ae5a60",
+      "license": "CC-BY-SA-4.0",
+      "path": "LICENSE",
+      "url": "https://raw.githubusercontent.com/OBDb/Chevrolet-Silverado-1500/a4bd13be6b21c06734baf67d028378d826ae5a60/LICENSE"
+    },
+    "epa-configurations.json": {
+      "sha256": "bbf634bec537d1f6284bbf34eeada5cfbddba14968cc633029539a878f790e48",
+      "bytes": 264716,
+      "url": "https://www.fueleconomy.gov/feg/epadata/vehicles.csv.zip",
+      "license": "DOE/EPA public data; retain attribution and snapshot date",
+      "source_sha256": "b8d177982bdee2decec93e06f83dfbae00bb791fcacb3ecac265447e0c59c23a"
+    },
+    "Chevrolet-Silverado/tests/test_cases/2020/commands/7E0.7E8.22000D.yaml": {
+      "sha256": "2abc750c8113c2bd960a619f27ad3d4a7a2e9de660c2aa5120c0c827c2ebe6f8",
+      "bytes": 105,
+      "repository": "OBDb/Chevrolet-Silverado",
+      "commit": "34279eaf9fe96b62c115c3eb348f83d19dcedd8c",
+      "path": "tests/test_cases/2020/commands/7E0.7E8.22000D.yaml",
+      "url": "https://github.com/OBDb/Chevrolet-Silverado/blob/34279eaf9fe96b62c115c3eb348f83d19dcedd8c/tests/test_cases/2020/commands/7E0.7E8.22000D.yaml",
+      "license": "CC-BY-SA-4.0"
+    },
+    "Chevrolet-Silverado/tests/test_cases/2021/commands/7E0.7E8.22000D.yaml": {
+      "sha256": "32fa8858034c7236aa44c545b0bb692e4ca774d820c6a198d8f667bd43ceccba",
+      "bytes": 173,
+      "repository": "OBDb/Chevrolet-Silverado",
+      "commit": "34279eaf9fe96b62c115c3eb348f83d19dcedd8c",
+      "path": "tests/test_cases/2021/commands/7E0.7E8.22000D.yaml",
+      "url": "https://github.com/OBDb/Chevrolet-Silverado/blob/34279eaf9fe96b62c115c3eb348f83d19dcedd8c/tests/test_cases/2021/commands/7E0.7E8.22000D.yaml",
+      "license": "CC-BY-SA-4.0"
+    },
+    "Chevrolet-Silverado/tests/test_cases/2014/commands/7E0.7E8.22000D.yaml": {
+      "sha256": "88dc90ad0c9862a0bcfa19711ff3f101bc63ea41281a42676b138eca77f5e96d",
+      "bytes": 248,
+      "repository": "OBDb/Chevrolet-Silverado",
+      "commit": "34279eaf9fe96b62c115c3eb348f83d19dcedd8c",
+      "path": "tests/test_cases/2014/commands/7E0.7E8.22000D.yaml",
+      "url": "https://github.com/OBDb/Chevrolet-Silverado/blob/34279eaf9fe96b62c115c3eb348f83d19dcedd8c/tests/test_cases/2014/commands/7E0.7E8.22000D.yaml",
+      "license": "CC-BY-SA-4.0"
+    }
+  }
+}

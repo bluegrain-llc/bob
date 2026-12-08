@@ -13,7 +13,7 @@ from pathlib import Path
 import sqlite3
 
 from . import catalog, honda_legacy, honda_suite, oem_cohorts, plan_metrics, standard_core, toyota_catalog, toyota_vehicle, toyota_vin
-from . import ford_recipes
+from . import ford_recipes, silverado_recipes
 
 PLAN_PATH = catalog.PACKAGE / 'coverage-plan.json'
 LIMITS = ('Planning/source matrix, not completed vehicle support. EPA rows are retained configuration '
@@ -97,6 +97,12 @@ def build(root):
                  'honda_suite.py', 'honda-suite-reviews.json', 'honda_legacy.py', 'honda-legacy-reviews.json',
                  'reader-app-reviews.json', 'sources.json'):
         inputs[name] = sha(catalog.PACKAGE / name)
+    for name in ('silverado_recipes.py', 'silverado-configuration-reviews.json', 'gm.py', 'gm_identity.py', 'gm-class2-monitor-reviews.json', 'gm-can-monitor-reviews.json'):
+        inputs[name] = sha(catalog.PACKAGE / name)
+    inputs['repo/diagnostics/silverado-evidence/manifest.json'] = sha(silverado_recipes.EVIDENCE / 'manifest.json')
+    silverado_manifest, _, _ = silverado_recipes.inputs()
+    for name, spec in silverado_manifest['files'].items():
+        inputs['repo/diagnostics/silverado-evidence/' + name] = spec['sha256']
     for name in ('ford_recipes.py', 'ford-configuration-reviews.json'):
         inputs[name] = sha(catalog.PACKAGE / name)
     inputs['repo/diagnostics/ford-evidence/manifest.json'] = sha(ford_recipes.EVIDENCE / 'manifest.json')
@@ -255,6 +261,7 @@ def build(root):
                         'configuration_inventory_status': 'retained_EPA_rows' if configurations else 'source_missing',
                         'installed_engine_ECU_binding': 'not_established',
                         'ford_configuration_preparation': ford_recipes.card(dataset, year, configurations),
+                        'silverado_configuration_preparation': silverado_recipes.card(dataset, year, configurations),
                         'core_quantity_count': len(metrics), 'core_measurements': metrics,
                         'formula_status_counts': dict(formula_statuses),
                         'formula_audit_is_shared_not_repeated_validation': True,
