@@ -181,8 +181,8 @@ fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
         .collect())
 }
 
-// Parameters are flat scalar/string-array objects. Reject duplicate keys
-// before turning them into Value (which would otherwise keep the last value).
+// Reject duplicate outer keys before Value would keep the last value.
+// The module function also validates its typed nested discovery objects.
 struct Arguments(serde_json::Map<String, Value>);
 impl<'de> Deserialize<'de> for Arguments {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -217,6 +217,9 @@ fn convert(name: &str, raw: &str) -> Result<String, ApiError> {
         .into_iter()
         .find(|e| e["function"]["name"] == name)
         .ok_or_else(failed)?;
+    if entry["tool"] == "diagnostics.module_reads" && !module_reads::valid_argument_structure(raw) {
+        return Err(failed());
+    }
     let Arguments(arguments) = serde_json::from_str(raw).map_err(|_| failed())?;
     let properties = entry["function"]["parameters"]["properties"]
         .as_object()
@@ -268,7 +271,11 @@ fn convert(name: &str, raw: &str) -> Result<String, ApiError> {
             }
             "array" => {
                 let items = value.as_array().ok_or_else(failed)?;
-                if items.iter().any(|x| !x.is_string()) {
+                if spec["items"]["type"] == "object" {
+                    for item in items {
+                        validate_object_item(item, &spec["items"])?;
+                    }
+                } else if items.iter().any(|x| !x.is_string()) {
                     return Err(failed());
                 }
                 items.len()
@@ -310,6 +317,48 @@ fn convert(name: &str, raw: &str) -> Result<String, ApiError> {
         json!({"answer":"","tool":tool,"arguments":args.to_string()})
     };
     model_output::validate(&envelope.to_string()).map_err(|_| failed())
+}
+
+fn validate_object_item(value: &Value, spec: &Value) -> Result<(), ApiError> {
+    let fields = value.as_object().ok_or_else(failed)?;
+    let properties = spec["properties"].as_object().ok_or_else(failed)?;
+    if spec["additionalProperties"] != false || fields.len() != properties.len() {
+        return Err(failed());
+    }
+    for (key, field) in properties {
+        let value = fields.get(key).ok_or_else(failed)?;
+        if field["enum"]
+            .as_array()
+            .is_some_and(|choices| !choices.contains(value))
+        {
+            return Err(failed());
+        }
+        match field["type"].as_str() {
+            Some("string") => {
+                let text = value.as_str().ok_or_else(failed)?;
+                let length = text.chars().count();
+                if field["minLength"]
+                    .as_u64()
+                    .is_some_and(|n| length < n as usize)
+                    || field["maxLength"]
+                        .as_u64()
+                        .is_some_and(|n| length > n as usize)
+                {
+                    return Err(failed());
+                }
+            }
+            Some("integer") => {
+                let number = value.as_i64().ok_or_else(failed)?;
+                if field["minimum"].as_i64().is_some_and(|n| number < n)
+                    || field["maximum"].as_i64().is_some_and(|n| number > n)
+                {
+                    return Err(failed());
+                }
+            }
+            _ => return Err(failed()),
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -542,6 +591,46 @@ mod tests {
         missing.as_object_mut().unwrap().remove("did");
         assert!(convert("diagnostics_toyota_did", &missing.to_string()).is_err());
     }
+    #[test]
+    fn module_discovery_arrays_validate_each_complete_object() {
+        let proof = json!({"request":"228000","outcome":"reply","application_response":"62800001",
+            "protocol":7,"transmit_id":"18DA53F1","response_ecu":"18DAF153"});
+        let valid = json!({"operation":"decode","recipe_id":"honda_vcan_cansrs_dtcs","protocol":7,
+            "transmit_id":"18DA53F1","response_ecu":"18DAF153","session_action":"none",
+            "application_response":"5902FF80011308","outcome":"reply","prerequisites":[proof]});
+        assert!(convert("diagnostics_module_reads", &valid.to_string()).is_ok());
+        let duplicate = valid.to_string().replacen(
+            "\"request\":\"228000\"",
+            "\"request\":\"228000\",\"request\":\"222400\"",
+            1,
+        );
+        assert!(convert("diagnostics_module_reads", &duplicate).is_err());
+        for (key, value) in [
+            ("protocol", json!(true)),
+            ("protocol", json!(10)),
+            ("request", json!("2280")),
+            ("outcome", json!("invented")),
+            ("application_response", json!("00".repeat(8193))),
+            ("owner", json!("other")),
+        ] {
+            let mut bad = valid.clone();
+            bad["prerequisites"][0][key] = value;
+            assert!(
+                convert("diagnostics_module_reads", &bad.to_string()).is_err(),
+                "{key}"
+            );
+        }
+        let mut missing = valid.clone();
+        missing["prerequisites"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("response_ecu");
+        assert!(convert("diagnostics_module_reads", &missing.to_string()).is_err());
+        let mut many = valid;
+        many["prerequisites"] = json!(vec![proof; 17]);
+        assert!(convert("diagnostics_module_reads", &many.to_string()).is_err());
+    }
+
     #[test]
     fn only_one_complete_native_call_can_request_an_action() {
         let valid = json!({"status":"completed","error":null,"incomplete_details":null,"output":[{"type":"function_call","name":"capture_photo","status":"completed","arguments":"{}","call_id":"fixture-call"}]});

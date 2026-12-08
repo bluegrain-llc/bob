@@ -92,6 +92,10 @@ fn safe_directory(path: &Path) -> Result<(), ApiError> {
     Ok(())
 }
 fn validate(c: &Capture) -> Result<(), ApiError> {
+    validate_with_module_requests(c, &[])
+}
+
+fn validate_with_module_requests(c: &Capture, module_requests: &[String]) -> Result<(), ApiError> {
     if c.schema_version != 1
         || c.origin != "local_reader_unverified"
         || c.vehicle.reference.trim().is_empty()
@@ -235,7 +239,8 @@ fn validate(c: &Capture) -> Result<(), ApiError> {
         ]
         .contains(&event.request.as_str())
             || core_readings::Snapshot::selected(&event.request)
-            || freeze_frame::selected(&event.request);
+            || freeze_frame::selected(&event.request)
+            || module_requests.contains(&event.request);
         if !(1..=9).contains(&event.protocol)
             || !valid_request
             || event.text.len() > 8192
@@ -253,7 +258,16 @@ fn validate(c: &Capture) -> Result<(), ApiError> {
 }
 
 fn retain(root: &Path, owner: &str, capture: Capture) -> Result<Value, ApiError> {
-    validate(&capture)?;
+    retain_with_module_requests(root, owner, capture, &[])
+}
+
+fn retain_with_module_requests(
+    root: &Path,
+    owner: &str,
+    capture: Capture,
+    module_requests: &[String],
+) -> Result<Value, ApiError> {
+    validate_with_module_requests(&capture, module_requests)?;
     let mut doc = json!({"schema_version":1,"owner":owner,"origin":capture.origin,
         "vehicle":capture.vehicle,"adapter":capture.adapter,"events":capture.events});
     if let Some(plan) = &capture.acquisition {
@@ -430,6 +444,33 @@ pub(super) fn retain_checked(
         capture.vehicle.year,
     )?;
     retain(root, owner, capture)
+}
+
+pub(super) fn validate_module_report_value(
+    value: &Value,
+    module_requests: &[String],
+) -> Result<(), ApiError> {
+    let capture: Capture =
+        serde_json::from_value(value.clone()).map_err(|_| ApiError::invalid())?;
+    validate_with_module_requests(&capture, module_requests)
+}
+
+pub(super) fn retain_module_report_checked(
+    root: &Path,
+    owner: &str,
+    store: &store::Store,
+    value: Value,
+    module_requests: &[String],
+) -> Result<Value, ApiError> {
+    let capture: Capture = serde_json::from_value(value).map_err(|_| ApiError::invalid())?;
+    vehicles::check_capture(
+        store,
+        owner,
+        &capture.vehicle.reference,
+        &capture.vehicle.dataset,
+        capture.vehicle.year,
+    )?;
+    retain_with_module_requests(root, owner, capture, module_requests)
 }
 
 pub(super) async fn upload(

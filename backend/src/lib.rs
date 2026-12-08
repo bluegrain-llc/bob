@@ -35,6 +35,7 @@ mod gemini_live;
 mod honda_read;
 mod honda_suite_read;
 mod model_output;
+mod module_reads;
 mod obd_observations;
 mod openai;
 mod phone_analysis;

@@ -6961,3 +6961,125 @@ async fn obd_pairing_rejects_missing_capability_negation_questions_and_read_only
     }
     f.assert_clean();
 }
+
+#[tokio::test]
+async fn named_module_sources_reach_authenticated_helper_and_ai_without_fitment_claims() {
+    tokio::time::timeout(Duration::from_secs(30), async {
+        use serde_json::{Value, json};
+        let script = r#"
+import json
+payload=json.loads(sys.stdin.read())
+if not payload.get('tool_results'):
+    args=dict(operation='cards',recipe_id=None,protocol=None,transmit_id=None,response_ecu=None,
+              session_action=None,application_response=None,outcome=None,prerequisites=None)
+    output={'answer':'','tool':'diagnostics.module_reads','arguments':json.dumps(args)}
+else:
+    result=payload['tool_results'][-1]['result']
+    assert result['live_vehicle_connection'] is False
+    cards=result['cards']
+    assert [c['module'] for c in cards]==['transmission_temperature','ABS_ESC','SRS','body_electrical']
+    assert all(c['installed_binding'] is None and c['selected_value'] is None for c in cards)
+    assert all(c['physical_validation_required_for_preparation'] is False for c in cards)
+    assert all(any(r['kind']=='identity' for r in c['recipes']) for c in cards)
+    assert all(any(r['kind']=='dtc' for r in c['recipes']) for c in cards)
+    output={'answer':json.dumps({'modules':[c['module'] for c in cards],'installed_binding':None,'live_vehicle_connection':False}),'tool':'none','arguments':'{}'}
+pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(json.dumps(output))
+"#;
+        let f = Fixture::new(script, Duration::ZERO, StatusCode::OK).await;
+        let http = reqwest::Client::builder().timeout(Duration::from_secs(10)).build().unwrap();
+        let device = uuid::Uuid::new_v4();
+        let session = uuid::Uuid::new_v4();
+        f.session(session, false).await;
+        f.select(device, session, 1).await;
+        let facts: Value = serde_json::from_slice(include_bytes!("../../diagnostics/module-read-functions.json")).unwrap();
+        let recipe = facts["operations"].as_array().unwrap().iter().find(|r| r["id"] == "honda_vcan_cansrs_dtcs").unwrap();
+        let args = json!({"operation":"decode","recipe_id":recipe["id"],"protocol":7,
+            "transmit_id":recipe["transmit_id"],"response_ecu":recipe["response_ecu"],"session_action":"none",
+            "application_response":recipe["fixture"]["application_response"],"outcome":"reply",
+            "prerequisites":[{"request":"228000","outcome":"reply","application_response":recipe["fixture"]["positive_probe"],
+                "protocol":7,"transmit_id":recipe["transmit_id"],"response_ecu":recipe["response_ecu"]}]});
+        let body = f.tool_body(device, session, 1, "Inspect supplied SRS simulator reply", "diagnostics.module_reads", args.clone());
+        let url = format!("{}/v1/tools", f.url);
+        assert_eq!(http.post(&url).json(&body).send().await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        let helper = http.post(&url).bearer_auth(&f.config.bearer_token).json(&body).send().await.unwrap();
+        let status = helper.status();
+        let result: Value = helper.json().await.unwrap();
+        assert_eq!(status, StatusCode::OK, "{result}");
+        assert_eq!(result["status"], "source_dtc_reply");
+        assert_eq!(result["faults"][0]["raw_identifier_hex"], "800113");
+        assert_eq!(result["faults"][1]["raw_identifier_hex"], "80011A");
+        assert_eq!(result["selected_value"], Value::Null);
+        assert_eq!(result["installed_binding"], Value::Null);
+        assert_eq!(result["trusted_physical"], false);
+        let report_id = uuid::Uuid::new_v4().to_string();
+        let module_claim = json!({"recipe_id":recipe["id"],"source_functions_sha256":result["source_functions_sha256"],
+            "source_pack_version":null,"event_index":0,"protocol":7,"transmit_id":recipe["transmit_id"],
+            "response_ecu":recipe["response_ecu"],"session_action":"none"});
+        let raw_text = "18DAF153 10 0B 59 02 FF 80 01 13\r18DAF153 21 08 80 01 1A 08 00 00\r>";
+        let report = json!({"schema_version":1,"id":report_id,"created_at":"2026-12-08T12:00:00Z",
+            "claims":{"evidence_origin":"simulator","operation":"module_read","symptom":"Prepared SRS source reply",
+                "expected":"Retain exact source-scoped fault response","observed_behavior":"Two source simulator records",
+                "engine":"","transmission":"","controller":"","module_function":module_claim},
+            "reporter_version":{"app_version":"0.9.3","reader_sha256":"a".repeat(64),"source_review_sha256":result["source_functions_sha256"]},
+            "capture":{"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"private-module-example","dataset":"Honda-Accord","year":2015},
+                "adapter":"Generated source simulator, no physical interface","events":[{"observed_at":"2026-12-08T12:00:00Z","protocol":7,"request":"1902FF","text":raw_text}]}});
+        let report_url = format!("{}/v1/diagnostics/reports",f.url);
+        let saved = http.post(&report_url).bearer_auth(&f.config.bearer_token).json(&report).send().await.unwrap();
+        let saved_status = saved.status();
+        let receipt: Value = saved.json().await.unwrap();
+        assert_eq!(saved_status,StatusCode::OK,"{receipt}");
+        let detail_url = format!("{report_url}/{report_id}");
+        let before: Value = http.get(&detail_url).bearer_auth(&f.config.bearer_token).send().await.unwrap().error_for_status().unwrap().json().await.unwrap();
+        assert_eq!(before["report"]["user_claims"]["module_function"],module_claim);
+        assert_eq!(before["raw_evidence"]["capture_id"],receipt["capture_id"]);
+        assert_eq!(before["raw_evidence"]["raw_integrity_verified"],true);
+        assert_eq!(before["raw_evidence"]["capture"]["events"][0]["text"],raw_text);
+        let outcome = json!({"schema_version":1,"id":uuid::Uuid::new_v4().to_string(),"created_at":"2026-12-08T12:10:00Z","result":"worked","note":"Simulator preparation check only"});
+        let appended: Value = http.post(format!("{detail_url}/outcomes")).bearer_auth(&f.config.bearer_token).json(&outcome)
+            .send().await.unwrap().error_for_status().unwrap().json().await.unwrap();
+        assert_eq!(appended["physical_validation"],false);
+        assert_eq!(appended["scope"]["module_function_claim"],module_claim);
+        let after: Value = http.post(&url).bearer_auth(&f.config.bearer_token)
+            .json(&f.tool_body(device,session,1,"Inspect retained module report","diagnostics.query",json!({"operation":"problem_reports","query":report_id,"dataset":"","year":""})))
+            .send().await.unwrap().error_for_status().unwrap().json().await.unwrap();
+        let after = &after["results"][0];
+        assert_eq!(after["raw_evidence"],before["raw_evidence"]);
+        assert_eq!(after["report"],before["report"]);
+        assert_eq!(after["outcomes"][0]["trusted_outcome"],false);
+        assert_eq!(after["applicability"]["vehicle_binding"],"not_established");
+        let other_token = "module-report-other-owner-00000000000000";
+        let store = rusqlite::Connection::open(f.config.work_root.with_extension("sqlite3")).unwrap();
+        use sha2::{Digest,Sha256};
+        store.execute("INSERT INTO users(id,token_hash) VALUES(?1,?2)",rusqlite::params![uuid::Uuid::new_v4().to_string(),Sha256::digest(other_token.as_bytes()).to_vec()]).unwrap();
+        assert_eq!(http.get(&detail_url).bearer_auth(other_token).send().await.unwrap().status(),StatusCode::NOT_FOUND);
+        assert_eq!(http.post(format!("{detail_url}/outcomes")).bearer_auth(other_token).json(&outcome).send().await.unwrap().status(),StatusCode::NOT_FOUND);
+        let mut missing = args.clone();
+        missing["prerequisites"] = json!([]);
+        let held: Value = http.post(&url).bearer_auth(&f.config.bearer_token)
+            .json(&f.tool_body(device, session, 1, "Missing role proof", "diagnostics.module_reads", missing))
+            .send().await.unwrap().error_for_status().unwrap().json().await.unwrap();
+        assert_eq!(held["status"], "held_module_role_unresolved");
+        let mut bypass = args.clone();
+        bypass["execute"] = json!(true);
+        assert_eq!(http.post(&url).bearer_auth(&f.config.bearer_token)
+            .json(&f.tool_body(device, session, 1, "No arbitrary command", "diagnostics.module_reads", bypass))
+            .send().await.unwrap().status(), StatusCode::BAD_REQUEST);
+        let ai = http.post(format!("{}/v1/turns", f.url)).bearer_auth(&f.config.bearer_token)
+            .json(&f.turn_body(device, session, 1, "Show sourced module cards"))
+            .send().await.unwrap();
+        let status = ai.status();
+        let ai: Value = ai.json().await.unwrap();
+        assert_eq!(status, StatusCode::OK, "{ai}");
+        let answer: Value = serde_json::from_str(ai["answer"].as_str().unwrap()).unwrap();
+        assert_eq!(answer["modules"].as_array().unwrap().len(), 4);
+        assert_eq!(answer["installed_binding"], Value::Null);
+        assert_eq!(answer["live_vehicle_connection"], false);
+        let configuration = uuid::Uuid::new_v4();
+        f.session(configuration, true).await;
+        f.select(device, configuration, 2).await;
+        assert_eq!(http.post(&url).bearer_auth(&f.config.bearer_token)
+            .json(&f.tool_body(device, configuration, 2, "Module reads during setup", "diagnostics.module_reads", args))
+            .send().await.unwrap().status(), StatusCode::BAD_REQUEST);
+        f.assert_clean();
+    }).await.expect("named module helper/AI scenario exceeded its local deadline");
+}

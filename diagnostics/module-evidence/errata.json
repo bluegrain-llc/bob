@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "scope": "Companion corrections to immutable, unexecuted MIT reference snapshots; GarageAid does not execute these transports or matchers.",
+  "entries": [
+    {
+      "id": "opendbc-subaddress-payload-counts",
+      "source": "opendbc/uds.py",
+      "source_sha256": "af472e79a6c6d8d4e1214f88fdca94bc50f324167b92e7f2989cbb75fb8ccbcb",
+      "lines": [467, 566],
+      "claims": ["first frame (send first 6 bytes)", "first frame = 6 bytes, each consecutive frame = 7 bytes"],
+      "correction": "Without subaddressing max_len=8, first/consecutive application segments carry6/7 bytes. With subaddressing max_len=7, they carry5/6 bytes. The complete classic CAN frame still includes its addressing/PCI bytes.",
+      "evidence": "IsoTpMessage.__init__ line423 selects max_len8 or7; first-frame slice at470 uses max_len-2; consecutive length at567 uses max_len-1."
+    },
+    {
+      "id": "opendbc-stale-drain-generator",
+      "source": "opendbc/uds.py",
+      "source_sha256": "af472e79a6c6d8d4e1214f88fdca94bc50f324167b92e7f2989cbb75fb8ccbcb",
+      "lines": [442],
+      "claims": ["throw away any stale data"],
+      "correction": "The following recv(drain=True) call constructs and discards a generator. It does not execute _recv_buffer or discard stale data at this call site.",
+      "evidence": "CanClient.recv lines390-398 contains yield; IsoTpMessage.send line443 does not iterate the returned generator."
+    },
+    {
+      "id": "opendbc-fuzzy-return-contract",
+      "source": "opendbc/fw_versions.py",
+      "source_sha256": "3fdcb3424580d02d163e7275d5ee1ec264054af6f5d5d25c1b0410fc103de3bb",
+      "lines": [55],
+      "claims": ["return a match, and the number of firmware version"],
+      "correction": "match_fw_to_car_fuzzy returns only set[str], either a singleton candidate set or an empty set. The unique-match count is logged conditionally; it is not returned.",
+      "evidence": "MatchFwToCar and function annotations specify set[str]; return sites at92,102,104 return only sets."
+    }
+  ]
+}

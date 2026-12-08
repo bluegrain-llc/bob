@@ -11,6 +11,7 @@ import sys
 
 from . import standard_identity, analysis, applicability, calibration_info, capture_metrics, captures, catalog, chrysler, decode, elm, firmware, fixtures, ford, gm, gm_can_monitors, gm_identity, gm_monitors, gm_parameters, identity, kw1281, legacy_mode06, logger_profiles, mode06, nissan_ecm, plans, readiness, references, ssm, standard_obd, subaru_calibrations, toyota_calibrations, toyota_hybrid, vehicle_info, xgauge
 from . import traverse_recipes, montero_recipes, honda_recipes, coverage_cards, elm_parameters, emission_faults, ford_recipes, silverado_recipes, honda_legacy, honda_suite, plan_metrics, standard_core, toyota_recipes, toyota_catalog, toyota_did, toyota_legacy_read, toyota_vehicle, toyota_vin
+from . import module_reads
 
 LIMIT = 2 * 1024 * 1024
 PROTOCOLS = {"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
@@ -25,6 +26,21 @@ def tool(name, description, properties, required=(), online=False):
 
 
 TOOLS = [
+    tool('diagnostic_module_reads', 'Inspect four named source module cards or interpret an exact reviewed identity, DTC or data reply. No vehicle connection or installed fitment. Preserve route, session, discovery, source, simulator, gateway and hardware limitations. Cards requires other fields null; decode requires all selectors and explicit discovery replies.', {
+        'operation': {'type': 'string', 'enum': ['cards', 'decode']},
+        'recipe_id': {'type': ['string', 'null'], 'maxLength': 256},
+        'protocol': {'type': ['integer', 'null'], 'minimum': 1, 'maximum': 9},
+        'transmit_id': {'type': ['string', 'null'], 'maxLength': 8},
+        'response_ecu': {'type': ['string', 'null'], 'maxLength': 8},
+        'session_action': {'type': ['string', 'null'], 'enum': [None, 'none', 'extended', 'programming']},
+        'application_response': {'type': ['string', 'null'], 'maxLength': 16384},
+        'outcome': {'type': ['string', 'null'], 'enum': [None, 'reply', 'no_data', 'timeout', 'gateway_restricted']},
+        'prerequisites': {'type': ['array', 'null'], 'maxItems': 16, 'items': {'type': 'object', 'additionalProperties': False,
+            'properties': {'request': {'type': 'string', 'maxLength': 6}, 'outcome': {'type': 'string', 'enum': ['reply', 'no_data', 'timeout']},
+                           'application_response': {'type': 'string', 'maxLength': 16384}, 'protocol': {'type': 'integer', 'minimum': 1, 'maximum': 9},
+                           'transmit_id': {'type': 'string', 'maxLength': 8}, 'response_ecu': {'type': 'string', 'maxLength': 8}},
+            'required': ['request', 'outcome', 'application_response', 'protocol', 'transmit_id', 'response_ecu']}}},
+        ['operation', 'recipe_id', 'protocol', 'transmit_id', 'response_ecu', 'session_action', 'application_response', 'outcome', 'prerequisites']),
     tool('diagnostic_toyota_configuration', 'Inspect all 18 pinned Camry/Corolla/RAV4 checkpoint preparations, paged ten EPA rows at a time. Exact source graph/frame/entry numeric examples and opendbc ECU firmware remain separate from installed engine/ECU joins. Source vehicle IDs and VIN11 matches do not establish year/fitment. Read only; no automatic enhanced polling.', {'dataset':{'type':'string','enum':list(toyota_recipes.DATASETS)}, 'year':{'type':'integer','enum':list(toyota_recipes.YEARS)}, 'epa_id':STRING, 'offset':{'type':'integer','minimum':0,'maximum':1000}}, ['dataset','year']),
     tool('diagnostic_traverse_configuration', 'Inspect exact US Traverse2009-2026 EPA rows and manufacturer matrix facts independently. Optional exact fact selector preserves grouped transmissions and unresolved installed ECU/calibration joins. Separate thermal routes, quantity holds and module gaps; no connection.', {'year':{'type':'integer','enum':list(traverse_recipes.YEARS)},'epa_id':STRING,'fact_id':STRING}, ['year']),
     tool('diagnostic_traverse_source_response', 'Interpret supplied application bytes for an exact non-held Traverse source-year recipe, observed11-bit CAN protocol and transmit/response ECU. Debug/unsupported/missing-year/quantity states are held; no installed fitment or selected vehicle value. No adapter IO.', {'recipe_id':STRING,'year':{'type':'integer','enum':list(traverse_recipes.YEARS)},'protocol':{'type':'integer','enum':[6,8]},'transmit_id':STRING,'response_ecu':STRING,'application_response':{'type':'string','maxLength':128},'outcome':{'type':'string','enum':['reply','no_data','timeout','unsupported']}}, ['recipe_id','year','protocol','transmit_id','response_ecu']),
@@ -161,6 +177,8 @@ def call(name, arguments, root, online=False, capture_owner=None, capture_root=N
     if definition is None:
         raise ValueError("Unknown or disabled tool")
     validate(arguments, definition["inputSchema"])
+    if name == 'diagnostic_module_reads':
+        return module_reads.query(**arguments)
     if name == "diagnostic_capture_identity":
         return standard_identity.retained(data_root, capture_owner, source_root=root, **arguments)
     if name == 'diagnostic_traverse_configuration':

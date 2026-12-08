@@ -45,6 +45,28 @@ and `/{id}/export`. Report bodies are bounded at 320 KiB and outcomes at 4 KiB;
 each report allows at most 100 outcome revisions. Raw captures keep their
 existing 256 KiB/64-event bounds. Local phone report pages contain 20 drafts.
 
+The private HTTP report interface also accepts operation `module_read` with a
+`claims.module_function` object. It contains `recipe_id`, the exact
+`source_functions_sha256` returned by `diagnostics.module_reads`, optional
+`source_pack_version` (a 64-character lowercase hash or null), `event_index`,
+`protocol`, `transmit_id`, `response_ecu` and `session_action`. The selected event
+index must exist in that report's immutable capture. Its raw receipt hash,
+source version claims and later outcomes remain linked to this one private
+report. Source hashes and routes are reporter claims; they do not authenticate
+the car, prove a module role or establish physical validation. Historical source
+hashes remain retained without being promoted to the current source revision.
+
+This report-only storage path accepts the selected compiled recipe's exact
+read request and discovery requests, in addition to the existing standard read
+requests. It does not accept arbitrary identifiers, clear/security/control
+requests, send commands or extend the phone's acquisition driver. The ordinary
+phone capture-upload gate remains unchanged. Saved reports and exact retries
+remain readable independently of later recipe availability. The helper can read
+this context and its append-only outcomes through `problem_reports`; it cannot
+submit a report or outcome. The phone's current report form does not construct
+this enhanced context. The redacted shared export omits the entire context,
+including recipe IDs, routes and source hashes.
+
 **Prepare redacted shared export** obtains and previews a strict allowlisted
 summary. It includes only counts, fixed origin/operation/outcome categories and
 an interrupted flag, with explicit uncertainty. It omits raw bytes, notes, all
