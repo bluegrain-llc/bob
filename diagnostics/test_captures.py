@@ -31,6 +31,15 @@ def encode(doc):
 
 
 class CaptureTests(unittest.TestCase):
+    def test_capture_provenance_is_retained_and_not_replaced_by_current_decoder(self):
+        doc = document()
+        doc['provenance'] = dict(app_version='0.9.0', reader_sha256='a'*64, source_review_sha256='b'*64)
+        _, summary, _ = captures.compile_payload(encode(doc))
+        self.assertEqual(doc['provenance'], summary['capture_provenance_claim'])
+        doc['provenance']['reader_sha256'] = 'not-a-hash'
+        with self.assertRaises(ValueError):
+            captures.compile_payload(encode(doc))
+
     def test_android_core_plan_matches_reviewed_requests_widths_and_retains_acquisition(self):
         from diagnostics.standard_core import REVIEW
         import re

@@ -34,6 +34,7 @@ mod model_output;
 mod openai;
 mod phone_analysis;
 mod phone_diagnostics;
+mod problem_reports;
 mod store;
 mod toyota_did;
 mod toyota_vehicle;
@@ -355,6 +356,24 @@ pub fn app(config: Config) -> anyhow::Result<Router> {
         .route(
             "/v1/diagnostics/captures",
             post(phone_diagnostics::upload).layer(DefaultBodyLimit::max(256 * 1024)),
+        )
+        .route(
+            "/v1/diagnostics/reports",
+            get(problem_reports::index)
+                .post(problem_reports::submit)
+                .layer(DefaultBodyLimit::max(320 * 1024)),
+        )
+        .route(
+            "/v1/diagnostics/reports/{id}",
+            get(problem_reports::inspect),
+        )
+        .route(
+            "/v1/diagnostics/reports/{id}/outcomes",
+            post(problem_reports::record_outcome).layer(DefaultBodyLimit::max(4096)),
+        )
+        .route(
+            "/v1/diagnostics/reports/{id}/export",
+            get(problem_reports::export),
         )
         .route("/v1/socket", get(websocket::upgrade))
         .route("/v1/ask", post(ask))

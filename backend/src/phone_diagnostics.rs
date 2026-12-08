@@ -36,6 +36,16 @@ pub(super) struct Capture {
     events: Vec<Event>,
     #[serde(default)]
     acquisition: Option<Acquisition>,
+    #[serde(default)]
+    provenance: Option<Provenance>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Provenance {
+    app_version: String,
+    reader_sha256: String,
+    source_review_sha256: String,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -104,6 +114,18 @@ fn validate(c: &Capture) -> Result<(), ApiError> {
                 .is_none_or(|p| (p.ecu.is_some() && !p.interrupted) || p.setup_events.is_empty()))
         || c.events.len() > 64
     {
+        return Err(ApiError::invalid());
+    }
+    if c.provenance.as_ref().is_some_and(|p| {
+        p.app_version.is_empty()
+            || p.app_version.len() > 32
+            || p.app_version.chars().any(char::is_control)
+            || ![&p.reader_sha256, &p.source_review_sha256].iter().all(|s| {
+                s.len() == 64
+                    && s.bytes()
+                        .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+            })
+    }) {
         return Err(ApiError::invalid());
     }
     if let Some(plan) = &c.acquisition {
@@ -235,6 +257,9 @@ fn retain(root: &Path, owner: &str, capture: Capture) -> Result<Value, ApiError>
         "vehicle":capture.vehicle,"adapter":capture.adapter,"events":capture.events});
     if let Some(plan) = &capture.acquisition {
         doc["acquisition"] = json!(plan);
+    }
+    if let Some(p) = &capture.provenance {
+        doc["provenance"] = json!(p);
     }
     let raw = serde_json::to_vec(&doc).map_err(|_| unavailable())?;
     if raw.len() > CAPTURE_LIMIT {
@@ -381,6 +406,29 @@ pub(super) fn inspect(root: &Path, owner: &str, id: &str) -> Result<Option<Value
         json!({"capture_id":id,"raw_integrity_verified":true,"status":"raw_pending_decode","capture":doc,
         "limits":"Unparsed owner-supplied replies and vehicle claims. A reported protocol is not a verified capability. No ECU/metric binding, complete DTC list or healthy verdict. Inspect or decode with the owner-scoped offline tools."}),
     ))
+}
+
+pub(super) fn validate_value(value: &Value) -> Result<(), ApiError> {
+    let capture: Capture =
+        serde_json::from_value(value.clone()).map_err(|_| ApiError::invalid())?;
+    validate(&capture)
+}
+
+pub(super) fn retain_checked(
+    root: &Path,
+    owner: &str,
+    store: &store::Store,
+    value: Value,
+) -> Result<Value, ApiError> {
+    let capture: Capture = serde_json::from_value(value).map_err(|_| ApiError::invalid())?;
+    vehicles::check_capture(
+        store,
+        owner,
+        &capture.vehicle.reference,
+        &capture.vehicle.dataset,
+        capture.vehicle.year,
+    )?;
+    retain(root, owner, capture)
 }
 
 pub(super) async fn upload(

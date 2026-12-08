@@ -257,3 +257,7 @@ GM GMLAN monitor handling now adds twelve reviewed CAN exceptions and owner-scop
 Standard emissions faults now have separate CAN-count and legacy-fragment interpretation, with raw per-ECU/category/negative states exposed to AI and the authenticated helper. Frame00 interpretation validates the PID/frame echo and applies the 24 reviewed core formulas while retaining storage-validity and source issues. See [fault and freeze-frame scope](diagnostics/README.md#classic-emissions-faults-and-freeze-frames). Current verification passes 333 Python tests, 14 focused backend checks and 59 source-backed MCP calls; physical validation remains deferred.
 
 The [Montero/Traverse data release](docs/obd-priority-release.md) includes a self-contained Linux backend/catalog bundle, all 25 US year cards, source attribution and offline rebuild instructions.
+
+Private OBD failure reports support explicit payload review, retained retry drafts,
+scoped user outcomes and separately previewed redacted sharing. See
+[the problem-report guide](docs/obd-problem-reports.md).

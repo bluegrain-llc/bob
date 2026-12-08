@@ -5205,3 +5205,175 @@ async fn camera_switch_refreshes_video_capability_within_the_same_turn() {
         f.assert_clean();
     }
 }
+
+#[tokio::test]
+async fn consented_problem_reports_are_owner_scoped_idempotent_and_available_to_helper() {
+    use serde_json::json;
+    use sha2::{Digest, Sha256};
+    let f = Fixture::new("", Duration::ZERO, StatusCode::OK).await;
+    let id = uuid::Uuid::new_v4().to_string();
+    let body = json!({"schema_version":1,"id":id,"created_at":"2026-12-08T12:00:00Z",
+        "claims":{"evidence_origin":"simulator","operation":"core_readings","symptom":"VIN SECRET-VIN adapter failure","expected":"RPM","observed_behavior":"no data","engine":"private-engine","transmission":"","controller":""},
+        "reporter_version":{"app_version":"0.9.0","reader_sha256":"a".repeat(64),"source_review_sha256":"b".repeat(64)},
+        "capture":{"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"private-car","dataset":"Ford-F-150","year":2000},"adapter":"USB private-serial","events":[{"observed_at":"2026-12-08T12:00:00Z","protocol":6,"request":"010C","text":"NO DATA\r"}]}});
+    let http = reqwest::Client::new();
+    assert_eq!(
+        http.post(format!("{}/v1/diagnostics/reports", f.url))
+            .json(&body)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    let response = f.post_json("/v1/diagnostics/reports", body.clone()).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let receipt: serde_json::Value = response.json().await.unwrap();
+    assert_eq!(receipt["id"], id);
+    assert_eq!(
+        f.post_json("/v1/diagnostics/reports", body.clone())
+            .await
+            .json::<serde_json::Value>()
+            .await
+            .unwrap(),
+        receipt
+    );
+    let private = http
+        .get(format!("{}/v1/diagnostics/reports/{id}", f.url))
+        .bearer_auth(&f.config.bearer_token)
+        .send()
+        .await
+        .unwrap()
+        .json::<serde_json::Value>()
+        .await
+        .unwrap();
+    assert_eq!(
+        private["report"]["user_claims"]["evidence_origin"],
+        "simulator"
+    );
+    assert_eq!(private["raw_evidence"]["raw_integrity_verified"], true);
+    assert_eq!(
+        private["raw_evidence"]["capture"]["events"][0]["text"],
+        "NO DATA\r"
+    );
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let helper = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Find the report",
+                "diagnostics.query",
+                json!({"operation":"problem_reports","query":id,"dataset":"","year":""}),
+            ),
+        )
+        .await;
+    assert_eq!(helper.status(), StatusCode::OK);
+    let helper: serde_json::Value = helper.json().await.unwrap();
+    assert_eq!(helper["results"][0], private);
+    let store = rusqlite::Connection::open(f.config.work_root.with_extension("sqlite3")).unwrap();
+    let other_token = "report-other-owner-token-0000000000000000";
+    store
+        .execute(
+            "INSERT INTO users(id,token_hash) VALUES(?1,?2)",
+            rusqlite::params![
+                uuid::Uuid::new_v4().to_string(),
+                Sha256::digest(other_token.as_bytes()).to_vec()
+            ],
+        )
+        .unwrap();
+    let outcome = json!({"schema_version":1,"id":uuid::Uuid::new_v4().to_string(),"created_at":"2026-12-08T12:10:00Z","result":"worked","note":"private-outcome-note"});
+    for path in [
+        format!("/v1/diagnostics/reports/{id}"),
+        format!("/v1/diagnostics/reports/{id}/export"),
+    ] {
+        assert_eq!(
+            http.get(format!("{}{path}", f.url))
+                .bearer_auth(other_token)
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::NOT_FOUND
+        );
+    }
+    assert_eq!(
+        http.post(format!("{}/v1/diagnostics/reports/{id}/outcomes", f.url))
+            .bearer_auth(other_token)
+            .json(&outcome)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    let result = f
+        .post_json(
+            &format!("/v1/diagnostics/reports/{id}/outcomes"),
+            outcome.clone(),
+        )
+        .await;
+    assert_eq!(result.status(), StatusCode::OK);
+    let result: serde_json::Value = result.json().await.unwrap();
+    assert_eq!(result["scope"]["report_id"], id);
+    assert_eq!(result["physical_validation"], false);
+    assert_eq!(
+        f.post_json(&format!("/v1/diagnostics/reports/{id}/outcomes"), outcome)
+            .await
+            .json::<serde_json::Value>()
+            .await
+            .unwrap(),
+        result
+    );
+    let shared = http
+        .get(format!("{}/v1/diagnostics/reports/{id}/export", f.url))
+        .bearer_auth(&f.config.bearer_token)
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    for secret in [
+        "SECRET-VIN",
+        "private-car",
+        "private-serial",
+        "private-engine",
+        "private-outcome-note",
+        &id,
+        receipt["capture_id"].as_str().unwrap(),
+    ] {
+        assert!(!shared.contains(secret), "{secret}");
+    }
+    let mut spoof = body.clone();
+    spoof["owner"] = json!("other");
+    assert_eq!(
+        f.post_json("/v1/diagnostics/reports", spoof).await.status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    let mut changed = body;
+    changed["claims"]["symptom"] = json!("changed");
+    assert_eq!(
+        f.post_json("/v1/diagnostics/reports", changed)
+            .await
+            .status(),
+        StatusCode::CONFLICT
+    );
+    let mut unknown = outcome_for_test();
+    unknown["result"] = json!("verified_all_engines");
+    assert_eq!(
+        f.post_json(&format!("/v1/diagnostics/reports/{id}/outcomes"), unknown)
+            .await
+            .status(),
+        StatusCode::BAD_REQUEST
+    );
+    f.assert_clean();
+}
+fn outcome_for_test() -> serde_json::Value {
+    serde_json::json!({"schema_version":1,"id":uuid::Uuid::new_v4().to_string(),"created_at":"2026-12-08T12:20:00Z","result":"inconclusive","note":""})
+}
