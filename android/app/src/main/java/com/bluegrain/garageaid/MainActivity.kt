@@ -312,23 +312,16 @@ class MainActivity : ComponentActivity() {
             title = { Text(if (firstRun) "Welcome to GarageAid" else "Helper name") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text("Choose what to call your helper. Speech and replies use English.")
-                    AssistantName.choices.forEach { name ->
-                        Row(Modifier.fillMaxWidth().selectable(chosen == name, enabled = editable, role = Role.RadioButton, onClick = { chosen = name }).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(chosen == name, null, enabled = editable)
-                            Text(name)
-                        }
-                    }
-                    Text("Say: $chosen, wake up. Then ask a question or say take a photo.")
+                    AssistantNameInput(chosen, { chosen = it }, enabled = editable)
                     if (!editable) Text("Stop and save the video before changing the helper name.")
                     else if (state.running) Text("Listening will stop when you save the new name.")
                 }
             },
-            confirmButton = { TextButton(enabled = editable, onClick = {
+            confirmButton = { TextButton(enabled = editable && AssistantName.valid(chosen), onClick = {
                 if (GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@TextButton
                 if (GarageAidRuntime.state.value.running) stop()
                 prefs.helperName = chosen
-                GarageAidRuntime.state.update { it.copy(helperName = chosen) }
+                GarageAidRuntime.state.update { it.copy(helperName = prefs.helperName) }
                 settingsRevision++; showHelperSetup = false; setting = null
             }) { Text(if (firstRun) "Continue" else "Save") } },
             dismissButton = { if (!firstRun) TextButton(onClick = { showHelperSetup = false; setting = null }) { Text("Cancel") } },

@@ -70,7 +70,10 @@ class GarageAidPreferences(context: Context) {
     val helperNameConfigured: Boolean get() = data.contains("helper_name")
     var helperName: String
         get() = data.getString("helper_name", AssistantName.DEFAULT)?.takeIf(AssistantName::valid) ?: AssistantName.DEFAULT
-        set(value) { require(AssistantName.valid(value)); data.edit().putString("helper_name", value).commit() }
+        set(value) { require(AssistantName.valid(value)); data.edit().putString("helper_name", AssistantName.normalize(value)).commit() }
+    var setupNameDraft: String
+        get() = data.getString("setup_name_draft", null) ?: if (helperNameConfigured) helperName else ""
+        set(value) { data.edit().putString("setup_name_draft", value).commit() }
     internal val connection: ServerConnection get() {
         val snapshot = data.all
         return ServerConnection(snapshot["server"] as? String ?: BuildConfig.DEFAULT_SERVER_URL,
@@ -139,7 +142,7 @@ class GarageAidPreferences(context: Context) {
         get() = data.getInt("setup_step", 0).coerceIn(0, 5)
         set(value) { data.edit().putInt("setup_step", value.coerceIn(0, 5)).commit() }
     val setupComplete: Boolean get() = data.getBoolean("setup_complete", data.contains("helper_name"))
-    fun finishSetup() { check(data.edit().putBoolean("setup_complete", true).putInt("setup_step", 0).commit()) }
+    fun finishSetup() { check(data.edit().putBoolean("setup_complete", true).putInt("setup_step", 0).remove("setup_name_draft").commit()) }
     var wanted: Boolean
         get() = data.getBoolean("wanted", false)
         set(value) { data.edit().putBoolean("wanted", value).apply() }

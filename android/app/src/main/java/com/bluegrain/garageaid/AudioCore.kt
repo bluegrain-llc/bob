@@ -23,8 +23,11 @@ object WakePhrases {
         if (before.isEmpty()) return false
         val words = before.split(' ')
         if (words.size > CommandRouter.normalized(helperName).split(' ').size + 1) return false
-        if (words.any { it in setOf("no", "not", "never", "don", "dont", "can", "cannot", "if", "say", "said") }) return false
-        return AssistantName.choices.none { it != helperName && CommandRouter.normalized(it) == before }
+        if (words.any { it in AssistantName.reservedWords }) return false
+        val name = CommandRouter.normalized(helperName)
+        // Repairs were checked for the original suggestions. Custom names need an exact positive name.
+        if (AssistantName.choices.none { CommandRouter.normalized(it) == name }) return before == name
+        return AssistantName.choices.none { CommandRouter.normalized(it) != CommandRouter.normalized(helperName) && CommandRouter.normalized(it) == before }
     }
 
 }
