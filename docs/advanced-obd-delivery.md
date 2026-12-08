@@ -18,8 +18,13 @@ source-pack recipe inputs; the tested implementation and pack inputs are unchang
 | [#43](https://github.com/bluegrain-llc/bob/issues/43), [PR #88](https://github.com/bluegrain-llc/bob/pull/88) | Five searchable capability/export maps retain primary app identities, dated versions, adapter limits and eight actionable evidence/profile gaps. | [Reader guide](reader-capabilities.md), [map and evidence hashes](../diagnostics/reader-capabilities.json). Includes DiagZone Android/iOS, Car Scanner iOS, OBD Fusion iOS and GarageAid's comparison boundary. Activated packages/sessions remain conditionally unavailable; no vendor importer or DiagZone parity is delivered. |
 | [#44](https://github.com/bluegrain-llc/bob/issues/44), [PR #89](https://github.com/bluegrain-llc/bob/pull/89) | A separate Linux owner CLI prepares exact-image backups/diffs, requires packet simulation and local consent, then supports bounded serial programming, interruption reconciliation and explicit recovery. MCP can inspect the private plan only. | [Programming guide](../diagnostics/PROGRAMMING.md), [exact source/build profile](../diagnostics/programming_sources.json), [executor checks](../diagnostics/test_programming.py). Restricted to Speeduino v0.4 / stock Mega2560 R3 / stock 16U2 / STK500v2 and source builds 202501.6/.7. No physical ECU was programmed. |
 
-Each module reply retains its source-functions hash, exact request/protocol/
-transmit/response route, discovery evidence and unresolved session state.
+Each module result retains its source-functions hash, raw main application
+reply, interpretation status and static recipe: request, allowed protocols,
+transmit/response route and required discovery predicates. The selected
+protocol and supplied discovery replies are validated inputs, not echoed
+observations. Callers must preserve those inputs with the raw capture/private
+report when they need an audit of the actual observations. Session trust
+remains unresolved.
 Source examples do not bind a metric to an installed engine/controller.
 Negative, gateway-restricted, partial and wrong-route replies stay explicit.
 [Private reports](obd-problem-reports.md) link later owner claims to the exact
