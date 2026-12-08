@@ -15,7 +15,6 @@ import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
-import java.util.concurrent.atomic.AtomicInteger
 
 internal class ObdTransportException(message: String) : IOException(message)
 
@@ -27,6 +26,7 @@ internal interface ObdConnector {
 }
 internal interface ObdLink : Closeable {
     fun available(): Int
+    fun pollReceived(): Int?
     suspend fun read(): Int
     suspend fun write(bytes: ByteArray)
 }
@@ -44,6 +44,7 @@ internal class ObdTcpConnector(private val host: String, private val port: Int) 
             val input = socket.getInputStream(); val output = socket.getOutputStream()
             object : ObdLink {
                 override fun available() = input.available()
+                override fun pollReceived() = if (input.available() > 0) input.read().takeIf { it >= 0 } else null
                 override suspend fun read() = input.read()
                 override suspend fun write(bytes: ByteArray) { output.write(bytes); output.flush() }
                 override fun close() = socket.close()
@@ -54,25 +55,38 @@ internal class ObdTcpConnector(private val host: String, private val port: Int) 
 
 /** Bounded callback-to-reader queue; disconnect preserves the already received prefix. */
 internal class ObdBytePipe(private val capacity: Int = 16 * 1024) {
-    private val bytes = Channel<Int>(capacity)
-    private val count = AtomicInteger()
-    fun available() = count.get()
+    private val bytes = ArrayDeque<Int>()
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+    private var failure: IOException? = null
+    @Synchronized fun available() = bytes.size
+    @Synchronized fun poll(): Int? = if (bytes.isEmpty()) null else bytes.removeFirst()
     @Synchronized fun receive(packet: ByteArray) {
+        if (failure != null || packet.isEmpty()) return
         for (byte in packet) {
-            count.incrementAndGet()
-            if (!bytes.trySend(byte.toInt() and 255).isSuccess) {
-                count.decrementAndGet()
+            if (bytes.size == capacity) {
                 fail(ObdTransportException("Bluetooth response queue overflow. Reconnect the adapter"))
                 return
             }
+            bytes.addLast(byte.toInt() and 255)
         }
+        wake.trySend(Unit)
     }
     suspend fun read(): Int {
-        val byte = withTimeoutOrNull(100) { bytes.receive() } ?: throw SocketTimeoutException()
-        count.decrementAndGet()
-        return byte
+        val until = System.nanoTime() + 100_000_000L
+        while (true) {
+            synchronized(this) {
+                poll()?.let { return it }
+                failure?.let { throw it }
+            }
+            // Only a wake token can race cancellation; payload stays in the synchronized queue.
+            val remaining = (until - System.nanoTime()) / 1_000_000
+            if (remaining <= 0 || withTimeoutOrNull(remaining) { wake.receive(); true } != true) throw SocketTimeoutException()
+        }
     }
-    fun fail(error: IOException = ObdTransportException("The Bluetooth adapter disconnected")) { bytes.close(error) }
+    @Synchronized fun fail(error: IOException = ObdTransportException("The Bluetooth adapter disconnected")) {
+        if (failure == null) failure = error
+        wake.trySend(Unit)
+    }
 }
 
 internal object ObdCxProfile {
@@ -124,6 +138,7 @@ internal class ObdGattLink(private val driver: ObdGattDriver) : ObdLink {
         driver.events.await("subscribe")
     }
     override fun available() = driver.pipe.available()
+    override fun pollReceived() = driver.pipe.poll()
     override suspend fun read() = driver.pipe.read()
     override suspend fun write(bytes: ByteArray) {
         // Default ATT MTU is 23: acknowledged writes carry at most 20 bytes.
@@ -165,6 +180,7 @@ internal class ObdStreamLink(private val input: java.io.InputStream, private val
         }
     }
     override fun available() = pipe.available()
+    override fun pollReceived() = pipe.poll()
     override suspend fun read() = pipe.read()
     override suspend fun write(bytes: ByteArray) { boundedBluetooth(closeConnection, 3000) { output.write(bytes); output.flush() } }
     override fun close() { pipe.fail(); runCatching(closeConnection) }

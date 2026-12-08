@@ -4,6 +4,9 @@ import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.IOException
+import kotlin.coroutines.CoroutineContext
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 class ObdBluetoothTest {
     private class GattFixture : ObdGattDriver {
@@ -95,6 +98,7 @@ class ObdBluetoothTest {
         try { ObdReader.discover(connector(fixture), onRetained = { retained = it }, commandMillis = 30); fail("Missing acknowledgement accepted") }
         catch (_: IOException) { /* bounded command failure */ }
         assertEquals(listOf("ATD"), fixture.commands)
+        assertEquals("OK\r", retained!!.setupEvents.single().text)
         assertFalse(retained!!.setupEvents.single().complete)
         assertTrue(retained!!.interrupted)
         assertTrue(fixture.closed)
@@ -144,6 +148,90 @@ class ObdBluetoothTest {
         assertEquals(2, retained!!.discoveredProtocol)
         assertTrue(retained!!.interrupted)
         assertTrue(fixture.closed)
+    }
+    @Test fun pendingWriteAcknowledgementCancellationRetainsAlreadyReceivedNotification() = runBlocking {
+        val fixture = GattFixture().apply { acknowledgeWrite = false }
+        var retained: ObdRead? = null
+        val job = launch { ObdReader.discover(connector(fixture), onRetained = { retained = it }) }
+        try {
+            withTimeout(2000) { while (fixture.pipe.available() == 0) delay(1) }
+            job.cancelAndJoin()
+            assertEquals("OK\r", retained!!.setupEvents.single().text)
+            assertFalse(retained!!.setupEvents.single().complete)
+            assertTrue(fixture.closed)
+        } finally { job.cancelAndJoin() }
+    }
+    @Test fun failedVehicleWriteAcknowledgementRetainsItsRawReply() = runBlocking {
+        val fixture = GattFixture().apply {
+            val original = response
+            // Acknowledgements are inserted explicitly so only discovery is rejected.
+            acknowledgeWrite = false
+            response = { command ->
+                events.event("write", if (command == "0100") 5 else 0)
+                original(command)
+            }
+        }
+        var retained: ObdRead? = null
+        try { ObdReader.discover(connector(fixture), onRetained = { retained = it }); fail("Rejected write accepted") }
+        catch (_: IOException) { }
+        assertEquals("0100", retained!!.setupEvents.last().command)
+        assertEquals("7E8 06 41 00 FF FF FF FF\r", retained!!.setupEvents.last().text)
+        assertFalse(retained!!.setupEvents.last().complete)
+        assertTrue(fixture.closed)
+    }
+    @Test fun rejectedQuantityWriteRetainsItsReplyAndInterruptedEventIndex() = runBlocking {
+        val fixture = GattFixture().apply {
+            val original = response
+            acknowledgeWrite = false
+            response = { command ->
+                events.event("write", if (command == "010C") 5 else 0)
+                if (command == "010C") "7E8 04 41 0C 1A F8\r>" else original(command)
+            }
+        }
+        var retained: ObdRead? = null
+        val read = ObdReader.snapshot(connector(fixture), ObdEcu(6, "7E8"), onRetained = { retained = it })
+        assertTrue(read.interrupted)
+        assertEquals("010C", retained!!.events.last().request)
+        assertEquals("7E8 04 41 0C 1A F8\r", retained!!.events.last().text)
+        val rpm = retained!!.results.single { it.request == "010C" }
+        assertEquals("interrupted", rpm.status)
+        assertEquals(retained!!.events.lastIndex, rpm.eventIndex)
+        assertTrue(fixture.closed)
+    }
+    @Test fun cancellationBetweenWakeDeliveryAndResumeCannotConsumePayload() {
+        val tasks = LinkedBlockingQueue<Runnable>()
+        val dispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) { tasks.add(block) }
+        }
+        val scope = CoroutineScope(SupervisorJob() + dispatcher)
+        val pipe = ObdBytePipe()
+        val read = scope.async { pipe.read() }
+        try {
+            checkNotNull(tasks.poll(1, TimeUnit.SECONDS)).run()
+            pipe.receive(byteArrayOf(65))
+            // The wake is delivered, but its continuation has not resumed yet.
+            read.cancel()
+            checkNotNull(tasks.poll(1, TimeUnit.SECONDS)).run()
+            assertTrue(read.isCompleted)
+            assertTrue(read.isCancelled)
+            assertEquals(1, pipe.available())
+            assertEquals(65, pipe.poll())
+            assertEquals(0, pipe.available())
+        } finally {
+            scope.cancel()
+            while (true) (tasks.poll() ?: break).run()
+        }
+    }
+    @Test fun emptyNotificationsCannotExtendTheReadPollForever() = runBlocking {
+        val pipe = ObdBytePipe()
+        val producer = launch(Dispatchers.Default) { while (isActive) { pipe.receive(byteArrayOf()); delay(1) } }
+        try {
+            withTimeout(1000) {
+                try { pipe.read(); fail("Empty pipe produced a byte") }
+                catch (_: java.net.SocketTimeoutException) { /* locally bounded poll */ }
+            }
+            assertEquals(0, pipe.available())
+        } finally { producer.cancelAndJoin() }
     }
     @Test fun byteQueuePreservesPrefixAndRejectsOverflow() = runBlocking {
         val pipe = ObdBytePipe(4)

@@ -35,16 +35,18 @@ internal object ObdReader {
             if (link.available() != 0) throw IOException("Unexpected adapter data. Reconnect the adapter")
             unfinished = ""
             val until = minOf(deadline, System.nanoTime() + commandMillis * 1_000_000)
-            val remainingMillis = ((until - System.nanoTime()) / 1_000_000).coerceAtLeast(1)
-            if (withTimeoutOrNull(remainingMillis) { link.write((command + "\r").toByteArray(Charsets.US_ASCII)); true } != true)
-                throw IOException("The adapter write timed out")
             val reply = StringBuilder()
+            var promptSeen = false
             try {
+                val remainingMillis = ((until - System.nanoTime()) / 1_000_000).coerceAtLeast(1)
+                if (withTimeoutOrNull(remainingMillis) { link.write((command + "\r").toByteArray(Charsets.US_ASCII)); true } != true)
+                    throw IOException("The adapter write timed out")
                 while (System.nanoTime() < until) {
                     active()
                     val byte = try { link.read() } catch (_: SocketTimeoutException) { continue }
                     if (byte < 0) throw IOException("The adapter disconnected")
                     if (byte == '>'.code) {
+                        promptSeen = true
                         if (link.available() != 0) throw IOException("Unexpected data after the adapter response")
                         return reply.toString()
                     }
@@ -53,7 +55,16 @@ internal object ObdReader {
                     reply.append(byte.toChar()); received++
                 }
                 throw IOException("The adapter timed out")
-            } finally { unfinished = reply.toString() }
+            } finally {
+                // A response can arrive before its GATT write acknowledgement or cancellation.
+                while (!promptSeen && reply.length < 8192) {
+                    val byte = try { link.pollReceived() } catch (_: IOException) { null } ?: break
+                    if (byte == '>'.code) { promptSeen = true; break }
+                    if (byte !in 9..13 && byte !in 32..126) break
+                    reply.append(byte.toChar()); received++
+                }
+                unfinished = reply.toString()
+            }
         }
         suspend fun setup(trace: MutableList<ObdSetupEvent> = mutableListOf()): Pair<Int, String> {
             suspend fun setupExchange(command: String): String {

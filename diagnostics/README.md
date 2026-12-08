@@ -2650,7 +2650,10 @@ In **Devices → OBD-II**, explicitly select **Bluetooth Classic · ELM SPP** or
 **BLE · OBDLink CX**. This is an advanced adapter setting, separate from initial
 setup. Explain and request Nearby devices access only here. Android 11 requires
 location permission for scanning; the app does not derive physical location.
-Denied access leaves Wi-Fi available and provides Android settings recovery.
+Denied access leaves Wi-Fi available. **Open GarageAid permission settings**
+opens this app’s settings; choose Permissions and allow Nearby devices (or
+Location for Android 11 scanning), return and retry. This also recovers when
+Android stops showing a permission prompt after repeated denial.
 Permission approval alone never scans, pairs, reads a vehicle or uploads data.
 
 Choose a paired device, scan for nearby devices, or enter a known Bluetooth
@@ -2674,7 +2677,9 @@ is bounded to 12 seconds and blocking writes to three seconds. BLE serializes
 connection, service discovery, profile validation, CCCD subscription and writes;
 each GATT callback has a 12-second bound, while an ELM command's eight-second
 bound includes its write acknowledgement. Default-MTU writes use chunks of at
-most 20 bytes. Notification fragments and Classic stream fragments feed the
+most 20 bytes. A failed write acknowledgement still retains notification bytes already
+received. Poll timeouts wait on wake signals; payload bytes remain in a
+synchronized queue until consumed. Notification and Classic fragments feed the
 same prompt/framing parser, per-ECU support plan and raw-retention path as TCP.
 A callback queue has 16 entries; each byte queue has a 16 KiB ceiling. Overflow,
 disconnect, missing/rejected callbacks, unsupported properties and permission

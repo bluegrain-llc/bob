@@ -2,6 +2,7 @@ package com.bluegrain.garageaid
 
 import android.content.Intent
 import android.provider.Settings
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.Lifecycle
@@ -41,7 +42,9 @@ import java.util.UUID
     var devices by remember { mutableStateOf(emptyList<ObdBluetoothDevice>()) }
     var permissionRevision by remember { mutableIntStateOf(0) }
     val bluetoothAllowed = remember(permissionRevision) { ObdBluetooth.permitted(context) }
-    val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+    var permissionDenied by rememberSaveable { mutableStateOf(false) }
+    val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        permissionDenied = grants.values.any { !it }
         permissionRevision++
     }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -195,6 +198,10 @@ import java.util.UUID
                 if (!bluetoothAllowed) TextButton(enabled = !busy, onClick = {
                     permissionRequest.launch(ObdBluetoothPolicy.permissions(android.os.Build.VERSION.SDK_INT, false))
                 }) { Text("Allow Nearby devices access") }
+                if (permissionDenied || !bluetoothAllowed) Text("If Android no longer shows a permission prompt, open GarageAid app settings → Permissions and allow Nearby devices (or Location for Android 11 scanning). Return here and retry; Wi-Fi remains available.")
+                TextButton(enabled = !busy, onClick = {
+                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }) { Text("Open GarageAid permission settings") }
                 TextButton(enabled = !busy, onClick = {
                     context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }) { Text("Open Android Bluetooth settings") }
