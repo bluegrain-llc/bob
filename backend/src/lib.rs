@@ -30,6 +30,8 @@ mod elm_capture;
 mod environment;
 mod gemini;
 mod gemini_live;
+mod honda_read;
+mod honda_suite_read;
 mod model_output;
 mod openai;
 mod phone_analysis;
@@ -306,6 +308,7 @@ pub fn app(config: Config) -> anyhow::Result<Router> {
         anyhow::ensure!(
             ![
                 "phone-captures.sqlite3",
+                "honda-captures.sqlite3",
                 "captures.sqlite3",
                 "capture-metrics.sqlite3",
                 "captures",
@@ -376,6 +379,11 @@ pub fn app(config: Config) -> anyhow::Result<Router> {
             "/v1/diagnostics/reports/{id}/export",
             get(problem_reports::export),
         )
+        .route(
+            "/v1/diagnostics/honda-captures",
+            post(honda_read::submit).layer(DefaultBodyLimit::max(16384)),
+        )
+        .route("/v1/diagnostics/honda-captures/{id}", get(honda_read::get))
         .route("/v1/socket", get(websocket::upgrade))
         .route("/v1/ask", post(ask))
         .route_layer(middleware::from_fn_with_state(state.clone(), authorize))

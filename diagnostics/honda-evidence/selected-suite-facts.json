@@ -1,0 +1,74 @@
+{
+  "source_review": "honda-suite-reviews.json",
+  "reuse": "Independently expressed two selected numeric interoperability facts; no OEM database or descriptions distributed.",
+  "recipes": [
+    {
+      "id": "CANCVT:8961:3667",
+      "system": "CANCVT",
+      "family": "VCAN",
+      "identifier": 8961,
+      "signal": 3667,
+      "symbol": "TATF",
+      "unit": "degC",
+      "packet_data_bytes": 36,
+      "parts": [
+        {
+          "part": 0,
+          "offset": 26,
+          "mask": 255
+        }
+      ],
+      "converter_id": 3177,
+      "equation": 0,
+      "coefficients": [
+        1.0,
+        -40.0
+      ],
+      "request_hex": "222301",
+      "positive_echo": "622301",
+      "protocols": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "installed_identity_binding": null,
+      "transmit_id": null,
+      "receive_id": null
+    },
+    {
+      "id": "CANFI:9744:6258",
+      "system": "CANFI",
+      "family": "VCAN",
+      "identifier": 9744,
+      "signal": 6258,
+      "symbol": "ECT",
+      "unit": "degC",
+      "packet_data_bytes": 54,
+      "parts": [
+        {
+          "part": 0,
+          "offset": 11,
+          "mask": 255
+        }
+      ],
+      "converter_id": 2577,
+      "equation": 0,
+      "coefficients": [
+        1.0,
+        -40.0
+      ],
+      "request_hex": "222610",
+      "positive_echo": "622610",
+      "protocols": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "installed_identity_binding": null,
+      "transmit_id": null,
+      "receive_id": null
+    }
+  ]
+}

@@ -2634,8 +2634,11 @@ fallback zeros are not promoted to measurements. Raw-only fields retain raw
 integers. The numeric range is not a healthy range.
 
 Native `diagnostics.query(operation="references", ...)` exposes family and
-inventory references to the AI/helper; it does not run this new numerical
-decoder. Numerical interpretation is currently through the offline MCP tools.
+inventory references to the AI/helper. Native `diagnostics.honda_read` now
+interprets the reviewed VCAN/VKWP exact-selector path and proprietary9600 rows
+over supplied bytes, or reads one authenticated owner capture. See
+[Honda checkpoint preparation](HONDA-CHECKPOINTS.md) for arguments, pinned
+source prerequisites, owner upload boundaries and remaining issue gaps.
 Use `honda-suite:inventory` or an exact system reference such as
 `honda-suite:ACL`. The source/local-query boundary and missing vehicle mapping
 stay attached to results.

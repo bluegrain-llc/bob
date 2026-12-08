@@ -5802,3 +5802,38 @@ with sqlite3.connect(root/'references.sqlite3') as db:
     );
     f.assert_clean();
 }
+
+#[tokio::test]
+async fn honda_owner_upload_is_immutable_scoped_and_readable_by_native_helper() {
+    tokio::time::timeout(Duration::from_secs(30), async {
+        use serde_json::json;
+        use sha2::{Digest,Sha256};
+        let f=Fixture::new("",Duration::ZERO,StatusCode::OK).await;
+        let http=reqwest::Client::builder().timeout(Duration::from_secs(3)).build().unwrap();
+        let id=uuid::Uuid::new_v4().to_string();
+        let body=json!({"schema_version":1,"id":id,"observed_at":"2026-12-08T01:00:00Z","origin":"generated",
+            "vehicle_claim":{"reference":"private-honda","dataset":"Honda-Civic","year":2000,"engine":"unknown","controller":"unknown","transmission":"unknown"},
+            "reading":{"recipe_id":"proprietary9600:32","request_hex":"20052010AB","reply_hex":"00137F7F0000000000000000000000000000EF","rpm_variant":"source_obd2","protocol":null,"converter_id":null}});
+        let url=format!("{}/v1/diagnostics/honda-captures",f.url);
+        assert_eq!(http.post(&url).json(&body).send().await.unwrap().status(),StatusCode::UNAUTHORIZED);
+        let response=f.post_json("/v1/diagnostics/honda-captures",body.clone()).await;
+        let status=response.status();let receipt:serde_json::Value=response.json().await.unwrap();assert_eq!(status,StatusCode::OK,"{receipt}");
+        assert_eq!(receipt["capture"],body);assert_eq!(receipt["vehicle_claim_verified"],false);
+        assert!(receipt["interpretation"]["selected_value"].is_null());
+        assert_eq!(receipt["interpretation"]["metrics"][0]["value_candidate"]["value"],-100.0);
+        assert_eq!(f.post_json("/v1/diagnostics/honda-captures",body.clone()).await.json::<serde_json::Value>().await.unwrap(),receipt);
+        let device=uuid::Uuid::new_v4();let session=uuid::Uuid::new_v4();f.session(session,false).await;f.select(device,session,1).await;
+        let args=json!({"recipe_id":null,"request_hex":null,"reply_hex":null,"rpm_variant":null,"protocol":null,"converter_id":null,"capture_id":id});
+        let helper=f.post_json("/v1/tools",f.tool_body(device,session,1,"Inspect my Honda capture","diagnostics.honda_read",args.clone())).await;
+        assert_eq!(helper.status(),StatusCode::OK);assert_eq!(helper.json::<serde_json::Value>().await.unwrap(),receipt);
+        let other="honda-other-owner-token-000000000000000000";
+        let store=rusqlite::Connection::open(f.config.work_root.with_extension("sqlite3")).unwrap();
+        store.execute("INSERT INTO users(id,token_hash) VALUES(?1,?2)",rusqlite::params![uuid::Uuid::new_v4().to_string(),Sha256::digest(other.as_bytes()).to_vec()]).unwrap();
+        assert_eq!(http.get(format!("{url}/{id}")).bearer_auth(other).send().await.unwrap().status(),StatusCode::NOT_FOUND);
+        let mut changed=body.clone();changed["vehicle_claim"]["engine"]=json!("changed");assert_eq!(f.post_json("/v1/diagnostics/honda-captures",changed).await.status(),StatusCode::CONFLICT);
+        let mut spoofed=body.clone();spoofed["owner"]=json!("other");assert_eq!(f.post_json("/v1/diagnostics/honda-captures",spoofed).await.status(),StatusCode::UNPROCESSABLE_ENTITY);
+        let setup=uuid::Uuid::new_v4();f.session(setup,true).await;f.select(device,setup,2).await;
+        assert!(!f.post_json("/v1/tools",f.tool_body(device,setup,2,"Inspect capture","diagnostics.honda_read",args)).await.status().is_success());
+        f.assert_clean();
+    }).await.expect("Honda API test exceeded 30 seconds");
+}

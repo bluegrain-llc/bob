@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "id": "honda-checkpoints-v1",
+  "files": {
+    "epa-configurations.json": {
+      "sha256": "ae4c2b23d834d80618058a77af181730f160413736899e2d27335ad6353d4396",
+      "bytes": 162870,
+      "repository": "DOE/EPA",
+      "revision": "b8d177982bdee2decec93e06f83dfbae00bb791fcacb3ecac265447e0c59c23a"
+    },
+    "opendbc/LICENSE": {
+      "sha256": "6543c4a66b46affddae1b9ae1e1992687f0b7191e74ba3a7235388b9f42a6d13",
+      "bytes": 1059,
+      "repository": "commaai/opendbc",
+      "revision": "7ee5b97b6e8b6d456c2c257bf55ec481d99de42c"
+    },
+    "opendbc/opendbc/car/honda/fingerprints.py": {
+      "sha256": "aadfd5e618987a8d5dfec5293e398965c3f9c2f3cb88e741ee38f74b350e11bb",
+      "bytes": 37305,
+      "repository": "commaai/opendbc",
+      "revision": "7ee5b97b6e8b6d456c2c257bf55ec481d99de42c"
+    },
+    "opendbc/opendbc/car/honda/values.py": {
+      "sha256": "a5d0751c7a6c96aac98c01bede69dddb80ee5a5f741b3de98b3b912e6a8eb285",
+      "bytes": 20514,
+      "repository": "commaai/opendbc",
+      "revision": "7ee5b97b6e8b6d456c2c257bf55ec481d99de42c"
+    },
+    "selected-suite-facts.json": {
+      "sha256": "66f0b6ea818a2cbd866b3f45eec528fdc1462842d0f27474b343136919724df7",
+      "bytes": 1540,
+      "repository": "huhwhatbruh/HondaDiagnosticSuite",
+      "revision": "60d26aed0434fec9b1a7f1da6e9c32cab18a225d"
+    },
+    "manufacturer-facts.json": {
+      "sha256": "b963cd39d7821829c45bb2f83c96337e19eca29a60dd5d11344cdcece9a05a05",
+      "bytes": 2753,
+      "repository": "GarageAid selected primary source facts",
+      "revision": "2026-12-08"
+    },
+    "temperature-oracle.json": {
+      "sha256": "b2325a78f5843454419db392621875965921922245315f0357c363a72c297aed",
+      "bytes": 2223,
+      "repository": "GarageAid independent Decimal test oracle",
+      "revision": "2026-12-08"
+    },
+    "route-requirements.json": {
+      "sha256": "6d0dc493af4e92485abaaf4246d4452397666f50bef57ed8b405ed002adeca4e",
+      "bytes": 2789,
+      "repository": "GarageAid selected primary source facts",
+      "revision": "2026-12-08"
+    }
+  }
+}

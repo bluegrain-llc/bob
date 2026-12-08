@@ -1,0 +1,42 @@
+[
+  {
+    "id": "2005_civic_sedan",
+    "url": "https://hondanews.com/en-US/releases/release-cccb943295af0aec9e25a7004c34c373-2005-honda-civic-sedan-specifications",
+    "retrieved_at": "2026-12-08",
+    "snapshot_sha256": "095c4e74fa070c964abc02c79e1fca79edcb083c8dd79c60e98ae9c70484338c",
+    "independent_facts": "US sedan 1668cc. GX rows mention CVT fluid capacities, yet transmission and mileage tables label the GX four-speed automatic. Retain the inconsistency against EPA21527; do not silently replace either claim.",
+    "original_distributed": false,
+    "reuse": "Selected factual summary and attribution only; no page redistribution grant asserted.",
+    "publication_datetime": "2004-09-01T18:43:23Z"
+  },
+  {
+    "id": "2005_crv",
+    "url": "https://hondanews.com/en-US/honda-automobiles/releases/release-199c5b5152258254520134004c34c33a-2005-honda-cr-v-specifications",
+    "retrieved_at": "2026-12-08",
+    "snapshot_sha256": "2e79c7eca85b3f77a8b98be174b0d77456ab36f796e81c5b3f8a7838d21dece7",
+    "independent_facts": "US 2.4L i-VTEC. Five-speed automatic across listed trims; five-speed manual listed for4WD EX. No ECU/calibration or enhanced module route supplied.",
+    "original_distributed": false,
+    "reuse": "Selected factual summary and attribution only; no page redistribution grant asserted.",
+    "publication_datetime": "2004-09-02T00:47:39Z"
+  },
+  {
+    "id": "2025_civic_sedan",
+    "url": "https://hondanews.com/en-US/honda-automobiles/releases/release-c28e8d1efb94e520fef21ff3f800cb30-2025-honda-civic-sedan-specifications-features",
+    "retrieved_at": "2026-12-08",
+    "snapshot_sha256": "dcf05be1a421d9eb0dbdb317198cae4c760c3e7a12adebbb982d0b30af99e285",
+    "independent_facts": "US sedan separates conventional CVT gasoline trims from hybrid powertrain transmission. Does not cover all EPA Civic configurations or establish enhanced CVT access.",
+    "original_distributed": false,
+    "reuse": "Selected factual summary and attribution only; no page redistribution grant asserted.",
+    "publication_datetime": "2024-06-13T19:50:15Z"
+  },
+  {
+    "id": "2025_crv",
+    "url": "https://hondanews.com/en-US/honda-automobiles/releases/2025-honda-cr-v-specifications-and-features",
+    "retrieved_at": "2026-12-08",
+    "snapshot_sha256": "c87401027bf03d971a1085097a459ab0f55c1c00142b62c8fa85361c074c2873",
+    "independent_facts": "US trims distinguish1.5L turbo/CVT and2.0L Atkinson hybrid/e-CVT. No engine code, ECU calibration or diagnostic route join to the source signals. EPA e-FCEV remains separately listed.",
+    "original_distributed": false,
+    "reuse": "Selected factual summary and attribution only; no page redistribution grant asserted.",
+    "publication_datetime": "2024-05-07T00:50:57Z"
+  }
+]

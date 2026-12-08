@@ -1096,6 +1096,12 @@ fn execute_tool(
         "diagnostics.toyota_vin" if !is_config => {
             toyota_vin::query(s.config.diagnostics_root.as_deref(), args)
         }
+        "diagnostics.honda_read" if !is_config => honda_read::query(
+            s.config.diagnostics_root.as_deref(),
+            &s.config.diagnostics_data_root(),
+            owner,
+            args,
+        ),
         "diagnostics.toyota_legacy_read" if !is_config => {
             toyota_legacy_read::query(s.config.diagnostics_root.as_deref(), args)
         }
