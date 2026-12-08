@@ -102,23 +102,35 @@ internal class ObdUsbLease(private val closeConnection: () -> Unit) : Closeable 
 internal class ObdUsbSerialLink(private val driver: ObdUsbSerialDriver) : ObdLink {
     private val inbox = ObdUsbInbox()
     private val closed = AtomicBoolean(false)
-    private fun receive(timeoutMillis: Int) {
-        if (closed.get()) return
-        try { driver.readPacket(timeoutMillis)?.let(inbox::receive) }
+    private fun receive(timeoutMillis: Int): Boolean {
+        if (closed.get()) return false
+        try {
+            val packet = driver.readPacket(timeoutMillis) ?: return false
+            inbox.receive(packet)
+            return true
+        }
         catch (error: IOException) { inbox.fail(error); throw error }
         catch (_: Exception) {
             val error = ObdTransportException("USB access was lost. Reconnect and grant access again")
             inbox.fail(error); throw error
         }
     }
+    private fun pollPendingPackets() {
+        if (inbox.available() != 0 || inbox.failed()) return
+        // Skip at most 64 consecutive header-only packets; never hide queued data/error or spin indefinitely.
+        repeat(64) {
+            if (!receive(1) || inbox.available() != 0 || inbox.failed()) return
+        }
+        inbox.fail(ObdTransportException("Too many USB status packets. Reconnect the adapter"))
+    }
     override fun available(): Int {
-        if (inbox.available() == 0 && !inbox.failed()) receive(1)
+        pollPendingPackets()
         val count = inbox.available()
         if (count == 0) inbox.check()
         return count
     }
     override fun pollReceived(): Int? {
-        if (inbox.available() == 0 && !inbox.failed()) receive(1)
+        pollPendingPackets()
         return inbox.poll()
     }
     override suspend fun read(): Int {

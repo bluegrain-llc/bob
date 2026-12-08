@@ -2755,8 +2755,12 @@ USB polling runs on the acquisition IO coroutine, with no independent producer
 that could publish received bytes after cancellation has saved the capture.
 Status-only UART errors also fail the current operation, including after the
 final response. Unexpected pre-command bytes stay in the failed setup trace;
-a failed post-prompt check preserves the delimiter and trailing raw context. Bulk reads poll for at most 100 ms (one ms when draining/checking idle data); writes
-are bounded to three seconds and individual control transfers to one second.
+a failed post-prompt check preserves the delimiter and trailing raw context.
+Idle/drain checks skip up to 64 consecutive benign header-only packets so they
+cannot hide queued payload or terminal status. Exhausting that bound fails the
+operation visibly instead of accepting an unchecked response or looping forever.
+Bulk reads poll for at most 100 ms; each idle/drain poll uses one ms. Writes are
+bounded to three seconds and individual control transfers to one second.
 Short writes fail without resending. Existing command/session/upload bounds
 still apply. Capture adapter claims include the profile VID/PID and selected
 UART rate without exposing an Android device path or USB serial number.

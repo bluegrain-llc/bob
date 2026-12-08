@@ -358,7 +358,10 @@ class ObdUsbTest {
     }
     @Test fun statusOnlyUartErrorAfterFinalCommandCannotMarkCaptureSuccessful() = runBlocking {
         val serial = Serial(::response)
-        serial.afterWrite = { command -> if (command == "0A") serial.packets.add(byteArrayOf(1, 0x62)) }
+        serial.afterWrite = { command -> if (command == "0A") {
+            repeat(3) { serial.packets.add(byteArrayOf(1, 0x60)) }
+            serial.packets.add(byteArrayOf(1, 0x62))
+        } }
         val connector = object : ObdConnector {
             override val description = "Simulated final UART status failure"
             override suspend fun open(): ObdLink = ObdUsbSerialLink(serial)
@@ -371,7 +374,9 @@ class ObdUsbTest {
         assertTrue(serial.closed.get())
     }
     @Test fun unsolicitedPreflightBytesAreRetainedWithoutSendingACommand() = runBlocking {
-        val serial = Serial(::response); serial.feed("ELM startup banner\r>")
+        val serial = Serial(::response)
+        repeat(3) { serial.packets.add(byteArrayOf(1, 0x60)) }
+        serial.feed("ELM startup banner\r>")
         val connector = object : ObdConnector {
             override val description = "Simulated unsolicited USB preflight"
             override suspend fun open(): ObdLink = ObdUsbSerialLink(serial)
@@ -388,7 +393,10 @@ class ObdUsbTest {
     }
     @Test fun unexpectedPacketAfterFinalPromptRetainsItsBoundaryAndPayload() = runBlocking {
         val serial = Serial(::response)
-        serial.afterWrite = { command -> if (command == "0A") serial.feed("UNSOLICITED\r") }
+        serial.afterWrite = { command -> if (command == "0A") {
+            repeat(3) { serial.packets.add(byteArrayOf(1, 0x60)) }
+            serial.feed("UNSOLICITED\r")
+        } }
         val connector = object : ObdConnector {
             override val description = "Simulated unexpected post-prompt USB packet"
             override suspend fun open(): ObdLink = ObdUsbSerialLink(serial)
@@ -397,6 +405,43 @@ class ObdUsbTest {
         assertTrue(read.interrupted)
         assertEquals("NO DATA\r>UNSOLICITED\r", read.events.last().text)
         assertTrue(serial.closed.get())
+    }
+    @Test fun benignFinalStatusPacketsAreDrainedWithoutInventingAFailure() = runBlocking {
+        val serial = Serial(::response)
+        serial.afterWrite = { command -> if (command == "0A") {
+            repeat(3) { serial.packets.add(byteArrayOf(1, 0x60)) }
+        } }
+        val connector = object : ObdConnector {
+            override val description = "Simulated benign final USB status"
+            override suspend fun open(): ObdLink = ObdUsbSerialLink(serial)
+        }
+        val read = withTimeout(5000) { ObdReader.snapshot(connector, ObdEcu(6, "7E8")) }
+        assertFalse(read.interrupted); assertNull(read.failure)
+        assertTrue(serial.packets.isEmpty()); assertTrue(serial.closed.get())
+    }
+    @Test fun endlessStatusPacketsFailAtBoundAndCloseWithoutSendingACommand() = runBlocking {
+        var polls = 0
+        var closed = false
+        val driver = object : ObdUsbSerialDriver {
+            override suspend fun configure(baud: Int) { }
+            override fun readPacket(timeoutMillis: Int): ByteArray {
+                assertEquals(1, timeoutMillis); polls++
+                return byteArrayOf(1, 0x60)
+            }
+            override fun write(bytes: ByteArray): Int { fail("Command sent during status flood"); return 0 }
+            override fun close() { closed = true }
+        }
+        val connector = object : ObdConnector {
+            override val description = "Simulated endless USB status packets"
+            override suspend fun open(): ObdLink = ObdUsbSerialLink(driver)
+        }
+        var retained: ObdRead? = null
+        try {
+            withTimeout(1000) { ObdReader.discover(connector, onRetained = { retained = it }) }
+            fail("Status flood accepted")
+        } catch (error: IOException) { assertTrue(error.message!!.contains("status packets")) }
+        assertEquals(64, polls); assertTrue(closed)
+        assertTrue(retained!!.interrupted); assertEquals("", retained!!.setupEvents.single().text)
     }
     @Test fun partialUsbWritesFailWithoutRetryOrCommandReplay() = runBlocking {
         val serial = Serial { null }; serial.shortWrite = true
