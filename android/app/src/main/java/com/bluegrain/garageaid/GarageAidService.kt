@@ -201,7 +201,7 @@ class GarageAidService : LifecycleService() {
         val cameraRequest = CameraInventory.requestedCamera(text, prefs.helperName)
         if (cameraRequest != null && interaction.mode == ListeningMode.AWAKE) {
             scope.launch {
-                val camera = CameraInventory.resolveRequest(CameraInventory.list(this@GarageAidService, prefs), cameraRequest)
+                val camera = CameraInventory.resolveRequest(cameraRequest) { CameraInventory.list(this@GarageAidService, prefs) }
                 if (camera == null && cameraRequest.lowercase() !in setOf("front camera", "rear camera", "front", "rear")) {
                     acceptAsk(text, clip, resolveCamera = false); return@launch
                 }

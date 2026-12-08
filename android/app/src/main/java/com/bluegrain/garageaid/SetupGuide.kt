@@ -2,6 +2,7 @@ package com.bluegrain.garageaid
 
 import android.Manifest
 import android.content.Intent
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -52,18 +53,19 @@ internal val setupPages = listOf(
 internal fun setupHistoryContext(conversation: String): JSONObject {
     val history = JSONArray(conversation)
     val recent = mutableListOf<JSONObject>()
-    var bytes = 2
+    fun envelope() = JSONObject().put("recent_messages", JSONArray(recent)).put("older_messages_omitted", history.length() - recent.size)
     for (index in history.length() - 1 downTo 0) {
-        val entry = history.getJSONObject(index)
-        val size = entry.toString().toByteArray(Charsets.UTF_8).size + 1
-        if (bytes + size > 48_000) break
-        recent.add(0, entry); bytes += size
+        recent.add(0, history.getJSONObject(index))
+        if (envelope().toString().toByteArray(Charsets.UTF_8).size > 48_000) {
+            recent.removeAt(0)
+            break
+        }
     }
-    return JSONObject().put("recent_messages", JSONArray(recent)).put("older_messages_omitted", history.length() - recent.size)
+    return envelope()
 }
 
 /** Real AI questions use a separate read-only device context, never the running assistant. */
-internal class SetupGuideClient(private val prefs: GarageAidPreferences, private val title: String = "First-run setup guide") : AutoCloseable {
+internal class SetupGuideClient(private val androidContext: Context, private val prefs: GarageAidPreferences, private val title: String = "First-run setup guide") : AutoCloseable {
     private val backend = BackendClient(prefs)
     private val availability = VoiceAvailability()
     private val device = UUID.randomUUID().toString()
@@ -82,9 +84,13 @@ internal class SetupGuideClient(private val prefs: GarageAidPreferences, private
             backend.json("/v1/device-events", JSONObject().put("id", UUID.randomUUID().toString()).put("device_id", device).put("revision", 1).put("selected_session_id", session).put("kind", "select").put("expires_at", System.currentTimeMillis() / 1000 + 30))
             initialized = true
         }
+        val cameras = CameraInventory.context(androidContext, prefs)
+        val selected = cameras.getString("selected")
         val payload = JSONObject().put("id", UUID.randomUUID().toString()).put("device_id", device).put("session_id", session).put("revision", 1)
             .put("text", question).put("audio", JSONObject.NULL).put("attachments", JSONArray())
-            .put("device_context", context.put("setup_guide", true).put("capabilities", JSONObject()))
+            .put("device_context", context.put("setup_guide", true).put("capabilities", JSONObject())
+                .put("cameras", cameras).put("settings", JSONObject().put("source", selected).put("photo_source", selected)
+                    .put("video_source", selected.takeIf(::supportsVideo).orEmpty())))
         if (gemini) payload.put("voice_provider", VoiceProvider.GEMINI_LIVE.name)
         return try { backend.turn(payload, {}) { error("Setup guidance cannot execute device actions") }.getString("answer") }
         catch (e: Exception) { currentCoroutineContext().ensureActive(); if (gemini) availability.failed(android.os.SystemClock.elapsedRealtime()); throw e }
@@ -111,11 +117,16 @@ internal class SetupGuideClient(private val prefs: GarageAidPreferences, private
     var accessRevision by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val guideScroll = rememberScrollState()
-    LaunchedEffect(step, reply) {
-        if (reply.isBlank()) guideScroll.scrollTo(0)
+    var displayedStep by remember { mutableIntStateOf(step) }
+    var displayedConversation by remember { mutableStateOf(conversation) }
+    LaunchedEffect(step, reply, conversation) {
+        val changedStep = displayedStep != step
+        val changedConversation = displayedConversation != conversation
+        displayedStep = step; displayedConversation = conversation
+        if (changedStep || !changedConversation && reply.isBlank()) guideScroll.scrollTo(0)
         else snapshotFlow { guideScroll.maxValue }.collectLatest { guideScroll.animateScrollTo(it) }
     }
-    val client = remember { SetupGuideClient(prefs) }
+    val client = remember { SetupGuideClient(context, prefs) }
     val speaker = remember { EnglishSpeaker(context) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { accessRevision++ }
     val lifecycleOwner = LocalLifecycleOwner.current

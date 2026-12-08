@@ -77,7 +77,7 @@ class GarageAidPreferences(context: Context) {
         set(value) { data.edit().putString("setup_name_draft", value).commit() }
     var setupQuestionDraft: String
         get() = data.getString("setup_question_draft", "").orEmpty()
-        set(value) { data.edit().putString("setup_question_draft", value).commit() }
+        set(value) { data.edit().putString("setup_question_draft", value).apply() }
     var setupCameraDraft: String
         get() = data.getString("setup_camera_draft", configuredCamera).orEmpty()
         set(value) { data.edit().putString("setup_camera_draft", value).commit() }

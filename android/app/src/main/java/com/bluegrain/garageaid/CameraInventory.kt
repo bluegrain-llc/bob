@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.usb.UsbManager
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -36,6 +38,22 @@ internal object CameraInventory {
                     .put("permission_required", false).put("selected", selected == id).put("configured_default", configured == id))
         }
         return result
+    }
+    /** Enumeration failure must not swallow an ordinary question or its original voice clip. */
+    suspend fun resolveRequest(query: String, inventory: suspend () -> JSONArray): String? = try {
+        resolveRequest(inventory(), query)
+    } catch (_: Exception) { currentCoroutineContext().ensureActive(); null }
+
+    /** Read-only guides share the same effective camera snapshot, but expose no action capabilities. */
+    suspend fun context(context: Context, prefs: GarageAidPreferences): JSONObject {
+        val selected = prefs.source
+        val snapshot = JSONObject().put("selected", selected).put("configured_default", prefs.configuredCamera)
+        try { snapshot.put("cameras", list(context, prefs, selectedCamera = selected)) }
+        catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            snapshot.put("cameras", JSONArray()).put("inventory_error", "Camera inventory is unavailable; no views were captured")
+        }
+        return snapshot.put("integration_gaps", JSONArray(listOf("IP cameras have no supported transport in this app", "Headset camera transport is disabled", "Identical USB vendor/product cameras cannot be distinguished; connect one at a time")))
     }
     fun resolve(rows: JSONArray, query: String): String? {
         val normalized = query.lowercase()

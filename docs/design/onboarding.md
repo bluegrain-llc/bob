@@ -169,7 +169,9 @@ maps current acceptance checks to native paths and states their software and
 physical-hardware limits. Setup camera suggestions remain drafts until Finish;
 question drafts and local setup conversation survive interruption without replay.
 Recording pins the shared camera for the lifetime of the recording process, and
-each AI turn uses one camera snapshot across inventory, settings and capabilities.
+each AI turn carries one camera snapshot across inventory and settings. Ordinary
+assistant capabilities use that snapshot; read-only setup and OBD guides keep
+action capabilities empty.
 
 ## Contextual OBD setup
 

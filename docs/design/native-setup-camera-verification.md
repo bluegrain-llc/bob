@@ -29,14 +29,18 @@ English name suggestions.
 - `CameraRestartDeviceTest` has separate `before` and `after` instrumentation
   phases. Force-stop the app between phases. The second phase requires a different
   Android process ID and validates pending selection, successful-use state and
-  rejection of a recording pin owned by the terminated process.
+  rejection of a recording pin owned by the terminated process. It also restores
+  an unsent question and an accepted question/answer pair. Successful use may
+  legitimately expire if the second phase starts after the retention window.
 - `SetupGuideDeviceTest` checks the illustrated six-step flow, Back, name/step
   restoration, camera and question drafts, accepted-question cancellation without
-  replay, local read-only questions, active-camera expiry in Devices, and finishing
-  without listening. Its microphone-denial test requires the opt-in argument
+  replay, read-only setup/OBD camera context, automatic display of AI and local
+  fallback answers, question typing without main-thread disk writes, active-camera
+  expiry in Devices, and finishing without listening. Its microphone-denial test requires the opt-in argument
   `garageaidSetupMicrophoneE2E=true` and initially denied microphone permission.
 - `CameraInventoryTest` checks natural front/rear/named USB requests, ambiguous and
-  missing sources, negation, and the conversation context byte bound.
+  missing sources, negation, enumeration failure/cancellation, and the complete
+  conversation context envelope's UTF-8 byte bound.
 - `NativeCameraContractDeviceTest` requires `garageaidNativeCameraE2E=true` and
   a rear `camera:0` plus front `camera:1` fixture. It runs the real foreground
   service, CameraX still capture, MP4 recording with video/audio tracks, and
@@ -83,5 +87,8 @@ Screen capture remains photo-only and requires separate Android sharing consent.
 A recording pin belongs to a random process identity, so a recording keeps its
 camera active while the process runs and cannot leave a permanent pin after a
 process restart or PID reuse. Stop commits the latest use before releasing the
-pin. Each AI turn uses one camera snapshot for inventory flags, settings and
-capabilities. No unsupported source is silently replaced with a different camera.
+pin. Each AI turn, including setup and OBD help, carries the current camera
+inventory and effective/configured selection. One snapshot supplies inventory
+flags and settings; ordinary assistant capabilities use that same snapshot.
+Read-only guides keep action capabilities empty. No unsupported source is silently
+replaced with a different camera.

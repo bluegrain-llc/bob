@@ -20,6 +20,27 @@ import org.junit.Test
 import java.io.File
 
 class SetupGuideDeviceTest {
+    @Test fun questionTypingDoesNotWriteToDiskOnTheMainThread() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation(); val context = instrumentation.targetContext
+        val storage = context.getSharedPreferences("setup-typing-fixture", Context.MODE_PRIVATE)
+        val isolated = object : android.content.ContextWrapper(context) {
+            override fun getSharedPreferences(name: String, mode: Int) = storage
+        }
+        try {
+            val prefs = GarageAidPreferences(isolated)
+            val violations = java.util.concurrent.CopyOnWriteArrayList<android.os.strictmode.Violation>()
+            instrumentation.runOnMainSync {
+                val previous = android.os.StrictMode.getThreadPolicy()
+                try {
+                    android.os.StrictMode.setThreadPolicy(android.os.StrictMode.ThreadPolicy.Builder().detectDiskWrites()
+                        .penaltyListener(java.util.concurrent.Executor { it.run() }) { violations.add(it) }.build())
+                    repeat(100) { prefs.setupQuestionDraft = "Question edit $it" }
+                } finally { android.os.StrictMode.setThreadPolicy(previous) }
+            }
+            assertEquals("Question edit 99", prefs.setupQuestionDraft)
+            assertTrue("Typing must not perform synchronous main-thread disk writes: $violations", violations.isEmpty())
+        } finally { context.deleteSharedPreferences("setup-typing-fixture") }
+    }
     @Test fun captureSetupAccessibilityLayouts() {
         val variant = InstrumentationRegistry.getArguments().getString("garageaidSetupVisualVariant")
         org.junit.Assume.assumeTrue(variant != null && Regex("[a-z0-9-]{1,50}").matches(variant))
@@ -57,6 +78,53 @@ class SetupGuideDeviceTest {
                 finishSetupTestActivities()
             }
         } finally { finishSetupTestActivities(); restore(storage, before); GarageAidRuntime.state.value = runtime }
+    }
+    @Test fun newAnswersAndLocalFallbackBecomeVisibleWithoutManualScrolling() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation(); val context = instrumentation.targetContext
+        val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
+        val before = storage.all.toMap(); val runtime = GarageAidRuntime.state.value
+        val device = UiDevice.getInstance(instrumentation)
+        val turns = java.util.concurrent.atomic.AtomicInteger()
+        val server = MockWebServer()
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                if (request.path == "/v1/voice") return MockResponse().setBody("{\"gemini_live\":{\"available\":false}}")
+                if (request.getHeader("Upgrade") == "websocket") return MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+                    override fun onMessage(socket: WebSocket, text: String) {
+                        val message = JSONObject(text)
+                        if (message.optString("type") != "turn") return
+                        val id = message.getJSONObject("request").getString("id")
+                        val event = JSONObject().put("request_id", id)
+                        if (turns.incrementAndGet() == 1) event.put("type", "result").put("response", JSONObject().put("answer", "Your microphone starts only when you choose Start GarageAid."))
+                        else event.put("type", "error").put("error", JSONObject().put("code", "unavailable").put("message", "Fixture service unavailable"))
+                        socket.send(event.toString())
+                    }
+                })
+                return MockResponse().setBody("{}")
+            }
+        }
+        server.start()
+        try {
+            val prefs = GarageAidPreferences(context)
+            prefs.saveServer(server.url("/").toString().trimEnd('/'), "setup-fixture-token-0000000000000000000000")
+            prefs.helperName = "Sam"; prefs.setupNameDraft = "Sam"
+            storage.edit().putBoolean("setup_complete", false).putInt("setup_step", 3).putString("setup_question_draft", "").remove("setup_conversation").commit()
+            GarageAidRuntime.state.value = GarageAidState(needsResume = true)
+            instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            for ((question, answer) in listOf("Does access start listening?" to "Your microphone starts only when you choose Start GarageAid.", "What if AI is unavailable?" to "AI guidance is unavailable. Local guide:")) {
+                device.findObject(By.scrollable(true))?.scroll(androidx.test.uiautomator.Direction.UP, 1f)
+                checkNotNull(freshSetupNode(device, By.clazz("android.widget.EditText"))).text = question
+                checkNotNull(freshSetupNode(device, By.desc("Ask guide"))).click()
+                val node = checkNotNull(freshSetupNode(device, By.textStartsWith(answer), 15_000))
+                device.waitForIdle()
+                val viewport = checkNotNull(device.findObject(By.scrollable(true))).visibleBounds
+                val visible = node.visibleBounds
+                assertTrue("The new answer must appear in the scroll viewport without a gesture", visible.height() > 0 && visible.top >= viewport.top && visible.bottom <= viewport.bottom)
+                screenshot(device, context, if (turns.get() == 1) "setup-answer-visible.png" else "setup-fallback-visible.png")
+            }
+            assertEquals("One transmission per explicit question", 2, turns.get())
+            assertFalse(GarageAidRuntime.state.value.running)
+        } finally { finishSetupTestActivities(); server.shutdown(); restore(storage, before); GarageAidRuntime.state.value = runtime }
     }
     @Test fun questionAndCameraDraftsSurviveRecreationWithoutApplyingDefaults() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -297,7 +365,7 @@ class SetupGuideDeviceTest {
         }))
         server.start()
         prefs.serverUrl = server.url("/").toString().trimEnd('/'); prefs.token = "setup-fixture-token-0000000000000000000000"
-        val client = SetupGuideClient(prefs)
+        val client = SetupGuideClient(context, prefs)
         try {
             assertFalse(client.available())
             assertTrue(withTimeout(10_000) { client.ask("Why one camera?", 2, false, JSONObject().put("camera", "camera:0")) }.contains("both photos and video"))
@@ -306,10 +374,19 @@ class SetupGuideDeviceTest {
             assertEquals(0, request.getJSONObject("device_context").getJSONObject("capabilities").length())
             assertFalse(request.has("voice_provider"))
             assertEquals(2, request.getJSONObject("device_context").getInt("step"))
-            val failure = runCatching { withTimeout(10_000) { client.ask("Take a photo", 2, true, JSONObject()) } }.exceptionOrNull()
+            val cameras = request.getJSONObject("device_context").getJSONObject("cameras")
+            assertEquals(prefs.source, cameras.getString("selected"))
+            assertEquals(prefs.configuredCamera, cameras.getString("configured_default"))
+            assertTrue(cameras.getJSONArray("cameras").length() > 0)
+            assertEquals(cameras.getString("selected"), request.getJSONObject("device_context").getJSONObject("settings").getString("source"))
+            val failure = runCatching { withTimeout(10_000) { client.askContext("Take a photo", true, JSONObject().put("step_title", "Connect and pair an OBD dongle").put("obd", JSONObject())) } }.exceptionOrNull()
             assertNotNull("Setup must reject device actions", failure)
             assertEquals("No failed question is automatically resubmitted", 2, requests.size)
             assertEquals(VoiceProvider.GEMINI_LIVE.name, requests.last().getString("voice_provider"))
+            val obdContext = requests.last().getJSONObject("device_context")
+            assertTrue(obdContext.has("obd")); assertEquals(0, obdContext.getJSONObject("capabilities").length())
+            assertEquals(prefs.source, obdContext.getJSONObject("cameras").getString("selected"))
+            assertEquals(prefs.configuredCamera, obdContext.getJSONObject("cameras").getString("configured_default"))
         } finally { client.close(); server.shutdown(); prefs.serverUrl = url; prefs.token = token }
     }
     @Test fun illustratedSetupPersistsAndFinishesWithoutStartingListening() {
