@@ -45,8 +45,8 @@ android {
         targetSdk = 36
         buildConfigField("String", "OBD_READER_SHA256", "\"$obdReaderHash\"")
         buildConfigField("String", "OBD_SOURCE_REVIEW_SHA256", "\"$obdSourceHash\"")
-        versionCode = 27
-        versionName = "0.9.2"
+        versionCode = 28
+        versionName = "0.9.3"
         // Parked until explicitly re-enabled in source; no runtime setting enables it.
         buildConfigField("boolean", "HEADSET_ENABLED", "false")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
