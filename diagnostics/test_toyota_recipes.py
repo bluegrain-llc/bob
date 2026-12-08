@@ -1,4 +1,5 @@
 import ast
+import __future__
 import hashlib
 import json
 from pathlib import Path
@@ -69,7 +70,8 @@ class PreparationTests(unittest.TestCase):
             tree=ast.parse(data)
             functions=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in names]
             self.assertEqual({n.name for n in functions},names)
-            exec(compile(ast.Module(body=functions,type_ignores=[]),name,'exec'),namespace)
+            exec(compile(ast.Module(body=functions,type_ignores=[]),name,'exec',
+                         flags=__future__.annotations.compiler_flag,dont_inherit=True),namespace)
         rng=random.Random(35)
         for _ in range(300):
             width=rng.randrange(1,33);start=rng.randrange(0,33);end=start+width-1
