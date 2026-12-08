@@ -28,6 +28,7 @@ mod deepseek;
 mod diagnostics;
 mod elm_capture;
 mod environment;
+mod freeze_frame;
 mod gemini;
 mod gemini_live;
 mod honda_read;
