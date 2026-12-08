@@ -5,6 +5,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -13,7 +14,8 @@ import org.json.JSONObject
 
 /** Contextual questions are read-only. Pairing, permissions and reads use their own controls. */
 @Composable internal fun ObdSetupHelp(prefs: GarageAidPreferences, snapshot: () -> JSONObject) {
-    val client = remember(prefs.accountKey) { SetupGuideClient(prefs, "OBD connection guide") }
+    val context = LocalContext.current
+    val client = remember(prefs.accountKey) { SetupGuideClient(context, prefs, "OBD connection guide") }
     val scope = rememberCoroutineScope()
     var question by rememberSaveable(prefs.accountKey) { mutableStateOf("") }
     var reply by rememberSaveable(prefs.accountKey) { mutableStateOf("") }

@@ -164,6 +164,15 @@ JVM tests cover the exact expiry boundary and explicit selection precedence.
 Android build, unit tests and lint, backend tests and Clippy, and release
 configuration tests pass. Device-test results are recorded in the release PR.
 
+The [native setup and camera verification contract](native-setup-camera-verification.md)
+maps current acceptance checks to native paths and states their software and
+physical-hardware limits. Setup camera suggestions remain drafts until Finish;
+question drafts and local setup conversation survive interruption without replay.
+Recording pins the shared camera for the lifetime of the recording process, and
+each AI turn carries one camera snapshot across inventory and settings. Ordinary
+assistant capabilities use that snapshot; read-only setup and OBD guides keep
+action capabilities empty.
+
 ## Contextual OBD setup
 
 Devices and Settings expose separate Camera and OBD sections with a direct

@@ -51,6 +51,7 @@ enum class VoiceProvider(val label: String) {
 }
 internal data class ServerConnection(val url: String, val token: String)
 class GarageAidPreferences(context: Context) {
+    private companion object { val cameraProcessOwner = java.util.UUID.randomUUID().toString() }
     private val data = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
     init {
         if (!data.contains("setup_complete")) data.edit().putBoolean("setup_complete", data.contains("helper_name")).commit()
@@ -74,6 +75,23 @@ class GarageAidPreferences(context: Context) {
     var setupNameDraft: String
         get() = data.getString("setup_name_draft", null) ?: if (helperNameConfigured) helperName else ""
         set(value) { data.edit().putString("setup_name_draft", value).commit() }
+    var setupQuestionDraft: String
+        get() = data.getString("setup_question_draft", "").orEmpty()
+        set(value) { data.edit().putString("setup_question_draft", value).apply() }
+    var setupCameraDraft: String
+        get() = data.getString("setup_camera_draft", configuredCamera).orEmpty()
+        set(value) { data.edit().putString("setup_camera_draft", value).commit() }
+    val setupConversation: String get() = data.getString("setup_conversation", "[]").orEmpty()
+    fun beginSetupQuestion(id: String, question: String, step: Int) {
+        val history = org.json.JSONArray(setupConversation).put(org.json.JSONObject().put("id", id)
+            .put("question", question).put("step", step).put("answer", "Answer not confirmed. This question will not be sent again automatically. You can continue with the local guide."))
+        check(data.edit().putString("setup_conversation", history.toString()).putString("setup_question_draft", "").commit())
+    }
+    fun answerSetupQuestion(id: String, answer: String) {
+        val history = org.json.JSONArray(setupConversation)
+        (0 until history.length()).map { history.getJSONObject(it) }.firstOrNull { it.optString("id") == id }?.put("answer", answer)
+        check(data.edit().putString("setup_conversation", history.toString()).commit())
+    }
     internal val connection: ServerConnection get() {
         val snapshot = data.all
         return ServerConnection(snapshot["server"] as? String ?: BuildConfig.DEFAULT_SERVER_URL,
@@ -116,7 +134,8 @@ class GarageAidPreferences(context: Context) {
         get() = data.getInt("recording_mib", 200)
         set(value) { data.edit().putInt("recording_mib", value).apply() }
     var source: String
-        get() = CameraSelection.resolve(configuredCamera, data.getString("active_camera", "").orEmpty(), data.getLong("camera_last_use", 0), data.getBoolean("camera_pending", false), System.currentTimeMillis())
+        get() = data.getString("recording_camera", null)?.takeIf { data.getString("recording_camera_owner", null) == cameraProcessOwner }
+            ?: CameraSelection.resolve(configuredCamera, data.getString("active_camera", "").orEmpty(), data.getLong("camera_last_use", 0), data.getBoolean("camera_pending", false), System.currentTimeMillis())
         set(value) { setConfiguredCamera(value) }
     val configuredCamera: String get() = data.getString("source", "").orEmpty()
     var photoSource: String
@@ -137,12 +156,18 @@ class GarageAidPreferences(context: Context) {
     fun cameraUsed(value: String, now: Long = System.currentTimeMillis()) {
         check(data.edit().putString("active_camera", value).putLong("camera_last_use", now).putBoolean("camera_pending", false).commit())
     }
+    internal fun pinRecordingCamera(value: String?) {
+        val edit = data.edit()
+        if (value == null) edit.remove("recording_camera").remove("recording_camera_owner")
+        else edit.putString("recording_camera", value).putString("recording_camera_owner", cameraProcessOwner)
+        check(edit.commit())
+    }
     fun setCaptureSources(photo: String, video: String) { setConfiguredCamera(photo.ifEmpty { video }) }
     var setupStep: Int
         get() = data.getInt("setup_step", 0).coerceIn(0, 5)
         set(value) { data.edit().putInt("setup_step", value.coerceIn(0, 5)).commit() }
     val setupComplete: Boolean get() = data.getBoolean("setup_complete", data.contains("helper_name"))
-    fun finishSetup() { check(data.edit().putBoolean("setup_complete", true).putInt("setup_step", 0).remove("setup_name_draft").commit()) }
+    fun finishSetup() { check(data.edit().putBoolean("setup_complete", true).putInt("setup_step", 0).remove("setup_name_draft").remove("setup_camera_draft").remove("setup_question_draft").commit()) }
     var wanted: Boolean
         get() = data.getBoolean("wanted", false)
         set(value) { data.edit().putBoolean("wanted", value).apply() }
@@ -333,6 +358,6 @@ private val userFacingErrors = setOf(
     "Unsupported setting",
     "Video exceeded the size limit",
     "Video is already recording",
-    "Video is disabled. Choose a video camera in Settings",
+    "The selected source does not support video. Choose a shared camera in Devices",
     "You can attach up to four files per message",
 )
