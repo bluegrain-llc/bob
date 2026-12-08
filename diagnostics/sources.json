@@ -743,7 +743,7 @@
     {
       "id": "diagzone-pro-v2",
       "url": "https://diagzone.org/diagzone-activation/",
-      "scope": "Inspected Android DiagZone Pro V2 base APK only; activated manufacturer packages were unavailable. No verified Apple App Store counterpart established.",
+      "scope": "Inspected Android DiagZone Pro V2 base APK; manufacturer packages unavailable. Current official portal explicitly excludes iOS; no Apple equivalent verified.",
       "information_types": [
         "diagnostic UI data shapes",
         "manufacturer package loading interfaces",
@@ -757,7 +757,9 @@
       "inspected_version": "2.00.033",
       "apk_sha256": "22f03b072b4a3cb67d1202cdd0e3698a7e10522ff2dcbb6ec6ba6b93252209fb",
       "local_evidence": "artifacts/diagzone-research/findings.json",
-      "limitations": "APK signature origin not verified and app not executed. Interface metadata is not the OEM metric database. Earlier prototype counts in findings.json are historical; diagnostics indexes are the current catalog. No activation bypass, actual recording or dongle session."
+      "limitations": "APK signature origin not verified and app not executed. Interface metadata is not the OEM metric database. Earlier prototype counts in findings.json are historical; diagnostics indexes are the current catalog. No activation bypass, actual recording or dongle session. Current identity, export/import limits and actionable evidence/profile gaps are separately recorded in reader-capabilities.json; no vendor session importer is implemented.",
+      "capability_map": "reader-capabilities.json",
+      "capability_reviewed_at": "2026-12-08"
     },
     {
       "id": "obdb",
@@ -1143,7 +1145,9 @@
       "extraction_method": "Public documentation and user-exported logs/custom-sensor files; proprietary database extraction not established",
       "reuse": "Proprietary app; public documentation reference only, no bulk definition reuse grant established",
       "status": "public_docs_reviewed",
-      "limitations": "App feature claims are not independent PID definitions or proof of dongle compatibility"
+      "limitations": "App feature claims are not independent PID definitions or proof of dongle compatibility. Current identity, export/import limits and actionable evidence/profile gaps are separately recorded in reader-capabilities.json; no vendor session importer is implemented.",
+      "capability_map": "reader-capabilities.json",
+      "capability_reviewed_at": "2026-12-08"
     },
     {
       "id": "torque",
@@ -1174,7 +1178,9 @@
       "extraction_method": "Public coverage tables and user-exported logs; enhanced package definitions require separate access/permission",
       "reuse": "Proprietary; public documentation reference, no bulk database reuse grant established",
       "status": "public_docs_reviewed",
-      "limitations": "Purchasing an app does not establish redistribution rights or expose an SDK"
+      "limitations": "Purchasing an app does not establish redistribution rights or expose an SDK. Current identity, export/import limits and actionable evidence/profile gaps are separately recorded in reader-capabilities.json; no vendor session importer is implemented.",
+      "capability_map": "reader-capabilities.json",
+      "capability_reviewed_at": "2026-12-08"
     },
     {
       "id": "forscan",

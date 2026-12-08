@@ -1398,8 +1398,17 @@ stays unchanged; lookup does not silently rewrite an old index.
 
 ## Reader-app feature and hardware references
 
-[reader-app-reviews.json](reader-app-reviews.json) contains four selected factual
-reviews from OBD Auto Doctor and OBDLink vendor documents. They compile as
+[The dated capability/export map](../docs/reader-capabilities.md) adds five
+`reader_app_capability_map` references for DiagZone Android/iOS identity,
+Car Scanner iOS, OBD Fusion iOS and the current GarageAid import boundary.
+These tracked factual reviews are always indexed, including in public source
+packs without the original optional vendor pages. Search `reader-map:` through
+native AI/helper `diagnostics.query(operation="references", ...)` or local MCP
+`diagnostic_reference_search`. Each record retains its own source hashes,
+review date, missing sample/profile gaps and explicit import limitations.
+
+[reader-app-reviews.json](reader-app-reviews.json) contains additional selected
+reviews from vendor documents, including OBD Auto Doctor and OBDLink. They compile as
 `reader_app_capability_reference`, searchable through reference lookup and GarageAid's
 native `references` operation. They describe readiness/export ideas, mobile
 transport limits, enhanced DTC versus live-parameter coverage, and Ford network
