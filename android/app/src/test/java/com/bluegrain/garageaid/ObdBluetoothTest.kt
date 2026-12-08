@@ -224,14 +224,44 @@ class ObdBluetoothTest {
     }
     @Test fun emptyNotificationsCannotExtendTheReadPollForever() = runBlocking {
         val pipe = ObdBytePipe()
-        val producer = launch(Dispatchers.Default) { while (isActive) { pipe.receive(byteArrayOf()); delay(1) } }
-        try {
+        // Enter the pending read before delivering empty callbacks.
+        val read = async(start = CoroutineStart.UNDISPATCHED) {
             withTimeout(1000) {
                 try { pipe.read(); fail("Empty pipe produced a byte") }
                 catch (_: java.net.SocketTimeoutException) { /* locally bounded poll */ }
             }
+        }
+        var delivered = 0
+        try {
+            withTimeout(1500) {
+                while (!read.isCompleted) { pipe.receive(byteArrayOf()); delivered++; delay(1) }
+            }
+            read.await()
+            assertTrue("The pending read must receive empty notifications", delivered > 0)
             assertEquals(0, pipe.available())
-        } finally { producer.cancelAndJoin() }
+        } finally { read.cancelAndJoin() }
+    }
+    @Test fun invalidWireByteNeverJoinsItsPrintableSuffixIntoRawEvidence() = runBlocking {
+        for (badCommand in listOf("ATD", "010C")) {
+            val fixture = GattFixture().apply {
+                val original = response
+                response = { command -> if (command == badCommand) "7E8 04 41 0C \u00001A F8\r>" else original(command) }
+            }
+            var retained: ObdRead? = null
+            if (badCommand == "ATD") {
+                try { ObdReader.discover(connector(fixture), onRetained = { retained = it }); fail("Invalid byte accepted") }
+                catch (_: IOException) { }
+                assertEquals("7E8 04 41 0C ", retained!!.setupEvents.last().text)
+                assertFalse(retained!!.setupEvents.last().complete)
+            } else {
+                val read = ObdReader.snapshot(connector(fixture), ObdEcu(6, "7E8"), onRetained = { retained = it })
+                assertTrue(read.interrupted)
+                assertEquals("7E8 04 41 0C ", retained!!.events.last().text)
+                assertEquals("interrupted", retained!!.results.single { it.request == "010C" }.status)
+            }
+            assertTrue(retained!!.interrupted)
+            assertTrue(fixture.closed)
+        }
     }
     @Test fun byteQueuePreservesPrefixAndRejectsOverflow() = runBlocking {
         val pipe = ObdBytePipe(4)

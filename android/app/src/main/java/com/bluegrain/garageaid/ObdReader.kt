@@ -37,6 +37,7 @@ internal object ObdReader {
             val until = minOf(deadline, System.nanoTime() + commandMillis * 1_000_000)
             val reply = StringBuilder()
             var promptSeen = false
+            var contiguous = true
             try {
                 val remainingMillis = ((until - System.nanoTime()) / 1_000_000).coerceAtLeast(1)
                 if (withTimeoutOrNull(remainingMillis) { link.write((command + "\r").toByteArray(Charsets.US_ASCII)); true } != true)
@@ -50,14 +51,17 @@ internal object ObdReader {
                         if (link.available() != 0) throw IOException("Unexpected data after the adapter response")
                         return reply.toString()
                     }
-                    if (byte !in 9..13 && byte !in 32..126) throw IOException("Invalid adapter response format")
+                    if (byte !in 9..13 && byte !in 32..126) {
+                        contiguous = false
+                        throw IOException("Invalid adapter response format")
+                    }
                     if (reply.length >= 8192) throw IOException("The adapter response is too long")
                     reply.append(byte.toChar()); received++
                 }
                 throw IOException("The adapter timed out")
             } finally {
                 // A response can arrive before its GATT write acknowledgement or cancellation.
-                while (!promptSeen && reply.length < 8192) {
+                while (contiguous && !promptSeen && reply.length < 8192) {
                     val byte = try { link.pollReceived() } catch (_: IOException) { null } ?: break
                     if (byte == '>'.code) { promptSeen = true; break }
                     if (byte !in 9..13 && byte !in 32..126) break
