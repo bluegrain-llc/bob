@@ -19,6 +19,8 @@ replies and incomplete streams remain explicit. Complete legacy frames may
 arrive out of sequence; assembly reports both the original order and the
 `sequence_reordered` flag. Legacy checksums remain retained and unchecked.
 Identity frames are assembled within one event, never across read attempts.
+An ELM prompt terminates the exchange: any non-whitespace bytes after it hold
+the whole event as a parse error, with the original retained text available.
 Separate earlier count replies from other complete headers do not create
 ambiguity for this ECU. An earlier count event that cannot be parsed or
 attributed remains explicit and holds count validation.

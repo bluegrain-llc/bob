@@ -35,6 +35,12 @@ pub(super) fn parse(text: &str, protocol: u8, request: &str) -> Result<Value, St
     {
         return Err("invalid_capture_bounds_or_protocol".into());
     }
+    if text
+        .split_once('>')
+        .is_some_and(|(_, tail)| !tail.trim().is_empty())
+    {
+        return Err("multiple_prompt_delimited_ELM_exchanges".into());
+    }
     let requested = bytes(request)?;
     if !matches!(
         (requested[0], requested.len()),
@@ -184,6 +190,26 @@ pub(super) fn parse(text: &str, protocol: u8, request: &str) -> Result<Value, St
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn prompt_ends_one_exchange_without_reusing_pending_or_legacy_frames() {
+        for (protocol, text) in [
+            (
+                6,
+                "7E81014490201314731\r>7E8214A433534343452\r7E82237323532333637\r",
+            ),
+            (2, "486B104906011791BC8200\r>486B104906021791BC8200\r"),
+            (6, "NO DATA\r>>"),
+        ] {
+            assert_eq!(
+                parse(text, protocol, if protocol == 2 { "0906" } else { "0902" }).unwrap_err(),
+                "multiple_prompt_delimited_ELM_exchanges"
+            );
+        }
+        assert_eq!(
+            parse("7E8074906011791BC82\r>\r ", 6, "0906").unwrap()["messages"][0]["payload"],
+            "4906011791BC82"
+        );
+    }
     #[test]
     fn classic_can_legacy_and_distinct_responders_preserve_exact_bytes() {
         for protocol in 1..=9 {

@@ -766,6 +766,42 @@
       "event_index": 2,
       "expected_status": "identity_held",
       "expected_raw_hex": null
+    },
+    {
+      "name": "CAN_prompt_between_ISOTP_frames",
+      "events": [
+        {
+          "request": "0902",
+          "protocol": 6,
+          "observed_at": "2026-12-08T12:00:00Z",
+          "text": "7E81014490201314731\r>7E8214A433534343452\r7E82237323532333637\r"
+        }
+      ],
+      "event_index": 0,
+      "expected_status": "capture_parse_error",
+      "expected_raw_hex": null,
+      "transport_error": true
+    },
+    {
+      "name": "legacy_prompt_between_identity_blocks",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902010000003100\r>486B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "capture_parse_error",
+      "expected_raw_hex": null,
+      "transport_error": true
     }
   ]
 }

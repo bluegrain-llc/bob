@@ -220,7 +220,7 @@ pub(super) fn interpret(events: &[Value], index: usize) -> Value {
     let parsed = match parse(event) {
         Ok(p) => p,
         Err(e) => {
-            return json!({"request":request,"protocol":protocol,"status":"capture_parse_error","groups":[],"parse_issue":e,"incomplete":[],"vehicle_verified":false,"limits":LIMITS});
+            return json!({"request":request,"protocol":protocol,"status":"capture_parse_error","groups":[],"identity_relationships":relationships(&[]),"parse_issue":e,"incomplete":[],"vehicle_verified":false,"limits":LIMITS});
         }
     };
     let messages = parsed["messages"].as_array().unwrap();
@@ -481,16 +481,25 @@ mod tests {
             String::from_utf8_lossy(&output.stderr)
         );
         let expected: Vec<Value> = serde_json::from_slice(&output.stdout).unwrap();
-        for (case, python) in vectors()["cases"].as_array().unwrap().iter().zip(expected) {
-            let result = interpret(
+        for (case, mut python) in vectors()["cases"].as_array().unwrap().iter().zip(expected) {
+            let mut result = interpret(
                 case["events"].as_array().unwrap(),
                 case["event_index"].as_u64().unwrap() as usize,
             );
-            assert_eq!(
-                result["groups"][0]["status"], case["expected_status"],
-                "{}",
-                case["name"]
-            );
+            if case["transport_error"] == true {
+                assert_eq!(result["status"], case["expected_status"]);
+                assert_eq!(result["groups"], json!([]));
+                assert!(!result["parse_issue"].is_null());
+                assert!(!python["parse_issue"].is_null());
+                result["parse_issue"] = Value::Null;
+                python["parse_issue"] = Value::Null;
+            } else {
+                assert_eq!(
+                    result["groups"][0]["status"], case["expected_status"],
+                    "{}",
+                    case["name"]
+                );
+            }
             if !case["expected_raw_hex"].is_null() {
                 assert_eq!(
                     result["groups"][0]["records"][0]["raw_hex"],
@@ -515,7 +524,12 @@ mod tests {
             assert_eq!(group["count_evidence"]["event_indices"], json!([0]));
             assert_eq!(group["records"][0]["raw_hex"], case["expected_raw_hex"]);
         }
-        let case = vectors["cases"].as_array().unwrap().last().unwrap();
+        let case = vectors["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == "unattributable_malformed_count")
+            .unwrap();
         let r = interpret(case["events"].as_array().unwrap(), 2);
         assert_eq!(
             r["groups"][0]["count_evidence"]["status"],
@@ -704,11 +718,20 @@ mod tests {
                 json!({"capture_id":id,"event_index":case["event_index"],"message_offset":0});
             let result =
                 phone_analysis::query_with_roots(Some(source), data.path(), &args, owner).unwrap();
-            assert_eq!(
-                result["standard_identity"]["groups"][0]["status"], case["expected_status"],
-                "{}",
-                case["name"]
-            );
+            if case["transport_error"] == true {
+                assert_eq!(result["status"], "capture_parse_error");
+                assert_eq!(
+                    result["standard_identity"]["status"],
+                    case["expected_status"]
+                );
+                assert_eq!(result["standard_identity"]["groups"], json!([]));
+            } else {
+                assert_eq!(
+                    result["standard_identity"]["groups"][0]["status"], case["expected_status"],
+                    "{}",
+                    case["name"]
+                );
+            }
             assert_eq!(result["vehicle_claim"], doc["vehicle"]);
             assert_eq!(result["raw_capture_integrity_verified"], true);
             assert_eq!(result["capture_id"], id);
