@@ -327,7 +327,9 @@ def call(name, arguments, root, online=False, capture_owner=None, capture_root=N
     if name == "diagnostic_chrysler_ccd":
         return chrysler.decode_recorded(root, **arguments)
     if name == 'diagnostic_programming_plan':
-        return programming.inspect_registered(root, **arguments)
+        if (Path(root) / 'source-pack-manifest.json').is_file() and Path(data_root).resolve().is_relative_to(Path(root).resolve()):
+            raise ValueError('Programming sessions require --capture-root outside the immutable public source pack')
+        return programming.inspect_registered(data_root, **arguments)
     if name == "diagnostic_simos_firmware":
         return firmware.inspect_artifact(root, **arguments)
     if name == "diagnostic_supported_pids":
@@ -401,6 +403,6 @@ if __name__ == "__main__":
     parser.add_argument("--root", type=Path, default=catalog.DEFAULT_ROOT)
     parser.add_argument("--enable-online", action="store_true")
     parser.add_argument("--capture-owner", type=captures.owner_key, help="Enable capture lookup for exactly local or one backend owner UUID")
-    parser.add_argument("--capture-root", type=Path, help="Private captures/results directory, separate from the shared --root catalog")
+    parser.add_argument("--capture-root", type=Path, help="Private captures/results/programming-sessions directory, separate from the shared --root catalog")
     args = parser.parse_args()
     serve(args.root, args.enable_online, args.capture_owner, args.capture_root)

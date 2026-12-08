@@ -238,6 +238,33 @@ class ProgrammingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             p.inspect_registered(self.root, 'alias')
 
+    def test_mcp_private_runtime_plan_preserves_immutable_public_pack(self):
+        from diagnostics import mcp, source_pack
+        store = self.root / 'public-packs'
+        source_pack.prepare(store)
+        public = Path(source_pack.status(store)['root'])
+        self.assertEqual(source_pack.verify(public)['status'], 'verified')
+        snapshot = {str(path.relative_to(public)): p.digest(path.read_bytes())
+                    for path in public.rglob('*') if path.is_file()}
+        self.prepare()
+        private = self.root / 'private-runtime'
+        sessions = private / 'programming-sessions'
+        sessions.mkdir(parents=True)
+        self.folder.rename(sessions / 'owner44')
+        result = mcp.call('diagnostic_programming_plan', {'session_name': 'owner44'},
+                          public, capture_root=private)
+        self.assertEqual(result['plan']['plan']['controller'], 'bench ECU 44')
+        self.assertEqual(result['state']['phase'], 'prepared')
+        self.assertEqual(source_pack.verify(public)['status'], 'verified')
+        self.assertEqual(snapshot, {str(path.relative_to(public)): p.digest(path.read_bytes())
+                                   for path in public.rglob('*') if path.is_file()})
+        for invalid_private in (None, public, public / 'owner-runtime'):
+            with self.assertRaisesRegex(ValueError, 'outside the immutable'):
+                mcp.call('diagnostic_programming_plan', {'session_name': 'owner44'},
+                         public, capture_root=invalid_private)
+        # An explicitly selected private legacy catalog remains supported.
+        self.assertEqual(mcp.call('diagnostic_programming_plan', {'session_name': 'owner44'}, private)['state']['phase'], 'prepared')
+
     def test_session_lock_and_atomic_journal_artifact_integrity(self):
         self.prepare()
         with p.locked(self.folder):

@@ -135,7 +135,7 @@ commands below are explicit local owner commands. They are not AI tools.
    partially programmed application on UART idle timeout. The workflow cannot
    hold firmware in bootloader indefinitely; outputs must stay disconnected.
 
-   `python3 -m diagnostics.programming prepare --session CATALOG/programming-sessions/owner44 --hex /path/to/202501.7.hex --port /dev/serial/by-id/EXACT_DEVICE --controller 'bench asset 44'`
+   `python3 -m diagnostics.programming prepare --session PRIVATE_RUNTIME/programming-sessions/owner44 --hex /path/to/202501.7.hex --port /dev/serial/by-id/EXACT_DEVICE --controller 'bench asset 44'`
 
 2. Review `plan.json` and the four retained artifacts (`backup.bin`,
    `target.bin`, `bootloader.bin`, `eeprom.bin`). The plan binds checksums,
@@ -144,7 +144,17 @@ commands below are explicit local owner commands. They are not AI tools.
    throughout; a new session refuses to overwrite it. Session directories are
    private; copy them safely before beginning.
 
-   `python3 -m diagnostics.programming inspect --session CATALOG/programming-sessions/owner44`
+   `python3 -m diagnostics.programming inspect --session PRIVATE_RUNTIME/programming-sessions/owner44`
+
+   Start MCP with separate public and private roots:
+
+   `python3 -m diagnostics.mcp --root VERIFIED_PACK --capture-root PRIVATE_RUNTIME`
+
+   Store sessions only in that private runtime root. An immutable public source
+   pack must never contain ECU backups, calibration or owner consent. Plan
+   lookup rejects a runtime root inside a public pack. A deliberately private
+   legacy catalog may instead be explicitly selected with `--root PRIVATE_RUNTIME`
+   and no `--capture-root`; this fallback is not for public source-pack versions.
 
    AI/helper can call the read-only `diagnostic_programming_plan` tool with
    `session_name="owner44"`. It receives the plan/diff/checksums, state,
@@ -155,20 +165,20 @@ commands below are explicit local owner commands. They are not AI tools.
 3. Run the plan's packet simulator. This writes only scratch simulator memory
    and local evidence, never the connected ECU.
 
-   `python3 -m diagnostics.programming simulate --session CATALOG/programming-sessions/owner44`
+   `python3 -m diagnostics.programming simulate --session PRIVATE_RUNTIME/programming-sessions/owner44`
 
 4. Authorize the exact reviewed plan locally. Type `PROGRAM <plan SHA-256>`
    at the prompt, replacing the bracketed description with the literal digest.
    Consent is durable and binds the owner, plan/artifacts/controller/port/mode,
    simulator evidence, executor version and exact durable state.
 
-   `python3 -m diagnostics.programming authorize --session CATALOG/programming-sessions/owner44 --owner 'owner name'`
+   `python3 -m diagnostics.programming authorize --session PRIVATE_RUNTIME/programming-sessions/owner44 --owner 'owner name'`
 
 5. A distinct explicit live attempt begins only with the local `start` command,
    using exactly the prepared asset and stable port. Gates and the exclusive
    session lock are checked before the deferred serial connection opens.
 
-   `python3 -m diagnostics.programming start --session CATALOG/programming-sessions/owner44 --port /dev/serial/by-id/EXACT_DEVICE --controller 'bench asset 44'`
+   `python3 -m diagnostics.programming start --session PRIVATE_RUNTIME/programming-sessions/owner44 --port /dev/serial/by-id/EXACT_DEVICE --controller 'bench asset 44'`
 
 Before writing, actual full memory must match the bound original backup.
 Durable intent is fsynced before every page command; each page is read back
