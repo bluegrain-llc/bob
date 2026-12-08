@@ -12,19 +12,25 @@ internal object ObdAssistant {
         return words in setOf("pair selected adapter", "pair the selected adapter", "pair selected obd adapter", "pair the selected obd adapter")
     }
 
+    /** Query the selected address directly; a bounded inventory cannot establish a negative bond state. */
+    internal fun selectedPairingState(address: String, lookup: (String) -> Boolean): Boolean? =
+        if (!Regex("(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}").matches(address)) null
+        else runCatching { lookup(address) }.getOrNull()
+
     fun status(context: Context, prefs: GarageAidPreferences): JSONObject {
         val allowed = ObdBluetooth.permitted(context)
         val bluetooth = runCatching { ObdBluetooth.adapter(context); "on" }.getOrElse {
             if (allowed) "unavailable_or_off" else "permission_required"
         }
-        val paired = runCatching { ObdBluetooth.paired(context) }.getOrDefault(emptyList())
+        val paired = runCatching { ObdBluetooth.paired(context) }.getOrNull()
+        val selectedPaired = selectedPairingState(prefs.obdBluetoothAddress) { ObdBluetooth.isPaired(context, it) }
         val usb = runCatching { ObdUsb.inventory(context) }.getOrDefault(emptyList())
         return JSONObject().put("transport", prefs.obdTransport)
             .put("bluetooth", bluetooth).put("bluetooth_permission", allowed)
             .put("scan_permission", ObdBluetooth.permitted(context, true))
             .put("selected_address", prefs.obdBluetoothAddress)
-            .put("selected_paired", paired.any { it.address.equals(prefs.obdBluetoothAddress, true) })
-            .put("paired_devices", JSONArray(paired.map { JSONObject().put("address", it.address).put("name", it.name).put("paired", true) }))
+            .put("selected_paired", selectedPaired ?: JSONObject.NULL)
+            .put("paired_devices", paired?.let { devices -> JSONArray(devices.map { JSONObject().put("address", it.address).put("name", it.name).put("paired", true) }) } ?: JSONObject.NULL)
             .put("usb_devices", JSONArray(usb.map { JSONObject().put("name", it.label).put("supported", it.profile != null).put("permission", it.permitted) }))
             .put("wifi_host", prefs.obdHost).put("wifi_port", prefs.obdPort)
             .put("vehicle_connection", "not_checked")

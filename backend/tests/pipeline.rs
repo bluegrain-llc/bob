@@ -6836,6 +6836,7 @@ args=sys.argv
 payload=json.loads(sys.stdin.read().split('\n')[-1])
 step=len(payload['tool_results'])
 if step<4:
+    if step==1: assert payload['device_context']['obd']['selected_paired'] is None
     if step==3:
         assert payload['device_context']['obd']['selected_paired'] is True
         assert payload['device_context']['obd']['vehicle_connection']=='not_checked'
@@ -6874,7 +6875,18 @@ async fn obd_setup_pairing_uses_authenticated_device_receipts_and_does_not_repla
             if name == "obd.pair" {
                 assert_eq!(action["confirmed_user_text"], "Nova, pair selected adapter");
             }
-            let result = serde_json::json!({"transport":"classic","bluetooth_permission":true,"selected_address":"11:22:33:44:55:66","selected_paired":name!="obd.status","vehicle_connection":"not_checked"});
+            let result = serde_json::json!({"transport":"classic","bluetooth_permission":true,"selected_address":"11:22:33:44:55:66","selected_paired":if name=="obd.status" { serde_json::Value::Null } else { serde_json::json!(true) },"vehicle_connection":"not_checked"});
+            let mut invalid = result.clone();
+            invalid["selected_paired"] = "unknown".into();
+            assert_eq!(
+                f.post_json(
+                    "/v1/tool-results",
+                    capture_result_body(&body, &action, invalid)
+                )
+                .await
+                .status(),
+                StatusCode::BAD_REQUEST
+            );
             let receipt = capture_result_body(&body, &action, result);
             let mut wrong = receipt.clone();
             wrong["revision"] = 2.into();

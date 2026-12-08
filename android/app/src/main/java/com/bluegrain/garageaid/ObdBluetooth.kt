@@ -34,6 +34,8 @@ internal object ObdBluetooth {
     }
     private fun row(device: BluetoothDevice) = ObdBluetoothDevice(device.address, device.name?.take(64) ?: "Unnamed adapter", device.bondState == BluetoothDevice.BOND_BONDED)
     fun paired(context: Context) = adapter(context).bondedDevices.map(::row).sortedBy { it.name }.take(64)
+    fun isPaired(context: Context, address: String) =
+        adapter(context).getRemoteDevice(address).bondState == BluetoothDevice.BOND_BONDED
     suspend fun pair(context: Context, address: String) {
         val device = adapter(context).getRemoteDevice(address)
         if (device.bondState == BluetoothDevice.BOND_BONDED) return

@@ -1756,7 +1756,10 @@ fn record_capture_result(s: &AppState, owner: &str, b: &ToolResult) -> Result<bo
                 || b.result.get("error").is_none()
                     && (!b.result["transport"].is_string()
                         || !b.result["bluetooth_permission"].is_boolean()
-                        || !b.result["selected_paired"].is_boolean())
+                        || !b
+                            .result
+                            .get("selected_paired")
+                            .is_some_and(|value| value.is_boolean() || value.is_null()))
             {
                 return Err(invalid());
             }
