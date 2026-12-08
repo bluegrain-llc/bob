@@ -104,11 +104,23 @@ with standard_fixture(root) as review:
     add('7E8 04 7F 02 31 00\r',6,'020500')
     (root/'transports.json').write_text(json.dumps(transport))
 "#;
-        let output = std::process::Command::new("python3")
-            .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap())
-            .args(["-c", script, dir.path().to_str().unwrap()])
-            .output()
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
             .unwrap();
+        let output = runtime.block_on(async {
+            tokio::time::timeout(
+                std::time::Duration::from_secs(30),
+                tokio::process::Command::new("python3")
+                    .kill_on_drop(true)
+                    .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap())
+                    .args(["-c", script, dir.path().to_str().unwrap()])
+                    .output(),
+            )
+            .await
+            .expect("core source fixture exceeded 30 seconds")
+            .unwrap()
+        });
         assert!(
             output.status.success(),
             "{}",
