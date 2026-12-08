@@ -87,4 +87,23 @@ class ObdReportTest {
             assertEquals(1,File(root,"alice").listFiles()!!.count{it.name.endsWith(".analysis-sent")})
         } finally {root.deleteRecursively()}
     }
+    @Test fun unreadablePendingAnalysisIsRetainedAndRequiresExplicitRecovery() {
+        val root=Files.createTempDirectory("analysis-recovery-test").toFile()
+        try {
+            val store=ObdReportStore(root);val id=UUID.randomUUID().toString()
+            val file=File(root,"$id.analysis-pending")
+            assertFalse(store.restoreObservation(id).unreadable)
+            file.writeText("{")
+            val malformed=store.restoreObservation(id)
+            assertTrue(malformed.unreadable);assertNull(malformed.request);assertEquals("{",file.readText())
+            file.writeBytes(ByteArray(320*1024+1))
+            val oversized=store.restoreObservation(id)
+            assertTrue(oversized.unreadable);assertNull(oversized.request);assertEquals(320*1024+1,file.length().toInt())
+            store.dismissObservation(id)
+            assertFalse(file.exists());assertFalse(store.restoreObservation(id).unreadable)
+            val exact=JSONObject().put("id",UUID.randomUUID().toString()).put("consent",true)
+            store.saveObservation(id,exact)
+            assertEquals(exact.toString(),store.restoreObservation(id).request!!.toString())
+        } finally {root.deleteRecursively()}
+    }
 }

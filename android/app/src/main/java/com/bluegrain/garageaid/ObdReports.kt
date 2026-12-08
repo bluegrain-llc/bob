@@ -28,6 +28,8 @@ internal data class ObdReportPreview(val reportId: String, val text: String) {
     fun forReport(id: String): String? = text.takeIf { reportId == id }
 }
 
+internal data class ObdPendingObservation(val request: JSONObject?, val unreadable: Boolean)
+
 /** Immutable local drafts/outcomes are saved before any network request; account scopes never mix. */
 internal class ObdReportStore(private val directory: File) {
     constructor(context: Context, account: String) : this(File(context.filesDir, "obd/${sha(account.toByteArray())}/reports"))
@@ -97,6 +99,9 @@ internal class ObdReportStore(private val directory: File) {
             Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } finally { temp.delete() }
     }
+    fun restoreObservation(id: String): ObdPendingObservation = try {
+        ObdPendingObservation(pendingObservation(id), false)
+    } catch (_: Exception) { ObdPendingObservation(null, true) }
     fun pendingObservation(id: String): JSONObject? = load("$id.analysis-pending")
     fun saveObservation(id: String, request: JSONObject) { save("$id.analysis-pending", request, immutable = true) }
     fun observationSent(id: String, request: JSONObject) {

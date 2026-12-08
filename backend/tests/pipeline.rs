@@ -6475,7 +6475,8 @@ pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(jso
         first
     );
     let id = first["id"].as_str().unwrap();
-    let outcome = json!({"id":uuid::Uuid::new_v4().to_string(),"consent":true,"user_claims":{"evidence_origin":"live_user_connection","outcome":"correction","note":"later live report, still an unverified claim"}});
+    let outcome = json!({"id":uuid::Uuid::new_v4().to_string(),"consent":true,"user_claims":{"evidence_origin":"live_user_connection","outcome":"correction","note":"\t".repeat(1900)}});
+    assert!(serde_json::to_vec(&outcome).unwrap().len() <= 4096);
     let outcome_path = format!("{path}/{id}/outcomes");
     let outcome_saved: Value = http
         .post(&outcome_path)
@@ -6489,6 +6490,7 @@ pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(jso
         .json()
         .await
         .unwrap();
+    assert!(outcome_saved.to_string().len() > 4096);
     assert_eq!(outcome_saved["revision_id"], id);
     assert_eq!(outcome_saved["trusted_outcome"], false);
     assert_eq!(
@@ -6569,8 +6571,17 @@ pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(jso
     assert_eq!(detail["revision"], first);
     let device = uuid::Uuid::new_v4();
     let session = uuid::Uuid::new_v4();
-    f.session(session, false).await;
-    f.select(device, session, 1).await;
+    assert!(
+        http.post(format!("{}/v1/sessions", f.url))
+            .bearer_auth(&f.config.bearer_token)
+            .json(&json!({"id":session,"title":"reviewed-observation-test","configuration":false}))
+            .send()
+            .await
+            .unwrap()
+            .status()
+            .is_success()
+    );
+    assert!(http.post(format!("{}/v1/device-events",f.url)).bearer_auth(&f.config.bearer_token).json(&json!({"id":uuid::Uuid::new_v4(),"device_id":device,"revision":1,"selected_session_id":session,"kind":"select","expires_at":epoch()+30})).send().await.unwrap().status().is_success());
     let helper = http
         .post(format!("{}/v1/tools", f.url))
         .bearer_auth(&f.config.bearer_token)

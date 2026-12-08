@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use std::path::Path as FsPath;
 
 const MAX_DOCUMENT: usize = 1024 * 1024;
+const MAX_OUTCOME_DOCUMENT: usize = 8 * 1024;
 const LIMITS: &str = "Numerical candidates, selected values and support are source-derived interpretations, not trusted physical measurements. ECU/vehicle/origin and outcomes are user claims. No trusted physical outcome is established by saving or by a successful user report. Raw receipts and earlier revisions are immutable. Export contains private raw replies and identifiers; share only with explicit consent.";
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields)]
@@ -48,7 +49,7 @@ fn outcomes(db: &Connection, owner: &str, id: &str) -> Result<Vec<Value>, ApiErr
     .map_err(|_| unavailable())?
     .map(|row| {
         let (s, d) = row.map_err(|_| unavailable())?;
-        problem_reports::checked(s, d, 4096)
+        problem_reports::checked(s, d, MAX_OUTCOME_DOCUMENT)
     })
     .collect()
 }
@@ -86,9 +87,12 @@ fn append_outcome(
     )?;
     let doc = json!({"id":request.id,"revision_id":id,"capture_id":revision["capture_id"],"review_sha256":revision["review_sha256"],"user_claims":request.user_claims,"consent_recorded":true,"trusted_outcome":false,"physical_validation":false});
     let serialized = doc.to_string();
+    if serialized.len() > MAX_OUTCOME_DOCUMENT {
+        return Err(ApiError::invalid());
+    }
     let old:Option<(String,String)>=tx.query_row("SELECT document,digest FROM obd_revision_outcomes WHERE owner=?1 AND revision_id=?2 AND id=?3",params![owner,id,request.id],|r|Ok((r.get(0)?,r.get(1)?))).optional().map_err(|_|unavailable())?;
     if let Some((old, digest)) = old {
-        problem_reports::checked(old.clone(), digest, 4096)?;
+        problem_reports::checked(old.clone(), digest, MAX_OUTCOME_DOCUMENT)?;
         if old != serialized {
             return Err(conflict());
         }

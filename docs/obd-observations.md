@@ -26,7 +26,9 @@ The server rechecks raw/source integrity and the exact review hash when saving.
 If sources changed or another revision was saved first, dismiss the stale pending
 retry, refresh and review again. A lost response can be retried with the same ID
 and exact content even if current decoder sources are now missing. Pending saves
-are retained in account-scoped local storage before transmission.
+are retained in account-scoped local storage before transmission. Unreadable
+pending records show a recovery message and block new saves until explicit
+dismissal; history remains accessible and no request is silently replayed.
 
 A revision's private export also offers **Append a later outcome / correction**.
 This explicit action links the origin, result and note to that exact revision,
@@ -54,6 +56,8 @@ The authenticated HTTP interface provides:
 
 Save/outcome requests are bounded at 4 KiB, stored reviews at 1 MiB, and each
 capture allows 100 derived revisions with 100 later outcomes per revision.
+Stored outcome documents are checked against the same 8 KiB bound before insert,
+during exact retries and on reads, including escaped note text.
 Private exports include raw replies, identifiers and free text. The separate
 share button requires explicit user action after preview; it does not apply the
 redaction used by existing problem-report shared exports.

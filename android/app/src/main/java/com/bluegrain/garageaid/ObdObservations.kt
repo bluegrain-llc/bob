@@ -22,7 +22,10 @@ import java.util.UUID
     var outcome by remember(account, captureId) { mutableStateOf("unreported") }
     var note by remember(account, captureId) { mutableStateOf("") }
     var review by remember(account, captureId) { mutableStateOf<JSONObject?>(null) }
-    var pending by remember(account, captureId) { mutableStateOf<JSONObject?>(null) }
+    var pending by remember(account, captureId, reportId) { mutableStateOf<JSONObject?>(null) }
+    var pendingReady by remember(account, captureId, reportId) { mutableStateOf(false) }
+    var pendingUnreadable by remember(account, captureId, reportId) { mutableStateOf(false) }
+    var outcomeUnreadable by remember(account, captureId) { mutableStateOf(false) }
     var history by remember(account, captureId) { mutableStateOf<JSONObject?>(null) }
     var export by remember(account, captureId) { mutableStateOf<String?>(null) }
     var status by remember(account, captureId) { mutableStateOf("") }
@@ -32,7 +35,10 @@ import java.util.UUID
     var laterNote by remember(account, captureId) { mutableStateOf("") }
     var laterOrigin by remember(account, captureId) { mutableStateOf("unknown") }
     var busy by remember { mutableStateOf(false) }
-    LaunchedEffect(account, reportId) { withContext(Dispatchers.IO) { store.pendingObservation(reportId) }.let { pending = it } }
+    LaunchedEffect(account, reportId) {
+        val restored = withContext(Dispatchers.IO) { store.restoreObservation(reportId) }
+        pending = restored.request; pendingUnreadable = restored.unreadable; pendingReady = true
+    }
     suspend fun request(path: String, body: JSONObject? = null): JSONObject {
         check(prefs.accountKey == account) { "Account changed" }
         val client = BackendClient(prefs)
@@ -46,15 +52,19 @@ import java.util.UUID
         }
     }
     Text("Reviewed analysis history")
+    if (pendingUnreadable) {
+        Text("The local pending analysis cannot be read. It is retained and no save was replayed. You can still inspect server history. Dismiss this unreadable retry only after checking whether the revision was already saved.")
+        TextButton(enabled = !busy, onClick = { run { withContext(Dispatchers.IO) { store.dismissObservation(reportId) }; pendingUnreadable = false; pending = null; review = null; status = "Unreadable pending retry dismissed explicitly. Review again before saving." } }) { Text("Dismiss unreadable analysis retry") }
+    }
     Text("Choose an event and reported ECU, inspect the complete private analysis, then confirm save. Candidates and source-supported values remain separate from your outcome claims. Saving never verifies installed identity or physical compatibility. New analyses and corrections append revisions; raw replies stay unchanged.")
     if (eventCount > 0) {
         Row {
-            TextButton(enabled = !busy && pending == null && event > 0, onClick = { event--; offset = 0; review = null }) { Text("Previous event") }
+            TextButton(enabled = !busy && pendingReady && !pendingUnreadable && pending == null && event > 0, onClick = { event--; offset = 0; review = null }) { Text("Previous event") }
             Text("Event ${event + 1} / $eventCount")
-            TextButton(enabled = !busy && pending == null && event + 1 < eventCount, onClick = { event++; offset = 0; review = null }) { Text("Next event") }
+            TextButton(enabled = !busy && pendingReady && !pendingUnreadable && pending == null && event + 1 < eventCount, onClick = { event++; offset = 0; review = null }) { Text("Next event") }
         }
-        OutlinedTextField(ecu, { if (it.length <= 16) { ecu = it.uppercase(); review = null } }, enabled = !busy && pending == null, label = { Text("Reported ECU (blank retains no selected value)") })
-        OutlinedButton(enabled = !busy && pending == null, onClick = { run {
+        OutlinedTextField(ecu, { if (it.length <= 16) { ecu = it.uppercase(); review = null } }, enabled = !busy && pendingReady && !pendingUnreadable && pending == null, label = { Text("Reported ECU (blank retains no selected value)") })
+        OutlinedButton(enabled = !busy && pendingReady && !pendingUnreadable && pending == null, onClick = { run {
             val selection = JSONObject().put("capture_id", captureId).put("event_index", event).put("message_offset", offset).put("selected_ecu", ecu.ifBlank { null } ?: JSONObject.NULL)
             review = request("/v1/diagnostics/observations/review", selection)
             status = "Review this exact page, source and decoder provenance before saving."
@@ -62,17 +72,17 @@ import java.util.UUID
         review?.let { preview ->
             Text(preview.getJSONObject("review").toString(2), style = MaterialTheme.typography.bodySmall)
             val next = preview.getJSONObject("review").getJSONObject("analysis").optInt("next_message_offset", -1)
-            if (next >= 0) TextButton(enabled = !busy && pending == null, onClick = { offset = next; review = null }) { Text("Review next reply page") }
-            if (offset > 0) TextButton(enabled = !busy && pending == null, onClick = { offset = 0; review = null }) { Text("Return to first reply page") }
+            if (next >= 0) TextButton(enabled = !busy && pendingReady && !pendingUnreadable && pending == null, onClick = { offset = next; review = null }) { Text("Review next reply page") }
+            if (offset > 0) TextButton(enabled = !busy && pendingReady && !pendingUnreadable && pending == null, onClick = { offset = 0; review = null }) { Text("Return to first reply page") }
             Text("Your evidence origin and outcome are private, unverified claims. No trusted outcome will be created.")
             listOf("unknown", "simulator", "live_user_connection").forEach { value ->
-                FilterChip(origin == value, { origin = value }, label = { Text(value) }, enabled = !busy && pending == null)
+                FilterChip(origin == value, { origin = value }, label = { Text(value) }, enabled = !busy && pendingReady && !pendingUnreadable && pending == null)
             }
             listOf("unreported", "worked", "failed", "inconclusive", "correction").forEach { value ->
-                FilterChip(outcome == value, { outcome = value }, label = { Text(value) }, enabled = !busy && pending == null)
+                FilterChip(outcome == value, { outcome = value }, label = { Text(value) }, enabled = !busy && pendingReady && !pendingUnreadable && pending == null)
             }
-            OutlinedTextField(note, { if (it.toByteArray().size <= 2048) note = it }, label = { Text("Outcome / correction note") }, enabled = !busy && pending == null)
-            Button(enabled = !busy && pending == null, onClick = { run {
+            OutlinedTextField(note, { if (it.toByteArray().size <= 2048) note = it }, label = { Text("Outcome / correction note") }, enabled = !busy && pendingReady && !pendingUnreadable && pending == null)
+            Button(enabled = !busy && pendingReady && !pendingUnreadable && pending == null, onClick = { run {
                 val exact = JSONObject().put("schema_version", 1).put("id", UUID.randomUUID().toString()).put("parent_revision_id", preview.opt("parent_revision_id") ?: JSONObject.NULL)
                     .put("selection", preview.getJSONObject("review").getJSONObject("selection")).put("review_sha256", preview.getString("review_sha256")).put("consent", true)
                     .put("user_claims", JSONObject().put("evidence_origin", origin).put("outcome", outcome).put("note", note))
@@ -95,16 +105,22 @@ import java.util.UUID
     history?.optJSONArray("results")?.let { rows ->
         for (i in 0 until rows.length()) {
             val row = rows.getJSONObject(i)
-            TextButton(enabled = !busy, onClick = { run { outcomeRevision = row.getString("id"); outcomePending = withContext(Dispatchers.IO) { store.pendingObservation(outcomeRevision) }; export = request("/v1/diagnostics/observations/$outcomeRevision/export").toString(2); status = "Private export includes raw replies, identifiers, claims and source evidence. Review before sharing." } }) { Text("Inspect / export revision ${row.getInt("revision")} · ${row.getJSONObject("user_claims").getString("outcome")}") }
+            TextButton(enabled = !busy, onClick = { run { val nextId = row.getString("id"); val nextExport = request("/v1/diagnostics/observations/$nextId/export").toString(2)
+                val restored = withContext(Dispatchers.IO) { store.restoreObservation(nextId) }
+                outcomeRevision = nextId; outcomePending = restored.request; outcomeUnreadable = restored.unreadable; export = nextExport; status = "Private export includes raw replies, identifiers, claims and source evidence. Review before sharing." } }) { Text("Inspect / export revision ${row.getInt("revision")} · ${row.getJSONObject("user_claims").getString("outcome")}") }
         }
     }
     if (outcomeRevision.isNotBlank()) {
         Text("Append a later outcome / correction to revision $outcomeRevision. This preserves the original analysis and works even if current decoder sources are unavailable. Your report remains unverified.")
-        listOf("unknown", "simulator", "live_user_connection").forEach { value -> FilterChip(laterOrigin == value, { laterOrigin = value }, label = { Text(value) }, enabled = !busy && outcomePending == null) }
-        listOf("worked", "failed", "inconclusive", "correction").forEach { value -> FilterChip(laterOutcome == value, { laterOutcome = value }, label = { Text(value) }, enabled = !busy && outcomePending == null) }
-        OutlinedTextField(laterNote, { if (it.toByteArray().size <= 2048) laterNote = it }, label = { Text("Later outcome / correction note") }, enabled = !busy && outcomePending == null)
+        if (outcomeUnreadable) {
+            Text("The pending outcome cannot be read. It remains saved locally; no outcome was replayed. Inspect the export before dismissing this unreadable retry.")
+            TextButton(enabled = !busy, onClick = { run { withContext(Dispatchers.IO) { store.dismissObservation(outcomeRevision) }; outcomeUnreadable = false; outcomePending = null } }) { Text("Dismiss unreadable outcome retry") }
+        }
+        listOf("unknown", "simulator", "live_user_connection").forEach { value -> FilterChip(laterOrigin == value, { laterOrigin = value }, label = { Text(value) }, enabled = !busy && !outcomeUnreadable && outcomePending == null) }
+        listOf("worked", "failed", "inconclusive", "correction").forEach { value -> FilterChip(laterOutcome == value, { laterOutcome = value }, label = { Text(value) }, enabled = !busy && !outcomeUnreadable && outcomePending == null) }
+        OutlinedTextField(laterNote, { if (it.toByteArray().size <= 2048) laterNote = it }, label = { Text("Later outcome / correction note") }, enabled = !busy && !outcomeUnreadable && outcomePending == null)
         outcomePending?.let { Text("Exact pending outcome: $it", style = MaterialTheme.typography.bodySmall) }
-        Button(enabled = !busy, onClick = { run {
+        Button(enabled = !busy && !outcomeUnreadable, onClick = { run {
             val exact = outcomePending ?: JSONObject().put("id", UUID.randomUUID().toString()).put("consent", true).put("user_claims", JSONObject().put("evidence_origin", laterOrigin).put("outcome", laterOutcome).put("note", laterNote)).also {
                 withContext(Dispatchers.IO) { store.saveObservation(outcomeRevision, it) }; outcomePending = it
             }
