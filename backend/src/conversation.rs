@@ -1144,6 +1144,7 @@ fn execute_tool(
         "diagnostics.toyota_legacy_read" if !is_config => {
             toyota_legacy_read::query(s.config.diagnostics_root.as_deref(), args)
         }
+        "diagnostics.module_reads" if !is_config => module_reads::query(args),
         "diagnostics.toyota_did" if !is_config => {
             toyota_did::query(s.config.diagnostics_root.as_deref(), args)
         }

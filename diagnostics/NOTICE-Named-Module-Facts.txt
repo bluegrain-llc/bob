@@ -1,0 +1,25 @@
+Named module preparation
+
+The selected OBDb commands and fixtures under module-evidence/metrics are
+adaptations under CC-BY-SA-4.0. Each dataset retains its full license and
+provenance, including repository, pinned commit and upstream attribution.
+The selected commands preserve source formulas, null policies and exact
+source response years. No additional vehicle compatibility is asserted.
+
+OBDb asks product builders to contact support@clutch.engineering and join
+https://discord.gg/AdJNJqF5vC before launch. See https://github.com/OBDb
+for attribution guidance. This notice records the request; it does not
+authorize GarageAid to send a message on the owner's behalf.
+
+The small commaai/opendbc source subset retains its MIT license. Those
+files are retained reference evidence and are never imported or executed
+by the named module interpreter. Source firmware bytes are opaque examples,
+not installed vehicle identities or a complete firmware census.
+
+The HondaDiagnosticSuite protocol/discovery facts and simulator reply
+reconstructions are independently expressed interoperability facts. Its
+GPL implementation is not copied or ported here. The source explicitly
+excludes Honda's original database rights from its license: no OEM database,
+DTC descriptions or help text is redistributed. Retained owner-local
+source hashes and permalinks identify the reviewed evidence without
+claiming a right to redistribute those originals.

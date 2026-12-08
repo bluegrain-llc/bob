@@ -1046,5 +1046,155 @@
         "additionalProperties": false
       }
     }
+  },
+  {
+    "tool": "diagnostics.module_reads",
+    "function": {
+      "type": "function",
+      "name": "diagnostics_module_reads",
+      "description": "Inspect four named source-qualified transmission-temperature, ABS/ESC, SRS and body/electrical cards, or interpret supplied reassembled application bytes with one exact reviewed recipe. Every field is required; cards uses null for all other fields. Decode requires exact recipe, protocol, transmit and response ECU, session_action none, outcome, supplied bytes and prerequisites array. Each prerequisite has its own exact route and response; source discovery conditions are not borrowed across ECUs. Source sequences establish no session escalation; required current ECU session remains unestablished. Preserves negative/pending/security/session/gateway/no-data/malformed and unresolved-module outcomes. Source firmware, DTC records and numerical values remain candidates, never installed fitment or trusted physical validation. Does not connect, acquire, save reports, unlock, clear, actuate, code or flash. Generic ELM access requires the card-specific hardware/routing evidence.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "cards",
+              "decode"
+            ]
+          },
+          "recipe_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "protocol": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 9
+          },
+          "transmit_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 3,
+            "maxLength": 8
+          },
+          "response_ecu": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 3,
+            "maxLength": 8
+          },
+          "session_action": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "none",
+              "extended",
+              "programming",
+              null
+            ]
+          },
+          "application_response": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 16384
+          },
+          "outcome": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "reply",
+              "no_data",
+              "timeout",
+              "gateway_restricted",
+              null
+            ]
+          },
+          "prerequisites": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "request": {
+                  "type": "string",
+                  "minLength": 6,
+                  "maxLength": 6
+                },
+                "outcome": {
+                  "type": "string",
+                  "enum": [
+                    "reply",
+                    "no_data",
+                    "timeout"
+                  ]
+                },
+                "application_response": {
+                  "type": "string",
+                  "maxLength": 16384
+                },
+                "protocol": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9
+                },
+                "transmit_id": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 8
+                },
+                "response_ecu": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 8
+                }
+              },
+              "required": [
+                "request",
+                "outcome",
+                "application_response",
+                "protocol",
+                "transmit_id",
+                "response_ecu"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 16
+          }
+        },
+        "required": [
+          "operation",
+          "recipe_id",
+          "protocol",
+          "transmit_id",
+          "response_ecu",
+          "session_action",
+          "application_response",
+          "outcome",
+          "prerequisites"
+        ],
+        "additionalProperties": false
+      }
+    }
   }
 ]

@@ -7,6 +7,14 @@ with SQLite and Git on Linux is sufficient; this command uses the standard
 library. It prepares selected source evidence rather than the historical
 62,293-definition / 86,126-reference research snapshot.
 
+The builder also indexes four [named module source cards](obd-named-modules.md)
+from the separately reviewed tracked interoperability facts. Their small MIT
+and CC-BY-SA evidence selections and exact compiled fact version are included
+in the build fingerprint. This does not make the full optional Honda/OEM
+catalog available or assign those source examples to an installed vehicle.
+The public input lock remains the same 15-file standard selection; owner-local
+OEM databases, raw captures and private reports are excluded.
+
 From the repository root:
 
 ```sh

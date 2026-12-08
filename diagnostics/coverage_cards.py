@@ -14,6 +14,7 @@ import sqlite3
 
 from . import catalog, honda_legacy, honda_suite, oem_cohorts, plan_metrics, standard_core, toyota_catalog, toyota_vehicle, toyota_vin
 from . import traverse_recipes, montero_recipes, honda_recipes, ford_recipes, silverado_recipes, toyota_recipes, toyota_legacy_read
+from . import module_reads
 
 PLAN_PATH = catalog.PACKAGE / 'coverage-plan.json'
 LIMITS = ('Planning/source matrix, not completed vehicle support. EPA rows are retained configuration '
@@ -92,6 +93,11 @@ def build(root):
                    'elm_parameters.py': sha(catalog.PACKAGE / 'elm_parameters.py'),
                    'elm-parameter-reviews.json': sha(catalog.PACKAGE / 'elm-parameter-reviews.json'),
                    'standard-core-reviews.json': sha(standard_core.REVIEW_PATH)})
+    module_functions = module_reads.definitions()
+    for path in [module_reads.FUNCTIONS, catalog.PACKAGE / 'module_reads.py',
+                 *sorted(module_reads.EVIDENCE.rglob('*'))]:
+        if path.is_file():
+            inputs['repo/' + path.relative_to(catalog.PACKAGE.parent).as_posix()] = sha(path)
     for name in ('plan_metrics.py', 'oem-measurement-selection.json', 'readiness.py',
                  'catalog-readiness-policy.json', 'commands.py', 'year_filters.py', 'decode.py',
                  'honda_suite.py', 'honda-suite-reviews.json', 'honda_legacy.py', 'honda-legacy-reviews.json',
@@ -333,6 +339,14 @@ def build(root):
                         'additional_modules': [{'module': m, 'status': 'configuration_specific_source_and_transport_audit_required',
                                                 'standard_emissions_does_not_establish_module_support': True}
                                                for m in plan['additional_modules']],
+                        'named_module_function_cards': {
+                            'MCP_tool': 'diagnostic_module_reads', 'native_tool': 'diagnostics.module_reads',
+                            'reference_keys': ['named-module:' + m for m in module_reads.MODULES],
+                            'source_examples_for_exact_dataset_year': [r['id'] for r in module_functions['operations']
+                                if r['dataset'] == dataset and r['source_year'] == year],
+                            'source_identity_years_are_not_assigned': True,
+                            'installed_configuration_binding': None,
+                            'scope': 'Separate named source cards. No identity/DTC/metric join or adjacent-year/whole-make fitment follows.'},
                         'existing_OBDb_source_year_read_candidates': totals[(dataset, year)],
                         'physical_validation_required_for_preparation': False,
                         'percentage_target': None, 'healthy_assessment': None,

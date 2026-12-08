@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "files": {
+    "Ford-Explorer/2015-7E0.7E8.221E1C.yaml": {
+      "sha256": "76b3297590e3afa21e15693e8acf678bec24e4d4b2dd4379ae3d450e028a2440",
+      "bytes": 253
+    },
+    "Ford-Explorer/LICENSE": {
+      "sha256": "8cb7fbf0c30ba8728f4d6d276238b43554f41f8b435e23141a54f58560f5844c",
+      "bytes": 20145
+    },
+    "Ford-Explorer/provenance.json": {
+      "sha256": "b5f5e6e6e23b551841898aadcc981d91a929dcd77e2e799742647f81d407c751",
+      "bytes": 1492
+    },
+    "Toyota-Camry/2015-7B0.7B8.2103.yaml": {
+      "sha256": "1101f0838c2bc4420f319c3ee149c3fc50dedaeec86853a4ccfe07fcf0a1c8d4",
+      "bytes": 524
+    },
+    "Toyota-Camry/2022-7C0.7C8.221021.yaml": {
+      "sha256": "fc21b6d5391753c61b41a164cd37fc3ac09c8fb8b0538d61560fba783cde4b5c",
+      "bytes": 363
+    },
+    "Toyota-Camry/LICENSE": {
+      "sha256": "8cb7fbf0c30ba8728f4d6d276238b43554f41f8b435e23141a54f58560f5844c",
+      "bytes": 20145
+    },
+    "Toyota-Camry/provenance.json": {
+      "sha256": "c1b5d60eef4db8a46e5250471772e55963a8e79171b0819f1460a3a352168d03",
+      "bytes": 1486
+    },
+    "selected-commands.json": {
+      "sha256": "4f063b785080671f20a93455504aaa2ee60aaeb77632b80218e6052783997daf",
+      "bytes": 5358
+    }
+  }
+}

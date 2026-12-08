@@ -1,0 +1,550 @@
+{
+  "schema_version": 1,
+  "review_id": "named-module-identity-dtc-facts-v1",
+  "sources": {
+    "opendbc/fw_query_definitions.py": {
+      "repository": "commaai/opendbc",
+      "revision": "7ee5b97b6e8b6d456c2c257bf55ec481d99de42c",
+      "path": "diagnostics/module-evidence/identity-sources/fw_query_definitions.py",
+      "upstream_path": "opendbc/car/fw_query_definitions.py",
+      "sha256": "3ac96c91c50b14965783bb207e1fbfbaf6c757ea59261056015cae58bd4dc87a",
+      "url": "https://github.com/commaai/opendbc/blob/7ee5b97b6e8b6d456c2c257bf55ec481d99de42c/opendbc/car/fw_query_definitions.py",
+      "redistributed": true
+    },
+    "opendbc/fw_versions.py": {
+      "repository": "commaai/opendbc",
+      "revision": "7ee5b97b6e8b6d456c2c257bf55ec481d99de42c",
+      "path": "diagnostics/module-evidence/identity-sources/fw_versions.py",
+      "upstream_path": "opendbc/car/fw_versions.py",
+      "sha256": "3fdcb3424580d02d163e7275d5ee1ec264054af6f5d5d25c1b0410fc103de3bb",
+      "url": "https://github.com/commaai/opendbc/blob/7ee5b97b6e8b6d456c2c257bf55ec481d99de42c/opendbc/car/fw_versions.py",
+      "redistributed": true
+    },
+    "opendbc/uds.py": {
+      "repository": "commaai/opendbc",
+      "revision": "7ee5b97b6e8b6d456c2c257bf55ec481d99de42c",
+      "path": "diagnostics/module-evidence/identity-sources/uds.py",
+      "upstream_path": "opendbc/car/uds.py",
+      "sha256": "af472e79a6c6d8d4e1214f88fdca94bc50f324167b92e7f2989cbb75fb8ccbcb",
+      "url": "https://github.com/commaai/opendbc/blob/7ee5b97b6e8b6d456c2c257bf55ec481d99de42c/opendbc/car/uds.py",
+      "redistributed": true
+    },
+    "opendbc/LICENSE": {
+      "repository": "commaai/opendbc",
+      "revision": "7ee5b97b6e8b6d456c2c257bf55ec481d99de42c",
+      "path": "diagnostics/module-evidence/identity-sources/LICENSE",
+      "upstream_path": "LICENSE",
+      "sha256": "6543c4a66b46affddae1b9ae1e1992687f0b7191e74ba3a7235388b9f42a6d13",
+      "url": "https://github.com/commaai/opendbc/blob/7ee5b97b6e8b6d456c2c257bf55ec481d99de42c/LICENSE",
+      "redistributed": true
+    },
+    "opendbc/honda/fingerprints.py": {
+      "repository": "commaai/opendbc",
+      "revision": "7ee5b97b6e8b6d456c2c257bf55ec481d99de42c",
+      "path": "diagnostics/honda-evidence/opendbc/opendbc/car/honda/fingerprints.py",
+      "upstream_path": "opendbc/car/honda/fingerprints.py",
+      "sha256": "aadfd5e618987a8d5dfec5293e398965c3f9c2f3cb88e741ee38f74b350e11bb",
+      "url": "https://github.com/commaai/opendbc/blob/7ee5b97b6e8b6d456c2c257bf55ec481d99de42c/opendbc/car/honda/fingerprints.py",
+      "redistributed": true
+    },
+    "opendbc/honda/values.py": {
+      "repository": "commaai/opendbc",
+      "revision": "7ee5b97b6e8b6d456c2c257bf55ec481d99de42c",
+      "path": "diagnostics/honda-evidence/opendbc/opendbc/car/honda/values.py",
+      "upstream_path": "opendbc/car/honda/values.py",
+      "sha256": "a5d0751c7a6c96aac98c01bede69dddb80ee5a5f741b3de98b3b912e6a8eb285",
+      "url": "https://github.com/commaai/opendbc/blob/7ee5b97b6e8b6d456c2c257bf55ec481d99de42c/opendbc/car/honda/values.py",
+      "redistributed": true
+    },
+    "hondasuite/honda.rs": {
+      "repository": "huhwhatbruh/HondaDiagnosticSuite",
+      "revision": "60d26aed0434fec9b1a7f1da6e9c32cab18a225d",
+      "path": "references/huhwhatbruh--HondaDiagnosticSuite/hondascan/src/honda.rs",
+      "upstream_path": "hondascan/src/honda.rs",
+      "sha256": "2c2776fd457d0b596f1817c43b81db7fc0eb9728726522e9c509582499759b1b",
+      "url": "https://github.com/huhwhatbruh/HondaDiagnosticSuite/blob/60d26aed0434fec9b1a7f1da6e9c32cab18a225d/hondascan/src/honda.rs",
+      "redistributed": false
+    },
+    "hondasuite/uds.rs": {
+      "repository": "huhwhatbruh/HondaDiagnosticSuite",
+      "revision": "60d26aed0434fec9b1a7f1da6e9c32cab18a225d",
+      "path": "references/huhwhatbruh--HondaDiagnosticSuite/hondascan/src/uds.rs",
+      "upstream_path": "hondascan/src/uds.rs",
+      "sha256": "a46824cf96c660f0597b26a174be35439a5c800b8345ff9cd804080a6e3de93c",
+      "url": "https://github.com/huhwhatbruh/HondaDiagnosticSuite/blob/60d26aed0434fec9b1a7f1da6e9c32cab18a225d/hondascan/src/uds.rs",
+      "redistributed": false
+    },
+    "hondasuite/db.rs": {
+      "repository": "huhwhatbruh/HondaDiagnosticSuite",
+      "revision": "60d26aed0434fec9b1a7f1da6e9c32cab18a225d",
+      "path": "references/huhwhatbruh--HondaDiagnosticSuite/hondascan/src/db.rs",
+      "upstream_path": "hondascan/src/db.rs",
+      "sha256": "e790b0bde411d3eba2ac213914cd4b94b5d931d0eef98e9923be9de2747a6f8f",
+      "url": "https://github.com/huhwhatbruh/HondaDiagnosticSuite/blob/60d26aed0434fec9b1a7f1da6e9c32cab18a225d/hondascan/src/db.rs",
+      "redistributed": false
+    },
+    "hondasuite/sim.rs": {
+      "repository": "huhwhatbruh/HondaDiagnosticSuite",
+      "revision": "60d26aed0434fec9b1a7f1da6e9c32cab18a225d",
+      "path": "research-honda/huhwhatbruh--HondaDiagnosticSuite/hondascan/src/sim.rs",
+      "upstream_path": "hondascan/src/sim.rs",
+      "sha256": "b3dc46c59a8475a910dfbd6f4f9aaca14aadf50c9f1ee56aa2e032d52fb84550",
+      "url": "https://github.com/huhwhatbruh/HondaDiagnosticSuite/blob/60d26aed0434fec9b1a7f1da6e9c32cab18a225d/hondascan/src/sim.rs",
+      "redistributed": false
+    },
+    "hondasuite/transport/elm327.rs": {
+      "repository": "huhwhatbruh/HondaDiagnosticSuite",
+      "revision": "60d26aed0434fec9b1a7f1da6e9c32cab18a225d",
+      "path": "research-honda/huhwhatbruh--HondaDiagnosticSuite/hondascan/src/transport/elm327.rs",
+      "upstream_path": "hondascan/src/transport/elm327.rs",
+      "sha256": "27b4cbae7a81d2c834edd5ba8556e8ae05a6a9e11e93472197521d73b635cbd2",
+      "url": "https://github.com/huhwhatbruh/HondaDiagnosticSuite/blob/60d26aed0434fec9b1a7f1da6e9c32cab18a225d/hondascan/src/transport/elm327.rs",
+      "redistributed": false
+    },
+    "hondasuite/ident.rs": {
+      "repository": "huhwhatbruh/HondaDiagnosticSuite",
+      "revision": "60d26aed0434fec9b1a7f1da6e9c32cab18a225d",
+      "path": "research-honda/huhwhatbruh--HondaDiagnosticSuite/hondascan/src/ident.rs",
+      "upstream_path": "hondascan/src/ident.rs",
+      "sha256": "da4edddc076b83393e2768a635160b417a32c0055efe127b9b4fc30f774ca8ea",
+      "url": "https://github.com/huhwhatbruh/HondaDiagnosticSuite/blob/60d26aed0434fec9b1a7f1da6e9c32cab18a225d/hondascan/src/ident.rs",
+      "redistributed": false
+    },
+    "hondasuite/database": {
+      "repository": "huhwhatbruh/HondaDiagnosticSuite",
+      "revision": "60d26aed0434fec9b1a7f1da6e9c32cab18a225d",
+      "path": "references/huhwhatbruh--HondaDiagnosticSuite/hondascan/data/hondascan.db",
+      "upstream_path": "hondascan/data/hondascan.db",
+      "sha256": "f4feb8b9848ae60dbefec2a39f59ce580e51f06e41a0395f8c247579c3561a10",
+      "url": "https://github.com/huhwhatbruh/HondaDiagnosticSuite/blob/60d26aed0434fec9b1a7f1da6e9c32cab18a225d/hondascan/data/hondascan.db",
+      "redistributed": false,
+      "reuse": "Original Honda database rights excluded from source GPL grant; owner-local prerequisite, not redistributed. Only selected independently expressed interoperability facts below."
+    }
+  },
+  "reuse": "MIT source subset retains license. HondaSuite GPL code is not copied or ported; selected protocol facts and simulator examples are independently expressed, OEM database/text remains owner-local. No permission to redistribute OEM originals is asserted.",
+  "identity_routes": [
+    {
+      "id": "honda_civic_transmission_identity",
+      "card": "transmission_temperature",
+      "source_platform": "HONDA_CIVIC",
+      "source_ECU": "transmission",
+      "source_platform_is_installed_fitment": false,
+      "request_hex": "22F181",
+      "positive_echo_hex": "62F181",
+      "transmit_id": "18DA1EF1",
+      "receive_id": "18DAF11E",
+      "address_bits": 29,
+      "source_firmware_hex": "32383130312D3543472D413034300000",
+      "simulator_application_response": "62F18132383130312D3543472D413034300000",
+      "response_origin": "Generated application envelope around one literal MIT source firmware example; not a captured full wire reply.",
+      "source_query_session_requests": [],
+      "session_requirement": "No session transition in pinned source query sequence; current/default-session attempt only. Other sessions remain unresolved.",
+      "source_query_variants": [
+        {
+          "bus": 1,
+          "obd_multiplexing": true
+        },
+        {
+          "bus": 0,
+          "obd_multiplexing": true,
+          "source_note": "Nidec PT bus"
+        },
+        {
+          "bus": 1,
+          "obd_multiplexing": false,
+          "source_note": "Bosch PT bus"
+        }
+      ],
+      "protocol_requirement": "29-bit ISO-TP CAN with source route bus and addressing. Source query alone does not select a bitrate or guarantee OBD connector routing.",
+      "generic_ELM_status": "Conditional on matching bus wiring/routing, exact bitrate,29-bit header/filter and ISO-TP flow control. Source uses Panda bus/multiplexing; a stock ELM banner proves no access.",
+      "sources": [
+        "opendbc/honda/fingerprints.py",
+        "opendbc/honda/values.py",
+        "opendbc/fw_query_definitions.py",
+        "opendbc/fw_versions.py",
+        "opendbc/uds.py"
+      ],
+      "installed_identity_binding": null,
+      "source_year": null,
+      "source_configuration_scope": "Exact named HONDA_CIVIC source platform ECU identity example; source year is unknown."
+    },
+    {
+      "id": "honda_civic_vsa_identity",
+      "card": "ABS_ESC",
+      "source_platform": "HONDA_CIVIC",
+      "source_ECU": "vsa",
+      "source_platform_is_installed_fitment": false,
+      "request_hex": "22F181",
+      "positive_echo_hex": "62F181",
+      "transmit_id": "18DA28F1",
+      "receive_id": "18DAF128",
+      "address_bits": 29,
+      "source_firmware_hex": "35373131342D5442412D413534300000",
+      "simulator_application_response": "62F18135373131342D5442412D413534300000",
+      "response_origin": "Generated application envelope around one literal MIT source firmware example; not a captured full wire reply.",
+      "source_query_session_requests": [],
+      "session_requirement": "No session transition in pinned source query sequence; current/default-session attempt only. Other sessions remain unresolved.",
+      "source_query_variants": [
+        {
+          "bus": 1,
+          "obd_multiplexing": true
+        },
+        {
+          "bus": 0,
+          "obd_multiplexing": true,
+          "source_note": "Nidec PT bus"
+        },
+        {
+          "bus": 1,
+          "obd_multiplexing": false,
+          "source_note": "Bosch PT bus"
+        }
+      ],
+      "protocol_requirement": "29-bit ISO-TP CAN with source route bus and addressing. Source query alone does not select a bitrate or guarantee OBD connector routing.",
+      "generic_ELM_status": "Conditional on matching bus wiring/routing, exact bitrate,29-bit header/filter and ISO-TP flow control. Source uses Panda bus/multiplexing; a stock ELM banner proves no access.",
+      "sources": [
+        "opendbc/honda/fingerprints.py",
+        "opendbc/honda/values.py",
+        "opendbc/fw_query_definitions.py",
+        "opendbc/fw_versions.py",
+        "opendbc/uds.py"
+      ],
+      "installed_identity_binding": null,
+      "source_year": null,
+      "source_configuration_scope": "Exact named HONDA_CIVIC source platform ECU identity example; source year is unknown."
+    },
+    {
+      "id": "honda_civic_srs_identity",
+      "card": "SRS",
+      "source_platform": "HONDA_CIVIC",
+      "source_ECU": "srs",
+      "source_platform_is_installed_fitment": false,
+      "request_hex": "22F181",
+      "positive_echo_hex": "62F181",
+      "transmit_id": "18DA53F1",
+      "receive_id": "18DAF153",
+      "address_bits": 29,
+      "source_firmware_hex": "37373935392D5442412D413033300000",
+      "simulator_application_response": "62F18137373935392D5442412D413033300000",
+      "response_origin": "Generated application envelope around one literal MIT source firmware example; not a captured full wire reply.",
+      "source_query_session_requests": [],
+      "session_requirement": "No session transition in pinned source query sequence; current/default-session attempt only. Other sessions remain unresolved.",
+      "source_query_variants": [
+        {
+          "bus": 1,
+          "obd_multiplexing": true
+        },
+        {
+          "bus": 0,
+          "obd_multiplexing": true,
+          "source_note": "Nidec PT bus"
+        },
+        {
+          "bus": 1,
+          "obd_multiplexing": false,
+          "source_note": "Bosch PT bus"
+        }
+      ],
+      "protocol_requirement": "29-bit ISO-TP CAN with source route bus and addressing. Source query alone does not select a bitrate or guarantee OBD connector routing.",
+      "generic_ELM_status": "Conditional on matching bus wiring/routing, exact bitrate,29-bit header/filter and ISO-TP flow control. Source uses Panda bus/multiplexing; a stock ELM banner proves no access.",
+      "sources": [
+        "opendbc/honda/fingerprints.py",
+        "opendbc/honda/values.py",
+        "opendbc/fw_query_definitions.py",
+        "opendbc/fw_versions.py",
+        "opendbc/uds.py"
+      ],
+      "installed_identity_binding": null,
+      "source_year": null,
+      "source_configuration_scope": "Exact named HONDA_CIVIC source platform ECU identity example; source year is unknown."
+    },
+    {
+      "id": "honda_civic_gateway_identity",
+      "card": "body_electrical",
+      "source_platform": "HONDA_CIVIC",
+      "source_ECU": "gateway",
+      "source_platform_is_installed_fitment": false,
+      "request_hex": "22F181",
+      "positive_echo_hex": "62F181",
+      "transmit_id": "18DAEFF1",
+      "receive_id": "18DAF1EF",
+      "address_bits": 29,
+      "source_firmware_hex": "33383839372D5442412D413031300000",
+      "simulator_application_response": "62F18133383839372D5442412D413031300000",
+      "response_origin": "Generated application envelope around one literal MIT source firmware example; not a captured full wire reply.",
+      "source_query_session_requests": [],
+      "session_requirement": "No session transition in pinned source query sequence; current/default-session attempt only. Other sessions remain unresolved.",
+      "source_query_variants": [
+        {
+          "bus": 1,
+          "obd_multiplexing": true
+        },
+        {
+          "bus": 0,
+          "obd_multiplexing": true,
+          "source_note": "Nidec PT bus"
+        },
+        {
+          "bus": 1,
+          "obd_multiplexing": false,
+          "source_note": "Bosch PT bus"
+        }
+      ],
+      "protocol_requirement": "29-bit ISO-TP CAN with source route bus and addressing. Source query alone does not select a bitrate or guarantee OBD connector routing.",
+      "generic_ELM_status": "Conditional on matching bus wiring/routing, exact bitrate,29-bit header/filter and ISO-TP flow control. Source uses Panda bus/multiplexing; a stock ELM banner proves no access.",
+      "sources": [
+        "opendbc/honda/fingerprints.py",
+        "opendbc/honda/values.py",
+        "opendbc/fw_query_definitions.py",
+        "opendbc/fw_versions.py",
+        "opendbc/uds.py"
+      ],
+      "installed_identity_binding": null,
+      "source_year": null,
+      "source_configuration_scope": "Exact named HONDA_CIVIC source platform ECU identity example; source year is unknown. Gateway is this card's electrical module, not complete body-controller coverage."
+    }
+  ],
+  "dtc_contract": {
+    "request_hex": "1902FF",
+    "positive_echo_hex": "5902",
+    "minimum_application_bytes": 3,
+    "availability_mask_offset": 2,
+    "records_offset": 3,
+    "record_bytes": 4,
+    "record_layout": [
+      "base_code_high",
+      "base_code_low",
+      "manufacturer_failure_type",
+      "status_mask"
+    ],
+    "strict_extent": "After5902+availability byte, remaining length must be divisible by4; reject partial records rather than source parser truncation.",
+    "negative_response": "7F19NRC;78pending;33security_access_denied remains restricted;7E/7Fsession restriction remains held",
+    "semantic_limits": "A zero-length complete record list means no DTC matches requested status mask in this reply, not no vehicle faults. No OEM descriptions, system ownership reassignment or healthy verdict.",
+    "forbidden_services": [
+      "14",
+      "27",
+      "2E",
+      "2F",
+      "31",
+      "34",
+      "36",
+      "37"
+    ],
+    "discovery_no_positive_reply_source_semantics": "Rule.matches checks Option.is_some against the requested did:XXXX=ok/noreply. discover() maps any read_did error except fatal OS I/O to None. This source accepts negative replies, exhausted timeout or transport failure as no positive reply; it does not prove unsupported.",
+    "discovery_strict_policy": "Require explicit same-route successful communications and all predicates. Exact-echo positive conflicts with no_positive_reply. Missing probes,wrong ECU/protocol,DID echo mismatch,partial/malformed,pending or transport errors remain unresolved; do not count them as no-positive proof. A terminal captured NO DATA/timeout or exact7F22 nonpending NRC may record no_positive_reply as source-qualified unverified role evidence only. Security/session refusals remain restricted,never role proof."
+  },
+  "dtc_routes": [
+    {
+      "id": "honda_vcan_cancvt_dtcs",
+      "card": "transmission_temperature",
+      "source_system": "CANCVT",
+      "source_system_type": "CVT",
+      "source_family": "VCAN",
+      "protocol": 7,
+      "protocol_name": "ISO15765-4 CAN29-bit500kbit/s",
+      "transmit_id": "18DA1EF1",
+      "receive_id": "18DAF11E",
+      "source_discovery_predicates": [
+        {
+          "request_hex": "222400",
+          "required_outcome": "no_positive_reply",
+          "positive_echo_hex": "622400"
+        },
+        {
+          "request_hex": "223080",
+          "required_outcome": "no_positive_reply",
+          "positive_echo_hex": "623080"
+        },
+        {
+          "request_hex": "222200",
+          "required_outcome": "no_positive_reply",
+          "positive_echo_hex": "622200"
+        },
+        {
+          "request_hex": "222300",
+          "required_outcome": "positive_reply",
+          "positive_echo_hex": "622300"
+        }
+      ],
+      "requires_successful_communications": true,
+      "failed_communications_rows_select_role": false,
+      "source_discovery_resolution": "unresolved_until_all_explicit_predicates_are_supplied_for_same_route; no_role_from_only_an_address_or_model",
+      "request_hex": "1902FF",
+      "positive_echo_hex": "5902",
+      "session_requests": [],
+      "session_requirement": "Source read_dtcs sends no session transition; default/current session read attempt. Session/security NRC remain held; no automatic unlock.",
+      "simulator_profile": "accord2015",
+      "simulator_application_response": "5902FF",
+      "simulator_origin": "Upstream scripted invented ECU data, independently expressed from sim.rs accord() and handle(); not physical validation.",
+      "source_simulator_dtc_records_hex": [],
+      "source_simulator_role_probe_positive_hex": "622300010000000000000000000000000000000000000000000000000000000000000000000000",
+      "sources": [
+        "hondasuite/database",
+        "hondasuite/honda.rs",
+        "hondasuite/db.rs",
+        "hondasuite/uds.rs",
+        "hondasuite/sim.rs",
+        "hondasuite/transport/elm327.rs"
+      ],
+      "installed_identity_binding": null,
+      "source_simulator_role_probe_data_bytes": 36,
+      "source_simulator_role_probe_origin": "Reconstructed expected simulator application output: accord() supplies initial byte01; fill_from_db pads to source packet size when present; handle() prefixes62+DID. Not a literal wire transcript."
+    },
+    {
+      "id": "honda_vcan_canabs_dtcs",
+      "card": "ABS_ESC",
+      "source_system": "CANABS",
+      "source_system_type": "HONDA ABS",
+      "source_family": "VCAN",
+      "protocol": 7,
+      "protocol_name": "ISO15765-4 CAN29-bit500kbit/s",
+      "transmit_id": "18DA28F1",
+      "receive_id": "18DAF128",
+      "source_discovery_predicates": [
+        {
+          "request_hex": "224000",
+          "required_outcome": "positive_reply",
+          "positive_echo_hex": "624000"
+        }
+      ],
+      "requires_successful_communications": true,
+      "failed_communications_rows_select_role": false,
+      "source_discovery_resolution": "unresolved_until_all_explicit_predicates_are_supplied_for_same_route; no_role_from_only_an_address_or_model",
+      "request_hex": "1902FF",
+      "positive_echo_hex": "5902",
+      "session_requests": [],
+      "session_requirement": "Source read_dtcs sends no session transition; default/current session read attempt. Session/security NRC remain held; no automatic unlock.",
+      "simulator_profile": "accord2015",
+      "simulator_application_response": "5902FF40104909",
+      "simulator_origin": "Upstream scripted invented ECU data, independently expressed from sim.rs accord() and handle(); not physical validation.",
+      "source_simulator_dtc_records_hex": [
+        "40104909"
+      ],
+      "source_simulator_role_probe_positive_hex": "62400001",
+      "sources": [
+        "hondasuite/database",
+        "hondasuite/honda.rs",
+        "hondasuite/db.rs",
+        "hondasuite/uds.rs",
+        "hondasuite/sim.rs",
+        "hondasuite/transport/elm327.rs"
+      ],
+      "installed_identity_binding": null,
+      "source_simulator_role_probe_data_bytes": 1,
+      "source_simulator_role_probe_origin": "Reconstructed expected simulator application output: accord() supplies initial byte01; fill_from_db pads to source packet size when present; handle() prefixes62+DID. Not a literal wire transcript."
+    },
+    {
+      "id": "honda_vcan_cansrs_dtcs",
+      "card": "SRS",
+      "source_system": "CANSRS",
+      "source_system_type": "SRS",
+      "source_family": "VCAN",
+      "protocol": 7,
+      "protocol_name": "ISO15765-4 CAN29-bit500kbit/s",
+      "transmit_id": "18DA53F1",
+      "receive_id": "18DAF153",
+      "source_discovery_predicates": [
+        {
+          "request_hex": "228000",
+          "required_outcome": "positive_reply",
+          "positive_echo_hex": "628000"
+        }
+      ],
+      "requires_successful_communications": true,
+      "failed_communications_rows_select_role": false,
+      "source_discovery_resolution": "unresolved_until_all_explicit_predicates_are_supplied_for_same_route; no_role_from_only_an_address_or_model",
+      "request_hex": "1902FF",
+      "positive_echo_hex": "5902",
+      "session_requests": [],
+      "session_requirement": "Source read_dtcs sends no session transition; default/current session read attempt. Session/security NRC remain held; no automatic unlock.",
+      "simulator_profile": "accord2015",
+      "simulator_application_response": "5902FF8001130880011A08",
+      "simulator_origin": "Upstream scripted invented ECU data, independently expressed from sim.rs accord() and handle(); not physical validation.",
+      "source_simulator_dtc_records_hex": [
+        "80011308",
+        "80011A08"
+      ],
+      "source_simulator_role_probe_positive_hex": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "sources": [
+        "hondasuite/database",
+        "hondasuite/honda.rs",
+        "hondasuite/db.rs",
+        "hondasuite/uds.rs",
+        "hondasuite/sim.rs",
+        "hondasuite/transport/elm327.rs"
+      ],
+      "installed_identity_binding": null,
+      "source_simulator_role_probe_data_bytes": 64,
+      "source_simulator_role_probe_origin": "Reconstructed expected simulator application output: accord() supplies initial byte01; fill_from_db pads to source packet size when present; handle() prefixes62+DID. Not a literal wire transcript."
+    },
+    {
+      "id": "honda_vcan_can_meter_dtcs",
+      "card": "body_electrical",
+      "source_system": "CAN_METER",
+      "source_system_type": "METER",
+      "source_family": "VCAN",
+      "protocol": 7,
+      "protocol_name": "ISO15765-4 CAN29-bit500kbit/s",
+      "transmit_id": "18DA60F1",
+      "receive_id": "18DAF160",
+      "source_discovery_predicates": [
+        {
+          "request_hex": "227000",
+          "required_outcome": "positive_reply",
+          "positive_echo_hex": "627000"
+        }
+      ],
+      "requires_successful_communications": true,
+      "failed_communications_rows_select_role": false,
+      "source_discovery_resolution": "unresolved_until_all_explicit_predicates_are_supplied_for_same_route; no_role_from_only_an_address_or_model",
+      "request_hex": "1902FF",
+      "positive_echo_hex": "5902",
+      "session_requests": [],
+      "session_requirement": "Source read_dtcs sends no session transition; default/current session read attempt. Session/security NRC remain held; no automatic unlock.",
+      "simulator_profile": "accord2015",
+      "simulator_application_response": "5902FF",
+      "simulator_origin": "Upstream scripted invented ECU data, independently expressed from sim.rs accord() and handle(); not physical validation.",
+      "source_simulator_dtc_records_hex": [],
+      "source_simulator_role_probe_positive_hex": "627000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "sources": [
+        "hondasuite/database",
+        "hondasuite/honda.rs",
+        "hondasuite/db.rs",
+        "hondasuite/uds.rs",
+        "hondasuite/sim.rs",
+        "hondasuite/transport/elm327.rs"
+      ],
+      "installed_identity_binding": null,
+      "source_simulator_role_probe_data_bytes": 54,
+      "source_simulator_role_probe_origin": "Reconstructed expected simulator application output: accord() supplies initial byte01; fill_from_db pads to source packet size when present; handle() prefixes62+DID. Not a literal wire transcript."
+    }
+  ],
+  "generated_temperature_fixture": {
+    "source_system": "CANCVT",
+    "source_discovery_route": "honda_vcan_cancvt_dtcs",
+    "source_recipe": "CANCVT:8961:3667",
+    "request_hex": "222301",
+    "positive_echo_hex": "622301",
+    "packet_data_bytes": 36,
+    "data_offset": 26,
+    "width_bits": 8,
+    "raw": 125,
+    "formula": "raw-40",
+    "value": 85,
+    "unit": "degC",
+    "application_response": "62230100000000000000000000000000000000000000000000000000007D000000000000000000",
+    "origin": "Generated36-byte fixture from tracked selected-suite-facts.json and temperature-oracle.json; source simulator fill_from_db adds CANCVT2301 at exact packet size. Value125 is newly generated, not a measured/upstream literal response.",
+    "facts_path": "diagnostics/honda-evidence/selected-suite-facts.json",
+    "facts_sha256": "66f0b6ea818a2cbd866b3f45eec528fdc1462842d0f27474b343136919724df7",
+    "source_join": "Pinned simulator accord() explicitly assigns systemCANCVT to address1E; fill_from_db serves only that explicit system can_packets including2301 at36bytes. Requires independent same-route complete discovery predicates; neither opendbc identity fingerprints nor EPA/model labels establish this join."
+  },
+  "limits": [
+    "Separate source configurations, never a universal make/model/year mapping or installed ECU proof.",
+    "Honda source firmware identities and HondaSuite module discovery are separate contracts; no unreviewed firmware-to-suite binding.",
+    "Source simulator includes unconfirmed functional/wakeup hypotheses; they establish no proven wakeup or gateway unlock procedure.",
+    "Preserve no_data,timeout,pending,negative,malformed,wrong_address,wrong_protocol,partial and session/security-restricted results.",
+    "A generic ELM must demonstrate exact29-bit CAN500k/ISO-TP/filtering on the correct routed bus for VCAN; unsupported routing can require extra hardware.",
+    "Physical validation uses later consented user connections/reports and is not a preparation gate.",
+    "Civic firmware identity examples and Accord2015 HondaSuite simulator/DTC configurations remain separate. No Civic/CRV vehicle fitment or Suite module applicability follows from the other source."
+  ]
+}

@@ -42,7 +42,8 @@
         "diagnostics.toyota_vehicle",
         "diagnostics.toyota_vin",
         "diagnostics.toyota_legacy_read",
-        "diagnostics.honda_read"
+        "diagnostics.honda_read",
+        "diagnostics.module_reads"
       ]
     },
     "arguments": {

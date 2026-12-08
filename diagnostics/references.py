@@ -93,6 +93,10 @@ def parse_dbc(text):
 def index(root=DEFAULT_ROOT):
     refs = root / "references"
     records, evidence, rejected_files = [], [], []
+    from . import module_reads
+    module_records = list(module_reads.records())
+    records.extend(module_records)
+    evidence.extend(r['provenance'] for r in module_records)
     from . import traverse_recipes
     traverse_records = list(traverse_recipes.records())
     records.extend(traverse_records)

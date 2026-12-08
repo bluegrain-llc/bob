@@ -1,0 +1,1508 @@
+{
+  "schema_version": 1,
+  "scope": "Source response/simulator preparation and generated strict negative cases. No physical validation.",
+  "cases": [
+    {
+      "name": "honda_civic_transmission_identity",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_civic_transmission_identity",
+        "protocol": 7,
+        "transmit_id": "18DA1EF1",
+        "response_ecu": "18DAF11E",
+        "session_action": "none",
+        "application_response": "62F18132383130312D3543472D413034300000",
+        "outcome": "reply",
+        "prerequisites": []
+      },
+      "expected": {
+        "status": "source_firmware_example_match",
+        "source_firmware_match": true,
+        "firmware_hex": "32383130312D3543472D413034300000"
+      }
+    },
+    {
+      "name": "honda_civic_vsa_identity",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_civic_vsa_identity",
+        "protocol": 7,
+        "transmit_id": "18DA28F1",
+        "response_ecu": "18DAF128",
+        "session_action": "none",
+        "application_response": "62F18135373131342D5442412D413534300000",
+        "outcome": "reply",
+        "prerequisites": []
+      },
+      "expected": {
+        "status": "source_firmware_example_match",
+        "source_firmware_match": true,
+        "firmware_hex": "35373131342D5442412D413534300000"
+      }
+    },
+    {
+      "name": "honda_civic_srs_identity",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_civic_srs_identity",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "62F18137373935392D5442412D413033300000",
+        "outcome": "reply",
+        "prerequisites": []
+      },
+      "expected": {
+        "status": "source_firmware_example_match",
+        "source_firmware_match": true,
+        "firmware_hex": "37373935392D5442412D413033300000"
+      }
+    },
+    {
+      "name": "honda_civic_gateway_identity",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_civic_gateway_identity",
+        "protocol": 7,
+        "transmit_id": "18DAEFF1",
+        "response_ecu": "18DAF1EF",
+        "session_action": "none",
+        "application_response": "62F18133383839372D5442412D413031300000",
+        "outcome": "reply",
+        "prerequisites": []
+      },
+      "expected": {
+        "status": "source_firmware_example_match",
+        "source_firmware_match": true,
+        "firmware_hex": "33383839372D5442412D413031300000"
+      }
+    },
+    {
+      "name": "honda_vcan_cancvt_dtcs",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cancvt_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA1EF1",
+        "response_ecu": "18DAF11E",
+        "session_action": "none",
+        "application_response": "5902FF",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "222400",
+            "outcome": "no_data",
+            "application_response": "",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "223080",
+            "outcome": "no_data",
+            "application_response": "",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "222200",
+            "outcome": "no_data",
+            "application_response": "",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "222300",
+            "outcome": "reply",
+            "application_response": "622300010000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          }
+        ]
+      },
+      "expected": {
+        "status": "source_dtc_reply",
+        "availability_mask": 255,
+        "complete_list_in_this_application_reply": true,
+        "faults": []
+      }
+    },
+    {
+      "name": "honda_vcan_canabs_dtcs",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_canabs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA28F1",
+        "response_ecu": "18DAF128",
+        "session_action": "none",
+        "application_response": "5902FF40104909",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "224000",
+            "outcome": "reply",
+            "application_response": "62400001",
+            "protocol": 7,
+            "transmit_id": "18DA28F1",
+            "response_ecu": "18DAF128"
+          }
+        ]
+      },
+      "expected": {
+        "status": "source_dtc_reply",
+        "availability_mask": 255,
+        "complete_list_in_this_application_reply": true,
+        "faults": [
+          {
+            "raw_identifier_hex": "401049",
+            "base_code_bytes_hex": "4010",
+            "failure_type": 73,
+            "status_mask": 9
+          }
+        ]
+      }
+    },
+    {
+      "name": "honda_vcan_cansrs_dtcs",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "5902FF8001130880011A08",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "source_dtc_reply",
+        "availability_mask": 255,
+        "complete_list_in_this_application_reply": true,
+        "faults": [
+          {
+            "raw_identifier_hex": "800113",
+            "base_code_bytes_hex": "8001",
+            "failure_type": 19,
+            "status_mask": 8
+          },
+          {
+            "raw_identifier_hex": "80011A",
+            "base_code_bytes_hex": "8001",
+            "failure_type": 26,
+            "status_mask": 8
+          }
+        ]
+      }
+    },
+    {
+      "name": "honda_vcan_can_meter_dtcs",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_can_meter_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA60F1",
+        "response_ecu": "18DAF160",
+        "session_action": "none",
+        "application_response": "5902FF",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "227000",
+            "outcome": "reply",
+            "application_response": "627000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA60F1",
+            "response_ecu": "18DAF160"
+          }
+        ]
+      },
+      "expected": {
+        "status": "source_dtc_reply",
+        "availability_mask": 255,
+        "complete_list_in_this_application_reply": true,
+        "faults": []
+      }
+    },
+    {
+      "name": "honda_vcan_cancvt_temperature",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cancvt_temperature",
+        "protocol": 7,
+        "transmit_id": "18DA1EF1",
+        "response_ecu": "18DAF11E",
+        "session_action": "none",
+        "application_response": "62230100000000000000000000000000000000000000000000000000007D000000000000000000",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "222400",
+            "outcome": "no_data",
+            "application_response": "",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "223080",
+            "outcome": "no_data",
+            "application_response": "",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "222200",
+            "outcome": "no_data",
+            "application_response": "",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "222300",
+            "outcome": "reply",
+            "application_response": "622300010000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          }
+        ]
+      },
+      "expected": {
+        "status": "source_metric_reply",
+        "numerical_candidates": [
+          {
+            "id": "TATF",
+            "raw": 125,
+            "value": 85,
+            "unit": "degC",
+            "status": "decoded"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Toyota-Camry:2015:7B0.7B8.2103:source:0",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "Toyota-Camry:2015:7B0.7B8.2103",
+        "protocol": 6,
+        "transmit_id": "7B0",
+        "response_ecu": "7B8",
+        "session_action": "none",
+        "application_response": "610300000000",
+        "outcome": "reply",
+        "prerequisites": []
+      },
+      "expected": {
+        "status": "source_metric_reply",
+        "candidate_values": {
+          "CAMRY_TIRE_FL_SPD": 0,
+          "CAMRY_TIRE_FR_SPD": 0,
+          "CAMRY_TIRE_RL_SPD": 0,
+          "CAMRY_TIRE_RR_SPD": 0
+        }
+      }
+    },
+    {
+      "name": "Toyota-Camry:2015:7B0.7B8.2103:source:1",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "Toyota-Camry:2015:7B0.7B8.2103",
+        "protocol": 6,
+        "transmit_id": "7B0",
+        "response_ecu": "7B8",
+        "session_action": "none",
+        "application_response": "610352525252",
+        "outcome": "reply",
+        "prerequisites": []
+      },
+      "expected": {
+        "status": "source_metric_reply",
+        "candidate_values": {
+          "CAMRY_TIRE_FL_SPD": 104.96,
+          "CAMRY_TIRE_FR_SPD": 104.96,
+          "CAMRY_TIRE_RL_SPD": 104.96,
+          "CAMRY_TIRE_RR_SPD": 104.96
+        }
+      }
+    },
+    {
+      "name": "Toyota-Camry:2015:7B0.7B8.2103:source:2",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "Toyota-Camry:2015:7B0.7B8.2103",
+        "protocol": 6,
+        "transmit_id": "7B0",
+        "response_ecu": "7B8",
+        "session_action": "none",
+        "application_response": "610353525352",
+        "outcome": "reply",
+        "prerequisites": []
+      },
+      "expected": {
+        "status": "source_metric_reply",
+        "candidate_values": {
+          "CAMRY_TIRE_FL_SPD": 104.96,
+          "CAMRY_TIRE_FR_SPD": 106.24,
+          "CAMRY_TIRE_RL_SPD": 104.96,
+          "CAMRY_TIRE_RR_SPD": 106.24
+        }
+      }
+    },
+    {
+      "name": "Toyota-Camry:2022:7C0.7C8.221021:source:0",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "Toyota-Camry:2022:7C0.7C8.221021",
+        "protocol": 6,
+        "transmit_id": "7C0",
+        "response_ecu": "7C8",
+        "session_action": "none",
+        "application_response": "62102191",
+        "outcome": "reply",
+        "prerequisites": []
+      },
+      "expected": {
+        "status": "source_metric_reply",
+        "candidate_values": {
+          "CAMRY_BATTERY_VOLTAGE_7C0": 14.5
+        }
+      }
+    },
+    {
+      "name": "Toyota-Camry:2022:7C0.7C8.221021:source:1",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "Toyota-Camry:2022:7C0.7C8.221021",
+        "protocol": 6,
+        "transmit_id": "7C0",
+        "response_ecu": "7C8",
+        "session_action": "none",
+        "application_response": "62102192",
+        "outcome": "reply",
+        "prerequisites": []
+      },
+      "expected": {
+        "status": "source_metric_reply",
+        "candidate_values": {
+          "CAMRY_BATTERY_VOLTAGE_7C0": 14.6
+        }
+      }
+    },
+    {
+      "name": "Toyota-Camry:2022:7C0.7C8.221021:source:2",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "Toyota-Camry:2022:7C0.7C8.221021",
+        "protocol": 6,
+        "transmit_id": "7C0",
+        "response_ecu": "7C8",
+        "session_action": "none",
+        "application_response": "62102193",
+        "outcome": "reply",
+        "prerequisites": []
+      },
+      "expected": {
+        "status": "source_metric_reply",
+        "candidate_values": {
+          "CAMRY_BATTERY_VOLTAGE_7C0": 14.7
+        }
+      }
+    },
+    {
+      "name": "Toyota-Camry:2022:7C0.7C8.221021:source:3",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "Toyota-Camry:2022:7C0.7C8.221021",
+        "protocol": 6,
+        "transmit_id": "7C0",
+        "response_ecu": "7C8",
+        "session_action": "none",
+        "application_response": "62102194",
+        "outcome": "reply",
+        "prerequisites": []
+      },
+      "expected": {
+        "status": "source_metric_reply",
+        "candidate_values": {
+          "CAMRY_BATTERY_VOLTAGE_7C0": 14.8
+        }
+      }
+    },
+    {
+      "name": "Ford-Explorer:2015:7E0.7E8.221E1C:source:0",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "Ford-Explorer:2015:7E0.7E8.221E1C",
+        "protocol": 6,
+        "transmit_id": "7E0",
+        "response_ecu": "7E8",
+        "session_action": "none",
+        "application_response": "621E1C0301",
+        "outcome": "reply",
+        "prerequisites": []
+      },
+      "expected": {
+        "status": "source_metric_reply",
+        "candidate_values": {
+          "EXPLORER_TOT": 48.0625
+        }
+      }
+    },
+    {
+      "name": "Ford-Explorer:2015:7E0.7E8.221E1C:source:1",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "Ford-Explorer:2015:7E0.7E8.221E1C",
+        "protocol": 6,
+        "transmit_id": "7E0",
+        "response_ecu": "7E8",
+        "session_action": "none",
+        "application_response": "621E1C05FF",
+        "outcome": "reply",
+        "prerequisites": []
+      },
+      "expected": {
+        "status": "source_metric_reply",
+        "candidate_values": {
+          "EXPLORER_TOT": 95.9375
+        }
+      }
+    },
+    {
+      "name": "Ford-Explorer:2015:7E0.7E8.221E1C:source:2",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "Ford-Explorer:2015:7E0.7E8.221E1C",
+        "protocol": 6,
+        "transmit_id": "7E0",
+        "response_ecu": "7E8",
+        "session_action": "none",
+        "application_response": "621E1C0600",
+        "outcome": "reply",
+        "prerequisites": []
+      },
+      "expected": {
+        "status": "source_metric_reply",
+        "candidate_values": {
+          "EXPLORER_TOT": 96
+        }
+      }
+    },
+    {
+      "name": "pending",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "7F1978",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "pending"
+      }
+    },
+    {
+      "name": "security",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "7F1933",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "security_restricted"
+      }
+    },
+    {
+      "name": "session",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "7F197E",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "session_restricted"
+      }
+    },
+    {
+      "name": "session-service",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "7F197F",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "session_restricted"
+      }
+    },
+    {
+      "name": "unsupported",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "7F1911",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "negative_response"
+      }
+    },
+    {
+      "name": "negative-trailing",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "7F191100",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "malformed_negative_response"
+      }
+    },
+    {
+      "name": "wrong-negative-service",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "7F2211",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "malformed_negative_response"
+      }
+    },
+    {
+      "name": "wrong-echo",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "5901FF",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "malformed_or_wrong_echo"
+      }
+    },
+    {
+      "name": "empty",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "malformed_or_wrong_echo"
+      }
+    },
+    {
+      "name": "partial",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "5902FF800113",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "partial_or_malformed_dtc_records"
+      }
+    },
+    {
+      "name": "mask",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "59020080011308",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "held_status_outside_availability_mask"
+      }
+    },
+    {
+      "name": "no_data",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "",
+        "outcome": "no_data",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "no_data"
+      }
+    },
+    {
+      "name": "timeout",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "",
+        "outcome": "timeout",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "timeout"
+      }
+    },
+    {
+      "name": "gateway_restricted",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "",
+        "outcome": "gateway_restricted",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "gateway_restricted"
+      }
+    },
+    {
+      "name": "conflicting-outcome",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "5902FF8001130880011A08",
+        "outcome": "no_data",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "held_conflicting_outcome"
+      }
+    },
+    {
+      "name": "wrong-protocol6",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 6,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "5902FF8001130880011A08",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "held_wrong_protocol"
+      }
+    },
+    {
+      "name": "wrong-transmit_id18DA28F1",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA28F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "5902FF8001130880011A08",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "held_wrong_address"
+      }
+    },
+    {
+      "name": "wrong-response_ecu18DAF128",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF128",
+        "session_action": "none",
+        "application_response": "5902FF8001130880011A08",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "held_wrong_address"
+      }
+    },
+    {
+      "name": "wrong-session_actionextended",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "extended",
+        "application_response": "5902FF8001130880011A08",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "held_session_not_reviewed"
+      }
+    },
+    {
+      "name": "wrong-session_actionprogramming",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "programming",
+        "application_response": "5902FF8001130880011A08",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "held_session_not_reviewed"
+      }
+    },
+    {
+      "name": "wrong-prerequisites[]",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "5902FF8001130880011A08",
+        "outcome": "reply",
+        "prerequisites": []
+      },
+      "expected": {
+        "status": "held_module_role_unresolved"
+      }
+    },
+    {
+      "name": "proof-other-ECU",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "5902FF8001130880011A08",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF128"
+          }
+        ]
+      },
+      "expected": {
+        "status": "held_module_role_unresolved"
+      }
+    },
+    {
+      "name": "duplicate-proof",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "5902FF8001130880011A08",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          },
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "62800001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "held_module_role_unresolved"
+      }
+    },
+    {
+      "name": "empty-positive-proof",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cansrs_dtcs",
+        "protocol": 7,
+        "transmit_id": "18DA53F1",
+        "response_ecu": "18DAF153",
+        "session_action": "none",
+        "application_response": "5902FF8001130880011A08",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "228000",
+            "outcome": "reply",
+            "application_response": "628000",
+            "protocol": 7,
+            "transmit_id": "18DA53F1",
+            "response_ecu": "18DAF153"
+          }
+        ]
+      },
+      "expected": {
+        "status": "held_module_role_unresolved"
+      }
+    },
+    {
+      "name": "conflicting-CVT-variant",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cancvt_temperature",
+        "protocol": 7,
+        "transmit_id": "18DA1EF1",
+        "response_ecu": "18DAF11E",
+        "session_action": "none",
+        "application_response": "62230100000000000000000000000000000000000000000000000000007D000000000000000000",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "222400",
+            "outcome": "reply",
+            "application_response": "62240001",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "223080",
+            "outcome": "no_data",
+            "application_response": "",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "222200",
+            "outcome": "no_data",
+            "application_response": "",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "222300",
+            "outcome": "reply",
+            "application_response": "622300010000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          }
+        ]
+      },
+      "expected": {
+        "status": "held_module_role_unresolved"
+      }
+    },
+    {
+      "name": "restricted-CVT-proof-33",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cancvt_temperature",
+        "protocol": 7,
+        "transmit_id": "18DA1EF1",
+        "response_ecu": "18DAF11E",
+        "session_action": "none",
+        "application_response": "62230100000000000000000000000000000000000000000000000000007D000000000000000000",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "222400",
+            "outcome": "reply",
+            "application_response": "7F2233",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "223080",
+            "outcome": "no_data",
+            "application_response": "",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "222200",
+            "outcome": "no_data",
+            "application_response": "",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "222300",
+            "outcome": "reply",
+            "application_response": "622300010000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          }
+        ]
+      },
+      "expected": {
+        "status": "held_module_role_unresolved"
+      }
+    },
+    {
+      "name": "restricted-CVT-proof-78",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cancvt_temperature",
+        "protocol": 7,
+        "transmit_id": "18DA1EF1",
+        "response_ecu": "18DAF11E",
+        "session_action": "none",
+        "application_response": "62230100000000000000000000000000000000000000000000000000007D000000000000000000",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "222400",
+            "outcome": "reply",
+            "application_response": "7F2278",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "223080",
+            "outcome": "no_data",
+            "application_response": "",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "222200",
+            "outcome": "no_data",
+            "application_response": "",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "222300",
+            "outcome": "reply",
+            "application_response": "622300010000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          }
+        ]
+      },
+      "expected": {
+        "status": "held_module_role_unresolved"
+      }
+    },
+    {
+      "name": "restricted-CVT-proof-7E",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cancvt_temperature",
+        "protocol": 7,
+        "transmit_id": "18DA1EF1",
+        "response_ecu": "18DAF11E",
+        "session_action": "none",
+        "application_response": "62230100000000000000000000000000000000000000000000000000007D000000000000000000",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "222400",
+            "outcome": "reply",
+            "application_response": "7F227E",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "223080",
+            "outcome": "no_data",
+            "application_response": "",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "222200",
+            "outcome": "no_data",
+            "application_response": "",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "222300",
+            "outcome": "reply",
+            "application_response": "622300010000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          }
+        ]
+      },
+      "expected": {
+        "status": "held_module_role_unresolved"
+      }
+    },
+    {
+      "name": "restricted-CVT-proof-7F",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cancvt_temperature",
+        "protocol": 7,
+        "transmit_id": "18DA1EF1",
+        "response_ecu": "18DAF11E",
+        "session_action": "none",
+        "application_response": "62230100000000000000000000000000000000000000000000000000007D000000000000000000",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "222400",
+            "outcome": "reply",
+            "application_response": "7F227F",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "223080",
+            "outcome": "no_data",
+            "application_response": "",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "222200",
+            "outcome": "no_data",
+            "application_response": "",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "222300",
+            "outcome": "reply",
+            "application_response": "622300010000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          }
+        ]
+      },
+      "expected": {
+        "status": "held_module_role_unresolved"
+      }
+    },
+    {
+      "name": "partial-temp",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_vcan_cancvt_temperature",
+        "protocol": 7,
+        "transmit_id": "18DA1EF1",
+        "response_ecu": "18DAF11E",
+        "session_action": "none",
+        "application_response": "62230100000000000000000000000000000000000000000000000000007D0000000000000000",
+        "outcome": "reply",
+        "prerequisites": [
+          {
+            "request": "222400",
+            "outcome": "no_data",
+            "application_response": "",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "223080",
+            "outcome": "no_data",
+            "application_response": "",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "222200",
+            "outcome": "no_data",
+            "application_response": "",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          },
+          {
+            "request": "222300",
+            "outcome": "reply",
+            "application_response": "622300010000000000000000000000000000000000000000000000000000000000000000000000",
+            "protocol": 7,
+            "transmit_id": "18DA1EF1",
+            "response_ecu": "18DAF11E"
+          }
+        ]
+      },
+      "expected": {
+        "status": "partial_or_unreviewed_metric_extent"
+      }
+    },
+    {
+      "name": "voltage-zero-is-null",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "Toyota-Camry:2022:7C0.7C8.221021",
+        "protocol": 6,
+        "transmit_id": "7C0",
+        "response_ecu": "7C8",
+        "session_action": "none",
+        "application_response": "62102100",
+        "outcome": "reply",
+        "prerequisites": []
+      },
+      "expected": {
+        "status": "source_metric_reply",
+        "candidate_values": {
+          "CAMRY_BATTERY_VOLTAGE_7C0": null
+        }
+      }
+    },
+    {
+      "name": "signed-temp",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "Ford-Explorer:2015:7E0.7E8.221E1C",
+        "protocol": 6,
+        "transmit_id": "7E0",
+        "response_ecu": "7E8",
+        "session_action": "none",
+        "application_response": "621E1CFFF0",
+        "outcome": "reply",
+        "prerequisites": []
+      },
+      "expected": {
+        "status": "source_metric_reply",
+        "candidate_values": {
+          "EXPLORER_TOT": -1
+        }
+      }
+    },
+    {
+      "name": "legacy-held",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "Ford-Explorer:2015:7E0.7E8.221E1C",
+        "protocol": 5,
+        "transmit_id": "7E0",
+        "response_ecu": "7E8",
+        "session_action": "none",
+        "application_response": "",
+        "outcome": "reply",
+        "prerequisites": []
+      },
+      "expected": {
+        "status": "held_wrong_protocol"
+      }
+    },
+    {
+      "name": "unknown-identity",
+      "arguments": {
+        "operation": "decode",
+        "recipe_id": "honda_civic_transmission_identity",
+        "protocol": 7,
+        "transmit_id": "18DA1EF1",
+        "response_ecu": "18DAF11E",
+        "session_action": "none",
+        "application_response": "62F18100",
+        "outcome": "reply",
+        "prerequisites": []
+      },
+      "expected": {
+        "status": "unknown_source_firmware",
+        "source_firmware_match": false
+      }
+    }
+  ]
+}

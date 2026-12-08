@@ -19,6 +19,51 @@ pub(super) struct Claims {
     engine: String,
     transmission: String,
     controller: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    module_function: Option<ModuleFunctionClaim>,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ModuleFunctionClaim {
+    recipe_id: String,
+    source_functions_sha256: String,
+    source_pack_version: Option<String>,
+    event_index: u8,
+    protocol: u8,
+    transmit_id: String,
+    response_ecu: String,
+    session_action: String,
+}
+impl ModuleFunctionClaim {
+    fn valid(&self, capture: &Value) -> bool {
+        let sha = |value: &str| {
+            value.len() == 64
+                && value
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        };
+        let address = |value: &str| {
+            value
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'A'..=b'F').contains(&b))
+                && match value.len() {
+                    3 => u32::from_str_radix(value, 16).is_ok_and(|id| id <= 0x7ff),
+                    8 => u32::from_str_radix(value, 16).is_ok_and(|id| id <= 0x1fff_ffff),
+                    _ => false,
+                }
+        };
+        text(&self.recipe_id, 256, true)
+            && sha(&self.source_functions_sha256)
+            && self.source_pack_version.as_deref().is_none_or(sha)
+            && self.event_index < 64
+            && capture["events"]
+                .as_array()
+                .is_some_and(|events| events.get(usize::from(self.event_index)).is_some())
+            && (1..=9).contains(&self.protocol)
+            && address(&self.transmit_id)
+            && address(&self.response_ecu)
+            && ["none", "extended", "programming"].contains(&self.session_action.as_str())
+    }
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -157,13 +202,13 @@ fn outcomes(db: &Connection, owner: &str, id: &str) -> Result<Vec<Value>, ApiErr
 fn applicability(doc: &Value, outcomes: &[Value]) -> Value {
     json!({"scope":{"report_id":doc["id"],"capture_id":doc["capture_id"],"vehicle_claim":doc["vehicle_claim"],
         "protocol_claim":doc["acquisition_claim"]["protocol"],"ecu_claim":doc["acquisition_claim"]["ecu"],
-        "operation_claim":doc["user_claims"]["operation"],"configuration_claim":{"engine":doc["user_claims"]["engine"],"transmission":doc["user_claims"]["transmission"],"controller":doc["user_claims"]["controller"]},"capture_provenance":doc["capture_provenance"],"submission_decoder":doc["submission_decoder"]},
+        "operation_claim":doc["user_claims"]["operation"],"module_function_claim":doc["user_claims"]["module_function"],"configuration_claim":{"engine":doc["user_claims"]["engine"],"transmission":doc["user_claims"]["transmission"],"controller":doc["user_claims"]["controller"]},"capture_provenance":doc["capture_provenance"],"submission_decoder":doc["submission_decoder"]},
         "status": if outcomes.is_empty() {"awaiting_user_outcome"} else {"user_outcome_recorded_unverified"},
         "latest_outcome":outcomes.last(),"outcome_count":outcomes.len(),"physical_validation":false,"vehicle_binding":"not_established", "limits":LIMITS})
 }
 fn summary(doc: &Value, outcomes: &[Value]) -> Value {
     json!({"id":doc["id"],"created_at":doc["created_at"],"capture_id":doc["capture_id"],"vehicle_claim":doc["vehicle_claim"],
-        "evidence_origin_claim":doc["user_claims"]["evidence_origin"],"operation_claim":doc["user_claims"]["operation"],
+        "evidence_origin_claim":doc["user_claims"]["evidence_origin"],"operation_claim":doc["user_claims"]["operation"],"module_function_claim":doc["user_claims"]["module_function"],
         "event_count":doc["event_count"],"setup_event_count":doc["setup_event_count"],"interrupted_claim":doc["acquisition_claim"]["interrupted"],
         "latest_outcome_result":outcomes.last().map(|v|v["user_claim"]["result"].clone()),"outcome_count":outcomes.len(),"physical_validation":false})
 }
@@ -198,7 +243,16 @@ fn retain(
         || !timestamp(&report.created_at)
         || !["live_user_connection", "simulator", "unknown"]
             .contains(&report.claims.evidence_origin.as_str())
-        || !["discovery", "core_readings"].contains(&report.claims.operation.as_str())
+        || !["discovery", "core_readings", "module_read"]
+            .contains(&report.claims.operation.as_str())
+        || match (
+            &report.claims.module_function,
+            report.claims.operation.as_str(),
+        ) {
+            (Some(claim), "module_read") => !claim.valid(&report.capture),
+            (None, "module_read") | (Some(_), _) => true,
+            (None, _) => false,
+        }
         || !text(&report.claims.symptom, 2048, true)
         || !text(&report.claims.expected, 1024, false)
         || !text(&report.claims.observed_behavior, 2048, false)
@@ -216,11 +270,6 @@ fn retain(
     if request.len() > REPORT_LIMIT {
         return Err(ApiError::invalid());
     }
-    // Validate reporter fingerprints using the same capture validator, without changing capture-time provenance.
-    phone_diagnostics::validate_value(&report.capture)?;
-    let mut reporter_capture = report.capture.clone();
-    reporter_capture["provenance"] = json!(report.reporter_version);
-    phone_diagnostics::validate_value(&reporter_capture)?;
     let mut db = open(root)?;
     let request_hash = hash(&request);
     let tx = db
@@ -247,7 +296,36 @@ fn retain(
         .ok_or_else(unavailable)?;
         return Ok(summary(&doc, &outcomes(&tx, owner, &report.id)?));
     }
-    let capture = phone_diagnostics::retain_checked(root, owner, store, report.capture.clone())?;
+    // Retained exact retries remain readable even if a later source version removes a recipe.
+    let module_requests = report
+        .claims
+        .module_function
+        .as_ref()
+        .map(|claim| module_reads::report_requests(&claim.recipe_id))
+        .unwrap_or_default();
+    // Validate reporter fingerprints separately from capture-time provenance.
+    let validate_capture = |value: &Value| {
+        if report.claims.module_function.is_some() {
+            phone_diagnostics::validate_module_report_value(value, &module_requests)
+        } else {
+            phone_diagnostics::validate_value(value)
+        }
+    };
+    validate_capture(&report.capture)?;
+    let mut reporter_capture = report.capture.clone();
+    reporter_capture["provenance"] = json!(report.reporter_version);
+    validate_capture(&reporter_capture)?;
+    let capture = if report.claims.module_function.is_some() {
+        phone_diagnostics::retain_module_report_checked(
+            root,
+            owner,
+            store,
+            report.capture.clone(),
+            &module_requests,
+        )?
+    } else {
+        phone_diagnostics::retain_checked(root, owner, store, report.capture.clone())?
+    };
     let doc = json!({"schema_version":1,"id":report.id,"created_at":report.created_at,"user_claims":report.claims,
         "reporter_version_claim":report.reporter_version,"capture_id":capture["capture_id"],"vehicle_claim":report.capture["vehicle"],
         "adapter_claim":report.capture["adapter"],"adapter_capability_evidence":{"profile_description_claim":report.capture["adapter"],"reported_protocols":report.capture["events"].as_array().unwrap().iter().filter_map(|e|e["protocol"].as_u64()).collect::<std::collections::BTreeSet<_>>(),"verified_capabilities":null,"limits":"Adapter descriptions/protocol replies are supplied observations, not proof of hardware or vehicle compatibility"},"acquisition_claim":json!({"protocol":report.capture["acquisition"]["protocol"],"ecu":report.capture["acquisition"]["ecu"],"interrupted":report.capture["acquisition"]["interrupted"]}),
@@ -479,6 +557,217 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = store::Store::open(&dir.path().join("users.sqlite3"), &[0; 32]).unwrap();
         (dir, store)
+    }
+    fn module_payload() -> Value {
+        let mut body = payload();
+        body["claims"]["operation"] = json!("module_read");
+        body["claims"]["module_function"] = json!({
+            "recipe_id":"honda_vcan_cansrs_dtcs", "source_functions_sha256":"c".repeat(64),
+            "source_pack_version":"d".repeat(64), "event_index":0, "protocol":7,
+            "transmit_id":"18DA53F1", "response_ecu":"18DAF153", "session_action":"none"});
+        body["capture"]["events"][0]["protocol"] = json!(7);
+        body["capture"]["events"][0]["request"] = json!("1902FF");
+        body["capture"]["events"][0]["text"] = json!("18DAF153 03 7F 19 33\r>");
+        body
+    }
+    #[test]
+    fn legacy_claim_serialization_preserves_existing_request_hashes() {
+        let original = r#"{"evidence_origin":"simulator","operation":"core_readings","symptom":"failed","expected":"RPM","observed_behavior":"no data","engine":"","transmission":"","controller":""}"#;
+        let claims: Claims = serde_json::from_str(original).unwrap();
+        assert_eq!(serde_json::to_string(&claims).unwrap(), original);
+        assert_eq!(
+            hash(original.as_bytes()),
+            hash(&serde_json::to_vec(&claims).unwrap())
+        );
+    }
+    #[test]
+    fn named_module_reports_retain_exact_source_and_raw_scope_without_trust_promotion() {
+        let (dir, store) = setup();
+        let root = dir.path().join("private");
+        let body = module_payload();
+        let id = body["id"].as_str().unwrap();
+        let claim = body["claims"]["module_function"].clone();
+        assert!(phone_diagnostics::validate_value(&body["capture"]).is_err());
+        let first = retain(
+            &root,
+            "alice",
+            &store,
+            serde_json::from_value(body.clone()).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(first["module_function_claim"], claim);
+        assert_eq!(
+            retain(
+                &root,
+                "alice",
+                &store,
+                serde_json::from_value(body.clone()).unwrap()
+            )
+            .unwrap(),
+            first
+        );
+        append(&root, "alice", id, outcome("worked")).unwrap();
+        let db = read_db(&root).unwrap();
+        let saved = detail(&root, &db, "alice", id).unwrap().unwrap();
+        assert_eq!(saved["report"]["user_claims"]["module_function"], claim);
+        assert_eq!(
+            saved["raw_evidence"]["capture"]["events"][0]["request"],
+            "1902FF"
+        );
+        assert_eq!(
+            saved["raw_evidence"]["capture"]["events"][0]["text"],
+            body["capture"]["events"][0]["text"]
+        );
+        assert_eq!(saved["raw_evidence"]["raw_integrity_verified"], true);
+        assert_eq!(
+            saved["applicability"]["scope"]["module_function_claim"],
+            claim
+        );
+        assert_eq!(
+            saved["applicability"]["scope"]["capture_id"],
+            first["capture_id"]
+        );
+        assert_eq!(saved["applicability"]["physical_validation"], false);
+        assert_eq!(saved["applicability"]["vehicle_binding"], "not_established");
+        assert_eq!(saved["outcomes"][0]["trusted_outcome"], false);
+        assert!(detail(&root, &db, "bob", id).unwrap().is_none());
+        let mut later = body.clone();
+        later["id"] = json!(Uuid::new_v4().to_string());
+        later["claims"]["module_function"]["source_functions_sha256"] = json!("e".repeat(64));
+        let other = retain(
+            &root,
+            "alice",
+            &store,
+            serde_json::from_value(later).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(other["capture_id"], first["capture_id"]);
+        assert_eq!(other["outcome_count"], 0);
+        assert_eq!(
+            detail(&root, &db, "alice", id).unwrap().unwrap()["report"]["user_claims"]["module_function"],
+            claim
+        );
+        let exported = shared(&saved);
+        assert_eq!(exported["operation"], "module_read");
+        let text = exported.to_string();
+        for secret in [
+            "honda_vcan_cansrs_dtcs",
+            "18DA53F1",
+            "18DAF153",
+            "module_function",
+            "1902FF",
+            claim["source_functions_sha256"].as_str().unwrap(),
+            first["capture_id"].as_str().unwrap(),
+        ] {
+            assert!(!text.contains(secret), "leaked {secret}");
+        }
+    }
+    #[test]
+    fn named_module_claims_and_retained_requests_are_bounded_and_explicit() {
+        let (dir, store) = setup();
+        let root = dir.path().join("private");
+        for (field, value) in [
+            ("recipe_id", json!("")),
+            ("source_functions_sha256", json!("A".repeat(64))),
+            ("source_pack_version", json!("x")),
+            ("event_index", json!(1)),
+            ("protocol", json!(0)),
+            ("transmit_id", json!("800")),
+            ("response_ecu", json!("20000000")),
+            ("session_action", json!("unlock")),
+        ] {
+            let mut body = module_payload();
+            body["claims"]["module_function"][field] = value;
+            assert!(
+                retain(
+                    &root,
+                    "alice",
+                    &store,
+                    serde_json::from_value(body).unwrap()
+                )
+                .is_err(),
+                "accepted {field}"
+            );
+        }
+        for request in ["22FFFF", "228001", "14FFFFFF", "2701", "2F800000"] {
+            let mut body = module_payload();
+            body["capture"]["events"][0]["request"] = json!(request);
+            assert!(
+                retain(
+                    &root,
+                    "alice",
+                    &store,
+                    serde_json::from_value(body).unwrap()
+                )
+                .is_err(),
+                "accepted {request}"
+            );
+        }
+        let mut missing = module_payload();
+        missing["claims"]
+            .as_object_mut()
+            .unwrap()
+            .remove("module_function");
+        assert!(
+            retain(
+                &root,
+                "alice",
+                &store,
+                serde_json::from_value(missing).unwrap()
+            )
+            .is_err()
+        );
+        let mut unrelated = module_payload();
+        unrelated["claims"]["operation"] = json!("core_readings");
+        assert!(
+            retain(
+                &root,
+                "alice",
+                &store,
+                serde_json::from_value(unrelated).unwrap()
+            )
+            .is_err()
+        );
+        let mut extra = module_payload();
+        extra["claims"]["module_function"]["trusted"] = json!(true);
+        assert!(serde_json::from_value::<Report>(extra).is_err());
+    }
+    #[test]
+    fn retained_module_retry_survives_removal_of_its_source_recipe() {
+        let (dir, store) = setup();
+        let root = dir.path().join("private");
+        let mut body = module_payload();
+        let id = body["id"].as_str().unwrap().to_owned();
+        retain(
+            &root,
+            "alice",
+            &store,
+            serde_json::from_value(body.clone()).unwrap(),
+        )
+        .unwrap();
+        // Seed a prior-version immutable report whose recipe is absent from this binary.
+        // The raw receipt is unchanged; only the historical report fixture is replaced.
+        body["claims"]["module_function"]["recipe_id"] = json!("retired-source-recipe");
+        let request: Report = serde_json::from_value(body).unwrap();
+        assert!(module_reads::report_requests("retired-source-recipe").is_empty());
+        let db = open(&root).unwrap();
+        let mut historical = document(&db, "alice", &id).unwrap().unwrap();
+        historical["user_claims"] = serde_json::to_value(&request.claims).unwrap();
+        let raw = historical.to_string();
+        db.execute("UPDATE problem_reports SET request_hash=?1,digest=?2,document=?3 WHERE owner='alice' AND id=?4",
+            params![hash(&serde_json::to_vec(&request).unwrap()), hash(raw.as_bytes()), raw, id]).unwrap();
+        let retried = retain(&root, "alice", &store, request).unwrap();
+        assert_eq!(
+            retried["module_function_claim"]["recipe_id"],
+            "retired-source-recipe"
+        );
+        let saved = detail(&root, &db, "alice", &id).unwrap().unwrap();
+        assert_eq!(saved["raw_evidence"]["raw_integrity_verified"], true);
+        assert_eq!(
+            saved["raw_evidence"]["capture"]["events"][0]["request"],
+            "1902FF"
+        );
+        assert_eq!(saved["applicability"]["physical_validation"], false);
     }
     #[test]
     fn reports_retry_exactly_keep_legacy_versions_and_enforce_owner_hash_and_scope() {
