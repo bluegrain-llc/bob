@@ -331,3 +331,18 @@ build/lint and backend integration tests. Physical dongles, USB reconnect behavi
 vehicle readings, OEM-specific permission screens and real low-disk finalization
 require hardware verification; simulated preview states are not evidence of those
 behaviors. The PR records the exact completed checks and native finish verdict.
+
+Native finishing review checked the existing Material color roles, system type,
+outlined surfaces and readable tablet measure against DESIGN.md; those governing
+files remain unchanged. A fresh-context general reviewer substituted for the
+unavailable dedicated Impeccable reviewer role. The full review accepted the
+corrected typed alternative, dialog-linked persistence, explicit recording action,
+secondary media review and operation-ID reconciliation. It requested a large-font
+window-bounds correction. Compose 1.7's nondefault-width dialog measurement used
+display dimensions instead of the actual visible window. Retaining native
+measurement and explicitly sizing the attached window corrected it. The verdict
+pass scored that single P2 finding resolved, with disposition `ship`; its scope
+is the inset fix, rather than a second whole-app review. Corrected full-resolution
+200% camera and storage captures show the complete timer explanation and the
+return action above system navigation. Physical behavior and TalkBack remain
+outside the review evidence.

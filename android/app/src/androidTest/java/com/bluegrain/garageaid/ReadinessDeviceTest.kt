@@ -101,7 +101,17 @@ class ReadinessDeviceTest {
             }
             error("Recovery control not reachable: $text")
         }
-        fun shot(name: String) { device.waitForIdle(); device.takeScreenshot(File(context.getExternalFilesDir(null), "readiness-$variant-$name.png")) }
+        fun shot(name: String) {
+            device.waitForIdle()
+            device.takeScreenshot(File(context.getExternalFilesDir(null), "readiness-$variant-$name.png"))
+            device.dumpWindowHierarchy(File(context.getExternalFilesDir(null), "readiness-layout-$name.xml"))
+            instrumentation.runOnMainSync {
+                File(context.getExternalFilesDir(null), "readiness-windows-$name.txt").writeText(android.view.inspector.WindowInspector.getGlobalWindowViews().joinToString("\n") { v ->
+                    val xy = IntArray(2); v.getLocationOnScreen(xy)
+                    "${v.javaClass.name} ${v.width}x${v.height} at ${xy.toList()} insets=${v.rootWindowInsets}"
+                })
+            }
+        }
         try {
             val prefs = GarageAidPreferences(context)
             prefs.finishSetup(); prefs.helperName = "Sam"; prefs.setConfiguredCamera("camera:0"); prefs.obdTransport = "classic"
@@ -118,7 +128,7 @@ class ReadinessDeviceTest {
             val conversation = GarageAidRuntime.state.value
             GarageAidRuntime.state.value = conversation.copy(selectedDialog = "unrelated-dialog", history = emptyList())
             device.waitForIdle()
-            assertNull("Recovery belongs only to its originating dialog", freshSetupNode(device, By.text("Allow Bluetooth access"), 300))
+            assertTrue("Recovery belongs only to its originating dialog", device.wait(androidx.test.uiautomator.Until.gone(By.text("Allow Bluetooth access")), 5000))
             GarageAidRuntime.state.value = conversation
             for ((destination, title, last) in listOf(
                 Triple("voice-check", "Check voice", "Type instead"),
@@ -126,13 +136,16 @@ class ReadinessDeviceTest {
                 Triple("storage", "Recording space", "Review saved media"),
                 Triple("connections", "Connections", "Review Wi-Fi connection"),
                 Triple("obd", "Connect OBD dongle", "Advanced connection details")
-            )) {
+            ).filter { InstrumentationRegistry.getArguments().getString("readinessFocus") != "insets" || it.first in setOf("camera-recovery", "storage") }) {
                 GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest(destination))
                 assertNotNull(freshSetupNode(device, By.text(title)))
                 shot(destination)
                 find(last)
                 repeat(5) { device.swipe(device.displayWidth / 2, device.displayHeight * 4 / 5, device.displayWidth / 2, device.displayHeight / 4, 24) }
                 shot("$destination-scrolled")
+                if (destination == "storage" && TaskReadiness.storage(context, prefs).ready) {
+                    assertNotNull("The return action must remain reachable above Android navigation", freshSetupNode(device, By.text("Return to conversation")))
+                }
                 if (destination == "voice-check") {
                     instrumentation.runOnMainSync { activity.recreate() }
                     assertNotNull("Child screen survives recreation", freshSetupNode(device, By.text(title)))

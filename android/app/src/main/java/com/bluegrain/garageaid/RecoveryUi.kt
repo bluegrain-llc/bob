@@ -15,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -32,7 +33,24 @@ import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 
 @Composable internal fun RecoveryPage(dismiss: () -> Unit, content: @Composable () -> Unit) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = dismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = dismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = true, decorFitsSystemWindows = false)) {
+        // Compose 1.7 measures against display dimensions when its default-width
+        // policy is disabled. Keep window measurement, then expand the window itself.
+        val view = LocalView.current
+        DisposableEffect(view) {
+            val listener = object : android.view.View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(attached: android.view.View) {
+                    // The provider is attached after the first composition.
+                    val window = generateSequence(attached) { it.parent as? android.view.View }
+                        .filterIsInstance<androidx.compose.ui.window.DialogWindowProvider>().firstOrNull()?.window
+                    window?.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+                }
+                override fun onViewDetachedFromWindow(detached: android.view.View) = Unit
+            }
+            view.addOnAttachStateChangeListener(listener)
+            if (view.isAttachedToWindow) listener.onViewAttachedToWindow(view)
+            onDispose { view.removeOnAttachStateChangeListener(listener) }
+        }
         Surface(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
                 Box(Modifier.widthIn(max = 640.dp).fillMaxHeight()) { content() }
