@@ -13,7 +13,7 @@ from pathlib import Path
 import sqlite3
 
 from . import catalog, honda_legacy, honda_suite, oem_cohorts, plan_metrics, standard_core, toyota_catalog, toyota_vehicle, toyota_vin
-from . import honda_recipes, ford_recipes, silverado_recipes, toyota_recipes, toyota_legacy_read
+from . import montero_recipes, honda_recipes, ford_recipes, silverado_recipes, toyota_recipes, toyota_legacy_read
 
 PLAN_PATH = catalog.PACKAGE / 'coverage-plan.json'
 LIMITS = ('Planning/source matrix, not completed vehicle support. EPA rows are retained configuration '
@@ -103,6 +103,11 @@ def build(root):
     silverado_manifest, _, _ = silverado_recipes.inputs()
     for name, spec in silverado_manifest['files'].items():
         inputs['repo/diagnostics/silverado-evidence/' + name] = spec['sha256']
+    inputs['montero_recipes.py'] = sha(catalog.PACKAGE / 'montero_recipes.py')
+    inputs['repo/diagnostics/montero-evidence/manifest.json'] = sha(montero_recipes.EVIDENCE / 'manifest.json')
+    montero_manifest, _ = montero_recipes.inputs()
+    for name, spec in montero_manifest['files'].items():
+        inputs['repo/diagnostics/montero-evidence/' + name] = spec['sha256']
     inputs['honda_recipes.py'] = sha(catalog.PACKAGE / 'honda_recipes.py')
     inputs['repo/diagnostics/honda-evidence/manifest.json'] = sha(honda_recipes.EVIDENCE / 'manifest.json')
     honda_manifest, _ = honda_recipes.inputs()
@@ -281,6 +286,7 @@ def build(root):
                         'configuration_source_url_template': 'https://www.fueleconomy.gov/ws/rest/vehicle/{EPA_id}',
                         'configuration_inventory_status': 'retained_EPA_rows' if configurations else 'source_missing',
                         'installed_engine_ECU_binding': 'not_established',
+                        'montero_configuration_preparation': montero_recipes.card(dataset, year, configurations),
                         'honda_configuration_preparation': honda_recipes.card(dataset, year, configurations),
                         'ford_configuration_preparation': ford_recipes.card(dataset, year, configurations),
                         'silverado_configuration_preparation': silverado_recipes.card(dataset, year, configurations),

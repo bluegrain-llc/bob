@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "montero-preparation-v1",
+  "files": {
+    "controller-facts.json": {
+      "bytes": 8700,
+      "sha256": "c81997d5c2bad9e137586ef833d0c7eda7c5b2bc2d65bcba1683c61f8b38c852"
+    },
+    "epa-configurations.json": {
+      "bytes": 27066,
+      "sha256": "bdb70640ff0d91763fb23950c162cb84dcd19ad4685b867a8556e2c4a6d73b4a"
+    },
+    "libmut/AUTHORS": {
+      "bytes": 36,
+      "sha256": "97fd507da667c99914b99501c47308d4d79b0d0b4b8d4c382eef94677e6f874b"
+    },
+    "libmut/COPYING": {
+      "bytes": 15145,
+      "sha256": "963b8b5b6b822179b47463786faf9cc5ce6e1b655028e3f4ff2727dd99d590fc"
+    },
+    "libmut/README.md": {
+      "bytes": 224,
+      "sha256": "cdccab41ca0d445dba6a4007e4edd5f4e34f7e0b0e68515f8fd66a602bae99fc"
+    },
+    "libmut/mut.h": {
+      "bytes": 3954,
+      "sha256": "9f8a55091f34883d3a1a5e7c323396b2bd0368ecd8e910fc87e441767dd11e7f"
+    },
+    "libmut/mut_init.c": {
+      "bytes": 6613,
+      "sha256": "3027aaa58ffa92d07fa6d4f7b942a2e57a033132b8617f1304bc50b1e95a898e"
+    },
+    "libmut/mut_log.c": {
+      "bytes": 3681,
+      "sha256": "23b35a1e36c1ecb8b1b71e51644a61c619b1182208592f253e9e46b52c47e1f6"
+    },
+    "libmut/requestID.xml": {
+      "bytes": 5630,
+      "sha256": "92c3dba164f1168228e4505e3e189ba10422edc23aa0f0448119e2afc2812ad5"
+    },
+    "scalar-oracle.c": {
+      "bytes": 1262,
+      "sha256": "c96d40ae726685e2b631bfa1f9892b7210eba0f559a6baaf823869b47a834844"
+    },
+    "scalar-oracle.json": {
+      "bytes": 93205,
+      "sha256": "f325446843b8c9b2d2f182914d2ba3e7034323e87549e59e6244f6e11d5c599f"
+    }
+  }
+}

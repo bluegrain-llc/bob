@@ -343,6 +343,34 @@ mod tests {
         )
         .unwrap();
         assert_eq!(missing["results"], json!([]));
+        for year in 2000..=2006 {
+            let references = query(
+                Some(&root),
+                &json!({"operation":"references",
+                "query":format!("montero_checkpoint_preparation montero-checkpoint:{year}"),
+                "dataset":"","year":""}),
+            )
+            .unwrap();
+            let rows = references["results"].as_array().unwrap();
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0]["definition"]["year"], year);
+            assert!(rows[0]["definition"]["installed_binding"].is_null());
+            assert_eq!(
+                rows[0]["definition"]["missing_modules"]["transmission"],
+                "no_exact_Montero_read_definition"
+            );
+        }
+        let mut_source = query(
+            Some(&root),
+            &json!({"operation":"references",
+            "query":"montero_source_read_recipe libmut:rpm","dataset":"","year":""}),
+        )
+        .unwrap();
+        assert_eq!(
+            mut_source["results"][0]["definition"]["transport"]["baud"],
+            15625
+        );
+        assert!(mut_source["results"][0]["definition"]["Montero_binding"].is_null());
         // The same distributed pins must also open the native phone interpreter.
         super::super::core_readings::Snapshot::open(&root).unwrap();
     }

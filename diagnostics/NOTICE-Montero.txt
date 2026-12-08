@@ -1,0 +1,19 @@
+Montero preparation
+
+Historical PCM/ROM facts are an original factual transcription from Mitsubishi
+Motors North America, 1998–2014 Model PCM Software Updates, as of November 2014,
+Database N14081, pages 33–35. The source URL, revision and document digest are in
+montero-evidence/controller-facts.json. No copyrighted PDF, OEM database,
+firmware, programming payload or substantial manufacturer prose is distributed.
+These facts are historical, incomplete and do not advise updating any vehicle.
+
+DOE/EPA configuration rows retain their original per-record attribution.
+
+The unmodified libmut source evidence is Copyright 2006–2007 Donour Sizemore,
+with mut_init.c contributions by Jack Morrison and indicated freediag portions
+Copyright 2001 Richard Almeida and Ibex Ltd. It is GNU GPL version 2 or later;
+see montero-evidence/libmut/COPYING and original source notices. The retained
+source is from https://github.com/harshadura/libmut at revision
+7cd3f1da9bea00652f0ee9dfd40258882a7080f7. Source-only scalar interpretation is
+not a claim that any Montero controller implements those requests. Raw MUT
+serial bytes do not establish a controller address or ISO/KWP/CAN transport.

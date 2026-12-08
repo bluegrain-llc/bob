@@ -37,7 +37,8 @@ It does not configure credentials, install a service or contact a vehicle.
 Point the Android app at this backend under Settings → Server.
 
 Ask GarageAid about Mitsubishi Montero 2000–2006 or Chevrolet Traverse 2009–2026.
-Montero has standard OBD formulas and EPA configurations, without OEM definitions.
+Montero has standard formulas, EPA rows and historical PCM/ROM facts. Retained
+MUT scalar definitions are source-only; Montero enhanced read bindings are absent.
 Traverse has attributed enhanced definitions and source-year candidates, without
 complete installed engine/ECU bindings. Both require actual ECU support at use.
 The Android reader remains Wi-Fi/TCP with six standard scalar quantities.

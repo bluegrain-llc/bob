@@ -25,7 +25,9 @@ therefore retain source gaps and do not replace the full research catalog.
 
 Montero has 12 retained EPA configuration rows and the shared standard-OBD
 formulas. It has no imported Montero-specific OEM metric definitions. Montero
-Sport and foreign-market Pajero/Shogun remain separate. The generic formulas
+Sport and foreign-market Pajero/Shogun remain separate. New source builds add
+[historical PCM/ROM facts and source-only MUT preparation](montero-preparation.md);
+they do not add Montero-qualified enhanced reads or modify the 0.8.0 artifact. The generic formulas
 do not establish that a particular ECU implements a PID; select supported
 quantities using its actual replies.
 
