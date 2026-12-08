@@ -28,12 +28,16 @@ internal object ObdPlan {
     fun replies(text: String, protocol: Int, request: String): List<Reply> = buildList {
         text.uppercase().split('\r', '\n').forEach { raw ->
             val compact = raw.filterNot(Char::isWhitespace)
-            if (compact.isEmpty() || compact == request || !compact.all { it in "0123456789ABCDEF" }) return@forEach
+            if (compact.isEmpty() || compact == request || raw.trim() in listOf("NO DATA", "OK", "BUS INIT: OK") || raw.trim().startsWith("SEARCHING")) return@forEach
             val width = if (protocol >= 6) { if (protocol == 6 || protocol == 8) 3 else 8 } else 6
-            if (compact.length <= width) return@forEach
+            if (compact.length < width || !compact.take(width).all { it in "0123456789ABCDEF" }) {
+                add(Reply("", emptyList())); return@forEach
+            }
             val ecu = compact.take(width)
-            if ((compact.length - width) % 2 != 0) { add(Reply(ecu, emptyList())); return@forEach }
-            if (protocol >= 6 && ecu.toLong(16) > if (width == 3) 0x7FF else 0x1FFFFFFF) return@forEach
+            if (compact.length == width || !compact.all { it in "0123456789ABCDEF" } || (compact.length - width) % 2 != 0) { add(Reply(ecu, emptyList())); return@forEach }
+            if (protocol >= 6 && ecu.toLong(16) > if (width == 3) 0x7FF else 0x1FFFFFFF) {
+                add(Reply("", emptyList())); return@forEach
+            }
             val data = compact.drop(width).chunked(2).map { it.toInt(16) }
             val payload = if (protocol >= 6) {
                 if (data.size !in 2..8 || data[0] !in 1..7 || data.size < data[0] + 1) {
@@ -41,7 +45,7 @@ internal object ObdPlan {
                 }
                 data.drop(1).take(data[0])
             } else {
-                if (data.size < 2) return@forEach
+                if (data.size < 2) { add(Reply(ecu, emptyList())); return@forEach }
                 data.dropLast(1)
             }
             add(Reply(ecu, payload))
@@ -49,7 +53,9 @@ internal object ObdPlan {
     }
     fun bitmap(text: String, ecu: ObdEcu, base: Int): Long? {
         if (listOf("ERROR", "BUFFER FULL", "STOPPED", "UNABLE", "?").any { it in text.uppercase() }) return null
-        val rows = replies(text, ecu.protocol, "01%02X".format(base)).filter { it.ecu == ecu.address }
+        val parsed = replies(text, ecu.protocol, "01%02X".format(base))
+        if (parsed.any { it.ecu.isEmpty() }) return null
+        val rows = parsed.filter { it.ecu == ecu.address }
         if (rows.size != 1) return null
         val payload = rows.single().payload
         if (payload.size != 6 || payload.take(2) != listOf(0x41, base)) return null
@@ -65,7 +71,9 @@ internal object ObdPlan {
         }
     }
     fun status(text: String, ecu: ObdEcu, metric: ObdMetric): String {
-        val rows = replies(text, ecu.protocol, metric.request).filter { it.ecu == ecu.address }
+        val parsed = replies(text, ecu.protocol, metric.request)
+        if (parsed.any { it.ecu.isEmpty() }) return "malformed_selected_reply"
+        val rows = parsed.filter { it.ecu == ecu.address }
         if (rows.size != 1) return if (rows.isEmpty()) {
             if (text.trim().equals("NO DATA", true)) "no_data" else "missing_or_malformed_selected_reply"
         } else "ambiguous_selected_reply"

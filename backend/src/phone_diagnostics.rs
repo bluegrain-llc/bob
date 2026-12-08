@@ -45,6 +45,18 @@ pub(super) struct Acquisition {
     ecu: String,
     interrupted: bool,
     results: Vec<AcquisitionResult>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    setup_events: Vec<SetupEvent>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    failure: Option<String>,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct SetupEvent {
+    observed_at: String,
+    command: String,
+    text: String,
+    complete: bool,
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -86,12 +98,44 @@ fn validate(c: &Capture) -> Result<(), ApiError> {
         || c.adapter.trim().is_empty()
         || c.adapter.len() > 256
         || c.adapter.chars().any(char::is_control)
-        || c.events.is_empty()
+        || (c.events.is_empty()
+            && c.acquisition
+                .as_ref()
+                .is_none_or(|p| !p.interrupted || p.setup_events.is_empty()))
         || c.events.len() > 64
     {
         return Err(ApiError::invalid());
     }
     if let Some(plan) = &c.acquisition {
+        if plan.setup_events.len() > 10
+            || plan
+                .failure
+                .as_ref()
+                .is_some_and(|s| s.len() > 512 || s.chars().any(char::is_control))
+        {
+            return Err(ApiError::invalid());
+        }
+        let mut previous_setup = None;
+        for event in &plan.setup_events {
+            let time = chrono::DateTime::parse_from_rfc3339(&event.observed_at)
+                .map_err(|_| ApiError::invalid())?;
+            if event.observed_at.len() > 40
+                || ![
+                    "ATD", "ATE0", "ATL0", "ATS1", "ATH1", "ATCAF1", "ATCFC1", "ATSP0", "0100",
+                    "ATDPN",
+                ]
+                .contains(&event.command.as_str())
+                || event.text.len() > 8192
+                || !event
+                    .text
+                    .bytes()
+                    .all(|b| (9..=13).contains(&b) || (32..=126).contains(&b))
+                || previous_setup.is_some_and(|p| time < p)
+            {
+                return Err(ApiError::invalid());
+            }
+            previous_setup = Some(time);
+        }
         let width = match plan.protocol {
             1..=5 => 6,
             6 | 8 => 3,
@@ -219,9 +263,35 @@ fn retain(root: &Path, owner: &str, capture: Capture) -> Result<Value, ApiError>
         .map_err(|_| unavailable())?;
     db.execute_batch("CREATE TABLE IF NOT EXISTS phone_captures(capture_id TEXT PRIMARY KEY, owner TEXT NOT NULL, dataset TEXT NOT NULL, year INTEGER NOT NULL, search_text TEXT NOT NULL, summary TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS phone_captures_owner ON phone_captures(owner,dataset,year);").map_err(|_| unavailable())?;
+    let first = capture
+        .events
+        .first()
+        .map(|e| &e.observed_at)
+        .or_else(|| {
+            capture
+                .acquisition
+                .as_ref()?
+                .setup_events
+                .first()
+                .map(|e| &e.observed_at)
+        })
+        .unwrap();
+    let last = capture
+        .events
+        .last()
+        .map(|e| &e.observed_at)
+        .or_else(|| {
+            capture
+                .acquisition
+                .as_ref()?
+                .setup_events
+                .last()
+                .map(|e| &e.observed_at)
+        })
+        .unwrap();
     let mut summary = json!({"capture_id":id,"vehicle_claim":doc["vehicle"],"origin":doc["origin"],
-        "adapter_claim":doc["adapter"],"event_count":capture.events.len(),"first_observed_at":capture.events[0].observed_at,
-        "last_observed_at":capture.events.last().unwrap().observed_at,"status":"raw_pending_decode",
+        "adapter_claim":doc["adapter"],"event_count":capture.events.len(),"first_observed_at":first,
+        "last_observed_at":last,"status":"raw_pending_decode",
         "physical_validation":false,"vehicle_binding":"unknown","healthy_assessment":null});
     if let Some(plan) = &capture.acquisition {
         summary["acquisition_claim"] = json!(plan);
@@ -450,6 +520,41 @@ mod tests {
                 .map(|_| doc["events"][0].clone())
                 .collect::<Vec<_>>()
         );
+        assert!(validate(&serde_json::from_value(doc).unwrap()).is_err());
+    }
+    #[test]
+    fn interrupted_setup_without_confirmed_protocol_retains_bounded_raw_attempts() {
+        let mut doc = payload();
+        let review: Value =
+            serde_json::from_str(include_str!("../../diagnostics/standard-core-reviews.json"))
+                .unwrap();
+        let rows: Vec<_> = review["metrics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| json!({"request":r["id"],"status":"not_attempted","event_index":null}))
+            .collect();
+        doc["events"] = json!([]);
+        doc["acquisition"] = json!({"protocol":6,"ecu":"7E8","interrupted":true,"results":rows,
+            "failure":"Vehicle protocol could not be identified","setup_events":[
+                {"observed_at":"2026-12-07T12:00:00Z","command":"0100","text":"7E8 06 41 00 00 10 00 00\r","complete":true},
+                {"observed_at":"2026-12-07T12:00:01Z","command":"ATDPN","text":"A","complete":false}]});
+        let root = tempfile::tempdir().unwrap();
+        let receipt = retain(
+            root.path(),
+            "owner",
+            serde_json::from_value(doc.clone()).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(receipt["event_count"], 0);
+        assert_eq!(receipt["first_observed_at"], "2026-12-07T12:00:00Z");
+        assert_eq!(receipt["last_observed_at"], "2026-12-07T12:00:01Z");
+        let id = receipt["capture_id"].as_str().unwrap();
+        assert_eq!(
+            inspect(root.path(), "owner", id).unwrap().unwrap()["capture"]["acquisition"],
+            doc["acquisition"]
+        );
+        doc["acquisition"]["setup_events"][0]["command"] = json!("04");
         assert!(validate(&serde_json::from_value(doc).unwrap()).is_err());
     }
     #[test]

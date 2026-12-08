@@ -739,6 +739,41 @@ with sqlite3.connect(Path(sys.argv[1])/'references.sqlite3') as db:
 }
 
 #[tokio::test]
+async fn setup_only_obd_failure_is_available_to_the_authenticated_helper() {
+    use serde_json::json;
+    let f = Fixture::new("", Duration::ZERO, StatusCode::OK).await;
+    let review: serde_json::Value =
+        serde_json::from_str(include_str!("../../diagnostics/standard-core-reviews.json")).unwrap();
+    let rows: Vec<_> = review["metrics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| json!({"request":r["id"],"status":"not_attempted","event_index":null}))
+        .collect();
+    let plan = json!({"protocol":6,"ecu":"7E8","interrupted":true,"results":rows,"failure":"The adapter timed out",
+        "setup_events":[{"observed_at":"2026-12-07T12:00:00Z","command":"0100","text":"7E8 06 41 00","complete":false}]});
+    let body = json!({"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"setup","dataset":"Toyota-Camry","year":2015},
+        "adapter":"unverified test endpoint","events":[],"acquisition":plan});
+    let uploaded = f.post_json("/v1/diagnostics/captures", body).await;
+    assert_eq!(uploaded.status(), StatusCode::OK);
+    let receipt: serde_json::Value = uploaded.json().await.unwrap();
+    assert_eq!(receipt["event_count"], 0);
+    assert_eq!(receipt["acquisition_claim"], plan);
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let response = f.post_json("/v1/tools",f.tool_body(device,session,1,"Setup failure","diagnostics.query",
+        json!({"operation":"phone_captures","query":receipt["capture_id"],"dataset":"","year":""}))).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let result: serde_json::Value = response.json().await.unwrap();
+    assert_eq!(result["results"][0]["raw_integrity_verified"], true);
+    assert_eq!(result["results"][0]["capture"]["acquisition"], plan);
+    assert_eq!(result["results"][0]["capture"]["events"], json!([]));
+    f.assert_clean();
+}
+
+#[tokio::test]
 async fn phone_analysis_checks_owner_hash_scope_and_raw_error_outcomes_without_import() {
     use serde_json::json;
     use sha2::{Digest, Sha256};

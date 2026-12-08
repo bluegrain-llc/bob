@@ -2490,7 +2490,12 @@ bound, eight-second per-command response bound, 90-second session bound and
 8 KiB per reply. A session stops after its bounded raw budget to keep JSON
 within the 256 KiB upload limit. Cancellation closes the socket and saves
 completed replies plus any unfinished quantity response in private,
-account-scoped phone storage. **Cancel and keep partial capture** and closing
+account-scoped phone storage. Setup command attempts are retained separately,
+including unfinished `0100` and `ATDPN` replies, without assigning an unconfirmed
+vehicle protocol. An interrupted setup-only capture may contain zero vehicle
+events; it must include a bounded raw setup trace. Failure text preserves the
+recovery instruction, including a changed protocol requiring fresh discovery.
+**Cancel and keep partial capture** and closing
 the dialog preserve that partial capture. A later reconnect starts a fresh
 support plan, without appending to or replaying the old capture. No arbitrary
 command, fault-clear, actuator, OEM session, persistent parameter-write or

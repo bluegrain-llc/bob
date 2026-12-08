@@ -47,7 +47,11 @@ internal class ObdCaptureStore(context: Context, account: String) {
             .put("adapter", "User-configured ELM-compatible TCP endpoint, unverified").put("events", events)
         read.selectedEcu?.let { ecu ->
             capture.put("acquisition", JSONObject().put("protocol", ecu.protocol).put("ecu", ecu.address)
-                .put("interrupted", read.interrupted).put("results", JSONArray().also { rows ->
+                .put("interrupted", read.interrupted).put("failure", read.failure ?: JSONObject.NULL)
+                .put("setup_events", JSONArray().also { rows -> read.setupEvents.forEach { event ->
+                    rows.put(JSONObject().put("observed_at", event.observedAt).put("command", event.command)
+                        .put("text", event.text).put("complete", event.complete))
+                } }).put("results", JSONArray().also { rows ->
                     read.results.forEach { row -> rows.put(JSONObject().put("request", row.request)
                         .put("status", row.status).put("event_index", row.eventIndex ?: JSONObject.NULL)) }
                 }))

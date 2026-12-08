@@ -49,6 +49,22 @@ class CaptureTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             captures.compile_payload(encode(doc))
 
+    def test_setup_only_capture_preserves_unconfirmed_protocol_attempts(self):
+        from diagnostics.standard_core import REVIEW
+        doc = document()
+        doc['events'] = []
+        plan = {'protocol': 6, 'ecu': '7E8', 'interrupted': True, 'failure': 'The adapter timed out',
+                'results': [{'request': r['id'], 'status': 'not_attempted', 'event_index': None} for r in REVIEW['metrics']],
+                'setup_events': [{'observed_at': '2026-12-07T12:00:00Z', 'command': '0100', 'text': '7E8 06 41 00', 'complete': False}]}
+        doc['acquisition'] = plan
+        _, summary, events = captures.compile_payload(encode(doc))
+        self.assertEqual([], events)
+        self.assertEqual(0, summary['event_count'])
+        self.assertEqual(plan, summary['acquisition_claim'])
+        plan['interrupted'] = False
+        with self.assertRaises(ValueError):
+            captures.compile_payload(encode(doc))
+
     def test_immutable_content_ID_keeps_ECUs_source_bytes_and_raw_metric_association(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

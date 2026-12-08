@@ -12,8 +12,10 @@ import java.net.SocketTimeoutException
 import java.time.Instant
 
 internal data class ObdEvent(val observedAt: String, val protocol: Int, val request: String, val text: String)
+internal data class ObdSetupEvent(val observedAt: String, val command: String, val text: String, val complete: Boolean)
 internal data class ObdRead(val events: List<ObdEvent>, val interrupted: Boolean,
-    val selectedEcu: ObdEcu? = null, val results: List<ObdResult> = emptyList())
+    val selectedEcu: ObdEcu? = null, val results: List<ObdResult> = emptyList(),
+    val setupEvents: List<ObdSetupEvent> = emptyList(), val failure: String? = null)
 
 /** Finite functional reads; selection filters complete response addresses, never unions ECUs. */
 internal object ObdReader {
@@ -29,7 +31,7 @@ internal object ObdReader {
         fun exchange(command: String): String {
             unfinished = ""
             active()
-            if (received >= 24 * 1024) throw IOException("The capture reached its size limit")
+            if (received >= 16 * 1024) throw IOException("The capture reached its size limit")
             if (System.nanoTime() >= deadline) throw IOException("The capture timed out")
             if (input.available() != 0) throw IOException("Unexpected adapter data. Reconnect the adapter")
             unfinished = ""
@@ -52,13 +54,18 @@ internal object ObdReader {
                 throw IOException("The adapter timed out")
             } finally { unfinished = reply.toString() }
         }
-        fun setup(): Pair<Int, String> {
+        fun setup(trace: MutableList<ObdSetupEvent> = mutableListOf()): Pair<Int, String> {
+            fun setupExchange(command: String): String {
+                var complete = false
+                try { return exchange(command).also { complete = true } }
+                finally { trace += ObdSetupEvent(Instant.now().toString(), command, unfinished, complete) }
+            }
             for (command in listOf("ATD", "ATE0", "ATL0", "ATS1", "ATH1", "ATCAF1", "ATCFC1", "ATSP0")) {
-                val lines = exchange(command).split('\r', '\n').map { it.trim() }.filter { it.isNotEmpty() && it != command }
+                val lines = setupExchange(command).split('\r', '\n').map { it.trim() }.filter { it.isNotEmpty() && it != command }
                 if (lines != listOf("OK")) throw IOException("The adapter does not support setting $command")
             }
-            val discovery = exchange("0100")
-            val protocol = exchange("ATDPN").trim().uppercase().removePrefix("A").toIntOrNull(16)
+            val discovery = setupExchange("0100")
+            val protocol = setupExchange("ATDPN").trim().uppercase().removePrefix("A").toIntOrNull(16)
                 ?.takeIf { it in 1..9 } ?: throw IOException("Vehicle protocol could not be identified")
             return protocol to discovery
         }
@@ -86,11 +93,13 @@ internal object ObdReader {
         progress: (String) -> Unit = {}, onRetained: suspend (ObdRead) -> Unit = {},
         commandMillis: Long = 8000): ObdRead = connection(host, port, commandMillis) { session ->
         val events = mutableListOf<ObdEvent>()
+        val setupEvents = mutableListOf<ObdSetupEvent>()
+        var failure: String? = null
         val results = ObdPlan.metrics.associate { it.request to ObdResult(it.request, "not_attempted") }.toMutableMap()
         var interrupted = true
-        fun result() = ObdRead(events.toList(), interrupted, ecu, results.values.toList())
+        fun result() = ObdRead(events.toList(), interrupted, ecu, results.values.toList(), setupEvents.toList(), failure)
         try {
-            val (protocol, discovery) = session.setup()
+            val (protocol, discovery) = session.setup(setupEvents)
             events += ObdEvent(Instant.now().toString(), protocol, "0100", discovery)
             if (protocol != ecu.protocol) throw IOException("Vehicle protocol changed. Discover ECUs again")
             suspend fun read(request: String): String {
@@ -127,10 +136,10 @@ internal object ObdReader {
             for (request in requests + if (protocol >= 6) listOf("0A") else emptyList()) read(request)
             interrupted = false
             result()
-        } catch (_: IOException) { result() }
+        } catch (error: IOException) { failure = error.message ?: "The read was interrupted"; result() }
         finally {
             // Cancellation cannot erase completed evidence or the unfinished reply.
-            if (events.isNotEmpty()) withContext(NonCancellable) { onRetained(result()) }
+            if (events.isNotEmpty() || setupEvents.isNotEmpty()) withContext(NonCancellable) { onRetained(result()) }
         }
     }
 }

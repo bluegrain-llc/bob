@@ -192,7 +192,9 @@ import java.util.UUID
                                 pending = saved
                                 if (partial.interrupted) status = "Partial capture saved on your phone, including any unfinished reply."
                             })
-                        status = if (read.interrupted) "The connection was interrupted. Received replies are saved on your phone." else "The capture is saved on your phone. You can send it to GarageAid."
+                        error = read.interrupted
+                        status = if (read.interrupted) "${read.failure ?: "The read was interrupted"}. Received replies and setup attempts are saved on your phone."
+                            else "The capture is saved on your phone. You can send it to GarageAid."
                     } catch (e: Exception) {
                         currentCoroutineContext().ensureActive(); error = true; status = e.userMessage("Could not read the adapter. Check Wi-Fi, its address, and power.")
                     } finally { busy = false }
@@ -203,6 +205,8 @@ import java.util.UUID
                 pending!!.optJSONObject("acquisition")?.let { acquisition ->
                     Text("ECU ${acquisition.getString("ecu")} · protocol ${acquisition.getInt("protocol")} · " +
                         if (acquisition.getBoolean("interrupted")) "Interrupted capture" else "Read plan finished")
+                    acquisition.optString("failure").takeIf { it.isNotEmpty() && it != "null" }?.let { Text(it) }
+                    acquisition.optJSONArray("setup_events")?.let { Text("Setup command attempts retained: ${it.length()}", style = MaterialTheme.typography.bodySmall) }
                     val rows = acquisition.getJSONArray("results")
                     for (index in 0 until rows.length()) {
                         val row = rows.getJSONObject(index)
