@@ -48,6 +48,8 @@ def parse_response(text, protocol, request=None, receive_extension=None):
     if receive_extension is not None and (type(receive_extension) is not int or not 0 <= receive_extension <= 255 or protocol not in CAN_PROTOCOLS):
         raise ValueError("Expected a CAN receive extension byte")
     requested = request_bytes(request) if request is not None else None
+    if ">" in text and text.partition(">")[2].strip():
+        raise ValueError("Expected one ELM command response, not multiple prompt-delimited exchanges")
     echo = requested.hex().upper() if requested else None
     packets, statuses, pending = [], [], {}
     for raw_line in text.replace(">", "\n").replace("\r", "\n").splitlines():

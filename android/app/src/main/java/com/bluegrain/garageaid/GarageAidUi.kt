@@ -211,7 +211,9 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
 }
 
 @Composable internal fun Composer(state:GarageAidState,prefs:GarageAidPreferences,onBack:()->Unit,onSend:(String)->Unit) {
-    var text by rememberSaveable(state.selectedDialog) { mutableStateOf(prefs.draft(state.selectedDialog)) }
+    // Preferences already persist each edit under its account and dialog.
+    // Saved Compose state cannot safely restore text without that identity.
+    var text by remember(prefs.accountKey, state.selectedDialog) { mutableStateOf(prefs.draft(state.selectedDialog)) }
     val keyboard=LocalSoftwareKeyboardController.current
     val focus=remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }

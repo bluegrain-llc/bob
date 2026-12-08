@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SpeechEchoGuardTest {
+    @Test fun streamingTextUpdatesReachAnUtteranceThatAlreadyStarted() {
+        val guard = SpeechEchoGuard()
+        guard.begin("Check the")
+        val snapshot = guard.snapshot()
+        guard.begin("Check the alternator belt")
+        assertTrue(guard.isEcho("check the alternator belt", snapshot))
+        assertFalse(guard.isEcho("do not check the belt", snapshot))
+        guard.end()
+        guard.begin("A separate answer")
+        assertFalse(guard.isEcho("a separate answer", snapshot))
+    }
     @Test fun ignoresCompleteReplyAndRecognizedFragmentsIncludingQuotedCommands() {
         val guard = SpeechEchoGuard()
         guard.begin("This is an alternator. Чтобы закончить recording, скажите: Garage Aid, stop recording.")

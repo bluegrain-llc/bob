@@ -279,6 +279,11 @@ def publish_json(folder, payload):
                     raise ValueError("Existing capture content disagrees with immutable ID")
         finally:
             temporary.unlink(missing_ok=True)
+    directory = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
     return content_id
 
 

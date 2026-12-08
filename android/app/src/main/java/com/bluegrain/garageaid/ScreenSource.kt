@@ -41,14 +41,16 @@ class ScreenSource(private val context: Context, private val projection: MediaPr
         }
     }
     init {
-        try {
-            projection.registerCallback(callback, handler)
-            context.getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, handler)
-            val (w, h) = scaled(size.first, size.second)
-            reader = makeReader(w, h)
-            // One virtual display for the lifetime of this consent token. Resize, never recreate.
-            display = projection.createVirtualDisplay("GarageAid", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader!!.surface, null, handler)
-        } catch (e: Exception) { close(); throw e }
+        synchronized(this) {
+            try {
+                projection.registerCallback(callback, handler)
+                context.getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, handler)
+                val (w, h) = scaled(size.first, size.second)
+                reader = makeReader(w, h)
+                // One virtual display for the lifetime of this consent token. Resize, never recreate.
+                display = projection.createVirtualDisplay("GarageAid", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader!!.surface, null, handler)
+            } catch (e: Exception) { close(); throw e }
+        }
     }
     private fun scaled(w: Int, h: Int): Pair<Int, Int> {
         val scale = minOf(1f, 1280f / maxOf(w, h))
@@ -58,14 +60,17 @@ class ScreenSource(private val context: Context, private val projection: MediaPr
         var last = 0L
         return ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2).apply {
             setOnImageAvailableListener({ source ->
-                val image = try { source.acquireLatestImage() } catch (_: Exception) { null }
-                image?.use {
-                    val now = android.os.SystemClock.elapsedRealtime()
-                    if (!closed && now - last >= 150) {
-                        last = now
-                        val plane = it.planes[0]
-                        val bitmap = rgbaBitmap(plane.buffer, plane.rowStride, plane.pixelStride, it.width, it.height)
-                        latest.set(PreviewFrame(bitmap))
+                synchronized(this@ScreenSource) {
+                    if (closed || source !== reader) return@synchronized
+                    val image = try { source.acquireLatestImage() } catch (_: Exception) { null }
+                    image?.use {
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (!closed && now - last >= 150) {
+                            last = now
+                            val plane = it.planes[0]
+                            val bitmap = rgbaBitmap(plane.buffer, plane.rowStride, plane.pixelStride, it.width, it.height)
+                            latest.set(PreviewFrame(bitmap))
+                        }
                     }
                 }
             }, handler)

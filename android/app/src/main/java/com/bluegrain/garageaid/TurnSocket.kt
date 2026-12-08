@@ -9,7 +9,8 @@ import org.json.JSONObject
 import java.io.IOException
 
 /** Reuses one authenticated connection. Disconnects fail drafts; they never replay a turn. */
-internal class TurnSocket(private val client: OkHttpClient, private val prefs: GarageAidPreferences) : AutoCloseable {
+internal class TurnSocket(private val client: OkHttpClient, private val prefs: GarageAidPreferences,
+    private val connection: ServerConnection = prefs.connection) : AutoCloseable {
     private val lock = Any()
     private val turns = Mutex()
     private var socket: WebSocket? = null
@@ -25,8 +26,8 @@ internal class TurnSocket(private val client: OkHttpClient, private val prefs: G
     private suspend fun connect(): WebSocket {
         val pending = synchronized(lock) {
             check(!closed) { "Connection closed" }
-            val url = prefs.serverUrl.trimEnd('/') + "/v1/socket"
-            val token = prefs.token
+            val url = connection.url.trimEnd('/') + "/v1/socket"
+            val token = connection.token
             if (address == url && credential == token && connected != null) connected!! else {
                 socket?.cancel(); generation++
                 val revision = generation

@@ -1313,6 +1313,8 @@
     },
     {
       "id": "ford-60:flv",
+      "blocked_reason": "Source fuel-level scale versus percent encoding remains unresolved; same arithmetic as held CAN recipe",
+      "source_issue_ids": ["xgauge-ford-can-fuel-level-scale"],
       "profile": "ford-60",
       "label": "Fuel Level",
       "unit": "%",

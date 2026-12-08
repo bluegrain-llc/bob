@@ -8,16 +8,27 @@ import java.io.File
 import java.util.UUID
 
 class LocalLibrary(context: Context, prefs: GarageAidPreferences) : AutoCloseable {
+    companion object { private val activeRecordings = mutableSetOf<String>() }
     // Changing server credentials opens another private index; AI cannot select an owner.
     private val owner = prefs.accountKey.take(24)
     val root = File(context.filesDir, "library/$owner").apply { mkdirs() }
     private val db = Room.databaseBuilder(context, LibraryDatabase::class.java, "library-$owner.db").allowMainThreadQueries().build()
     val index = db.index()
-    fun recover() {
+    internal fun beginRecording(id: String): File = synchronized(activeRecordings) {
+        File(root, id).also { it.mkdirs(); activeRecordings.add(it.absolutePath) }
+    }
+    internal fun endRecording(id: String) { synchronized(activeRecordings) { activeRecordings.remove(File(root, id).absolutePath) } }
+    fun recover() = synchronized(activeRecordings) {
         index.recoverMessages()
         index.unfinished().forEach { item ->
+            if (File(root, item.id).absolutePath in activeRecordings) return@forEach
             // Raw intermediates are never entries in media(), even after an unclean process exit.
             File(root, item.id).deleteRecursively(); item.status = "failed"; index.save(item)
+        }
+        index.media().filter { it.type == "video" }.forEach { item ->
+            if (File(root, item.id).absolutePath !in activeRecordings) {
+                listOf("video.mp4", "microphone.pcm", "clean.m4a", "cleanup.json").forEach { name -> File(root, "${item.id}/$name").delete() }
+            }
         }
     }
     fun newSession(title: String = "New dialog", configuration: Boolean = false): LibraryDatabase.Session = LibraryDatabase.Session().apply {
@@ -35,6 +46,18 @@ class LocalLibrary(context: Context, prefs: GarageAidPreferences) : AutoCloseabl
         return item
     }
     fun staged() = index.media().filter { it.staged }
+    fun stage(ids: List<String>, session: String, value: Boolean) {
+        val exact = ids.map { checkNotNull(index.media(it)) { "File unavailable" } }
+        val combined = (index.media().filter { it.staged && it.stagedSession == session }.map { it.id } + ids).toSet()
+        if (value) check(combined.size <= 4) { "You can attach up to four files per message" }
+        exact.forEach { it.staged = value; it.stagedSession = if (value) session else null; index.save(it) }
+    }
+    fun mergeMessage(session: String, row: JSONObject) {
+        index.save((index.message(row.getString("id")) ?: LibraryDatabase.Message()).apply {
+            id = row.getString("id"); this.session = session; role = row.getString("role"); text = row.getString("text")
+            created = row.getLong("created") * 1000; status = "sent"
+        })
+    }
     fun deleteMedia(id: String) { val item = index.media(id) ?: return; item.status = "deleting"; index.save(item); File(root, id).deleteRecursively(); index.deleteMedia(id) }
     fun deleteSession(id: String) { index.messages(id).forEach { File(root, "drafts/${it.id}.json").delete() }; db.runInTransaction { index.deleteMessages(id); index.deleteSession(id) } }
     fun context(): JSONObject = JSONObject().put("sessions", JSONArray(index.sessions().take(100).map { sessionJson(it) })).put("media", JSONArray(index.media().take(100).map { mediaJson(it) }))

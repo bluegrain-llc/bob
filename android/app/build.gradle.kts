@@ -7,7 +7,7 @@ plugins {
 val garageaid = Properties().apply {
     val file = rootProject.file("garageaid.properties").takeIf { it.exists() }
         ?: rootProject.file("bob.properties")
-    file.takeIf { it.exists() }?.inputStream()?.use { load(it) }
+    file.takeIf { it.exists() }?.reader(Charsets.UTF_8)?.use { load(it) }
 }
 val distributionBuild = providers.gradleProperty("garageaidDistribution").orNull == "true"
 val connectionEnvironment = mapOf(

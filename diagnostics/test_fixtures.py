@@ -1,5 +1,6 @@
 import hashlib
 import json
+import sqlite3
 from pathlib import Path
 import tempfile
 import unittest
@@ -9,6 +10,18 @@ from diagnostics import test_diagnostics as test_support
 
 
 class FixtureTests(unittest.TestCase):
+    def test_rebuilt_formula_cannot_inherit_an_older_passing_replay(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.filtered_plan(root, {"from": 2018})
+            with sqlite3.connect(root / 'catalog.sqlite3') as db:
+                rowid, raw = db.execute('SELECT rowid,definition FROM definitions LIMIT 1').fetchone()
+                definition = json.loads(raw)
+                definition['signal']['fmt']['add'] = 999
+                db.execute('UPDATE definitions SET definition=? WHERE rowid=?', (json.dumps(definition), rowid))
+            with self.assertRaisesRegex(ValueError, 'formula snapshot'):
+                plans.build(root)
+            self.assertEqual(len(plans.search(root, 'Honda-Civic', 2018)), 1)
     def test_metadata_inventory_retains_identity_leads_without_binding_other_cases(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

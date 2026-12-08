@@ -27,7 +27,8 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
     private val item = LibraryDatabase.Media().apply {
         id = UUID.randomUUID().toString(); type = "video"; label = "Video"; created = System.currentTimeMillis(); source = sourceId; this.session = this@VideoRecorder.session
     }
-    private val dir = File(library.root, item.id).apply { mkdirs() }
+    private val dir = File(library.root, item.id)
+    private val encodingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val pcmFile = File(dir, "microphone.pcm")
     private var pcm: FileOutputStream? = null
     private val rawVideo = File(dir, "video.mp4")
@@ -50,14 +51,15 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
     private var orientationHint = 0
 
     suspend fun start() {
-        check(supportsVideo(sourceId)) { "This source does not support video recording" }
-        // Refuse a device without AAC rather than silently producing a silent movie.
-        val audioFormat = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, 16000, 1).apply {
-            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC); setInteger(MediaFormat.KEY_BIT_RATE, 64000)
-        }
-        check(MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(audioFormat) != null) { "This device does not support video with AAC audio" }
-        item.path = File(dir, "clean.mp4").absolutePath; library.index.save(item)
+        library.beginRecording(item.id)
         try {
+            check(supportsVideo(sourceId)) { "This source does not support video recording" }
+            // Refuse a device without AAC rather than silently producing a silent movie.
+            val audioFormat = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, 16000, 1).apply {
+                setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC); setInteger(MediaFormat.KEY_BIT_RATE, 64000)
+            }
+            check(MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(audioFormat) != null) { "This device does not support video with AAC audio" }
+            item.path = File(dir, "clean.mp4").absolutePath; library.index.save(item)
             if (sourceId.startsWith("usb:")) {
                 val camera = UsbCameraSource.open(context, sourceId) {
                     captureFailed = true
@@ -113,7 +115,7 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
         startBootNano = android.os.SystemClock.elapsedRealtimeNanos()
         pcm = FileOutputStream(pcmFile); accepting = true
         encoder.start()
-        drain = scope.async(Dispatchers.IO) { val context = currentCoroutineContext(); drainVideo(encoder) { context.ensureActive() } }
+        drain = encodingScope.async { val context = currentCoroutineContext(); drainVideo(encoder) { context.ensureActive() } }
         return surface
     }
     @Synchronized fun append(samples: ShortArray, length: Int, offset: Long, sampleTimeNanos: Long) {
@@ -155,13 +157,13 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
     }
     suspend fun finish(controlStartSample: Long? = null): LibraryDatabase.Media {
         timer?.cancel()
-        synchronized(this) {
-            accepting = false
-            if (controlStartSample != null) mutedFrom = ControlAudioCleanup.startSample(controlStartSample, firstSample ?: controlStartSample)
-            pcm?.fd?.sync(); pcm?.close(); pcm = null
-            File(dir, "cleanup.json").writeText(org.json.JSONObject().put("mute_from", mutedFrom).put("samples", writtenSamples).toString())
-        }
         try {
+            synchronized(this) {
+                accepting = false
+                if (controlStartSample != null) mutedFrom = ControlAudioCleanup.startSample(controlStartSample, firstSample ?: controlStartSample)
+                try { pcm?.fd?.sync() } finally { pcm?.close(); pcm = null }
+                File(dir, "cleanup.json").writeText(org.json.JSONObject().put("mute_from", mutedFrom).put("samples", writtenSamples).toString())
+            }
             usb?.close(); usb = null
             codec?.signalEndOfInputStream()
             withTimeout(10_000) { drain?.await() }
@@ -184,6 +186,7 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
             listOf(rawVideo, pcmFile, File(dir, "clean.m4a"), File(dir, "cleanup.json")).forEach { it.delete() }
             return item
         } catch (e: Exception) { GarageAidRuntime.voiceDiagnostics?.invoke("video failed: ${e.message}"); abort(); throw e }
+        finally { encodingScope.cancel(); library.endRecording(item.id) }
     }
     private fun encodeAudio(target: File) {
         val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
@@ -259,12 +262,18 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
         } finally { try { if (started) mux.stop() } finally { mux.release(); sources.forEach { it.release() } } }
     }
     suspend fun abort() {
-        timer?.cancel(); synchronized(this) { accepting = false; runCatching { pcm?.close() }; pcm = null }
-        usb?.close(); usb = null
-        runCatching { codec?.signalEndOfInputStream() }
-        withContext(NonCancellable) { runCatching { withTimeout(3000) { drain?.await() } }; preview?.let { runCatching { CameraSource.provider(context).unbind(it) } } }
-        preview = null; runCatching { codec?.stop() }; runCatching { codec?.release() }; codec = null
-        usbSurface?.release(); usbSurface = null
-        item.status = "failed"; library.index.save(item); dir.deleteRecursively()
+        try {
+            timer?.cancel(); synchronized(this) { accepting = false; runCatching { pcm?.close() }; pcm = null }
+            usb?.close(); usb = null
+            runCatching { codec?.signalEndOfInputStream() }
+            withContext(NonCancellable) {
+                runCatching { withTimeout(3000) { drain?.await() } }
+                drain?.cancelAndJoin()
+                preview?.let { runCatching { CameraSource.provider(context).unbind(it) } }
+            }
+            preview = null; runCatching { codec?.stop() }; runCatching { codec?.release() }; codec = null
+            usbSurface?.release(); usbSurface = null
+            item.status = "failed"; library.index.save(item); dir.deleteRecursively()
+        } finally { encodingScope.cancel(); library.endRecording(item.id) }
     }
 }
