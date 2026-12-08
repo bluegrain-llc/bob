@@ -270,6 +270,16 @@ class MainActivity : ComponentActivity() {
                                 GarageAidIconButton(R.drawable.ui_plus, "Add device", { setting = "add-device" })
                             }
                         }
+                        ObdMonitoringIndicator(prefs) { id ->
+                            if(state.running) { navigate("dialog"); awakeCommand("@select:$id") }
+                            else LocalLibrary(this@MainActivity,prefs).use { library ->
+                                if(library.index.session(id)!=null) {
+                                    prefs.selectedDialog=id
+                                    GarageAidRuntime.state.update { it.copy(selectedDialog=id,history=library.index.messages(id)) }
+                                    navigate("dialog")
+                                }
+                            }
+                        }
                         if (state.pendingConfirmation) Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(16.dp)) {
                                 Text(state.answer, style = MaterialTheme.typography.bodyMedium)

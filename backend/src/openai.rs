@@ -165,6 +165,7 @@ fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
             }
             let capability = match entry["tool"].as_str() {
                 Some("obd.status" | "obd.setup" | "obd.pair") => Some("obd"),
+                Some("obd.read" | "obd.monitor" | "obd.present") => Some("obd_telemetry"),
                 Some("cameras.list" | "cameras.inspect" | "cameras.select") => Some("cameras"),
                 Some("capture.photo") => Some("capture_photo"),
                 Some("media.view_photo") => Some("view_photo"),

@@ -1,0 +1,106 @@
+package com.bluegrain.garageaid
+
+import android.app.*
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.json.JSONObject
+
+/** Monitoring survives voice shutdown and navigation, but never restarts after process death. */
+internal class ObdMonitoringService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var work: Job? = null
+    private var stopRequested=false
+    @Volatile private var once=false
+    private lateinit var prefs: GarageAidPreferences
+    private lateinit var store: ObdTelemetry
+    private var account = ""
+    private var wake: android.os.PowerManager.WakeLock? = null
+    override fun onBind(intent: Intent?): IBinder? = null
+    override fun onCreate() { super.onCreate(); prefs = GarageAidPreferences(this); account = prefs.accountKey; store = ObdTelemetry(this,account); store.recover() }
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == "stop") { stopMonitoring(); return START_NOT_STICKY }
+        if (work?.isActive == true) { if(intent?.getBooleanExtra("once",false)==false) once=false; return START_NOT_STICKY }
+        val dialog = intent?.getStringExtra("dialog") ?: run { stopSelf(); return START_NOT_STICKY }
+        val id = intent.getStringExtra("session") ?: run { stopSelf(); return START_NOT_STICKY }
+        active.value = id
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel("obd-monitor", "OBD monitoring", NotificationManager.IMPORTANCE_LOW))
+        val open = PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val stop = PendingIntent.getService(this,1,Intent(this,ObdMonitoringService::class.java).setAction("stop"),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val notification = NotificationCompat.Builder(this,"obd-monitor").setSmallIcon(R.drawable.ui_obd).setContentTitle("OBD monitoring active")
+            .setContentText("Readings are saved · Tap to open GarageAid").setContentIntent(open).setOngoing(true).addAction(0,"Stop",stop).build()
+        try { ServiceCompat.startForeground(this,41,notification,if(Build.VERSION.SDK_INT>=29)ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0) }
+        catch(e: Exception) { store.state(id,"interrupted"); active.value=null; stopSelf(); return START_NOT_STICKY }
+        wake = getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK,"GarageAid:OBD").apply { acquire(10*60*1000L) }
+        once=intent.getBooleanExtra("once",false)
+        val transport=prefs.obdTransport; val host=prefs.obdHost; val port=prefs.obdPort; val address=prefs.obdBluetoothAddress; val baud=prefs.obdUsbBaud
+        ObdSyncWorker.schedule(this,account)
+        work = scope.launch {
+            val decoder = runCatching { ObdDecoder.load(this@ObdMonitoringService) }.getOrElse { store.state(id,"decoder_unavailable"); active.value=null; store.close(); stopSelf(); return@launch }
+            var completed=false
+            var usbIdentity: String? = null
+            var segment = 0
+            var backoff = 1000L
+            try {
+                while(isActive) {
+                    check(prefs.accountKey == account) { "Account changed" }
+                    try {
+                        val connector = when(transport) {
+                            "tcp" -> ObdTcpConnector(host,port)
+                            "classic", "ble" -> ObdBluetoothConnector(this@ObdMonitoringService,address,transport=="ble")
+                            "usb" -> {
+                                val rows = ObdUsb.inventory(this@ObdMonitoringService).filter { it.profile!=null && it.permitted }
+                                check(rows.size==1) { "Select and grant access to one supported USB adapter" }
+                                val chosen=rows.single()
+                                if(usbIdentity==null) usbIdentity=chosen.identity.toString()
+                                check(usbIdentity==chosen.identity.toString()) { "The selected USB attachment changed. Stop monitoring and select it again" }
+                                ObdUsb.connector(this@ObdMonitoringService,chosen.identity,baud)
+                            }
+                            else -> error("Choose an OBD adapter")
+                        }
+                        store.state(id,"connecting"); segment++
+                        ObdReader.monitor(connector, { selectedMetrics.value }, sample = { event, ecu, status ->
+                            check(prefs.accountKey==account)
+                            val sample = JSONObject().put("observed_at",event.observedAt).put("protocol",event.protocol).put("request",event.request)
+                                .put("raw_reply",event.text).put("ecu",ecu?.address ?: JSONObject.NULL).put("status",status).put("segment",segment).put("decoder_version",decoder.version)
+                            if(ecu!=null && status=="reply_retained_unverified") {
+                                val reply = ObdPlan.replies(event.text,event.protocol,event.request).singleOrNull { it.ecu==ecu.address }
+                                if(reply!=null) sample.put("reading",decoder.decode(event.request,reply.payload))
+                            }
+                            store.append(id,sample); store.state(id,"monitoring"); revision.value++; backoff=1000
+                            if(wake?.isHeld!=true) wake?.acquire(10*60*1000L)
+                        }, continueReading={ !once })
+                        if(once) { completed=true; break }
+                    } catch(e: Exception) {
+                        currentCoroutineContext().ensureActive()
+                        if(e is android.database.sqlite.SQLiteException) { GarageAidRuntime.status("OBD monitoring stopped because readings could not be saved. Free storage and restart."); throw e }
+                        if(prefs.accountKey!=account) break
+                        store.state(id,"reconnecting"); revision.value++
+                        store.append(id,JSONObject().put("observed_at",java.time.Instant.now().toString()).put("status","connection_gap").put("reason",e.message?.take(240) ?: "Connection unavailable").put("segment",segment))
+                        delay(backoff); backoff=(backoff*2).coerceAtMost(30000)
+                    }
+                }
+            } catch(e: Exception) {
+                runCatching { store.state(id,"interrupted") }
+            } finally { runCatching { store.state(id,if(stopRequested)"stopped" else if(once && completed)"complete" else "interrupted") }; active.value=null; revision.value++; ObdSyncWorker.schedule(this@ObdMonitoringService,account); store.close(); stopSelf() }
+        }
+        return START_NOT_STICKY
+    }
+    private fun stopMonitoring() { stopRequested=true; work?.cancel(); if(work==null) stopSelf() }
+    override fun onDestroy() { work?.cancel(); scope.cancel(); if(wake?.isHeld==true)wake?.release(); active.value=null; revision.value++; super.onDestroy() }
+    companion object {
+        val active = MutableStateFlow<String?>(null)
+        val revision = MutableStateFlow(0L)
+        val defaultMetrics = ObdPlan.metrics.filter { it.request in setOf("010C","0105","0104","0142") }
+        val selectedMetrics = MutableStateFlow(defaultMetrics)
+        fun start(context: Context, dialog: String, session: String, once: Boolean=false) { androidx.core.content.ContextCompat.startForegroundService(context,Intent(context,ObdMonitoringService::class.java).putExtra("dialog",dialog).putExtra("session",session).putExtra("once",once)) }
+        fun stop(context: Context) { context.startService(Intent(context,ObdMonitoringService::class.java).setAction("stop")) }
+    }
+}

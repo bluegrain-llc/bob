@@ -165,6 +165,9 @@ class GarageAidPreferences(context: Context) {
     var obdPort: Int
         get() = data.getInt("obd_port", 35000)
         set(value) { data.edit().putInt("obd_port", value).apply() }
+    var obdUsbBaud: Int
+        get() = data.getInt("obd_usb_baud",115200).takeIf { it in ObdUsbProfiles.baudRates } ?: 115200
+        set(value) { require(value in ObdUsbProfiles.baudRates); data.edit().putInt("obd_usb_baud",value).apply() }
     var obdDataset: String
         get() = data.getString("obd_dataset", "Ford-F-150").orEmpty()
         set(value) { data.edit().putString("obd_dataset", value).apply() }

@@ -38,7 +38,7 @@ This is a product mechanism, not a claim of market exclusivity or proven repair 
 
 ## Capabilities and Constraints
 
-The owner confirmed a future product direction on 2026-12-06: pair different cameras and other hardware, including OBD readers. The native device destination lists available cameras, supports a shared photo/video camera selection, and reserves a clearly unavailable OBD-II row for future adapters. OBD pairing and diagnostic data are proposed features, not current functionality; adapter protocols and compatibility remain undecided.
+The native device destination exposes shared photo/video camera selection and OBD setup for Bluetooth Classic ELM SPP, the OBDLink CX BLE profile, Wi-Fi TCP and supported FTDI USB bridges. OBD connection, finite captures and reviewed analysis are implemented. Shared conversation graphs/tables, local decoding of the 24 reviewed standard metrics and background monitoring are implemented in source; deployment is separate. Background monitoring and reconnect behavior are verified with a TCP simulator, not a physical dongle. Adapter pairing and reported ECU addresses do not establish vehicle compatibility or installed-controller identity.
 
 - Dialog selection, history, drafts, settings and ready media persist. Startup and process recovery return to wake-only listening; interrupted requests and device actions are not replayed automatically.
 - Local commands capture photos and start/stop video without uploading the media. A visual question can authorize a model-requested fresh photo or reuse of a relevant photo from the current dialog. Unrelated library photos are not uploaded automatically.

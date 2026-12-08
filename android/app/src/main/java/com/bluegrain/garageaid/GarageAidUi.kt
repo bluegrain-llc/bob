@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
@@ -122,6 +123,7 @@ internal fun durationLabel(ms:Long)="%02d:%02d".format(ms/60000,ms/1000%60)
                 if(message.status in listOf("draft","interrupted")) { Text("Draft saved",style=MaterialTheme.typography.labelSmall);TextButton(enabled=state.running&&state.mode==ListeningMode.AWAKE,onClick={onCommand("@retry:${message.id}")}){Text("Send draft")} }
             }
         }
+        state.selectedDialog?.let { dialog -> item(key="obd-views") { ObdConversationViews(dialog,GarageAidPreferences(LocalContext.current)) } }
         if(state.answer.isNotBlank()&&state.history.lastOrNull()?.text!=state.answer)item { Text(state.answer,style=MaterialTheme.typography.bodyLarge) }
     }
 }

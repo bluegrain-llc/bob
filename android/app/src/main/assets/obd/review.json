@@ -1,0 +1,543 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-12-07",
+  "purpose": "Selected 24 planned standard measurement definitions; source/formula preparation is independent of any vehicle year. No model support inferred.",
+  "sources": {
+    "obdb": {
+      "repository": "OBDb/SAEJ1979",
+      "commit": "1abdef6ae0c1b9134c8f2a10911a9daa1354649d",
+      "hashes": {
+        "default.json": "eff73b10b33de96b9348f4ec280e16950b704ae9f1ec0a1c3a4a6f06079078d7",
+        "LICENSE": "8cb7fbf0c30ba8728f4d6d276238b43554f41f8b435e23141a54f58560f5844c"
+      },
+      "license": "CC-BY-SA-4.0"
+    },
+    "python_obd": {
+      "repository": "brendan-w/python-OBD",
+      "commit": "a378bdd81d58c67d08050e4244173a9a7dbda73d",
+      "hashes": {
+        "LICENSE": "a45d0bb572ed792ed34627a72621834b3ba92aab6e2cc4e04301dee7a728d753",
+        "obd/commands.py": "4d84fc4deacae80de2fffdb7ed4a2547789da447b454595389e580eead250a1d",
+        "obd/decoders.py": "7a167d553e38338415853de03d5877622550d3ded4038aaa3f8f8c724357b1e3",
+        "obd/UnitsAndScaling.py": "3e15bd3d85330a6e4dd9bfbf4ed0933470df071a42d6748c8f650df39d88ce22"
+      },
+      "license": "GPL-2.0-or-later"
+    }
+  },
+  "metrics": [
+    {
+      "id": "010C",
+      "name": "engine speed",
+      "signal_id": "RPM",
+      "pointer": "/commands/11/signals/0",
+      "byte_width": 2,
+      "reference_arithmetic": {
+        "mul": 1,
+        "div": 4,
+        "add": 0
+      },
+      "expected_source_unit": "rpm",
+      "python_command": {
+        "name": "RPM",
+        "response_bytes": 4,
+        "decoder": "uas(7)",
+        "line": 65
+      },
+      "source_issue_ids": [
+        "standard-rpm-upper-sentinel"
+      ]
+    },
+    {
+      "id": "010D",
+      "name": "vehicle speed",
+      "signal_id": "VSS",
+      "pointer": "/commands/12/signals/0",
+      "byte_width": 1,
+      "reference_arithmetic": {
+        "mul": 1,
+        "div": 1,
+        "add": 0
+      },
+      "expected_source_unit": "kilometersPerHour",
+      "python_command": {
+        "name": "SPEED",
+        "response_bytes": 3,
+        "decoder": "uas(9)",
+        "line": 66
+      },
+      "source_issue_ids": [
+        "standard-speed-maximum-sentinel"
+      ]
+    },
+    {
+      "id": "0105",
+      "name": "coolant temperature",
+      "signal_id": "ECT",
+      "pointer": "/commands/4/signals/0",
+      "byte_width": 1,
+      "reference_arithmetic": {
+        "mul": 1,
+        "div": 1,
+        "add": -40
+      },
+      "expected_source_unit": "celsius",
+      "python_command": {
+        "name": "COOLANT_TEMP",
+        "response_bytes": 3,
+        "decoder": "temp",
+        "line": 58
+      },
+      "source_issue_ids": []
+    },
+    {
+      "id": "010F",
+      "name": "intake air temperature",
+      "signal_id": "IAT",
+      "pointer": "/commands/14/signals/0",
+      "byte_width": 1,
+      "reference_arithmetic": {
+        "mul": 1,
+        "div": 1,
+        "add": -40
+      },
+      "expected_source_unit": "celsius",
+      "python_command": {
+        "name": "INTAKE_TEMP",
+        "response_bytes": 3,
+        "decoder": "temp",
+        "line": 68
+      },
+      "source_issue_ids": []
+    },
+    {
+      "id": "0146",
+      "name": "ambient air temperature",
+      "signal_id": "AAT",
+      "pointer": "/commands/67/signals/0",
+      "byte_width": 1,
+      "reference_arithmetic": {
+        "mul": 1,
+        "div": 1,
+        "add": -40
+      },
+      "expected_source_unit": "celsius",
+      "python_command": {
+        "name": "AMBIANT_AIR_TEMP",
+        "response_bytes": 3,
+        "decoder": "temp",
+        "line": 127
+      },
+      "source_issue_ids": []
+    },
+    {
+      "id": "0104",
+      "name": "calculated load",
+      "signal_id": "LOAD_PCT",
+      "pointer": "/commands/3/signals/0",
+      "byte_width": 1,
+      "reference_arithmetic": {
+        "mul": 100,
+        "div": 255,
+        "add": 0
+      },
+      "expected_source_unit": "percent",
+      "python_command": {
+        "name": "ENGINE_LOAD",
+        "response_bytes": 3,
+        "decoder": "percent",
+        "line": 57
+      },
+      "source_issue_ids": []
+    },
+    {
+      "id": "0143",
+      "name": "absolute load",
+      "signal_id": "LOAD_ABS",
+      "pointer": "/commands/64/signals/0",
+      "byte_width": 2,
+      "reference_arithmetic": {
+        "mul": 100,
+        "div": 255,
+        "add": 0
+      },
+      "expected_source_unit": "percent",
+      "python_command": {
+        "name": "ABSOLUTE_LOAD",
+        "response_bytes": 4,
+        "decoder": "absolute_load",
+        "line": 124
+      },
+      "source_issue_ids": []
+    },
+    {
+      "id": "0111",
+      "name": "throttle position",
+      "signal_id": "TP",
+      "pointer": "/commands/16/signals/0",
+      "byte_width": 1,
+      "reference_arithmetic": {
+        "mul": 100,
+        "div": 255,
+        "add": 0
+      },
+      "expected_source_unit": "percent",
+      "python_command": {
+        "name": "THROTTLE_POS",
+        "response_bytes": 3,
+        "decoder": "percent",
+        "line": 70
+      },
+      "source_issue_ids": []
+    },
+    {
+      "id": "0145",
+      "name": "relative throttle position",
+      "signal_id": "TP_R",
+      "pointer": "/commands/66/signals/0",
+      "byte_width": 1,
+      "reference_arithmetic": {
+        "mul": 100,
+        "div": 255,
+        "add": 0
+      },
+      "expected_source_unit": "percent",
+      "python_command": {
+        "name": "RELATIVE_THROTTLE_POS",
+        "response_bytes": 3,
+        "decoder": "percent",
+        "line": 126
+      },
+      "source_issue_ids": []
+    },
+    {
+      "id": "0149",
+      "name": "accelerator pedal position D",
+      "signal_id": "APP_D",
+      "pointer": "/commands/70/signals/0",
+      "byte_width": 1,
+      "reference_arithmetic": {
+        "mul": 100,
+        "div": 255,
+        "add": 0
+      },
+      "expected_source_unit": "percent",
+      "python_command": {
+        "name": "ACCELERATOR_POS_D",
+        "response_bytes": 3,
+        "decoder": "percent",
+        "line": 130
+      },
+      "source_issue_ids": []
+    },
+    {
+      "id": "010B",
+      "name": "intake manifold absolute pressure",
+      "signal_id": "MAP",
+      "pointer": "/commands/10/signals/0",
+      "byte_width": 1,
+      "reference_arithmetic": {
+        "mul": 1,
+        "div": 1,
+        "add": 0
+      },
+      "expected_source_unit": "kilopascal",
+      "python_command": {
+        "name": "INTAKE_PRESSURE",
+        "response_bytes": 3,
+        "decoder": "pressure",
+        "line": 64
+      },
+      "source_issue_ids": []
+    },
+    {
+      "id": "0110",
+      "name": "mass airflow",
+      "signal_id": "MAF",
+      "pointer": "/commands/15/signals/0",
+      "byte_width": 2,
+      "reference_arithmetic": {
+        "mul": 1,
+        "div": 100,
+        "add": 0
+      },
+      "expected_source_unit": "gramsPerSecond",
+      "python_command": {
+        "name": "MAF",
+        "response_bytes": 4,
+        "decoder": "uas(39)",
+        "line": 69
+      },
+      "source_issue_ids": []
+    },
+    {
+      "id": "0133",
+      "name": "barometric pressure",
+      "signal_id": "BARO",
+      "pointer": "/commands/49/signals/0",
+      "byte_width": 1,
+      "reference_arithmetic": {
+        "mul": 1,
+        "div": 1,
+        "add": 0
+      },
+      "expected_source_unit": "kilopascal",
+      "python_command": {
+        "name": "BAROMETRIC_PRESSURE",
+        "response_bytes": 3,
+        "decoder": "pressure",
+        "line": 106
+      },
+      "source_issue_ids": []
+    },
+    {
+      "id": "0106",
+      "name": "short-term fuel trim bank 1",
+      "signal_id": "SHRTFT1",
+      "pointer": "/commands/5/signals/0",
+      "byte_width": 1,
+      "reference_arithmetic": {
+        "mul": 100,
+        "div": 128,
+        "add": -100
+      },
+      "expected_source_unit": "percent",
+      "python_command": {
+        "name": "SHORT_FUEL_TRIM_1",
+        "response_bytes": 3,
+        "decoder": "percent_centered",
+        "line": 59
+      },
+      "source_issue_ids": []
+    },
+    {
+      "id": "0107",
+      "name": "long-term fuel trim bank 1",
+      "signal_id": "LONGFT1",
+      "pointer": "/commands/6/signals/0",
+      "byte_width": 1,
+      "reference_arithmetic": {
+        "mul": 100,
+        "div": 128,
+        "add": -100
+      },
+      "expected_source_unit": "percent",
+      "python_command": {
+        "name": "LONG_FUEL_TRIM_1",
+        "response_bytes": 3,
+        "decoder": "percent_centered",
+        "line": 60
+      },
+      "source_issue_ids": []
+    },
+    {
+      "id": "0108",
+      "name": "short-term fuel trim bank 2",
+      "signal_id": "SHRTFT2",
+      "pointer": "/commands/7/signals/0",
+      "byte_width": 1,
+      "reference_arithmetic": {
+        "mul": 100,
+        "div": 128,
+        "add": -100
+      },
+      "expected_source_unit": "percent",
+      "python_command": {
+        "name": "SHORT_FUEL_TRIM_2",
+        "response_bytes": 3,
+        "decoder": "percent_centered",
+        "line": 61
+      },
+      "source_issue_ids": []
+    },
+    {
+      "id": "0109",
+      "name": "long-term fuel trim bank 2",
+      "signal_id": "LONGFT2",
+      "pointer": "/commands/8/signals/0",
+      "byte_width": 1,
+      "reference_arithmetic": {
+        "mul": 100,
+        "div": 128,
+        "add": -100
+      },
+      "expected_source_unit": "percent",
+      "python_command": {
+        "name": "LONG_FUEL_TRIM_2",
+        "response_bytes": 3,
+        "decoder": "percent_centered",
+        "line": 62
+      },
+      "source_issue_ids": []
+    },
+    {
+      "id": "010E",
+      "name": "ignition advance",
+      "signal_id": "SPARKADV",
+      "pointer": "/commands/13/signals/0",
+      "byte_width": 1,
+      "reference_arithmetic": {
+        "mul": 1,
+        "div": 2,
+        "add": -64
+      },
+      "expected_source_unit": "degrees",
+      "python_command": {
+        "name": "TIMING_ADVANCE",
+        "response_bytes": 3,
+        "decoder": "timing_advance",
+        "line": 67
+      },
+      "source_issue_ids": [
+        "standard-timing-direction-prose"
+      ]
+    },
+    {
+      "id": "0123",
+      "name": "fuel rail gauge pressure",
+      "signal_id": "FRP",
+      "pointer": "/commands/33/signals/0",
+      "byte_width": 2,
+      "reference_arithmetic": {
+        "mul": 10,
+        "div": 1,
+        "add": 0
+      },
+      "expected_source_unit": "kilopascal",
+      "python_command": {
+        "name": "FUEL_RAIL_PRESSURE_DIRECT",
+        "response_bytes": 4,
+        "decoder": "uas(27)",
+        "line": 90
+      },
+      "source_issue_ids": []
+    },
+    {
+      "id": "0142",
+      "name": "control module voltage",
+      "signal_id": "VPWR",
+      "pointer": "/commands/63/signals/0",
+      "byte_width": 2,
+      "reference_arithmetic": {
+        "mul": 1,
+        "div": 1000,
+        "add": 0
+      },
+      "expected_source_unit": "volts",
+      "python_command": {
+        "name": "CONTROL_MODULE_VOLTAGE",
+        "response_bytes": 4,
+        "decoder": "uas(11)",
+        "line": 123
+      },
+      "source_issue_ids": []
+    },
+    {
+      "id": "012F",
+      "name": "fuel level",
+      "signal_id": "FLI",
+      "pointer": "/commands/45/signals/0",
+      "byte_width": 1,
+      "reference_arithmetic": {
+        "mul": 100,
+        "div": 255,
+        "add": 0
+      },
+      "expected_source_unit": "percent",
+      "python_command": {
+        "name": "FUEL_LEVEL",
+        "response_bytes": 3,
+        "decoder": "percent",
+        "line": 102
+      },
+      "source_issue_ids": [
+        "standard-fuel-zero-sentinel"
+      ]
+    },
+    {
+      "id": "011F",
+      "name": "engine run time",
+      "signal_id": "RUNTM",
+      "pointer": "/commands/30/signals/0",
+      "byte_width": 2,
+      "reference_arithmetic": {
+        "mul": 1,
+        "div": 1,
+        "add": 0
+      },
+      "expected_source_unit": "seconds",
+      "python_command": {
+        "name": "RUN_TIME",
+        "response_bytes": 4,
+        "decoder": "uas(18)",
+        "line": 84
+      },
+      "source_issue_ids": []
+    },
+    {
+      "id": "0130",
+      "name": "warm-ups since clearing",
+      "signal_id": "WARM_UPS",
+      "pointer": "/commands/46/signals/0",
+      "byte_width": 1,
+      "reference_arithmetic": {
+        "mul": 1,
+        "div": 1,
+        "add": 0
+      },
+      "expected_source_unit": "scalar",
+      "python_command": {
+        "name": "WARMUPS_SINCE_DTC_CLEAR",
+        "response_bytes": 3,
+        "decoder": "uas(1)",
+        "line": 103
+      },
+      "source_issue_ids": []
+    },
+    {
+      "id": "0121",
+      "name": "distance with MIL on",
+      "signal_id": "MIL_DIST",
+      "pointer": "/commands/31/signals/0",
+      "byte_width": 2,
+      "reference_arithmetic": {
+        "mul": 1,
+        "div": 1,
+        "add": 0
+      },
+      "expected_source_unit": "kilometers",
+      "python_command": {
+        "name": "DISTANCE_W_MIL",
+        "response_bytes": 4,
+        "decoder": "uas(37)",
+        "line": 88
+      },
+      "source_issue_ids": []
+    }
+  ],
+  "issues": [
+    {
+      "id": "standard-rpm-upper-sentinel",
+      "request": "010C",
+      "kind": "source_null_policy_difference",
+      "source_fact": "Pinned OBDb returns null at or above 16383.5 rpm. Pinned python-OBD applies raw/4 across the full unsigned 16-bit range without that sentinel rule. Neither policy is silently replaced."
+    },
+    {
+      "id": "standard-speed-maximum-sentinel",
+      "request": "010D",
+      "kind": "source_null_policy_difference",
+      "source_fact": "Pinned OBDb treats 255 km/h as null. Pinned python-OBD converts byte FF to 255 km/h. Correct sentinel applicability is not established here."
+    },
+    {
+      "id": "standard-fuel-zero-sentinel",
+      "request": "012F",
+      "kind": "source_null_policy_difference",
+      "source_fact": "Pinned OBDb treats zero fuel level as null. Pinned python-OBD applies 100*raw/255 including zero. A reported empty tank and source-null interpretation remain distinct alternatives."
+    },
+    {
+      "id": "standard-timing-direction-prose",
+      "request": "010E",
+      "kind": "source_direction_metadata_requires_review",
+      "source_fact": "Pinned OBDb timing prose assigns negative/positive before/after-dead-center directions but also describes spark advance before dead center. The two inspected sources agree on raw/2-64 arithmetic. No before/after direction is inferred from the ambiguous prose."
+    }
+  ]
+}

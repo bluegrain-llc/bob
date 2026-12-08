@@ -37,6 +37,7 @@ mod honda_suite_read;
 mod model_output;
 mod module_reads;
 mod obd_observations;
+mod obd_telemetry;
 mod openai;
 mod phone_analysis;
 mod phone_diagnostics;

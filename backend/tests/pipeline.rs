@@ -7083,3 +7083,130 @@ pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(jso
         f.assert_clean();
     }).await.expect("named module helper/AI scenario exceeded its local deadline");
 }
+
+#[tokio::test]
+async fn continuous_obd_batches_are_idempotent_and_session_scoped() {
+    use serde_json::json;
+    let f = Fixture::with_key("", Duration::ZERO, StatusCode::OK, "").await;
+    let dialog = uuid::Uuid::new_v4();
+    f.session(dialog, false).await;
+    let stream = uuid::Uuid::new_v4();
+    let path = format!("/v1/obd/sessions/{stream}");
+    let body = json!({"schema_version":1,"dialog":dialog,"state":"monitoring","samples":[{"seq":1,"observed_at":"2026-12-08T12:00:00Z","request":"0105","raw_reply":"NO DATA","status":"no_data"}]});
+    assert_eq!(
+        f.post_json(&path, body.clone()).await.status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        f.post_json(&path, body.clone()).await.status(),
+        StatusCode::OK
+    );
+    let saved = reqwest::Client::new()
+        .get(format!("{}{}", f.url, path))
+        .bearer_auth(&f.config.bearer_token)
+        .send()
+        .await
+        .unwrap()
+        .json::<serde_json::Value>()
+        .await
+        .unwrap();
+    assert_eq!(saved["samples"].as_array().unwrap().len(), 1);
+    assert_eq!(saved["phone_values_verified"], false);
+    let mut changed = body.clone();
+    changed["samples"][0]["raw_reply"] = json!("different");
+    assert_eq!(
+        f.post_json(&path, changed).await.status(),
+        StatusCode::BAD_REQUEST
+    );
+    let mut wrong = body.clone();
+    wrong["dialog"] = json!(uuid::Uuid::new_v4());
+    assert_eq!(
+        f.post_json(&path, wrong).await.status(),
+        StatusCode::BAD_REQUEST
+    );
+    let mut invalid = body;
+    invalid["samples"][0]["observed_at"] = json!("yesterday");
+    assert_eq!(
+        f.post_json(&path, invalid).await.status(),
+        StatusCode::BAD_REQUEST
+    );
+}
+
+const OBD_TELEMETRY_TOOLS: &str = r#"
+import json
+args=sys.argv
+payload=json.loads(sys.stdin.read().split('\n')[-1])
+step=len(payload['tool_results'])
+if step<3:
+    output={'answer':'','tool':['obd.read','obd.present','obd.monitor'][step],'arguments':json.dumps({'session_id':'','requests':['0105'],'format':'graph',**({'operation':'stop'} if step==2 else {})})}
+else:
+    output={'answer':'The graph shows the retained coolant samples. Monitoring is stopped.','tool':'none','arguments':'{}'}
+pathlib.Path(args[args.index('--output-last-message')+1]).write_text(json.dumps(output))
+"#;
+#[tokio::test]
+async fn shared_obd_tools_use_authenticated_at_most_once_receipts() {
+    use serde_json::json;
+    let f = Fixture::with_key(OBD_TELEMETRY_TOOLS, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let mut body = f.capture_body(
+        device,
+        session,
+        "Show coolant as a graph, then stop monitoring",
+    );
+    body["device_context"]["capabilities"]["obd_telemetry"] = true.into();
+    let operation = f.post_json("/v1/turns", body.clone());
+    let deliver = async {
+        for name in ["obd.read", "obd.present", "obd.monitor"] {
+            let action = tokio::time::timeout(Duration::from_secs(5), async {
+                loop {
+                    let action = f
+                        .capture_action(body["id"].as_str().unwrap(), device, 1)
+                        .await;
+                    if action["name"] == name {
+                        break action;
+                    }
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .unwrap();
+            let receipt = json!({"state":"saved","session_id":"fixture","data":{"samples":[]}});
+            assert_eq!(
+                f.post_json(
+                    "/v1/tool-results",
+                    capture_result_body(&body, &action, receipt)
+                )
+                .await
+                .status(),
+                StatusCode::OK
+            );
+        }
+    };
+    let (response, _) = tokio::join!(operation, deliver);
+    assert_eq!(response.status(), StatusCode::OK);
+    let answer = response.json::<serde_json::Value>().await.unwrap();
+    let replay = f
+        .post_json("/v1/turns", body.clone())
+        .await
+        .json::<serde_json::Value>()
+        .await
+        .unwrap();
+    assert_eq!(answer, replay);
+    let pending = reqwest::Client::new()
+        .get(format!(
+            "{}/v1/turns/{}/actions?device_id={device}&revision=1",
+            f.url,
+            body["id"].as_str().unwrap()
+        ))
+        .bearer_auth(&f.config.bearer_token)
+        .send()
+        .await
+        .unwrap()
+        .json::<serde_json::Value>()
+        .await
+        .unwrap();
+    assert!(pending["action"].is_null());
+}
