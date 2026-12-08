@@ -1,0 +1,224 @@
+package com.bluegrain.garageaid
+
+import kotlinx.coroutines.*
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.Closeable
+import java.io.IOException
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+
+class ObdUsbTest {
+    private val identity = ObdUsbIdentity("/dev/bus/usb/001/002", 1002, 0x0403, 0x6001)
+    private class Permission(override val identity: ObdUsbIdentity) : ObdUsbPermissionHost {
+        var present = true; var allowed = false; var listening = false; var cancelled = false; var requests = 0
+        lateinit var callback: (ObdUsbPermissionEvent) -> Unit
+        val requested = CompletableDeferred<Unit>()
+        override fun attached() = present
+        override fun granted() = allowed
+        override fun listen(receive: (ObdUsbPermissionEvent) -> Unit): Closeable {
+            callback = receive; listening = true
+            return Closeable { listening = false }
+        }
+        override fun request() { check(listening); requests++; requested.complete(Unit) }
+        override fun cancel() { cancelled = true }
+    }
+    private class Serial(private val response: (String) -> String?) : ObdUsbSerialDriver {
+        val packets = LinkedBlockingQueue<ByteArray>()
+        val closed = AtomicBoolean(false)
+        val commands = mutableListOf<String>()
+        var rate = 0; var shortWrite = false
+        override suspend fun configure(baud: Int) { rate = baud }
+        override fun readPacket(): ByteArray? {
+            if (closed.get()) throw IOException("USB detached")
+            return packets.poll(100, TimeUnit.MILLISECONDS)
+        }
+        fun feed(text: String, status: Int = 0x60) {
+            text.toByteArray(Charsets.US_ASCII).toList().chunked(62).forEach { packets.add(byteArrayOf(1, status.toByte()) + it.toByteArray()) }
+        }
+        override fun write(bytes: ByteArray): Int {
+            val command = bytes.toString(Charsets.US_ASCII).trimEnd('\r')
+            synchronized(commands) { commands.add(command) }
+            response(command)?.let(::feed)
+            return if (shortWrite) bytes.size - 1 else bytes.size
+        }
+        override fun close() { closed.set(true) }
+    }
+    private fun response(command: String) = when {
+        command == "0100" || command == "0120" || command == "0140" -> "7E8 06 41 ${command.takeLast(2)} FF FF FF FF\r>"
+        command == "ATDPN" -> "A6\r>"
+        command.startsWith("AT") -> "OK\r>"
+        command in ObdPlan.metrics.map { it.request } -> "NO DATA\r>"
+        else -> "NO DATA\r>"
+    }
+    @Test fun exactProfilesRejectCamerasCompositeAndUnknownBridges() {
+        assertEquals("ftdi_6001", ObdUsbProfiles.find(0x0403, 0x6001, listOf(255))!!.id)
+        assertEquals("ftdi_6015", ObdUsbProfiles.find(0x0403, 0x6015, listOf(255))!!.id)
+        assertNull(ObdUsbProfiles.find(0x0403, 0x6001, listOf(14)))
+        assertNull(ObdUsbProfiles.find(0x0403, 0x6001, listOf(255, 14)))
+        assertNull(ObdUsbProfiles.find(0x10c4, 0xea60, listOf(255)))
+        assertEquals(26, ObdUsbProfiles.divisor(115200)); assertEquals(0xc04e, ObdUsbProfiles.divisor(38400)); assertEquals(0x4138, ObdUsbProfiles.divisor(9600))
+        assertEquals(listOf(Triple(0, 0, 1), Triple(1, 0x0303, 1), Triple(2, 0, 1), Triple(3, 0xc04e, 0), Triple(4, 8, 1), Triple(9, 16, 1)), ObdUsbProfiles.controls(38400))
+        try { ObdUsbProfiles.divisor(0); fail("Unknown rate accepted") } catch (_: IOException) { }
+    }
+    @Test fun selectedPermissionIgnoresOtherDeviceAndCleansUpAfterGrant() = runBlocking {
+        val host = Permission(identity)
+        val job = async { grantObdUsb(host) }
+        try {
+            withTimeout(1000) { host.requested.await() }
+            host.callback(ObdUsbPermissionEvent(identity.copy(deviceId = 3), true))
+            yield(); assertFalse(job.isCompleted)
+            host.allowed = true; host.callback(ObdUsbPermissionEvent(identity, true))
+            withTimeout(1000) { job.await() }
+            assertFalse(host.listening); assertTrue(host.cancelled); assertEquals(1, host.requests)
+        } finally { job.cancelAndJoin() }
+    }
+    @Test fun deniedPermissionIsRetryableAndNeverOpensTransport() = runBlocking {
+        val host = Permission(identity)
+        supervisorScope {
+            val job = async { grantObdUsb(host) }
+            try {
+                withTimeout(1000) { host.requested.await() }; host.callback(ObdUsbPermissionEvent(identity, false))
+                try { job.await(); fail("Denial accepted") } catch (e: IOException) { assertTrue(e.message!!.contains("denied")) }
+                assertFalse(host.listening); assertTrue(host.cancelled)
+            } finally { job.cancelAndJoin() }
+        }
+        host.allowed = true; grantObdUsb(host); assertEquals(1, host.requests)
+    }
+    @Test fun cancelledPermissionWaitUnregistersAndIgnoresLateGrant() = runBlocking {
+        val host = Permission(identity)
+        val job = launch { grantObdUsb(host) }
+        try {
+            withTimeout(1000) { host.requested.await() }; job.cancelAndJoin()
+            assertFalse(host.listening); assertTrue(host.cancelled)
+            host.allowed = true; host.callback(ObdUsbPermissionEvent(identity, true))
+            assertTrue(job.isCancelled)
+        } finally { job.cancelAndJoin() }
+    }
+    @Test fun permissionDetachAndTimeoutBothReleaseTheirReceiver() = runBlocking {
+        supervisorScope {
+            val host = Permission(identity)
+            val job = async { grantObdUsb(host) }
+            try {
+                withTimeout(1000) { host.requested.await() }; host.present = false
+                host.callback(ObdUsbPermissionEvent(identity, false, true))
+                try { job.await(); fail("Detach accepted") } catch (e: IOException) { assertTrue(e.message!!.contains("disconnected")) }
+                assertFalse(host.listening); assertTrue(host.cancelled)
+            } finally { job.cancelAndJoin() }
+        }
+        val timed = Permission(identity)
+        try { grantObdUsb(timed, 30); fail("Wait unbounded") } catch (e: IOException) { assertTrue(e.message!!.contains("timed out")) }
+        assertFalse(timed.listening); assertTrue(timed.cancelled)
+    }
+    @Test fun usbPacketsUseSame24QuantityPlannerAndRetainOnlyUartBytes() = runBlocking {
+        val serial = Serial(::response)
+        val connector = object : ObdConnector {
+            override val description = "Simulated FTDI USB serial, not physical evidence"
+            override suspend fun open(): ObdLink { serial.configure(115200); return ObdUsbSerialLink(serial) }
+        }
+        val result = withTimeout(5000) { ObdReader.snapshot(connector, ObdEcu(6, "7E8")) }
+        assertFalse(result.interrupted); assertEquals(24, result.results.size)
+        assertEquals(ObdPlan.metrics.map { it.request }, result.results.map { it.request })
+        assertTrue(result.results.all { it.status == "no_data" })
+        assertTrue(serial.closed.get()); assertEquals(115200, serial.rate)
+        assertEquals("OK\r", result.setupEvents.first().text)
+    }
+    @Test fun usbStatusOnlyPacketsAndFullPacketBoundariesDoNotLeakIntoReply() = runBlocking {
+        val text = "A".repeat(150)
+        val serial = Serial { "${text}\r>" }
+        serial.packets.add(byteArrayOf(1, 0x60))
+        ObdUsbSerialLink(serial).use { link ->
+            link.write(byteArrayOf(65, 13))
+            val actual = StringBuilder()
+            withTimeout(1000) { while (actual.lastOrNull() != '>') {
+                try { actual.append(link.read().toChar()) } catch (_: java.net.SocketTimeoutException) { }
+            } }
+            assertEquals("$text\r>", actual.toString())
+        }
+        assertTrue(serial.closed.get())
+    }
+    @Test fun detachKeepsPartialDiscoveryAndReattachNeedsFreshConnection() = runBlocking {
+        val serials = mutableListOf<Serial>()
+        val prefixSeen = CompletableDeferred<Unit>()
+        val connector = object : ObdConnector {
+            override val description = "Simulated USB attachment"
+            override suspend fun open(): ObdLink {
+                val first = serials.isEmpty()
+                val serial = Serial { command -> if (first && command == "0100") "7E8 06 41" else response(command) }
+                serials += serial
+                val link = ObdUsbSerialLink(serial)
+                var consumed = 0
+                return object : ObdLink by link {
+                    override suspend fun read(): Int {
+                        val byte = link.read()
+                        if (first && serial.commands.lastOrNull() == "0100" && ++consumed >= 9) prefixSeen.complete(Unit)
+                        return byte
+                    }
+                }
+            }
+        }
+        var retained: ObdRead? = null
+        supervisorScope {
+            val job = async { ObdReader.discover(connector, onRetained = { retained = it }) }
+            try {
+                withTimeout(1000) { prefixSeen.await() }; serials.first().close()
+                try { withTimeout(2000) { job.await() }; fail("Detach accepted") } catch (_: IOException) { }
+                assertEquals("7E8 06 41", retained!!.setupEvents.last().text)
+                assertFalse(retained!!.setupEvents.last().complete)
+            } finally { job.cancelAndJoin() }
+        }
+        assertEquals(listOf(ObdEcu(6, "7E8")), withTimeout(2000) { ObdReader.discover(connector).ecus })
+        assertEquals(2, serials.size); assertTrue(serials.all { it.closed.get() })
+    }
+    @Test fun cancellationDuringUsbReadRetainsPrefixAndClosesOnlySelectedAttachment() = runBlocking {
+        val selectedSerial = Serial { command -> if (command == "0100") "7E8 06 41" else response(command) }
+        val otherSerial = Serial(::response)
+        val byteSeen = CompletableDeferred<Unit>()
+        var retained: ObdRead? = null
+        val connector = object : ObdConnector {
+            override val description = "Selected simulated USB attachment"
+            override suspend fun open(): ObdLink {
+                val link = ObdUsbSerialLink(selectedSerial)
+                var count = 0
+                return object : ObdLink by link {
+                    override suspend fun read(): Int {
+                        val value = link.read()
+                        if (selectedSerial.commands.lastOrNull() == "0100" && ++count == 9) byteSeen.complete(Unit)
+                        return value
+                    }
+                }
+            }
+        }
+        val job = launch(Dispatchers.IO) { ObdReader.discover(connector, onRetained = { retained = it }) }
+        try {
+            withTimeout(1000) { byteSeen.await() }; job.cancelAndJoin()
+            assertTrue(selectedSerial.closed.get()); assertFalse(otherSerial.closed.get())
+            assertEquals("7E8 06 41", retained!!.setupEvents.last().text)
+            assertFalse(retained!!.setupEvents.last().complete)
+        } finally { job.cancelAndJoin(); otherSerial.close() }
+    }
+    @Test fun serialLineErrorPreservesRawButCannotCompleteSuccessfulReply() = runBlocking {
+        val serial = Serial { null }
+        ObdUsbSerialLink(serial).use { link ->
+            serial.feed("OK\r>", 0x62)
+            withTimeout(1000) { while (link.available() < 4) yield() }
+            // The line-error latch is set immediately after receive; wait for its terminal result.
+            var failed = false
+            withTimeout(1000) { while (!failed) {
+                try { link.write(byteArrayOf(65)) } catch (_: IOException) { failed = true }
+                yield()
+            } }
+            try { link.read(); fail("Serial line error hidden") } catch (_: IOException) { }
+            val raw = StringBuilder(); while (link.available() > 0) raw.append(link.pollReceived()!!.toChar())
+            assertEquals("OK\r>", raw.toString())
+        }
+    }
+    @Test fun partialUsbWritesFailWithoutRetryOrCommandReplay() = runBlocking {
+        val serial = Serial { null }; serial.shortWrite = true
+        ObdUsbSerialLink(serial).use { link ->
+            try { link.write("ATD\r".toByteArray()); fail("Short write accepted") } catch (e: IOException) { assertTrue(e.message!!.contains("incomplete")) }
+            assertEquals(listOf("ATD"), serial.commands)
+        }
+    }
+}

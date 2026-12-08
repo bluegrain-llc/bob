@@ -151,7 +151,7 @@ class GarageAidPreferences(context: Context) {
         }
         set(value) { data.edit().putString("transcription_engine", value.name).apply() }
     var obdTransport: String
-        get() = data.getString("obd_transport", "tcp")?.takeIf { it in listOf("tcp", "classic", "ble") } ?: "tcp"
+        get() = data.getString("obd_transport", "tcp")?.takeIf { it in listOf("tcp", "classic", "ble", "usb") } ?: "tcp"
         set(value) { data.edit().putString("obd_transport", value).apply() }
     var obdBluetoothAddress: String
         get() = data.getString("obd_bluetooth_address", "").orEmpty()

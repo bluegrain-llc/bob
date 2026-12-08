@@ -53,8 +53,18 @@ import java.util.UUID
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    fun connector(): ObdConnector = if (transport == "tcp") ObdTcpConnector(host, port.toIntOrNull() ?: 0)
-        else ObdBluetoothConnector(context, address, transport == "ble")
+    var usbRevision by remember { mutableIntStateOf(0) }
+    var usbSelected by remember { mutableStateOf<ObdUsbRow?>(null) }
+    var usbMenu by remember { mutableStateOf(false) }
+    var usbBaud by rememberSaveable { mutableIntStateOf(115200) }
+    val usbRows = remember(usbRevision, permissionRevision) { runCatching { ObdUsb.inventory(context) }.getOrDefault(emptyList()) }
+    val usbReady = usbSelected?.let { chosen -> usbRows.any { it.identity == chosen.identity && it.permitted && it.profile != null } } == true
+    val adapterReady = when (transport) { "tcp" -> true; "usb" -> usbReady; else -> bluetoothAllowed }
+    fun connector(): ObdConnector = when (transport) {
+        "tcp" -> ObdTcpConnector(host, port.toIntOrNull() ?: 0)
+        "usb" -> ObdUsb.connector(context, usbSelected?.identity ?: throw ObdTransportException("Select a USB adapter"), usbBaud)
+        else -> ObdBluetoothConnector(context, address, transport == "ble")
+    }
     var dataset by rememberSaveable(account) { mutableStateOf(prefs.obdDataset) }
     var year by rememberSaveable(account) { mutableStateOf(prefs.obdYear.toString()) }
     var name by rememberSaveable(account) { mutableStateOf("") }
@@ -73,12 +83,22 @@ import java.util.UUID
     var pending by remember(account) { mutableStateOf<JSONObject?>(null) }
     var status by remember { mutableStateOf("Choose an adapter profile and device, then discover ECUs.") }
     LaunchedEffect(transport, permissionRevision) {
-        if (transport != "tcp" && bluetoothAllowed) devices = runCatching { ObdBluetooth.paired(context) }.getOrDefault(emptyList())
+        if (transport in listOf("classic", "ble") && bluetoothAllowed) devices = runCatching { ObdBluetooth.paired(context) }.getOrDefault(emptyList())
     }
     var syncStatus by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val selected = cars.firstOrNull { it.id == selectedId }
+    DisposableEffect(context) {
+        val listener = ObdUsb.watch(context) { detached ->
+            usbRevision++
+            if (detached != null && usbSelected?.identity == detached) {
+                usbSelected = null; discovered = null; ecu = null
+                status = "USB adapter disconnected. Reconnect, select and grant access again. Saved captures remain available."
+            }
+        }
+        onDispose { listener.close() }
+    }
 
     suspend fun refresh() {
         syncing = true
@@ -176,10 +196,10 @@ import java.util.UUID
             if (syncStatus.isNotEmpty()) Text(syncStatus, style = MaterialTheme.typography.bodySmall)
             Box {
                 OutlinedButton(onClick = { transportMenu = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                    Text(when (transport) { "classic" -> "Bluetooth Classic · ELM SPP"; "ble" -> "BLE · OBDLink CX"; else -> "Wi-Fi · ELM TCP" })
+                    Text(when (transport) { "classic" -> "Bluetooth Classic · ELM SPP"; "ble" -> "BLE · OBDLink CX"; "usb" -> "USB · FTDI serial ELM"; else -> "Wi-Fi · ELM TCP" })
                 }
                 DropdownMenu(transportMenu, { transportMenu = false }) {
-                    listOf("tcp" to "Wi-Fi · ELM TCP", "classic" to "Bluetooth Classic · ELM SPP", "ble" to "BLE · OBDLink CX").forEach { (id, label) ->
+                    listOf("tcp" to "Wi-Fi · ELM TCP", "classic" to "Bluetooth Classic · ELM SPP", "ble" to "BLE · OBDLink CX", "usb" to "USB · FTDI serial ELM").forEach { (id, label) ->
                         DropdownMenuItem(text = { Text(label) }, onClick = {
                             transport = id; prefs.obdTransport = id; discovered = null; ecu = null; devices = emptyList(); transportMenu = false
                         })
@@ -191,6 +211,39 @@ import java.util.UUID
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(port, { port = it.take(5); discovered = null; ecu = null }, label = { Text("TCP port") }, enabled = !busy,
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+            } else if (transport == "usb") {
+                Text("Prepared USB profiles: FTDI 0403:6001 and 0403:6015, one vendor serial interface, 8N1 with no flow control. Choose the UART rate documented for your ELM-compatible adapter. VID/PID identifies a bridge, not OBD or vehicle support; the actual protocol must be discovered.")
+                Text("Grant access only to your chosen USB adapter. Android may ask again after reconnect. This does not change camera access, start a read or upload. Cameras, composite devices and other serial chips are unsupported.")
+                Text(usbSelected?.label ?: "No USB adapter selected. Connect a supported adapter with a USB host cable.")
+                Box {
+                    OutlinedButton(onClick = { usbMenu = true; usbRevision++ }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Choose USB device (${usbRows.size} attached)") }
+                    DropdownMenu(usbMenu, { usbMenu = false }) {
+                        usbRows.forEach { row -> DropdownMenuItem(enabled = row.profile != null, text = { Text("${row.label} · ${if (row.profile == null) "unsupported" else if (row.permitted) "access granted" else "access needed"}") }, onClick = {
+                            usbSelected = row; usbMenu = false; discovered = null; ecu = null
+                        }) }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ObdUsbProfiles.baudRates.forEach { baud -> FilterChip(selected = usbBaud == baud, enabled = !busy, onClick = {
+                        usbBaud = baud; discovered = null; ecu = null
+                    }, label = { Text("$baud") }) }
+                }
+                Text("115200 is the initial UART value; 38400 and 9600 are explicit alternatives. Changing it requires fresh ECU discovery. USB serial protocol capability is conditional ELM 1–9, never a claim about an unidentified bridge.", style = MaterialTheme.typography.bodySmall)
+                TextButton(enabled = !busy && usbSelected != null && !usbReady, onClick = {
+                    val chosen = usbSelected ?: return@TextButton
+                    busy = true; error = false; status = "Confirm access to the selected USB adapter in Android. Cancelling here stops waiting; dismiss any remaining Android prompt."
+                    job = scope.launch {
+                        try {
+                            ObdUsb.grant(context, chosen.identity); usbRevision++
+                            status = "USB access granted. You can now discover ECUs; no connection or read started."
+                        } catch (e: Exception) {
+                            currentCoroutineContext().ensureActive(); error = true
+                            status = e.obdMessage("USB access failed. Reconnect, select your adapter and grant access again.")
+                        } finally { busy = false; usbRevision++ }
+                    }
+                }) { Text("Grant USB access") }
+                TextButton(enabled = !busy, onClick = { usbRevision++ }) { Text("Refresh attached USB devices") }
+                Text("After detach, reconnect and choose the device again. Identical bridges remain separate by their Android attachment address. No automatic reconnection, command replay or camera selection occurs.", style = MaterialTheme.typography.bodySmall)
             } else {
                 Text(if (transport == "ble") "Only the OBDLink CX FFF0/FFF1/FFF2 BLE profile is prepared. Other BLE layouts are unsupported. CX supports CAN and ISO/KWP, not J1850."
                     else "Use an ELM-compatible adapter exposing the standard Bluetooth Serial Port Profile. An adapter name alone does not establish vehicle compatibility.")
@@ -245,7 +298,7 @@ import java.util.UUID
                 Text("After a disconnect, choose Discover ECUs or Read and save to create a fresh bounded connection. GarageAid never reconnects and replays commands automatically.", style = MaterialTheme.typography.bodySmall)
             }
             Text("Model and year are supplied claims. Each parameter depends on the car and adapter.", style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(enabled = loaded && selected != null && !adding && !busy && (transport == "tcp" || bluetoothAllowed), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+            OutlinedButton(enabled = loaded && selected != null && !adding && !busy && adapterReady, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
                 val car = selected ?: return@OutlinedButton
                 busy = true; error = false; ecu = null; discovered = null
                 status = "Discovering ECU support…"
@@ -274,7 +327,7 @@ import java.util.UUID
                     }) }
                 }
             }
-            Button(enabled = loaded && selected != null && ecu != null && !adding && !busy && (transport == "tcp" || bluetoothAllowed), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+            Button(enabled = loaded && selected != null && ecu != null && !adding && !busy && adapterReady, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
                 val car = selected ?: return@Button
                 val selectedEcu = ecu ?: return@Button
                 if (transport == "tcp") { prefs.obdHost = host; port.toIntOrNull()?.let { prefs.obdPort = it } }
