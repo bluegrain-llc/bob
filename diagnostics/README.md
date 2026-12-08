@@ -1,3 +1,12 @@
+## Fresh-checkout public test pack
+
+Run `python3 -m diagnostics.source_pack prepare` from the repository root to
+build and verify a small pinned public pack and all seven native query indexes
+offline. `python3 -m diagnostics.source_pack status` prints its immutable root,
+optional-source gaps and last refresh attempt. See the
+[source-pack distribution and refresh contract](../docs/diagnostic-source-packs.md)
+for version retention, licenses, private evidence boundaries and named US plans.
+
 # Diagnostic catalog and AI tools
 
 See [vehicle provisioning and storage isolation](../docs/vehicle-provisioning.md)

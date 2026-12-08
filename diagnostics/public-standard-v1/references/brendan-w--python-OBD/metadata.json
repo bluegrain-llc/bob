@@ -1,0 +1,27 @@
+{
+  "repository": "brendan-w/python-OBD",
+  "commit": "a378bdd81d58c67d08050e4244173a9a7dbda73d",
+  "files": [
+    "README.md",
+    "LICENSE",
+    "obd/codes.py",
+    "obd/commands.py",
+    "obd/decoders.py",
+    "obd/UnitsAndScaling.py",
+    "tests/test_decoders.py",
+    "obd/protocols/protocol_legacy.py",
+    "obd/protocols/protocol_can.py"
+  ],
+  "hashes": {
+    "README.md": "c2a9dd0acc8f579b6cf920c8ac8edec7bf9aa0e7d6740c4fb851491721db93bb",
+    "LICENSE": "a45d0bb572ed792ed34627a72621834b3ba92aab6e2cc4e04301dee7a728d753",
+    "obd/codes.py": "926e454460e1af1c570050485f4f9d2b959adc24a861fbf2dbc020b332ef4f8e",
+    "obd/commands.py": "4d84fc4deacae80de2fffdb7ed4a2547789da447b454595389e580eead250a1d",
+    "obd/decoders.py": "7a167d553e38338415853de03d5877622550d3ded4038aaa3f8f8c724357b1e3",
+    "obd/UnitsAndScaling.py": "3e15bd3d85330a6e4dd9bfbf4ed0933470df071a42d6748c8f650df39d88ce22",
+    "tests/test_decoders.py": "769cf346acc8371518324b33eca5ab15a374d9de71a3d93b69b5b7093f2977f3",
+    "obd/protocols/protocol_legacy.py": "ffaf79f3623995dd523f6afa77e4339d7905c3241a8e0014b7a6c2b1ade649bd",
+    "obd/protocols/protocol_can.py": "6e363f1f89166f8ac7c79e6ac5fd28a10b4531d475909503995329dcaaa7941e"
+  },
+  "reuse": "GPL-2.0 family; preserve notices, review integration terms"
+}
