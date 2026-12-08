@@ -64,7 +64,8 @@
     "ATmega2560 has no queried unique serial; owner asset label plus exact original flash/EEPROM/bootloader binds consent, not hardware cryptographic identity",
     "No EEPROM/bootloader/fuse/lock writes; inaccessible bootloader, unknown security/fuses, reset-control modifications and other USB bridges rejected/unsupported",
     "Application software may use EEPROM after reset; schema24 required, no tune migration; verify bench calibration separately before reconnecting outputs",
-    "No OEM vehicle coverage, security bypass, tune editing, actuator execution or automatic writes"
+    "No OEM vehicle coverage, security bypass, tune editing, actuator execution or automatic writes",
+    "Storage must honor Linux file/directory fsync; filesystem crash and storage power-loss behavior have not been physically tested"
   ],
   "source_hashes_by_revision": {
     "ArduinoCore-avr/11b9130371e8447920edb65a75706a6c951e51fc": {

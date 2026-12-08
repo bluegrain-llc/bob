@@ -1,7 +1,7 @@
 {
   "scope": "Generated packet/memory bootloader model; no AVR application execution, electrical or physical validation",
-  "plan_sha256": "e4f90968cad5431cb629342b1e3f4a3d47d23c822f9911667e75b6b7184adfff",
-  "profile_sha256": "5c9322626dd71bc08d759091cd0fb0a996bd91435f4f80606b1ae4ea3873de3b",
+  "plan_sha256": "cb713a507561a71da07e6e36e41f032d8322675bcdb297910c135a6d369286a8",
+  "profile_sha256": "876615a106bc7b8107dcb21f6412a61c280cd8bdd98fb419023a6ca413972a1d",
   "before": {
     "version": "202501.6",
     "revision": "6429cdd1bc72eb63cbb7668b06f34f064cbfc929",
@@ -33,8 +33,8 @@
   "pages_written_per_attempt": 960,
   "bootloader_sha256": "fdef04c5b772b0b4cc6e8919f90036ae88217cf3f0c17c399ef09fa8742db711",
   "evidence": {
-    "plan_sha256": "e4f90968cad5431cb629342b1e3f4a3d47d23c822f9911667e75b6b7184adfff",
-    "executor_sha256": "eb95d7f0fb20a60d914f4889b33fe696e9c09d2ac26a2d9aa42553d56c9751b8",
+    "plan_sha256": "cb713a507561a71da07e6e36e41f032d8322675bcdb297910c135a6d369286a8",
+    "executor_sha256": "36e196bd2bee50b9cb035a1a6be14d231cb33dc008089976c47bd2de0e2529eb",
     "passed": true,
     "cases": [
       {

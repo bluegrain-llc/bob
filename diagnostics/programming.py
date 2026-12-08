@@ -101,6 +101,25 @@ def save(folder, name, data):
             os.unlink(temporary)
 
 
+def sync_storage(folder, names):
+    """Flush retained files and each directory entry through filesystem root.
+
+    The owner may have just created PRIVATE_RUNTIME and programming-sessions,
+    or copied a session. Child-directory fsync alone does not persist its entry
+    in its parent. Every failure propagates before any programming attempt.
+    """
+    folder = Path(folder).resolve()
+    for name in names:
+        with (folder / name).open('rb') as handle:
+            os.fsync(handle.fileno())
+    for directory in (folder, *folder.parents):
+        fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
 def save_json(folder, name, value):
     save(folder, name, canonical(value))
 
@@ -175,7 +194,7 @@ def prepare(folder, target, link, controller, port, acknowledgements):
     folder = Path(folder)
     if any((parent / 'source-pack-manifest.json').is_file() for parent in folder.resolve().parents):
         raise ValueError('Private programming session cannot be created inside an immutable public source pack')
-    if folder.exists() or not folder.parent.is_dir():
+    if folder.is_symlink() or folder.exists() or not folder.parent.is_dir():
         raise ValueError('Create the private parent directory first; session destination must not exist')
     after = validate_image(target)
     runtime = link.application_identity()
@@ -210,6 +229,7 @@ def prepare(folder, target, link, controller, port, acknowledgements):
             'created': datetime.now(timezone.utc).isoformat()}
     save_json(folder, 'plan.json', {'plan': body, 'sha256': digest(canonical(body))})
     save_json(folder, 'state.json', {'phase': 'prepared', 'completed': 0, 'pending': None, 'attempt': 0})
+    sync_storage(folder, (*body['artifacts'], 'plan.json', 'state.json'))
     # No explicit leave command here. Stock bootloader UART idle timeout can
     # nevertheless start old/partial application code; bench isolation is mandatory.
     return inspect(folder)
@@ -322,6 +342,7 @@ def execute(folder, link, *, operation, port, controller):
             raise ValueError('Interrupted operation requires separately authorized resume')
         if operation == 'resume' and state['phase'] not in ('writing', 'verifying', 'resetting', 'interrupted'):
             raise ValueError('No interrupted operation to resume')
+        sync_storage(folder, (*artifacts, 'plan.json', 'state.json', 'simulation.json', 'consent.json'))
         try:
             return _attempt(folder, link, plan, artifacts, state)
         except BaseException as error:

@@ -133,9 +133,15 @@ location owned by your local account, outside every public pack:
 install -d -m 0700 PRIVATE_RUNTIME PRIVATE_RUNTIME/programming-sessions
 ```
 
-Preparation rejects a missing parent, an existing session destination or a
+Preparation rejects a missing parent, an existing session destination (including
+a dangling symlink) or a
 public source-pack ancestor before accessing hardware. It never creates a
-session inside the immutable shared pack.
+session inside the immutable shared pack. After preparation, retained files and
+the complete ancestor directory chain are fsynced. Every start/resume repeats
+this storage barrier before opening hardware, including files in a copied
+session and the newly installed private parent directories. A storage sync
+failure prevents the programming attempt. Storage must support and honor Linux
+file/directory fsync; no filesystem crash or storage-power-loss test was run.
 
 1. Prepare and back up, using a stable port name and a physically checked ECU
    asset label. This opens/resets hardware but does not program flash. The CLI

@@ -240,7 +240,9 @@ class ProgrammingTests(unittest.TestCase):
 
     def test_prepare_rejects_missing_parent_or_existing_destination_before_hardware(self):
         with patch.object(self.link, 'application_identity', side_effect=AssertionError('hardware accessed')):
-            for folder in (self.root / 'missing-parent' / 'session', self.root):
+            dangling = self.root / 'dangling-session'
+            dangling.symlink_to(self.root / 'absent-session')
+            for folder in (self.root / 'missing-parent' / 'session', self.root, dangling):
                 with self.assertRaisesRegex(ValueError, 'private parent directory'):
                     p.prepare(folder, self.after, self.link, 'bench ECU 44', 'usb-stock-16u2', p.PREREQUISITES)
         self.assertFalse(self.link.writes)
@@ -274,6 +276,56 @@ class ProgrammingTests(unittest.TestCase):
                          public, capture_root=invalid_private)
         # An explicitly selected private legacy catalog remains supported.
         self.assertEqual(mcp.call('diagnostic_programming_plan', {'session_name': 'owner44'}, private)['state']['phase'], 'prepared')
+
+    def test_fresh_private_ancestor_entries_and_files_are_synced_before_first_write(self):
+        import os
+        import stat
+        private = self.root / 'fresh-runtime'
+        sessions = private / 'programming-sessions'
+        sessions.mkdir(parents=True)
+        self.folder = sessions / 'owner44'
+        directory_syncs, file_syncs = [], []
+        real_fsync = os.fsync
+        def observed(fd):
+            path = Path(os.readlink('/proc/self/fd/' + str(fd))).resolve()
+            (directory_syncs if stat.S_ISDIR(os.fstat(fd).st_mode) else file_syncs).append(path)
+            return real_fsync(fd)
+        with patch.object(p.os, 'fsync', side_effect=observed):
+            self.prepare()
+        for ancestor in (self.folder, *self.folder.parents):
+            self.assertIn(ancestor, directory_syncs)
+        p.simulate(self.folder)
+        self.consent()
+        directory_syncs.clear()
+        file_syncs.clear()
+        real_exchange = self.link.exchange
+        first_write_checked = []
+        def exchange(request):
+            if unframe(request, request[1])[0] == 0x13 and not first_write_checked:
+                for ancestor in (self.folder, *self.folder.parents):
+                    self.assertIn(ancestor, directory_syncs)
+                for name in ('backup.bin', 'target.bin', 'eeprom.bin', 'bootloader.bin',
+                             'plan.json', 'state.json', 'simulation.json', 'consent.json'):
+                    self.assertIn(self.folder / name, file_syncs)
+                first_write_checked.append(True)
+            return real_exchange(request)
+        with patch.object(p.os, 'fsync', side_effect=observed), patch.object(self.link, 'exchange', side_effect=exchange):
+            self.assertEqual(self.execute_op()['phase'], 'complete')
+        self.assertEqual(first_write_checked, [True])
+
+    def test_ancestor_sync_failure_prevents_hardware_and_keeps_prepared_state(self):
+        import os
+        self.ready()
+        real_fsync = os.fsync
+        def failed_parent(fd):
+            if Path(os.readlink('/proc/self/fd/' + str(fd))).resolve() == self.folder.parent:
+                raise OSError('Injected parent directory persistence failure')
+            return real_fsync(fd)
+        with patch.object(p.os, 'fsync', side_effect=failed_parent), patch.object(self.link, 'reset_bootloader', side_effect=AssertionError('hardware accessed')):
+            with self.assertRaisesRegex(OSError, 'parent directory'):
+                self.execute_op()
+        self.assertFalse(self.link.writes)
+        self.assertEqual(p.inspect(self.folder)['state']['phase'], 'prepared')
 
     def test_session_lock_and_atomic_journal_artifact_integrity(self):
         self.prepare()
