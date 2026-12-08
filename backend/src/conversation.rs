@@ -631,7 +631,7 @@ pub(super) async fn run_turn(
         // A previous capture receipt is metadata, not a current image. Keep it
         // available for follow-up references without presenting it as a tool
         // already executed in this turn.
-        let mut results = Vec::new();
+        let mut results: Vec<Value> = Vec::new();
         let mut action = Value::Null;
         let mut answer = String::new();
         let mut live = if live_requested {
@@ -729,7 +729,14 @@ pub(super) async fn run_turn(
                     "Setup guidance cannot execute actions",
                 ));
             }
+            if output.tool == "obd.pair"
+                && results.iter().any(|result| result["tool"] == "obd.pair")
+            {
+                results.push(json!({"tool":"obd.pair","result":{"error":"Pairing was already attempted in this turn. Check obd.status; do not repeat pairing automatically."}}));
+                continue;
+            }
             let capture_capability = match output.tool.as_str() {
+                "obd.status" | "obd.setup" | "obd.pair" => Some("obd"),
                 "cameras.list" | "cameras.inspect" | "cameras.select" => Some("cameras"),
                 "capture.photo" => Some("capture_photo"),
                 "media.view_photo" => Some("view_photo"),
@@ -805,9 +812,15 @@ pub(super) async fn run_turn(
                 .map_err(storage)?;
             if capture_capability.is_some() {
                 let mut action = result["device_action"].clone();
+                if output.tool == "obd.pair" {
+                    // Live voice's phone-side transcript is only a hint. Forward the
+                    // actual user text whose explicit pairing consent we checked.
+                    action["confirmed_user_text"] = json!(text);
+                }
                 // Headset Bluetooth setup and photo transfer can outlast 30 seconds.
                 // Keep ordinary actions short; all captures still die with the turn.
                 if output.tool == "cameras.inspect"
+                    || output.tool == "obd.pair"
                     || output.tool == "capture.photo"
                         && b.device_context["settings"]["source"]
                             .as_str()
@@ -872,6 +885,9 @@ pub(super) async fn run_turn(
                 } else {
                     received
                 };
+                if output.tool.starts_with("obd.") && outcome.get("error").is_none() {
+                    b.device_context["obd"] = outcome.clone();
+                }
                 if matches!(
                     output.tool.as_str(),
                     "capture.video_start" | "capture.video_stop"
@@ -1084,6 +1100,26 @@ fn execute_tool(
         }
     }
     match name {
+        "obd.status" | "obd.setup" | "obd.pair"
+            if turn_id.is_some() && args.as_object().is_some_and(|a| a.is_empty()) =>
+        {
+            if name == "obd.pair"
+                && ![
+                    "pair selected adapter",
+                    "pair the selected adapter",
+                    "pair selected obd adapter",
+                    "pair the selected obd adapter",
+                ]
+                .contains(&without_helper_name(&spoken(user_text), helper_name))
+            {
+                return Err(ApiError::new(
+                    StatusCode::BAD_REQUEST,
+                    "pairing_confirmation_required",
+                    "Select your adapter in OBD setup, then say: Pair selected adapter",
+                ));
+            }
+            Ok(device_action(name, args, revision))
+        }
         "diagnostics.query" if !is_config && args["operation"] == "vehicles" => {
             vehicles::query(&s.store, owner, args)
         }
@@ -1715,6 +1751,16 @@ fn record_capture_result(s: &AppState, owner: &str, b: &ToolResult) -> Result<bo
         return Err(storage("cancelled photo"));
     }
     match pending.action["name"].as_str() {
+        Some("obd.status" | "obd.setup" | "obd.pair") => {
+            if !b.result.is_object()
+                || b.result.get("error").is_none()
+                    && (!b.result["transport"].is_string()
+                        || !b.result["bluetooth_permission"].is_boolean()
+                        || !b.result["selected_paired"].is_boolean())
+            {
+                return Err(invalid());
+            }
+        }
         Some(name @ ("cameras.list" | "cameras.inspect" | "cameras.select")) => {
             camera_result(&b.result, name, &pending.action["arguments"])?;
         }

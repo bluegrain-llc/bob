@@ -4,7 +4,7 @@ import java.util.UUID
 
 enum class ListeningMode { ASLEEP, AWAKE }
 enum class InteractionActivity { IDLE, THINKING, SPEAKING, RECORDING, FINALIZING }
-enum class LocalCommand { WAKE, SLEEP, CANCEL, PHOTO, VIDEO_START, VIDEO_STOP, CONFIGURATION, TEXT, DEVICES, DIALOGS, MEDIA, SETTINGS }
+enum class LocalCommand { WAKE, SLEEP, CANCEL, PHOTO, VIDEO_START, VIDEO_STOP, CONFIGURATION, TEXT, DEVICES, OBD, DIALOGS, MEDIA, SETTINGS }
 data class RoutedCommand(val command: LocalCommand, val remainder: String = "")
 
 /** Match entire commands. Embedded, hypothetical and negated requests are ordinary speech. */
@@ -17,6 +17,7 @@ object CommandRouter {
         "stop video" to LocalCommand.VIDEO_STOP, "stop recording" to LocalCommand.VIDEO_STOP, "stop recording video" to LocalCommand.VIDEO_STOP,
         "setup" to LocalCommand.CONFIGURATION, "configure" to LocalCommand.CONFIGURATION, "text" to LocalCommand.TEXT,
         "devices" to LocalCommand.DEVICES, "conversations" to LocalCommand.DIALOGS, "media" to LocalCommand.MEDIA, "settings" to LocalCommand.SETTINGS,
+        "obd" to LocalCommand.OBD, "obd setup" to LocalCommand.OBD, "connect obd dongle" to LocalCommand.OBD,
     )
     fun route(text: String, awake: Boolean, helperName: String = AssistantName.DEFAULT): RoutedCommand? {
         val words = normalized(text)

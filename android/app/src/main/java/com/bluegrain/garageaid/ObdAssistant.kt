@@ -1,0 +1,43 @@
+package com.bluegrain.garageaid
+
+import android.bluetooth.BluetoothAdapter
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Pairing always targets the user's saved selection, never a model-invented address. */
+internal object ObdAssistant {
+    fun pairingRequested(text: String, helperName: String): Boolean {
+        val words = CommandRouter.normalized(text).removePrefix("${CommandRouter.normalized(helperName)} ")
+        return words in setOf("pair selected adapter", "pair the selected adapter", "pair selected obd adapter", "pair the selected obd adapter")
+    }
+
+    fun status(context: Context, prefs: GarageAidPreferences): JSONObject {
+        val allowed = ObdBluetooth.permitted(context)
+        val bluetooth = runCatching { ObdBluetooth.adapter(context); "on" }.getOrElse {
+            if (allowed) "unavailable_or_off" else "permission_required"
+        }
+        val paired = runCatching { ObdBluetooth.paired(context) }.getOrDefault(emptyList())
+        val usb = runCatching { ObdUsb.inventory(context) }.getOrDefault(emptyList())
+        return JSONObject().put("transport", prefs.obdTransport)
+            .put("bluetooth", bluetooth).put("bluetooth_permission", allowed)
+            .put("scan_permission", ObdBluetooth.permitted(context, true))
+            .put("selected_address", prefs.obdBluetoothAddress)
+            .put("selected_paired", paired.any { it.address.equals(prefs.obdBluetoothAddress, true) })
+            .put("paired_devices", JSONArray(paired.map { JSONObject().put("address", it.address).put("name", it.name).put("paired", true) }))
+            .put("usb_devices", JSONArray(usb.map { JSONObject().put("name", it.label).put("supported", it.profile != null).put("permission", it.permitted) }))
+            .put("wifi_host", prefs.obdHost).put("wifi_port", prefs.obdPort)
+            .put("vehicle_connection", "not_checked")
+            .put("supported_profiles", "ELM Bluetooth Classic SPP; OBDLink CX BLE FFF0/FFF1/FFF2; ELM Wi-Fi TCP; FTDI USB 0403:6001 or 0403:6015. Names and pairing do not establish vehicle compatibility.")
+    }
+
+    suspend fun pairSelected(context: Context, prefs: GarageAidPreferences, userText: String): JSONObject {
+        if (!pairingRequested(userText, prefs.helperName)) throw ObdTransportException("To confirm, say: Pair selected adapter")
+        if (prefs.obdTransport !in setOf("classic", "ble")) throw ObdTransportException("Open OBD setup and select your Bluetooth adapter profile first")
+        val address = prefs.obdBluetoothAddress
+        if (!BluetoothAdapter.checkBluetoothAddress(address)) throw ObdTransportException("Open OBD setup, scan and choose your adapter first")
+        ObdBluetooth.pair(context, address)
+        return status(context, prefs).put("paired_address", address).put("paired", true)
+            .put("message", "Android confirmed pairing with $address. Vehicle connection has not been tested. Choose Discover ECUs in OBD setup when ready.")
+    }
+}
