@@ -95,6 +95,27 @@ class NativeCameraContractDeviceTest {
             assertEquals("camera:0", prefs.configuredCamera)
             val (ws, request) = begin("Compare the available views")
             assertEquals("camera:1", request.getJSONObject("device_context").getJSONObject("cameras").getString("selected"))
+            if (InstrumentationRegistry.getArguments().getString("garageaidNativeCameraDenied") == "true") {
+                assertEquals(android.content.pm.PackageManager.PERMISSION_DENIED, context.checkSelfPermission(android.Manifest.permission.CAMERA))
+                val denied = tool(ws, request, action(request, "cameras.inspect", JSONObject().put("ids", JSONArray(listOf("camera:0", "camera:1")))))
+                assertEquals(0, denied.getJSONArray("attachments").length()); assertEquals(2, denied.getJSONArray("errors").length())
+                val deniedRows = denied.getJSONArray("cameras")
+                for (index in 0 until deniedRows.length()) if (deniedRows.getJSONObject(index).getString("id").startsWith("camera:")) {
+                    assertFalse(deniedRows.getJSONObject(index).getBoolean("available")); assertTrue(deniedRows.getJSONObject(index).getBoolean("permission_required"))
+                }
+                assertEquals(originalMedia, LocalLibrary(context, prefs).use { it.index.media().map { item -> item.id }.toSet() })
+                assertEquals("camera:1", prefs.source); assertEquals("camera:0", prefs.configuredCamera)
+                finish(ws, request)
+                instrumentation.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.CAMERA)
+                val (recoverySocket, recoveryRequest) = begin("Inspect the views after allowing camera access")
+                val recovered = tool(recoverySocket, recoveryRequest, action(recoveryRequest, "cameras.inspect", JSONObject().put("ids", JSONArray(listOf("camera:0", "camera:1")))))
+                assertEquals(2, recovered.getJSONArray("attachments").length()); assertEquals(0, recovered.getJSONArray("errors").length())
+                assertEquals("camera:0", recovered.getJSONArray("attachments").getJSONObject(0).getJSONObject("source").getString("source_id"))
+                assertEquals("camera:1", recovered.getJSONArray("attachments").getJSONObject(1).getJSONObject("source").getString("source_id"))
+                assertEquals("camera:1", prefs.source); assertEquals("camera:0", prefs.configuredCamera)
+                finish(recoverySocket, recoveryRequest)
+                return@runBlocking
+            }
             val beforeInspection = storage.getLong("camera_last_use", 0)
             val otherView = tool(ws, request, action(request, "cameras.inspect", JSONObject().put("ids", JSONArray(listOf("camera:0")))))
             assertEquals("camera:0", otherView.getJSONArray("attachments").getJSONObject(0).getJSONObject("source").getString("source_id"))

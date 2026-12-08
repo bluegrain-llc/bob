@@ -35,6 +35,24 @@ class SetupGuideDeviceTest {
                 instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 assertNotNull(freshSetupNode(device, By.text(if (step == 5) "Finish setup" else "Continue")))
                 screenshot(device, context, "setup-$variant-step-$step.png")
+                val target = if (step == 2) "Manage camera access in Android settings" else if (step == 3) "Manage app permissions" else "Review recording limits"
+                var found = false
+                repeat(12) {
+                    if (!found) {
+                        found = freshSetupNode(device, By.text(target), 200) != null
+                        if (!found) device.findObject(By.scrollable(true))?.scroll(androidx.test.uiautomator.Direction.DOWN, 0.6f)
+                    }
+                }
+                assertTrue("Setup content must remain reachable at $variant: $target", found)
+                screenshot(device, context, "setup-$variant-step-$step-scrolled.png")
+                clickSetupText(device, target)
+                if (step == 5) assertEquals(4, prefs.setupStep)
+                else {
+                    assertTrue(device.wait(Until.hasObject(By.pkg("com.android.settings")), 5000))
+                    device.pressBack()
+                    assertNotNull(freshSetupNode(device, By.text("Continue")))
+                    assertEquals(step, prefs.setupStep)
+                }
                 assertFalse(GarageAidRuntime.state.value.running)
                 finishSetupTestActivities()
             }

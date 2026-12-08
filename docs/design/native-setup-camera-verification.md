@@ -45,7 +45,9 @@ English name suggestions.
   source, missing-view errors followed by available views, labeled capture
   identities, accepted-action replay rejection, user/AI selection, recording
   continuity and switch refusal, expired next-turn context, photo-only video
-  refusal, HTTP configuration/unsupported/quota/connection/timeout fallback,
+  refusal, denied camera inspection without fabricated views and recovery after
+  explicit Android consent (opt in with `garageaidNativeCameraDenied=true` and
+  initially denied camera permission), HTTP configuration/unsupported/quota/connection/timeout fallback,
   accepted-action failure, draft/media preservation and verified Gemini recovery
   on a new turn after the outage cooldown.
 - `VoiceAvailabilityTest` checks bounded availability probing, cooldown/recovery,
