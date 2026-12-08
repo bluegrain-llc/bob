@@ -743,24 +743,46 @@ async fn phone_analysis_checks_owner_hash_scope_and_raw_error_outcomes_without_i
     use serde_json::json;
     use sha2::{Digest, Sha256};
     let f = Fixture::new("", Duration::ZERO, StatusCode::OK).await;
-    let body = json!({"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"analysis","dataset":"Toyota-Camry","year":2015},"adapter":"unverified test endpoint","events":[
+    let mut body = json!({"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"analysis","dataset":"Toyota-Camry","year":2015},"adapter":"unverified test endpoint","events":[
         {"observed_at":"2026-12-07T12:00:00Z","protocol":6,"request":"010C","text":"NO DATA\r"},
         {"observed_at":"2026-12-07T12:00:01Z","protocol":6,"request":"010C","text":"7E8 03 7F 01 78\r"},
         {"observed_at":"2026-12-07T12:00:02Z","protocol":6,"request":"010C","text":"CAN ERROR\r"},
         {"observed_at":"2026-12-07T12:00:03Z","protocol":6,"request":"010C","text":"7E8 04 41 0C 1A F8\r"}]});
+    let no_data = body["events"][0].clone();
+    while body["events"].as_array().unwrap().len() < 64 {
+        let mut event = no_data.clone();
+        event["observed_at"] = json!("2026-12-07T12:00:03Z");
+        body["events"].as_array_mut().unwrap().push(event);
+    }
+    let review: serde_json::Value =
+        serde_json::from_str(include_str!("../../diagnostics/standard-core-reviews.json")).unwrap();
+    let mut rows: Vec<_> = review["metrics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| json!({"request":r["id"],"status":"support_unknown","event_index":null}))
+        .collect();
+    rows[0] = json!({"request":"010C","status":"no_data","event_index":63});
+    body["acquisition"] = json!({"protocol":6,"ecu":"7E8","interrupted":true,"results":rows});
     let receipt = f
         .post_json("/v1/diagnostics/captures", body)
         .await
         .json::<serde_json::Value>()
         .await
         .unwrap();
+    assert_eq!(receipt["acquisition_claim"]["ecu"], "7E8");
+    assert_eq!(receipt["event_count"], 64);
     let id = receipt["capture_id"].as_str().unwrap();
     let args = json!({"capture_id":id,"event_index":0,"message_offset":0});
     let device = uuid::Uuid::new_v4();
     let session = uuid::Uuid::new_v4();
     f.session(session, false).await;
     f.select(device, session, 1).await;
-    for (index, status) in [(0, "no_complete_reply"), (2, "capture_parse_error")] {
+    for (index, status) in [
+        (0, "no_complete_reply"),
+        (2, "capture_parse_error"),
+        (63, "no_complete_reply"),
+    ] {
         let mut args = args.clone();
         args["event_index"] = json!(index);
         let response = f
@@ -821,7 +843,7 @@ async fn phone_analysis_checks_owner_hash_scope_and_raw_error_outcomes_without_i
     );
     for (key, value) in [
         ("owner", json!("other")),
-        ("event_index", json!(32)),
+        ("event_index", json!(64)),
         ("event_index", json!(true)),
         ("message_offset", json!(100001)),
         ("capture_id", json!("../capture")),

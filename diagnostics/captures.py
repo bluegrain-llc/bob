@@ -155,7 +155,7 @@ def compile_payload(payload):
         document = json.loads(payload, object_pairs_hook=_unique)
     except (UnicodeError, RecursionError) as error:
         raise ValueError("Invalid capture JSON encoding or nesting") from error
-    _keys(document, ("schema_version", "owner", "origin", "vehicle", "adapter", "events"), ("adapter_parameter_snapshot",))
+    _keys(document, ("schema_version", "owner", "origin", "vehicle", "adapter", "events"), ("adapter_parameter_snapshot", "acquisition"))
     if type(document["schema_version"]) is not int or document["schema_version"] != 1 or document["origin"] not in ORIGINS:
         raise ValueError("Unknown capture schema/origin")
     owner_key(document["owner"])
@@ -230,6 +230,36 @@ def compile_payload(payload):
                "complete_event_count": sum(e["capture"]["capture_complete"] for e in compiled),
                "vehicle_verified": False, "trusted_measurement_validation": False, "metric_configuration_binding": "not_established",
                "programming_supported": False, "limits": LIMITS}
+    if 'acquisition' in document:
+        plan = document['acquisition']
+        _keys(plan, ('protocol', 'ecu', 'interrupted', 'results'))
+        protocol = plan['protocol']
+        width = 3 if protocol in (6, 8) else 8 if protocol in (7, 9) else 6
+        if (type(protocol) is not int or not 1 <= protocol <= 9
+                or not isinstance(plan['ecu'], str) or not re.fullmatch('[0-9A-F]{' + str(width) + '}', plan['ecu'])
+                or (width == 3 and int(plan['ecu'], 16) > 0x7FF)
+                or (width == 8 and int(plan['ecu'], 16) > 0x1FFFFFFF)
+                or type(plan['interrupted']) is not bool or not isinstance(plan['results'], list)
+                or len(plan['results']) != 24):
+            raise ValueError('Invalid selected ECU acquisition claim')
+        from .standard_core import REVIEW
+        expected = {r['id'] for r in REVIEW['metrics']}
+        seen = set()
+        for row in plan['results']:
+            _keys(row, ('request', 'status', 'event_index'))
+            if not isinstance(row['request'], str) or row['request'] not in expected or row['request'] in seen or row['status'] not in (
+                    'not_attempted', 'interrupted', 'unsupported', 'support_unknown', 'no_data',
+                    'missing_or_malformed_selected_reply', 'ambiguous_selected_reply', 'response_pending',
+                    'negative_response', 'reply_retained_unverified', 'malformed_selected_reply'):
+                raise ValueError('Invalid acquisition result')
+            seen.add(row['request'])
+            index = row['event_index']
+            if index is not None and (type(index) is not int or not 0 <= index < len(events)
+                    or events[index]['request'] != row['request'] or events[index]['protocol'] != protocol):
+                raise ValueError('Invalid acquisition event reference')
+            if row['status'] in ('reply_retained_unverified', 'negative_response', 'response_pending', 'no_data', 'interrupted') and index is None:
+                raise ValueError('Missing acquisition event reference')
+        summary['acquisition_claim'] = plan
     if 'adapter_parameter_snapshot' in document:
         snapshot = document['adapter_parameter_snapshot']
         _keys(snapshot, ('observed_at', 'text'), ('version_claim',))

@@ -108,8 +108,11 @@ does not establish installed engine compatibility or vehicle health; source
 ranges describe encodings. Analysis does not create a derived observation index
 entry: the receipt stays `raw_pending_decode`. Ordinary conversation/tool history
 still applies. Fault, readiness, identity and Service02 freeze-frame decoding
-remain separate paths. Android still acquires six scalar quantities in its
-fixed snapshot; backend interpretation of24 does not expand phone polling.
+remain separate paths. Android conditionally acquires these 24 quantities for
+one explicitly selected complete ECU response address. A capture's optional
+`acquisition` claim preserves that selection, per-quantity status and event
+references. Native analysis leaves replies from other ECUs and unfinished
+quantity events unselected, while retaining their raw and formula candidates.
 
 Operator verification uses synthetic local evidence and prepared source files:
 
@@ -2457,34 +2460,47 @@ definitions did not manufacture a new source family or sensor count. See the
 
 ## Android Wi-Fi/TCP standard snapshot
 
-Open **Devices → OBD-II**. Connect the phone to the adapter's Wi-Fi, enter its
-IPv4 address and TCP port, and select the claimed model/year. **Считать и
-сохранить** deliberately runs one bounded read batch and stores it in private,
-account-scoped phone storage. No automatic connection occurs when this screen
-opens. The port default is an editable convenience, not an adapter capability
-claim. No new permissions are added.
+Open **Devices → OBD-II**, select a saved car or add a named car, connect the
+phone to the adapter Wi-Fi and enter its IPv4 address and TCP port. **Discover
+ECUs** initializes volatile ELM framing, reads `0100` and asks `ATDPN`. Select
+one reported protocol/full ECU response header explicitly, then **Read and
+save** starts a fresh connection and checks that protocol and the selected
+address's support again. No automatic connection occurs when the screen opens.
+The port default is an editable convenience, not an adapter capability claim.
+No new permissions are added.
 
-The fixed batch initializes volatile ELM framing, reads `0100`, asks `ATDPN`,
-and retains standard engine/readiness/support, Service09 VIN/CALID/CVN,
-stored/pending faults and selected frame00 replies. CAN protocols also request
-permanent faults. The exact 20 requests are in `ObdReader.requests`; this is
-an initial subset of the 24-quantity plan. It does not select polls from
-per-ECU bitmaps or implement OEM routes. Legacy CAN-equivalence and universal
-PID support are not assumed. Unsupported/negative/NO DATA replies stay raw.
+The finite plan follows the selected ECU's `0100` → `0120` → `0140` support
+chain only when its preceding range advertises continuation. It conditionally
+requests all 24 named core quantities in `standard-core-reviews.json`. Another
+ECU's bitmap never contributes support. A clear bit is unsupported; a missing,
+ambiguous or malformed chain remains unknown. Each quantity reports its status
+and retained event index, including no data, negative response, response pending
+and interrupted reads. These are acquisition states, not numerical or healthy
+measurements. Existing readiness, VIN/CALID/CVN, stored/pending faults and
+selected frame00 reads remain; CAN protocols also request permanent faults.
+
+Commands use standard functional addressing and retain all returned addresses;
+selection filters the support plan and interpreted responses rather than
+asserting physical ECU identity or establishing an OEM session. Complete CAN
+11/29-bit and legacy three-byte headers stay distinct. Legacy checksums remain
+unchecked. OEM routes and universal PID support are not assumed.
 
 The reader accepts only literal IPv4 endpoints, uses a three-second connect
 bound, eight-second per-command response bound, 90-second session bound and
-8 KiB per reply. Cancellation is checked during bounded reads and closes the
-socket. Completed replies survive a subsequent transport failure; the partial
-unfinished reply is not saved. Closing/cancelling before the read returns does
-not publish an unfinished snapshot. No arbitrary command, fault-clear,
-actuator, OEM session, persistent parameter-write or flashing API is exposed.
+8 KiB per reply. A session stops after its bounded raw budget to keep JSON
+within the 256 KiB upload limit. Cancellation closes the socket and saves
+completed replies plus any unfinished quantity response in private,
+account-scoped phone storage. **Cancel and keep partial capture** and closing
+the dialog preserve that partial capture. A later reconnect starts a fresh
+support plan, without appending to or replaying the old capture. No arbitrary
+command, fault-clear, actuator, OEM session, persistent parameter-write or
+flashing API is exposed.
 
-**Отправить запись Бобу** is a separate action. Restore internet after reading
-if the adapter Wi-Fi has no internet; failed upload leaves the private local
-copy available for retry. Local archives preserve earlier snapshots, while the
-current screen exposes the latest snapshot for retry. An archive browser,
-Bluetooth, USB and platform Wi-Fi network binding are not implemented.
+**Send capture to GarageAid** is a separate action. Restore internet after
+reading if the adapter Wi-Fi has no internet; failed upload leaves the private
+local copy available for retry. Local archives preserve earlier snapshots,
+while the current screen exposes the latest snapshot for retry. An archive
+browser, Bluetooth, USB and platform Wi-Fi network binding are not implemented.
 
 The authenticated endpoint `POST /v1/diagnostics/captures` accepts bounded
 read-only snapshot claims, derives owner from server authorization and rejects
@@ -2527,7 +2543,7 @@ not verified: the fresh emulator cannot access KVM. No attached owner phone,
 physical adapter or vehicle was used. See the retained
 [phone verification](../artifacts/obd-catalog/phone-path-verification.json).
 
-The current phone stage passes 352 Python tests, 18 distinct focused backend checks,
+The original phone stage passed 352 Python tests, 18 distinct focused backend checks,
 33 Android unit tests (six socket-simulator cases), APK packaging and lint.
 The retained source/card regression replays 185 MCP calls; three additional
 owner-scoped stdio calls verify raw event access, a sourced coolant conversion

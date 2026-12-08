@@ -37,6 +37,9 @@ import java.util.UUID
     var carMenu by remember { mutableStateOf(false) }
     var modelMenu by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var discovered by remember { mutableStateOf<ObdDiscovery?>(null) }
+    var ecu by remember { mutableStateOf<ObdEcu?>(null) }
+    var ecuMenu by remember { mutableStateOf(false) }
     var syncing by remember { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
     var pending by remember(account) { mutableStateOf<JSONObject?>(null) }
@@ -90,7 +93,7 @@ import java.util.UUID
     fun close() { job?.cancel(); dismiss() }
     AlertDialog(onDismissRequest = ::close, title = { Text("OBD-II over Wi-Fi") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Capture a standard engine snapshot. Bluetooth and other modules are not supported yet.")
+            Text("Discover ECUs, select a complete response address, then read supported standard engine quantities. Bluetooth and other modules are not supported yet.")
             if (cars.isNotEmpty()) Box {
                 OutlinedButton(onClick = { carMenu = true }, enabled = loaded && !busy && !syncing,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
@@ -140,13 +143,39 @@ import java.util.UUID
             TextButton(enabled = loaded && !busy && !syncing && prefs.serverUrl.isNotBlank() && prefs.token.isNotBlank(),
                 onClick = { scope.launch { refresh() } }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (syncing) "Refreshing…" else "Refresh from the server") }
             if (syncStatus.isNotEmpty()) Text(syncStatus, style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(host, { host = it.take(15) }, label = { Text("Adapter IPv4 address") }, enabled = !busy,
+            OutlinedTextField(host, { host = it.take(15); discovered = null; ecu = null }, label = { Text("Adapter IPv4 address") }, enabled = !busy,
                 singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(port, { port = it.take(5) }, label = { Text("TCP port") }, enabled = !busy,
+            OutlinedTextField(port, { port = it.take(5); discovered = null; ecu = null }, label = { Text("TCP port") }, enabled = !busy,
                 singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
             Text("Model and year are supplied claims. Each parameter depends on the car and adapter.", style = MaterialTheme.typography.bodySmall)
-            Button(enabled = loaded && selected != null && !adding && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+            OutlinedButton(enabled = loaded && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+                busy = true; error = false; ecu = null; discovered = null
+                status = "Discovering ECU support…"
+                job = scope.launch {
+                    try {
+                        val found = ObdReader.discover(host, port.toIntOrNull() ?: 0)
+                        discovered = found
+                        status = if (found.ecus.isEmpty()) "No complete ECU support replies. Check the adapter and try discovery again."
+                            else "Protocol ${found.protocol}: select an ECU address. These are reported identities, not verified vehicle fitment."
+                    } catch (e: Exception) {
+                        currentCoroutineContext().ensureActive(); error = true
+                        status = e.userMessage("Could not discover ECUs. Check the adapter and try again.")
+                    } finally { busy = false }
+                }
+            }) { Text("Discover ECUs") }
+            if (discovered != null) Box {
+                OutlinedButton(onClick = { ecuMenu = true }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(ecu?.let { "Protocol ${it.protocol} · ECU ${it.address}" } ?: "Select an ECU")
+                }
+                DropdownMenu(ecuMenu, { ecuMenu = false }) {
+                    discovered!!.ecus.forEach { candidate -> DropdownMenuItem(text = { Text(candidate.address) }, onClick = {
+                        ecu = candidate; ecuMenu = false
+                    }) }
+                }
+            }
+            Button(enabled = loaded && selected != null && ecu != null && !adding && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
                 val car = selected ?: return@Button
+                val selectedEcu = ecu ?: return@Button
                 val selectedPort = port.toIntOrNull()
                 if (selectedPort == null || selectedPort !in 1..65535 ||
                     !Regex("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}").matches(host) || host.split('.').any { it.toIntOrNull() !in 0..255 }) {
@@ -156,15 +185,31 @@ import java.util.UUID
                 busy = true; error = false; status = "Connecting to the adapter…"
                 job = scope.launch {
                     try {
-                        val read = ObdReader.snapshot(host, selectedPort) { count -> scope.launch { status = "Replies received: $count" } }
-                        pending = withContext(Dispatchers.IO) { store.save(car, read) }
+                        val read = ObdReader.snapshot(host, selectedPort, selectedEcu,
+                            progress = { message -> scope.launch { status = message } },
+                            onRetained = { partial ->
+                                val saved = withContext(Dispatchers.IO) { store.save(car, partial) }
+                                pending = saved
+                                if (partial.interrupted) status = "Partial capture saved on your phone, including any unfinished reply."
+                            })
                         status = if (read.interrupted) "The connection was interrupted. Received replies are saved on your phone." else "The capture is saved on your phone. You can send it to GarageAid."
                     } catch (e: Exception) {
                         currentCoroutineContext().ensureActive(); error = true; status = e.userMessage("Could not read the adapter. Check Wi-Fi, its address, and power.")
                     } finally { busy = false }
                 }
             }) { Text("Read and save") }
+            if (busy) TextButton(onClick = { job?.cancel() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel and keep partial capture") }
             if (pending != null) {
+                pending!!.optJSONObject("acquisition")?.let { acquisition ->
+                    Text("ECU ${acquisition.getString("ecu")} · protocol ${acquisition.getInt("protocol")} · " +
+                        if (acquisition.getBoolean("interrupted")) "Interrupted capture" else "Read plan finished")
+                    val rows = acquisition.getJSONArray("results")
+                    for (index in 0 until rows.length()) {
+                        val row = rows.getJSONObject(index)
+                        val label = ObdPlan.metrics.firstOrNull { it.request == row.getString("request") }?.name ?: row.getString("request")
+                        Text("$label: ${row.getString("status").replace('_', ' ')}", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 Text(pending!!.getJSONObject("vehicle").let { v ->
                     val carName = cars.firstOrNull { it.reference == v.getString("reference") }?.name
                     "Latest capture: ${carName ?: v.getString("reference")} · ${v.getString("dataset")} · ${v.getInt("year")} · ${pending!!.getJSONArray("events").length()} replies"

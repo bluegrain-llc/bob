@@ -34,6 +34,24 @@ pub(super) struct Capture {
     vehicle: Vehicle,
     adapter: String,
     events: Vec<Event>,
+    #[serde(default)]
+    acquisition: Option<Acquisition>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Acquisition {
+    protocol: u8,
+    ecu: String,
+    interrupted: bool,
+    results: Vec<AcquisitionResult>,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct AcquisitionResult {
+    request: String,
+    status: String,
+    event_index: Option<usize>,
 }
 
 fn unavailable() -> ApiError {
@@ -69,9 +87,62 @@ fn validate(c: &Capture) -> Result<(), ApiError> {
         || c.adapter.len() > 256
         || c.adapter.chars().any(char::is_control)
         || c.events.is_empty()
-        || c.events.len() > 32
+        || c.events.len() > 64
     {
         return Err(ApiError::invalid());
+    }
+    if let Some(plan) = &c.acquisition {
+        let width = match plan.protocol {
+            1..=5 => 6,
+            6 | 8 => 3,
+            7 | 9 => 8,
+            _ => return Err(ApiError::invalid()),
+        };
+        let address = u32::from_str_radix(&plan.ecu, 16).map_err(|_| ApiError::invalid())?;
+        if !plan.ecu.bytes().all(|b| b.is_ascii_hexdigit())
+            || plan.ecu.len() != width
+            || plan.ecu != plan.ecu.to_ascii_uppercase()
+            || (width == 3 && address > 0x7FF)
+            || (width == 8 && address > 0x1FFFFFFF)
+            || plan.results.len() != 24
+        {
+            return Err(ApiError::invalid());
+        }
+        let mut seen = std::collections::HashSet::new();
+        for row in &plan.results {
+            if !core_readings::Snapshot::selected(&row.request)
+                || !seen.insert(&row.request)
+                || ![
+                    "not_attempted",
+                    "interrupted",
+                    "unsupported",
+                    "support_unknown",
+                    "no_data",
+                    "missing_or_malformed_selected_reply",
+                    "ambiguous_selected_reply",
+                    "response_pending",
+                    "negative_response",
+                    "reply_retained_unverified",
+                    "malformed_selected_reply",
+                ]
+                .contains(&row.status.as_str())
+                || row.event_index.is_some_and(|index| {
+                    c.events
+                        .get(index)
+                        .is_none_or(|e| e.request != row.request || e.protocol != plan.protocol)
+                })
+                || (matches!(
+                    row.status.as_str(),
+                    "reply_retained_unverified"
+                        | "negative_response"
+                        | "response_pending"
+                        | "no_data"
+                        | "interrupted"
+                ) && row.event_index.is_none())
+            {
+                return Err(ApiError::invalid());
+            }
+        }
     }
     let mut previous = None;
     for event in &c.events {
@@ -105,8 +176,11 @@ fn validate(c: &Capture) -> Result<(), ApiError> {
 
 fn retain(root: &Path, owner: &str, capture: Capture) -> Result<Value, ApiError> {
     validate(&capture)?;
-    let doc = json!({"schema_version":1,"owner":owner,"origin":capture.origin,
+    let mut doc = json!({"schema_version":1,"owner":owner,"origin":capture.origin,
         "vehicle":capture.vehicle,"adapter":capture.adapter,"events":capture.events});
+    if let Some(plan) = &capture.acquisition {
+        doc["acquisition"] = json!(plan);
+    }
     let raw = serde_json::to_vec(&doc).map_err(|_| unavailable())?;
     if raw.len() > CAPTURE_LIMIT {
         return Err(ApiError::invalid());
@@ -145,10 +219,13 @@ fn retain(root: &Path, owner: &str, capture: Capture) -> Result<Value, ApiError>
         .map_err(|_| unavailable())?;
     db.execute_batch("CREATE TABLE IF NOT EXISTS phone_captures(capture_id TEXT PRIMARY KEY, owner TEXT NOT NULL, dataset TEXT NOT NULL, year INTEGER NOT NULL, search_text TEXT NOT NULL, summary TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS phone_captures_owner ON phone_captures(owner,dataset,year);").map_err(|_| unavailable())?;
-    let summary = json!({"capture_id":id,"vehicle_claim":doc["vehicle"],"origin":doc["origin"],
+    let mut summary = json!({"capture_id":id,"vehicle_claim":doc["vehicle"],"origin":doc["origin"],
         "adapter_claim":doc["adapter"],"event_count":capture.events.len(),"first_observed_at":capture.events[0].observed_at,
         "last_observed_at":capture.events.last().unwrap().observed_at,"status":"raw_pending_decode",
         "physical_validation":false,"vehicle_binding":"unknown","healthy_assessment":null});
+    if let Some(plan) = &capture.acquisition {
+        summary["acquisition_claim"] = json!(plan);
+    }
     db.execute(
         "INSERT OR IGNORE INTO phone_captures VALUES(?1,?2,?3,?4,?5,?6)",
         params![
@@ -329,6 +406,51 @@ mod tests {
                 "{request}"
             );
         }
+    }
+    #[test]
+    fn full_plan_and_partial_results_survive_retention_with_valid_event_references() {
+        let mut doc = payload();
+        let review: Value =
+            serde_json::from_str(include_str!("../../diagnostics/standard-core-reviews.json"))
+                .unwrap();
+        let mut rows = vec![];
+        doc["events"] = json!(
+            (0..39)
+                .map(|_| doc["events"][0].clone())
+                .collect::<Vec<_>>()
+        );
+        for metric in review["metrics"].as_array().unwrap() {
+            rows.push(
+                json!({"request":metric["id"],"status":"support_unknown","event_index":null}),
+            );
+        }
+        rows[0] = json!({"request":"010C","status":"interrupted","event_index":38});
+        doc["acquisition"] = json!({"protocol":2,"ecu":"486B10","interrupted":true,"results":rows});
+        let root = tempfile::tempdir().unwrap();
+        let receipt = retain(
+            root.path(),
+            "owner",
+            serde_json::from_value(doc.clone()).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(receipt["event_count"], 39);
+        assert_eq!(receipt["acquisition_claim"], doc["acquisition"]);
+        let id = receipt["capture_id"].as_str().unwrap();
+        assert_eq!(
+            inspect(root.path(), "owner", id).unwrap().unwrap()["capture"]["acquisition"],
+            doc["acquisition"]
+        );
+        for index in [39, 64] {
+            let mut invalid = doc.clone();
+            invalid["acquisition"]["results"][0]["event_index"] = json!(index);
+            assert!(validate(&serde_json::from_value(invalid).unwrap()).is_err());
+        }
+        doc["events"] = json!(
+            (0..65)
+                .map(|_| doc["events"][0].clone())
+                .collect::<Vec<_>>()
+        );
+        assert!(validate(&serde_json::from_value(doc).unwrap()).is_err());
     }
     #[test]
     fn symlink_destinations_never_receive_capture_data() {

@@ -4,97 +4,169 @@ import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
 import java.net.ServerSocket
+import java.net.SocketException
 import java.util.Collections
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class ObdReaderTest {
-    private fun simulate(protocol: String = "A6", reply: (String) -> String = { "NO DATA\r" }, test: (Int, List<String>) -> Unit) {
+    private val ecu = ObdEcu(6, "7E8")
+    private fun simulate(protocol: String = "A6", prompt: (String) -> Boolean = { true },
+        afterReply: (String) -> Unit = {}, disconnect: (String) -> Boolean = { false }, reply: (String) -> String = { "NO DATA\r" }, test: (Int, List<String>) -> Unit) {
         ServerSocket(0).use { server ->
+            server.soTimeout = 5000
             val commands = Collections.synchronizedList(mutableListOf<String>())
             val executor = Executors.newSingleThreadExecutor()
             val future = executor.submit {
                 server.accept().use { socket ->
-                    socket.soTimeout = 3000
+                    socket.soTimeout = 4000
                     val input = socket.getInputStream(); val output = socket.getOutputStream()
-                    while (true) {
-                        val command = StringBuilder()
+                    try {
                         while (true) {
-                            val byte = input.read()
-                            if (byte == -1) return@submit
-                            if (byte == 13) break
-                            command.append(byte.toChar())
+                            val command = StringBuilder()
+                            while (true) {
+                                val byte = input.read()
+                                if (byte == -1) return@submit
+                                if (byte == 13) break
+                                command.append(byte.toChar())
+                            }
+                            val cmd = command.toString(); commands += cmd
+                            if (disconnect(cmd)) return@submit
+                            val text = when {
+                                cmd == "ATDPN" -> protocol + "\r"
+                                cmd.startsWith("AT") -> "OK\r"
+                                else -> reply(cmd)
+                            }
+                            // Deliberately fragmented stream, including response/prompt boundaries.
+                            (text + if (prompt(cmd)) ">" else "").chunked(3).forEach {
+                                output.write(it.toByteArray(Charsets.US_ASCII)); output.flush()
+                            }
+                            afterReply(cmd)
                         }
-                        val cmd = command.toString(); commands += cmd
-                        val text = when {
-                            cmd == "ATDPN" -> protocol + "\r"
-                            cmd.startsWith("AT") -> "OK\r"
-                            else -> reply(cmd)
-                        }
-                        output.write((text + ">").toByteArray(Charsets.US_ASCII)); output.flush()
-                    }
+                    } catch (_: SocketException) { /* cancellation closes the client */ }
                 }
             }
             try { test(server.localPort, commands); future.get(5, TimeUnit.SECONDS) }
-            finally { executor.shutdownNow() }
+            finally { server.close(); executor.shutdownNow(); executor.awaitTermination(5, TimeUnit.SECONDS) }
         }
     }
-    @Test fun canSnapshotKeepsNoDataAndDistinctEcuRepliesWithoutWrites() {
-        simulate(reply = { if (it == "010C") "7E8 04 41 0C 1A F8\r7E9 04 41 0C 00 00\r" else "NO DATA\r" }) { port, commands ->
-            val snapshot = runBlocking { ObdReader.snapshot("127.0.0.1", port) }
+    private fun allSupport(command: String) = when (command) {
+        "0100" -> "7E8 06 41 00 FF FF FF FF\r7E9 06 41 00 00 00 00 00\r"
+        "0120" -> "7E8 06 41 20 FF FF FF FF\r"
+        "0140" -> "7E8 06 41 40 FF FF FF FF\r"
+        else -> "NO DATA\r"
+    }
+    @Test fun selectedEcuAcquiresAll24ReviewedQuantitiesAndPreservesExistingReads() {
+        simulate(reply = ::allSupport) { port, commands ->
+            val snapshot = runBlocking { ObdReader.snapshot("127.0.0.1", port, ecu) }
             assertFalse(snapshot.interrupted)
-            assertEquals(22, snapshot.events.size)
+            assertEquals(24, snapshot.results.size)
+            assertTrue(snapshot.results.all { it.status == "no_data" })
+            assertEquals(39, snapshot.events.size)
             assertTrue(snapshot.events.all { it.protocol == 6 })
-            assertEquals("NO DATA\r", snapshot.events[0].text)
-            assertTrue(snapshot.events.first { it.request == "010C" }.text.contains("7E9"))
-            assertEquals("0A", snapshot.events.last().request)
-            assertEquals(listOf("ATD", "ATE0", "ATL0", "ATS1", "ATH1", "ATCAF1", "ATCFC1", "ATSP0", "0100", "ATDPN"), commands.take(10))
-            assertTrue(commands.filterNot { it.startsWith("AT") }.all { it == "0100" || it in ObdReader.requests || it == "0A" })
+            assertEquals(listOf("0100", "0120", "0140"), snapshot.events.take(3).map { it.request })
+            assertTrue(commands.containsAll(ObdPlan.metrics.map { it.request }))
+            assertTrue(commands.containsAll(ObdReader.requests + "0A"))
+            assertTrue(commands.filterNot { it.startsWith("AT") }.all {
+                it in listOf("0100", "0120", "0140", "0A") + ObdReader.requests + ObdPlan.metrics.map { m -> m.request }
+            })
         }
     }
-    @Test fun legacyDoesNotRequestPermanentFaultsOrGuessCan() {
-        simulate(protocol = "A3") { port, commands ->
-            val snapshot = runBlocking { ObdReader.snapshot("127.0.0.1", port) }
-            assertEquals(21, snapshot.events.size)
-            assertTrue(snapshot.events.all { it.protocol == 3 })
-            assertFalse("0A" in commands)
+    @Test fun supportNeverUnionsEcusAndReconnectRechecksSelectedAddress() {
+        simulate(reply = ::allSupport) { port, commands ->
+            val selectedOther = runBlocking { ObdReader.snapshot("127.0.0.1", port, ObdEcu(6, "7E9")) }
+            assertTrue(selectedOther.results.all { it.status == "unsupported" })
+            assertFalse("010C" in commands)
+            assertFalse("0120" in commands)
+        }
+        simulate(reply = { "7E8 06 41 00 00 00 00 00\r" }) { port, commands ->
+            val gone = runBlocking { ObdReader.snapshot("127.0.0.1", port, ObdEcu(6, "7E9")) }
+            assertTrue(gone.results.all { it.status == "support_unknown" })
+            assertFalse("010C" in commands)
         }
     }
-    @Test fun oversizedReplyRetainsOnlyFinishedEarlierEvents() {
-        simulate(reply = { if (it == "0101") "X".repeat(8193) else "NO DATA\r" }) { port, _ ->
-            val snapshot = runBlocking { ObdReader.snapshot("127.0.0.1", port) }
-            assertTrue(snapshot.interrupted)
-            assertEquals(listOf("0100"), snapshot.events.map { it.request })
+    @Test fun discoveryPreservesComplete29BitAndLegacyHeaders() {
+        simulate(protocol = "A7", reply = { "18 DA F1 10 06 41 00 00 10 00 00\r18 DA F1 18 06 41 00 00 00 00 00\r" }) { port, _ ->
+            assertEquals(listOf(ObdEcu(7, "18DAF110"), ObdEcu(7, "18DAF118")),
+                runBlocking { ObdReader.discover("127.0.0.1", port) }.ecus)
+        }
+        simulate(protocol = "A3", reply = { "48 6B 10 41 00 00 10 00 00 AA\r" }) { port, _ ->
+            assertEquals(listOf(ObdEcu(3, "486B10")), runBlocking { ObdReader.discover("127.0.0.1", port) }.ecus)
         }
     }
-    @Test fun invalidProtocolNeverBecomesAnObservation() {
+    @Test fun negativePendingOtherEcuAndMalformedRepliesKeepDistinctStates() {
+        val cases = mapOf("NO DATA\r" to "no_data", "7E8 03 7F 01 78\r" to "response_pending",
+            "7E8 03 7F 01 12\r" to "negative_response", "7E9 04 41 0C 1A F8\r" to "missing_or_malformed_selected_reply",
+            "7E8 03 41 0C 1A\r" to "malformed_selected_reply", "7E8 04 41 0C 1A F8\r" to "reply_retained_unverified")
+        for ((reply, expected) in cases) simulate(reply = { if (it == "0100") "7E8 06 41 00 00 10 00 00\r" else reply }) { port, _ ->
+            val read = runBlocking { ObdReader.snapshot("127.0.0.1", port, ecu) }
+            assertEquals(expected, read.results.first { it.request == "010C" }.status)
+            assertEquals(reply, read.events[1].text)
+            assertTrue(read.results.filter { it.request != "010C" }.all { it.status == "unsupported" })
+        }
+    }
+    @Test fun missingSupportChainIsUnknownAndProtocolChangeStopsPlan() {
+        simulate(reply = { if (it == "0100") "7E8 06 41 00 00 00 00 01\r" else "NO DATA\r" }) { port, commands ->
+            val read = runBlocking { ObdReader.snapshot("127.0.0.1", port, ecu) }
+            assertEquals("support_unknown", read.results.first { it.request == "0146" }.status)
+            assertFalse("0140" in commands)
+            assertFalse("0146" in commands)
+        }
+        simulate(protocol = "A8", reply = ::allSupport) { port, commands ->
+            val read = runBlocking { ObdReader.snapshot("127.0.0.1", port, ecu) }
+            assertTrue(read.interrupted)
+            assertEquals(1, read.events.size)
+            assertFalse("010C" in commands)
+        }
+    }
+    @Test fun timeoutRetainsUnfinishedReplyAndSupportsCleanReconnect() {
+        simulate(prompt = { it != "010C" }, reply = { if (it == "0100") "7E8 06 41 00 00 10 00 00\r" else "7E8 04 41 0C 1A" }) { port, _ ->
+            val read = runBlocking { ObdReader.snapshot("127.0.0.1", port, ecu, commandMillis = 150) }
+            assertTrue(read.interrupted)
+            assertEquals("7E8 04 41 0C 1A", read.events.last().text)
+            assertEquals("interrupted", read.results.first().status)
+        }
+        simulate(reply = ::allSupport) { port, _ ->
+            assertFalse(runBlocking { ObdReader.snapshot("127.0.0.1", port, ecu) }.interrupted)
+        }
+    }
+    @Test fun cancellationRetainsCompletedAndPartialRepliesAndClosesSocket() = runBlocking {
+        val partialSent = CompletableDeferred<Unit>()
+        var retained: ObdRead? = null
+        simulate(prompt = { it != "010C" }, afterReply = { if (it == "010C") partialSent.complete(Unit) }, reply = {
+            if (it == "0100") "7E8 06 41 00 00 10 00 00\r" else "7E8 04 41"
+        }) { port, _ -> runBlocking {
+            val task = launch { ObdReader.snapshot("127.0.0.1", port, ecu, onRetained = { retained = it }) }
+            try { withTimeout(3000) { partialSent.await() } }
+            finally { withTimeout(3000) { task.cancelAndJoin() } }
+            assertTrue(retained!!.interrupted)
+            assertEquals(listOf("0100", "010C"), retained!!.events.map { it.request })
+            // Cancellation can race with socket delivery: preserve exactly the received prefix.
+            assertTrue("7E8 04 41".startsWith(retained!!.events.last().text))
+        } }
+    }
+    @Test fun detachAndOversizedRepliesRetainEarlierSupportEvidence() {
+        for (oversized in listOf(false, true)) simulate(disconnect = { !oversized && it == "010C" }, reply = {
+            if (it == "0100") "7E8 06 41 00 00 10 00 00\r" else "X".repeat(8193)
+        }) { port, _ ->
+            val read = runBlocking { ObdReader.snapshot("127.0.0.1", port, ecu) }
+            assertTrue(read.interrupted)
+            assertEquals("0100", read.events.first().request)
+            assertEquals("010C", read.events.last().request)
+            assertEquals(if (oversized) 8192 else 0, read.events.last().text.length)
+        }
+    }
+    @Test fun invalidProtocolAndHostnamesAreRejected() {
         simulate(protocol = "AB") { port, _ ->
-            assertThrows(java.io.IOException::class.java) { runBlocking { ObdReader.snapshot("127.0.0.1", port) } }
+            assertThrows(java.io.IOException::class.java) { runBlocking { ObdReader.discover("127.0.0.1", port) } }
+        }
+        for (host in listOf("example.com", "999.1.1.1")) assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { ObdReader.discover(host, 35000) }
         }
     }
-    @Test fun hostnamesAreRejectedWithoutDnsOrConnection() {
-        assertThrows(IllegalArgumentException::class.java) { runBlocking { ObdReader.snapshot("example.com", 35000) } }
-        assertThrows(IllegalArgumentException::class.java) { runBlocking { ObdReader.snapshot("999.1.1.1", 35000) } }
-    }
-    @Test fun cancellationClosesSocketDuringMissingPrompt(): Unit = runBlocking {
-        ServerSocket(0).use { server ->
-            val executor = Executors.newSingleThreadExecutor()
-            val connected = CompletableDeferred<Unit>()
-            val future = executor.submit {
-                server.accept().use { socket ->
-                    socket.soTimeout = 2000
-                    val input = socket.getInputStream()
-                    while (input.read() != 13) { }
-                    connected.complete(Unit)
-                    assertEquals(-1, input.read())
-                }
-            }
-            try {
-                val read = launch { ObdReader.snapshot("127.0.0.1", server.localPort) }
-                withTimeout(3000) { connected.await() }
-                read.cancelAndJoin()
-                future.get(3, TimeUnit.SECONDS)
-            } finally { executor.shutdownNow() }
-        }
+    @Test fun ambiguousAndTruncatedSupportNeverAdvertisesAPid() {
+        assertNull(ObdPlan.bitmap("7E8 06 41 00 00 10 00 00\r7E8 06 41 00 00 10 00 00\r", ecu, 0))
+        assertNull(ObdPlan.bitmap("7E8 06 41 00 00 10\r", ecu, 0))
+        assertNull(ObdPlan.bitmap("7E8 06 41 00 00 10 00 00\r7E8 06 41 00 00 10\r", ecu, 0))
     }
 }

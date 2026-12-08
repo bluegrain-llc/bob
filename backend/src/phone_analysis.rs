@@ -106,7 +106,7 @@ fn analyze(
         .ok_or_else(ApiError::invalid)? as u8;
     let request = event["request"].as_str().ok_or_else(ApiError::invalid)?;
     let mut result = json!({"event_index":event_index,"observed_at":event["observed_at"],"request":request,"protocol":protocol,
-        "vehicle_claim":doc["vehicle"],"origin":doc["origin"],"adapter_claim":doc["adapter"],"results":[],
+        "acquisition_claim":doc["acquisition"],"vehicle_claim":doc["vehicle"],"origin":doc["origin"],"adapter_claim":doc["adapter"],"results":[],
         "raw_capture_integrity_verified":true,"source_integrity_verified":source.is_some(),"derived_observation_saved":false,
         "vehicle_verified":false,"metric_configuration_binding":"not_established","healthy_assessment":null,
         "live_vehicle_connection":false,"limits":LIMITS});
@@ -175,9 +175,21 @@ fn analyze(
                     } else {
                         "decoded_source_candidate"
                     };
-                    if status == "decoded_source_candidate" {
+                    let plan = &doc["acquisition"];
+                    let selected = plan.is_null()
+                        || (plan["protocol"] == protocol
+                            && plan["ecu"] == ecu
+                            && plan["results"].as_array().is_some_and(|rows| {
+                                rows.iter().any(|r| {
+                                    r["request"] == request
+                                        && r["event_index"] == event_index
+                                        && r["status"] == "reply_retained_unverified"
+                                })
+                            }));
+                    if status == "decoded_source_candidate" && selected {
                         row["selected_value"] = interpreted["value"].clone();
                     }
+                    row["acquisition_selection_matches"] = json!(selected);
                     row["status"] = json!(status);
                     row["support"] = advertised;
                     row["interpretation"] = interpreted;
@@ -246,7 +258,7 @@ pub(super) fn query_with_roots(
             .capture_id
             .bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-        || q.event_index > 31
+        || q.event_index > 63
         || q.message_offset > 100000
     {
         return Err(ApiError::invalid());
@@ -443,6 +455,20 @@ mod tests {
             "support_not_established"
         );
         assert!(analyze(&doc, 0, 1, Some(&source)).is_err());
+    }
+    #[test]
+    fn acquisition_selection_keeps_other_ecus_and_unfinished_events_unselected() {
+        let (_dir, source) = core_readings::Snapshot::fixture();
+        let mut doc = json!({"events":[e("0100","7E8 06 41 00 00 10 00 00\r7E9 06 41 00 00 10 00 00\r",6),
+            e("010C","7E8 04 41 0C 1A F8\r7E9 04 41 0C 1A F8\r",6)],
+            "acquisition":{"protocol":6,"ecu":"7E9","results":[{"request":"010C","event_index":1,"status":"reply_retained_unverified"}]}});
+        let result = analyze(&doc, 1, 0, Some(&source)).unwrap();
+        assert!(result["results"][0]["selected_value"].is_null());
+        assert_eq!(result["results"][1]["selected_value"], 1726.0);
+        doc["acquisition"]["results"][0]["status"] = json!("interrupted");
+        assert!(
+            analyze(&doc, 1, 0, Some(&source)).unwrap()["results"][1]["selected_value"].is_null()
+        );
     }
     #[test]
     fn native_phone_analysis_pages_replies_without_hiding_duplicate_addresses() {
