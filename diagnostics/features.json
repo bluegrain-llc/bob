@@ -130,13 +130,13 @@
     {
       "id": "installed_calibration_reference_comparison",
       "idea": "Read exact installed software observations and compare them with attributed historical manufacturer configurations before researching an official update",
-      "status": "CAN_09_CALID_CVN_capture_codec_and_historical_Toyota_exact_ID_matcher_implemented",
-      "implementation": "diagnostics.calibration_info; diagnostic_decode_can_calibration; diagnostics.toyota_calibrations; diagnostic_match_toyota_calibration; eight transition references and 17 IDs; typed references in Bob vehicle context",
+      "status": "CAN_and_legacy_09_VIN_CALID_CVN_owner_interpretation_and_historical_Toyota_matcher_implemented",
+      "implementation": "diagnostics.standard_identity; diagnostic_capture_identity; native diagnostics.phone_analysis; diagnostics.calibration_info; diagnostic_decode_can_calibration; diagnostics.toyota_calibrations; diagnostic_match_toyota_calibration; eight transition references and 17 IDs; typed references in Bob vehicle context",
       "sources": [
         "scapy-automotive",
         "toyota-calibration-bulletin-reference"
       ],
-      "remaining": "Physical CAN dongle/ECU validation, legacy Mode 09 sequencing, source-pinned engine/metric binding and current official update data. Retained ECU-associated observation bundles are implemented; their supplied labels and origin remain unverified. Source bulletin scope is selected 2012-2013 Toyota 2GR-FE configurations only. CVN authenticity and software update eligibility are not established. No firmware download or flash executor."
+      "remaining": "Physical dongle/ECU validation, further exact source identity bridges, source-pinned engine/metric binding and current official update data. Retained ECU-associated observation bundles are implemented; their supplied labels and origin remain unverified. Source bulletin scope is selected 2012-2013 Toyota 2GR-FE configurations only. CVN authenticity and software update eligibility are not established. No firmware download or flash executor."
     },
     {
       "id": "historical_update_configuration_references",

@@ -28,3 +28,10 @@ emission-fault decoder retains the respective GPL attribution and source pins.
 SAE J1979 APR2002 selected wire-layout facts are reviewed separately in
 emission-fault-reviews.json. Its copyrighted PDF, scans, tables and prose are
 not bundled. Public mirror access supplies no redistribution license.
+
+Standard Service09 identity additions: Scapy obd/iid/iids.py and python-OBD
+protocol_legacy.py retain the GPL notices above. standard-identity-reviews.json
+records the independent APR2002 Service09 wire-layout facts and source hashes.
+The SAE PDF/scans remain external; no document redistribution grant is asserted.
+VIN syntax/transcription checks reference US49CFR565, official2024edition;
+check-digit success does not establish market applicability or vehicle identity.

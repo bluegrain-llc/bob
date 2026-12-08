@@ -9,7 +9,7 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from . import analysis, applicability, calibration_info, capture_metrics, captures, catalog, chrysler, decode, elm, firmware, fixtures, ford, gm, gm_can_monitors, gm_identity, gm_monitors, gm_parameters, identity, kw1281, legacy_mode06, logger_profiles, mode06, nissan_ecm, plans, readiness, references, ssm, standard_obd, subaru_calibrations, toyota_calibrations, toyota_hybrid, vehicle_info, xgauge
+from . import standard_identity, analysis, applicability, calibration_info, capture_metrics, captures, catalog, chrysler, decode, elm, firmware, fixtures, ford, gm, gm_can_monitors, gm_identity, gm_monitors, gm_parameters, identity, kw1281, legacy_mode06, logger_profiles, mode06, nissan_ecm, plans, readiness, references, ssm, standard_obd, subaru_calibrations, toyota_calibrations, toyota_hybrid, vehicle_info, xgauge
 from . import traverse_recipes, montero_recipes, honda_recipes, coverage_cards, elm_parameters, emission_faults, ford_recipes, silverado_recipes, honda_legacy, honda_suite, plan_metrics, standard_core, toyota_recipes, toyota_catalog, toyota_did, toyota_legacy_read, toyota_vehicle, toyota_vin
 
 LIMIT = 2 * 1024 * 1024
@@ -98,6 +98,7 @@ ONLINE = [tool("vehicle_reference_lookup", "Send the supplied VIN/year or make/m
 
 
 CAPTURE_TOOLS = [
+    tool("diagnostic_capture_identity", "Interpret exact retained owner-scoped Service09 InfoType01..06. Full headers, earlier same-header legacy counts, sequences, padding, CAN item counts, VIN syntax/check digit, CALID and opaque CVN remain separate. Checks raw/source hashes and preserves claims. Historical Toyota exact CALID candidates never select vehicle/engine or establish fitment. No connection or write.", {"capture_id":{"type":"string","minLength":64,"maxLength":64},"event_index":{"type":"integer","minimum":0,"maximum":63}}, ["capture_id","event_index"]),
     tool("diagnostic_capture_standard_profile", "Audit one explicitly selected ECU/protocol/address-extension in an owner-scoped retained capture. Keeps declared routes separate, checks bitmap chain ordering and stops on missing/duplicate/negative/malformed replies; never unions different ECUs' advertised PIDs. Retains PID 01 readiness observations, missing replies, incomplete streams, origin and raw hash. This is supplied capability evidence, not authenticated ECU identity, vehicle-wide catalog readiness or inspection eligibility. No connection or write.", {"capture_id": {"type": "string", "minLength": 64, "maxLength": 64}, "protocol": {"type": "integer", "minimum": 1, "maximum": 9}, "ecu": {"type": "string", "minLength": 3, "maxLength": 8}, "receive_extension": {"type": "integer", "minimum": 0, "maximum": 255}}, ["capture_id", "protocol", "ecu"]),
     tool("diagnostic_capture_decode_metric", "Interpret one explicitly selected retained ECU reply with an exact pinned OBDb source dataset/pointer/hash. Verifies raw capture, source/license hashes and compiled formula; checks request echo, source year conditions and supported addressing. Standard SAEJ1979 Service 01 formulas can decode selected legacy/CAN application bytes without adopting CAN template addresses as fitment. Returns a candidate or blocked reasons; retains debug flags and origin. Does not prove engine/ECU metric support or health. Read-only: does not save results or connect.", {"capture_id": {"type": "string", "minLength": 64, "maxLength": 64}, "event_index": {"type": "integer", "minimum": 0, "maximum": 63}, "message_index": {"type": "integer", "minimum": 0, "maximum": 100000}, "definition_dataset": STRING, "definition_pointer": STRING, "source_sha256": {"type": "string", "minLength": 64, "maxLength": 64}}, ["capture_id", "event_index", "message_index", "definition_dataset", "definition_pointer", "source_sha256"]),
     tool("diagnostic_capture_measurements", "Find explicitly saved attributed decoding candidates or blocked results for the server-configured owner. Rechecks retained result/raw/source evidence and index agreement, without reinterpreting historical values using a new decoder. Preserve origin, debug/year conditions and missing engine/ECU fitment. No connection or write.", {"query": {"type": "string", "maxLength": 256}, "dataset": STRING, "year": {"type": "integer", "minimum": 2000, "maximum": 2099}, "limit": {"type": "integer", "minimum": 1, "maximum": 100}}),
@@ -160,6 +161,8 @@ def call(name, arguments, root, online=False, capture_owner=None, capture_root=N
     if definition is None:
         raise ValueError("Unknown or disabled tool")
     validate(arguments, definition["inputSchema"])
+    if name == "diagnostic_capture_identity":
+        return standard_identity.retained(data_root, capture_owner, source_root=root, **arguments)
     if name == 'diagnostic_traverse_configuration':
         return traverse_recipes.query(**arguments)
     if name == 'diagnostic_traverse_source_response':

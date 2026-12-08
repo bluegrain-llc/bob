@@ -1,0 +1,807 @@
+{
+  "provenance": "Independent generated source vectors from J1979 APR2002 tables89\u2013108 and Scapy IID01\u201306. Not physical captures. Wire checksums are explicit unchecked placeholder00.",
+  "cases": [
+    {
+      "name": "SAE_table91_95_VIN_protocol1",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 1,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902010000003100\r486B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700\r",
+          "protocol": 1,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "3147314A43353434345237323532333637"
+    },
+    {
+      "name": "out_of_order_protocol1",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 1,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902033534343400\r486B104902010000003100\r486B104902053233363700\r486B1049020247314a4300\r486B104902045237323500\r",
+          "protocol": 1,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "3147314A43353434345237323532333637"
+    },
+    {
+      "name": "SAE_table91_95_VIN_protocol2",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902010000003100\r486B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "3147314A43353434345237323532333637"
+    },
+    {
+      "name": "out_of_order_protocol2",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902033534343400\r486B104902010000003100\r486B104902053233363700\r486B1049020247314a4300\r486B104902045237323500\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "3147314A43353434345237323532333637"
+    },
+    {
+      "name": "SAE_table91_95_VIN_protocol3",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 3,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902010000003100\r486B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700\r",
+          "protocol": 3,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "3147314A43353434345237323532333637"
+    },
+    {
+      "name": "out_of_order_protocol3",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 3,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902033534343400\r486B104902010000003100\r486B104902053233363700\r486B1049020247314a4300\r486B104902045237323500\r",
+          "protocol": 3,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "3147314A43353434345237323532333637"
+    },
+    {
+      "name": "SAE_table91_95_VIN_protocol4",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 4,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902010000003100\r486B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700\r",
+          "protocol": 4,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "3147314A43353434345237323532333637"
+    },
+    {
+      "name": "out_of_order_protocol4",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 4,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902033534343400\r486B104902010000003100\r486B104902053233363700\r486B1049020247314a4300\r486B104902045237323500\r",
+          "protocol": 4,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "3147314A43353434345237323532333637"
+    },
+    {
+      "name": "SAE_table91_95_VIN_protocol5",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 5,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902010000003100\r486B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700\r",
+          "protocol": 5,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "3147314A43353434345237323532333637"
+    },
+    {
+      "name": "out_of_order_protocol5",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 5,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902033534343400\r486B104902010000003100\r486B104902053233363700\r486B1049020247314a4300\r486B104902045237323500\r",
+          "protocol": 5,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "3147314A43353434345237323532333637"
+    },
+    {
+      "name": "CAN_VIN_protocol6",
+      "events": [
+        {
+          "request": "0902",
+          "text": "7E81014490201314731\r7E8214a433534343452\r7E82237323532333637\r",
+          "protocol": 6,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 0,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "3147314A43353434345237323532333637"
+    },
+    {
+      "name": "CAN_VIN_protocol7",
+      "events": [
+        {
+          "request": "0902",
+          "text": "18DAF1101014490201314731\r18DAF110214a433534343452\r18DAF1102237323532333637\r",
+          "protocol": 7,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 0,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "3147314A43353434345237323532333637"
+    },
+    {
+      "name": "CAN_VIN_protocol8",
+      "events": [
+        {
+          "request": "0902",
+          "text": "7E81014490201314731\r7E8214a433534343452\r7E82237323532333637\r",
+          "protocol": 8,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 0,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "3147314A43353434345237323532333637"
+    },
+    {
+      "name": "CAN_VIN_protocol9",
+      "events": [
+        {
+          "request": "0902",
+          "text": "18DAF1101014490201314731\r18DAF110214a433534343452\r18DAF1102237323532333637\r",
+          "protocol": 9,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 0,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "3147314A43353434345237323532333637"
+    },
+    {
+      "name": "SAE_table99_102_CALID",
+      "events": [
+        {
+          "request": "0903",
+          "text": "486B1049030400\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0904",
+          "text": "486B104904014a4d422a00\r486B104904023336373600\r486B104904033135303000\r486B104904040000000000\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "4A4D422A333637363135303000000000"
+    },
+    {
+      "name": "SAE_table107_CVN",
+      "events": [
+        {
+          "request": "0905",
+          "text": "486B1049050100\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0906",
+          "text": "486B104906011791bc8200\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "1791BC82"
+    },
+    {
+      "name": "missing_count",
+      "events": [
+        {
+          "request": "0902",
+          "text": "486B104902010000003100\r486B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 0,
+      "expected_status": "identity_held",
+      "expected_raw_hex": null
+    },
+    {
+      "name": "future_count",
+      "events": [
+        {
+          "request": "0902",
+          "text": "486B104902010000003100\r486B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B114902010000003100\r486B1149020247314a4300\r486B114902033534343400\r486B114902045237323500\r486B114902053233363700\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 2,
+      "expected_status": "identity_held",
+      "expected_raw_hex": null
+    },
+    {
+      "name": "partial_VIN",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902010000003100\r486B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "identity_held",
+      "expected_raw_hex": null
+    },
+    {
+      "name": "duplicate_sequence",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902010000003100\r486B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700\r486B104902010000003100\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "identity_held",
+      "expected_raw_hex": null
+    },
+    {
+      "name": "changed_full_header",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902010000003100\r496B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "identity_held",
+      "expected_raw_hex": null
+    },
+    {
+      "name": "nonzero_VIN_fill",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902010100003100\r486B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "identity_held",
+      "expected_raw_hex": null
+    },
+    {
+      "name": "malformed_block",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B1049020100003100\r486B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "identity_held",
+      "expected_raw_hex": null
+    },
+    {
+      "name": "count_mismatch",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010400\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902010000003100\r486B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "identity_held",
+      "expected_raw_hex": null
+    },
+    {
+      "name": "duplicate_count_events",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902010000003100\r486B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 2,
+      "expected_status": "identity_held",
+      "expected_raw_hex": null
+    },
+    {
+      "name": "negative_mixed_with_legacy",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902010000003100\r486B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700\r486B107F091100\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "identity_held",
+      "expected_raw_hex": null
+    },
+    {
+      "name": "CAN_duplicate",
+      "events": [
+        {
+          "request": "0906",
+          "text": "7E80749060100000000\r7E80749060100000000\r",
+          "protocol": 6,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 0,
+      "expected_status": "identity_held",
+      "expected_raw_hex": null
+    },
+    {
+      "name": "CAN_count_length",
+      "events": [
+        {
+          "request": "0906",
+          "text": "7E80749060200000000\r",
+          "protocol": 6,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 0,
+      "expected_status": "identity_held",
+      "expected_raw_hex": null
+    },
+    {
+      "name": "CAN_zero_count",
+      "events": [
+        {
+          "request": "0906",
+          "text": "7E803490600\r",
+          "protocol": 6,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 0,
+      "expected_status": "identity_held",
+      "expected_raw_hex": null
+    },
+    {
+      "name": "CAN_pending",
+      "events": [
+        {
+          "request": "0902",
+          "text": "7E8037f0978\r",
+          "protocol": 6,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 0,
+      "expected_status": "identity_held",
+      "expected_raw_hex": null
+    },
+    {
+      "name": "CAN_incomplete",
+      "events": [
+        {
+          "request": "0902",
+          "text": "7E8 10 14 49 02 01 31 47 31\r",
+          "protocol": 6,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 0,
+      "expected_status": "identity_held",
+      "expected_raw_hex": null
+    },
+    {
+      "name": "retained_Toyota_exact_CALID",
+      "events": [
+        {
+          "request": "0904",
+          "text": "7E81013490401333036\r7E82137373030300000\r7E822000000000000\r",
+          "protocol": 6,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 0,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "33303637373030300000000000000000"
+    },
+    {
+      "name": "retained_CALID_conflicting_source_IDs",
+      "events": [
+        {
+          "request": "0904",
+          "text": "7E81023490402333036\r7E82137373030300000\r7E82200000000000033\r7E82330373137303030\r7E82400000000000000\r7E82500\r",
+          "protocol": 6,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 0,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "33303637373030300000000000000000"
+    },
+    {
+      "name": "retained_CALID_shared_between_ECUs",
+      "events": [
+        {
+          "request": "0904",
+          "text": "7E81013490401333036\r7E82137373030300000\r7E822000000000000\r7E91013490401333036\r7E92137373030300000\r7E922000000000000\r",
+          "protocol": 6,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 0,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "33303637373030300000000000000000"
+    },
+    {
+      "name": "CAN_29bit_CALID",
+      "events": [
+        {
+          "request": "0904",
+          "text": "18DAF1101013490401333036\r18DAF1102137373030300000\r18DAF11022000000000000\r",
+          "protocol": 7,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 0,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "33303637373030300000000000000000"
+    },
+    {
+      "name": "legacy_multiple_CALIDs",
+      "events": [
+        {
+          "request": "0903",
+          "text": "486B1049030800\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0904",
+          "text": "486B104904013330363700\r486B104904023730303000\r486B104904030000000000\r486B104904040000000000\r486B104904053330373100\r486B104904063730303000\r486B104904070000000000\r486B104904080000000000\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "33303637373030300000000000000000"
+    },
+    {
+      "name": "CAN_multiple_opaque_CVNs",
+      "events": [
+        {
+          "request": "0906",
+          "text": "7E8100b490602000000\r7E82100ffffffff\r",
+          "protocol": 6,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 0,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "00000000"
+    },
+    {
+      "name": "independent_responder_count_VIN",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0901",
+          "text": "486B1149010500\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902010000003100\r486B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 2,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "3147314A43353434345237323532333637"
+    },
+    {
+      "name": "independent_responder_count_CALID",
+      "events": [
+        {
+          "request": "0903",
+          "text": "486B1049030400\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0903",
+          "text": "486B1149030400\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0904",
+          "text": "486B104904014a4d422a00\r486B104904023336373600\r486B104904033135303000\r486B104904040000000000\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 2,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "4A4D422A333637363135303000000000"
+    },
+    {
+      "name": "independent_responder_count_CVN",
+      "events": [
+        {
+          "request": "0905",
+          "text": "486B1049050100\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0905",
+          "text": "486B1149050100\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0906",
+          "text": "486B104906011791bc8200\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 2,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "1791BC82"
+    },
+    {
+      "name": "unattributable_malformed_count",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 1,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0901",
+          "text": "486B1Z49010500\r",
+          "protocol": 1,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902010000003100\r486B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700\r",
+          "protocol": 1,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 2,
+      "expected_status": "identity_held",
+      "expected_raw_hex": null
+    },
+    {
+      "name": "CAN_prompt_between_ISOTP_frames",
+      "events": [
+        {
+          "request": "0902",
+          "protocol": 6,
+          "observed_at": "2026-12-08T12:00:00Z",
+          "text": "7E81014490201314731\r>7E8214A433534343452\r7E82237323532333637\r"
+        }
+      ],
+      "event_index": 0,
+      "expected_status": "capture_parse_error",
+      "expected_raw_hex": null,
+      "transport_error": true
+    },
+    {
+      "name": "legacy_prompt_between_identity_blocks",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902010000003100\r>486B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 1,
+      "expected_status": "capture_parse_error",
+      "expected_raw_hex": null,
+      "transport_error": true
+    }
+  ]
+}

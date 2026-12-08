@@ -10,7 +10,7 @@ struct Query {
     event_index: u8,
     message_offset: u32,
 }
-const LIMITS: &str = "Owner-supplied standard OBD interpretation candidates. Reported protocol/address and vehicle labels are unverified. Source ranges are encoding limits, not healthy ranges. Legacy checksum bytes are retained but unchecked. No outgoing route/session identity, installed engine/ECU fitment, complete module scan, vehicle connection, persistent derived observation or programming operation is established. Fault/readiness/identity and freeze-frame interpretation are separate tools.";
+const LIMITS: &str = "Owner-supplied standard OBD interpretation candidates. Reported protocol/address and vehicle labels are unverified. Source ranges are encoding limits, not healthy ranges. Legacy checksum bytes are retained but unchecked. No outgoing route/session identity, installed engine/ECU fitment, complete module scan, vehicle connection, persistent derived observation or programming operation is established. Fault/readiness and freeze-frame interpretation are separate tools.";
 
 fn support(events: &[Value], event_index: usize, protocol: u8, ecu: &str, pid: u8) -> Value {
     let mut base = 0_u8;
@@ -143,7 +143,11 @@ fn analyze(
                 message["status"].clone()
             };
         } else if !core_readings::Snapshot::selected(request) {
-            row["status"] = json!("outside_selected_core_metric_scope");
+            row["status"] = json!(if standard_identity::selected(request) {
+                "see_standard_identity_groups"
+            } else {
+                "outside_selected_core_metric_scope"
+            });
         } else {
             let Some(source) = source else {
                 return Err(ApiError::new(
@@ -309,8 +313,15 @@ pub(super) fn query_with_roots(
         q.message_offset as usize,
         source.as_ref(),
     )?;
+    if standard_identity::selected(request) {
+        result["standard_identity"] =
+            standard_identity::analyze(root, doc, q.event_index as usize)?;
+    }
     result["available"] = json!(true);
     result["capture_id"] = json!(q.capture_id);
+    if result.to_string().len() > 512 * 1024 {
+        return Err(ApiError::invalid());
+    }
     Ok(result)
 }
 
