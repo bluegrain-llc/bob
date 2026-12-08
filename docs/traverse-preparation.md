@@ -44,6 +44,10 @@ interpretation. Timeout, no-data, explicit unsupported and valid negative replie
 remain separate outcomes. Adapter requirements describe capabilities and full
 header/ISO-TP handling; a model year or ELM version cannot select the bitrate.
 
+Runtime tools consume checked JSON qualification and use only the Python standard
+library. The explicit `traverse_recipes.audit()` regenerates that qualification
+from the original YAML with optional PyYAML and checks exact equality.
+
 The original selected fixtures produce 105 exact-route/geometry/value matches,
 five rejected fuel payload geometries and two rejected oil-temperature expected
 values. Multi-ECU TFT captures are evaluated only at the selected definition's

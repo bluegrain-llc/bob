@@ -237,6 +237,10 @@
     "manufacturer-facts.json": {
       "bytes": 22970,
       "sha256": "2f5f94c52ee0a54d878a0b7494f1ff60e0b7932d01957eed0cfbe98e235cc3e0"
+    },
+    "replay-review.json": {
+      "bytes": 88491,
+      "sha256": "4c6af8176d1f0bef6b79710ae5c9d849516a5d59b4ed1ce606b36299270beb51"
     }
   }
 }

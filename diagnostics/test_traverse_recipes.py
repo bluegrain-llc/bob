@@ -1,7 +1,10 @@
 from collections import Counter
+import hashlib
 import json
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -119,9 +122,46 @@ class TraverseTests(unittest.TestCase):
                     original=Path(tmp)/'original';path.rename(original);path.symlink_to(original)
                 elif mode=='traversal':manifest['files']['../escape']=manifest['files'].pop('Chevrolet-Traverse/default.json')
                 elif mode=='size':manifest['files']['Chevrolet-Traverse/default.json']['bytes']=1024*1024+1
-                else:manifest['files']['Chevrolet-Traverse/default.json']['sha256']='0'*64
+                else:
+                    replacement=path.read_bytes()+b' '
+                    path.write_bytes(replacement)
+                    manifest['files']['Chevrolet-Traverse/default.json']={'bytes':len(replacement),'sha256':hashlib.sha256(replacement).hexdigest()}
                 (target/'manifest.json').write_text(json.dumps(manifest))
-                with patch.object(traverse,'EVIDENCE',target),self.assertRaises(ValueError):traverse.query(2025)
+                with patch.object(traverse,'EVIDENCE',target):
+                    if mode=='snapshot':
+                        with self.assertRaisesRegex(ValueError,'differs from reviewed snapshot'):traverse.query(2025)
+                    else:
+                        with self.assertRaises(ValueError):traverse.query(2025)
+
+    def test_runtime_MCP_tools_work_without_site_packages_or_PyYAML(self):
+        script = """
+import importlib.util
+import json
+from pathlib import Path
+from diagnostics import mcp
+assert importlib.util.find_spec('yaml') is None
+config=mcp.call('diagnostic_traverse_configuration',{'year':2025},Path('/unused'))
+args=dict(recipe_id='traverse-source:TRAVERSE_ATF_T',year=2012,protocol=6,
+          transmit_id='7E2',response_ecu='7EA',application_response='6219407D')
+reply=mcp.call('diagnostic_traverse_source_response',args,Path('/unused'))
+no_data=mcp.call('diagnostic_traverse_source_response',dict(args,application_response='',outcome='no_data'),Path('/unused'))
+print(json.dumps([config['checkpoint']['key'],reply['source_interpretation']['value'],no_data['status']]))
+"""
+        result=subprocess.run([sys.executable,'-S','-c',script],cwd=Path(__file__).resolve().parent.parent,
+                              capture_output=True,text=True,timeout=30,check=True)
+        self.assertEqual(json.loads(result.stdout),['traverse-checkpoint:2025',85,'no_data'])
+
+    def test_explicit_source_audit_detects_changed_checked_qualification(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target=Path(tmp)/'evidence';shutil.copytree(traverse.EVIDENCE,target)
+            path=target/'replay-review.json';review=json.loads(path.read_bytes())
+            review['recipes']['traverse-source:TRAVERSE_MAF']['replays'][0]['expected']='changed source expectation'
+            payload=(json.dumps(review)+'\n').encode();path.write_bytes(payload)
+            manifest=json.loads((target/'manifest.json').read_bytes())
+            manifest['files'][path.name]={'bytes':len(payload),'sha256':hashlib.sha256(payload).hexdigest()}
+            (target/'manifest.json').write_text(json.dumps(manifest))
+            with patch.object(traverse,'EVIDENCE',target),self.assertRaisesRegex(ValueError,'differs from original source audit'):
+                traverse.audit()
 
     def test_helper_reference_and_card_expose_manufacturer_selectors_and_gaps(self):
         q=mcp.call('diagnostic_traverse_configuration',{'year':2025,'fact_id':'gm-matrix:2025:LK0'},Path('/unused'))

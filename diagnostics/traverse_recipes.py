@@ -69,14 +69,9 @@ def _source(manifest, name):
 
 def _recipes(manifest, payloads, review):
     selection = json.loads(payloads['Chevrolet-Traverse/fixture-selection.json'])
-    reports = []
-    for name in selection['hashes']:
-        if name.endswith('/command_support.yaml'):
-            report = fixtures.load_yaml(payloads['Chevrolet-Traverse/' + name])
-            year = int(name.split('/')[2])
-            if str(report.get('model_year')) != str(year):
-                raise ValueError('Traverse support report year mismatch')
-            reports.append((name, year, report))
+    reviewed = json.loads(payloads['replay-review.json'])
+    if reviewed.get('schema_version') != 1 or reviewed.get('definition_sha256') != SNAPSHOT:
+        raise ValueError('Unsupported Traverse replay review')
     for ci, command in enumerate(json.loads(payloads['Chevrolet-Traverse/default.json'])['commands']):
         request = {k: v for k, v in command.items() if k != 'signals'}
         cid = commands.identity(request)
@@ -88,12 +83,7 @@ def _recipes(manifest, payloads, review):
                     or not all(re.fullmatch(r'[0-9A-F]{3}', command[k]) for k in ('hdr', 'rax'))):
                 raise ValueError('Unsupported Traverse reviewed geometry')
             examples = [n for n in selection['hashes'] if n.endswith('/commands/' + cid + '.yaml')]
-            support = []
-            for name, year, report in reports:
-                for status in ('supported', 'unsupported'):
-                    for ecu, entries in report.get(status + '_commands_by_ecu', {}).items():
-                        if ecu == command['hdr'] and any(entry.partition(':')[0] == cid for entry in entries):
-                            support.append({'year': year, 'status': status, 'source_ECU_label': ecu, 'source': _source(manifest, 'Chevrolet-Traverse/' + name)})
+            qualification = reviewed['recipes']['traverse-source:' + signal['id']]
             recipe = {'id': 'traverse-source:' + signal['id'], 'signal': signal, 'source_request': request,
                 'command_id': cid, 'source_pointer': f'/commands/{ci}/signals/{si}',
                 'source': _source(manifest, 'Chevrolet-Traverse/default.json'),
@@ -104,9 +94,9 @@ def _recipes(manifest, payloads, review):
                 'application_bytes': 3 + max((s['fmt'].get('bix', 0) + s['fmt']['len'] + 7) // 8 for s in command['signals']),
                 'source_years': sorted({int(n.split('/')[2]) for n in examples}),
                 'examples': [_source(manifest, 'Chevrolet-Traverse/' + n) for n in examples],
-                'quantity_hold': review['quantity_holds'].get(signal['id']), 'source_support_reports': support,
+                'quantity_hold': review['quantity_holds'].get(signal['id']), 'source_support_reports': qualification['source_support_reports'],
                 'transport': TRANSPORT, 'installed_binding': None, 'auto_execute': False}
-            replays = _replay(recipe, payloads)
+            replays = qualification['replays']
             recipe['source_years'] = sorted({r['source_year'] for r in replays if r['status'] == 'matched_exact_route_and_geometry'})
             recipe['source_replay_outcomes'] = {status: sum(r['status'] == status for r in replays) for status in sorted({r['status'] for r in replays})}
             yield recipe
@@ -258,6 +248,28 @@ def _replay(recipe, payloads):
 
 
 def audit():
+    """Regenerate checked runtime JSON from original YAML; PyYAML is audit-only."""
     manifest, payloads, review = inputs()
-    return {'source_replays': [r for recipe in _recipes(manifest, payloads, review) for r in _replay(recipe, payloads)],
+    reports = []
+    selection = json.loads(payloads['Chevrolet-Traverse/fixture-selection.json'])
+    for name in selection['hashes']:
+        if name.endswith('/command_support.yaml'):
+            report = fixtures.load_yaml(payloads['Chevrolet-Traverse/' + name])
+            year = int(name.split('/')[2])
+            if str(report.get('model_year')) != str(year):
+                raise ValueError('Traverse support report year mismatch')
+            reports.append((name, year, report))
+    regenerated = {'schema_version': 1, 'definition_sha256': SNAPSHOT, 'recipes': {}}
+    for recipe in _recipes(manifest, payloads, review):
+        support = []
+        for name, year, report in reports:
+            for status in ('supported', 'unsupported'):
+                for ecu, entries in report.get(status + '_commands_by_ecu', {}).items():
+                    if ecu == recipe['transmit_id'] and any(entry.partition(':')[0] == recipe['command_id'] for entry in entries):
+                        support.append({'year': year, 'status': status, 'source_ECU_label': ecu,
+                                        'source': _source(manifest, 'Chevrolet-Traverse/' + name)})
+        regenerated['recipes'][recipe['id']] = {'source_support_reports': support, 'replays': _replay(recipe, payloads)}
+    if regenerated != json.loads(payloads['replay-review.json']):
+        raise ValueError('Traverse checked replay review differs from original source audit')
+    return {'source_replays': [r for row in regenerated['recipes'].values() for r in row['replays']],
             'installed_bindings': 0, 'limits': LIMITS}
