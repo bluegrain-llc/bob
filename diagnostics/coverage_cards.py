@@ -13,7 +13,7 @@ from pathlib import Path
 import sqlite3
 
 from . import catalog, honda_legacy, honda_suite, oem_cohorts, plan_metrics, standard_core, toyota_catalog, toyota_vehicle, toyota_vin
-from . import ford_recipes, silverado_recipes
+from . import ford_recipes, silverado_recipes, toyota_recipes, toyota_legacy_read
 
 PLAN_PATH = catalog.PACKAGE / 'coverage-plan.json'
 LIMITS = ('Planning/source matrix, not completed vehicle support. EPA rows are retained configuration '
@@ -110,14 +110,19 @@ def build(root):
     for name, spec in ford_manifest['files'].items():
         inputs['repo/diagnostics/ford-evidence/' + name] = spec['sha256']
     for name in ('toyota_catalog.py', 'toyota-catalog-reviews.json', 'toyota_did.py', 'toyota-did-reviews.json',
-                 'toyota_vehicle.py', 'toyota-vehicle-reviews.json', 'toyota_vin.py', 'toyota-vin-reviews.json'):
+                 'toyota_vehicle.py', 'toyota-vehicle-reviews.json', 'toyota_vin.py', 'toyota-vin-reviews.json',
+                 'toyota_recipes.py', 'toyota_legacy_read.py', 'toyota-legacy-read-reviews.json'):
         inputs[name] = sha(catalog.PACKAGE / name)
+    toyota_manifest, _, _ = toyota_recipes.inputs()
+    inputs['repo/diagnostics/toyota-checkpoint-evidence/manifest.json'] = sha(toyota_recipes.EVIDENCE / 'manifest.json')
+    for name, spec in toyota_manifest['files'].items():
+        inputs['repo/diagnostics/toyota-checkpoint-evidence/' + name] = spec['sha256']
     for name in {name for w in WORKFLOWS for name in w['evidence']}:
         inputs[name] = sha(catalog.PACKAGE / name)
     for name in ('android/app/src/main/java/com/bluegrain/garageaid/ObdReader.kt',
                  'android/app/src/main/java/com/bluegrain/garageaid/ObdCaptureStore.kt',
                  'android/app/src/main/java/com/bluegrain/garageaid/ObdSettings.kt',
-                 'backend/src/phone_diagnostics.rs', 'backend/src/toyota_did.rs',
+                 'backend/src/phone_diagnostics.rs', 'backend/src/toyota_did.rs', 'backend/src/toyota_legacy_read.rs',
                  'backend/src/openai_tools.json', 'backend/src/answer_schema.json',
                  'backend/src/conversation.rs', 'backend/src/openai.rs', 'backend/Cargo.toml',
                  'backend/src/core_readings.rs', 'backend/src/elm_capture.rs',
@@ -175,6 +180,17 @@ def build(root):
             'model_year_or_engine_binding': 'not_established',
             'source_PID_is_not_a_service_or_request': True,
             'scope': 'Local source layout metadata only; no prepared value or selector is assigned to this vehicle.'}
+        runtime_review = json.loads(toyota_legacy_read.REVIEW_PATH.read_bytes())
+        runtime_frame = root / review['folder'] / runtime_review['frame_membership_file']
+        if runtime_frame.exists():
+            runtime = toyota_legacy_read.inventory(root)
+            for name, digest in runtime_review['hashes'].items():
+                inputs[runtime_review['folder'] + '/' + name] = digest
+            inputs[review['folder'] + '/' + runtime_review['frame_membership_file']] = runtime_review['frame_membership_sha256']
+            toyota_lead['supplied_P3_P4_read'] = {'reference':'toyota-legacy-runtime:inventory',
+                'MCP_tool':'diagnostic_toyota_legacy_read','native_tool':'diagnostics.toyota_legacy_read',
+                'source_frame_categories':runtime['source_frame_categories'],'installed_ECU_binding':None,
+                'scope':'Exact source frame/entry arithmetic on supplied bytes; checkpoint recipes remain separate from installed engine/ECU joins.'}
         did_review = json.loads((catalog.PACKAGE / 'toyota-did-reviews.json').read_bytes())
         did_membership = root / did_review['folder'] / did_review['membership_file']
         if did_membership.exists():
@@ -262,6 +278,7 @@ def build(root):
                         'installed_engine_ECU_binding': 'not_established',
                         'ford_configuration_preparation': ford_recipes.card(dataset, year, configurations),
                         'silverado_configuration_preparation': silverado_recipes.card(dataset, year, configurations),
+                        'toyota_configuration_preparation': toyota_recipes.card(dataset, year, configurations),
                         'core_quantity_count': len(metrics), 'core_measurements': metrics,
                         'formula_status_counts': dict(formula_statuses),
                         'formula_audit_is_shared_not_repeated_validation': True,

@@ -37,6 +37,7 @@ mod phone_diagnostics;
 mod problem_reports;
 mod store;
 mod toyota_did;
+mod toyota_legacy_read;
 mod toyota_vehicle;
 mod toyota_vin;
 mod vehicles;

@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "reviews": [
+    {
+      "id": "Toyota-EG042-07-Corolla-2005",
+      "dataset": "Toyota-Corolla",
+      "years": [
+        2005
+      ],
+      "engine": "1ZZ-FE",
+      "drivetrain": "2WD",
+      "source": {
+        "provider": "Toyota manufacturer bulletin via NHTSA",
+        "bulletin": "EG042-07",
+        "date": "2007-09-20",
+        "revision_notice_date": "2007-10-18",
+        "url": "https://static.nhtsa.gov/odi/inv/2009/INRD-PE09054-39623P.pdf",
+        "sha256": "ebb3248505cf1d456ca8a3e522e308c783b3b374583629d6a8d300824c83c38e",
+        "applicability_PDF_page": 9,
+        "parts_PDF_page": 10
+      },
+      "ECM_hardware_rows": [
+        {
+          "transmission": "A/T",
+          "previous_2005_part_pattern": "89661-02C0#",
+          "current_in_bulletin_part_number": "89661-02K11"
+        },
+        {
+          "transmission": "A/T",
+          "previous_2005_part_pattern": "89661-02C1#",
+          "current_in_bulletin_part_number": "89661-02K21"
+        },
+        {
+          "transmission": "M/T",
+          "previous_2005_part_pattern": "89661-0Z04#",
+          "current_in_bulletin_part_number": "89661-02K51"
+        }
+      ],
+      "Toyota_source_vehicle_category_route_entry_join": null,
+      "limits": "Historical engine-qualified ECM hardware facts; # remains a source pattern, never expanded into an exact installed identity. Production VIN boundaries have obscured suffixes. No current eligibility, CALID, source vehicle/category mapping, metric compatibility or programming permission. Enclosed obsolete bulletins are not interchangeable with this revision. Copyrighted PDF/prose is not distributed."
+    }
+  ]
+}

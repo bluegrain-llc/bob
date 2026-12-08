@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "kind": "legacy-p3-p4-supplied-read-v2",
+  "base_review_sha256": "47cbd43f11e16cdc3891313f4f57e50b154f0bae7fc8201b6b044a4b02f11553",
+  "decoder_source_id": "toyota-legacy-runtime-research",
+  "repository": "kaikozlov/ghidra_rh850",
+  "commit": "568392fec6746717f170e31470538b27b07bfc58",
+  "folder": "references/kaikozlov--ghidra_rh850",
+  "hashes": {
+    "LICENSE": "9779c4c5e36b9dfa6e80ecf5b0d63c8026e9d2ffd64255523980c43d0210e20b",
+    "tools/techstream/gts/legacy_pid.py": "4a99e440567e8855c751954e74baad02d3bb903616787f2acff98493623b88ef",
+    "tools/techstream/gts/legacy_freeze.py": "8bb17e64f2ecb90c6c4c11ac3071c48d4d16d709047cb3f174f9e2f2952e2ec1",
+    "tools/techstream/native_conversion.py": "d1ed6ee2459f7986b9910245fc210f2b960fb4c006331c173f91db7bba462f1b",
+    "tests/techstream/verify_legacy_pid_response.py": "8fc5ae252b55b6e5d6f1ac0a0fa1e5ec6f64a4f8fe01c940fd4b93796eda6747",
+    "tests/techstream/test_legacy_freeze.py": "45139d2de806b9cd8a7bef8c5ad16a877741870160e080e2a2faa799b0fd9ca9",
+    "tests/techstream/test_native_conversion.py": "04a81987b4c0cfc4b2ac3b4a81c16cbfe4e6e06a60c06b5f94d7bd2c20f8d920"
+  },
+  "allowed_layout": "gtsplus-104",
+  "source_frame_selector": 107,
+  "scalar_width_limit": 32,
+  "page_limit": 1,
+  "limits": "Exact hash-pinned source category/selector0x6B frame and entry membership, supplied application bytes and optional exact source vehicle graph only. Protocol family and support-cache association remain caller claims; no actual transport/ECU observation. Freeze-basic mode demonstrates the separate scalar overload on this supplied PID payload and does not acquire a freeze frame. Packed-time display reports source-derived components, not GUI GetValueEx equivalence. Dynamic/support/state/exception cases stay held. No installed model/year/engine binding, sensor/health, write, connection or programming claim.",
+  "reuse": "MIT-licensed research implementation and tests, Copyright2026 Kai Kozlov; retain NOTICE-Toyota-Legacy-Runtime.txt. Original Toyota catalog remains separate ignored evidence under its existing reuse limits; no OEM database/text redistribution grant is inferred.",
+  "frame_membership_file": "legacy-frame-memberships.json",
+  "frame_membership_sha256": "4d0fecc53eaf46a75769e0dababc261cd62d72ef890faf69814c81d8baf0d344",
+  "request_services": [
+    1,
+    33
+  ]
+}

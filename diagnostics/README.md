@@ -330,8 +330,9 @@ Native AI/helper `diagnostics.query` can read
 `toyota_catalog_inventory_reference` and four selected
 `toyota_legacy_signal_reference` facts. The broader local layout search is
 MCP-only. All six older Toyota cards link this research source without assigning
-a record to their year/engine. No new executable definition or model-year
-coverage is counted. See [reuse limits](NOTICE-Toyota-Catalog-Facts.txt).
+a record to their year/engine. This browser exposes metadata; the separate
+[P3/P4 supplied-response interpreter](../docs/toyota-legacy-preparation.md)
+now prepares exact source frames and numeric recipes without installed fitment. See [reuse limits](NOTICE-Toyota-Catalog-Facts.txt).
 
 ## Toyota P5 supplied-DID calculation
 
@@ -396,7 +397,8 @@ not prepared sensors or supported cars. Native AI/helper references expose an
 independent inventory and four selected P5 descriptors; broader local search
 and calculation use MCP or `diagnostics.toyota_did`. No route/session, installed ECU, model year,
 native-DLL equivalence, healthy assessment or automatic acquisition is established.
-The six older Toyota cards retain their P3/P4 research gaps. See
+The Toyota cards now link separate P3/P4 supplied-response recipes; their
+installed engine/ECU and acquisition bindings remain open. See
 [review policy](toyota-did-reviews.json) and [reuse limits](NOTICE-Toyota-Catalog-Facts.txt).
 
 The default backend tests use generated source fixtures. Two additional source
@@ -2807,3 +2809,10 @@ The small licensed bundle works from a checkout; a full optional source pack is
 still required for existing live Python CLI and manufacturer-PDF workflows.
 MCP and native reference queries expose exact checkpoint/configuration/controller
 and recipe records; no name-based controller selection or arbitrary write exists.
+
+## Toyota P3/P4 supplied-response preparation
+
+See [the current runtime and eighteen checkpoint preparation guide](../docs/toyota-legacy-preparation.md).
+Exact source-frame selection, P3/P4 placement and both conversion contexts now
+have independent native/Python implementations. Installed engine/ECU-to-source
+recipe joins remain an explicit open requirement of issue #35.

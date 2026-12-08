@@ -2194,6 +2194,33 @@
       ],
       "vehicle_review_file": "toyota-vehicle-reviews.json",
       "vin_review_file": "toyota-vin-reviews.json"
+    },
+    {
+      "id": "toyota-legacy-runtime-research",
+      "url": "https://github.com/kaikozlov/ghidra_rh850",
+      "inspected_commit": "568392fec6746717f170e31470538b27b07bfc58",
+      "scope": "P3/P4 supplied-response frame placement, compact support expansion and basic/live integer arithmetic research, not installed vehicle fitment or original DLL equivalence.",
+      "information_types": [
+        "MIT source arithmetic and generated tests",
+        "source selector0x6B request placement",
+        "P4 compact support cache expansion",
+        "live special versus freeze basic overloads"
+      ],
+      "evidence_files": [
+        "LICENSE",
+        "tools/techstream/gts/legacy_pid.py",
+        "tools/techstream/gts/legacy_freeze.py",
+        "tools/techstream/native_conversion.py",
+        "tests/techstream/verify_legacy_pid_response.py",
+        "tests/techstream/test_legacy_freeze.py",
+        "tests/techstream/test_native_conversion.py"
+      ],
+      "reuse": "MIT, Copyright2026 Kai Kozlov; retain NOTICE-Toyota-Legacy-Runtime.txt and bundled LICENSE. Original Toyota OEM catalogs, strings and binaries remain separate and are not distributed.",
+      "implementation": "toyota_legacy_read.py and backend/src/toyota_legacy_read.rs",
+      "limitations": "Supplied bytes only. Exact source frame and category/entry graph do not establish installed year/engine/ECU identity, physical transport, support-cache association, GUI GetValueEx display, healthy thresholds or programming. Dynamic/support/state/exception rows remain held.",
+      "reviewed_at": "2026-12-08",
+      "extraction_method": "Inspect pinned MIT research functions and tests, independently implement bounded frame/arithmetic semantics, and check source-derived numeric selector index against reviewed digest. Retain source and license files; no original DLL execution or OEM text import.",
+      "status": "reviewed_supplied_response_runtime_and_checkpoint_preparation_installed_binding_open"
     }
   ]
 }

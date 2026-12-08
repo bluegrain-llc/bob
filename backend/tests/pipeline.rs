@@ -64,6 +64,24 @@ impl Fixture {
         key: &str,
         conversation_provider: garageaid_backend::ConversationProvider,
     ) -> Self {
+        Self::with_provider_deadline(
+            script,
+            delay,
+            upstream_status,
+            key,
+            conversation_provider,
+            Duration::from_secs(4),
+        )
+        .await
+    }
+    async fn with_provider_deadline(
+        script: &str,
+        delay: Duration,
+        upstream_status: StatusCode,
+        key: &str,
+        conversation_provider: garageaid_backend::ConversationProvider,
+        request_timeout: Duration,
+    ) -> Self {
         let root = tempfile::tempdir().unwrap();
         let bin = root.path().join("codex-test");
         std::fs::write(
@@ -125,7 +143,7 @@ impl Fixture {
             diagnostics_data_root: Some(root.path().join("diagnostics")),
             transcription_timeout: Duration::from_secs(2),
             codex_timeout: Duration::from_millis(500),
-            request_timeout: Duration::from_secs(4),
+            request_timeout,
         };
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
@@ -5558,6 +5576,229 @@ pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(jso
     assert_eq!(
         before,
         std::fs::read(root.join("references.sqlite3")).unwrap()
+    );
+    f.assert_clean();
+}
+
+#[tokio::test]
+async fn toyota_legacy_native_validates_before_missing_source_and_blocks_setup() {
+    let f = Fixture::new("", Duration::ZERO, StatusCode::OK).await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let args = serde_json::json!({"region":"NA","category_id":1,"entry_id":28,"protocol_family":"p3","frame_id":22,"conversion_context":"live_pid","request_hex":"0105","application_response_hex":"410564","support_hex":null,"vehicle_type":10042,"connection_id":715});
+    let response = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Toyota source read",
+                "diagnostics.toyota_legacy_read",
+                args.clone(),
+            ),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    for (key, value) in [
+        ("execute", serde_json::json!(true)),
+        ("entry_id", serde_json::json!(true)),
+        ("vehicle_type", serde_json::Value::Null),
+        ("request_hex", serde_json::json!("2F05")),
+        ("conversion_context", serde_json::json!("freeze_frame")),
+    ] {
+        let mut bad = args.clone();
+        bad[key] = value;
+        let response = f
+            .post_json(
+                "/v1/tools",
+                f.tool_body(
+                    device,
+                    session,
+                    1,
+                    "Toyota source read",
+                    "diagnostics.toyota_legacy_read",
+                    bad,
+                ),
+            )
+            .await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{key}");
+    }
+    let setup = uuid::Uuid::new_v4();
+    f.session(setup, true).await;
+    f.select(device, setup, 2).await;
+    let response = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                setup,
+                2,
+                "Toyota source read",
+                "diagnostics.toyota_legacy_read",
+                args,
+            ),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    f.assert_clean();
+}
+
+#[tokio::test]
+#[ignore = "Requires separately prepared hash-pinned Toyota catalog; GARAGEAID_TOYOTA_TEST_ROOT selects its root"]
+async fn toyota_legacy_prepared_source_reads_reach_authenticated_ai_and_helper() {
+    let script = r#"
+import json
+data=json.loads(sys.stdin.read())
+if not data.get('tool_results'):
+    args=dict(region='NA',category_id=1,entry_id=28,protocol_family='p3',frame_id=22,conversion_context='live_pid',request_hex='0105',application_response_hex='410564',support_hex=None,vehicle_type=10042,connection_id=715)
+    output={'answer':'','tool':'diagnostics.toyota_legacy_read','arguments':json.dumps(args)}
+else:
+    result=data['tool_results'][-1]['result']
+    assert result['status']=='decoded_source_candidate_unselected'
+    assert result['decoded']['value_decimal']=='60'
+    assert result['source_vehicle_association']['vehicle_type']==10042
+    assert result['installed_ECU_binding'] is None and result['selected_value'] is None
+    assert result['request_template_verified'] and not result['transport_validated']
+    output={'answer':json.dumps(result),'tool':'none','arguments':'{}'}
+pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(json.dumps(output))
+"#;
+    let f = Fixture::with_provider_deadline(
+        script,
+        Duration::ZERO,
+        StatusCode::OK,
+        "test-key",
+        garageaid_backend::ConversationProvider::Codex,
+        Duration::from_secs(30),
+    )
+    .await;
+    let root = f.config.diagnostics_root.as_ref().unwrap();
+    let prepare=std::process::Command::new("python3").current_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap()).args(["-c",r#"
+import os,sys,json,shutil,sqlite3
+from pathlib import Path
+from diagnostics import catalog,toyota_catalog,toyota_did,toyota_legacy_read as legacy,toyota_recipes
+source=Path(os.environ.get('GARAGEAID_TOYOTA_TEST_ROOT',str(catalog.DEFAULT_ROOT)))
+root=Path(sys.argv[1]);root.mkdir()
+base=json.loads(toyota_catalog.REVIEW_PATH.read_bytes());did=json.loads(toyota_did.REVIEW_PATH.read_bytes());runtime=json.loads(legacy.REVIEW_PATH.read_bytes())
+for folder,names in [(base['folder'],set(base['hashes'])|set(did['additional_hashes'])|{base['membership_file'],did['membership_file'],runtime['frame_membership_file'],'metadata.json'}),(runtime['folder'],set(runtime['hashes']))]:
+    for name in names:
+        original=source/folder/name;target=root/folder/name;target.parent.mkdir(parents=True,exist_ok=True)
+        if name==base['database']:os.link(original,target)
+        else:shutil.copyfile(original,target)
+with sqlite3.connect(root/'references.sqlite3') as db:
+    db.execute('CREATE TABLE records(kind TEXT,key TEXT,search_text TEXT,definition TEXT)')
+    for row in toyota_recipes.records():
+        raw=json.dumps(row);db.execute('INSERT INTO records VALUES(?,?,?,?)',(row['kind'],row['key'],raw,raw))
+"#,root.to_str().unwrap()]).output().unwrap();
+    assert!(
+        prepare.status.success(),
+        "{}",
+        String::from_utf8_lossy(&prepare.stderr)
+    );
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let ai = f
+        .post_json(
+            "/v1/turns",
+            f.turn_body(device, session, 1, "Interpret Toyota supplied bytes"),
+        )
+        .await;
+    let status = ai.status();
+    let ai: serde_json::Value = ai.json().await.unwrap();
+    assert_eq!(status, StatusCode::OK, "{ai}");
+    let result: serde_json::Value = serde_json::from_str(ai["answer"].as_str().unwrap()).unwrap();
+    let args = serde_json::json!({"region":"NA","category_id":1,"entry_id":28,"protocol_family":"p3","frame_id":22,"conversion_context":"live_pid","request_hex":"0105","application_response_hex":"410564","support_hex":null,"vehicle_type":10042,"connection_id":715});
+    let helper = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Toyota bytes",
+                "diagnostics.toyota_legacy_read",
+                args.clone(),
+            ),
+        )
+        .await;
+    assert_eq!(helper.status(), StatusCode::OK);
+    assert_eq!(helper.json::<serde_json::Value>().await.unwrap(), result);
+    let p4 = serde_json::json!({"region":"NA","category_id":61,"entry_id":5319,"protocol_family":"p4","frame_id":78,"conversion_context":"live_pid","request_hex":"2105","application_response_hex":"610564","support_hex":"01","vehicle_type":10601,"connection_id":56});
+    let helper = f
+        .post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Toyota P4 bytes",
+                "diagnostics.toyota_legacy_read",
+                p4,
+            ),
+        )
+        .await;
+    assert_eq!(helper.status(), StatusCode::OK);
+    let p4: serde_json::Value = helper.json().await.unwrap();
+    assert_eq!(p4["decoded"]["value_decimal"], "60");
+    assert_eq!(p4["source_vehicle_association"]["connection_comm_set"], 9);
+    assert_eq!(p4["source_vehicle_association"]["operation_comm_set"], 1);
+    let lookup=f.post_json("/v1/tools",f.tool_body(device,session,1,"Toyota checkpoint","diagnostics.query",serde_json::json!({"operation":"references","query":"toyota-checkpoint:Toyota-Corolla:2005","dataset":"","year":""}))).await;
+    assert_eq!(lookup.status(), StatusCode::OK);
+    let lookup: serde_json::Value = lookup.json().await.unwrap();
+    assert!(
+        lookup["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["key"] == "toyota-checkpoint:Toyota-Corolla:2005")
+    );
+    let mut bad = args.clone();
+    bad["connection_id"] = serde_json::json!(56);
+    assert_eq!(
+        f.post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Wrong source graph",
+                "diagnostics.toyota_legacy_read",
+                bad
+            )
+        )
+        .await
+        .status(),
+        StatusCode::BAD_REQUEST
+    );
+    let review: serde_json::Value = serde_json::from_str(include_str!(
+        "../../diagnostics/toyota-legacy-read-reviews.json"
+    ))
+    .unwrap();
+    std::fs::write(
+        root.join(review["folder"].as_str().unwrap())
+            .join("tools/techstream/gts/legacy_pid.py"),
+        b"changed",
+    )
+    .unwrap();
+    assert_eq!(
+        f.post_json(
+            "/v1/tools",
+            f.tool_body(
+                device,
+                session,
+                1,
+                "Changed source",
+                "diagnostics.toyota_legacy_read",
+                args
+            )
+        )
+        .await
+        .status(),
+        StatusCode::SERVICE_UNAVAILABLE
     );
     f.assert_clean();
 }

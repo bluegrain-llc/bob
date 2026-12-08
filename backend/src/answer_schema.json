@@ -37,7 +37,8 @@
         "diagnostics.toyota_did",
         "diagnostics.phone_analysis",
         "diagnostics.toyota_vehicle",
-        "diagnostics.toyota_vin"
+        "diagnostics.toyota_vin",
+        "diagnostics.toyota_legacy_read"
       ]
     },
     "arguments": {

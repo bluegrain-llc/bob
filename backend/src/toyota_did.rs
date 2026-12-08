@@ -510,6 +510,94 @@ pub(super) fn checked_vehicle_catalog(
     checked_vehicle_catalog_reviews(root, BASE, REVIEW, extra_bytes)
 }
 
+pub(super) fn checked_legacy_catalog(
+    root: &Path,
+    extra: &[u8],
+) -> Result<(Connection, Value, Value), ApiError> {
+    checked_legacy_catalog_reviews(root, BASE, REVIEW, extra)
+}
+
+pub(super) fn checked_legacy_catalog_reviews(
+    root: &Path,
+    base_bytes: &[u8],
+    did_bytes: &[u8],
+    extra_bytes: &[u8],
+) -> Result<(Connection, Value, Value), ApiError> {
+    let base: Value = serde_json::from_slice(base_bytes).map_err(|_| unavailable())?;
+    let extra: Value = serde_json::from_slice(extra_bytes).map_err(|_| unavailable())?;
+    if extra["kind"] != "legacy-p3-p4-supplied-read-v2"
+        || extra["base_review_sha256"] != digest(base_bytes)
+    {
+        return Err(unavailable());
+    }
+    let source = Catalog::open(root, base_bytes, did_bytes)?;
+    let legacy = pinned(
+        &root
+            .join(safe_relative(text(&base, "folder")?)?)
+            .join(safe_relative(text(&base, "membership_file")?)?),
+        text(&base, "membership_sha256")?,
+        SMALL,
+    )?;
+    let membership: Value = serde_json::from_slice(&legacy).map_err(|_| unavailable())?;
+    if membership["schema_version"] != 1
+        || membership["source_db_sha256"] != base["hashes"][text(&base, "database")?]
+        || membership["categories"].as_object().map(|m| m.len() as u64)
+            != base["membership_categories"].as_u64()
+    {
+        return Err(unavailable());
+    }
+    let folder = root.join(safe_relative(text(&extra, "folder")?)?);
+    for (name, hash) in extra["hashes"].as_object().ok_or_else(unavailable)? {
+        pinned(
+            &folder.join(safe_relative(name)?),
+            hash.as_str().ok_or_else(unavailable)?,
+            SMALL,
+        )?;
+    }
+    // This lane uses base catalog provenance; its P5 preparation dependency is not a P5 decoder binding.
+    let mut provenance = source.provenance;
+    for key in [
+        "did_review_sha256",
+        "did_membership_sha256",
+        "did_limits",
+        "did_reuse",
+    ] {
+        provenance
+            .as_object_mut()
+            .ok_or_else(unavailable)?
+            .remove(key);
+    }
+    provenance["legacy_read_review_sha256"] = json!(digest(extra_bytes));
+    let frame_bytes = pinned(
+        &root
+            .join(safe_relative(text(&base, "folder")?)?)
+            .join(safe_relative(text(&extra, "frame_membership_file")?)?),
+        text(&extra, "frame_membership_sha256")?,
+        SMALL,
+    )?;
+    let frames: Value = serde_json::from_slice(&frame_bytes).map_err(|_| unavailable())?;
+    if frames["schema_version"] != 1
+        || frames["source_db_sha256"] != base["hashes"][text(&base, "database")?]
+    {
+        return Err(unavailable());
+    }
+    let mut members = membership["categories"].clone();
+    members["_frames"] = frames;
+    provenance["frame_membership_sha256"] = extra["frame_membership_sha256"].clone();
+    let mut decoder = json!({});
+    for key in [
+        "decoder_source_id",
+        "repository",
+        "commit",
+        "hashes",
+        "reuse",
+    ] {
+        decoder[key] = extra[key].clone();
+    }
+    provenance["decoder_source"] = decoder;
+    Ok((source.db, members, provenance))
+}
+
 pub(super) fn checked_vehicle_catalog_reviews(
     root: &Path,
     base_bytes: &[u8],
