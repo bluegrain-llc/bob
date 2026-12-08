@@ -8,10 +8,11 @@ This module builds an attributed diagnostic knowledge catalog for common US
 vehicles from model year 2000 onward. It is a separate Python 3.10+ toolset,
 using the standard library for runtime tools. Importing upstream YAML fixtures
 also uses the optional pinned PyYAML dependency. GarageAid's Rust tool executor exposes
-read-only catalog lookup when configured. Android has an explicit Wi-Fi/TCP
-standard snapshot and owner upload; Bluetooth/USB pairing remains unimplemented. A TCP ELM reader
-is implemented and tested against a local stream simulator; no physical dongle,
-coding, actuator or flash operation has been verified.
+read-only catalog lookup when configured. Android provides explicit selected-ECU
+reads through TCP, Classic SPP, the named CX BLE profile and selected FTDI USB
+bridges, with separate owner upload. Stream, GATT and USB serial/permission
+layers are simulator-tested; no physical dongle, coding, actuator or flash
+operation has been verified.
 
 Importing the historical Subaru PDF table uses the system Poppler tools
 `pdftotext` and `pdftocairo`. Offline tools read the compiled SQLite facts and
@@ -982,7 +983,10 @@ for its authenticated owner, with optional dataset/year/query filters. It
 keeps blocked/null results and source conditions visible. Native queries read
 compiled results without rechecking evidence files; their envelope explicitly
 reports that limit. Integrity fields within a stored result describe the checks
-at derivation time. Android Wi-Fi/TCP raw ingestion is now available in source; the native query does not open a vehicle connection. Bluetooth/USB and automatic decoded-summary import remain open. These changes are not deployed.
+at derivation time. Android TCP, Classic SPP, CX BLE and selected FTDI USB raw
+ingestion are available in source; the native query does not open a vehicle
+connection. Other transport profiles and automatic decoded-summary import
+remain open. No deployment was performed for this change.
 
 ## Older Subaru and GM measurements
 
@@ -2468,7 +2472,8 @@ save** starts a fresh connection and checks that protocol and the selected
 address's support again. No automatic connection occurs when the screen opens.
 The port default is an editable convenience, not an adapter capability claim.
 TCP requires no new permissions. The same finite plan is also available through
-Classic SPP and the named OBDLink CX BLE profile; see the capability matrix below.
+Classic SPP, the named OBDLink CX BLE profile and selected FTDI USB bridges; see
+the capability matrix and USB section below.
 
 The finite plan follows the selected ECU's `0100` → `0120` → `0140` support
 chain only when its preceding range advertises continuation. It conditionally
@@ -2508,7 +2513,7 @@ flashing API is exposed.
 reading if the adapter Wi-Fi has no internet; failed upload leaves the private
 local copy available for retry. Local archives preserve earlier snapshots,
 while the current screen exposes the latest snapshot for retry. An archive
-browser, USB and platform Wi-Fi network binding are not implemented.
+browser and platform Wi-Fi network binding are not implemented.
 
 The authenticated endpoint `POST /v1/diagnostics/captures` accepts bounded
 read-only snapshot claims, derives owner from server authorization and rejects
@@ -2670,7 +2675,7 @@ the vendor limits new bonding to the first five minutes after power-on.
 | Classic ELM SPP | Paired device, secure RFCOMM SPP UUID `00001101-0000-1000-8000-00805f9b34fb` | Detected ELM protocols 1–9, if actually supported |
 | OBDLink CX BLE `obdlink_cx_fff0` | Service FFF0; FFF1 notifications and CCCD; FFF2 acknowledged writes | ISO/KWP and CAN, ELM protocols 3–9; no J1850 |
 | Other BLE layouts | Unsupported until a separate sourced profile is added | Never inferred from a name or ELM version |
-| USB OBD | Not implemented | Separate follow-up |
+| USB OBD | FTDI 0403:6001/6015 single serial interface | Explicit UART rate/consent; other bridges and hardware validation remain open |
 
 Bluetooth connections are explicit and finite. Classic connection establishment
 is bounded to 12 seconds and blocking writes to three seconds. BLE serializes
@@ -2704,3 +2709,80 @@ Profile evidence reviewed 2026-12-08:
 These references supply interface facts, not redistributed proprietary software
 or a promise of every OBDLink feature. Preparation remains read-only: no fault
 clearing, coding, actuator or programming commands are exposed.
+
+
+## Android USB serial OBD acquisition
+
+Devices → OBD-II → **USB · FTDI serial ELM** lists attached devices with their
+Android attachment address, VID/PID, profile and permission state. Choose one
+supported device explicitly. Identical bridges remain separate rows; GarageAid
+does not select the first match. Unsupported rows remain visible but disabled.
+Only a single vendor-class interface with one full-speed 64-byte bulk endpoint
+in each direction is accepted. Video-class and composite devices are excluded;
+no camera interface is opened, claimed or reset. The existing USB camera path
+and camera permissions remain separate.
+
+| Prepared bridge profile | VID:PID | UART choices | Vehicle-protocol scope |
+| --- | --- | --- | --- |
+| FT232R-compatible single serial interface | 0403:6001 | 115200 / 38400 / 9600, 8N1, no flow control | Conditional ELM protocols 1–9 |
+| FT-X-compatible single serial interface | 0403:6015 | Same explicit choices | Conditional ELM protocols 1–9 |
+
+VID/PID establishes only a prepared USB bridge lane. It does not prove an ELM
+interpreter, OBD wiring, a particular adapter model or vehicle compatibility.
+Use the UART rate documented for the actual adapter. The initial 115200 value
+is explained in the UI; 38400/9600 are explicit alternatives, without automatic
+baud probing or command replay. Unknown bridges, customized IDs, multiport
+FTDI, high-speed endpoints and other serial drivers remain unsupported.
+
+**Grant USB access** explains and requests Android consent for only the selected
+attachment. It does not open the serial port, connect to an ECU, record media or
+upload. A unique immutable permission action routes its result to the selected device
+and checks current Android permission without relying on mutable fill-in extras.
+Its scoped receiver ignores another device's result and is removed on grant, denial,
+timeout or cancellation. Denial offers the same explicit grant action again.
+Android may still show its permission prompt after GarageAid stops waiting;
+dismiss it before retrying. No broad storage, location or camera grant is added.
+
+**Discover ECUs**, ECU selection and **Read and save** then use the same finite
+planner and immutable raw retention as TCP/SPP/BLE. Each operation claims only
+its selected serial interface with `force=false`, opens a fresh connection and
+releases it afterward. Late detach-listener registrations are closed even if
+detach already closed the connection. FTDI controls configure the UART, not vehicle parameters.
+Each read receives one USB packet and strips its two FTDI status bytes; payload
+is queued within 16 KiB. UART overrun/parity/framing/break errors and their received payload are
+published atomically: reads fail visibly while the raw prefix remains drainable.
+USB polling runs on the acquisition IO coroutine, with no independent producer
+that could publish received bytes after cancellation has saved the capture.
+Status-only UART errors also fail the current operation, including after the
+final response. Unexpected pre-command bytes stay in the failed setup trace;
+a failed post-prompt check preserves the delimiter and trailing raw context.
+Idle/drain checks skip up to 64 consecutive benign header-only packets so they
+cannot hide queued payload or terminal status. Exhausting that bound fails the
+operation visibly instead of accepting an unchecked response or looping forever.
+Bulk reads poll for at most 100 ms; each idle/drain poll uses one ms. Writes are
+bounded to three seconds and individual control transfers to one second.
+Short writes fail without resending. Existing command/session/upload bounds
+still apply. Capture adapter claims include the profile VID/PID and selected
+UART rate without exposing an Android device path or USB serial number.
+
+Detach closes the selected connection, preserves received evidence and clears
+its phone ECU selection. Reattach never resumes or replays the old operation:
+select the device again, grant access if Android requires it, and discover its
+ECUs afresh. No automatic device fallback occurs. Local capture/upload behavior
+and authenticated owner/hash checks remain the shared path.
+
+Preparation is checked with simulated production serial/permission layers,
+including multiple devices, denial, cancellation, timeout, detach/reattach,
+packet boundaries and all 24 conditional quantities. Physical FTDI adapters,
+USB host power/cables and actual Android consent dialogs remain untested;
+future live problem reports supply that hardware evidence.
+
+Primary evidence: [FTDI FT231X default VID/PID, datasheet section 8.1](https://ftdichip.com/wp-content/uploads/2024/05/DS_FT231X.pdf),
+[FTDI FT232R datasheet](https://ftdichip.com/wp-content/uploads/2020/08/DS_FT232R.pdf),
+[FTDI UART divisor encoding, AN_120](https://ftdichip.com/Support/Documents/AppNotes/AN_120_Aliasing_VCP_Baud_Rates.pdf),
+[Android USB host consent and interface ownership](https://developer.android.com/develop/connectivity/usb/host),
+and [Android bounded bulk/control transfers](https://developer.android.com/reference/android/hardware/usb/UsbDeviceConnection).
+The FTDI request/divisor/status geometry was cross-checked against
+[usb-serial-for-android v3.9.0 FtdiSerialDriver](https://github.com/mik3y/usb-serial-for-android/blob/v3.9.0/usbSerialForAndroid/src/main/java/com/hoho/android/usbserial/driver/FtdiSerialDriver.java).
+This implementation uses those protocol facts; no upstream driver dependency,
+OEM definition database or adapter-wide compatibility claim is added.

@@ -32,13 +32,14 @@ internal object ObdReader {
             active()
             if (received >= 16 * 1024) throw IOException("The capture reached its size limit")
             if (System.nanoTime() >= deadline) throw IOException("The capture timed out")
-            if (link.available() != 0) throw IOException("Unexpected adapter data. Reconnect the adapter")
             unfinished = ""
             val until = minOf(deadline, System.nanoTime() + commandMillis * 1_000_000)
             val reply = StringBuilder()
             var promptSeen = false
             var contiguous = true
+            var postPromptFailure = false
             try {
+                if (link.available() != 0) throw IOException("Unexpected adapter data. Reconnect the adapter")
                 val remainingMillis = ((until - System.nanoTime()) / 1_000_000).coerceAtLeast(1)
                 if (withTimeoutOrNull(remainingMillis) { link.write((command + "\r").toByteArray(Charsets.US_ASCII)); true } != true)
                     throw IOException("The adapter write timed out")
@@ -48,7 +49,9 @@ internal object ObdReader {
                     if (byte < 0) throw IOException("The adapter disconnected")
                     if (byte == '>'.code) {
                         promptSeen = true
-                        if (link.available() != 0) throw IOException("Unexpected data after the adapter response")
+                        try {
+                            if (link.available() != 0) throw IOException("Unexpected data after the adapter response")
+                        } catch (error: IOException) { postPromptFailure = true; throw error }
                         return reply.toString()
                     }
                     if (byte !in 9..13 && byte !in 32..126) {
@@ -60,10 +63,12 @@ internal object ObdReader {
                 }
                 throw IOException("The adapter timed out")
             } finally {
+                // Preserve the separator when trailing data/status makes a complete frame fail.
+                if (postPromptFailure && reply.length < 8192) reply.append('>')
                 // A response can arrive before its GATT write acknowledgement or cancellation.
-                while (contiguous && !promptSeen && reply.length < 8192) {
+                while (contiguous && (!promptSeen || postPromptFailure) && reply.length < 8192) {
                     val byte = try { link.pollReceived() } catch (_: IOException) { null } ?: break
-                    if (byte == '>'.code) { promptSeen = true; break }
+                    if (byte == '>'.code && !postPromptFailure) { promptSeen = true; break }
                     if (byte !in 9..13 && byte !in 32..126) break
                     reply.append(byte.toChar()); received++
                 }

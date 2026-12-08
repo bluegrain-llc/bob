@@ -152,11 +152,11 @@ range. Actuator tests, fault clearing, coding, keys and flashing remain
 separate future projects outside this delivery plan.
 
 
-The phone acquisition lane has bounded selected-ECU TCP, Classic SPP and
+The phone acquisition lane has bounded selected-ECU FTDI USB, TCP, Classic SPP and
 OBDLink CX BLE standard reads,
 private local retention, separate owner-authenticated upload and AI/helper raw
 lookup. This supports later user feedback without claiming continuous polling,
-OEM phone routes, arbitrary BLE profiles, USB or physical validation. Exact
+OEM phone routes, arbitrary BLE profiles, other USB bridges or physical validation. Exact
 scope and software checks are in [the phone workflow](README.md#android-wi-fitcp-standard-snapshot).
 
 
