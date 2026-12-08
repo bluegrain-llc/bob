@@ -1,0 +1,620 @@
+{
+  "schema_version": 1,
+  "facts": [
+    {
+      "id": "gm-matrix:2010:LLT",
+      "year": 2010,
+      "market_scope": "GM published matrix; US installed identity unverified",
+      "engine_RPO": "LLT",
+      "displacement_liters": 3.6,
+      "VIN8_source": "V",
+      "transmission_labels": [
+        "A-6",
+        "AWD-Auto - 6"
+      ],
+      "model_group": [
+        "Traverse and sibling models; combined row"
+      ],
+      "row_scope": "combined_model_transmission_row_not_one_to_one",
+      "certification_group": "10OBDG02",
+      "source": {
+        "year": 2010,
+        "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2010/2010%20OBD%20Grouping%20Summary.pdf",
+        "sha256": "1dd19426d714e86da8c6080368aa0dd476966f86cbadef9e65abe17fbcda1cea",
+        "provider": "General Motors",
+        "PDF_page": 1,
+        "reuse": "Independently transcribed identifiers only. Copyrighted PDF, prose and images are not redistributed."
+      },
+      "ECM_part": null,
+      "TCM_part": null,
+      "calibration_ID": null,
+      "read_route": null,
+      "source_caveat": "2010 source says VIN8 V; preserve without using as VIN decoder or correcting from siblings."
+    },
+    {
+      "id": "gm-matrix:2011:LLT",
+      "year": 2011,
+      "market_scope": "GM published matrix; US installed identity unverified",
+      "engine_RPO": "LLT",
+      "displacement_liters": 3.6,
+      "VIN8_source": "D",
+      "transmission_labels": [
+        "MH6",
+        "MY9"
+      ],
+      "model_group": [
+        "Traverse and sibling models; combined row"
+      ],
+      "row_scope": "combined_model_transmission_row_not_one_to_one",
+      "certification_group": "11OBDG06",
+      "source": {
+        "year": 2011,
+        "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2011/2011%20OBD%20GROUP%20SUMMARY.pdf",
+        "sha256": "76aa0c255739cc873324fb95b0d90b534b8217840bac53b9353b35ac75eb2f0f",
+        "provider": "General Motors",
+        "PDF_page": 1,
+        "reuse": "Independently transcribed identifiers only. Copyrighted PDF, prose and images are not redistributed."
+      },
+      "ECM_part": null,
+      "TCM_part": null,
+      "calibration_ID": null,
+      "read_route": null,
+      "source_caveat": null
+    },
+    {
+      "id": "gm-matrix:2012:LLT",
+      "year": 2012,
+      "market_scope": "GM published matrix; US installed identity unverified",
+      "engine_RPO": "LLT",
+      "displacement_liters": 3.6,
+      "VIN8_source": "D",
+      "transmission_labels": [
+        "MH6",
+        "MY9"
+      ],
+      "model_group": [
+        "Traverse and sibling models; combined row"
+      ],
+      "row_scope": "combined_model_transmission_row_not_one_to_one",
+      "certification_group": "12OBDG05B",
+      "source": {
+        "year": 2012,
+        "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2012/2012_OBD_GROUP_SUMMARY.pdf",
+        "sha256": "2a3532efeb656b8e3e8a8f142b7d6be81dce4d3a7e57377b1c37d22aa86c2ccb",
+        "provider": "General Motors",
+        "PDF_page": 2,
+        "reuse": "Independently transcribed identifiers only. Copyrighted PDF, prose and images are not redistributed."
+      },
+      "ECM_part": null,
+      "TCM_part": null,
+      "calibration_ID": null,
+      "read_route": null,
+      "source_caveat": null
+    },
+    {
+      "id": "gm-matrix:2013:LLT",
+      "year": 2013,
+      "market_scope": "GM published matrix; US installed identity unverified",
+      "engine_RPO": "LLT",
+      "displacement_liters": 3.6,
+      "VIN8_source": "D",
+      "transmission_labels": [
+        "M7V",
+        "M7X",
+        "MH6",
+        "MY9"
+      ],
+      "model_group": [
+        "Traverse and sibling models; combined row"
+      ],
+      "row_scope": "combined_model_transmission_row_not_one_to_one",
+      "certification_group": "13OBDG05A",
+      "source": {
+        "year": 2013,
+        "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2013/2013%20OBD%20GROUP%20SUMMARY.pdf",
+        "sha256": "7c9f1161b3fe897dfc5926377dea4cbc009d2373ad64b0d8ec8e520b5e094afb",
+        "provider": "General Motors",
+        "PDF_page": 1,
+        "reuse": "Independently transcribed identifiers only. Copyrighted PDF, prose and images are not redistributed."
+      },
+      "ECM_part": null,
+      "TCM_part": null,
+      "calibration_ID": null,
+      "read_route": null,
+      "source_caveat": null
+    },
+    {
+      "id": "gm-matrix:2014:LLT",
+      "year": 2014,
+      "market_scope": "GM published matrix; US installed identity unverified",
+      "engine_RPO": "LLT",
+      "displacement_liters": 3.6,
+      "VIN8_source": "D",
+      "transmission_labels": [
+        "M7V",
+        "M7X",
+        "MH6",
+        "MY9"
+      ],
+      "model_group": [
+        "Traverse and sibling models; combined row"
+      ],
+      "row_scope": "combined_model_transmission_row_not_one_to_one",
+      "certification_group": "14OBDG06A",
+      "source": {
+        "year": 2014,
+        "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2014/2014%20OBD%20GROUP%20SUMMARY.pdf",
+        "sha256": "090716eefddfb348fa44ba388cd933bb5378c96c0e37464fc37d6a011fc55e78",
+        "provider": "General Motors",
+        "PDF_page": 2,
+        "reuse": "Independently transcribed identifiers only. Copyrighted PDF, prose and images are not redistributed."
+      },
+      "ECM_part": null,
+      "TCM_part": null,
+      "calibration_ID": null,
+      "read_route": null,
+      "source_caveat": null
+    },
+    {
+      "id": "gm-matrix:2015:LLT",
+      "year": 2015,
+      "market_scope": "GM published matrix; US installed identity unverified",
+      "engine_RPO": "LLT",
+      "displacement_liters": 3.6,
+      "VIN8_source": "D",
+      "transmission_labels": [
+        "M7V",
+        "M7X"
+      ],
+      "model_group": [
+        "Traverse and sibling models; combined row"
+      ],
+      "row_scope": "combined_model_transmission_row_not_one_to_one",
+      "certification_group": "15OBDG06",
+      "source": {
+        "year": 2015,
+        "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2015/2015_OBD_GROUP_SUMMARY.pdf",
+        "sha256": "4033c60907ad9d7d4fdf0899f838f248ce4e1a068bb6ba9a161d4cd4974bcf7a",
+        "provider": "General Motors",
+        "PDF_page": 2,
+        "reuse": "Independently transcribed identifiers only. Copyrighted PDF, prose and images are not redistributed."
+      },
+      "ECM_part": null,
+      "TCM_part": null,
+      "calibration_ID": null,
+      "read_route": null,
+      "source_caveat": null
+    },
+    {
+      "id": "gm-matrix:2016:LLT",
+      "year": 2016,
+      "market_scope": "GM published matrix; US installed identity unverified",
+      "engine_RPO": "LLT",
+      "displacement_liters": 3.6,
+      "VIN8_source": "D",
+      "transmission_labels": [
+        "M7V",
+        "M7X"
+      ],
+      "model_group": [
+        "Traverse and sibling models; combined row"
+      ],
+      "row_scope": "combined_model_transmission_row_not_one_to_one",
+      "certification_group": "16OBDG05",
+      "source": {
+        "year": 2016,
+        "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2016/2016_OBD_GROUP_SUMMARY.pdf",
+        "sha256": "4d94cbad2840aaaae3b293a1b6dfd7f7df85c1c4948419b5dedf0b243f777162",
+        "provider": "General Motors",
+        "PDF_page": 3,
+        "reuse": "Independently transcribed identifiers only. Copyrighted PDF, prose and images are not redistributed."
+      },
+      "ECM_part": null,
+      "TCM_part": null,
+      "calibration_ID": null,
+      "read_route": null,
+      "source_caveat": null
+    },
+    {
+      "id": "gm-matrix:2017:LLT",
+      "year": 2017,
+      "market_scope": "GM published matrix; US installed identity unverified",
+      "engine_RPO": "LLT",
+      "displacement_liters": 3.6,
+      "VIN8_source": "D",
+      "transmission_labels": [
+        "M7V",
+        "M7X"
+      ],
+      "model_group": [
+        "Traverse and sibling models; combined row"
+      ],
+      "row_scope": "combined_model_transmission_row_not_one_to_one",
+      "certification_group": "17OBDG03",
+      "source": {
+        "year": 2017,
+        "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2017/2017_OBD_GROUP_SUMMARY.pdf",
+        "sha256": "f295d304f63224cb270b05f8b9c5ffc6301d7643a040281d9f568efd1eab01b6",
+        "provider": "General Motors",
+        "PDF_page": 4,
+        "reuse": "Independently transcribed identifiers only. Copyrighted PDF, prose and images are not redistributed."
+      },
+      "ECM_part": null,
+      "TCM_part": null,
+      "calibration_ID": null,
+      "read_route": null,
+      "source_caveat": null
+    },
+    {
+      "id": "gm-matrix:2018:LTGg",
+      "year": 2018,
+      "market_scope": "GM published matrix; US installed identity unverified",
+      "engine_RPO": "LTGg",
+      "displacement_liters": 2.0,
+      "VIN8_source": "X",
+      "transmission_labels": [
+        "M3V"
+      ],
+      "model_group": [
+        "Chevrolet Traverse"
+      ],
+      "row_scope": "Traverse_specific_row",
+      "certification_group": "18OBDG03A",
+      "source": {
+        "year": 2018,
+        "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2018/2018_OBD_GROUP_SUMMARY.pdf",
+        "sha256": "e80f08c1e0bf7b40683d112228782967f65b8b0df1dc6b17365ec53f1aeeae31",
+        "provider": "General Motors",
+        "PDF_page": 2,
+        "reuse": "Independently transcribed identifiers only. Copyrighted PDF, prose and images are not redistributed."
+      },
+      "ECM_part": null,
+      "TCM_part": null,
+      "calibration_ID": null,
+      "read_route": null,
+      "source_caveat": null
+    },
+    {
+      "id": "gm-matrix:2018:LFY",
+      "year": 2018,
+      "market_scope": "GM published matrix; US installed identity unverified",
+      "engine_RPO": "LFY",
+      "displacement_liters": 3.6,
+      "VIN8_source": "W",
+      "transmission_labels": [
+        "M3W",
+        "M3V"
+      ],
+      "model_group": [
+        "Traverse and sibling models; combined row"
+      ],
+      "row_scope": "combined_model_transmission_row_not_one_to_one",
+      "certification_group": "18OBDG03A",
+      "source": {
+        "year": 2018,
+        "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2018/2018_OBD_GROUP_SUMMARY.pdf",
+        "sha256": "e80f08c1e0bf7b40683d112228782967f65b8b0df1dc6b17365ec53f1aeeae31",
+        "provider": "General Motors",
+        "PDF_page": 3,
+        "reuse": "Independently transcribed identifiers only. Copyrighted PDF, prose and images are not redistributed."
+      },
+      "ECM_part": null,
+      "TCM_part": null,
+      "calibration_ID": null,
+      "read_route": null,
+      "source_caveat": null
+    },
+    {
+      "id": "gm-matrix:2019:LTGg",
+      "year": 2019,
+      "market_scope": "GM published matrix; US installed identity unverified",
+      "engine_RPO": "LTGg",
+      "displacement_liters": 2.0,
+      "VIN8_source": "X",
+      "transmission_labels": [
+        "M3V"
+      ],
+      "model_group": [
+        "Chevrolet Traverse"
+      ],
+      "row_scope": "Traverse_specific_row",
+      "certification_group": "19OBDG03B",
+      "source": {
+        "year": 2019,
+        "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2019/2019_OBD_GROUP_SUMMARY.pdf",
+        "sha256": "a59c176c17c00e0acf583e916ab61985d2c0b5e3e40f19fa28c350797425461c",
+        "provider": "General Motors",
+        "PDF_page": 2,
+        "reuse": "Independently transcribed identifiers only. Copyrighted PDF, prose and images are not redistributed."
+      },
+      "ECM_part": null,
+      "TCM_part": null,
+      "calibration_ID": null,
+      "read_route": null,
+      "source_caveat": null
+    },
+    {
+      "id": "gm-matrix:2019:LFY",
+      "year": 2019,
+      "market_scope": "GM published matrix; US installed identity unverified",
+      "engine_RPO": "LFY",
+      "displacement_liters": 3.6,
+      "VIN8_source": "W",
+      "transmission_labels": [
+        "M3W",
+        "M3V"
+      ],
+      "model_group": [
+        "Traverse and sibling models; combined row"
+      ],
+      "row_scope": "combined_model_transmission_row_not_one_to_one",
+      "certification_group": "19OBDG03B",
+      "source": {
+        "year": 2019,
+        "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2019/2019_OBD_GROUP_SUMMARY.pdf",
+        "sha256": "a59c176c17c00e0acf583e916ab61985d2c0b5e3e40f19fa28c350797425461c",
+        "provider": "General Motors",
+        "PDF_page": 3,
+        "reuse": "Independently transcribed identifiers only. Copyrighted PDF, prose and images are not redistributed."
+      },
+      "ECM_part": null,
+      "TCM_part": null,
+      "calibration_ID": null,
+      "read_route": null,
+      "source_caveat": null
+    },
+    {
+      "id": "gm-matrix:2020:LFY",
+      "year": 2020,
+      "market_scope": "GM published matrix; US installed identity unverified",
+      "engine_RPO": "LFY",
+      "displacement_liters": 3.6,
+      "VIN8_source": "W",
+      "transmission_labels": [
+        "M3W",
+        "M3V"
+      ],
+      "model_group": [
+        "Traverse and sibling models; combined row"
+      ],
+      "row_scope": "combined_model_transmission_row_not_one_to_one",
+      "certification_group": "20OBDG03A",
+      "source": {
+        "year": 2020,
+        "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2020/2020_OBD_GROUP_SUMMARY.pdf",
+        "sha256": "5c7c62492a4b629ad7f98510f286e6d09eb74117cf8ff62f73041704df820190",
+        "provider": "General Motors",
+        "PDF_page": 2,
+        "reuse": "Independently transcribed identifiers only. Copyrighted PDF, prose and images are not redistributed."
+      },
+      "ECM_part": null,
+      "TCM_part": null,
+      "calibration_ID": null,
+      "read_route": null,
+      "source_caveat": null
+    },
+    {
+      "id": "gm-matrix:2021:LFY",
+      "year": 2021,
+      "market_scope": "GM published matrix; US installed identity unverified",
+      "engine_RPO": "LFY",
+      "displacement_liters": 3.6,
+      "VIN8_source": "W",
+      "transmission_labels": [
+        "M3V"
+      ],
+      "model_group": [
+        "Chevrolet Traverse"
+      ],
+      "row_scope": "Traverse_specific_row",
+      "certification_group": "21OBDG03C",
+      "source": {
+        "year": 2021,
+        "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2021/2021_OBD_GROUP_SUMMARY.pdf",
+        "sha256": "1ca2384f2bd47844990226358050cfd6ea23341ed34483af6056bc61f493cf6e",
+        "provider": "General Motors",
+        "PDF_page": 5,
+        "reuse": "Independently transcribed identifiers only. Copyrighted PDF, prose and images are not redistributed."
+      },
+      "ECM_part": null,
+      "TCM_part": null,
+      "calibration_ID": null,
+      "read_route": null,
+      "source_caveat": null
+    },
+    {
+      "id": "gm-matrix:2022:LFY",
+      "year": 2022,
+      "market_scope": "GM published matrix; US installed identity unverified",
+      "engine_RPO": "LFY",
+      "displacement_liters": 3.6,
+      "VIN8_source": "W",
+      "transmission_labels": [
+        "M3V"
+      ],
+      "model_group": [
+        "Chevrolet Traverse"
+      ],
+      "row_scope": "Traverse_specific_row",
+      "certification_group": "22OBDG03C",
+      "source": {
+        "year": 2022,
+        "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2022/2022_OBD_GROUP_SUMMARY.pdf",
+        "sha256": "993addeca145a2980782e510f0ec17adb4a3559583963a05ea4671c90e7190c3",
+        "provider": "General Motors",
+        "PDF_page": 3,
+        "reuse": "Independently transcribed identifiers only. Copyrighted PDF, prose and images are not redistributed."
+      },
+      "ECM_part": null,
+      "TCM_part": null,
+      "calibration_ID": null,
+      "read_route": null,
+      "source_caveat": null
+    },
+    {
+      "id": "gm-matrix:2023:LFY",
+      "year": 2023,
+      "market_scope": "GM published matrix; US installed identity unverified",
+      "engine_RPO": "LFY",
+      "displacement_liters": 3.6,
+      "VIN8_source": "W",
+      "transmission_labels": [
+        "M3V"
+      ],
+      "model_group": [
+        "Chevrolet Traverse"
+      ],
+      "row_scope": "Traverse_specific_row",
+      "certification_group": "23OBDG03C",
+      "source": {
+        "year": 2023,
+        "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2023/2023_OBD_GROUP_SUMMARY.pdf",
+        "sha256": "e900b944506bf4ef5b6e6b27e44e1f6e9a03f5fe480d59763d3a4ace9f8c257c",
+        "provider": "General Motors",
+        "PDF_page": 2,
+        "reuse": "Independently transcribed identifiers only. Copyrighted PDF, prose and images are not redistributed."
+      },
+      "ECM_part": null,
+      "TCM_part": null,
+      "calibration_ID": null,
+      "read_route": null,
+      "source_caveat": null
+    },
+    {
+      "id": "gm-matrix:2024:LK0",
+      "year": 2024,
+      "market_scope": "GM published matrix; US installed identity unverified",
+      "engine_RPO": "LK0",
+      "displacement_liters": 2.5,
+      "VIN8_source": "S",
+      "transmission_labels": [
+        "MF8"
+      ],
+      "model_group": [
+        "Chevrolet Traverse"
+      ],
+      "row_scope": "Traverse_specific_row",
+      "certification_group": "24OBDG03A Part 1",
+      "source": {
+        "year": 2024,
+        "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2024/2024%20Engine%20&%20Transmission%20Diagnostic%20Parameter%20File%20Matrix.pdf",
+        "sha256": "8fa3862a3f2581cf86a287d1236be8bf92b902eb4025fb1f2e79521c08583f54",
+        "provider": "General Motors",
+        "PDF_page": 1,
+        "reuse": "Independently transcribed identifiers only. Copyrighted PDF, prose and images are not redistributed."
+      },
+      "ECM_part": null,
+      "TCM_part": null,
+      "calibration_ID": null,
+      "read_route": null,
+      "source_caveat": null
+    },
+    {
+      "id": "gm-matrix:2025:LK0",
+      "year": 2025,
+      "market_scope": "GM published matrix; US installed identity unverified",
+      "engine_RPO": "LK0",
+      "displacement_liters": 2.5,
+      "VIN8_source": "S",
+      "transmission_labels": [
+        "MF8"
+      ],
+      "model_group": [
+        "Chevrolet Traverse"
+      ],
+      "row_scope": "Traverse_specific_row",
+      "certification_group": "25OBDG03A",
+      "source": {
+        "year": 2025,
+        "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2025/2025%20Engine%20&%20Transmission%20Diagnostic%20Parameter%20File%20Matrix.pdf",
+        "sha256": "d878116718f2d96e75a73b662fce1f1ded7f1d1e4d7c9c2ed350b29f17809ba5",
+        "provider": "General Motors",
+        "PDF_page": 1,
+        "reuse": "Independently transcribed identifiers only. Copyrighted PDF, prose and images are not redistributed."
+      },
+      "ECM_part": null,
+      "TCM_part": null,
+      "calibration_ID": null,
+      "read_route": null,
+      "source_caveat": null
+    }
+  ],
+  "monitor_documents": {
+    "2010-engine": {
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2010/10OBDG02%20Engine%20Diagnostics.pdf",
+      "sha256": "7c37a319aad4aabfc6a7421e211102fddf4203371c7f7a787801264e25aa976e",
+      "provider": "General Motors",
+      "example_DTC": "P0101",
+      "reviewed_PDF_pages": [
+        38
+      ],
+      "scope": "Family/group monitor reference only. No exact calibration, DID, healthy limit or installed monitor-support binding. A document can contain multiple controller and transmission families.",
+      "reuse": "Independently summarized identifiers only; copyrighted PDF/prose/images not distributed.",
+      "example_section": "LLT Unique Section"
+    },
+    "2010-trans": {
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2010/10OBDG02%20TRANS%20Diagnostics.pdf",
+      "sha256": "fb6fb44f07e58a71d2dd74f50e96b73ca4ca6346644837d4a142b7dedc093e88",
+      "provider": "General Motors",
+      "example_DTC": "P0711",
+      "reviewed_PDF_pages": [
+        4
+      ],
+      "scope": "Family/group monitor reference only. No exact calibration, DID, healthy limit or installed monitor-support binding. A document can contain multiple controller and transmission families.",
+      "reuse": "Independently summarized identifiers only; copyrighted PDF/prose/images not distributed.",
+      "example_section": "Main section; exact TCM identity absent"
+    },
+    "2015-engine": {
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2015/15OBDG06%20Engine%20Diagnostics.pdf",
+      "sha256": "a4e6865046d37aff969e7c7fa4d783158cde98b8245be3d4581dcc6eec6f9196",
+      "provider": "General Motors",
+      "example_DTC": "P0101",
+      "reviewed_PDF_pages": [
+        54
+      ],
+      "scope": "Family/group monitor reference only. No exact calibration, DID, healthy limit or installed monitor-support binding. A document can contain multiple controller and transmission families.",
+      "reuse": "Independently summarized identifiers only; copyrighted PDF/prose/images not distributed.",
+      "example_section": "ECM initial DTC summary; exact ECM identity absent"
+    },
+    "2015-trans": {
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2015/15OBDG06%20Transmission%20Diagnostics.pdf",
+      "sha256": "768a15b18b4fd46a9b75ba944e459bec413bef9d2549a55942ea12c36b9b2143",
+      "provider": "General Motors",
+      "example_DTC": "P0711",
+      "reviewed_PDF_pages": [
+        10
+      ],
+      "scope": "Family/group monitor reference only. No exact calibration, DID, healthy limit or installed monitor-support binding. A document can contain multiple controller and transmission families.",
+      "reuse": "Independently summarized identifiers only; copyrighted PDF/prose/images not distributed.",
+      "example_section": "MYA Common section; not a M7V/M7X controller assignment"
+    },
+    "2020-monitor": {
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2020/20OBDG03A%20Diagnostics.pdf",
+      "sha256": "c253f701bab83ecee7854acd7e9b3bdaf78a6f68ba6a1ac1ed5652b31b8a50f3",
+      "provider": "General Motors",
+      "example_DTC": "P0711",
+      "reviewed_PDF_pages": [
+        870
+      ],
+      "scope": "Family/group monitor reference only. No exact calibration, DID, healthy limit or installed monitor-support binding. A document can contain multiple controller and transmission families.",
+      "reuse": "Independently summarized identifiers only; copyrighted PDF/prose/images not distributed.",
+      "example_section": "TCM T87A 9 Speed FWD section; exact Traverse installed controller join absent"
+    },
+    "2025-monitor": {
+      "url": "https://gsi.ext.gm.com/gmspo/mode6/pdf/2025/25OBDG03A.pdf",
+      "sha256": "e27ff085f53231c50733fc2887123ca61052ce508f47f42a4bca0a3947ac36c9",
+      "provider": "General Motors",
+      "example_DTC": "P0711",
+      "reviewed_PDF_pages": [
+        1093
+      ],
+      "scope": "Family/group monitor reference only. No exact calibration, DID, healthy limit or installed monitor-support binding. A document can contain multiple controller and transmission families.",
+      "reuse": "Independently summarized identifiers only; copyrighted PDF/prose/images not distributed.",
+      "example_section": "TCM summary; exact controller identity absent"
+    }
+  },
+  "missing_years": {
+    "2009": "Matrix uses GMT-561 BrandND rather than literal Traverse; no alias join accepted.",
+    "2026": "No 2026 manufacturer matrix retained; do not extend 2025."
+  }
+}

@@ -10,7 +10,7 @@ import sqlite3
 import sys
 
 from . import analysis, applicability, calibration_info, capture_metrics, captures, catalog, chrysler, decode, elm, firmware, fixtures, ford, gm, gm_can_monitors, gm_identity, gm_monitors, gm_parameters, identity, kw1281, legacy_mode06, logger_profiles, mode06, nissan_ecm, plans, readiness, references, ssm, standard_obd, subaru_calibrations, toyota_calibrations, toyota_hybrid, vehicle_info, xgauge
-from . import montero_recipes, honda_recipes, coverage_cards, elm_parameters, emission_faults, ford_recipes, silverado_recipes, honda_legacy, honda_suite, plan_metrics, standard_core, toyota_recipes, toyota_catalog, toyota_did, toyota_legacy_read, toyota_vehicle, toyota_vin
+from . import traverse_recipes, montero_recipes, honda_recipes, coverage_cards, elm_parameters, emission_faults, ford_recipes, silverado_recipes, honda_legacy, honda_suite, plan_metrics, standard_core, toyota_recipes, toyota_catalog, toyota_did, toyota_legacy_read, toyota_vehicle, toyota_vin
 
 LIMIT = 2 * 1024 * 1024
 PROTOCOLS = {"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
@@ -26,6 +26,8 @@ def tool(name, description, properties, required=(), online=False):
 
 TOOLS = [
     tool('diagnostic_toyota_configuration', 'Inspect all 18 pinned Camry/Corolla/RAV4 checkpoint preparations, paged ten EPA rows at a time. Exact source graph/frame/entry numeric examples and opendbc ECU firmware remain separate from installed engine/ECU joins. Source vehicle IDs and VIN11 matches do not establish year/fitment. Read only; no automatic enhanced polling.', {'dataset':{'type':'string','enum':list(toyota_recipes.DATASETS)}, 'year':{'type':'integer','enum':list(toyota_recipes.YEARS)}, 'epa_id':STRING, 'offset':{'type':'integer','minimum':0,'maximum':1000}}, ['dataset','year']),
+    tool('diagnostic_traverse_configuration', 'Inspect exact US Traverse2009-2026 EPA rows and manufacturer matrix facts independently. Optional exact fact selector preserves grouped transmissions and unresolved installed ECU/calibration joins. Separate thermal routes, quantity holds and module gaps; no connection.', {'year':{'type':'integer','enum':list(traverse_recipes.YEARS)},'epa_id':STRING,'fact_id':STRING}, ['year']),
+    tool('diagnostic_traverse_source_response', 'Interpret supplied application bytes for an exact non-held Traverse source-year recipe, observed11-bit CAN protocol and transmit/response ECU. Debug/unsupported/missing-year/quantity states are held; no installed fitment or selected vehicle value. No adapter IO.', {'recipe_id':STRING,'year':{'type':'integer','enum':list(traverse_recipes.YEARS)},'protocol':{'type':'integer','enum':[6,8]},'transmit_id':STRING,'response_ecu':STRING,'application_response':{'type':'string','maxLength':128},'outcome':{'type':'string','enum':['reply','no_data','timeout','unsupported']}}, ['recipe_id','year','protocol','transmit_id','response_ecu']),
     tool('diagnostic_montero_configuration', 'Inspect exact US Montero 2000-2006 EPA rows and historical manufacturer PCM/ROM facts. Montero Sport and foreign aliases stay separate; enhanced engine, transmission, ABS, SRS and body read bindings remain explicit gaps.', {'year':{'type':'integer','enum':list(montero_recipes.YEARS)},'epa_id':STRING}, ['year']),
     tool('diagnostic_montero_identity', 'Match supplied exact year/market/PCM/engine and optional A/T ROM labels to historical Mitsubishi facts. A match is not a wire identity, installed configuration binding, read recipe or update recommendation.', {'year':{'type':'integer','enum':list(montero_recipes.YEARS)},'market':{'type':'string','enum':['US_unspecified','Puerto_Rico']},'PCM_part':STRING,'engine_ROM':STRING,'AT_ROM':STRING}, ['year','market','PCM_part','engine_ROM']),
     tool('diagnostic_montero_mut_source', 'Interpret source-only libmut raw two-byte serial replies; Montero fitment is unproven. One-byte requests, 15625-baud OpenPort source requirements and unchecked first reply byte remain visible. Never connects, polls or returns a selected vehicle value.', {'recipe_id':STRING,'request_hex':STRING,'reply_hex':{'type':'string','maxLength':16},'controller':{'type':'string','enum':['engine','transmission','ABS','SRS','body']},'outcome':{'type':'string','enum':['reply','timeout','no_data']}}, ['recipe_id','request_hex','reply_hex','controller']),
@@ -158,6 +160,10 @@ def call(name, arguments, root, online=False, capture_owner=None, capture_root=N
     if definition is None:
         raise ValueError("Unknown or disabled tool")
     validate(arguments, definition["inputSchema"])
+    if name == 'diagnostic_traverse_configuration':
+        return traverse_recipes.query(**arguments)
+    if name == 'diagnostic_traverse_source_response':
+        return traverse_recipes.inspect(**arguments)
     if name == 'diagnostic_montero_configuration':
         return montero_recipes.query(**arguments)
     if name == 'diagnostic_montero_identity':

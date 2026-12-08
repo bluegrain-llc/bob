@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "traverse-preparation-v1",
+  "signals": [
+    "TRAVERSE_ATF_T_VAR_1",
+    "TRAVERSE_ATF_T_VAR_3",
+    "TRAVERSE_ATF_T_VAR_8",
+    "TRAVERSE_ATF_T",
+    "TRAVERSE_ATF_T_VAR_6",
+    "TRAVERSE_TF_T_FLTED",
+    "TRAVERSE_ATF_T_VAR_7",
+    "TRAVERSE_ATF_T_VAR_5",
+    "TRAVERSE_MAF",
+    "TRAVERSE_EOT",
+    "TRAVERSE_EOT_CALC",
+    "TRAVERSE_EOP_DA11",
+    "TRAVERSE_EOT_DA11",
+    "TRAVERSE_ETHANOL_CONTENT_FUEL",
+    "TRAVERSE_FUEL_RATE",
+    "TRAVERSE_TOTAL_FUEL_CONSUMPTION_RATE",
+    "TRAVERSE_REMAINING_OIL_LIFE",
+    "TRAVERSE_FUEL_T",
+    "TRAVERSE_FUEL_INJECTION_C1",
+    "TRAVERSE_FUEL_INJECTION_C2",
+    "TRAVERSE_TQ_CONV_CLU_SLIP_SPD",
+    "TRAVERSE_TC_SLIP_VSS"
+  ],
+  "quantity_holds": {
+    "TRAVERSE_FUEL_RATE": "Source names a rate but unit is liters; time basis unresolved.",
+    "TRAVERSE_FUEL_INJECTION_C1": "Cylinder1 scale differs from cylinder2; never normalize or borrow.",
+    "TRAVERSE_REMAINING_OIL_LIFE": "Source allows255 percent; no healthy or maintenance conclusion.",
+    "TRAVERSE_TOTAL_FUEL_CONSUMPTION_RATE": "Source examples have four data bytes but definition covers two; trailing quantity unreviewed. No truncation or guessed layout."
+  }
+}

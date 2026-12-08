@@ -1,0 +1,14 @@
+command_id: 7E0.7E8.220010|fc=1
+test_cases:
+- expected_values:
+    TRAVERSE_MAF: 6.35
+  response: 7E805620010027B
+- expected_values:
+    TRAVERSE_MAF: 7.63
+  response: 7E80562001002FB
+- expected_values:
+    TRAVERSE_MAF: 23.29
+  response: '7E8056200100919'
+- expected_values:
+    TRAVERSE_MAF: 38.27
+  response: 7E8056200100EF3
