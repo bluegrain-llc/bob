@@ -18,8 +18,9 @@ internal class BackendException(val code: String, message: String) : IOException
     }
 }
 class BackendClient(private val prefs: GarageAidPreferences) {
+    private val connection = prefs.connection
     private val client = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(155, TimeUnit.SECONDS).callTimeout(160, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).pingInterval(15, TimeUnit.SECONDS).build()
-    private val socket = TurnSocket(client, prefs)
+    private val socket = TurnSocket(client, prefs, connection)
     suspend fun warm() = socket.warm()
     suspend fun ask(wav: ByteArray, frame: VisualFrame): GarageAidAnswer = ask(frame, wav = wav)
     suspend fun ask(transcript: String, frame: VisualFrame): GarageAidAnswer = ask(frame, transcript = transcript)
@@ -32,7 +33,7 @@ class BackendClient(private val prefs: GarageAidPreferences) {
         if (transcript != null) builder.addFormDataPart("transcript", transcript)
         else builder.addFormDataPart("audio", "question.wav", checkNotNull(wav).toRequestBody("audio/wav".toMediaType()))
         val body = builder.build()
-        val request = Request.Builder().url(prefs.serverUrl.trimEnd('/') + "/v1/ask").header("Authorization", "Bearer ${prefs.token}").post(body).build()
+        val request = Request.Builder().url(connection.url.trimEnd('/') + "/v1/ask").header("Authorization", "Bearer ${connection.token}").post(body).build()
         return suspendCancellableCoroutine { continuation ->
             val call = client.newCall(request)
             continuation.invokeOnCancellation { call.cancel() }
@@ -57,7 +58,7 @@ class BackendClient(private val prefs: GarageAidPreferences) {
         }
     }
     suspend fun json(path: String, body: JSONObject? = null): String {
-        val request = Request.Builder().url(prefs.serverUrl.trimEnd('/') + path).header("Authorization", "Bearer ${prefs.token}")
+        val request = Request.Builder().url(connection.url.trimEnd('/') + path).header("Authorization", "Bearer ${connection.token}")
         if (body != null) request.post(body.toString().toRequestBody("application/json".toMediaType()))
         return suspendCancellableCoroutine { continuation ->
             val call = client.newCall(request.build()); continuation.invokeOnCancellation { call.cancel() }

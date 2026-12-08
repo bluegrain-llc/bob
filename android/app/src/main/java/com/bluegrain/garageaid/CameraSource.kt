@@ -34,6 +34,7 @@ class CameraSource private constructor(
     private val imageCapture: ImageCapture,
     private val executor: java.util.concurrent.ExecutorService,
     private val orientation: android.view.OrientationEventListener,
+    private val removeObserver: () -> Unit,
 ) : VisualSource {
     override suspend fun capture(): VisualFrame = withContext(Dispatchers.Main) {
         // Still capture runs CameraX's AF/AE/AWB preparation. The first preview
@@ -65,6 +66,7 @@ class CameraSource private constructor(
         }
     }
     override fun close() {
+        removeObserver()
         orientation.disable()
         analysis.clearAnalyzer()
         provider.unbind(analysis, imageCapture)
@@ -120,9 +122,13 @@ class CameraSource private constructor(
                 } catch (_: Exception) { onLost() }
                 finally { proxy.close() }
             }
+            var observerCleanup: (() -> Unit)? = null
             try {
                 val camera = provider.bindToLifecycle(owner, selector, analysis, imageCapture)
-                camera.cameraInfo.cameraState.observe(owner) { if (it.error != null) onLost() }
+                val state = camera.cameraInfo.cameraState
+                val observer = androidx.lifecycle.Observer<androidx.camera.core.CameraState> { if (it.error != null) onLost() }
+                observerCleanup = { state.removeObserver(observer) }
+                state.observe(owner, observer)
                 val orientation = object : android.view.OrientationEventListener(context) {
                     override fun onOrientationChanged(degrees: Int) {
                         if (degrees == ORIENTATION_UNKNOWN) return
@@ -136,8 +142,8 @@ class CameraSource private constructor(
                     }
                 }
                 if (orientation.canDetectOrientation()) orientation.enable()
-                return CameraSource(id, provider, analysis, imageCapture, executor, orientation)
-            } catch (e: Exception) { analysis.clearAnalyzer(); provider.unbind(analysis, imageCapture); executor.shutdown(); throw e }
+                return CameraSource(id, provider, analysis, imageCapture, executor, orientation, observerCleanup)
+            } catch (e: Exception) { observerCleanup?.invoke(); analysis.clearAnalyzer(); provider.unbind(analysis, imageCapture); executor.shutdown(); throw e }
         }
     }
 }

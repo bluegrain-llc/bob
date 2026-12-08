@@ -69,6 +69,10 @@ def build(root):
                     provenance = definition["provenance"]
                     if dataset != "SAEJ1979" and f"/blob/{provenance['commit']}/" not in example["source_url"]:
                         raise ValueError("Fixture and formula snapshots disagree")
+                    if not any(attempt.get("definition_pointer") == pointer
+                               and attempt.get("definition_sha256") == fixtures.definition_digest(definition)
+                               for attempt in result["decoded_attempts"]):
+                        raise ValueError("Replay formula snapshot missing or changed; rerun fixture audit")
                     key = (example["dataset"], example["year"], example["command_id"], dataset, pointer)
                     if key not in candidates:
                         addressing = commands.capture_addressing(example["command_id"])
@@ -92,7 +96,9 @@ def build(root):
         for (vehicle, year, cid, formula_dataset, pointer), item in sorted(candidates.items()):
             definition, address = item["definition"], item["addressing"]
             signal, request = definition["signal"], definition["request"]
-            reports = claims.get((vehicle, year, address["request"] if address["standard"] else cid), [])
+            reports = list(claims.get((vehicle, year, cid), []))
+            if address["standard"] and cid != address["request"]:
+                reports += claims.get((vehicle, year, address["request"]), [])
             warnings = ["engine_trim_and_ecu_software_unknown", "bus_bitrate_not_established_by_capture", "not_physically_verified_here"]
             if request.get("dbg"):
                 warnings.append("source_debug_command")

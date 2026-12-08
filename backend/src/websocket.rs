@@ -34,7 +34,14 @@ fn error(id: Option<Uuid>, e: ApiError) -> Value {
     json!({"type":"error","request_id":id,"error":{"code":e.code,"message":e.message}})
 }
 async fn send(socket: &mut WebSocket, value: Value) -> Result<(), axum::Error> {
-    socket.send(Message::Text(value.to_string().into())).await
+    // A nonreading client must not retain a turn and its capture/subprocess
+    // indefinitely while this loop is unable to poll the turn's deadline.
+    tokio::time::timeout(
+        Duration::from_secs(5),
+        socket.send(Message::Text(value.to_string().into())),
+    )
+    .await
+    .map_err(|_| axum::Error::new(std::io::Error::from(std::io::ErrorKind::TimedOut)))?
 }
 async fn serve(mut socket: WebSocket, s: AppState, owner: Identity) {
     let (events, mut incoming) = mpsc::channel(16);

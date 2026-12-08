@@ -3717,7 +3717,7 @@ if not results:
     output={'answer':'','tool':tool,'arguments':'{}'}
 else:
     result=results[-1]['result']
-    assert ('--image' in args)==('attachment' in result)
+    assert ('--image' in args)==(result.get('attachment') is not None)
     output={'answer':json.dumps(result,ensure_ascii=False),'tool':'none','arguments':'{}'}
 pathlib.Path(args[args.index('--output-last-message')+1]).write_text(json.dumps(output),encoding='utf-8')
 "#;
@@ -3932,6 +3932,10 @@ async fn model_video_tools_receive_recording_and_clean_saved_status_and_capture_
         (
             "photo",
             serde_json::json!({"error":"Нет разрешения камеры"}),
+        ),
+        (
+            "photo",
+            serde_json::json!({"attachment":null,"error":"No camera permission"}),
         ),
     ] {
         let device = uuid::Uuid::new_v4();

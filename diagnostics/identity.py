@@ -103,8 +103,8 @@ def parse_platforms(payload):
                 label, start, end = match.groups()
                 start = int(start)
                 end = int(end) if end and len(end) == 4 else 2000 + int(end) if end else start
-                if not re.search(r"\b20\d{2}\b", label) and 2000 <= start <= end <= 2026:
-                    years = list(range(start, end + 1))
+                if not re.search(r"\b20\d{2}\b", label) and 2000 <= start <= end:
+                    years = list(range(start, min(end, 2026) + 1))
             normalize = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
             targets = {normalize(s): s for s in catalog.scope()["nameplates"]}
             docs.append({"name": name, "source_year_claims": years,

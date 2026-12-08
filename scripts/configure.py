@@ -5,6 +5,8 @@ import ipaddress
 import os
 from pathlib import Path
 import secrets
+import re
+import tempfile
 import shlex
 import subprocess
 from urllib.parse import urlsplit
@@ -43,32 +45,59 @@ old_endpoint = previous_props.get('serverUrl')
 if args.server_url and old_endpoint and old_endpoint != endpoint and old_endpoint not in aliases:
     aliases.append(old_endpoint)
 env = root / 'backend' / '.env'
-values = {}
-if env.exists():
-    for line in env.read_text().splitlines():
-        if '=' in line and not line.startswith('#'):
-            key, raw = line.split('=', 1)
-            parsed = shlex.split(raw, comments=True)
-            values[key] = parsed[0] if parsed else ''
-# Preserve existing credentials and choices when adopting the new names.
+# Keep existing dotenv expressions and quoting intact; dotenvy expands them at
+# startup. Only generated or deliberately changed settings are rewritten.
+entry = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$")
+lines = env.read_text(encoding='utf-8').splitlines() if env.exists() else []
+values, raw_values = {}, {}
+for line in lines:
+    match = entry.match(line)
+    if match and match[1] not in values:
+        key, raw = match.groups()
+        parsed = shlex.split(raw, comments=True)
+        values[key] = parsed[0] if parsed else ''
+        raw_values[key] = raw
+aliases_to_add = {}
 for key, value in list(values.items()):
-    if key.startswith('BOB_'):
-        values.setdefault('GARAGEAID_' + key[4:], value)
-values.setdefault('GARAGEAID_BEARER_TOKEN', secrets.token_urlsafe(36))
+    replacement = 'GARAGEAID_' + key[4:]
+    if key.startswith('BOB_') and replacement not in values:
+        values[replacement] = value
+        aliases_to_add[replacement] = raw_values[key]
+updates = {}
+if not values.get('GARAGEAID_BEARER_TOKEN'):
+    updates['GARAGEAID_BEARER_TOKEN'] = secrets.token_urlsafe(36)
 if not values.get('OPENAI_API_KEY'):
-    values['OPENAI_API_KEY'] = os.getenv('OPENAI_API_KEY', '')
-values['GARAGEAID_BIND'] = f'{address}:{args.port}'
-values['GARAGEAID_CODEX_BIN'] = subprocess.check_output(['which', 'codex'], text=True).strip()
-# dotenv single-quoted values avoid expansion and keep spaces in paths.
-with env.open('w') as output:
-    os.chmod(env, 0o600)
-    for key, value in values.items():
-        assert '\n' not in value and "'" not in value
-        output.write(f"{key}='{value.strip(chr(39))}'\n")
-with props.open('w') as output:
-    os.chmod(props, 0o600)
-    output.write(f'serverUrl={endpoint}\nbearerToken={values["GARAGEAID_BEARER_TOKEN"].strip(chr(39))}\n')
-    if aliases:
-        output.write('previousServerUrls=' + ','.join(aliases) + '\n')
+    updates['OPENAI_API_KEY'] = os.getenv('OPENAI_API_KEY', '')
+updates['GARAGEAID_BIND'] = f'{address}:{args.port}'
+updates['GARAGEAID_CODEX_BIN'] = subprocess.check_output(['which', 'codex'], text=True).strip()
+values.update(updates)
+
+def quoted(value):
+    assert '\n' not in value and '\r' not in value, 'Settings must fit on one line'
+    return '"' + value.replace('\\', '\\\\').replace('"', '\\"').replace('$', '\\$') + '"'
+
+# Validate and serialize everything before replacing either private file.
+env_lines = [line for line in lines if not ((match := entry.match(line)) and match[1] in updates)]
+env_lines += [f'{key}={raw}' for key, raw in aliases_to_add.items() if key not in updates]
+env_lines += [f'{key}={quoted(value)}' for key, value in updates.items()]
+env_text = '\n'.join(env_lines) + '\n'
+props_text = f'serverUrl={endpoint}\nbearerToken={values["GARAGEAID_BEARER_TOKEN"]}\n'
+if aliases:
+    props_text += 'previousServerUrls=' + ','.join(aliases) + '\n'
+
+def save_private(path, text):
+    with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=path.parent, delete=False) as output:
+        temporary = Path(output.name)
+        try:
+            os.fchmod(output.fileno(), 0o600)
+            output.write(text)
+            output.flush()
+            os.fsync(output.fileno())
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+save_private(env, env_text)
+save_private(props, props_text)
 print(f'Configured GarageAid for {endpoint}. Secret files have mode 0600.')
 print('Local transcription needs no OpenAI key. Set OPENAI_API_KEY in backend/.env only for cloud transcription.' if not values.get('OPENAI_API_KEY') else 'An OpenAI key is configured for optional cloud transcription; its validity has not been checked.')

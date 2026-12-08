@@ -109,6 +109,8 @@ def compile_records(payload, provenance):
                 source = dict(parameter.attrib)
                 issue = None
                 try:
+                    if source.get("type") == "bool":
+                        raise ValueError("Switch bit extraction is not supported; retain the source definition without decoding")
                     width, signed = WIDTHS[source["storagetype"]]
                     if parameter.findall("alt"):
                         raise ValueError("Alternate RAM addresses require ECU-specific selection")
@@ -165,6 +167,8 @@ def profile(root, init_capture, query="", limit=20):
 
 
 def decode_metric(definition, init_capture, request_addresses, response):
+    if definition["parameter"].get("type") == "bool":
+        raise ValueError("Switch bit extraction is not supported")
     identity = init_response(init_capture)
     if identity["ecu_id"] != definition["ecu"]["id"]:
         raise ValueError("SSM ROM ID does not match the metric profile")

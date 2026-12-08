@@ -51,7 +51,7 @@ internal class VoiceEngine(
     @Volatile var samplePosition: Long = 0; private set
     @Volatile var sampleTimeNanos: Long = 0; private set
     fun setAwake(value: Boolean) { if (awake.getAndSet(value) != value) generation.incrementAndGet() }
-    fun filming(value: Boolean) { filming.set(value) }
+    fun filming(value: Boolean) { if (filming.getAndSet(value) != value) generation.incrementAndGet() }
     fun playback(text: String?) { if (text == null) playback.end() else playback.begin(text) }
     private val generation = AtomicInteger(0)
     private val closed = AtomicBoolean(false)

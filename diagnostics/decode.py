@@ -22,7 +22,11 @@ def format_issue(signal):
 
 def decode_signal(signal, signal_bytes):
     payload = bytes.fromhex(signal_bytes) if isinstance(signal_bytes, str) else bytes(signal_bytes)
+    if not isinstance(signal, dict) or not isinstance(signal.get("fmt"), dict):
+        raise ValueError("Expected a signal format object")
     fmt = signal["fmt"]
+    if "map" in fmt and not isinstance(fmt["map"], dict):
+        raise ValueError("Expected an enumeration map object")
     allowed = {"len", "bix", "blsb", "sign", "mul", "div", "add", "min", "max", "nullmin", "nullmax", "unit", "map"}
     if set(fmt) - allowed:
         raise ValueError("Unsupported decoding fields: " + ", ".join(sorted(set(fmt) - allowed)))

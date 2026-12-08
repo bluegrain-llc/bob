@@ -289,6 +289,7 @@ def serve(root, online=False, capture_owner=None, capture_root=None):
             print("Diagnostic MCP input exceeds size limit", file=sys.stderr)
             return
         request = None
+        response_id = None
         try:
             request = json.loads(line)
             if not isinstance(request, dict) or request.get("jsonrpc") != "2.0" or not isinstance(request.get("method"), str):
@@ -299,6 +300,7 @@ def serve(root, online=False, capture_owner=None, capture_root=None):
                 continue
             if request["id"] is not None and type(request["id"]) not in (int, str):
                 raise ValueError("Invalid request ID")
+            response_id = request["id"]
             params = request.get("params", {})
             if not isinstance(params, dict):
                 raise ValueError("Expected object parameters")
@@ -325,8 +327,8 @@ def serve(root, online=False, capture_owner=None, capture_root=None):
                 print(json.dumps({"jsonrpc": "2.0", "id": request["id"], "error": {"code": -32601, "message": "Method not found"}}), flush=True)
                 continue
             response = {"jsonrpc": "2.0", "id": request["id"], "result": result}
-        except (ValueError, TypeError, KeyError) as error:
-            response = {"jsonrpc": "2.0", "id": request.get("id") if isinstance(request, dict) else None,
+        except (ValueError, TypeError, KeyError, RecursionError) as error:
+            response = {"jsonrpc": "2.0", "id": response_id,
                         "error": {"code": -32700 if isinstance(error, json.JSONDecodeError) else -32600, "message": str(error)}}
         print(json.dumps(response, ensure_ascii=False, allow_nan=False), flush=True)
 

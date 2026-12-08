@@ -52,6 +52,7 @@ public abstract class LibraryDatabase extends RoomDatabase {
         @Upsert void save(Session value);
         @Query("DELETE FROM sessions WHERE id=:id") void deleteSession(String id);
         @Query("SELECT * FROM messages WHERE session=:session ORDER BY created,id") List<Message> messages(String session);
+        @Query("SELECT * FROM messages WHERE id=:id") Message message(String id);
         @Query("DELETE FROM messages WHERE session=:session") void deleteMessages(String session);
         @Upsert void save(Message value);
         @Query("SELECT * FROM media WHERE status='ready' ORDER BY created DESC,id") List<Media> media();

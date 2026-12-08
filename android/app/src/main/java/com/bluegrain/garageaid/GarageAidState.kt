@@ -49,11 +49,15 @@ enum class VoiceProvider(val label: String) {
     LOCAL("Local voice"),
     GEMINI_LIVE("AI service (paid)"),
 }
+internal data class ServerConnection(val url: String, val token: String)
 class GarageAidPreferences(context: Context) {
     private val data = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
     init {
         if (!data.contains("setup_complete")) data.edit().putBoolean("setup_complete", data.contains("helper_name")).commit()
-        ServerAddress.migrate(data, BuildConfig.DEFAULT_SERVER_URL, BuildConfig.PREVIOUS_SERVER_URLS.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet())
+        ServerAddress.migrate(data, BuildConfig.DEFAULT_SERVER_URL, BuildConfig.PREVIOUS_SERVER_URLS.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()) { previous ->
+            val owner = ServerAddress.accountKey(data, previous, data.getString("token", BuildConfig.DEFAULT_BEARER_TOKEN).orEmpty()).take(24)
+            context.getDatabasePath("library-$owner.db").exists() || java.io.File(context.filesDir, "library/$owner").exists()
+        }
         if (!data.contains("video_source")) {
             val previous = data.getString("source", "").orEmpty()
             data.edit().putString("video_source", previous.takeIf { it.startsWith("camera:") }.orEmpty()).apply()
@@ -67,7 +71,15 @@ class GarageAidPreferences(context: Context) {
     var helperName: String
         get() = data.getString("helper_name", AssistantName.DEFAULT)?.takeIf(AssistantName::valid) ?: AssistantName.DEFAULT
         set(value) { require(AssistantName.valid(value)); data.edit().putString("helper_name", value).commit() }
-    internal val accountKey: String get() = ServerAddress.accountKey(data, serverUrl, token)
+    internal val connection: ServerConnection get() {
+        val snapshot = data.all
+        return ServerConnection(snapshot["server"] as? String ?: BuildConfig.DEFAULT_SERVER_URL,
+            snapshot["token"] as? String ?: BuildConfig.DEFAULT_BEARER_TOKEN)
+    }
+    fun saveServer(url: String, token: String) {
+        check(data.edit().putString("server", url.trim().trimEnd('/')).putString("token", token.trim()).commit())
+    }
+    internal val accountKey: String get() = connection.let { ServerAddress.accountKey(data, it.url, it.token) }
     private fun draftKey(session: String?): String {
         return "draft:$accountKey:${session ?: "new"}"
     }

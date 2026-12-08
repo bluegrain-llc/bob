@@ -255,7 +255,7 @@ class XGaugeTests(unittest.TestCase):
                 self.assertFalse(by_year)
                 family = summary['families']['xgauge_metric_reference']
                 self.assertEqual(family['definition_records'], 83)
-                self.assertEqual(family['definitions_with_supported_decode_and_quantity'], 80)
+                self.assertEqual(family['definitions_with_supported_decode_and_quantity'], 79)
                 self.assertEqual(family['records_without_priority_year_scope'], 83)
                 self.assertEqual(family['source_profile_count'], 6)
                 self.assertEqual(family['priority_nameplate_years_with_source_claims'], 0)

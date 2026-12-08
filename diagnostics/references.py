@@ -4,13 +4,13 @@ from contextlib import closing
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import sqlite3
 import tarfile
 import xml.etree.ElementTree as ET
 
-from .catalog import DEFAULT_ROOT, PACKAGE, download, save
+from .catalog import DEFAULT_ROOT, PACKAGE, download, save, database_build
 from . import emission_faults
 from . import vendor_readers
 from . import applicability, chrysler, firmware, fleet, ford, gm, gm_can_monitors, gm_identity, gm_monitors, gm_parameters, identity, kw1281, legacy_mode06, logger_profiles, mode06, nissan_ecm, reader_apps, ssm, standard_core, subaru_calibrations, toyota_calibrations, toyota_hybrid, xgauge, year_filters
@@ -194,6 +194,8 @@ def index(root=DEFAULT_ROOT):
                 path = member.name.partition("/")[2]
                 if not member.isfile() or not path.startswith("opendbc/dbc/") or not path.endswith(".dbc"):
                     continue
+                if PurePosixPath(path).is_absolute() or ".." in PurePosixPath(path).parts:
+                    raise ValueError("Unsafe DBC archive path")
                 if not Path(path).stem.startswith(US_DBC_PREFIXES) or member.size > 4 * 1024 * 1024:
                     continue
                 payload = tar.extractfile(member).read()
@@ -201,6 +203,8 @@ def index(root=DEFAULT_ROOT):
                 # Preserve all comments, enumerations, generator includes and extended
                 # multiplexing in the source; parsed fields are a searchable index.
                 dest = folder / path
+                if not dest.resolve().is_relative_to(folder.resolve()):
+                    raise ValueError("DBC archive path escapes the catalog root")
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(payload)
                 dbc_report.append({"path": path, "messages": len(messages), "signals": sum(len(m["signals"]) for m in messages), "unparsed_signal_lines": unparsed})
@@ -316,15 +320,12 @@ def index(root=DEFAULT_ROOT):
     records.extend(applicability.records(root))
     records.extend(applicability.review_records())
     root.mkdir(parents=True, exist_ok=True)
-    temporary = root / "references.build.sqlite3"
-    temporary.unlink(missing_ok=True)
-    with closing(sqlite3.connect(temporary)) as db:
+    with database_build(root / "references.sqlite3") as db:
         db.executescript("DROP TABLE IF EXISTS records; CREATE TABLE records(kind TEXT, scope TEXT, key TEXT, search_text TEXT, definition TEXT); CREATE INDEX lookup ON records(kind,key);")
         for item in records:
             encoded = json.dumps(item, ensure_ascii=False)
             db.execute("INSERT INTO records VALUES(?,?,?,?,?)", (item["kind"], item["scope"], item["key"], encoded, encoded))
         db.commit()
-    os.replace(temporary, root / "references.sqlite3")
     with (root / "reference-definitions.jsonl").open("w") as f:
         for item in records:
             f.write(json.dumps(item, ensure_ascii=False) + "\n")

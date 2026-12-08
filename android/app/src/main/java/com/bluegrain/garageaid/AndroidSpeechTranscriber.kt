@@ -71,7 +71,7 @@ object AndroidSpeechTranscriber {
         } finally { engine.destroy() }
     }
 
-    suspend fun transcribe(context: Context, wav: ByteArray): String = withContext(Dispatchers.Main.immediate) {
+    suspend fun transcribe(context: Context, wav: ByteArray, allowEmpty: Boolean = false): String = withContext(Dispatchers.Main.immediate) {
         unavailable(context)?.let { error(it) }
         if (Build.VERSION.SDK_INT < 33) error("Unsupported Android version")
         check(wav.size > 44) { "The audio question is empty. Repeat your question" }
@@ -83,7 +83,7 @@ object AndroidSpeechTranscriber {
             val segments = mutableListOf<String>()
             fun best(bundle: Bundle?) = bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
             fun finish(text: String) {
-                if (text.isBlank()) result.completeExceptionally(IllegalStateException("Android could not hear your question. Repeat it or choose Vosk"))
+                if (text.isBlank() && !allowEmpty) result.completeExceptionally(IllegalStateException("Android could not hear your question. Repeat it or choose Vosk"))
                 else result.complete(text)
             }
             engine.setRecognitionListener(object : RecognitionListener {
@@ -94,7 +94,10 @@ object AndroidSpeechTranscriber {
                 override fun onEndOfSpeech() {}
                 override fun onPartialResults(partialResults: Bundle?) {}
                 override fun onEvent(eventType: Int, params: Bundle?) {}
-                override fun onError(error: Int) { result.completeExceptionally(IllegalStateException(errorMessage(error))) }
+                override fun onError(error: Int) {
+                    if (allowEmpty && error in setOf(SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) finish(segments.joinToString(" "))
+                    else result.completeExceptionally(IllegalStateException(errorMessage(error)))
+                }
                 override fun onSegmentResults(segmentResults: Bundle) { best(segmentResults).takeIf { it.isNotBlank() }?.let(segments::add) }
                 override fun onEndOfSegmentedSession() { finish(segments.joinToString(" ")) }
                 override fun onResults(results: Bundle?) {

@@ -4,7 +4,7 @@ Run from the repository root: python3 -m diagnostics.catalog fetch
 Network access occurs only in fetch. Search/build/status are offline.
 """
 import argparse
-from contextlib import closing
+from contextlib import closing, contextmanager
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 import hashlib
@@ -21,6 +21,22 @@ from .decode import format_issue
 
 PACKAGE = Path(__file__).resolve().parent
 DEFAULT_ROOT = PACKAGE.parent / "artifacts" / "obd-catalog"
+
+
+@contextmanager
+def database_build(destination):
+    """Publish only this builder's complete database, leaving readers intact."""
+    with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=destination.stem + ".build.", suffix=".sqlite3", delete=False) as stream:
+        temporary = Path(stream.name)
+    try:
+        with closing(sqlite3.connect(temporary)) as db:
+            yield db
+            db.commit()
+        with temporary.open("rb") as stream:
+            os.fsync(stream.fileno())
+        os.replace(temporary, destination)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def save(path, value):
@@ -108,10 +124,8 @@ def definition_record(meta, source, command_index, signal_index):
 def build(root):
     root.mkdir(parents=True, exist_ok=True)
     database = root / "catalog.sqlite3"
-    temp = root / "catalog.build.sqlite3"
-    temp.unlink(missing_ok=True)
     rejected, datasets = [], []
-    with closing(sqlite3.connect(temp)) as db:
+    with database_build(database) as db:
         db.executescript("""CREATE TABLE definitions(id INTEGER PRIMARY KEY, dataset TEXT, signal_id TEXT,
           name TEXT, search_text TEXT, definition TEXT);
           CREATE INDEX definition_lookup ON definitions(dataset,signal_id);
@@ -141,7 +155,6 @@ def build(root):
         years = db.execute("SELECT COUNT(*) FROM definitions WHERE json_type(definition,'$.request.filter') IS NOT NULL").fetchone()[0]
         decoder_issues = db.execute("SELECT COUNT(*) FROM definitions WHERE json_extract(definition,'$.decoder_issue') IS NOT NULL").fetchone()[0]
         db.commit()
-    os.replace(temp, database)
     targets = scope()["nameplates"]
     counts = {d["dataset"]: d["signals"] for d in datasets}
     present = [n for n in targets if counts.get(n, 0) > 0]

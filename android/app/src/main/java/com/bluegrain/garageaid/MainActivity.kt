@@ -75,6 +75,8 @@ class MainActivity : ComponentActivity() {
         requestedOrientation = resources.getInteger(R.integer.garageaid_screen_orientation)
         volumeControlStream = GarageAidSpeechAudio.volumeStream
         prefs = GarageAidPreferences(this)
+        cameraPermissionPending = savedInstanceState?.getBoolean("camera-permission-pending") ?: false
+        headsetPermissionPending = savedInstanceState?.getBoolean("headset-permission-pending") ?: false
         showHelperSetup = !prefs.setupComplete
         GarageAidRuntime.state.update { it.copy(helperName = prefs.helperName) }
         selected = prefs.source
@@ -87,6 +89,8 @@ class MainActivity : ComponentActivity() {
         listCameras()
     }
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("camera-permission-pending", cameraPermissionPending)
+        outState.putBoolean("headset-permission-pending", headsetPermissionPending)
         outState.putString("garageaid-page", page); outState.putBoolean("garageaid-typing", typing)
         super.onSaveInstanceState(outState)
     }
@@ -552,7 +556,7 @@ class MainActivity : ComponentActivity() {
             else if (kind != "recognition" && token.trim().length < 32) error = "The token must contain at least 32 characters"
             else {
                 if (GarageAidRuntime.state.value.running) stop()
-                if (kind != "recognition") { prefs.serverUrl = requireNotNull(parsed); prefs.token = token }
+                if (kind != "recognition") { prefs.saveServer(requireNotNull(parsed), token) }
                 if (kind != "server") prefs.transcriptionEngine = transcriptionEngine
                 showSettings = false; setting = null; settingsRevision++
                 if (kind == "server" || kind == null) {

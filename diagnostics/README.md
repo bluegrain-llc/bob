@@ -512,6 +512,11 @@ python3 -m diagnostics.plans search Toyota-Camry 2015 transmission
 python3 -m unittest diagnostics.test_fixtures -v
 ```
 
+Replay results now retain an exact formula digest, including standard SAE
+definitions. After updating the decoder or catalog snapshots, rerun
+`diagnostics.fixtures audit` before `diagnostics.plans build`. Older results
+without a digest are rejected instead of being attributed to a changed formula.
+
 The separate historical Subaru calibration-package import is reproducible:
 
 ```sh
@@ -1019,7 +1024,8 @@ catalog-ready targets. No firmware or programming procedure is executed.
 frame length/checksum, extracts the five-byte ROM ID and matches exact US source
 profiles. Each inherited metric retains its source capability bit, byte addresses,
 conversion, unit label and adapter requirements. Partial ECU IDs and non-US
-profiles are excluded; alternate RAM addresses remain blocked. A missing
+profiles are excluded; alternate RAM addresses and boolean switches without a
+reviewed bit extractor remain blocked. A missing
 capability flag is not assumed present. Source model/year descriptions remain
 source claims, and source unit spelling is preserved.
 

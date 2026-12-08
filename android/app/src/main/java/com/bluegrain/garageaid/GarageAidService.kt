@@ -249,7 +249,7 @@ class GarageAidService : LifecycleService() {
                 val current = recording; recording = null; recordingCamera?.let { prefs.cameraUsed(it) }; recordingCamera = null; voice?.filming(false)
                 if (current != null) {
                     interaction.activity(InteractionActivity.FINALIZING); refresh(); GarageAidRuntime.status("Cleaning and saving video…")
-                    turn = scope.launch { try { withContext(NonCancellable) { current.finish(clip?.startSample) }; idle("Video cleaned and saved on your phone") }
+                    turn = scope.launch(start = CoroutineStart.UNDISPATCHED) { try { withContext(NonCancellable) { current.finish(clip?.startSample) }; idle("Video cleaned and saved on your phone") }
                         catch (e: Exception) { currentCoroutineContext().ensureActive(); idle(e.userMessage("Could not clean the video. The file is unavailable")) } }
                 } else { source?.close(); source = null; screenData = null; idle() }
                 scope.launch { runCatching { syncSelection(if (interaction.mode == ListeningMode.ASLEEP) "sleep" else "cancel") } }
@@ -586,10 +586,7 @@ class GarageAidService : LifecycleService() {
         }
     }
     private fun stage(ids: List<String>, value: Boolean) {
-        val selected = ensureDialog()
-        val exact = ids.map { checkNotNull(library.index.media(it)) { "File unavailable" } }
-        check(exact.size <= 4) { "You can attach up to four files per message" }
-        exact.forEach { it.staged = value; it.stagedSession = if (value) selected else null; library.index.save(it) }; refresh()
+        library.stage(ids, ensureDialog(), value); refresh()
     }
     private fun ordinal(text: String): Int? = when {
         Regex("\\b(?:first|one)\\b").containsMatchIn(text) -> 0
@@ -689,9 +686,7 @@ class GarageAidService : LifecycleService() {
             syncSelection()
             if (id != null) {
                 val history = JSONArray(backend!!.json("/v1/sessions/$id/messages"))
-                repeat(history.length()) { i -> val row = history.getJSONObject(i); library.index.save(LibraryDatabase.Message().apply {
-                    this.id = row.getString("id"); session = id; role = row.getString("role"); text = row.getString("text"); created = row.getLong("created") * 1000; status = "sent"
-                }) }; refresh()
+                repeat(history.length()) { i -> library.mergeMessage(id, history.getJSONObject(i)) }; refresh()
             }
         } }
         report(if (item == null) "Dialog closed. Your next question will start a new one" else "Selected dialog: ${item.title}")
@@ -768,7 +763,17 @@ class GarageAidService : LifecycleService() {
                 queuedSend = args.getString("question") to ids
                 "Sending selected attachments with your question"
             }
-            "sleep" -> { interaction.sleep(); source?.close(); source = null; "Asleep" }
+            "sleep" -> {
+                interaction.sleep()
+                val current = recording; recording = null
+                recordingCamera?.let { prefs.cameraUsed(it) }; recordingCamera = null; voice?.filming(false)
+                source?.close(); source = null
+                if (current != null) {
+                    interaction.activity(InteractionActivity.FINALIZING); refresh()
+                    try { withContext(NonCancellable) { current.finish() } } finally { idle() }
+                }
+                "Asleep"
+            }
             else -> error("Unknown device action")
         }
         return JSONObject().put("message", message).also { library.index.updateAction(id, it.toString()) }

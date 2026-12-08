@@ -850,7 +850,9 @@ pub(super) async fn run_turn(
                     }
                     outcome
                 } else if matches!(output.tool.as_str(), "capture.photo" | "media.view_photo")
-                    && received.get("attachment").is_some()
+                    && received
+                        .get("attachment")
+                        .is_some_and(|value| !value.is_null())
                 {
                     let photo = photo_result(&received)?.ok_or_else(invalid)?;
                     images.push(

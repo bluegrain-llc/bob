@@ -81,10 +81,14 @@ object LocalCommandGrammar {
 
 /** Reject recognized playback without imposing another wake phrase on the user. */
 internal class SpeechEchoGuard(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
-    data class Playback(val words: List<String>, val until: Long)
+    data class Playback(@Volatile var words: List<String>, @Volatile var until: Long)
     @Volatile private var playback: Playback? = null
-    fun begin(text: String) { playback = Playback(words(text), Long.MAX_VALUE) }
-    fun end() { playback = playback?.copy(until = now() + 1500) }
+    @Synchronized fun begin(text: String) {
+        val current = playback
+        if (current != null && current.until == Long.MAX_VALUE) current.words = words(text)
+        else playback = Playback(words(text), Long.MAX_VALUE)
+    }
+    @Synchronized fun end() { playback?.until = now() + 1500 }
     fun snapshot(): Playback? = playback?.takeIf { it.until >= now() }
     fun isEcho(text: String, heardDuring: Playback?): Boolean {
         val candidate = words(text)

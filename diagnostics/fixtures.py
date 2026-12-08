@@ -20,6 +20,10 @@ import tarfile
 from . import catalog, commands, decode, elm
 
 
+def definition_digest(definition):
+    return hashlib.sha256(json.dumps(definition, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
 def fetch_one(root, dataset):
     folder = root / "sources" / dataset
     try:
@@ -174,7 +178,7 @@ def audit(root):
                                             else:
                                                 import math
                                                 equal = value["value"] is not None and math.isclose(value["value"], float(expected), rel_tol=1e-5, abs_tol=1e-4)
-                                            attempts.append({"definition_pointer": variant["pointer"], **value})
+                                            attempts.append({"definition_pointer": variant["pointer"], "definition_sha256": definition_digest(variant), **value})
                                             if equal:
                                                 matches.append(variant["pointer"])
                                         except (ValueError, TypeError, KeyError, OverflowError):

@@ -18,14 +18,17 @@ internal object ServerAddress {
 
     // Only deployment-declared aliases identify the same backend. Arbitrary
     // server changes keep independent libraries, even with the same token.
-    @Synchronized fun migrate(data: SharedPreferences, target: String, previous: Set<String>) {
+    @Synchronized fun migrate(data: SharedPreferences, target: String, previous: Set<String>, hasAccountData: (String) -> Boolean = { false }) {
         val destination = normalize(target) ?: return
         if (previous.isEmpty()) return
         val marker = "server_migrated:$destination"
-        if (data.getBoolean(marker, false)) return
-        val old = data.getString("server", null)
+        if (data.getBoolean(marker, false) && data.contains("server")) return
+        // An omitted preference meant the former baked-in default. When there
+        // are several deployment aliases, require a unique existing account.
+        val old = data.getString("server", null) ?: previous.singleOrNull()
+            ?: previous.filter(hasAccountData).singleOrNull() ?: return
         val editor = data.edit()
-        if (old != null && normalize(old) in previous.mapNotNull(::normalize) && normalize(old) != destination) {
+        if (normalize(old) in previous.mapNotNull(::normalize) && normalize(old) != destination) {
             val origin = data.getString("account_origin:$old", old)
             editor.putString("account_origin:$destination", origin).putString("server", destination)
         }

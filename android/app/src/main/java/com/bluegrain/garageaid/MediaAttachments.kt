@@ -59,7 +59,7 @@ object MediaAttachments {
             val chunks = (pcm.indices step (20 * 32000)).map { offset -> pcm.copyOfRange(offset, minOf(offset + 20 * 32000, pcm.size)).let { if (it.size < 3200) it.copyOf(3200) else it } }
             when (prefs.transcriptionEngine) {
                 TranscriptionEngine.VOSK -> Model(VoiceEngine.unpackModel(context)).use { model -> chunks.map { runCatching { transcribePcm(model, it) }.getOrElse { error -> if (error.message?.startsWith("Could not hear") == true) "" else throw error } }.joinToString(" ") }
-                TranscriptionEngine.ANDROID -> chunks.map { AndroidSpeechTranscriber.transcribe(context, wav(it)) }.joinToString(" ")
+                TranscriptionEngine.ANDROID -> chunks.map { AndroidSpeechTranscriber.transcribe(context, wav(it), allowEmpty = true) }.joinToString(" ")
                 TranscriptionEngine.OPENAI -> chunks.map { backend.transcribe(wav(it)) }.joinToString(" ")
             }
         } else ""
