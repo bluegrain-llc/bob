@@ -68,9 +68,10 @@ class ReleaseTest(unittest.TestCase):
     def fake_github(self, existing=None, bad_digest=False, failed_upload=False,
                     moved_tag=False, moved_during_upload=False):
         tag_reads = 0
+        created = False
 
         def command(*args):
-            nonlocal tag_reads
+            nonlocal tag_reads, created
             if args[:3] == ('gh', 'repo', 'view'):
                 return json.dumps({'nameWithOwner': 'bluegrain-llc/bob'})
             if args[:3] == ('gh', 'api', 'repos/bluegrain-llc/bob/commits/v0.8.1'):
@@ -78,10 +79,16 @@ class ReleaseTest(unittest.TestCase):
                 changed = moved_tag or (moved_during_upload and tag_reads > 1)
                 return ('b' * 40 if changed else self.commit) + '\n'
             if '--paginate' in args:
-                return json.dumps([[existing] if existing else []])
+                draft = existing or ({'tag_name': 'v0.8.1', 'draft': True,
+                                      'target_commitish': self.commit} if created else None)
+                return json.dumps([[dict(draft, id=123)] if draft else []])
+            if args[:3] == ('gh', 'release', 'create'):
+                created = True
             if args[:3] == ('gh', 'release', 'upload') and failed_upload:
                 raise subprocess.CalledProcessError(1, args)
             if args[:3] == ('gh', 'api', 'repos/bluegrain-llc/bob/releases/tags/v0.8.1'):
+                raise subprocess.CalledProcessError(1, args, stderr='Not Found (HTTP 404)')
+            if args[:3] == ('gh', 'api', 'repos/bluegrain-llc/bob/releases/123'):
                 hashes = release.checked_assets(self.assets, '0.8.1')
                 if bad_digest:
                     hashes['garageaid-0.8.1.apk'] = 'sha256:' + '0' * 64
@@ -103,6 +110,8 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(['create', 'upload', 'edit'], [args[2] for args in mutations])
         self.assertIn('--draft', mutations[0])
         self.assertIn('--draft=false', mutations[-1])
+        self.assertTrue(any(call.args[:3] == ('gh', 'api', 'repos/bluegrain-llc/bob/releases/123')
+                            for call in commands.call_args_list))
 
     def test_upload_failure_or_digest_mismatch_leaves_draft(self):
         for arguments in ({'failed_upload': True}, {'bad_digest': True}):
