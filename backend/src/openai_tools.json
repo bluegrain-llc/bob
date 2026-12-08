@@ -928,5 +928,77 @@
         "additionalProperties": false
       }
     }
+  },
+  {
+    "tool": "diagnostics.honda_read",
+    "function": {
+      "type": "function",
+      "name": "diagnostics_honda_read",
+      "description": "Interpret supplied Honda selected source facts or one retained owner capture. All seven fields required. Supplied: capture_id null, exact recipe_id/request_hex/reply_hex required. proprietary9600:0/16/32/48 requires source_obd1/source_obd2 rpm_variant, protocol and converter_id null; complete checksum-bearing 5-byte request and up-to-19-byte reply. HDS suite uses exact SYSTEM:identifier:signal recipe_id from source search, explicit ELM protocol, rpm_variant null, converter_id nullable explicit numeric converter. Local pinned source database/license/metadata integrity rechecked. VCAN6..9 uses service22/DID; VKWP4/5 uses service21/LID; HONDA/DIAG-H held separately. Application bytes without adapter framing; exact echo, masks and ordered parts. Packet length is checked only when source metadata exists. All reviewed VKWP selectors lack that metadata: required offsets are checked, complete payload extent stays unverified. Equations0/1/2/-1 only; ambiguous/default/missing/state/wide/unsupported cases held. Capture mode uses UUID capture_id and all other fields null. No connection, polling, evidence storage, installed vehicle/ECU binding or health verdict.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "recipe_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 78
+          },
+          "request_hex": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reply_hex": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rpm_variant": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "capture_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "protocol": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 9
+          },
+          "converter_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9999999999
+          }
+        },
+        "required": [
+          "recipe_id",
+          "request_hex",
+          "reply_hex",
+          "rpm_variant",
+          "capture_id",
+          "protocol",
+          "converter_id"
+        ],
+        "additionalProperties": false
+      }
+    }
   }
 ]

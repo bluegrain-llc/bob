@@ -1,0 +1,48 @@
+[
+  {
+    "family": "proprietary9600",
+    "hardware": "Source dedicated K-line transceiver plus custom Arduino/translator; not established through a stock generic ELM.",
+    "baud": 9600,
+    "initialization_source_claim_hex": "686AF5AFBFB3B2C1DBB3E9",
+    "initialization_wait_source_ms": 300,
+    "request_reply": "four20/05 rows,5 request bytes and19 reply bytes including checksums; reply lacks row/ECU echo",
+    "source_review": "honda-legacy-reviews.json",
+    "live_implemented": false,
+    "checkpoint_binding": null
+  },
+  {
+    "family": "private_ELM_emulator",
+    "hardware": "The custom translator exposes an ELM-like host interface while reading the separate proprietary bus. A serial9600 host setting alone establishes no vehicle protocol.",
+    "request_reply": "Private21AA/22AA/24AA return60/address/value; these are not standard Honda ECU Service21/22/24 recipes.",
+    "source_review": "honda-legacy-reviews.json",
+    "native_numeric": false,
+    "checkpoint_binding": null
+  },
+  {
+    "family": "VCAN",
+    "hardware": "ISO15765 CAN hardware with correct bitrate,11/29-bit transmit and receive addressing, ISO-TP multiframe assembly/flow control and tested receive filtering. Generic ELM capability is conditional on these functions; a version banner proves none of them.",
+    "request_reply": "22 D1 D2 ->62 D1 D2 data, or7F22 NRC; exact source packet size and selected masked parts",
+    "native_numeric": "all reviewed exact source selectors; no live bus client",
+    "source_review": "honda-suite-reviews.json",
+    "checkpoint_binding": null
+  },
+  {
+    "family": "VKWP",
+    "hardware": "K-line hardware and ISO14230 fast or5-baud initialization; ELM ATSP5/ATSP4, three-byte ATSH, ATIIA for5-baud and correct target/tester addressing. Upstream pinned transport is simulator-tested only, with unresolved adapter checksum/init behavior.",
+    "request_reply": "21 LID ->61 LID data, or7F21 NRC; LID byte-sized, exact source packet size when present",
+    "native_numeric": "all reviewed exact source selectors; protocol4/5 family gate only",
+    "source_review": "honda-suite-reviews.json",
+    "checkpoint_binding": null,
+    "response_extent_status": "unresolved_no_packet_size_rows_for_all_3287_reviewed_VKWP_selectors",
+    "required_evidence": "Exact complete response data extent or source-qualified framing rule per selected VKWP packet; current numeric interpretation checks required offsets only when no size metadata exists."
+  },
+  {
+    "family": "HONDA_DIAG_H",
+    "hardware": "Separate Honda-specific initialization, framing and timing client with compatible raw/J2534 interface. No reviewed generic ELM path establishes access. K-line physical wiring does not make this VKWP.",
+    "request_reply": null,
+    "native_numeric": false,
+    "missing": "No reviewed HONDA-family signal part rows or source-bound read/response numeric recipes; need exact initialization/session framing, selector/reply layout, conversion and module identity evidence before implementation.",
+    "source_review": "honda-suite-reviews.json",
+    "checkpoint_binding": null
+  }
+]

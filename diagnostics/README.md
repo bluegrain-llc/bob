@@ -195,9 +195,13 @@ Native AI/helper can query the compiled references with
 `diagnostics.query(operation="references", query="honda-legacy:protocol",
 dataset="", year="")`, or select an exact key such as
 `honda-legacy:short_term_fuel_trim`. Native reference lookup does not recheck
-source files. Numeric interpretation for this lane is currently MCP-only;
-no raw9600-baud phone reader, automatic observation import or native numeric
-tool was added.
+source files. Native `diagnostics.honda_read` now interprets the four reviewed
+rows over supplied request/reply bytes and an explicit source RPM variant,
+or reads an owner capture submitted through the separate authenticated upload
+API. It uses the bundled factual review without opening ignored originals.
+See [Honda checkpoint preparation](HONDA-CHECKPOINTS.md) for native arguments,
+arithmetic/provenance limits and retained holds. Raw9600-baud phone acquisition
+and automatic observation import remain unimplemented.
 
 See [reuse and interpretation limits](NOTICE-Honda-Legacy-Facts.txt),
 [reviewed facts](honda-legacy-reviews.json) and the
@@ -2634,8 +2638,11 @@ fallback zeros are not promoted to measurements. Raw-only fields retain raw
 integers. The numeric range is not a healthy range.
 
 Native `diagnostics.query(operation="references", ...)` exposes family and
-inventory references to the AI/helper; it does not run this new numerical
-decoder. Numerical interpretation is currently through the offline MCP tools.
+inventory references to the AI/helper. Native `diagnostics.honda_read` now
+interprets the reviewed VCAN/VKWP exact-selector path and proprietary9600 rows
+over supplied bytes, or reads one authenticated owner capture. See
+[Honda checkpoint preparation](HONDA-CHECKPOINTS.md) for arguments, pinned
+source prerequisites, owner upload boundaries and remaining issue gaps.
 Use `honda-suite:inventory` or an exact system reference such as
 `honda-suite:ACL`. The source/local-query boundary and missing vehicle mapping
 stay attached to results.

@@ -13,7 +13,7 @@ from pathlib import Path
 import sqlite3
 
 from . import catalog, honda_legacy, honda_suite, oem_cohorts, plan_metrics, standard_core, toyota_catalog, toyota_vehicle, toyota_vin
-from . import ford_recipes, silverado_recipes, toyota_recipes, toyota_legacy_read
+from . import honda_recipes, ford_recipes, silverado_recipes, toyota_recipes, toyota_legacy_read
 
 PLAN_PATH = catalog.PACKAGE / 'coverage-plan.json'
 LIMITS = ('Planning/source matrix, not completed vehicle support. EPA rows are retained configuration '
@@ -103,6 +103,11 @@ def build(root):
     silverado_manifest, _, _ = silverado_recipes.inputs()
     for name, spec in silverado_manifest['files'].items():
         inputs['repo/diagnostics/silverado-evidence/' + name] = spec['sha256']
+    inputs['honda_recipes.py'] = sha(catalog.PACKAGE / 'honda_recipes.py')
+    inputs['repo/diagnostics/honda-evidence/manifest.json'] = sha(honda_recipes.EVIDENCE / 'manifest.json')
+    honda_manifest, _ = honda_recipes.inputs()
+    for name, spec in honda_manifest['files'].items():
+        inputs['repo/diagnostics/honda-evidence/' + name] = spec['sha256']
     for name in ('ford_recipes.py', 'ford-configuration-reviews.json'):
         inputs[name] = sha(catalog.PACKAGE / name)
     inputs['repo/diagnostics/ford-evidence/manifest.json'] = sha(ford_recipes.EVIDENCE / 'manifest.json')
@@ -122,7 +127,7 @@ def build(root):
     for name in ('android/app/src/main/java/com/bluegrain/garageaid/ObdReader.kt',
                  'android/app/src/main/java/com/bluegrain/garageaid/ObdCaptureStore.kt',
                  'android/app/src/main/java/com/bluegrain/garageaid/ObdSettings.kt',
-                 'backend/src/phone_diagnostics.rs', 'backend/src/toyota_did.rs', 'backend/src/toyota_legacy_read.rs',
+                 'backend/src/honda_read.rs', 'backend/src/honda_suite_read.rs', 'backend/src/phone_diagnostics.rs', 'backend/src/toyota_did.rs', 'backend/src/toyota_legacy_read.rs',
                  'backend/src/openai_tools.json', 'backend/src/answer_schema.json',
                  'backend/src/conversation.rs', 'backend/src/openai.rs', 'backend/Cargo.toml',
                  'backend/src/core_readings.rs', 'backend/src/elm_capture.rs',
@@ -276,6 +281,7 @@ def build(root):
                         'configuration_source_url_template': 'https://www.fueleconomy.gov/ws/rest/vehicle/{EPA_id}',
                         'configuration_inventory_status': 'retained_EPA_rows' if configurations else 'source_missing',
                         'installed_engine_ECU_binding': 'not_established',
+                        'honda_configuration_preparation': honda_recipes.card(dataset, year, configurations),
                         'ford_configuration_preparation': ford_recipes.card(dataset, year, configurations),
                         'silverado_configuration_preparation': silverado_recipes.card(dataset, year, configurations),
                         'toyota_configuration_preparation': toyota_recipes.card(dataset, year, configurations),

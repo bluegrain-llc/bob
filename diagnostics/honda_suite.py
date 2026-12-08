@@ -31,7 +31,7 @@ def source(root):
             review['repository'], review['commit'], review['hashes']):
         raise ValueError('Honda source snapshot disagrees with reviewed provenance')
     try:
-        with closing(sqlite3.connect((folder / review['database']).resolve().as_uri() + '?mode=ro', uri=True)) as db:
+        with closing(sqlite3.connect((folder / review['database']).resolve().as_uri() + '?mode=ro&immutable=1', uri=True)) as db:
             db.execute('PRAGMA trusted_schema=OFF')
             db.execute('PRAGMA query_only=ON')
             yield db, review

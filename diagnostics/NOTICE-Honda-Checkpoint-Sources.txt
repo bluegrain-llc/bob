@@ -1,0 +1,36 @@
+Honda checkpoint preparation and native selected numeric research
+
+DOE/EPA US fuel-economy configuration snapshot, retrieved 2026-12-07:
+https://www.fueleconomy.gov/feg/epadata/vehicles.csv.zip
+CSV SHA256 b8d177982bdee2decec93e06f83dfbae00bb791fcacb3ecac265447e0c59c23a
+Public downloadable configuration facts with original IDs and attribution.
+No ECU, engine-code or diagnostic fitment grant follows.
+
+commaai/opendbc, MIT, revision 7ee5b97b6e8b6d456c2c257bf55ec481d99de42c
+https://github.com/commaai/opendbc/tree/7ee5b97b6e8b6d456c2c257bf55ec481d99de42c
+Selected Honda platform/firmware files and original LICENSE are packaged.
+Literal source names/year ranges and complete platform firmware hints remain
+separate from US EPA configurations and numeric measurement compatibility.
+
+huhwhatbruh/HondaDiagnosticSuite, revision 60d26aed0434fec9b1a7f1da6e9c32cab18a225d
+https://github.com/huhwhatbruh/HondaDiagnosticSuite/tree/60d26aed0434fec9b1a7f1da6e9c32cab18a225d
+The source GPL-3.0-or-later code grant explicitly excludes Honda's original
+vehicle database rights. Original source/database evidence remains ignored
+local research data. Native code independently expresses reviewed protocol
+and mathematical facts; no upstream source code is ported/executed and no
+OEM database, description/help corpus or state strings are distributed.
+The two bounded selected facts are interoperability examples, not an import
+of the database or an assertion of installed vehicle fitment.
+
+kerpz/ArduinoHondaOBD, revision 8e990713628a28197eda2bdf094662ca0c86b98a
+See NOTICE-Honda-Legacy-Facts.txt. No source-code reuse grant inferred.
+Only independently expressed selected protocol/numeric facts are implemented;
+source arithmetic bugs, rounding ambiguity, units and overflow holds persist.
+
+Honda manufacturer sheets: independent factual summaries and original page
+hashes/timestamps in honda-evidence/manufacturer-facts.json. Original pages are
+not distributed. ELM327 datasheet: manufacturer attribution and link in
+HONDA-CHECKPOINTS.md; no datasheet redistribution or generic-clone equivalence
+asserted. All source/vehicle identities, rights and transport families remain
+separate. No health ranges, physical validation or completed issue coverage
+is established by these preparations.
