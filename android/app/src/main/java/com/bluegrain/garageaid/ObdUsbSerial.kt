@@ -5,7 +5,9 @@ import kotlinx.coroutines.ensureActive
 import java.io.Closeable
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
+import java.net.SocketTimeoutException
 import kotlin.concurrent.thread
 
 internal data class ObdUsbProfile(val id: String, val product: Int, val label: String)
@@ -33,50 +35,93 @@ internal interface ObdUsbSerialDriver : Closeable {
     fun write(bytes: ByteArray): Int
 }
 
+/** USB payload and its terminal error become visible in one synchronized transaction. */
+internal class ObdUsbInbox(private val capacity: Int = 16 * 1024) {
+    private val bytes = ArrayDeque<Int>()
+    private var failure: IOException? = null
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+    @Synchronized fun available() = bytes.size
+    @Synchronized fun poll(): Int? = if (bytes.isEmpty()) null else bytes.removeFirst()
+    @Synchronized fun check() { failure?.let { throw it } }
+    @Synchronized fun receive(packet: ByteArray) {
+        if (failure != null) return
+        if (packet.size !in 2..64) {
+            fail(ObdTransportException("Invalid FTDI USB packet. Reconnect the adapter")); return
+        }
+        for (byte in packet.drop(2)) {
+            if (bytes.size == capacity) {
+                fail(ObdTransportException("USB response queue overflow. Reconnect the adapter")); return
+            }
+            bytes.addLast(byte.toInt() and 255)
+        }
+        if (packet[1].toInt() and 0x1e != 0)
+            fail(ObdTransportException("USB serial overrun, parity, framing or break error. Check the selected baud rate"))
+        wake.trySend(Unit)
+    }
+    @Synchronized fun fail(error: IOException) { if (failure == null) failure = error; wake.trySend(Unit) }
+    suspend fun read(): Int {
+        val until = System.nanoTime() + 100_000_000L
+        while (true) {
+            synchronized(this) {
+                failure?.let { throw it }
+                poll()?.let { return it }
+            }
+            val remaining = (until - System.nanoTime()) / 1_000_000
+            if (remaining <= 0 || withTimeoutOrNull(remaining) { wake.receive(); true } != true) throw SocketTimeoutException()
+        }
+    }
+}
+
+/** Publishes late registrations into a closed owner by closing them immediately. */
+internal class ObdUsbLease(private val closeConnection: () -> Unit) : Closeable {
+    private val resources = mutableListOf<Closeable>()
+    private var closed = false
+    @Synchronized fun check() { if (closed) throw ObdTransportException("USB adapter detached. Reconnect and select it again") }
+    @Synchronized fun publish(resource: Closeable) { if (closed) resource.close() else resources.add(resource) }
+    @Synchronized fun claim(action: () -> Boolean, release: () -> Unit) {
+        check()
+        if (!action()) throw ObdTransportException("USB serial interface is busy. Close its other app and retry")
+        publish(Closeable(release))
+    }
+    override fun close() {
+        val owned = synchronized(this) {
+            if (closed) return
+            closed = true
+            resources.toList().also { resources.clear() }
+        }
+        // Each cleanup is attempted even when a receiver or interface release fails.
+        try { owned.forEach { runCatching { it.close() } } } finally { closeConnection() }
+    }
+}
+
 internal class ObdUsbSerialLink(private val driver: ObdUsbSerialDriver) : ObdLink {
-    private val pipe = ObdBytePipe()
+    private val inbox = ObdUsbInbox()
     private val closed = AtomicBoolean(false)
-    private val failure = AtomicReference<IOException?>(null)
-    private var terminalByte: Int? = null
-    private fun fail(error: IOException) { failure.compareAndSet(null, error); pipe.fail(error) }
     init {
         thread(name = "obd-usb-reader", isDaemon = true) {
             try {
                 while (!closed.get()) {
                     val packet = driver.readPacket() ?: continue
-                    if (packet.size !in 2..64) throw ObdTransportException("Invalid FTDI USB packet. Reconnect the adapter")
-                    val terminal = when {
-                        packet[1].toInt() and 0x1e != 0 -> ObdTransportException("USB serial overrun, parity, framing or break error. Check the selected baud rate")
-                        pipe.available() + packet.size - 2 > 16 * 1024 -> ObdTransportException("USB response queue overflow. Reconnect the adapter")
-                        else -> null
-                    }
-                    // Latch failure before publishing a damaged packet's payload/prompt.
-                    if (terminal != null) failure.compareAndSet(null, terminal)
-                    pipe.receive(packet.copyOfRange(2, packet.size))
-                    if (terminal != null) { pipe.fail(terminal); return@thread }
+                    inbox.receive(packet)
+                    inbox.check()
                 }
-            } catch (error: IOException) { fail(error) }
-            catch (_: Exception) { fail(ObdTransportException("USB access was lost. Reconnect and grant access again")) }
+            } catch (error: IOException) { inbox.fail(error) }
+            catch (_: Exception) { inbox.fail(ObdTransportException("USB access was lost. Reconnect and grant access again")) }
         }
     }
-    override fun available() = pipe.available() + if (terminalByte == null) 0 else 1
-    override fun pollReceived(): Int? = terminalByte?.also { terminalByte = null } ?: pipe.poll()
-    override suspend fun read(): Int {
-        failure.get()?.let { throw it }
-        val byte = pipe.read()
-        failure.get()?.let { terminalByte = byte; throw it }
-        return byte
-    }
+    override fun available() = inbox.available()
+    override fun pollReceived() = inbox.poll()
+    override suspend fun read() = inbox.read()
     override suspend fun write(bytes: ByteArray) {
         currentCoroutineContext().ensureActive()
-        failure.get()?.let { throw it }
+        inbox.check()
         if (closed.get()) throw ObdTransportException("USB connection is closed")
         if (driver.write(bytes) != bytes.size) throw ObdTransportException("USB write was incomplete. Reconnect the adapter")
         currentCoroutineContext().ensureActive()
     }
     override fun close() {
         if (closed.compareAndSet(false, true)) {
-            fail(ObdTransportException("USB adapter disconnected or connection closed"))
+            inbox.fail(ObdTransportException("USB adapter disconnected or connection closed"))
             driver.close()
         }
     }
@@ -105,4 +150,14 @@ internal suspend fun grantObdUsb(host: ObdUsbPermissionHost, timeout: Long = 30_
         if (event.detached || !host.attached()) throw ObdTransportException("The selected USB adapter disconnected. Select it again after reconnecting")
         if (!event.granted || !host.granted()) throw ObdTransportException("USB access was denied. Tap Grant USB access to retry; your saved captures remain available")
     } finally { try { listener?.close() } finally { host.cancel() } }
+}
+
+/** An immutable permission PendingIntent carries its unique action, not USB fill-in extras. */
+internal class ObdUsbPermissionRoute(private val action: String, private val selected: ObdUsbIdentity,
+    private val granted: () -> Boolean) {
+    fun event(receivedAction: String?, detached: ObdUsbIdentity? = null): ObdUsbPermissionEvent? = when {
+        receivedAction == action -> ObdUsbPermissionEvent(selected, granted())
+        detached != null -> ObdUsbPermissionEvent(detached, false, true)
+        else -> null
+    }
 }

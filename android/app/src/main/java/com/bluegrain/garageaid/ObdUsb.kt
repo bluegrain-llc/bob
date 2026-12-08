@@ -13,7 +13,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.Closeable
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicBoolean
 
 internal object ObdUsb {
     private fun manager(context: Context) = context.getSystemService(UsbManager::class.java)
@@ -55,11 +54,12 @@ internal object ObdUsb {
             override fun attached() = runCatching { ObdUsb.device(context, selected) }.isSuccess
             override fun granted() = attached() && manager.hasPermission(device)
             override fun listen(receive: (ObdUsbPermissionEvent) -> Unit): Closeable {
+                val route = ObdUsbPermissionRoute(action, selected, ::granted)
                 val receiver = object : BroadcastReceiver() {
                     override fun onReceive(context: Context, intent: Intent) {
-                        @Suppress("DEPRECATION") val returned = intent.getParcelableExtra<UsbDevice>(UsbManager.EXTRA_DEVICE) ?: return
-                        if (intent.action == action || intent.action == UsbManager.ACTION_USB_DEVICE_DETACHED)
-                            receive(ObdUsbPermissionEvent(ObdUsb.identity(returned), intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false), intent.action == UsbManager.ACTION_USB_DEVICE_DETACHED))
+                        @Suppress("DEPRECATION") val detached = if (intent.action == UsbManager.ACTION_USB_DEVICE_DETACHED)
+                            intent.getParcelableExtra<UsbDevice>(UsbManager.EXTRA_DEVICE)?.let(ObdUsb::identity) else null
+                        route.event(intent.action, detached)?.let(receive)
                     }
                 }
                 ContextCompat.registerReceiver(context, receiver, IntentFilter(action).apply { addAction(UsbManager.ACTION_USB_DEVICE_DETACHED) }, ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -96,20 +96,18 @@ private class AndroidObdUsbDriver(context: Context, private val device: UsbDevic
         ?: throw ObdTransportException("Unsupported USB bulk input geometry")
     private val output = endpoints.singleOrNull { it.type == UsbConstants.USB_ENDPOINT_XFER_BULK && it.direction == UsbConstants.USB_DIR_OUT && it.maxPacketSize == 64 }
         ?: throw ObdTransportException("Unsupported USB bulk output geometry")
-    private val closed = AtomicBoolean(false)
     private val connection = manager.openDevice(device) ?: throw ObdTransportException("Could not open the selected USB adapter. Grant access and retry")
-    private var claimed = false
-    private var watcher: Closeable? = null
+    private val lease = ObdUsbLease(connection::close)
     init {
         try {
-            watcher = ObdUsb.watch(context) { detached -> if (detached == selected) close() }
+            lease.publish(ObdUsb.watch(context) { detached -> if (detached == selected) close() })
             checkAttached()
-            claimed = connection.claimInterface(usbInterface, false)
-            if (!claimed) throw ObdTransportException("USB serial interface is busy. Close its other app and retry")
+            lease.claim({ connection.claimInterface(usbInterface, false) }, { connection.releaseInterface(usbInterface) })
         } catch (error: Throwable) { close(); throw error }
     }
     private fun checkAttached() {
-        if (closed.get() || manager.deviceList[selected.name]?.let(ObdUsb::identity) != selected)
+        lease.check()
+        if (manager.deviceList[selected.name]?.let(ObdUsb::identity) != selected)
             throw ObdTransportException("USB adapter detached. Reconnect, select it and grant access again")
         if (!manager.hasPermission(device)) throw ObdTransportException("USB access was removed. Grant access again")
     }
@@ -129,12 +127,5 @@ private class AndroidObdUsbDriver(context: Context, private val device: UsbDevic
         return if (count == 0) null else packet.copyOf(count)
     }
     override fun write(bytes: ByteArray): Int { checkAttached(); return connection.bulkTransfer(output, bytes, bytes.size, 3000) }
-    override fun close() {
-        if (closed.compareAndSet(false, true)) {
-            try { watcher?.close() } finally {
-                watcher = null
-                try { if (claimed) connection.releaseInterface(usbInterface) } finally { connection.close() }
-            }
-        }
-    }
+    override fun close() = lease.close()
 }

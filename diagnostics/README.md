@@ -2736,8 +2736,9 @@ FTDI, high-speed endpoints and other serial drivers remain unsupported.
 
 **Grant USB access** explains and requests Android consent for only the selected
 attachment. It does not open the serial port, connect to an ECU, record media or
-upload. A scoped permission receiver checks the selected identity and current
-permission, ignores another device's result, and is removed on grant, denial,
+upload. A unique immutable permission action routes its result to the selected device
+and checks current Android permission without relying on mutable fill-in extras.
+Its scoped receiver ignores another device's result and is removed on grant, denial,
 timeout or cancellation. Denial offers the same explicit grant action again.
 Android may still show its permission prompt after GarageAid stops waiting;
 dismiss it before retrying. No broad storage, location or camera grant is added.
@@ -2745,10 +2746,11 @@ dismiss it before retrying. No broad storage, location or camera grant is added.
 **Discover ECUs**, ECU selection and **Read and save** then use the same finite
 planner and immutable raw retention as TCP/SPP/BLE. Each operation claims only
 its selected serial interface with `force=false`, opens a fresh connection and
-releases it afterward. FTDI controls configure the UART, not vehicle parameters.
+releases it afterward. Late detach-listener registrations are closed even if
+detach already closed the connection. FTDI controls configure the UART, not vehicle parameters.
 Each read receives one USB packet and strips its two FTDI status bytes; payload
-is queued within 16 KiB. UART overrun/parity/framing/break errors fail visibly
-while keeping received raw payload. Bulk reads poll for at most 100 ms; writes
+is queued within 16 KiB. UART overrun/parity/framing/break errors and their received payload are
+published atomically: reads fail visibly while the raw prefix remains drainable. Bulk reads poll for at most 100 ms; writes
 are bounded to three seconds and individual control transfers to one second.
 Short writes fail without resending. Existing command/session/upload bounds
 still apply. Capture adapter claims include the profile VID/PID and selected

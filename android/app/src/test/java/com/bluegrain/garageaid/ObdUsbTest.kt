@@ -203,7 +203,7 @@ class ObdUsbTest {
         ObdUsbSerialLink(serial).use { link ->
             serial.feed("OK\r>", 0x62)
             withTimeout(1000) { while (link.available() < 4) yield() }
-            // The line-error latch is set immediately after receive; wait for its terminal result.
+            // Packet bytes and line failure are published together; no response can succeed.
             var failed = false
             withTimeout(1000) { while (!failed) {
                 try { link.write(byteArrayOf(65)) } catch (_: IOException) { failed = true }
@@ -213,6 +213,63 @@ class ObdUsbTest {
             val raw = StringBuilder(); while (link.available() > 0) raw.append(link.pollReceived()!!.toChar())
             assertEquals("OK\r>", raw.toString())
         }
+    }
+    @Test fun immutablePermissionActionCompletesWithoutDeviceOrGrantFillInExtras() {
+        var allowed = false
+        val route = ObdUsbPermissionRoute("request-1", identity) { allowed }
+        assertNull(route.event("another-request"))
+        assertEquals(ObdUsbPermissionEvent(identity, false), route.event("request-1"))
+        allowed = true
+        assertEquals(ObdUsbPermissionEvent(identity, true), route.event("request-1"))
+        assertEquals(ObdUsbPermissionEvent(identity.copy(deviceId = 8), false, true), route.event("detached", identity.copy(deviceId = 8)))
+    }
+    @Test fun detachBeforeWatcherPublicationClosesLateRegistrationExactlyOnce() {
+        var connectionCloses = 0; var receiverCloses = 0
+        val lease = ObdUsbLease { connectionCloses++ }
+        fun register(): Closeable {
+            // A detach callback runs after registration but before the handle returns.
+            lease.close()
+            return Closeable { receiverCloses++ }
+        }
+        lease.publish(register())
+        lease.close()
+        assertEquals(1, connectionCloses); assertEquals(1, receiverCloses)
+        try { lease.check(); fail("Closed lease accepted") } catch (_: IOException) { }
+    }
+    @Test fun ordinaryLeaseClosesWatcherAndClaimEvenIfOneCleanupFails() {
+        val closed = mutableListOf<String>()
+        val lease = ObdUsbLease { closed += "connection" }
+        lease.publish(Closeable { closed += "watcher"; throw IOException("unregister failed") })
+        lease.claim({ true }, { closed += "interface" })
+        lease.close(); lease.close()
+        assertEquals(listOf("watcher", "interface", "connection"), closed)
+    }
+    @Test fun damagedPacketWakesPendingReadOnlyAfterItsRawPayloadIsDrainable() = runBlocking {
+        val inbox = ObdUsbInbox()
+        var retained = ""
+        val job = async(start = CoroutineStart.UNDISPATCHED) {
+            try { inbox.read(); fail("Damaged packet accepted") } catch (_: IOException) {
+                retained = buildString { while (inbox.available() > 0) append(inbox.poll()!!.toChar()) }
+            }
+        }
+        try {
+            assertFalse(job.isCompleted)
+            inbox.receive(byteArrayOf(1, 0x62) + "7E8 06 41\r>".toByteArray())
+            withTimeout(1000) { job.await() }
+            assertEquals("7E8 06 41\r>", retained)
+        } finally { job.cancelAndJoin() }
+    }
+    @Test fun malformedPacketsAndQueueOverflowFailBeforeReturningSuccessfulPayload() = runBlocking {
+        for (length in listOf(0, 1, 65)) {
+            val inbox = ObdUsbInbox(); inbox.receive(ByteArray(length))
+            try { inbox.read(); fail("Malformed packet accepted") } catch (_: IOException) { }
+            assertEquals(0, inbox.available())
+        }
+        val bounded = ObdUsbInbox(3)
+        bounded.receive(byteArrayOf(1, 0x60, 65, 66, 67, 68))
+        try { bounded.read(); fail("Overflow accepted") } catch (_: IOException) { }
+        assertEquals(3, bounded.available())
+        assertEquals(listOf(65, 66, 67), List(3) { bounded.poll() })
     }
     @Test fun partialUsbWritesFailWithoutRetryOrCommandReplay() = runBlocking {
         val serial = Serial { null }; serial.shortWrite = true
