@@ -195,9 +195,13 @@ Native AI/helper can query the compiled references with
 `diagnostics.query(operation="references", query="honda-legacy:protocol",
 dataset="", year="")`, or select an exact key such as
 `honda-legacy:short_term_fuel_trim`. Native reference lookup does not recheck
-source files. Numeric interpretation for this lane is currently MCP-only;
-no raw9600-baud phone reader, automatic observation import or native numeric
-tool was added.
+source files. Native `diagnostics.honda_read` now interprets the four reviewed
+rows over supplied request/reply bytes and an explicit source RPM variant,
+or reads an owner capture submitted through the separate authenticated upload
+API. It uses the bundled factual review without opening ignored originals.
+See [Honda checkpoint preparation](HONDA-CHECKPOINTS.md) for native arguments,
+arithmetic/provenance limits and retained holds. Raw9600-baud phone acquisition
+and automatic observation import remain unimplemented.
 
 See [reuse and interpretation limits](NOTICE-Honda-Legacy-Facts.txt),
 [reviewed facts](honda-legacy-reviews.json) and the
