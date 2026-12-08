@@ -30,6 +30,7 @@ class ObdUsbTest {
         val closed = AtomicBoolean(false)
         val commands = mutableListOf<String>()
         var rate = 0; var shortWrite = false
+        var afterWrite: (String) -> Unit = {}
         override suspend fun configure(baud: Int) { rate = baud }
         override fun readPacket(timeoutMillis: Int): ByteArray? {
             if (closed.get()) throw IOException("USB detached")
@@ -42,6 +43,7 @@ class ObdUsbTest {
             val command = bytes.toString(Charsets.US_ASCII).trimEnd('\r')
             synchronized(commands) { commands.add(command) }
             response(command)?.let(::feed)
+            afterWrite(command)
             return if (shortWrite) bytes.size - 1 else bytes.size
         }
         override fun close() { closed.set(true) }
@@ -140,11 +142,7 @@ class ObdUsbTest {
         serial.packets.add(byteArrayOf(1, 0x60))
         ObdUsbSerialLink(serial).use { link ->
             link.write(byteArrayOf(65, 13))
-            val actual = StringBuilder()
-            withTimeout(1000) { while (actual.lastOrNull() != '>') {
-                try { actual.append(link.read().toChar()) } catch (_: java.net.SocketTimeoutException) { }
-            } }
-            assertEquals("$text\r>", actual.toString())
+            assertEquals("$text\r>", readUsbPrompt(link))
         }
         assertTrue(serial.closed.get())
     }
@@ -220,7 +218,8 @@ class ObdUsbTest {
             // Packet bytes and line failure are published together; no response can succeed.
             try { link.write(byteArrayOf(65)); fail("Write succeeded after damaged payload became visible") } catch (_: IOException) { }
             try { link.read(); fail("Serial line error hidden") } catch (_: IOException) { }
-            val raw = StringBuilder(); while (link.available() > 0) raw.append(link.pollReceived()!!.toChar())
+            val raw = StringBuilder()
+            while (true) raw.append((link.pollReceived() ?: break).toChar())
             assertEquals("OK\r>", raw.toString())
         }
     }
@@ -336,6 +335,68 @@ class ObdUsbTest {
         for (selected in listOf(identity.copy(name = "missing"), identity.copy(deviceId = 22), identity.copy(product = 0x6015))) {
             try { findObdUsbAttachment(rows, selected) { it }; fail("Mismatched attachment accepted") } catch (_: IOException) { }
         }
+    }
+    private suspend fun readUsbPrompt(link: ObdLink, timeout: Long = 1000): String = withTimeout(timeout) {
+        withContext(Dispatchers.IO) {
+            buildString {
+                while (lastOrNull() != '>') {
+                    currentCoroutineContext().ensureActive()
+                    try { append(link.read().toChar()) } catch (_: java.net.SocketTimeoutException) { }
+                }
+            }
+        }
+    }
+    @Test fun missingPromptHonorsFixtureDeadlineAndClosesItsDriver() = runBlocking {
+        val serial = Serial { "reply without terminator" }
+        try {
+            ObdUsbSerialLink(serial).use { link ->
+                link.write("ATD\r".toByteArray())
+                readUsbPrompt(link, 50)
+            }
+            fail("Missing prompt accepted")
+        } catch (_: TimeoutCancellationException) { assertTrue(serial.closed.get()) }
+    }
+    @Test fun statusOnlyUartErrorAfterFinalCommandCannotMarkCaptureSuccessful() = runBlocking {
+        val serial = Serial(::response)
+        serial.afterWrite = { command -> if (command == "0A") serial.packets.add(byteArrayOf(1, 0x62)) }
+        val connector = object : ObdConnector {
+            override val description = "Simulated final UART status failure"
+            override suspend fun open(): ObdLink = ObdUsbSerialLink(serial)
+        }
+        val read = withTimeout(5000) { ObdReader.snapshot(connector, ObdEcu(6, "7E8")) }
+        assertTrue(read.interrupted)
+        assertTrue(read.failure!!.contains("serial"))
+        assertEquals("0A", read.events.last().request)
+        assertEquals("NO DATA\r>", read.events.last().text)
+        assertTrue(serial.closed.get())
+    }
+    @Test fun unsolicitedPreflightBytesAreRetainedWithoutSendingACommand() = runBlocking {
+        val serial = Serial(::response); serial.feed("ELM startup banner\r>")
+        val connector = object : ObdConnector {
+            override val description = "Simulated unsolicited USB preflight"
+            override suspend fun open(): ObdLink = ObdUsbSerialLink(serial)
+        }
+        var retained: ObdRead? = null
+        try {
+            withTimeout(1000) { ObdReader.discover(connector, onRetained = { retained = it }) }
+            fail("Unsolicited data accepted")
+        } catch (_: IOException) { }
+        assertTrue(serial.commands.isEmpty()); assertTrue(serial.closed.get())
+        assertTrue(retained!!.interrupted)
+        assertEquals("ELM startup banner\r", retained!!.setupEvents.single().text)
+        assertFalse(retained!!.setupEvents.single().complete)
+    }
+    @Test fun unexpectedPacketAfterFinalPromptRetainsItsBoundaryAndPayload() = runBlocking {
+        val serial = Serial(::response)
+        serial.afterWrite = { command -> if (command == "0A") serial.feed("UNSOLICITED\r") }
+        val connector = object : ObdConnector {
+            override val description = "Simulated unexpected post-prompt USB packet"
+            override suspend fun open(): ObdLink = ObdUsbSerialLink(serial)
+        }
+        val read = withTimeout(5000) { ObdReader.snapshot(connector, ObdEcu(6, "7E8")) }
+        assertTrue(read.interrupted)
+        assertEquals("NO DATA\r>UNSOLICITED\r", read.events.last().text)
+        assertTrue(serial.closed.get())
     }
     @Test fun partialUsbWritesFailWithoutRetryOrCommandReplay() = runBlocking {
         val serial = Serial { null }; serial.shortWrite = true

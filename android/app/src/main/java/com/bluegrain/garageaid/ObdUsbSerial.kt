@@ -113,15 +113,20 @@ internal class ObdUsbSerialLink(private val driver: ObdUsbSerialDriver) : ObdLin
     }
     override fun available(): Int {
         if (inbox.available() == 0 && !inbox.failed()) receive(1)
-        return inbox.available()
+        val count = inbox.available()
+        if (count == 0) inbox.check()
+        return count
     }
     override fun pollReceived(): Int? {
         if (inbox.available() == 0 && !inbox.failed()) receive(1)
         return inbox.poll()
     }
     override suspend fun read(): Int {
+        currentCoroutineContext().ensureActive()
         inbox.check()
         if (inbox.available() == 0) receive(100)
+        // Publish any returned packet before observing cancellation.
+        currentCoroutineContext().ensureActive()
         inbox.check()
         if (inbox.available() == 0) throw SocketTimeoutException()
         return inbox.read()
