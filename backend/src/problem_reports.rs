@@ -244,7 +244,7 @@ fn retain(
         "reporter_version_claim":report.reporter_version,"capture_id":capture["capture_id"],"vehicle_claim":report.capture["vehicle"],
         "adapter_claim":report.capture["adapter"],"adapter_capability_evidence":{"profile_description_claim":report.capture["adapter"],"reported_protocols":report.capture["events"].as_array().unwrap().iter().filter_map(|e|e["protocol"].as_u64()).collect::<std::collections::BTreeSet<_>>(),"verified_capabilities":null,"limits":"Adapter descriptions/protocol replies are supplied observations, not proof of hardware or vehicle compatibility"},"acquisition_claim":json!({"protocol":report.capture["acquisition"]["protocol"],"ecu":report.capture["acquisition"]["ecu"],"interrupted":report.capture["acquisition"]["interrupted"]}),
         "event_count":report.capture["events"].as_array().map(Vec::len),"setup_event_count":report.capture["acquisition"]["setup_events"].as_array().map_or(0,Vec::len),
-        "capture_provenance":report.capture.get("provenance"),"capture_provenance_status":if report.capture.get("provenance").is_some(){"recorded_at_capture_unverified_claim"}else{"unrecorded_legacy_capture"},
+        "capture_provenance":report.capture.get("provenance"),"capture_provenance_status":if report.capture.get("provenance").is_some_and(|v| !v.is_null()){"recorded_at_capture_unverified_claim"}else{"unrecorded_legacy_capture"},
         "submission_decoder":decoder_version(),"raw_evidence_status":"immutable_unparsed_owner_supplied", "limits":LIMITS});
     let raw = doc.to_string();
     tx.execute(
@@ -674,6 +674,38 @@ mod tests {
                 .is_err()
             );
         }
+    }
+    #[test]
+    fn explicit_null_capture_provenance_is_unrecorded_like_omitted_legacy_provenance() {
+        let (dir, store) = setup();
+        let root = dir.path().join("private");
+        let mut body = payload();
+        body["capture"]["provenance"] = Value::Null;
+        let id = body["id"].as_str().unwrap().to_owned();
+        retain(
+            &root,
+            "alice",
+            &store,
+            serde_json::from_value(body).unwrap(),
+        )
+        .unwrap();
+        let detail = detail(&root, &read_db(&root).unwrap(), "alice", &id)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            detail["report"]["capture_provenance_status"],
+            "unrecorded_legacy_capture"
+        );
+        assert!(detail["report"]["capture_provenance"].is_null());
+        assert!(
+            detail["raw_evidence"]["capture"]
+                .get("provenance")
+                .is_none()
+        );
+        assert_eq!(
+            detail["report"]["reporter_version_claim"]["reader_sha256"],
+            "a".repeat(64)
+        );
     }
     #[test]
     fn corrupted_documents_outcomes_and_symlinks_fail_closed() {

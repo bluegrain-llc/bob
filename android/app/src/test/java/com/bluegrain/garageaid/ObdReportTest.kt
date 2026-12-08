@@ -46,6 +46,12 @@ class ObdReportTest {
             assertNull(reopened.pendingOutcome(id));assertEquals(1,dir.listFiles()!!.count{it.name.endsWith(".sent")});assertTrue(File(dir,"$id.json").isFile)
         } finally { dir.deleteRecursively() }
     }
+    @Test fun outcomeHistoryPreviewCannotBeRenderedUnderAnotherReport() {
+        val first=UUID.randomUUID().toString();val next=UUID.randomUUID().toString()
+        val preview=ObdReportPreview(first,"outcomes for first")
+        assertEquals("outcomes for first",preview.forReport(first))
+        assertNull(preview.forReport(next));assertNull(preview.forReport(""))
+    }
     @Test fun olderDraftsRemainReachableThroughBoundedLocalPages() {
         val dir=Files.createTempDirectory("report-test").toFile()
         try {

@@ -24,6 +24,10 @@ import java.util.UUID
 internal fun obdProvenance() = JSONObject().put("app_version", BuildConfig.VERSION_NAME)
     .put("reader_sha256", BuildConfig.OBD_READER_SHA256).put("source_review_sha256", BuildConfig.OBD_SOURCE_REVIEW_SHA256)
 
+internal data class ObdReportPreview(val reportId: String, val text: String) {
+    fun forReport(id: String): String? = text.takeIf { reportId == id }
+}
+
 /** Immutable local drafts/outcomes are saved before any network request; account scopes never mix. */
 internal class ObdReportStore(private val directory: File) {
     constructor(context: Context, account: String) : this(File(context.filesDir, "obd/${sha(account.toByteArray())}/reports"))
@@ -105,7 +109,7 @@ internal class ObdReportStore(private val directory: File) {
     val scope = rememberCoroutineScope()
     var reports by remember(account) { mutableStateOf(emptyList<JSONObject>()) }
     var page by rememberSaveable(account) { mutableIntStateOf(0) }
-    var serverHistory by remember(account) { mutableStateOf<String?>(null) }
+    var serverHistory by remember(account) { mutableStateOf<ObdReportPreview?>(null) }
     var selectedId by rememberSaveable(account) { mutableStateOf("") }
     var selected by remember(account) { mutableStateOf<JSONObject?>(null) }
     var receipt by remember(account) { mutableStateOf<JSONObject?>(null) }
@@ -215,10 +219,11 @@ internal class ObdReportStore(private val directory: File) {
                 if (receipt != null) {
                     OutlinedButton(enabled = !busy, onClick = { runTask {
                         val detail = network { JSONObject(it.json("/v1/diagnostics/reports/$id")) }
-                        serverHistory = JSONObject().put("outcomes", detail.getJSONArray("outcomes")).put("applicability", detail.getJSONObject("applicability")).toString(2)
+                        check(detail.getJSONObject("report").getString("id") == id)
+                        serverHistory = ObdReportPreview(id, JSONObject().put("outcomes", detail.getJSONArray("outcomes")).put("applicability", detail.getJSONObject("applicability")).toString(2))
                         status = "Owner-scoped recorded outcomes and their exact applicability scope."
                     } }) { Text("View recorded outcomes and scope") }
-                    serverHistory?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    serverHistory?.forReport(id)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     Text("Record a later outcome for this exact capture only. These are unverified user claims; success does not establish all-engine/model compatibility. Outcomes append history and never rewrite raw evidence.")
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("worked", "failed").forEach { value -> FilterChip(outcomeResult == value, { outcomeResult = value }, label = { Text(value) }, enabled = !busy && savedOutcome == null) }
@@ -247,7 +252,7 @@ internal class ObdReportStore(private val directory: File) {
                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, redacted), "Share redacted OBD report"))
                 }) { Text("Share this redacted export…") }
             }
-            if (selected != null && capture != null) TextButton(enabled = !busy, onClick = { selectedId = ""; selected = null; receipt = null; savedOutcome = null; export = null }) { Text("Create another report from latest capture") }
+            if (selected != null && capture != null) TextButton(enabled = !busy, onClick = { selectedId = ""; selected = null; receipt = null; savedOutcome = null; export = null; serverHistory = null }) { Text("Create another report from latest capture") }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(status, style = MaterialTheme.typography.bodySmall)
         }
