@@ -739,28 +739,86 @@ with sqlite3.connect(Path(sys.argv[1])/'references.sqlite3') as db:
 }
 
 #[tokio::test]
+async fn setup_only_obd_failure_is_available_to_the_authenticated_helper() {
+    use serde_json::json;
+    let f = Fixture::new("", Duration::ZERO, StatusCode::OK).await;
+    let review: serde_json::Value =
+        serde_json::from_str(include_str!("../../diagnostics/standard-core-reviews.json")).unwrap();
+    let rows: Vec<_> = review["metrics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| json!({"request":r["id"],"status":"not_attempted","event_index":null}))
+        .collect();
+    let plan = json!({"protocol":6,"ecu":"7E8","interrupted":true,"results":rows,"failure":"The adapter timed out",
+        "setup_events":[{"observed_at":"2026-12-07T12:00:00Z","command":"0100","text":"7E8 06 41 00","complete":false}]});
+    let body = json!({"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"setup","dataset":"Toyota-Camry","year":2015},
+        "adapter":"unverified test endpoint","events":[],"acquisition":plan});
+    let uploaded = f.post_json("/v1/diagnostics/captures", body).await;
+    assert_eq!(uploaded.status(), StatusCode::OK);
+    let receipt: serde_json::Value = uploaded.json().await.unwrap();
+    assert_eq!(receipt["event_count"], 0);
+    assert_eq!(receipt["acquisition_claim"]["setup_event_count"], 1);
+    assert!(receipt["acquisition_claim"].get("setup_events").is_none());
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let response = f.post_json("/v1/tools",f.tool_body(device,session,1,"Setup failure","diagnostics.query",
+        json!({"operation":"phone_captures","query":receipt["capture_id"],"dataset":"","year":""}))).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let result: serde_json::Value = response.json().await.unwrap();
+    assert_eq!(result["results"][0]["raw_integrity_verified"], true);
+    assert_eq!(result["results"][0]["capture"]["acquisition"], plan);
+    assert_eq!(result["results"][0]["capture"]["events"], json!([]));
+    f.assert_clean();
+}
+
+#[tokio::test]
 async fn phone_analysis_checks_owner_hash_scope_and_raw_error_outcomes_without_import() {
     use serde_json::json;
     use sha2::{Digest, Sha256};
     let f = Fixture::new("", Duration::ZERO, StatusCode::OK).await;
-    let body = json!({"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"analysis","dataset":"Toyota-Camry","year":2015},"adapter":"unverified test endpoint","events":[
+    let mut body = json!({"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"analysis","dataset":"Toyota-Camry","year":2015},"adapter":"unverified test endpoint","events":[
         {"observed_at":"2026-12-07T12:00:00Z","protocol":6,"request":"010C","text":"NO DATA\r"},
         {"observed_at":"2026-12-07T12:00:01Z","protocol":6,"request":"010C","text":"7E8 03 7F 01 78\r"},
         {"observed_at":"2026-12-07T12:00:02Z","protocol":6,"request":"010C","text":"CAN ERROR\r"},
         {"observed_at":"2026-12-07T12:00:03Z","protocol":6,"request":"010C","text":"7E8 04 41 0C 1A F8\r"}]});
+    let no_data = body["events"][0].clone();
+    while body["events"].as_array().unwrap().len() < 64 {
+        let mut event = no_data.clone();
+        event["observed_at"] = json!("2026-12-07T12:00:03Z");
+        body["events"].as_array_mut().unwrap().push(event);
+    }
+    let review: serde_json::Value =
+        serde_json::from_str(include_str!("../../diagnostics/standard-core-reviews.json")).unwrap();
+    let mut rows: Vec<_> = review["metrics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| json!({"request":r["id"],"status":"support_unknown","event_index":null}))
+        .collect();
+    rows[0] = json!({"request":"010C","status":"no_data","event_index":63});
+    body["acquisition"] = json!({"protocol":6,"ecu":"7E8","interrupted":true,"results":rows});
     let receipt = f
         .post_json("/v1/diagnostics/captures", body)
         .await
         .json::<serde_json::Value>()
         .await
         .unwrap();
+    assert_eq!(receipt["acquisition_claim"]["ecu"], "7E8");
+    assert_eq!(receipt["event_count"], 64);
     let id = receipt["capture_id"].as_str().unwrap();
     let args = json!({"capture_id":id,"event_index":0,"message_offset":0});
     let device = uuid::Uuid::new_v4();
     let session = uuid::Uuid::new_v4();
     f.session(session, false).await;
     f.select(device, session, 1).await;
-    for (index, status) in [(0, "no_complete_reply"), (2, "capture_parse_error")] {
+    for (index, status) in [
+        (0, "no_complete_reply"),
+        (2, "capture_parse_error"),
+        (63, "no_complete_reply"),
+    ] {
         let mut args = args.clone();
         args["event_index"] = json!(index);
         let response = f
@@ -821,7 +879,7 @@ async fn phone_analysis_checks_owner_hash_scope_and_raw_error_outcomes_without_i
     );
     for (key, value) in [
         ("owner", json!("other")),
-        ("event_index", json!(32)),
+        ("event_index", json!(64)),
         ("event_index", json!(true)),
         ("message_offset", json!(100001)),
         ("capture_id", json!("../capture")),
@@ -2942,7 +3000,7 @@ with standard_fixture(root),generated_evidence(root),vendor_fixture(root):
     }));
     assert_eq!(
         app["results"][0]["adapter"]["phone_acquisition_driver"],
-        "partial_standard_snapshot_WiFi_TCP_simulator_tested"
+        "selected_ECU_conditional_core_WiFi_TCP_simulator_tested"
     );
     let missing = f.post_json("/v1/tools", f.tool_body(device, session, 1, "Другой год", "diagnostics.query",
         serde_json::json!({"operation":"coverage_card","query":"","dataset":"Ford-F-150","year":"2001"}))).await;

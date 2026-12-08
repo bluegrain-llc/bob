@@ -148,6 +148,59 @@ def _unique(pairs):
     return result
 
 
+def _acquisition(plan, events):
+    _keys(plan, ('protocol', 'ecu', 'interrupted', 'results'), ('setup_events', 'failure'))
+    setup = plan.get('setup_events', [])
+    if not isinstance(setup, list) or len(setup) > 10:
+        raise ValueError('Invalid bounded setup trace')
+    previous = None
+    for event in setup:
+        _keys(event, ('observed_at', 'command', 'text', 'complete'))
+        stamp = _timestamp(event['observed_at'])
+        if (event['command'] not in ('ATD', 'ATE0', 'ATL0', 'ATS1', 'ATH1', 'ATCAF1', 'ATCFC1', 'ATSP0', '0100', 'ATDPN')
+                or type(event['complete']) is not bool or not isinstance(event['text'], str) or len(event['text']) > 8192
+                or any(not (9 <= ord(c) <= 13 or 32 <= ord(c) <= 126) for c in event['text'])
+                or (previous is not None and stamp < previous)):
+            raise ValueError('Invalid setup attempt')
+        previous = stamp
+    if plan.get('failure') is not None:
+        _label(plan['failure'], 512)
+    if not events and ((plan['ecu'] is not None and not plan['interrupted']) or not setup):
+        raise ValueError('Empty capture requires interrupted setup evidence')
+    protocol = plan['protocol']
+    if (protocol is not None and (type(protocol) is not int or not 1 <= protocol <= 9)
+            or type(plan['interrupted']) is not bool or not isinstance(plan['results'], list) or len(plan['results']) != 24):
+        raise ValueError('Invalid acquisition claim')
+    if plan['ecu'] is None:
+        if not setup:
+            raise ValueError('Discovery needs bounded setup evidence')
+    else:
+        width = 3 if protocol in (6, 8) else 8 if protocol in (7, 9) else 6
+        if (protocol is None or not isinstance(plan['ecu'], str) or not re.fullmatch('[0-9A-F]{' + str(width) + '}', plan['ecu'])
+                or (width == 3 and int(plan['ecu'], 16) > 0x7FF) or (width == 8 and int(plan['ecu'], 16) > 0x1FFFFFFF)):
+            raise ValueError('Invalid selected ECU acquisition claim')
+    from .standard_core import REVIEW
+    expected = {r['id'] for r in REVIEW['metrics']}
+    seen = set()
+    for row in plan['results']:
+        _keys(row, ('request', 'status', 'event_index'))
+        if not isinstance(row['request'], str) or row['request'] not in expected or row['request'] in seen or row['status'] not in (
+                'not_attempted', 'interrupted', 'unsupported', 'support_unknown', 'no_data',
+                'missing_or_malformed_selected_reply', 'ambiguous_selected_reply', 'response_pending',
+                'negative_response', 'reply_retained_unverified', 'malformed_selected_reply'):
+            raise ValueError('Invalid acquisition result')
+        seen.add(row['request'])
+        if plan['ecu'] is None and (row['status'] != 'not_attempted' or row['event_index'] is not None):
+            raise ValueError('Discovery cannot select quantity evidence')
+        index = row['event_index']
+        if index is not None and (type(index) is not int or not 0 <= index < len(events)
+                or not isinstance(events[index], dict) or events[index].get('request') != row['request']
+                or events[index].get('protocol') != protocol):
+            raise ValueError('Invalid acquisition event reference')
+        if row['status'] in ('reply_retained_unverified', 'negative_response', 'response_pending', 'no_data', 'interrupted') and index is None:
+            raise ValueError('Missing acquisition event reference')
+
+
 def compile_payload(payload):
     if not isinstance(payload, bytes) or not 1 <= len(payload) <= MAX_INPUT:
         raise ValueError("Capture JSON exceeds input bounds")
@@ -155,7 +208,7 @@ def compile_payload(payload):
         document = json.loads(payload, object_pairs_hook=_unique)
     except (UnicodeError, RecursionError) as error:
         raise ValueError("Invalid capture JSON encoding or nesting") from error
-    _keys(document, ("schema_version", "owner", "origin", "vehicle", "adapter", "events"), ("adapter_parameter_snapshot",))
+    _keys(document, ("schema_version", "owner", "origin", "vehicle", "adapter", "events"), ("adapter_parameter_snapshot", "acquisition"))
     if type(document["schema_version"]) is not int or document["schema_version"] != 1 or document["origin"] not in ORIGINS:
         raise ValueError("Unknown capture schema/origin")
     owner_key(document["owner"])
@@ -171,8 +224,13 @@ def compile_payload(payload):
             _label(vehicle[field], 64)
     _label(document["adapter"], 256)
     events = document["events"]
-    if not isinstance(events, list) or not 1 <= len(events) <= MAX_EVENTS:
-        raise ValueError("Expected 1..64 capture events")
+    if not isinstance(events, list) or len(events) > MAX_EVENTS:
+        raise ValueError("Expected at most 64 capture events")
+    if 'acquisition' in document:
+        _acquisition(document['acquisition'], events)
+    elif not events:
+        raise ValueError('Expected capture events or interrupted setup evidence')
+    times = events or document['acquisition']['setup_events']
     compiled, previous_time, ecus, requests, protocols = [], None, set(), [], set()
     nondecreasing_timestamps = True
     for index, event in enumerate(events):
@@ -222,7 +280,7 @@ def compile_payload(payload):
     capture_id = hashlib.sha256(payload).hexdigest()
     summary = {"capture_id": capture_id, "raw_sha256": capture_id, "schema_version": 1,
                "vehicle_claim": vehicle, "origin": document["origin"], "adapter_claim": document["adapter"],
-               "first_observed_at": events[0]["observed_at"], "last_observed_at": events[-1]["observed_at"],
+               "first_observed_at": times[0]["observed_at"], "last_observed_at": times[-1]["observed_at"],
                "timestamps_nondecreasing_in_capture_order": nondecreasing_timestamps,
                "event_count": len(events), "requests": requests, "protocols": sorted(protocols),
                "ECU_response_addresses": sorted(ecus)[:128], "ECU_response_address_count": len(ecus), "ECU_response_addresses_truncated": len(ecus) > 128,
@@ -230,6 +288,11 @@ def compile_payload(payload):
                "complete_event_count": sum(e["capture"]["capture_complete"] for e in compiled),
                "vehicle_verified": False, "trusted_measurement_validation": False, "metric_configuration_binding": "not_established",
                "programming_supported": False, "limits": LIMITS}
+    if 'acquisition' in document:
+        claim = dict(document['acquisition'])
+        if claim.get('setup_events'):
+            claim['setup_event_count'] = len(claim.pop('setup_events'))
+        summary['acquisition_claim'] = claim
     if 'adapter_parameter_snapshot' in document:
         snapshot = document['adapter_parameter_snapshot']
         _keys(snapshot, ('observed_at', 'text'), ('version_claim',))

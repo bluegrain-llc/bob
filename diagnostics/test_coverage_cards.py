@@ -221,7 +221,10 @@ class CoverageCardTests(unittest.TestCase):
                 self.assertFalse(first['physical_validation_required_for_preparation'])
                 self.assertIsNone(first['percentage_target'])
                 self.assertEqual(first['selected_ECU_support'], 'unknown_until_same_ECU_bitmap_and_reply')
-                self.assertEqual(first['adapter']['phone_acquisition_driver'], 'partial_standard_snapshot_WiFi_TCP_simulator_tested')
+                self.assertEqual(first['adapter']['phone_acquisition_driver'], 'selected_ECU_conditional_core_WiFi_TCP_simulator_tested')
+                self.assertIn('conditional', first['adapter']['phone_acquisition_limits'])
+                core = next(row for row in first['workflows'] if row['id'] == 'selected_core_measurements')
+                self.assertIn('all24 quantities from one selected ECU support chain', core['implemented'])
                 self.assertEqual(first['reader_source_vehicle_claims'], [])
                 corolla = coverage_cards.query(root, 'Toyota-Corolla', 2005)
                 claims = corolla['reader_source_vehicle_claims']

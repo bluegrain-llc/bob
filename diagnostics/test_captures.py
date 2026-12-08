@@ -31,6 +31,49 @@ def encode(doc):
 
 
 class CaptureTests(unittest.TestCase):
+    def test_android_core_plan_matches_reviewed_requests_widths_and_retains_acquisition(self):
+        from diagnostics.standard_core import REVIEW
+        import re
+        source = Path('android/app/src/main/java/com/bluegrain/garageaid/ObdPlan.kt').read_text()
+        declared = re.findall(r'ObdMetric\("(01[0-9A-F]{2})", "[^"]+", ([12])\)', source)
+        self.assertEqual({(r['id'], r['byte_width']) for r in REVIEW['metrics']},
+                         {(request, int(width)) for request, width in declared})
+        doc = document()
+        plan = {'protocol': 6, 'ecu': '7E8', 'interrupted': False, 'results': [
+            {'request': r['id'], 'status': 'support_unknown', 'event_index': None} for r in REVIEW['metrics']]}
+        plan['results'][0] = {'request': '010C', 'status': 'reply_retained_unverified', 'event_index': 2}
+        doc['acquisition'] = plan
+        _, summary, _ = captures.compile_payload(encode(doc))
+        self.assertEqual(plan, summary['acquisition_claim'])
+        plan['results'][0]['event_index'] = 3
+        with self.assertRaises(ValueError):
+            captures.compile_payload(encode(doc))
+
+    def test_setup_only_capture_preserves_unconfirmed_protocol_attempts(self):
+        from diagnostics.standard_core import REVIEW
+        doc = document()
+        doc['events'] = []
+        plan = {'protocol': 6, 'ecu': '7E8', 'interrupted': True, 'failure': 'The adapter timed out',
+                'results': [{'request': r['id'], 'status': 'not_attempted', 'event_index': None} for r in REVIEW['metrics']],
+                'setup_events': [{'observed_at': '2026-12-07T12:00:00Z', 'command': '0100', 'text': '7E8 06 41 00', 'complete': False}]}
+        doc['acquisition'] = plan
+        _, summary, events = captures.compile_payload(encode(doc))
+        self.assertEqual([], events)
+        self.assertEqual(0, summary['event_count'])
+        self.assertEqual(1, summary['acquisition_claim']['setup_event_count'])
+        self.assertNotIn('setup_events', summary['acquisition_claim'])
+        plan['interrupted'] = False
+        with self.assertRaises(ValueError):
+            captures.compile_payload(encode(doc))
+        plan['ecu'] = None
+        plan['protocol'] = None
+        _, summary, _ = captures.compile_payload(encode(doc))
+        self.assertIsNone(summary['acquisition_claim']['ecu'])
+        self.assertEqual(1, summary['acquisition_claim']['setup_event_count'])
+        plan['results'][0]['status'] = 'unsupported'
+        with self.assertRaises(ValueError):
+            captures.compile_payload(encode(doc))
+
     def test_immutable_content_ID_keeps_ECUs_source_bytes_and_raw_metric_association(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
