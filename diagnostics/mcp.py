@@ -11,7 +11,7 @@ import sys
 
 from . import standard_identity, analysis, applicability, calibration_info, capture_metrics, captures, catalog, chrysler, decode, elm, firmware, fixtures, ford, gm, gm_can_monitors, gm_identity, gm_monitors, gm_parameters, identity, kw1281, legacy_mode06, logger_profiles, mode06, nissan_ecm, plans, readiness, references, ssm, standard_obd, subaru_calibrations, toyota_calibrations, toyota_hybrid, vehicle_info, xgauge
 from . import traverse_recipes, montero_recipes, honda_recipes, coverage_cards, elm_parameters, emission_faults, ford_recipes, silverado_recipes, honda_legacy, honda_suite, plan_metrics, standard_core, toyota_recipes, toyota_catalog, toyota_did, toyota_legacy_read, toyota_vehicle, toyota_vin
-from . import module_reads
+from . import module_reads, programming
 
 LIMIT = 2 * 1024 * 1024
 PROTOCOLS = {"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
@@ -26,6 +26,7 @@ def tool(name, description, properties, required=(), online=False):
 
 
 TOOLS = [
+    tool('diagnostic_programming_plan', 'Review an owner-prepared exact Speeduino Mega2560 programming session: image/source hashes, per-page diff, original backup, bench prerequisites, simulator evidence and durable state/consent. No hardware access, authorization, reset, coding, actuator or flash execution. The separate local owner CLI is required for any programming attempt.', {'session_name': {'type': 'string', 'pattern': '^[a-zA-Z0-9_-]{1,64}$', 'maxLength':64}}, ['session_name']),
     tool('diagnostic_module_reads', 'Inspect four named source module cards or interpret an exact reviewed identity, DTC or data reply. No vehicle connection or installed fitment. Preserve route, session, discovery, source, simulator, gateway and hardware limitations. Cards requires other fields null; decode requires all selectors and explicit discovery replies.', {
         'operation': {'type': 'string', 'enum': ['cards', 'decode']},
         'recipe_id': {'type': ['string', 'null'], 'maxLength': 256},
@@ -325,6 +326,10 @@ def call(name, arguments, root, online=False, capture_owner=None, capture_root=N
         return mode06.decode_input(root, **arguments)
     if name == "diagnostic_chrysler_ccd":
         return chrysler.decode_recorded(root, **arguments)
+    if name == 'diagnostic_programming_plan':
+        if (Path(root) / 'source-pack-manifest.json').is_file() and Path(data_root).resolve().is_relative_to(Path(root).resolve()):
+            raise ValueError('Programming sessions require --capture-root outside the immutable public source pack')
+        return programming.inspect_registered(data_root, **arguments)
     if name == "diagnostic_simos_firmware":
         return firmware.inspect_artifact(root, **arguments)
     if name == "diagnostic_supported_pids":
@@ -398,6 +403,6 @@ if __name__ == "__main__":
     parser.add_argument("--root", type=Path, default=catalog.DEFAULT_ROOT)
     parser.add_argument("--enable-online", action="store_true")
     parser.add_argument("--capture-owner", type=captures.owner_key, help="Enable capture lookup for exactly local or one backend owner UUID")
-    parser.add_argument("--capture-root", type=Path, help="Private captures/results directory, separate from the shared --root catalog")
+    parser.add_argument("--capture-root", type=Path, help="Private captures/results/programming-sessions directory, separate from the shared --root catalog")
     args = parser.parse_args()
     serve(args.root, args.enable_online, args.capture_owner, args.capture_root)

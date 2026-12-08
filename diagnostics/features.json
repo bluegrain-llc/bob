@@ -315,16 +315,18 @@
     {
       "id": "ecu_reprogramming",
       "idea": "Provide family-specific programming integrations rather than a universal flash command",
-      "status": "file_identity_and_simos_checksum_inspection",
-      "implementation": "diagnostics.analysis.inspect_firmware; diagnostics.firmware and diagnostic_simos_firmware (Simos18.1/18.6/18.10 layouts, primary/secondary CRC and bounded ECM3); SSM ROM identity extraction in diagnostics.ssm. No flash executor.",
+      "status": "exact_Speeduino_bench_executor_owner_consent_and_packet_recovery_simulator",
+      "implementation": "diagnostics.programming and programming_transport: exact Speeduino v0.4/Mega2560 stock STK500v2, source-built202501.6/.7 digests, full backup, local owner consent, restricted serial page executor and packet simulator; diagnostic_programming_plan exposes read-only evidence. Existing Simos checksum/SSM ROM inspection remains read-only.",
       "sources": [
         "nefmoto",
         "romraider",
         "vw-flash",
         "nag52",
-        "pcm-hammer"
+        "pcm-hammer",
+        "speeduino-exact-202501.6-202501.7",
+        "arduino-mega2560-stk500v2"
       ],
-      "remaining": "No flash driver or write executor implemented. Need identified ECU, compatible interface, actual validated firmware, signature/compatibility checks, remaining checksum/layout families, verified backup/recovery and test hardware"
+      "remaining": "Physical bench/ECU/electrical validation and AVR execution are untested; no installed vehicle/OEM programming coverage. Stock16U2/reset/power/output isolation requires owner attestation. No EEPROM/calibration migration, bootloader/fuse/lock writes, coding or actuator executor. Other firmware/boards/interfaces need independent source qualification and recovery evidence."
     },
     {
       "id": "legacy_chrysler_observations",
