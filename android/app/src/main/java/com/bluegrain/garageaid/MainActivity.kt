@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
         requestedOrientation = resources.getInteger(R.integer.garageaid_screen_orientation)
         volumeControlStream = GarageAidSpeechAudio.volumeStream
         prefs = GarageAidPreferences(this)
-        showHelperSetup = !prefs.helperNameConfigured
+        showHelperSetup = !prefs.setupComplete
         GarageAidRuntime.state.update { it.copy(helperName = prefs.helperName) }
         selected = prefs.source
         selectedVideo = prefs.videoSource
@@ -110,7 +110,7 @@ class MainActivity : ComponentActivity() {
     private fun hasRequiredPermissions(): Boolean = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
         (!prefs.source.startsWith("headset:") || headsetPermissions().all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED })
     private fun requestStart() {
-        if (!prefs.helperNameConfigured) { showHelperSetup = true; return }
+        if (!prefs.setupComplete) { showHelperSetup = true; return }
         if (prefs.serverUrl.isBlank() || prefs.token.isBlank()) { queuedCommand = null; showSettings = true; return }
         if (selected.isEmpty()) { queuedCommand = null; navigate("devices"); return }
         prefs.wanted = true
@@ -188,6 +188,14 @@ class MainActivity : ComponentActivity() {
         }
     }
     @Composable private fun GarageAidScreen() {
+        if (showHelperSetup) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { SetupGuide(prefs) {
+                showHelperSetup = false; selected = prefs.source; selectedVideo = prefs.videoSource
+                GarageAidRuntime.state.update { it.copy(helperName = prefs.helperName, needsResume = true) }
+                page = "dialog"; settingsRevision++
+            } }
+            return
+        }
         val state by GarageAidRuntime.state.collectAsStateWithLifecycle()
         val snackbar = remember { SnackbarHostState() }
         val navigation = rememberDrawerState(DrawerValue.Closed)
@@ -285,8 +293,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         deleteDialog?.let { item -> AlertDialog(onDismissRequest = { deleteDialog = null }, title = { Text("Delete dialog?") }, text = { Text("«${item.title}»\n\nThe conversation will be deleted. Photos and videos will remain in Media.") }, confirmButton = { TextButton(onClick = { deleteDialog = null; awakeCommand("@delete-session:${item.id}") }) { Text("Continue") } }, dismissButton = { TextButton(onClick = { deleteDialog = null }) { Text("Cancel") } }) }
-        if (showHelperSetup || setting == "helper-name") HelperNameDialog()
-        else if (showSettings) SettingsDialog()
+        if (setting == "helper-name") HelperNameDialog()
+        else if (showSettings && !showHelperSetup) SettingsDialog()
         setting?.let { key -> if (key == "helper-name") Unit else if (key in listOf("recognition", "server")) FocusedSettings(key) else SettingSheet(key, state) }
     }
 
@@ -324,31 +332,32 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable private fun DevicesScreen(state: GarageAidState) {
-        var picking by remember { mutableStateOf<String?>(null) }
+        var picking by remember { mutableStateOf(false) }
+        var activeCamera by remember { mutableStateOf(prefs.source) }
+        LaunchedEffect(state.photoSource) {
+            while (true) { activeCamera = prefs.source; kotlinx.coroutines.delay(1000) }
+        }
         val editable = !state.running || state.activity == InteractionActivity.IDLE
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
             SectionTitle("Cameras")
-            if (cameras.isEmpty()) Text("Connect a camera or allow access to the phone cameras.", style = MaterialTheme.typography.bodyMedium)
-            cameras.forEach { (id, label) -> SettingRow(if (id.startsWith("usb:")) R.drawable.ui_video else R.drawable.ui_phone, label, if (id.startsWith("usb:")) "USB · Connected" else "Available", { picking = "photo" }) }
-            Spacer(Modifier.height(24.dp))
-            SettingRow(R.drawable.ui_photo, "Photo source", sourceLabel(selected), { picking = "photo" }, editable)
-            SettingRow(R.drawable.ui_video, "Video source", sourceLabel(selectedVideo), { picking = "video" }, editable)
-            if (!editable) Text("Wait for the current action to finish, then change sources.", style = MaterialTheme.typography.bodySmall)
+            SettingRow(R.drawable.ui_photo, "Photo and video camera", sourceLabel(prefs.configuredCamera), { picking = true }, editable)
+            Text("Active camera: ${sourceLabel(activeCamera)}", style = MaterialTheme.typography.titleMedium)
+            Text("One configured default for photos and video. Ask to switch to the front, rear or a connected camera. A used camera is remembered for two minutes after its last use.", style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = { requestCameras() }) { Text("Find cameras") }
-            if (selected.startsWith("usb:") || selectedVideo.startsWith("usb:")) TextButton(onClick = { if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestCameras() else runCatching { listOf(selected, selectedVideo).filter { it.startsWith("usb:") }.distinct().forEach { UsbCameraSource.requestPermission(this@MainActivity, it) } }.onFailure { GarageAidRuntime.status(it.message ?: "USB-camera unavailable") } }) { Text("USB camera access") }
+            if (selected.startsWith("usb:")) TextButton(onClick = { if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestCameras() else runCatching { UsbCameraSource.requestPermission(this@MainActivity, selected) } }) { Text("USB camera access") }
+            Text("Phone and USB cameras are supported. Screen is photo-only. Wireless/IP cameras and parked headset integrations are not currently connected.", style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(32.dp)); SectionTitle("Diagnostics")
             SettingRow(R.drawable.ui_obd, "OBD-II", "One-time Wi-Fi snapshot", { setting = "obd" })
-            Text("Screen recording is unavailable. Video uses the phone microphone.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 24.dp))
         }
-        picking?.let { target ->
-            var chosen by remember(target) { mutableStateOf(if (target == "photo") selected else selectedVideo) }
-            val choices = if (target == "photo") listOf("screen" to "Screen") + cameras + headsets else listOf("" to "Disabled") + cameras
-            AlertDialog(onDismissRequest = { picking = null }, title = { Text(if (target == "photo") "Photo source" else "Video source") }, text = {
+        if (picking) {
+            var chosen by remember { mutableStateOf(prefs.configuredCamera) }
+            AlertDialog(onDismissRequest = { picking = false }, title = { Text("Photo and video camera") }, text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    choices.forEach { (id, label) -> Row(Modifier.fillMaxWidth().selectable(chosen == id, enabled = editable, role = Role.RadioButton, onClick = { chosen = id }).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { RadioButton(chosen == id, null); Text(label) } }
-                    if (target == "video") Text("Screen video is unavailable", style = MaterialTheme.typography.bodySmall)
+                    (cameras + headsets + listOf("screen" to "Screen (photos only)")).forEach { (id, label) ->
+                        Row(Modifier.fillMaxWidth().selectable(chosen == id, enabled = editable, role = Role.RadioButton, onClick = { chosen = id }).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { RadioButton(chosen == id, null); Text(label) }
+                    }
                 }
-            }, confirmButton = { TextButton(onClick = { saveCaptureSources(if (target == "photo") chosen else selected, if (target == "video") chosen else selectedVideo); picking = null }, enabled = editable && (target == "video" || chosen.isNotEmpty())) { Text("Save sources") } }, dismissButton = { TextButton(onClick = { picking = null }) { Text("Cancel") } })
+            }, confirmButton = { TextButton(enabled = editable && chosen.isNotBlank(), onClick = { saveCaptureSources(chosen, chosen.takeIf(::supportsVideo).orEmpty()); picking = false }) { Text("Save camera") } }, dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } })
         }
     }
 

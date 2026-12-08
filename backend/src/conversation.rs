@@ -722,14 +722,25 @@ pub(super) async fn run_turn(
             if !args.is_object() || output.arguments.len() > 32_000 {
                 return Err(invalid());
             }
+            if b.device_context["setup_guide"] == true {
+                return Err(ApiError::new(
+                    StatusCode::BAD_REQUEST,
+                    "setup_read_only",
+                    "Setup guidance cannot execute actions",
+                ));
+            }
             let capture_capability = match output.tool.as_str() {
+                "cameras.list" | "cameras.inspect" | "cameras.select" => Some("cameras"),
                 "capture.photo" => Some("capture_photo"),
                 "media.view_photo" => Some("view_photo"),
                 "capture.video_start" => Some("video_start"),
                 "capture.video_stop" => Some("video_stop"),
                 _ => None,
             };
-            if capture_capability.is_some_and(|cap| b.device_context["capabilities"][cap] != true) {
+            if capture_capability.is_some_and(|cap| b.device_context["capabilities"][cap] != true)
+                || output.tool == "cameras.inspect"
+                    && b.device_context["vision"]["supported"] == false
+            {
                 return Err(ApiError::new(
                     StatusCode::BAD_REQUEST,
                     "tool_not_allowed",
@@ -744,8 +755,13 @@ pub(super) async fn run_turn(
                 results.push(json!({"tool":output.tool,"result":{"message":"This photo is already attached in the current turn. Answer from it without capturing again"}}));
                 continue;
             }
-            if matches!(output.tool.as_str(), "capture.photo" | "media.view_photo")
-                && (references.len() >= 4 || images.len() >= 12)
+            if matches!(
+                output.tool.as_str(),
+                "capture.photo" | "media.view_photo" | "cameras.inspect"
+            ) && (references.len() >= 12
+                || images.len() >= 12
+                || output.tool == "cameras.inspect"
+                    && images.len() + args["ids"].as_array().map_or(0, Vec::len) > 12)
             {
                 results.push(json!({"tool":output.tool,"result":{"error":"Attachment limit reached. Use the images already attached"}}));
                 continue;
@@ -790,18 +806,51 @@ pub(super) async fn run_turn(
                 let mut action = result["device_action"].clone();
                 // Headset Bluetooth setup and photo transfer can outlast 30 seconds.
                 // Keep ordinary actions short; all captures still die with the turn.
-                if output.tool == "capture.photo"
-                    && b.device_context["settings"]["source"]
-                        .as_str()
-                        .is_some_and(valid_headset_source)
+                if output.tool == "cameras.inspect"
+                    || output.tool == "capture.photo"
+                        && b.device_context["settings"]["source"]
+                            .as_str()
+                            .is_some_and(valid_headset_source)
                 {
                     action["expires_at"] = json!(now() + 90);
                 }
                 let received = request_capture(&s, &u.0, &id, &device, b.revision, action).await?;
-                let outcome = if matches!(
-                    output.tool.as_str(),
-                    "capture.photo" | "media.view_photo"
-                ) && received.get("attachment").is_some()
+                let outcome = if output.tool.starts_with("cameras.") {
+                    let photos = camera_result(&received, &output.tool, &args)?;
+                    let mut outcome = received.clone();
+                    let mut camera_references = Vec::new();
+                    for photo in photos {
+                        images.push(
+                            BASE64_STANDARD
+                                .decode(&photo.frames[0].jpeg)
+                                .map_err(|_| invalid())?,
+                        );
+                        let reference = json!({"id":photo.id,"kind":"photo","source":photo.source,"timestamps_ms":[0],"transcript":""});
+                        references.push(reference.clone());
+                        camera_references.push(reference);
+                    }
+                    if let Some(object) = outcome.as_object_mut() {
+                        object.remove("attachments");
+                        object.insert("views".into(), json!(camera_references));
+                    }
+                    if output.tool == "cameras.select" && outcome["selected"].is_string() {
+                        let video = outcome["cameras"].as_array().is_some_and(|rows| {
+                            rows.iter()
+                                .any(|row| row["id"] == outcome["selected"] && row["video"] == true)
+                        });
+                        b.device_context["cameras"] = outcome.clone();
+                        b.device_context["settings"]["source"] = outcome["selected"].clone();
+                        b.device_context["settings"]["photo_source"] = outcome["selected"].clone();
+                        b.device_context["settings"]["video_source"] = if video {
+                            outcome["selected"].clone()
+                        } else {
+                            json!("")
+                        };
+                        b.device_context["capabilities"]["video_start"] = json!(video);
+                    }
+                    outcome
+                } else if matches!(output.tool.as_str(), "capture.photo" | "media.view_photo")
+                    && received.get("attachment").is_some()
                 {
                     let photo = photo_result(&received)?.ok_or_else(invalid)?;
                     images.push(
@@ -1066,6 +1115,39 @@ fn execute_tool(
             {
                 return Err(invalid());
             }
+            Ok(device_action(name, args, revision))
+        }
+        "cameras.list"
+            if turn_id.is_some()
+                && !is_config
+                && args.as_object().is_some_and(|a| a.is_empty()) =>
+        {
+            Ok(device_action(name, args, revision))
+        }
+        "cameras.select"
+            if turn_id.is_some()
+                && !is_config
+                && args.as_object().is_some_and(|a| a.len() == 1)
+                && args["id"]
+                    .as_str()
+                    .is_some_and(|id| !id.is_empty() && id.len() <= 200) =>
+        {
+            Ok(device_action(name, args, revision))
+        }
+        "cameras.inspect"
+            if turn_id.is_some()
+                && !is_config
+                && args.as_object().is_some_and(|a| a.len() == 1)
+                && args["ids"].as_array().is_some_and(|ids| {
+                    !ids.is_empty()
+                        && ids.len() <= 4
+                        && ids.iter().all(|id| {
+                            id.as_str()
+                                .is_some_and(|id| !id.is_empty() && id.len() <= 200)
+                        })
+                        && ids.iter().enumerate().all(|(i, id)| !ids[..i].contains(id))
+                }) =>
+        {
             Ok(device_action(name, args, revision))
         }
         "capture.photo" | "capture.video_start" | "capture.video_stop"
@@ -1524,6 +1606,56 @@ fn photo_result(value: &Value) -> Result<Option<Attachment>, ApiError> {
     }
 }
 
+fn camera_result(value: &Value, name: &str, args: &Value) -> Result<Vec<Attachment>, ApiError> {
+    if let Some(error) = value["error"].as_str() {
+        return if value.as_object().is_some_and(|v| v.len() == 1)
+            && !error.is_empty()
+            && error.len() <= 2000
+        {
+            Ok(Vec::new())
+        } else {
+            Err(invalid())
+        };
+    }
+    if !value["cameras"].is_array()
+        || value["cameras"]
+            .as_array()
+            .is_some_and(|rows| rows.len() > 64)
+        || !value["selected"].is_string()
+        || value.to_string().len() > 9 * 1024 * 1024
+    {
+        return Err(invalid());
+    }
+    if name == "cameras.select" && value["selected"] != args["id"] {
+        return Err(invalid());
+    }
+    if name != "cameras.inspect" {
+        return if value.get("attachments").is_none() {
+            Ok(Vec::new())
+        } else {
+            Err(invalid())
+        };
+    }
+    let ids = args["ids"].as_array().ok_or_else(invalid)?;
+    let attachments = value["attachments"].as_array().ok_or_else(invalid)?;
+    if ids.is_empty() || ids.len() > 4 || attachments.len() > ids.len() {
+        return Err(invalid());
+    }
+    let mut photos = Vec::new();
+    let mut sources = Vec::new();
+    for attachment in attachments {
+        let photo = photo_result(&json!({"attachment":attachment}))?.ok_or_else(invalid)?;
+        if !ids.contains(&json!(photo.source.source_id))
+            || sources.contains(&photo.source.source_id)
+        {
+            return Err(invalid());
+        }
+        sources.push(photo.source.source_id.clone());
+        photos.push(photo);
+    }
+    Ok(photos)
+}
+
 fn video_result(value: &Value, started: bool) -> Result<(), ApiError> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -1579,6 +1711,9 @@ fn record_capture_result(s: &AppState, owner: &str, b: &ToolResult) -> Result<bo
         return Err(storage("cancelled photo"));
     }
     match pending.action["name"].as_str() {
+        Some(name @ ("cameras.list" | "cameras.inspect" | "cameras.select")) => {
+            camera_result(&b.result, name, &pending.action["arguments"])?;
+        }
         Some("capture.photo") => {
             photo_result(&b.result)?;
         }

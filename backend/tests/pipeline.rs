@@ -4940,3 +4940,190 @@ async fn vehicle_provisioning_is_dynamic_persistent_and_isolates_car_histories()
     config.diagnostics_root = Some(private);
     assert!(app(config).is_err()); // Legacy data requires an explicit storage choice.
 }
+
+const CAMERA_TOOLS: &str = r#"
+import json
+args=sys.argv
+payload=json.loads(sys.stdin.read().split('\n')[-1])
+step=len(payload['tool_results'])
+if step==0:
+    output={'answer':'','tool':'cameras.list','arguments':'{}'}
+elif step==1:
+    assert len(payload['tool_results'][0]['result']['cameras'])==2
+    output={'answer':'','tool':'cameras.inspect','arguments':json.dumps({'ids':['camera:0','camera:1']})}
+elif step==2:
+    views=payload['tool_results'][1]['result']['views']
+    assert [v['source']['source_id'] for v in views]==['camera:0','camera:1']
+    assert args.count('--image')==2
+    output={'answer':'','tool':'cameras.select','arguments':json.dumps({'id':'camera:1'})}
+else:
+    assert payload['device_context']['cameras']['selected']=='camera:1'
+    assert payload['device_context']['settings']['source']=='camera:1'
+    output={'answer':'Using the front camera for photos and video.','tool':'none','arguments':'{}'}
+pathlib.Path(args[args.index('--output-last-message')+1]).write_text(json.dumps(output))
+"#;
+
+#[tokio::test]
+async fn camera_inventory_labeled_views_and_selection_complete_in_one_turn() {
+    let f = Fixture::with_key(CAMERA_TOOLS, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let mut body = f.capture_body(device, session, "pick the right view");
+    body["device_context"]["capabilities"]["cameras"] = true.into();
+    let rows = serde_json::json!([{"id":"camera:0","name":"Rear camera"},{"id":"camera:1","name":"Front camera"}]);
+    let operation = f.post_json("/v1/turns", body.clone());
+    let deliver = async {
+        for name in ["cameras.list", "cameras.inspect", "cameras.select"] {
+            let action = tokio::time::timeout(Duration::from_secs(5), async {
+                loop {
+                    let action = f
+                        .capture_action(body["id"].as_str().unwrap(), device, 1)
+                        .await;
+                    if action["name"] == name {
+                        break action;
+                    }
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .unwrap();
+            let mut result = serde_json::json!({"cameras":rows,"selected":if name=="cameras.select" { "camera:1" } else { "camera:0" },"configured_default":"camera:0"});
+            if name == "cameras.inspect" {
+                let first = photo_attachment();
+                let mut second = photo_attachment();
+                second["source"]["source_id"] = "camera:1".into();
+                result["attachments"] = serde_json::json!([first, second]);
+                result["errors"] = serde_json::json!([]);
+                let mut wrong = result.clone();
+                wrong["attachments"][1]["source"]["source_id"] = "camera:2".into();
+                assert_eq!(
+                    f.post_json(
+                        "/v1/tool-results",
+                        capture_result_body(&body, &action, wrong)
+                    )
+                    .await
+                    .status(),
+                    StatusCode::BAD_REQUEST
+                );
+            }
+            assert_eq!(
+                f.post_json(
+                    "/v1/tool-results",
+                    capture_result_body(&body, &action, result)
+                )
+                .await
+                .status(),
+                StatusCode::OK
+            );
+        }
+    };
+    let (response, ()) = tokio::join!(operation, deliver);
+    assert_eq!(response.status(), StatusCode::OK);
+    let response: serde_json::Value = response.json().await.unwrap();
+    assert_eq!(
+        response["answer"],
+        "Using the front camera for photos and video."
+    );
+    assert!(response["action"].is_null());
+    assert_eq!(
+        f.post_json("/v1/turns", body)
+            .await
+            .json::<serde_json::Value>()
+            .await
+            .unwrap(),
+        response
+    );
+    f.assert_clean();
+}
+
+#[tokio::test]
+async fn setup_guide_rejects_model_actions_before_execution() {
+    let f = Fixture::with_key(CAMERA_TOOLS, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, true).await;
+    f.select(device, session, 1).await;
+    let mut body = f.capture_body(device, session, "help with setup");
+    body["device_context"]["setup_guide"] = true.into();
+    body["device_context"]["capabilities"]["cameras"] = true.into();
+    let response = f.post_json("/v1/turns", body).await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        response.json::<serde_json::Value>().await.unwrap()["error"]["code"],
+        "setup_read_only"
+    );
+    f.assert_clean();
+}
+
+const CAMERA_SWITCH_VIDEO: &str = r#"
+import json
+payload=json.loads(sys.stdin.read().split('\n')[-1])
+target=payload['question']
+step=len(payload['tool_results'])
+if step==0:
+    output={'answer':'','tool':'cameras.select','arguments':json.dumps({'id':target})}
+else:
+    video=target!='screen'
+    if step==1: assert payload['device_context']['capabilities']['video_start']==video
+    assert payload['device_context']['settings']['photo_source']==target
+    assert payload['device_context']['settings']['video_source']==(target if video else '')
+    output={'answer':'','tool':'capture.video_start','arguments':'{}'} if video and step==1 else {'answer':'Camera updated.','tool':'none','arguments':'{}'}
+pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(json.dumps(output))
+"#;
+
+#[tokio::test]
+async fn camera_switch_refreshes_video_capability_within_the_same_turn() {
+    for target in ["camera:0", "screen"] {
+        let f = Fixture::with_key(CAMERA_SWITCH_VIDEO, Duration::ZERO, StatusCode::OK, "").await;
+        let device = uuid::Uuid::new_v4();
+        let session = uuid::Uuid::new_v4();
+        f.session(session, false).await;
+        f.select(device, session, 1).await;
+        let mut body = f.capture_body(device, session, target);
+        body["device_context"]["capabilities"]["cameras"] = true.into();
+        body["device_context"]["capabilities"]["video_start"] = (target == "screen").into();
+        let deliver = async {
+            let names = if target == "screen" {
+                vec!["cameras.select"]
+            } else {
+                vec!["cameras.select", "capture.video_start"]
+            };
+            for name in names {
+                let action = tokio::time::timeout(Duration::from_secs(5), async {
+                    loop {
+                        let action = f
+                            .capture_action(body["id"].as_str().unwrap(), device, 1)
+                            .await;
+                        if action["name"] == name {
+                            break action;
+                        }
+                        tokio::time::sleep(Duration::from_millis(10)).await;
+                    }
+                })
+                .await
+                .unwrap();
+                let result = if name == "cameras.select" {
+                    serde_json::json!({"cameras":[{"id":"camera:0","video":true},{"id":"screen","video":false}],"selected":target,"configured_default":"camera:0"})
+                } else {
+                    serde_json::json!({"recording":true})
+                };
+                assert_eq!(
+                    f.post_json(
+                        "/v1/tool-results",
+                        capture_result_body(&body, &action, result)
+                    )
+                    .await
+                    .status(),
+                    StatusCode::OK
+                );
+            }
+        };
+        let (response, ()) = tokio::join!(f.post_json("/v1/turns", body.clone()), deliver);
+        let status = response.status();
+        let result: serde_json::Value = response.json().await.unwrap();
+        assert_eq!(status, StatusCode::OK, "{result}");
+        f.assert_clean();
+    }
+}

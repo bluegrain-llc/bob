@@ -11,6 +11,8 @@ import subprocess
 import tempfile
 import zipfile
 
+from android_connection import verify_build
+
 
 def run(*args):
     result = subprocess.run(args, check=True, capture_output=True, text=True)
@@ -44,10 +46,7 @@ def sign(root, version):
     alias = os.environ['ANDROID_KEY_ALIAS']
     if not alias or not os.environ['ANDROID_KEYSTORE_PASSWORD']:
         raise ValueError('Signing alias and password are required')
-    config = (root / 'android/app/build/generated/source/buildConfig/release/com/bluegrain/garageaid/BuildConfig.java').read_text()
-    for field in ('DEFAULT_SERVER_URL', 'PREVIOUS_SERVER_URLS', 'DEFAULT_BEARER_TOKEN'):
-        if not re.search(r'\b' + field + r'\s*=\s*"";', config):
-            raise ValueError('Release connection defaults must be empty')
+    verify_build(root, 'release')
     tools = Path(os.environ.get('ANDROID_HOME') or os.environ['ANDROID_SDK_ROOT']) / 'build-tools/36.0.0'
     unsigned = root / 'android/app/build/outputs/apk/release/app-release-unsigned.apk'
     bundle = root / 'android/app/build/outputs/bundle/release/app-release.aab'
@@ -87,7 +86,7 @@ def sign(root, version):
         fingerprint = ':'.join(expected[i:i+2] for i in range(0, len(expected), 2)).upper()
         if 'SHA256: ' + fingerprint not in certificate:
             raise ValueError('Bundle signer does not match the release fingerprint')
-    print(f'Verified signed APK/AAB, empty defaults and 16 KB alignment. Certificate SHA-256: {expected}')
+    print(f'Verified signed APK/AAB, preconfigured server access and 16 KB alignment. Certificate SHA-256: {expected}')
 
 
 if __name__ == '__main__':

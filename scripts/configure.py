@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a private bearer token and optional debug-APK defaults. Never prints secrets."""
+"""Generate a private bearer token and baked-in APK connection defaults. Never prints secrets."""
 import argparse
 import ipaddress
 import os
