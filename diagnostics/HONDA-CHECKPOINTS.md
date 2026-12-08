@@ -98,7 +98,12 @@ protocol and nullable `converter_id`. Discover selectors with the separate
 local MCP `diagnostic_honda_signals` search. The native interpreter rechecks all
 pinned source/license hashes and metadata, opens only the checked main SQLite
 image with immutable mode (ignoring unpinned WAL/journal sidecars),
-checks exact echo/packet length/ordered masks, then selects a numeric converter.
+checks exact echo and ordered masks, then selects a numeric converter. Exact
+packet length is checked only where source metadata exists. All 3,287 reviewed
+VKWP selectors lack packet-size rows; those paths check required offsets,
+while complete application-payload extent remains unverified and
+`source_packet_sizes=[]` stays visible. A numeric prefix candidate does not
+qualify extra trailing bytes as a complete source packet.
 Linear, reciprocal, two-input and right-sided piecewise map equations are
 implemented independently. State text, missing/default/ambiguous conversions,
 unknown equations, invalid masks/parts, wide inputs and out-of-domain values
@@ -145,6 +150,7 @@ GARAGEAID_HONDA_SOURCE_ROOT=/path/to/retained/catalog GARAGEAID_HONDA_ORACLE=/tm
 The issue still requires per-configuration engine code, ECU/calibration,
 transmission/CVT code and protocol/module identity joined to exact read recipes;
 HONDA/DIAG-H engine/CVT source numeric layouts and response/session framing;
-and configuration-specific transmission/CVT, ABS/ESC, SRS, body and applicable
-hybrid/fuel-cell module recipes. Generic emissions, other-year platform hints,
+complete VKWP response-extent evidence for the 3,287 selectors without packet
+metadata; and configuration-specific transmission/CVT, ABS/ESC, SRS, body and
+applicable hybrid/fuel-cell module recipes. Generic emissions, other-year platform hints,
 P2T/P30 reports and prepared numeric counts satisfy none of these missing joins.

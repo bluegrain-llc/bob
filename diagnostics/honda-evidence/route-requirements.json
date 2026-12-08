@@ -32,7 +32,9 @@
     "request_reply": "21 LID ->61 LID data, or7F21 NRC; LID byte-sized, exact source packet size when present",
     "native_numeric": "all reviewed exact source selectors; protocol4/5 family gate only",
     "source_review": "honda-suite-reviews.json",
-    "checkpoint_binding": null
+    "checkpoint_binding": null,
+    "response_extent_status": "unresolved_no_packet_size_rows_for_all_3287_reviewed_VKWP_selectors",
+    "required_evidence": "Exact complete response data extent or source-qualified framing rule per selected VKWP packet; current numeric interpretation checks required offsets only when no size metadata exists."
   },
   {
     "family": "HONDA_DIAG_H",

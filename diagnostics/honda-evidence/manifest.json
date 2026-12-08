@@ -45,8 +45,8 @@
       "revision": "2026-12-08"
     },
     "route-requirements.json": {
-      "sha256": "6d0dc493af4e92485abaaf4246d4452397666f50bef57ed8b405ed002adeca4e",
-      "bytes": 2789,
+      "sha256": "aad4d4c080a988d707ab99e3f924a17065d453e9f0e66328616aff0e7a1258de",
+      "bytes": 3103,
       "repository": "GarageAid selected primary source facts",
       "revision": "2026-12-08"
     }
