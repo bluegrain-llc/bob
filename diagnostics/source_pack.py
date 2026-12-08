@@ -34,8 +34,9 @@ def pins(data):
 
 
 def recipe():
-    """Only tracked diagnostics files can influence the public build identity."""
-    result = subprocess.run(['git', 'ls-files', '-z', '--', 'diagnostics'],
+    """Pin tracked diagnostic recipes and their native/Android evidence inputs."""
+    result = subprocess.run(['git', 'ls-files', '-z', '--', 'diagnostics', 'backend/src',
+                             'backend/Cargo.toml', 'android/app/src/main/java'],
                             cwd=catalog.PACKAGE.parent, check=True, capture_output=True)
     files = {}
     for name in sorted(result.stdout.decode().split('\0')):

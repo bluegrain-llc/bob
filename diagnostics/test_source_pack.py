@@ -1,9 +1,12 @@
 """Real clean-stage compilation, retention and public boundary checks."""
 from contextlib import closing
 import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -44,6 +47,19 @@ class SourcePackTests(unittest.TestCase):
         independent = Path(source_pack.status(other)['root'])
         self.assertEqual((root / source_pack.MANIFEST).read_bytes(), (independent / source_pack.MANIFEST).read_bytes())
         self.assertTrue(source_pack.prepare(self.store)['reused'])
+
+    def test_independent_process_hash_seeds_have_identical_output(self):
+        roots = []
+        for seed in ('1', '2'):
+            store = self.root / ('seed-' + seed)
+            result = subprocess.run(
+                [sys.executable, '-S', '-m', 'diagnostics.source_pack', 'prepare', '--store', str(store)],
+                cwd=catalog.PACKAGE.parent, env={**os.environ, 'PYTHONHASHSEED': seed},
+                capture_output=True, timeout=60, check=True)
+            self.assertEqual(json.loads(result.stdout)['status'], 'prepared')
+            roots.append(Path(source_pack.status(store)['root']))
+        self.assertEqual((roots[0] / source_pack.MANIFEST).read_bytes(),
+                         (roots[1] / source_pack.MANIFEST).read_bytes())
 
     def test_incremental_reuse_policy_change_retains_both_valid_versions(self):
         original = source_pack.prepare(self.store)

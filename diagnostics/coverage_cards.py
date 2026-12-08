@@ -133,7 +133,7 @@ def build(root):
     inputs['repo/diagnostics/toyota-checkpoint-evidence/manifest.json'] = sha(toyota_recipes.EVIDENCE / 'manifest.json')
     for name, spec in toyota_manifest['files'].items():
         inputs['repo/diagnostics/toyota-checkpoint-evidence/' + name] = spec['sha256']
-    for name in {name for w in WORKFLOWS for name in w['evidence']}:
+    for name in sorted({name for w in WORKFLOWS for name in w['evidence']}):
         inputs[name] = sha(catalog.PACKAGE / name)
     for name in ('android/app/src/main/java/com/bluegrain/garageaid/ObdReader.kt',
                  'android/app/src/main/java/com/bluegrain/garageaid/ObdCaptureStore.kt',

@@ -15,7 +15,7 @@ python3 -m diagnostics.source_pack status --store ./artifacts/diagnostic-packs
 ```
 
 `prepare` also performs verification. Its version is a SHA-256 of the canonical
-input lock, the byte hashes/sizes of tracked diagnostic build/review files, and
+input lock, the byte hashes/sizes of tracked diagnostic and native/Android build-evidence files, and
 the Python implementation/version and SQLite version.
 Each input has an exact byte count and SHA-256 in
 [`source-pack-lock.json`](../diagnostics/source-pack-lock.json). Upstream
