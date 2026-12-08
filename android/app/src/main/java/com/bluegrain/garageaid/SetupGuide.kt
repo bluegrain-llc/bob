@@ -49,7 +49,7 @@ internal val setupPages = listOf(
 )
 
 /** Real AI questions use a separate read-only device context, never the running assistant. */
-internal class SetupGuideClient(private val prefs: GarageAidPreferences) : AutoCloseable {
+internal class SetupGuideClient(private val prefs: GarageAidPreferences, private val title: String = "First-run setup guide") : AutoCloseable {
     private val backend = BackendClient(prefs)
     private val availability = VoiceAvailability()
     private val device = UUID.randomUUID().toString()
@@ -59,15 +59,18 @@ internal class SetupGuideClient(private val prefs: GarageAidPreferences) : AutoC
         JSONObject(backend.json("/v1/voice")).getJSONObject("gemini_live").getBoolean("available")
     }
     suspend fun ask(question: String, step: Int, gemini: Boolean, context: JSONObject): String {
+        return askContext(question, gemini, JSONObject().put("step", step).put("step_title", setupPages[step].title)
+            .put("explanation", setupPages[step].explanation).put("draft_settings", context))
+    }
+    suspend fun askContext(question: String, gemini: Boolean, context: JSONObject): String {
         if (!initialized) {
-            backend.json("/v1/sessions", JSONObject().put("id", session).put("title", "First-run setup guide").put("configuration", true))
+            backend.json("/v1/sessions", JSONObject().put("id", session).put("title", title).put("configuration", true))
             backend.json("/v1/device-events", JSONObject().put("id", UUID.randomUUID().toString()).put("device_id", device).put("revision", 1).put("selected_session_id", session).put("kind", "select").put("expires_at", System.currentTimeMillis() / 1000 + 30))
             initialized = true
         }
         val payload = JSONObject().put("id", UUID.randomUUID().toString()).put("device_id", device).put("session_id", session).put("revision", 1)
             .put("text", question).put("audio", JSONObject.NULL).put("attachments", JSONArray())
-            .put("device_context", JSONObject().put("setup_guide", true).put("step", step).put("step_title", setupPages[step].title)
-                .put("explanation", setupPages[step].explanation).put("draft_settings", context).put("capabilities", JSONObject()))
+            .put("device_context", context.put("setup_guide", true).put("capabilities", JSONObject()))
         if (gemini) payload.put("voice_provider", VoiceProvider.GEMINI_LIVE.name)
         return try { backend.turn(payload, {}) { error("Setup guidance cannot execute device actions") }.getString("answer") }
         catch (e: Exception) { currentCoroutineContext().ensureActive(); if (gemini) availability.failed(android.os.SystemClock.elapsedRealtime()); throw e }

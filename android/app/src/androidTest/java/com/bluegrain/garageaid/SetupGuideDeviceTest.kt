@@ -20,6 +20,74 @@ import org.junit.Test
 import java.io.File
 
 class SetupGuideDeviceTest {
+    @Test fun deviceSectionsBackNavigationCameraChoicesAndCleanMedia() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
+        val before = storage.all.toMap(); val runtime = GarageAidRuntime.state.value
+        val device = UiDevice.getInstance(instrumentation)
+        val server = MockWebServer()
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest) =
+                MockResponse().setBody("{\"vehicles\":[],\"models\":[]}")
+        }
+        server.start()
+        fun navigate(destination: String) {
+            GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest(destination))
+            device.waitForIdle()
+        }
+        fun findText(text: String): androidx.test.uiautomator.UiObject2 {
+            repeat(6) {
+                freshSetupNode(device, By.text(text), 500)?.let { return it }
+                device.findObject(By.scrollable(true))?.scroll(androidx.test.uiautomator.Direction.DOWN, 0.4f)
+            }
+            error("Missing text: $text")
+        }
+        try {
+            val prefs = GarageAidPreferences(context)
+            prefs.finishSetup(); prefs.helperName = "Sam"; prefs.setConfiguredCamera("camera:0")
+            prefs.obdTransport = "tcp"
+            prefs.serverUrl = server.url("/").toString().trimEnd('/'); prefs.token = "obd-ui-fixture-00000000000000000000000000"
+            GarageAidRuntime.state.value = GarageAidState(running = true, mode = ListeningMode.ASLEEP, status = "Asleep")
+            val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            navigate("devices")
+            assertNotNull(freshSetupNode(device, By.text("Camera")))
+            navigate("configuration")
+            findText("Cameras and devices").click()
+            assertNotNull(freshSetupNode(device, By.text("Camera")))
+            findText("OBD")
+            screenshot(device, context, "devices-camera-obd.png")
+            instrumentation.runOnMainSync { activity.recreate() }
+            checkNotNull(freshSetupNode(device, By.desc("Back"))).click()
+            assertNotNull("Toolbar Back must return to Settings", freshSetupNode(device, By.text("Settings")))
+            findText("Cameras and devices").click(); device.waitForIdle()
+            device.pressBack()
+            assertNotNull("System Back must return to Settings", freshSetupNode(device, By.text("Settings")))
+            findText("Connect OBD dongle").click()
+            assertNotNull(freshSetupNode(device, By.text("Connection")))
+            assertNotNull(freshSetupNode(device, By.text("Open Android Wi-Fi settings")))
+            screenshot(device, context, "obd-connect-wifi.png")
+            clickSetupText(device, "Wi-Fi · ELM TCP")
+            clickSetupText(device, "Bluetooth Classic · ELM SPP")
+            screenshot(device, context, "obd-connect-bluetooth.png")
+            device.pressBack()
+            navigate("devices")
+            findText("Photo and video camera").click()
+            assertNull(device.findObject(By.text("Screen (photos only)")))
+            assertTrue(runBlocking { withTimeout(10_000) { CameraInventory.list(context, prefs).toString().contains("\"id\":\"screen\"") } })
+            screenshot(device, context, "camera-picker-without-screen.png")
+            clickSetupText(device, "Cancel")
+            navigate("media")
+            assertNotNull(freshSetupNode(device, By.text("All")))
+            assertNull(device.findObject(By.textContains("Wake GarageAid")))
+            assertNull(device.findObject(By.text("Capture")))
+            assertNull(device.findObject(By.textContains("Files stay on your phone")))
+            screenshot(device, context, "media-clean.png")
+        } finally {
+            finishSetupTestActivities(); restore(storage, before); GarageAidRuntime.state.value = runtime; server.shutdown()
+        }
+    }
+
     /** Revoke microphone access before this opt-in test; restore the device permission afterward. */
     @Test fun microphoneDenialAndSettingsRecoveryKeepProgress() {
         org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidSetupMicrophoneE2E") == "true")
