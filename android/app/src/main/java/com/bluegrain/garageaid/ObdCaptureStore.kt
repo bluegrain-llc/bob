@@ -37,6 +37,29 @@ internal class ObdCaptureStore(context: Context, account: String) {
         write(garage, rows.toString().toByteArray(Charsets.UTF_8))
     }
     fun load(): JSONObject? = if (pending.baseFile.exists()) JSONObject(pending.openRead().use { it.readBytes().toString(Charsets.UTF_8) }) else null
+    private fun uploadFile(capture: JSONObject) = AtomicFile(File(directory, "upload-${digest(capture.toString().toByteArray(Charsets.UTF_8))}.json"))
+    fun uploadState(capture: JSONObject): JSONObject? = uploadFile(capture).let { file ->
+        if (file.baseFile.exists()) JSONObject(file.openRead().use { it.readBytes().toString(Charsets.UTF_8) }) else null
+    }
+    fun beginUpload(capture: JSONObject): JSONObject {
+        check(uploadState(capture) == null) { "Check the existing upload status before another attempt" }
+        val state = JSONObject().put("id", UUID.randomUUID().toString()).put("status", "unknown")
+        check(directory.mkdirs() || directory.isDirectory)
+        write(uploadFile(capture), state.toString().toByteArray(Charsets.UTF_8))
+        return state
+    }
+    fun resumeUpload(capture: JSONObject, prior: JSONObject): JSONObject {
+        val state = JSONObject(prior.toString()).put("status", "unknown")
+        write(uploadFile(capture), state.toString().toByteArray(Charsets.UTF_8))
+        return state
+    }
+    fun uploadMissing(capture: JSONObject, state: JSONObject) {
+        write(uploadFile(capture), JSONObject(state.toString()).put("status", "not_found").toString().toByteArray(Charsets.UTF_8))
+    }
+    fun uploadAccepted(capture: JSONObject, state: JSONObject, receipt: JSONObject) {
+        val accepted = JSONObject(state.toString()).put("status", "complete").put("receipt", receipt)
+        write(uploadFile(capture), accepted.toString().toByteArray(Charsets.UTF_8))
+    }
     fun save(vehicle: ObdVehicle, read: ObdRead): JSONObject {
         ObdVehicle.from(vehicle.json())
         val events = JSONArray()

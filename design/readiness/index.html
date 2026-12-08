@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#2458d5"><title>GarageAid — task recovery design</title>
+  <link rel="stylesheet" href="styles.css"><script defer src="app.js"></script>
+</head>
+<body>
+  <header class="review-header"><a class="brand" href="./">GarageAid<span>Interaction preview</span></a><span class="simulation">Simulated devices, AI & Android prompts</span><div class="header-actions"><button id="theme" class="text-button">Dark theme</button><button id="reset" class="text-button">Reset preview</button></div></header>
+  <main class="workspace">
+    <aside class="scenario-panel"><nav id="scenarios" aria-label="Design scenarios"></nav><div class="review-controls"><label for="variant">Explore a state</label><select id="variant"></select><p id="state-description"></p></div><p class="boundary">Design proposal. Nothing here changes your phone or connects to a real dongle.</p></aside>
+    <section class="device" aria-label="GarageAid app simulation"><div class="device-status" aria-hidden="true"><span>9:41</span><span>GarageAid</span><span class="battery"></span></div><div class="app-top"><button id="app-back" class="icon-button" aria-label="Back to conversation"></button><div><strong id="app-title">Workshop conversation</strong><span id="app-subtitle">Bob · Your workshop assistant</span></div><button id="app-info" class="icon-button" aria-label="About this preview"></button></div><div id="app-content" class="app-content"></div><footer id="app-footer" class="app-footer"></footer><div class="gesture" aria-hidden="true"></div></section>
+    <aside class="notes-panel"><h2 id="note-title"></h2><p id="note-summary" class="note-summary"></p><dl id="notes"></dl><div class="coverage"><h3>Same task. Less friction.</h3><p>One blocker, one useful action.<br>Android consent stays explicit.<br>Accepted work stays saved.</p></div><p class="preview-hint">Try the primary action in the phone. Use “Explore a state” to test another outcome.</p></aside>
+  </main>
+  <dialog id="system-dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
+  <div id="announcement" class="sr-only" aria-live="polite"></div>
+</body>
+</html>

@@ -51,6 +51,7 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
     private var orientationHint = 0
 
     suspend fun start() {
+        check(TaskReadiness.storage(context, GarageAidPreferences(context)).ready) { "Check recording space before starting video" }
         library.beginRecording(item.id)
         try {
             check(supportsVideo(sourceId)) { "This source does not support video recording" }
@@ -126,6 +127,8 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
         catch (_: Exception) { captureFailed = true; accepting = false; if (limitReached.compareAndSet(false, true)) scope.launch { onLimit() } }
         if (writtenSamples >= limitSeconds * 16000L && limitReached.compareAndSet(false, true)) scope.launch { onLimit() }
         if (rawVideo.length() + pcmFile.length() > limitMiB * 1024L * 1024L && limitReached.compareAndSet(false, true)) scope.launch { onLimit() }
+        // Preserve headroom for finalization if another app consumes the volume.
+        if (writtenSamples % 16000L < used && dir.usableSpace < rawVideo.length() + pcmFile.length() + RecordingSpace.RESERVE && limitReached.compareAndSet(false, true)) scope.launch { onLimit() }
     }
     private fun drainVideo(encoder: MediaCodec, checkCancellation: () -> Unit) {
         val mux = MediaMuxer(rawVideo.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)

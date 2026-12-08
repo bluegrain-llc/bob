@@ -38,7 +38,7 @@ class EnglishSpeaker(private val context: Context) : AutoCloseable {
     }
     suspend fun speak(text: String) {
         val engine = checkNotNull(tts)
-        check(audioManager.getStreamVolume(GarageAidSpeechAudio.volumeStream) > 0 && !audioManager.isStreamMute(GarageAidSpeechAudio.volumeStream)) { "Speech volume is muted. Turn it up using the volume button and repeat your question" }
+        check(audioManager.getStreamVolume(GarageAidSpeechAudio.volumeStream) > 0 && !audioManager.isStreamMute(GarageAidSpeechAudio.volumeStream)) { "Speech volume is muted. Your written answer is kept; turn up the speech volume" }
         try {
             withTimeout(90_000) {
                 suspendCancellableCoroutine<Unit> { continuation ->

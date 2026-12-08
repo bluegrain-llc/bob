@@ -79,12 +79,13 @@ class MainActivity : ComponentActivity() {
         cameraPermissionPending = savedInstanceState?.getBoolean("camera-permission-pending") ?: false
         headsetPermissionPending = savedInstanceState?.getBoolean("headset-permission-pending") ?: false
         showHelperSetup = !prefs.setupComplete
-        GarageAidRuntime.state.update { it.copy(helperName = prefs.helperName) }
+        GarageAidRuntime.state.update { it.copy(helperName = prefs.helperName, recoveryHistory = prefs.recoveries()) }
         selected = prefs.source
         selectedVideo = prefs.videoSource
         page = savedInstanceState?.getString("garageaid-page") ?: if (selected.isEmpty()) "devices" else "dialog"
         pageHistory = savedInstanceState?.getStringArrayList("garageaid-page-history")?.toList().orEmpty()
         typing = savedInstanceState?.getBoolean("garageaid-typing") ?: false
+        setting = savedInstanceState?.getString("garageaid-setting")
         showSettings = prefs.serverUrl.isBlank() || prefs.token.isBlank()
         enableEdgeToEdge()
         setContent { GarageAidTheme { GarageAidScreen() } }
@@ -93,6 +94,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putBoolean("camera-permission-pending", cameraPermissionPending)
         outState.putBoolean("headset-permission-pending", headsetPermissionPending)
+        outState.putString("garageaid-setting", setting)
         outState.putString("garageaid-page", page); outState.putBoolean("garageaid-typing", typing)
         outState.putStringArrayList("garageaid-page-history", ArrayList(pageHistory))
         super.onSaveInstanceState(outState)
@@ -175,6 +177,7 @@ class MainActivity : ComponentActivity() {
 
     private fun navigate(destination: String) {
         viewing = null
+        if (destination in setOf("voice-check", "camera-recovery", "storage", "connections")) { setting = destination; return }
         if (destination == "obd") { navigate("devices"); setting = "obd"; return }
         val target = if (destination == "typing") "dialog" else destination
         if (target == "dialog") pageHistory = emptyList()
@@ -191,7 +194,10 @@ class MainActivity : ComponentActivity() {
     }
     private fun awakeCommand(text: String) {
         val state = GarageAidRuntime.state.value
-        if (!state.running) { queuedCommand = text; requestStart() }
+        if (!state.running && (typing || text.startsWith("@check:") || text.startsWith("@retry:"))) {
+            ContextCompat.startForegroundService(this, Intent(this, GarageAidService::class.java).putExtra(GarageAidService.TYPED_ONLY, true).putExtra(GarageAidService.TEXT, text))
+        }
+        else if (!state.running) { queuedCommand = text; requestStart() }
         else {
             if (state.mode == ListeningMode.ASLEEP) command("${prefs.helperName}, wake up")
             command(text)
@@ -199,7 +205,10 @@ class MainActivity : ComponentActivity() {
     }
     private fun railAction(action: String) {
         when (action) {
-            "voice" -> if (!GarageAidRuntime.state.value.running) requestStart() else command(if (GarageAidRuntime.state.value.mode == ListeningMode.ASLEEP) "${prefs.helperName}, wake up" else "${prefs.helperName}, sleep")
+            "voice" -> if (GarageAidRuntime.state.value.textOnly) {
+                if (GarageAidRuntime.state.value.activity != InteractionActivity.IDLE) { GarageAidRuntime.status("Wait for the current action before enabling voice"); return }
+                stop(); requestStart()
+            } else if (!GarageAidRuntime.state.value.running) requestStart() else command(if (GarageAidRuntime.state.value.mode == ListeningMode.ASLEEP) "${prefs.helperName}, wake up" else "${prefs.helperName}, sleep")
             "photo" -> awakeCommand("${prefs.helperName}, photo")
             "video" -> awakeCommand(if (GarageAidRuntime.state.value.activity == InteractionActivity.RECORDING) "${prefs.helperName}, stop video" else "${prefs.helperName}, video")
             else -> navigate(action)
@@ -292,7 +301,7 @@ class MainActivity : ComponentActivity() {
                                 TextButton(onClick = { command("${prefs.helperName}, stop video") }, enabled = state.activity == InteractionActivity.RECORDING) { Text("Finish") }
                             }
                         }
-                        if (page != "media" && (state.needsCameraPermission || state.needsScreenConsent || state.needsResume || !state.running && page !in listOf("configuration", "devices") || state.running && state.mode == ListeningMode.ASLEEP && (page == "sessions" || typing))) {
+                        if (page != "media" && !typing && (state.needsCameraPermission || state.needsScreenConsent || state.needsResume || !state.running && page !in listOf("configuration", "devices") || state.running && state.mode == ListeningMode.ASLEEP && page == "sessions")) {
                             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(when { state.needsCameraPermission -> "Camera access needed"; state.needsScreenConsent -> "Screen access needed"; !state.running -> if (state.needsResume) state.status else "GarageAid stopped"; else -> "Wake GarageAid to perform actions" }, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                                 TextButton(onClick = { when { state.needsCameraPermission -> requestCameras(); state.needsScreenConsent -> requestScreenConsent(); state.running -> command("${prefs.helperName}, wake up"); else -> requestStart() } }) { Text(if (state.running && state.mode == ListeningMode.ASLEEP) "Wake" else "Continue") }
@@ -306,7 +315,20 @@ class MainActivity : ComponentActivity() {
                                 "devices" -> DevicesScreen(state)
                                 "sessions" -> Dialogs(state, { id -> navigate("dialog"); awakeCommand("@select:$id") }, { title -> navigate("dialog"); awakeCommand("@new:$title") }, { id -> awakeCommand("@close-session:$id") }, { id -> deleteDialog = state.sessions.firstOrNull { it.id == id } }, { query -> awakeCommand("Find a dialog about $query") })
                                 "media" -> MediaLibrary(state, { viewing = it })
-                                else -> Conversation(state, ::awakeCommand)
+                                else -> Conversation(state, ::awakeCommand) { request ->
+                                    when (request.task) {
+                                        RecoveryTask.OBD -> if (prefs.obdTransport in setOf("classic", "ble")) BluetoothAccessCard(prefs) { navigate("obd") }
+                                            else RecoveryCard("Connect OBD dongle", "Review your selected ${if (prefs.obdTransport == "usb") "USB adapter and access" else "Wi-Fi adapter network and address"}. Opening setup starts no scan, read or upload.", "Continue dongle setup", onAction = { navigate("obd") })
+                                        else -> RecoveryCard(when (request.task) {
+                                            RecoveryTask.CAMERA -> "Check the selected camera"
+                                            RecoveryTask.STORAGE -> "Check recording space"
+                                            RecoveryTask.VOICE -> "Check voice"
+                                            else -> "Check connections"
+                                        }, "Your conversation and accepted work are kept. Restoring access never repeats the requested action.", "Open recovery", onAction = {
+                                            setting = when (request.task) { RecoveryTask.CAMERA -> "camera-recovery"; RecoveryTask.STORAGE -> "storage"; RecoveryTask.VOICE -> "voice-check"; else -> "connections" }
+                                        })
+                                    }
+                                }
                             }
                         }
                         if (viewing == null && page == "dialog") {
@@ -343,7 +365,7 @@ class MainActivity : ComponentActivity() {
                 if (GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@TextButton
                 if (GarageAidRuntime.state.value.running) stop()
                 prefs.helperName = chosen
-                GarageAidRuntime.state.update { it.copy(helperName = prefs.helperName) }
+                GarageAidRuntime.state.update { it.copy(helperName = prefs.helperName, recoveryHistory = prefs.recoveries()) }
                 settingsRevision++; showHelperSetup = false; setting = null
             }) { Text(if (firstRun) "Continue" else "Save") } },
             dismissButton = { if (!firstRun) TextButton(onClick = { showHelperSetup = false; setting = null }) { Text("Cancel") } },
@@ -384,6 +406,7 @@ class MainActivity : ComponentActivity() {
         var more by remember { mutableStateOf(false) }; var action by remember { mutableStateOf<String?>(null) }
         var label by remember(item.id, item.label) { mutableStateOf(item.label) };var play by remember(item.id) { mutableStateOf(false) }
         val usable = state.running && state.mode == ListeningMode.AWAKE && state.activity !in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)
+        val canDelete = usable || !state.running
         val stagedTarget = state.sessions.firstOrNull { it.id == item.stagedSession }
         val target = state.sessions.firstOrNull { it.id == state.selectedDialog && !it.closed && !it.configuration }
         Column(Modifier.fillMaxSize()) {
@@ -394,7 +417,7 @@ class MainActivity : ComponentActivity() {
             Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState()).padding(24.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(item.label, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    Box { GarageAidIconButton(R.drawable.ui_more, "File actions", { more = true }); DropdownMenu(more, { more = false }) { listOf("rename" to "Rename", "send" to "Send to GarageAid…", "delete" to "Delete…").forEach { (id, title) -> DropdownMenuItem({ Text(title) }, { more = false; action = id }, enabled = usable) } } }
+                    Box { GarageAidIconButton(R.drawable.ui_more, "File actions", { more = true }); DropdownMenu(more, { more = false }) { listOf("rename" to "Rename", "send" to "Send to GarageAid…", "delete" to "Delete…").forEach { (id, title) -> DropdownMenuItem({ Text(title) }, { more = false; action = id }, enabled = if (id == "delete") canDelete else usable) } } }
                 }
                 Text((if (item.type == "video") "Video · ${durationLabel(item.durationMs)}" else "Photo") + " · ${sourceLabel(item.source)} · ${dateLabel(item.created)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(if (item.staged) "Attached to «${stagedTarget?.title ?: "saved dialog"}»" else target?.let { "To dialog «${it.title}»" } ?: "Select a dialog first", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 20.dp))
@@ -405,7 +428,23 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (action == "rename") AlertDialog(onDismissRequest = { action = null }, title = { Text("Rename") }, text = { OutlinedTextField(label, { label = it.take(160) }, label = { Text("Name") }) }, confirmButton = { TextButton(enabled = usable && label.isNotBlank(), onClick = { awakeCommand("@rename:${item.id}:${label.trim()}"); action = null }) { Text("Save") } }, dismissButton = { TextButton(onClick = { action = null }) { Text("Cancel") } })
-        if (action == "delete") AlertDialog(onDismissRequest = { action = null }, title = { Text("Delete file?") }, text = { Text("«${item.label}»\n${dateLabel(item.created)}\n\nThe file will be deleted from your phone.") }, confirmButton = { TextButton(enabled = usable, onClick = { action = null; viewing = null; awakeCommand("@delete:${item.id}") }) { Text("Continue") } }, dismissButton = { TextButton(onClick = { action = null }) { Text("Cancel") } })
+        if (action == "delete") AlertDialog(onDismissRequest = { action = null }, title = { Text("Delete file?") }, text = { Text("«${item.label}»\n${dateLabel(item.created)}\n\nThe file will be deleted from your phone.") }, confirmButton = { TextButton(enabled = canDelete, onClick = {
+            action = null
+            if (GarageAidRuntime.state.value.running) { viewing = null; awakeCommand("@delete:${item.id}") }
+            else {
+                val account = prefs.accountKey
+                lifecycleScope.launch {
+                    try {
+                        val remaining = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            check(prefs.accountKey == account)
+                            LocalLibrary(this@MainActivity, prefs).use { library -> library.deleteMedia(item.id); library.index.media() }
+                        }
+                        if (prefs.accountKey == account) { viewing = null; GarageAidRuntime.state.update { it.copy(media = remaining) } }
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { GarageAidRuntime.status("Could not delete the file. Review saved media and try again.") }
+                }
+            }
+        }) { Text(if (state.running) "Continue" else "Delete") } }, dismissButton = { TextButton(onClick = { action = null }) { Text("Cancel") } })
         if (action == "pick" || action == "send" && target == null) AlertDialog(onDismissRequest = { action = null }, title = { Text("Choose a dialog") }, text = { Text("Open or create a dialog before attaching and sending files.") }, confirmButton = { TextButton(onClick = { action = null; navigate("sessions") }) { Text("Dialogs") } }, dismissButton = { TextButton(onClick = { action = null }) { Text("Cancel") } })
         if (action == "send" && target != null) AlertDialog(onDismissRequest = { action = null }, title = { Text("Send for analysis?") }, text = { Text("«${item.label}»\nTo dialog «${target.title}».\n\n" + if (item.type == "video") "GarageAid will receive selected frames and an audio transcript." else "The photo will be sent to GarageAid.") }, confirmButton = { TextButton(enabled = usable, onClick = { action = null; navigate("dialog"); awakeCommand("@send:${item.id}:${target.id}") }) { Text("Send") } }, dismissButton = { TextButton(onClick = { action = null }) { Text("Cancel") } })
     }
@@ -434,6 +473,20 @@ class MainActivity : ComponentActivity() {
     @Composable private fun FocusedSettings(kind: String) { SettingsDialog(kind) }
     @Composable private fun SettingSheet(key: String, state: GarageAidState) {
         if (key == "obd") { ObdSettings(prefs) { setting = null }; return }
+        if (key in setOf("voice-check", "camera-recovery", "storage", "connections")) {
+            fun finishRecovery() { setting = null }
+            RecoveryPage(::finishRecovery) {
+                when (key) {
+                    "voice-check" -> VoiceCheck(prefs, state, { prefs.reviewRecoveries(RecoveryTask.VOICE, state.selectedDialog); finishRecovery(); navigate("typing") }, ::finishRecovery)
+                    "camera-recovery" -> CameraRecovery(prefs, state, ::finishRecovery)
+                    "storage" -> StorageRecovery(prefs, { setting = null; navigate("media") }, {
+                        setting = null; navigate("dialog"); awakeCommand("${prefs.helperName}, start recording")
+                    }, { setting = null })
+                    else -> Column(Modifier.fillMaxSize()) { PageBar("Connections", ::finishRecovery); Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { ConnectionHealth(prefs) } }
+                }
+            }
+            return
+        }
         var voiceProvider by remember { mutableStateOf(prefs.voiceProvider) }
         var liveAvailable by remember { mutableStateOf<Boolean?>(null) }
         var liveStatus by remember { mutableStateOf("Checking the AI service…") }

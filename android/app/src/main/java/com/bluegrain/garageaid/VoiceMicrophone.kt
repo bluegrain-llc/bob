@@ -16,7 +16,8 @@ internal interface VoiceMicrophone : AutoCloseable {
 
 internal class AndroidVoiceMicrophone(context: Context, onSilenced: () -> Unit) : VoiceMicrophone {
     private val echoAvailable = AcousticEchoCanceler.isAvailable()
-    private val input: AudioRecord
+    private lateinit var input: AudioRecord
+    companion object { private val occupied = java.util.concurrent.atomic.AtomicBoolean(false) }
     private var echoCanceler: AcousticEchoCanceler? = null
     @Volatile private var closed = false
     private val timestamp = AudioTimestamp()
@@ -26,14 +27,15 @@ internal class AndroidVoiceMicrophone(context: Context, onSilenced: () -> Unit) 
         }
     }
     init {
-        check(ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { "Allow microphone access" }
-        val minimum = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        check(minimum > 0) { "The microphone does not support 16 kHz recording" }
-        input = AudioRecord.Builder()
-            .setAudioSource(if (echoAvailable) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.VOICE_RECOGNITION)
-            .setAudioFormat(AudioFormat.Builder().setSampleRate(16000).setChannelMask(AudioFormat.CHANNEL_IN_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-            .setBufferSizeInBytes(maxOf(minimum * 2, 64000)).build()
+        check(occupied.compareAndSet(false, true)) { "The microphone is already in use by GarageAid" }
         try {
+            check(ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { "Allow microphone access" }
+            val minimum = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            check(minimum > 0) { "The microphone does not support 16 kHz recording" }
+            input = AudioRecord.Builder()
+                .setAudioSource(if (echoAvailable) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.VOICE_RECOGNITION)
+                .setAudioFormat(AudioFormat.Builder().setSampleRate(16000).setChannelMask(AudioFormat.CHANNEL_IN_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
+                .setBufferSizeInBytes(maxOf(minimum * 2, 64000)).build()
             check(input.state == AudioRecord.STATE_INITIALIZED) { "Could not open the microphone" }
             echoCanceler = if (echoAvailable) runCatching { AcousticEchoCanceler.create(input.audioSessionId) }.getOrNull() else null
             runCatching { echoCanceler?.enabled = true }
@@ -49,11 +51,11 @@ internal class AndroidVoiceMicrophone(context: Context, onSilenced: () -> Unit) 
     override fun timestamp() = if (input.getTimestamp(timestamp, AudioTimestamp.TIMEBASE_BOOTTIME) == AudioRecord.SUCCESS)
         timestamp.framePosition to timestamp.nanoTime else null
     override fun stop() { runCatching { input.stop() } }
-    override fun close() {
+    @Synchronized override fun close() {
         if (closed) return
         closed = true
-        runCatching { input.unregisterAudioRecordingCallback(callback) }
-        stop()
-        try { echoCanceler?.release() } finally { echoCanceler = null; input.release() }
+        try {
+            if (::input.isInitialized) { runCatching { input.unregisterAudioRecordingCallback(callback) }; stop(); input.release() }
+        } finally { runCatching { echoCanceler?.release() }; echoCanceler = null; occupied.set(false) }
     }
 }
