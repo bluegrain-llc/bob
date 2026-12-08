@@ -1,0 +1,184 @@
+{
+  "reviewed_at": "2026-12-08",
+  "implementation_commit": "e399bf267b9b93bbb812ab0628da192ae9472a5a",
+  "scope": "Fresh Git clone public-pack and MCP integration; generated packet/memory simulation of accepted source-built artifacts",
+  "environment": {
+    "system": "Linux",
+    "python": "3.14.4",
+    "sqlite": "3.46.1",
+    "site_packages_disabled": true
+  },
+  "public_pack": {
+    "hash_seeds": [
+      48,
+      99
+    ],
+    "fresh_preparations": 2,
+    "complete_manifests_byte_identical": true,
+    "version": "f6bde2b958b8bcc6da452907fb9a86b0b7e509c80432a934fc70509fda33d454",
+    "manifest_sha256": "a5c85b4f0dba58e31a08c8108c62f4832ac58365b443a14f4a07476aa5c099e2",
+    "input_files": 15,
+    "input_bytes": 571457,
+    "integrity_checked_indexes": [
+      "catalog.sqlite3",
+      "references.sqlite3",
+      "read-plans.sqlite3",
+      "vehicle-context.sqlite3",
+      "readiness.sqlite3",
+      "coverage-cards.sqlite3",
+      "fixture-evidence.sqlite3"
+    ],
+    "standard_quantities_audited": 24,
+    "optional_states": {
+      "emission-fault": "unavailable",
+      "honda-suite": "unavailable",
+      "other-research-sources": "unavailable",
+      "readiness": "verified_prerequisites",
+      "standard-identity": "verified_prerequisites",
+      "toyota-catalog": "unavailable",
+      "toyota-legacy-read": "unavailable",
+      "toyota-vehicle": "unavailable"
+    }
+  },
+  "mcp": {
+    "indexed_module_cards": 4,
+    "module_recipes": 12,
+    "source_and_generated_vectors_passed": 53,
+    "indexed_reader_maps": 5,
+    "actionable_reader_gaps": 8,
+    "installed_or_physical_binding_promoted": false,
+    "programming_tools": [
+      "diagnostic_programming_plan"
+    ],
+    "private_plan_phase": "prepared",
+    "local_owner_consent_present": false,
+    "public_runtime_rejections": 3,
+    "public_pack_verifies_after_private_plan": true
+  },
+  "programming": {
+    "scope": "Generated packet/memory bootloader model; no AVR application execution, electrical or physical validation",
+    "plan_sha256": "88b32aad8f721d23983af166b4a9a86761fd58ecc4105e75bb0bb280b2fad5f4",
+    "profile_sha256": "876615a106bc7b8107dcb21f6412a61c280cd8bdd98fb419023a6ca413972a1d",
+    "before": {
+      "version": "202501.6",
+      "revision": "6429cdd1bc72eb63cbb7668b06f34f064cbfc929",
+      "sha256": "b91ac84188846dc976b258466cf4536240372405afc646ef5f8c85b6c63a2e3f",
+      "hex_sha256": "bc09c1441cc7952411d76c9fa7ec15f9922cfe765a7d939e2f44b45b31cd5c36",
+      "runtime": {
+        "Q": "speeduino 202501",
+        "S": "Speeduino 2025.01.6"
+      },
+      "non_ff_extent": 225516,
+      "environment": "megaatmega2560"
+    },
+    "target": {
+      "version": "202501.7",
+      "revision": "cd3d0e38d276a7bd087a9dc86fd976780539ce8f",
+      "sha256": "a9c74852516d5a9a2836ed1f4691b58d66617f98c9f370fee778691eb5cbb51a",
+      "hex_sha256": "079c8439322da351ee1d292ee1c820e05e2fad112c7633d80c688f2bb6e25743",
+      "runtime": {
+        "Q": "speeduino 202501",
+        "S": "Speeduino 2025.01.7"
+      },
+      "non_ff_extent": 225172,
+      "environment": "megaatmega2560"
+    },
+    "changed_pages": 871,
+    "changed_bytes": 211259,
+    "full_flash_bytes_verified": 262144,
+    "EEPROM_bytes_verified": 4096,
+    "pages_written_per_attempt": 960,
+    "bootloader_sha256": "fdef04c5b772b0b4cc6e8919f90036ae88217cf3f0c17c399ef09fa8742db711",
+    "evidence": {
+      "plan_sha256": "88b32aad8f721d23983af166b4a9a86761fd58ecc4105e75bb0bb280b2fad5f4",
+      "executor_sha256": "36e196bd2bee50b9cb035a1a6be14d231cb33dc008089976c47bd2de0e2529eb",
+      "passed": true,
+      "cases": [
+        {
+          "fault": null,
+          "complete": true
+        },
+        {
+          "fault": "before",
+          "uncertain_page": 17,
+          "resumed_from": 0,
+          "idle_started_application": true,
+          "complete": true
+        },
+        {
+          "fault": "torn",
+          "uncertain_page": 17,
+          "resumed_from": 0,
+          "idle_started_application": true,
+          "complete": true
+        },
+        {
+          "fault": "after",
+          "uncertain_page": 17,
+          "resumed_from": 0,
+          "idle_started_application": true,
+          "complete": true
+        },
+        {
+          "fault": "repeated_17_torn_5_lost_ack_25_before",
+          "resumed_from": 0,
+          "complete": true,
+          "remaining_uncertain_pages": []
+        }
+      ],
+      "scope": "Generated packet/memory bootloader model; no AVR application execution, electrical or physical validation"
+    },
+    "physical_validation": false,
+    "live_authorization": false
+  },
+  "limits": [
+    "No physical ECU, AVR instruction execution, Android enhanced acquisition, filesystem crash or power-loss validation.",
+    "No OEM coverage expansion, vendor session importer, DiagZone parity or automatic programming.",
+    "Source firmware/bootloader files were reused from independently reproduced licensed source builds; no source build rerun in this audit.",
+    "Owner backup/calibration/consent and proprietary originals remain outside public packs."
+  ],
+  "evidence_kind": "Dated preparation/integration receipt; not a live vehicle or independent publisher attestation",
+  "fresh_clone": {
+    "git_clone": true,
+    "ignored_research_catalog_present": false,
+    "tracked_worktree_changes": false
+  },
+  "relevant_input_sha256": {
+    "diagnostics/source-pack-lock.json": "f3b8cadb61cde4a669e57e95a837d7112781568abaa94ded5cbc14911120a030",
+    "diagnostics/module-read-functions.json": "e3c50c0eead11b130edb8721c1afc05cf5f5da82ac913856e88b63221c94bb4f",
+    "diagnostics/module-read-vectors.json": "8e57679e55752d1ec8c8c3b55f661020d97d0ffa81c157790d248a1f5fd51de8",
+    "diagnostics/reader-capabilities.json": "5a954daae43987de9a53f5d0521e8f7f77b046d6c45c8d074176886782f07540",
+    "diagnostics/programming_sources.json": "876615a106bc7b8107dcb21f6412a61c280cd8bdd98fb419023a6ca413972a1d",
+    "diagnostics/programming.py": "991d5ae7fbc651e9a12863015f76bc0e11798b5806d0d4bbe8f2131509fe1df3",
+    "diagnostics/programming_transport.py": "cab89b3ef26ff88752eca03695c672389eb2422323371cbae10035b0f0adb8fd",
+    "diagnostics/programming_replay.py": "94aa192475b8e9508b56b9ee7607e3ce02edcc8c313e6dbcf72447cb2b2ab24f"
+  },
+  "targeted_python_checks": {
+    "command": "python3 -S -m unittest diagnostics.test_source_pack diagnostics.test_module_reads diagnostics.test_reader_capabilities diagnostics.test_programming -v",
+    "run": 37,
+    "passed": 37,
+    "skipped": 0,
+    "failed": 0,
+    "seconds": 36.335,
+    "return_code": 0
+  },
+  "receipt_location": "docs/advanced-obd-validation.json is outside the source-pack recipe input paths; this documentation-only delivery does not change the tested implementation or pack inputs.",
+  "native_checks": [
+    {
+      "command": "GARAGEAID_TEST_PUBLIC_PACK=VERIFIED_PACK cargo test --manifest-path backend/Cargo.toml --lib diagnostics::tests::fresh_public_pack_serves_native_queries_and_honest_source_gates -- --ignored --exact",
+      "run": 1,
+      "passed": 1,
+      "failed": 0,
+      "return_code": 0,
+      "scope": "Native queries, public prerequisites and honest optional-source gates against the freshly generated pack"
+    },
+    {
+      "command": "cargo test --manifest-path backend/Cargo.toml --lib module_reads::tests -- --nocapture",
+      "run": 3,
+      "passed": 3,
+      "failed": 0,
+      "return_code": 0,
+      "scope": "Native module cards/strict selectors, report request allowlist and all53 shared source/generated vectors"
+    }
+  ]
+}
