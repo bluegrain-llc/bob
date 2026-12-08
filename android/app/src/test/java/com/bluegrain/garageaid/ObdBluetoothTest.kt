@@ -270,6 +270,34 @@ class ObdBluetoothTest {
         assertEquals("1234", (1..4).map { pipe.read().toChar() }.joinToString(""))
         try { pipe.read(); fail("Overflow was hidden") } catch (_: IOException) { }
     }
+    @Test fun terminalCallbackFailureWinsOverBufferedSuccesses() = runBlocking {
+        val overflow = ObdGattEvents()
+        repeat(17) { overflow.event("write", 0) }
+        try { overflow.await("write"); fail("Buffered success concealed callback overflow") }
+        catch (error: IOException) { assertTrue(error.message!!.contains("overflow")) }
+        val disconnected = ObdGattEvents()
+        disconnected.event("write", 0)
+        disconnected.fail(IOException("disconnected before acknowledgement consumption"))
+        try { disconnected.await("write"); fail("Buffered success concealed disconnect") }
+        catch (error: IOException) { assertEquals("disconnected before acknowledgement consumption", error.message) }
+    }
+    @Test fun callbackOverflowDuringAWriteRetainsEvidenceAndStopsPlan() = runBlocking {
+        val fixture = GattFixture().apply {
+            val original = response
+            acknowledgeWrite = false
+            response = { command ->
+                repeat(if (command == "0100") 17 else 1) { events.event("write", 0) }
+                original(command)
+            }
+        }
+        var retained: ObdRead? = null
+        try { ObdReader.discover(connector(fixture), onRetained = { retained = it }); fail("Overflow accepted") }
+        catch (error: IOException) { assertTrue(error.message!!.contains("overflow")) }
+        assertEquals("0100", fixture.commands.last())
+        assertEquals("7E8 06 41 00 FF FF FF FF\r", retained!!.setupEvents.last().text)
+        assertFalse(retained!!.setupEvents.last().complete)
+        assertTrue(fixture.closed)
+    }
     @Test fun unexpectedOrMissingGattCallbacksFailRatherThanAdvancing() = runBlocking {
         val wrong = ObdGattEvents()
         wrong.event("write", 0)

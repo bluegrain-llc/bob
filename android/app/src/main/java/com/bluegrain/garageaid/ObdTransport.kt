@@ -15,6 +15,7 @@ import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
+import java.util.concurrent.atomic.AtomicReference
 
 internal class ObdTransportException(message: String) : IOException(message)
 
@@ -104,15 +105,24 @@ internal object ObdCxProfile {
 /** Serial GATT operations; failed/missing callbacks cannot silently authorize the next step. */
 internal class ObdGattEvents {
     private val events = Channel<Pair<String, Int>>(16)
+    private val failure = AtomicReference<IOException?>(null)
     fun event(kind: String, status: Int) {
+        if (failure.get() != null) return
         if (!events.trySend(kind to status).isSuccess) fail(ObdTransportException("Bluetooth callback queue overflow"))
     }
-    fun fail(error: IOException) { events.close(error) }
+    fun fail(error: IOException) {
+        if (failure.compareAndSet(null, error)) events.close(error)
+    }
     suspend fun await(kind: String, timeoutMillis: Long = 12_000) {
+        failure.get()?.let { throw it }
         val event = withTimeoutOrNull(timeoutMillis) { events.receive() }
-            ?: throw ObdTransportException("Bluetooth $kind timed out. Pair the adapter and retry")
-        if (event.first != kind || event.second != 0)
-            throw ObdTransportException("Bluetooth $kind failed (${event.first}, ${event.second}). Reconnect the adapter")
+        failure.get()?.let { throw it }
+        val error = when {
+            event == null -> ObdTransportException("Bluetooth $kind timed out. Pair the adapter and retry")
+            event.first != kind || event.second != 0 -> ObdTransportException("Bluetooth $kind failed (${event.first}, ${event.second}). Reconnect the adapter")
+            else -> null
+        }
+        if (error != null) { fail(error); throw error }
     }
 }
 
