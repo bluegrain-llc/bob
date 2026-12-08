@@ -148,7 +148,12 @@ class NativeCameraContractDeviceTest {
             command("Sam, video"); awaitState { GarageAidRuntime.state.value.activity == InteractionActivity.RECORDING }
             delay(1800)
             prefs.cameraUsed("camera:1", System.currentTimeMillis() - 120_001)
-            command("use the rear camera"); delay(300)
+            val activeBeforeSwitch = storage.getString("active_camera", null)
+            val pendingBeforeSwitch = storage.getBoolean("camera_pending", false)
+            command("use the rear camera")
+            awaitState { GarageAidRuntime.state.value.status == "Finish the current action before switching cameras" }
+            assertEquals(activeBeforeSwitch, storage.getString("active_camera", null))
+            assertEquals(pendingBeforeSwitch, storage.getBoolean("camera_pending", false))
             assertEquals("camera:1", prefs.source)
             val (third, recordingRequest) = begin("Which camera is recording?")
             assertEquals("camera:1", recordingRequest.getJSONObject("device_context").getJSONObject("cameras").getString("selected"))

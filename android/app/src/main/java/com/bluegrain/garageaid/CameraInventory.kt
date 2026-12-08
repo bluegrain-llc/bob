@@ -44,11 +44,11 @@ internal object CameraInventory {
         resolveRequest(inventory(), query)
     } catch (_: Exception) { currentCoroutineContext().ensureActive(); null }
 
-    /** Read-only guides share the same effective camera snapshot, but expose no action capabilities. */
-    suspend fun context(context: Context, prefs: GarageAidPreferences): JSONObject {
-        val selected = prefs.source
+    /** Inventory failure is explicit context, so a text or spoken question can still reach AI. */
+    suspend fun context(context: Context, prefs: GarageAidPreferences, screenReady: Boolean = false, selectedCamera: String = prefs.source): JSONObject {
+        val selected = selectedCamera
         val snapshot = JSONObject().put("selected", selected).put("configured_default", prefs.configuredCamera)
-        try { snapshot.put("cameras", list(context, prefs, selectedCamera = selected)) }
+        try { snapshot.put("cameras", list(context, prefs, screenReady, selectedCamera = selected)) }
         catch (e: Exception) {
             currentCoroutineContext().ensureActive()
             snapshot.put("cameras", JSONArray()).put("inventory_error", "Camera inventory is unavailable; no views were captured")

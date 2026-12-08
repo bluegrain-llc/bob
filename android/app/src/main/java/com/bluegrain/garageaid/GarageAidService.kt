@@ -739,9 +739,7 @@ class GarageAidService : LifecycleService() {
     }
     private suspend fun cameraContext(): JSONObject {
         val selected = recordingCamera ?: prefs.source
-        return JSONObject().put("cameras", CameraInventory.list(this, prefs, screenData != null, selectedCamera = selected))
-        .put("selected", selected).put("configured_default", prefs.configuredCamera)
-        .put("integration_gaps", JSONArray(listOf("IP cameras have no supported transport in this app", "Headset camera transport is disabled", "Identical USB vendor/product cameras cannot be distinguished; connect one at a time")))
+        return CameraInventory.context(this, prefs, screenData != null, selectedCamera = selected)
         .put("retention", "Two minutes after last successful use; explicit camera choices take priority until used")
     }
     private fun captureEnabled() = interaction.mode == ListeningMode.AWAKE && interaction.selected?.let { library.index.session(it)?.configuration } != true

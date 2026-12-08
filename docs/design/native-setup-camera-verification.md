@@ -56,6 +56,13 @@ English name suggestions.
   on a new turn after the outage cooldown.
 - `VoiceAvailabilityTest` checks bounded availability probing, cooldown/recovery,
   exception and timeout routing, and external cancellation.
+- `CameraEnumerationFailureDeviceTest` requires
+  `garageaidCameraEnumerationFailure=true` and a fresh instrumentation process.
+  It deliberately fails the real CameraX factory initialization, then sends an
+  ordinary typed “Use…” question through the native service and authenticated AI
+  transport. The persisted payload reports the inventory failure, retains the
+  effective/configured camera identities and contains no fabricated views.
+  This fixture does not inject spoken audio.
 - Backend pipeline checks `camera_inventory_labeled_views_and_selection_complete_in_one_turn`,
   `camera_switch_refreshes_video_capability_within_the_same_turn`, and
   `setup_guide_rejects_model_actions_before_execution` exercise authenticated
