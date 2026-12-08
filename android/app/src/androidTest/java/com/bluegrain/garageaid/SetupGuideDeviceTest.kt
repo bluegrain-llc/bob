@@ -20,6 +20,50 @@ import org.junit.Test
 import java.io.File
 
 class SetupGuideDeviceTest {
+    @Test fun captureSetupAccessibilityLayouts() {
+        val variant = InstrumentationRegistry.getArguments().getString("garageaidSetupVisualVariant")
+        org.junit.Assume.assumeTrue(variant != null && Regex("[a-z0-9-]{1,50}").matches(variant))
+        val instrumentation = InstrumentationRegistry.getInstrumentation(); val context = instrumentation.targetContext
+        val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
+        val before = storage.all.toMap(); val runtime = GarageAidRuntime.state.value
+        val device = UiDevice.getInstance(instrumentation)
+        try {
+            val prefs = GarageAidPreferences(context); prefs.helperName = "Sam"; prefs.setupNameDraft = "Sam"; prefs.setupCameraDraft = "camera:0"
+            storage.edit().putBoolean("setup_complete", false).remove("setup_conversation").putString("setup_question_draft", "").commit()
+            for (step in listOf(2, 3, 5)) {
+                prefs.setupStep = step; GarageAidRuntime.state.value = GarageAidState(needsResume = true)
+                instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                assertNotNull(freshSetupNode(device, By.text(if (step == 5) "Finish setup" else "Continue")))
+                screenshot(device, context, "setup-$variant-step-$step.png")
+                assertFalse(GarageAidRuntime.state.value.running)
+                finishSetupTestActivities()
+            }
+        } finally { finishSetupTestActivities(); restore(storage, before); GarageAidRuntime.state.value = runtime }
+    }
+    @Test fun questionAndCameraDraftsSurviveRecreationWithoutApplyingDefaults() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
+        val before = storage.all.toMap(); val runtime = GarageAidRuntime.state.value
+        val device = UiDevice.getInstance(instrumentation)
+        try {
+            val prefs = GarageAidPreferences(context)
+            prefs.setConfiguredCamera(""); prefs.helperName = "Sam"
+            storage.edit().putBoolean("setup_complete", false).putInt("setup_step", 2).remove("setup_camera_draft").remove("setup_question_draft").remove("setup_conversation").commit()
+            GarageAidRuntime.state.value = GarageAidState(needsResume = true)
+            val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            assertNotNull(freshSetupNode(device, By.text("Show me your point of view.")))
+            checkNotNull(freshSetupNode(device, By.clazz("android.widget.EditText"))).text = "Will changing this camera upload anything?"
+            assertEquals("Will changing this camera upload anything?", prefs.setupQuestionDraft)
+            val draftCamera = prefs.setupCameraDraft
+            assertTrue(draftCamera.isNotBlank()); assertEquals("", prefs.configuredCamera)
+            instrumentation.runOnMainSync { activity.recreate() }
+            assertEquals("Will changing this camera upload anything?", checkNotNull(freshSetupNode(device, By.clazz("android.widget.EditText"))).text)
+            assertEquals(draftCamera, GarageAidPreferences(context).setupCameraDraft)
+            assertEquals("", prefs.configuredCamera); assertFalse(GarageAidRuntime.state.value.running)
+            screenshot(device, context, "setup-drafts-restored.png")
+        } finally { finishSetupTestActivities(); restore(storage, before); GarageAidRuntime.state.value = runtime }
+    }
     @Test fun deviceSectionsBackNavigationCameraChoicesAndCleanMedia() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -157,7 +201,7 @@ class SetupGuideDeviceTest {
             prefs.serverUrl = server.url("/").toString().trimEnd('/'); prefs.token = "setup-cancel-fixture-0000000000000000000000"
             storage.edit().putBoolean("setup_complete", false).putInt("setup_step", 2).commit()
             GarageAidRuntime.state.value = GarageAidState(needsResume = true)
-            instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             checkNotNull(freshSetupNode(device, By.clazz("android.widget.EditText"), 5000)).text = "Why one camera?"
             device.findObject(By.desc("Ask guide")).click()
             assertTrue(received.await(10, java.util.concurrent.TimeUnit.SECONDS))
@@ -171,6 +215,12 @@ class SetupGuideDeviceTest {
             device.waitForIdle()
             assertNull(device.findObject(By.text("Late answer")))
             assertEquals(1, prefs.setupStep); assertEquals(1, turns.get())
+            instrumentation.runOnMainSync { activity.recreate() }
+            assertNotNull(freshSetupNode(device, By.text("What should I answer to?")))
+            val history = org.json.JSONArray(prefs.setupConversation)
+            assertEquals("Why one camera?", history.getJSONObject(history.length() - 1).getString("question"))
+            assertTrue(history.getJSONObject(history.length() - 1).getString("answer").contains("not be sent again automatically"))
+            assertEquals(1, turns.get())
         } finally {
             finishSetupTestActivities(); restore(storage, before); GarageAidRuntime.state.value = runtime; server.shutdown()
         }

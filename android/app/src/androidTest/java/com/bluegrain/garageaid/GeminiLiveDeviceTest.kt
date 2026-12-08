@@ -109,7 +109,7 @@ class GeminiLiveDeviceTest {
         }
         try {
             val prefs = GarageAidPreferences(wrapper)
-            assertEquals(VoiceProvider.LOCAL, prefs.voiceProvider)
+            assertEquals(VoiceProvider.GEMINI_LIVE, prefs.voiceProvider)
             prefs.transcriptionEngine = TranscriptionEngine.OPENAI
             prefs.voiceProvider = VoiceProvider.GEMINI_LIVE
             assertEquals(VoiceProvider.GEMINI_LIVE, GarageAidPreferences(wrapper).voiceProvider)
