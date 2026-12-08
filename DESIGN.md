@@ -180,7 +180,7 @@ The conversation fills the screen without a title bar or overflow button. Swipin
 
 ### Focused action strip
 
-The conversation action strip uses a center-snapping horizontal `LazyRow`. Only photo, video, voice and typing share the ordered strip; navigation belongs to the menu. Scrolling changes focus without executing an action. Tapping a neighboring action scrolls it into focus; tapping the focused action activates it. Focus and the short caption update as the nearest icon crosses the center. Neighbor taps and release snaps use a 140 ms decelerating tween without an inertial approach; the focused circle changes size in 100 ms. Android Remove animations makes these transitions immediate. A moving strip cannot execute an action. A short action label and voice hint float above the strip in an opaque inverse-surface popup, including `«Боб, фото»`. The popup overlays the conversation without reserving layout space, disappears after three seconds and restarts when the focused action or its command changes. It is suppressed while navigation is open. Conversation and strip gestures have separate hit regions. Voice action copy changes with stopped, asleep and awake states.
+The conversation action strip uses a center-snapping horizontal `LazyRow`. Only photo, video, voice and typing share the ordered strip; navigation belongs to the menu. Scrolling changes focus without executing an action. Tapping a neighboring action scrolls it into focus; tapping the focused action activates it. Focus and the short caption update as the nearest icon crosses the center. Neighbor taps and release snaps use a 140 ms decelerating tween without an inertial approach; the focused circle changes size in 100 ms. Android Remove animations makes these transitions immediate. A moving strip cannot execute an action. A short action label and English voice hint remain visible above the strip in an opaque inverse-surface container, including `«Bob, photo»`. The hint reserves layout space below the conversation so it does not cover messages, and updates when the focused action or its command changes. It is suppressed while navigation is open and returns when navigation closes. Conversation and strip gestures have separate hit regions. Voice action copy changes with stopped, asleep and awake states. After setup, the stopped-state hint explains how to enable the microphone; finishing setup itself never starts listening.
 
 ### Media detail and confirmations
 
@@ -191,7 +191,7 @@ Attachment staging, sending for analysis, renaming and deletion are distinct act
 ### Do:
 
 - **Do** use semantic native color roles and the inherited Material 3 type scale.
-- **Do** show the short Russian focused hint above the strip for three seconds.
+- **Do** keep the focused English voice hint visible above the strip.
 - **Do** retain page insets, quiet rows and native progressive disclosure.
 - **Do** distinguish local attachment from sending and identify the item before deletion.
 - **Do** use real local media in production and native vector icons for controls.

@@ -1,10 +1,13 @@
 package com.bluegrain.garageaid
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -23,6 +26,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -37,7 +43,7 @@ internal val setupPages = listOf(
     SetupPage("Let’s get you ready.", "I’m your setup guide. I’ll explain each choice and help you work hands-free. Gemini is selected automatically, with Vosk recognition on your phone when Gemini is unavailable. Your server access is already set up.", 0),
     SetupPage("What should I answer to?", "Choose a name for your wake phrase and voice hints. Speech and replies use English. You can change the name later in Settings.", 1),
     SetupPage("Show me your point of view.", "Choose one camera for both photos and video. The rear camera is suggested for parts and markings. Captures stay on your phone; sending them for analysis is a separate action. Change your default later in Devices.", 2),
-    SetupPage("You’re in control of access.", "Microphone access lets you speak questions and record narration. Camera access lets you capture when you ask. Notifications show when listening is active. You can decline and allow access later in Android settings. Setup does not start listening or capture.", 3),
+    SetupPage("Let’s set up microphone access.", "Allow the microphone for wake phrases, spoken questions and video narration. Allowing access does not start listening. You’ll start GarageAid yourself after setup.", 1),
     SetupPage("Keep the useful moments.", "Video includes your phone’s microphone audio. Recording ends at the first of the two limits below. Ready clips stay in Media until you send or delete them. You can change these limits later in Settings.", 3),
     SetupPage("All set. Let’s get to work.", "Review what we chose together. Finishing setup does not start your microphone or camera. Start listening when you are ready, then say your wake phrase.", 0),
 )
@@ -94,6 +100,14 @@ internal class SetupGuideClient(private val prefs: GarageAidPreferences) : AutoC
     val client = remember { SetupGuideClient(prefs) }
     val speaker = remember { EnglishSpeaker(context) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { accessRevision++ }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) accessRevision++ }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val microphoneAllowed = remember(accessRevision) { ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED }
+    fun openAccessSettings() { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }
     DisposableEffect(Unit) { onDispose { client.close(); speaker.close() } }
     LaunchedEffect(Unit) { speakerReady = runCatching { speaker.initialize(); speaker.configure(prefs.ttsVoice, prefs.ttsRate); true }.getOrDefault(false) }
     LaunchedEffect(Unit, accessRevision) {
@@ -140,14 +154,25 @@ internal class SetupGuideClient(private val prefs: GarageAidPreferences) : AutoC
                     Text("One selection is used for photos and video. You can ask to switch cameras later; AI can inspect available views when needed.", style = MaterialTheme.typography.bodySmall)
                 }
                 3 -> {
-                    val permissions = buildList { add(Manifest.permission.RECORD_AUDIO to "Microphone"); add(Manifest.permission.CAMERA to "Camera"); if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS to "Notifications") }
+                    Text(if (microphoneAllowed) "Microphone: Allowed" else "Microphone: Not allowed", style = MaterialTheme.typography.titleMedium)
+                    Button(onClick = { launcher.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) }, enabled = !microphoneAllowed, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(if (microphoneAllowed) "Microphone allowed" else "Allow microphone")
+                    }
+                    if (!microphoneAllowed) {
+                        Text("You can continue with text. If Android no longer asks for access, open Android settings, then choose Permissions → Microphone.", style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = ::openAccessSettings) { Text("Open Android settings") }
+                    }
+                    Text("Camera and notifications", style = MaterialTheme.typography.titleMedium)
+                    Text("Camera access lets you take photos and video when you ask. Notifications show when listening is active. You can allow these later.", style = MaterialTheme.typography.bodyMedium)
+                    val permissions = buildList { add(Manifest.permission.CAMERA to "Camera"); if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS to "Notifications") }
                     permissions.forEach { (permission, label) ->
                         val granted = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(label, Modifier.weight(1f)); OutlinedButton(onClick = { launcher.launch(arrayOf(permission)) }, enabled = !granted) { Text(if (granted) "Allowed" else "Allow $label") }
                         }
                     }
-                    Text("Choose Continue if you want to allow access later. Questions sent to Gemini include their audio; wake recognition stays local.", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = ::openAccessSettings) { Text("Manage app permissions") }
+                    Text("Questions sent to Gemini include their audio; wake recognition stays local. You can change access later in Android settings.", style = MaterialTheme.typography.bodySmall)
                 }
                 4 -> {
                     Text("Maximum clip length")
@@ -157,6 +182,8 @@ internal class SetupGuideClient(private val prefs: GarageAidPreferences) : AutoC
                 }
                 5 -> {
                     listOf("Helper" to name, "Voice" to "Gemini AI with Vosk fallback", "Photo & video camera" to (cameras.firstOrNull { it.first == camera }?.second ?: "Choose later"), "Recording" to "$seconds seconds / $mib MiB", "Server" to "Preconfigured").forEach { (label, value) -> Text("$label: $value") }
+                    Text(if (microphoneAllowed) "Microphone: Allowed" else "Microphone: Not allowed · use text or allow access later")
+                    TextButton(onClick = { move(3) }) { Text("Review microphone access") }
                     Text("Say: $name, wake up.", style = MaterialTheme.typography.titleMedium)
                 }
             }
@@ -167,7 +194,7 @@ internal class SetupGuideClient(private val prefs: GarageAidPreferences) : AutoC
                 cancelQuestion()
                 if (step == 5) { prefs.helperName = name; if (camera.isNotBlank()) prefs.setConfiguredCamera(camera); prefs.recordingSeconds = seconds; prefs.recordingMiB = mib; prefs.finishSetup(); onComplete() }
                 else move(step + 1)
-            }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (step == 0) "Let’s set up" else if (step == 5) "Finish setup" else "Continue") }
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (step == 0) "Let’s set up" else if (step == 5) "Finish setup" else if (step == 3 && !microphoneAllowed) "Continue without microphone" else "Continue") }
             OutlinedTextField(question, { question = it.take(1000) }, modifier = Modifier.fillMaxWidth(), label = { Text("Ask your setup guide") }, singleLine = false, trailingIcon = {
                 IconButton(enabled = question.isNotBlank() && !busy, onClick = {
                     val asked = question; question = ""; busy = true

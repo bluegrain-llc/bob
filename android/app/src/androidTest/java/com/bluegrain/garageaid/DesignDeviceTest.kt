@@ -37,6 +37,7 @@ class DesignDeviceTest {
         fun screenshot(name:String){waitIdle();scenario?.onActivity { it.window.decorView.invalidate() };Thread.sleep(900);assertTrue(device.takeScreenshot(File(screenshots,"$prefix$name.png")))}
         try {
             val prefs=GarageAidPreferences(context).apply { if (!helperNameConfigured) helperName = AssistantName.DEFAULT }
+            prefs.finishSetup()
             prefs.serverUrl="http://127.0.0.1:9";prefs.token="design-fixture-no-real-credentials-0000";prefs.source="";prefs.wanted=false;prefs.selectedDialog=null
             instrumentation.context.assets.open("garageaid-design-sample.png").use{input->sample.outputStream().use{input.copyTo(it)}}
             GarageAidRuntime.state.value=GarageAidState()
@@ -54,10 +55,11 @@ class DesignDeviceTest {
                 val hint=device.findObject(By.text("«Garage Aid, text»"))
                 assertNotNull(hint)
                 val focusedBounds=device.findObject(By.desc("Type a question")).visibleBounds
-                assertTrue("Hint must overlay the conversation above the action strip",hint.visibleBounds.bottom<focusedBounds.top)
+                assertTrue("Hint must sit above the action strip",hint.visibleBounds.bottom<focusedBounds.top)
                 assertTrue(device.takeScreenshot(File(screenshots,"${prefix}rail-hint.png")))
-                assertTrue("Hint must disappear after three seconds",device.wait(Until.gone(By.text("«Garage Aid, text»")),3500))
-                assertEquals("Hiding the hint must not move the strip",focusedBounds,device.findObject(By.desc("Type a question")).visibleBounds)
+                Thread.sleep(4000)
+                assertNotNull("Voice hint must stay visible",device.findObject(By.text("«Garage Aid, text»")))
+                assertEquals("Keeping the hint visible must not move the strip",focusedBounds,device.findObject(By.desc("Type a question")).visibleBounds)
                 assertNull(device.findObject(By.desc("Return to voice actions")))
                 device.swipe(device.displayWidth/2,keyboard.centerY(),device.displayWidth/2-220,keyboard.centerY(),15)
                 waitIdle()
