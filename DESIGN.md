@@ -178,6 +178,17 @@ The composer is a tonal pill holding Back and a multiline `BasicTextField`, foll
 
 The conversation fills the screen without a title bar or overflow button. Swiping left across its message area opens a right-side modal navigation menu; a 48×64dp edge target with a quiet handle provides a tap and accessibility alternative on compact screens. The menu contains conversation, dialogs, media, devices and configuration, followed by current activity and Stop/Start. A right swipe, outside tap, close button or Android Back dismisses it. Menu selection preserves the current dialog. Management pages keep their title and Back; Devices keeps its add action. Expanded screens retain the navigation rail. Configuration groups use flat icon/title/value rows and focused native dialogs.
 
+Devices and Settings have separate Camera and OBD sections. The OBD entry says
+“Connect OBD dongle” and names Bluetooth, Wi-Fi and USB. Connection and pairing
+controls precede car registration and diagnostic reads; contextual AI help expands
+on request. The camera picker offers physical cameras; Screen remains an AI-only
+photo source with Android consent. Toolbar and system Back return to the page
+that opened a child screen, including after activity recreation.
+
+The Media library contains filters and saved files, with an empty state when
+needed. It has no wake banner, Capture footer or storage explanation. Capture
+stays in the conversation; file detail keeps explicit attachment/send actions.
+
 ### Focused action strip
 
 The conversation action strip uses a center-snapping horizontal `LazyRow`. Only photo, video, voice and typing share the ordered strip; navigation belongs to the menu. Scrolling changes focus without executing an action. Tapping a neighboring action scrolls it into focus; tapping the focused action activates it. Focus and the short caption update as the nearest icon crosses the center. Neighbor taps and release snaps use a 140 ms decelerating tween without an inertial approach; the focused circle changes size in 100 ms. Android Remove animations makes these transitions immediate. A moving strip cannot execute an action. A short action label and English voice hint remain visible above the strip in an opaque inverse-surface container, including `«Bob, photo»`. The hint reserves layout space below the conversation so it does not cover messages, and updates when the focused action or its command changes. It is suppressed while navigation is open and returns when navigation closes. Conversation and strip gestures have separate hit regions. Voice action copy changes with stopped, asleep and awake states. After setup, the stopped-state hint explains how to enable the microphone; finishing setup itself never starts listening.

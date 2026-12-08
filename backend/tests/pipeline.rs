@@ -6829,3 +6829,135 @@ async fn reviewed_positive_quantity_retains_sources_selections_and_history_after
         export
     );
 }
+
+const OBD_SETUP_TOOLS: &str = r#"
+import json
+args=sys.argv
+payload=json.loads(sys.stdin.read().split('\n')[-1])
+step=len(payload['tool_results'])
+if step<4:
+    if step==1: assert payload['device_context']['obd']['selected_paired'] is None
+    if step==3:
+        assert payload['device_context']['obd']['selected_paired'] is True
+        assert payload['device_context']['obd']['vehicle_connection']=='not_checked'
+    output={'answer':'','tool':['obd.status','obd.pair','obd.pair','obd.setup'][step],'arguments':'{}'}
+else:
+    output={'answer':'Android paired your selected adapter. Use OBD setup to discover ECUs when ready.','tool':'none','arguments':'{}'}
+pathlib.Path(args[args.index('--output-last-message')+1]).write_text(json.dumps(output))
+"#;
+
+#[tokio::test]
+async fn obd_setup_pairing_uses_authenticated_device_receipts_and_does_not_replay() {
+    let f = Fixture::with_key(OBD_SETUP_TOOLS, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, true).await;
+    f.select(device, session, 1).await;
+    let mut body = f.capture_body(device, session, "Nova, pair selected adapter");
+    body["device_context"]["helper_name"] = "Nova".into();
+    body["device_context"]["capabilities"]["obd"] = true.into();
+    let operation = f.post_json("/v1/turns", body.clone());
+    let deliver = async {
+        for name in ["obd.status", "obd.pair", "obd.setup"] {
+            let action = tokio::time::timeout(Duration::from_secs(5), async {
+                loop {
+                    let action = f
+                        .capture_action(body["id"].as_str().unwrap(), device, 1)
+                        .await;
+                    if action["name"] == name {
+                        break action;
+                    }
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .unwrap();
+            if name == "obd.pair" {
+                assert_eq!(action["confirmed_user_text"], "Nova, pair selected adapter");
+            }
+            let result = serde_json::json!({"transport":"classic","bluetooth_permission":true,"selected_address":"11:22:33:44:55:66","selected_paired":if name=="obd.status" { serde_json::Value::Null } else { serde_json::json!(true) },"vehicle_connection":"not_checked"});
+            let mut invalid = result.clone();
+            invalid["selected_paired"] = "unknown".into();
+            assert_eq!(
+                f.post_json(
+                    "/v1/tool-results",
+                    capture_result_body(&body, &action, invalid)
+                )
+                .await
+                .status(),
+                StatusCode::BAD_REQUEST
+            );
+            let receipt = capture_result_body(&body, &action, result);
+            let mut wrong = receipt.clone();
+            wrong["revision"] = 2.into();
+            assert_eq!(
+                f.post_json("/v1/tool-results", wrong).await.status(),
+                StatusCode::CONFLICT
+            );
+            assert_eq!(
+                f.post_json("/v1/tool-results", receipt).await.status(),
+                StatusCode::OK
+            );
+        }
+    };
+    let (response, ()) = tokio::join!(operation, deliver);
+    assert_eq!(response.status(), StatusCode::OK);
+    let response: serde_json::Value = response.json().await.unwrap();
+    assert!(response["action"].is_null());
+    assert_eq!(
+        f.post_json("/v1/turns", body)
+            .await
+            .json::<serde_json::Value>()
+            .await
+            .unwrap(),
+        response
+    );
+    f.assert_clean();
+}
+
+const OBD_PAIR_ONLY: &str = r#"
+import json
+args=sys.argv
+pathlib.Path(args[args.index('--output-last-message')+1]).write_text(json.dumps({'answer':'','tool':'obd.pair','arguments':'{}'}))
+"#;
+
+#[tokio::test]
+async fn obd_pairing_rejects_missing_capability_negation_questions_and_read_only_guides() {
+    let f = Fixture::with_key(OBD_PAIR_ONLY, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    for text in [
+        "Don't pair selected adapter",
+        "Never pair selected adapter",
+        "How do I pair selected adapter?",
+        "Can you pair selected adapter?",
+        "Pair a nearby adapter",
+    ] {
+        let mut body = f.capture_body(device, session, text);
+        body["device_context"]["capabilities"]["obd"] = true.into();
+        let response = f.post_json("/v1/turns", body).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(
+            response.json::<serde_json::Value>().await.unwrap()["error"]["code"],
+            "pairing_confirmation_required"
+        );
+    }
+    for guide in [false, true] {
+        let mut body = f.capture_body(device, session, "Pair selected adapter");
+        body["device_context"]["setup_guide"] = guide.into();
+        body["device_context"]["capabilities"]["obd"] = guide.into();
+        let response = f.post_json("/v1/turns", body).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(
+            response.json::<serde_json::Value>().await.unwrap()["error"]["code"],
+            if guide {
+                "setup_read_only"
+            } else {
+                "tool_not_allowed"
+            }
+        );
+    }
+    f.assert_clean();
+}

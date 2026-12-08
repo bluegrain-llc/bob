@@ -163,3 +163,24 @@ rejection, selection context updates, replay safety and setup action rejection.
 JVM tests cover the exact expiry boundary and explicit selection precedence.
 Android build, unit tests and lint, backend tests and Clippy, and release
 configuration tests pass. Device-test results are recorded in the release PR.
+
+## Contextual OBD setup
+
+Devices and Settings expose separate Camera and OBD sections with a direct
+“Connect OBD dongle” entry. OBD connection controls precede car registration and
+ECU reads. The guide explains supported Bluetooth Classic SPP, OBDLink CX BLE,
+Wi-Fi TCP and FTDI USB profiles; pairing, permissions, discovery, reads and sending
+remain separate actions. Questions in this guide use a read-only AI context with
+actual adapter/permission status and current operation feedback. Local instructions
+and controls remain usable when AI is unavailable.
+
+In an active conversation the assistant can refresh phone adapter status, open
+OBD setup, and request Android pairing for the user's explicitly selected
+Bluetooth adapter after “Pair selected adapter.” Pairing uses the authenticated,
+at-most-once device-action path; an uncertain attempt is never replayed by recovery
+or repeated in the same turn. Android retains permission and pairing consent.
+Pairing does not establish a vehicle connection. A physical adapter was not used
+for the emulator UI and simulated backend verification.
+
+Screen capture remains exposed to AI with its separate Android consent, and is
+omitted from the user-facing shared-camera picker at the owner's request.

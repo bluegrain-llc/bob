@@ -82,7 +82,7 @@ import java.util.UUID
     var loaded by remember { mutableStateOf(false) }
     var reportsOpen by rememberSaveable { mutableStateOf(false) }
     var pending by remember(account) { mutableStateOf<JSONObject?>(null) }
-    var status by remember { mutableStateOf("Choose an adapter profile and device, then discover ECUs.") }
+    var status by remember { mutableStateOf("Choose your adapter above. Add or select a car below when you’re ready for ECU discovery.") }
     LaunchedEffect(transport, permissionRevision) {
         if (transport in listOf("classic", "ble") && bluetoothAllowed) devices = runCatching { ObdBluetooth.paired(context) }.getOrDefault(emptyList())
     }
@@ -151,9 +151,130 @@ import java.util.UUID
         ObdReports(prefs, pending, cars) { reportsOpen = false }
         return
     }
-    AlertDialog(onDismissRequest = ::close, title = { Text("OBD-II adapters") }, text = {
+    AlertDialog(onDismissRequest = ::close, title = { Text("Connect OBD dongle") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Select an adapter profile, discover ECUs, then choose a complete response address and read supported standard engine quantities. Other modules require separate sourced recipes.")
+            Text("Connect your dongle first, then choose a car for readings. Pairing does not start a read or upload.")
+            Text("Connection", style = MaterialTheme.typography.titleMedium)
+            Text(when (transport) {
+                "classic", "ble" -> "Plug in and power your dongle. Allow Bluetooth access, scan, then select your adapter and tap Pair selected adapter. Confirm Android’s pairing prompt; use the PIN from your adapter’s instructions if asked."
+                "usb" -> "Connect your supported FTDI adapter with a USB host cable. Select that device and grant Android access. USB does not need Bluetooth pairing."
+                else -> "Join your adapter’s Wi-Fi network in Android settings, then enter the IPv4 address and TCP port from its instructions. Wi-Fi does not need Bluetooth pairing. You may need mobile data for AI help."
+            })
+            Box {
+                OutlinedButton(onClick = { transportMenu = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Text(when (transport) { "classic" -> "Bluetooth Classic · ELM SPP"; "ble" -> "BLE · OBDLink CX"; "usb" -> "USB · FTDI serial ELM"; else -> "Wi-Fi · ELM TCP" })
+                }
+                DropdownMenu(transportMenu, { transportMenu = false }) {
+                    listOf("tcp" to "Wi-Fi · ELM TCP", "classic" to "Bluetooth Classic · ELM SPP", "ble" to "BLE · OBDLink CX", "usb" to "USB · FTDI serial ELM").forEach { (id, label) ->
+                        DropdownMenuItem(text = { Text(label) }, onClick = {
+                            transport = id; prefs.obdTransport = id; usbSelected = null; discovered = null; ecu = null; devices = emptyList(); transportMenu = false
+                        })
+                    }
+                }
+            }
+            if (transport == "tcp") {
+                TextButton(enabled = !busy, onClick = {
+                    runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        .onFailure { error = true; status = "Open Wi-Fi in Android settings and join your adapter’s network, then return here." }
+                }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Open Android Wi-Fi settings") }
+                OutlinedTextField(host, { host = it.take(15); prefs.obdHost = host; discovered = null; ecu = null }, label = { Text("Adapter IPv4 address") }, enabled = !busy,
+                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(port, { port = it.take(5); port.toIntOrNull()?.takeIf { value -> value in 1..65535 }?.let { value -> prefs.obdPort = value }; discovered = null; ecu = null }, label = { Text("TCP port") }, enabled = !busy,
+                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+            } else if (transport == "usb") {
+                Text("Prepared USB profiles: FTDI 0403:6001 and 0403:6015, one vendor serial interface, 8N1 with no flow control. Choose the UART rate documented for your ELM-compatible adapter. VID/PID identifies a bridge, not OBD or vehicle support; the actual protocol must be discovered.")
+                Text("Grant access only to your chosen USB adapter. Android may ask again after reconnect. This does not change camera access, start a read or upload. Cameras, composite devices and other serial chips are unsupported.")
+                Text(usbSelected?.label ?: "No USB adapter selected. Connect a supported adapter with a USB host cable.")
+                Box {
+                    OutlinedButton(onClick = { usbMenu = true; usbRevision++ }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Choose USB device (${usbRows.size} attached)") }
+                    DropdownMenu(usbMenu, { usbMenu = false }) {
+                        usbRows.forEach { row -> DropdownMenuItem(enabled = row.profile != null, text = { Text("${row.label} · ${if (row.profile == null) "unsupported" else if (row.permitted) "access granted" else "access needed"}") }, onClick = {
+                            usbSelected = row; usbMenu = false; discovered = null; ecu = null
+                        }) }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ObdUsbProfiles.baudRates.forEach { baud -> FilterChip(selected = usbBaud == baud, enabled = !busy, onClick = {
+                        usbBaud = baud; discovered = null; ecu = null
+                    }, label = { Text("$baud") }) }
+                }
+                Text("115200 is the initial UART value; 38400 and 9600 are explicit alternatives. Changing it requires fresh ECU discovery. USB serial protocol capability is conditional ELM 1–9, never a claim about an unidentified bridge.", style = MaterialTheme.typography.bodySmall)
+                TextButton(enabled = !busy && usbSelected != null && !usbReady, onClick = {
+                    val chosen = usbSelected ?: return@TextButton
+                    busy = true; error = false; status = "Confirm access to the selected USB adapter in Android. Cancelling here stops waiting; dismiss any remaining Android prompt."
+                    job = scope.launch {
+                        try {
+                            ObdUsb.grant(context, chosen.identity); usbRevision++
+                            status = "USB access granted. You can now discover ECUs; no connection or read started."
+                        } catch (e: Exception) {
+                            currentCoroutineContext().ensureActive(); error = true
+                            status = e.obdMessage("USB access failed. Reconnect, select your adapter and grant access again.")
+                        } finally { busy = false; usbRevision++ }
+                    }
+                }) { Text("Grant USB access") }
+                TextButton(enabled = !busy, onClick = { usbRevision++ }) { Text("Refresh attached USB devices") }
+                Text("After detach, reconnect and choose the device again. Identical bridges remain separate by their Android attachment address. No automatic reconnection, command replay or camera selection occurs.", style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text(if (transport == "ble") "Supports the OBDLink CX BLE profile (FFF0/FFF1/FFF2). Other BLE layouts and J1850 are unsupported."
+                    else "Requires an ELM-compatible Bluetooth Serial Port Profile (SPP) adapter. Device names do not prove compatibility.")
+                Text("Nearby devices access is needed to scan and pair. It does not start a scan, read or upload." + if (android.os.Build.VERSION.SDK_INT == 30) " Android 11 also needs Location for scanning; GarageAid does not derive your location." else "")
+                if (!bluetoothAllowed) TextButton(enabled = !busy, onClick = {
+                    permissionRequest.launch(ObdBluetoothPolicy.permissions(android.os.Build.VERSION.SDK_INT, false))
+                }) { Text("Allow Nearby devices access") }
+                if (permissionDenied) Text("If Android no longer shows a permission prompt, open GarageAid app settings → Permissions and allow Nearby devices (or Location for Android 11 scanning). Return here and retry; Wi-Fi remains available.")
+                TextButton(enabled = !busy, onClick = {
+                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }) { Text("Open GarageAid permission settings") }
+                TextButton(enabled = !busy, onClick = {
+                    context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }) { Text("Open Android Bluetooth settings") }
+                OutlinedTextField(address, { address = it.uppercase().take(17); prefs.obdBluetoothAddress = address; discovered = null; ecu = null },
+                    label = { Text("Selected Bluetooth address") }, supportingText = { Text("Choose a device below, or enter its known address. Names are unverified.") },
+                    enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (devices.isNotEmpty()) Box {
+                    OutlinedButton(onClick = { deviceMenu = true }, enabled = !busy && bluetoothAllowed, modifier = Modifier.fillMaxWidth()) { Text("Choose Bluetooth device") }
+                    DropdownMenu(deviceMenu, { deviceMenu = false }) {
+                        devices.forEach { device -> DropdownMenuItem(text = { Text("${device.name} · ${device.address} · ${if (device.paired) "paired" else "not paired"}") }, onClick = {
+                            address = device.address; prefs.obdBluetoothAddress = address; discovered = null; ecu = null; deviceMenu = false
+                        }) }
+                    }
+                }
+                TextButton(enabled = !busy && bluetoothAllowed, onClick = {
+                    if (!ObdBluetooth.permitted(context, true)) {
+                        permissionRequest.launch(ObdBluetoothPolicy.permissions(android.os.Build.VERSION.SDK_INT, true))
+                    } else {
+                        busy = true; error = false; status = "Scanning for nearby adapters…"
+                        job = scope.launch {
+                            try {
+                                devices = ObdBluetooth.scan(context, transport == "ble")
+                                status = "${devices.size} devices found. Choose your adapter; unrelated devices may also appear."
+                            } catch (e: Exception) {
+                                currentCoroutineContext().ensureActive(); error = true; status = e.obdMessage("Bluetooth scan failed. Check Android Bluetooth settings.")
+                            } finally { busy = false }
+                        }
+                    }
+                }) { Text("Scan for adapters") }
+                TextButton(enabled = !busy && bluetoothAllowed && android.bluetooth.BluetoothAdapter.checkBluetoothAddress(address), onClick = {
+                    busy = true; error = false; status = "Confirm pairing in Android. Cancelling here stops waiting; an Android pairing dialog may remain open."
+                    job = scope.launch {
+                        try {
+                            ObdBluetooth.pair(context, address)
+                            devices = ObdBluetooth.paired(context); status = "Adapter paired. You can discover ECUs."
+                        } catch (e: Exception) {
+                            currentCoroutineContext().ensureActive(); error = true; status = e.obdMessage("Pairing failed. You can retry in Android Bluetooth settings.")
+                        } finally { busy = false }
+                    }
+                }) { Text("Pair selected adapter") }
+                Text("After a disconnect, choose Discover ECUs or Read and save to create a fresh bounded connection. GarageAid never reconnects and replays commands automatically.", style = MaterialTheme.typography.bodySmall)
+            }
+            Text(status, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            ObdSetupHelp(prefs) {
+                ObdAssistant.status(context, prefs).put("transport", transport).put("selected_address", address)
+                    .put("wifi_host", host).put("wifi_port", port).put("operation_status", status)
+                    .put("selected_usb", usbSelected?.label ?: JSONObject.NULL).put("usb_access_granted", usbReady)
+            }
+            HorizontalDivider()
+            Text("Car and readings", style = MaterialTheme.typography.titleMedium)
             if (cars.isNotEmpty()) Box {
                 OutlinedButton(onClick = { carMenu = true }, enabled = loaded && !busy && !syncing,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
@@ -203,109 +324,6 @@ import java.util.UUID
             TextButton(enabled = loaded && !busy && !syncing && prefs.serverUrl.isNotBlank() && prefs.token.isNotBlank(),
                 onClick = { scope.launch { refresh() } }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (syncing) "Refreshing…" else "Refresh from the server") }
             if (syncStatus.isNotEmpty()) Text(syncStatus, style = MaterialTheme.typography.bodySmall)
-            Box {
-                OutlinedButton(onClick = { transportMenu = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                    Text(when (transport) { "classic" -> "Bluetooth Classic · ELM SPP"; "ble" -> "BLE · OBDLink CX"; "usb" -> "USB · FTDI serial ELM"; else -> "Wi-Fi · ELM TCP" })
-                }
-                DropdownMenu(transportMenu, { transportMenu = false }) {
-                    listOf("tcp" to "Wi-Fi · ELM TCP", "classic" to "Bluetooth Classic · ELM SPP", "ble" to "BLE · OBDLink CX", "usb" to "USB · FTDI serial ELM").forEach { (id, label) ->
-                        DropdownMenuItem(text = { Text(label) }, onClick = {
-                            transport = id; prefs.obdTransport = id; usbSelected = null; discovered = null; ecu = null; devices = emptyList(); transportMenu = false
-                        })
-                    }
-                }
-            }
-            if (transport == "tcp") {
-                OutlinedTextField(host, { host = it.take(15); discovered = null; ecu = null }, label = { Text("Adapter IPv4 address") }, enabled = !busy,
-                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(port, { port = it.take(5); discovered = null; ecu = null }, label = { Text("TCP port") }, enabled = !busy,
-                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-            } else if (transport == "usb") {
-                Text("Prepared USB profiles: FTDI 0403:6001 and 0403:6015, one vendor serial interface, 8N1 with no flow control. Choose the UART rate documented for your ELM-compatible adapter. VID/PID identifies a bridge, not OBD or vehicle support; the actual protocol must be discovered.")
-                Text("Grant access only to your chosen USB adapter. Android may ask again after reconnect. This does not change camera access, start a read or upload. Cameras, composite devices and other serial chips are unsupported.")
-                Text(usbSelected?.label ?: "No USB adapter selected. Connect a supported adapter with a USB host cable.")
-                Box {
-                    OutlinedButton(onClick = { usbMenu = true; usbRevision++ }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Choose USB device (${usbRows.size} attached)") }
-                    DropdownMenu(usbMenu, { usbMenu = false }) {
-                        usbRows.forEach { row -> DropdownMenuItem(enabled = row.profile != null, text = { Text("${row.label} · ${if (row.profile == null) "unsupported" else if (row.permitted) "access granted" else "access needed"}") }, onClick = {
-                            usbSelected = row; usbMenu = false; discovered = null; ecu = null
-                        }) }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ObdUsbProfiles.baudRates.forEach { baud -> FilterChip(selected = usbBaud == baud, enabled = !busy, onClick = {
-                        usbBaud = baud; discovered = null; ecu = null
-                    }, label = { Text("$baud") }) }
-                }
-                Text("115200 is the initial UART value; 38400 and 9600 are explicit alternatives. Changing it requires fresh ECU discovery. USB serial protocol capability is conditional ELM 1–9, never a claim about an unidentified bridge.", style = MaterialTheme.typography.bodySmall)
-                TextButton(enabled = !busy && usbSelected != null && !usbReady, onClick = {
-                    val chosen = usbSelected ?: return@TextButton
-                    busy = true; error = false; status = "Confirm access to the selected USB adapter in Android. Cancelling here stops waiting; dismiss any remaining Android prompt."
-                    job = scope.launch {
-                        try {
-                            ObdUsb.grant(context, chosen.identity); usbRevision++
-                            status = "USB access granted. You can now discover ECUs; no connection or read started."
-                        } catch (e: Exception) {
-                            currentCoroutineContext().ensureActive(); error = true
-                            status = e.obdMessage("USB access failed. Reconnect, select your adapter and grant access again.")
-                        } finally { busy = false; usbRevision++ }
-                    }
-                }) { Text("Grant USB access") }
-                TextButton(enabled = !busy, onClick = { usbRevision++ }) { Text("Refresh attached USB devices") }
-                Text("After detach, reconnect and choose the device again. Identical bridges remain separate by their Android attachment address. No automatic reconnection, command replay or camera selection occurs.", style = MaterialTheme.typography.bodySmall)
-            } else {
-                Text(if (transport == "ble") "Only the OBDLink CX FFF0/FFF1/FFF2 BLE profile is prepared. Other BLE layouts are unsupported. CX supports CAN and ISO/KWP, not J1850."
-                    else "Use an ELM-compatible adapter exposing the standard Bluetooth Serial Port Profile. An adapter name alone does not establish vehicle compatibility.")
-                Text("Nearby devices access lets GarageAid find and connect to your chosen adapter. Android 11 also requires location permission for scanning; GarageAid does not derive your location. Permission alone does not start a scan, ECU read or upload.")
-                if (!bluetoothAllowed) TextButton(enabled = !busy, onClick = {
-                    permissionRequest.launch(ObdBluetoothPolicy.permissions(android.os.Build.VERSION.SDK_INT, false))
-                }) { Text("Allow Nearby devices access") }
-                if (permissionDenied || !bluetoothAllowed) Text("If Android no longer shows a permission prompt, open GarageAid app settings → Permissions and allow Nearby devices (or Location for Android 11 scanning). Return here and retry; Wi-Fi remains available.")
-                TextButton(enabled = !busy, onClick = {
-                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }) { Text("Open GarageAid permission settings") }
-                TextButton(enabled = !busy, onClick = {
-                    context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }) { Text("Open Android Bluetooth settings") }
-                OutlinedTextField(address, { address = it.uppercase().take(17); prefs.obdBluetoothAddress = address; discovered = null; ecu = null },
-                    label = { Text("Selected Bluetooth address") }, supportingText = { Text("Choose a device below, or enter its known address. Names are unverified.") },
-                    enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (devices.isNotEmpty()) Box {
-                    OutlinedButton(onClick = { deviceMenu = true }, enabled = !busy && bluetoothAllowed, modifier = Modifier.fillMaxWidth()) { Text("Choose Bluetooth device") }
-                    DropdownMenu(deviceMenu, { deviceMenu = false }) {
-                        devices.forEach { device -> DropdownMenuItem(text = { Text("${device.name} · ${device.address} · ${if (device.paired) "paired" else "not paired"}") }, onClick = {
-                            address = device.address; prefs.obdBluetoothAddress = address; discovered = null; ecu = null; deviceMenu = false
-                        }) }
-                    }
-                }
-                TextButton(enabled = !busy && bluetoothAllowed, onClick = {
-                    if (!ObdBluetooth.permitted(context, true)) {
-                        permissionRequest.launch(ObdBluetoothPolicy.permissions(android.os.Build.VERSION.SDK_INT, true))
-                    } else {
-                        busy = true; error = false; status = "Scanning for nearby adapters…"
-                        job = scope.launch {
-                            try {
-                                devices = ObdBluetooth.scan(context, transport == "ble")
-                                status = "${devices.size} devices found. Choose your adapter; unrelated devices may also appear."
-                            } catch (e: Exception) {
-                                currentCoroutineContext().ensureActive(); error = true; status = e.obdMessage("Bluetooth scan failed. Check Android Bluetooth settings.")
-                            } finally { busy = false }
-                        }
-                    }
-                }) { Text("Scan for adapters") }
-                TextButton(enabled = !busy && bluetoothAllowed && address.isNotBlank(), onClick = {
-                    busy = true; error = false; status = "Confirm pairing in Android. Cancelling here stops waiting; an Android pairing dialog may remain open."
-                    job = scope.launch {
-                        try {
-                            ObdBluetooth.pair(context, address)
-                            devices = ObdBluetooth.paired(context); status = "Adapter paired. You can discover ECUs."
-                        } catch (e: Exception) {
-                            currentCoroutineContext().ensureActive(); error = true; status = e.obdMessage("Pairing failed. You can retry in Android Bluetooth settings.")
-                        } finally { busy = false }
-                    }
-                }) { Text("Pair selected adapter") }
-                Text("After a disconnect, choose Discover ECUs or Read and save to create a fresh bounded connection. GarageAid never reconnects and replays commands automatically.", style = MaterialTheme.typography.bodySmall)
-            }
             Text("Model and year are supplied claims. Each parameter depends on the car and adapter.", style = MaterialTheme.typography.bodySmall)
             OutlinedButton(enabled = loaded && selected != null && !adding && !busy && adapterReady, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
                 val car = selected ?: return@OutlinedButton
@@ -402,7 +420,6 @@ import java.util.UUID
             }
             OutlinedButton(enabled = loaded && !busy && !syncing, onClick = { reportsOpen = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Review problem reports") }
             if (busy || syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
-            Text(status, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
     }, confirmButton = { TextButton(onClick = ::close, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (busy) "Cancel and close" else "Close") } })
 }

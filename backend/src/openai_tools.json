@@ -1001,5 +1001,50 @@
         "additionalProperties": false
       }
     }
+  },
+  {
+    "tool": "obd.status",
+    "function": {
+      "type": "function",
+      "name": "obd_status",
+      "description": "Get actual OBD setup status: selected transport/address, Bluetooth permission and paired devices, supported attached USB devices. No scan, connection, read or upload. Pairing does not prove vehicle connectivity.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "obd.setup",
+    "function": {
+      "type": "function",
+      "name": "obd_setup",
+      "description": "Open OBD dongle setup and pairing help on the phone. No permission grant, scan, pairing, read or upload is started. Use when asked to set up or connect a dongle, including when permissions or selection are missing.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "obd.pair",
+    "function": {
+      "type": "function",
+      "name": "obd_pair",
+      "description": "Ask Android to pair the Bluetooth adapter explicitly selected by the user in OBD setup. Requires the current user command Pair selected adapter (optionally the / obd). No arguments; never invent or choose an address. Needs Bluetooth permission and enabled Bluetooth; opens OBD setup for recovery. Wait for result; pairing is not vehicle connection. Never retries an uncertain pairing automatically.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
   }
 ]

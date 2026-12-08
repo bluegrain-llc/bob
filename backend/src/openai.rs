@@ -164,6 +164,7 @@ fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
                 return false;
             }
             let capability = match entry["tool"].as_str() {
+                Some("obd.status" | "obd.setup" | "obd.pair") => Some("obd"),
                 Some("cameras.list" | "cameras.inspect" | "cameras.select") => Some("cameras"),
                 Some("capture.photo") => Some("capture_photo"),
                 Some("media.view_photo") => Some("view_photo"),
@@ -173,7 +174,7 @@ fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
             };
             capability.is_none_or(|cap| {
                 data["device_context"]["capabilities"][cap] == true
-                    && data["configuration_dialog"] != true
+                    && (cap == "obd" || data["configuration_dialog"] != true)
             })
         })
         .map(|entry| entry["function"].clone())
@@ -480,6 +481,27 @@ mod tests {
         assert!(rules.contains("configuration_propose(settings_json)"));
         assert!(rules.contains("Deletion always requires preview first"));
         assert!(!rules.contains("Use only JSON with this schema"));
+    }
+    #[test]
+    fn obd_tools_require_capability_and_are_hidden_in_read_only_guides() {
+        for context in [
+            json!({}),
+            json!({"device_context":{"capabilities":{"obd":false}}}),
+            json!({"device_context":{"setup_guide":true,"capabilities":{"obd":true}}}),
+        ] {
+            assert!(
+                tools(&context.to_string())
+                    .unwrap()
+                    .iter()
+                    .all(|tool| !tool["name"].as_str().unwrap().starts_with("obd_"))
+            );
+        }
+        for configuration in [false, true] {
+            let enabled = tools(&json!({"configuration_dialog":configuration,"device_context":{"capabilities":{"obd":true}}}).to_string()).unwrap();
+            for name in ["obd_status", "obd_setup", "obd_pair"] {
+                assert!(enabled.iter().any(|tool| tool["name"] == name));
+            }
+        }
     }
     #[test]
     fn native_toyota_tool_preserves_bounded_integers_and_nullable_fields() {

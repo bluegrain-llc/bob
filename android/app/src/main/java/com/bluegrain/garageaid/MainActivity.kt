@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
     private var cameraPermissionPending = false
     private var initialLaunch = true
     private var page by mutableStateOf("dialog")
+    private var pageHistory by mutableStateOf<List<String>>(emptyList())
     private var viewing by mutableStateOf<LibraryDatabase.Media?>(null)
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (headsetPermissionPending) { headsetPermissionPending = false; listHeadsets() }
@@ -82,6 +83,7 @@ class MainActivity : ComponentActivity() {
         selected = prefs.source
         selectedVideo = prefs.videoSource
         page = savedInstanceState?.getString("garageaid-page") ?: if (selected.isEmpty()) "devices" else "dialog"
+        pageHistory = savedInstanceState?.getStringArrayList("garageaid-page-history")?.toList().orEmpty()
         typing = savedInstanceState?.getBoolean("garageaid-typing") ?: false
         showSettings = prefs.serverUrl.isBlank() || prefs.token.isBlank()
         enableEdgeToEdge()
@@ -92,6 +94,7 @@ class MainActivity : ComponentActivity() {
         outState.putBoolean("camera-permission-pending", cameraPermissionPending)
         outState.putBoolean("headset-permission-pending", headsetPermissionPending)
         outState.putString("garageaid-page", page); outState.putBoolean("garageaid-typing", typing)
+        outState.putStringArrayList("garageaid-page-history", ArrayList(pageHistory))
         super.onSaveInstanceState(outState)
     }
     override fun onResume() {
@@ -172,8 +175,19 @@ class MainActivity : ComponentActivity() {
 
     private fun navigate(destination: String) {
         viewing = null
+        if (destination == "obd") { navigate("devices"); setting = "obd"; return }
+        val target = if (destination == "typing") "dialog" else destination
+        if (target == "dialog") pageHistory = emptyList()
+        else if (target != page) pageHistory = pageHistory + page
         if (destination == "typing") { page = "dialog"; typing = true } else { page = destination; typing = false }
         if (destination == "devices") { listCameras(); listHeadsets() }
+    }
+    private fun goBack() {
+        if (viewing != null) { viewing = null; return }
+        if (typing) { typing = false; return }
+        page = pageHistory.lastOrNull() ?: "dialog"
+        pageHistory = pageHistory.dropLast(1)
+        if (page == "devices") { listCameras(); listHeadsets() }
     }
     private fun awakeCommand(text: String) {
         val state = GarageAidRuntime.state.value
@@ -211,7 +225,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(navigationOpen) { if (navigationOpen) keyboard?.hide() }
         var deleteDialog by remember { mutableStateOf<LibraryDatabase.Session?>(null) }
         androidx.activity.compose.BackHandler(viewing != null || page != "dialog" || typing) {
-            if (viewing != null) viewing = null else if (typing) typing = false else navigate("dialog")
+            goBack()
         }
         LaunchedEffect(state.photoSource, state.videoSource, state.running) {
             if (state.running) { selected = state.photoSource; selectedVideo = state.videoSource }
@@ -251,9 +265,7 @@ class MainActivity : ComponentActivity() {
                         val title = if (viewing != null) "Media" else when (page) {
                             "sessions" -> "Dialogs"; "media" -> "Media"; "configuration" -> "Settings"; "devices" -> "Devices"; else -> "GarageAid"
                         }
-                        if (page != "dialog" || viewing != null) PageBar(title, {
-                            if (viewing != null) viewing = null else navigate("dialog")
-                        }) {
+                        if (page != "dialog" || viewing != null) PageBar(title, ::goBack) {
                             if (viewing == null && page == "devices") {
                                 GarageAidIconButton(R.drawable.ui_plus, "Add device", { setting = "add-device" })
                             }
@@ -270,7 +282,7 @@ class MainActivity : ComponentActivity() {
                                 TextButton(onClick = { command("${prefs.helperName}, stop video") }, enabled = state.activity == InteractionActivity.RECORDING) { Text("Finish") }
                             }
                         }
-                        if (state.needsCameraPermission || state.needsScreenConsent || state.needsResume || !state.running && page !in listOf("configuration", "devices") || state.running && state.mode == ListeningMode.ASLEEP && (page in listOf("sessions", "media") || typing)) {
+                        if (page != "media" && (state.needsCameraPermission || state.needsScreenConsent || state.needsResume || !state.running && page !in listOf("configuration", "devices") || state.running && state.mode == ListeningMode.ASLEEP && (page == "sessions" || typing))) {
                             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(when { state.needsCameraPermission -> "Camera access needed"; state.needsScreenConsent -> "Screen access needed"; !state.running -> if (state.needsResume) state.status else "GarageAid stopped"; else -> "Wake GarageAid to perform actions" }, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                                 TextButton(onClick = { when { state.needsCameraPermission -> requestCameras(); state.needsScreenConsent -> requestScreenConsent(); state.running -> command("${prefs.helperName}, wake up"); else -> requestStart() } }) { Text(if (state.running && state.mode == ListeningMode.ASLEEP) "Wake" else "Continue") }
@@ -283,7 +295,7 @@ class MainActivity : ComponentActivity() {
                                 "configuration" -> Configuration(prefs, settingsRevision) { key -> if (key == "devices") navigate("devices") else if (key == "voice-config") { navigate("dialog"); awakeCommand("${prefs.helperName}, setup") } else setting = key }
                                 "devices" -> DevicesScreen(state)
                                 "sessions" -> Dialogs(state, { id -> navigate("dialog"); awakeCommand("@select:$id") }, { title -> navigate("dialog"); awakeCommand("@new:$title") }, { id -> awakeCommand("@close-session:$id") }, { id -> deleteDialog = state.sessions.firstOrNull { it.id == id } }, { query -> awakeCommand("Find a dialog about $query") })
-                                "media" -> MediaLibrary(state, { viewing = it }, { video -> railAction(if (video) "video" else "photo") })
+                                "media" -> MediaLibrary(state, { viewing = it })
                                 else -> Conversation(state, ::awakeCommand)
                             }
                         }
@@ -336,25 +348,25 @@ class MainActivity : ComponentActivity() {
         }
         val editable = !state.running || state.activity == InteractionActivity.IDLE
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-            SectionTitle("Cameras")
+            SectionTitle("Camera")
             SettingRow(R.drawable.ui_photo, "Photo and video camera", sourceLabel(prefs.configuredCamera), { picking = true }, editable)
             Text("Active camera: ${sourceLabel(activeCamera)}", style = MaterialTheme.typography.titleMedium)
             Text("One configured default for photos and video. Ask to switch to the front, rear or a connected camera. A used camera is remembered for two minutes after its last use.", style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = { requestCameras() }) { Text("Find cameras") }
             if (selected.startsWith("usb:")) TextButton(onClick = { if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestCameras() else runCatching { UsbCameraSource.requestPermission(this@MainActivity, selected) } }) { Text("USB camera access") }
-            Text("Phone and USB cameras are supported. Screen is photo-only. Wireless/IP cameras and parked headset integrations are not currently connected.", style = MaterialTheme.typography.bodySmall)
-            Spacer(Modifier.height(32.dp)); SectionTitle("Diagnostics")
-            SettingRow(R.drawable.ui_obd, "OBD-II", "One-time Wi-Fi snapshot", { setting = "obd" })
+            Text("Phone and USB cameras are supported. Wireless/IP cameras and parked headset integrations are not currently connected.", style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(32.dp)); SectionTitle("OBD")
+            SettingRow(R.drawable.ui_obd, "Connect OBD dongle", "Bluetooth, Wi-Fi or USB · Pairing help", { setting = "obd" })
         }
         if (picking) {
             var chosen by remember { mutableStateOf(prefs.configuredCamera) }
             AlertDialog(onDismissRequest = { picking = false }, title = { Text("Photo and video camera") }, text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    (cameras + headsets + listOf("screen" to "Screen (photos only)")).forEach { (id, label) ->
+                    (cameras + headsets).forEach { (id, label) ->
                         Row(Modifier.fillMaxWidth().selectable(chosen == id, enabled = editable, role = Role.RadioButton, onClick = { chosen = id }).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { RadioButton(chosen == id, null); Text(label) }
                     }
                 }
-            }, confirmButton = { TextButton(enabled = editable && chosen.isNotBlank(), onClick = { saveCaptureSources(chosen, chosen.takeIf(::supportsVideo).orEmpty()); picking = false }) { Text("Save camera") } }, dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } })
+            }, confirmButton = { TextButton(enabled = editable && (cameras + headsets).any { it.first == chosen }, onClick = { saveCaptureSources(chosen, chosen.takeIf(::supportsVideo).orEmpty()); picking = false }) { Text("Save camera") } }, dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } })
         }
     }
 
@@ -463,7 +475,7 @@ class MainActivity : ComponentActivity() {
                     }
                     else -> {
                         SettingRow(R.drawable.ui_video,"Connect camera","USB or phone camera",{setting=null;requestCameras()})
-                        SettingRow(R.drawable.ui_obd,"Connect OBD-II","Wi-Fi snapshot",{setting="obd"})
+                        SettingRow(R.drawable.ui_obd,"Connect OBD dongle","Bluetooth, Wi-Fi or USB · Pairing help",{setting="obd"})
                     }
                 }
             }

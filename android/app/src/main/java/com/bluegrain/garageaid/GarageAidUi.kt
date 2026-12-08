@@ -213,9 +213,11 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
         SettingRow(R.drawable.ui_mic,"Helper name",prefs.helperName,{onSetting("helper-name")})
         if (prefs.voiceProvider == VoiceProvider.LOCAL) SettingRow(R.drawable.ui_mic,"Speech recognition",prefs.transcriptionEngine.label,{onSetting("recognition")})
         SettingRow(R.drawable.ui_chat,"GarageAid voice",if (prefs.voiceProvider == VoiceProvider.GEMINI_LIVE) "AI service · Paid" else "Local · English · ${prefs.ttsRate}×",{onSetting("tts")})
-        Spacer(Modifier.height(32.dp));SectionTitle("Capture")
+        Spacer(Modifier.height(32.dp));SectionTitle("Camera")
         SettingRow(R.drawable.ui_devices,"Cameras and devices","Photo and video sources",{onSetting("devices")})
         SettingRow(R.drawable.ui_video,"Video limits","${prefs.recordingSeconds} seconds · ${prefs.recordingMiB} MB",{onSetting("limits")})
+        Spacer(Modifier.height(32.dp));SectionTitle("OBD")
+        SettingRow(R.drawable.ui_obd,"Connect OBD dongle","Bluetooth, Wi-Fi or USB · Pairing help",{onSetting("obd")})
         Spacer(Modifier.height(32.dp));SectionTitle("Connection")
         SettingRow(R.drawable.ui_settings,"Server","Address and access token",{onSetting("server")})
         TextButton(onClick={onSetting("voice-config")},modifier=Modifier.padding(top=24.dp)){GarageAidIcon(R.drawable.ui_mic);Spacer(Modifier.width(12.dp));Text("Configure by voice")}
@@ -269,7 +271,7 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
         else GarageAidIcon(if(item.type=="photo")R.drawable.ui_photo else R.drawable.ui_video,"Image unavailable")
     }
 }
-@Composable internal fun MediaLibrary(state:GarageAidState,onView:(LibraryDatabase.Media)->Unit,onCapture:(Boolean)->Unit) {
+@Composable internal fun MediaLibrary(state:GarageAidState,onView:(LibraryDatabase.Media)->Unit) {
     var kind by rememberSaveable{mutableStateOf("all")}
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal=24.dp,vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) { listOf("all" to "All","photo" to "Photo","video" to "Video").forEach{(value,label)->FilterChip(kind==value,{kind=value},{Text(label)})} }
@@ -285,7 +287,5 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal=24.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {GarageAidIcon(R.drawable.ui_phone,modifier=Modifier.size(16.dp));Text("Files stay on your phone. Sending is a separate action.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-        Row(Modifier.fillMaxWidth().padding(horizontal=24.dp,vertical=12.dp),horizontalArrangement=Arrangement.End){var menu by remember{mutableStateOf(false)};Box { Button(onClick={menu=true},enabled=state.running&&state.mode==ListeningMode.AWAKE,shape=RoundedCornerShape(16.dp),modifier=Modifier.heightIn(min=56.dp)){GarageAidIcon(R.drawable.ui_photo);Spacer(Modifier.width(12.dp));Text("Capture")};DropdownMenu(menu,{menu=false}){DropdownMenuItem({Text("Photo · «${state.helperName}, photo»")},{menu=false;onCapture(false)});DropdownMenuItem({Text("Video · «${state.helperName}, video»")},{menu=false;onCapture(true)})} }}
     }
 }

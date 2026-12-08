@@ -232,9 +232,9 @@ class GarageAidService : LifecycleService() {
     }
     private fun command(command: RoutedCommand, clip: VoiceClip?) {
         when (command.command) {
-            LocalCommand.TEXT, LocalCommand.DEVICES, LocalCommand.DIALOGS, LocalCommand.MEDIA, LocalCommand.SETTINGS -> {
+            LocalCommand.TEXT, LocalCommand.DEVICES, LocalCommand.OBD, LocalCommand.DIALOGS, LocalCommand.MEDIA, LocalCommand.SETTINGS -> {
                 val destination = when (command.command) {
-                    LocalCommand.TEXT -> "typing"; LocalCommand.DEVICES -> "devices"; LocalCommand.DIALOGS -> "sessions"; LocalCommand.MEDIA -> "media"; else -> "configuration"
+                    LocalCommand.TEXT -> "typing"; LocalCommand.DEVICES -> "devices"; LocalCommand.OBD -> "obd"; LocalCommand.DIALOGS -> "sessions"; LocalCommand.MEDIA -> "media"; else -> "configuration"
                 }
                 GarageAidRuntime.state.update { it.copy(navigationRequest = NavigationRequest(destination)) }
             }
@@ -493,7 +493,7 @@ class GarageAidService : LifecycleService() {
     private suspend fun captureForModel(action: JSONObject, message: LibraryDatabase.Message, session: String, revision: Long): JSONObject {
         val name = action.getString("name")
         val arguments = action.getJSONObject("arguments")
-        check(if (name == "cameras.list") arguments.length() == 0
+        check(if (name in setOf("cameras.list", "obd.status", "obd.setup", "obd.pair")) arguments.length() == 0
             else if (name == "cameras.select") arguments.length() == 1 && arguments.optString("id").isNotBlank()
             else if (name == "cameras.inspect") arguments.length() == 1 && arguments.optJSONArray("ids")?.length() in 1..4
             else if (name == "media.view_photo") arguments.length() == 1 && arguments.optString("id").isNotBlank()
@@ -502,10 +502,20 @@ class GarageAidService : LifecycleService() {
             && action.getLong("expires_at") >= System.currentTimeMillis() / 1000) { "Capture request expired" }
         val id = action.getString("id")
         library.index.action(id)?.let { return JSONObject(it.result) }
-        // Reserve before opening the camera. A recovered turn never repeats capture.
-        library.index.save(LibraryDatabase.Action().apply { this.id = id; result = JSONObject().put("error", "Capture was interrupted. Repeat your question").toString() })
+        // Reserve before a device effect. Recovery must never repeat capture or pairing.
+        library.index.save(LibraryDatabase.Action().apply { this.id = id; result = JSONObject().put("error", "The device action was already accepted. Check its status before requesting another attempt").toString() })
         val result = try {
             when (name) {
+                "obd.status" -> ObdAssistant.status(this, prefs)
+                "obd.setup" -> {
+                    GarageAidRuntime.state.update { it.copy(navigationRequest = NavigationRequest("obd")) }
+                    ObdAssistant.status(this, prefs).put("message", "OBD setup requested. Choose your adapter and allow access there. Opening setup starts no scan, read or upload.")
+                }
+                "obd.pair" -> {
+                    check(recording == null) { "Stop and save the video before pairing an OBD adapter" }
+                    GarageAidRuntime.state.update { it.copy(navigationRequest = NavigationRequest("obd")) }
+                    ObdAssistant.pairSelected(this, prefs, action.getString("confirmed_user_text"))
+                }
                 "cameras.list" -> cameraContext()
                 "cameras.select" -> {
                     check(recording == null) { "Stop and save the video before switching cameras" }
@@ -571,11 +581,15 @@ class GarageAidService : LifecycleService() {
             }
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
-            JSONObject().put("error", e.userMessage("Could not capture media. Check permissions and the source").take(500))
+            val message = if (name.startsWith("obd.")) {
+                if (e is ObdTransportException) e.message ?: "Open OBD setup and check the selected adapter and Bluetooth access"
+                else e.userMessage("Open OBD setup and check the selected adapter and Bluetooth access")
+            } else e.userMessage("Could not capture media. Check permissions and the source")
+            JSONObject().put("error", message.take(500))
         }
         // Store a compact receipt. JPEG bytes are kept in the private library;
         // an interrupted action must never re-upload or recapture on recovery.
-        library.index.updateAction(id, JSONObject().put("error", "This capture request was already completed. Ask a new question").toString())
+        library.index.updateAction(id, JSONObject().put("error", "This device action was already completed. Check its status or ask a new question").toString())
         return result
     }
     private fun queueMessage(question: String, ids: List<String>) {
@@ -701,8 +715,8 @@ class GarageAidService : LifecycleService() {
         val ids = if (mediaRequest) library.index.media().take(100).map { it.id } else mediaMatches.take(100)
         val photos = library.questionPhotos(interaction.selected)
         val photoIds = photos.map { it.id }.toSet()
-        return JSONObject().put("helper_name", prefs.helperName).put("cameras", cameraContext())
-        .put("capabilities", JSONObject().put("cameras", captureEnabled() && recording == null).put("capture_photo", captureEnabled() && recording == null)
+        return JSONObject().put("helper_name", prefs.helperName).put("cameras", cameraContext()).put("obd", ObdAssistant.status(this, prefs))
+        .put("capabilities", JSONObject().put("obd", interaction.mode == ListeningMode.AWAKE && recording == null).put("cameras", captureEnabled() && recording == null).put("capture_photo", captureEnabled() && recording == null)
             .put("view_photo", captureEnabled() && photos.isNotEmpty())
             .put("video_start", captureEnabled() && recording == null && supportsVideo(prefs.videoSource))
             .put("video_stop", captureEnabled() && recording != null))
