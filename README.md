@@ -204,9 +204,11 @@ Swipe left across the conversation or tap the handle on the right edge to open t
 
 ## Diagnostic knowledge catalog
 
-The [OBD test cutoff](docs/obd-cutoff.md) documents the preview APK, backend
-setup, test scenarios and current limits. Remaining work is split into
-[four GitHub epics and sixteen issues](docs/obd-backlog.md).
+The [Android acquisition workflow and completion audit](docs/obd-acquisition.md)
+documents current adapter profiles, selected-ECU reads, private failure reports
+and software validation limits. The [OBD test cutoff](docs/obd-cutoff.md)
+preserves the older preview instructions. Remaining diagnostic work is tracked
+in [the GitHub epic backlog](docs/obd-backlog.md).
 
 The [diagnostic module](diagnostics/README.md) imports attributed vehicle metric definitions and model-year response evidence for common US vehicles from 2000 onward. Its offline MCP tools and GarageAid’s native diagnostics.query expose source lookup, decoding references and vehicle-year read candidates. Set GARAGEAID_DIAGNOSTICS_ROOT to the built artifact directory to enable backend lookup. Source presence and passing upstream examples do not establish all-engine compatibility or real-car validation. Android Devices → OBD-II provides explicit ECU discovery and a bounded, conditional 24-quantity TCP/Classic SPP/CX BLE/FTDI USB read and separate raw-reply upload; `diagnostics.query` with `phone_captures` retrieves authenticated-owner receipts and hash-checked originals. Other USB bridges, additional BLE profiles, continuous polling and ECU programming remain open. See [phone capture scope](diagnostics/README.md#android-wi-fitcp-standard-snapshot).
 
