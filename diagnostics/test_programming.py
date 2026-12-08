@@ -238,6 +238,13 @@ class ProgrammingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             p.inspect_registered(self.root, 'alias')
 
+    def test_prepare_rejects_missing_parent_or_existing_destination_before_hardware(self):
+        with patch.object(self.link, 'application_identity', side_effect=AssertionError('hardware accessed')):
+            for folder in (self.root / 'missing-parent' / 'session', self.root):
+                with self.assertRaisesRegex(ValueError, 'private parent directory'):
+                    p.prepare(folder, self.after, self.link, 'bench ECU 44', 'usb-stock-16u2', p.PREREQUISITES)
+        self.assertFalse(self.link.writes)
+
     def test_mcp_private_runtime_plan_preserves_immutable_public_pack(self):
         from diagnostics import mcp, source_pack
         store = self.root / 'public-packs'
@@ -246,6 +253,9 @@ class ProgrammingTests(unittest.TestCase):
         self.assertEqual(source_pack.verify(public)['status'], 'verified')
         snapshot = {str(path.relative_to(public)): p.digest(path.read_bytes())
                     for path in public.rglob('*') if path.is_file()}
+        with patch.object(self.link, 'application_identity', side_effect=AssertionError('hardware accessed')):
+            with self.assertRaisesRegex(ValueError, 'immutable public source pack'):
+                p.prepare(public / 'owner-session', self.after, self.link, 'bench ECU 44', 'usb-stock-16u2', p.PREREQUISITES)
         self.prepare()
         private = self.root / 'private-runtime'
         sessions = private / 'programming-sessions'

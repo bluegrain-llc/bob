@@ -172,6 +172,11 @@ def inspect_registered(root, session_name):
 def prepare(folder, target, link, controller, port, acknowledgements):
     if acknowledgements != PREREQUISITES or not controller.strip() or not port.strip():
         raise ValueError('Exact bench prerequisites and owner asset/port identification required')
+    folder = Path(folder)
+    if any((parent / 'source-pack-manifest.json').is_file() for parent in folder.resolve().parents):
+        raise ValueError('Private programming session cannot be created inside an immutable public source pack')
+    if folder.exists() or not folder.parent.is_dir():
+        raise ValueError('Create the private parent directory first; session destination must not exist')
     after = validate_image(target)
     runtime = link.application_identity()
     link.reset_bootloader()

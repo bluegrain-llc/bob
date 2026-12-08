@@ -126,6 +126,17 @@ Install the separate serial dependency with
 `python3 -m pip install -r diagnostics/requirements-programming.txt`. All
 commands below are explicit local owner commands. They are not AI tools.
 
+Create the private directories before preparing the first session. Choose a
+location owned by your local account, outside every public pack:
+
+```sh
+install -d -m 0700 PRIVATE_RUNTIME PRIVATE_RUNTIME/programming-sessions
+```
+
+Preparation rejects a missing parent, an existing session destination or a
+public source-pack ancestor before accessing hardware. It never creates a
+session inside the immutable shared pack.
+
 1. Prepare and back up, using a stable port name and a physically checked ECU
    asset label. This opens/resets hardware but does not program flash. The CLI
    explains each bench prerequisite and requires `YES` for each before opening.
