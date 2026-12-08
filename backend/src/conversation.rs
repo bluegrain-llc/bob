@@ -31,6 +31,7 @@ fn missing_session() -> ApiError {
 }
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
+        .merge(super::obd_telemetry::routes())
         .route("/v1/voice", get(voice_configuration))
         .route("/v1/transcribe", post(transcription))
         .route("/v1/tools", post(direct_tool))
@@ -737,6 +738,7 @@ pub(super) async fn run_turn(
             }
             let capture_capability = match output.tool.as_str() {
                 "obd.status" | "obd.setup" | "obd.pair" => Some("obd"),
+                "obd.read" | "obd.monitor" | "obd.present" => Some("obd_telemetry"),
                 "cameras.list" | "cameras.inspect" | "cameras.select" => Some("cameras"),
                 "capture.photo" => Some("capture_photo"),
                 "media.view_photo" => Some("view_photo"),
@@ -1099,10 +1101,18 @@ fn execute_tool(
             }
         }
     }
+    if is_config && matches!(name, "obd.read" | "obd.monitor" | "obd.present") {
+        return Err(invalid());
+    }
     match name {
-        "obd.status" | "obd.setup" | "obd.pair"
-            if turn_id.is_some() && args.as_object().is_some_and(|a| a.is_empty()) =>
+        "obd.status" | "obd.setup" | "obd.pair" | "obd.read" | "obd.monitor" | "obd.present"
+            if turn_id.is_some()
+                && (matches!(name, "obd.read" | "obd.monitor" | "obd.present")
+                    || args.as_object().is_some_and(|a| a.is_empty())) =>
         {
+            if matches!(name, "obd.read" | "obd.monitor" | "obd.present") {
+                super::obd_telemetry::validate_tool(name, args)?;
+            }
             if name == "obd.pair"
                 && ![
                     "pair selected adapter",
@@ -1752,9 +1762,14 @@ fn record_capture_result(s: &AppState, owner: &str, b: &ToolResult) -> Result<bo
         return Err(storage("cancelled photo"));
     }
     match pending.action["name"].as_str() {
-        Some("obd.status" | "obd.setup" | "obd.pair") => {
+        Some(
+            "obd.status" | "obd.setup" | "obd.pair" | "obd.read" | "obd.monitor" | "obd.present",
+        ) => {
             if !b.result.is_object()
-                || b.result.get("error").is_none()
+                || matches!(
+                    pending.action["name"].as_str(),
+                    Some("obd.status" | "obd.setup" | "obd.pair")
+                ) && b.result.get("error").is_none()
                     && (!b.result["transport"].is_string()
                         || !b.result["bluetooth_permission"].is_boolean()
                         || !b

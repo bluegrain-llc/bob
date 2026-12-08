@@ -57,6 +57,29 @@ class ObdReaderTest {
         "0140" -> "7E8 06 41 40 FF FF FF FF\r"
         else -> "NO DATA\r"
     }
+    @Test fun continuousReadsRetainIndependentEcusAndStopAfterRequestedCycles() {
+        simulate(reply = { command -> when(command) {
+            "0100" -> "7E8 06 41 00 08 00 00 00\r7E9 06 41 00 00 00 00 00\r"
+            "0105" -> "7E8 03 41 05 82\r7E9 03 41 05 70\r"
+            else -> "NO DATA\r"
+        } }) { port, commands ->
+            val rows=mutableListOf<Pair<String,String?>>()
+            runBlocking { ObdReader.monitor(ObdTcpConnector("127.0.0.1",port), { ObdPlan.metrics.filter { it.request=="0105" } }, { event,ecu,_ -> rows+=event.request to ecu?.address },cycles=2) }
+            assertEquals(2,commands.count { it=="0105" })
+            assertEquals(listOf("7E8","7E8"),rows.filter { it.first=="0105" }.map { it.second })
+            assertFalse(commands.any { it in setOf("04","08") })
+        }
+    }
+    @Test fun oneTimeReadCompletesTheMetricCycleWithoutStartingAnother() {
+        simulate(reply = ::allSupport) { port,commands ->
+            runBlocking { ObdReader.monitor(ObdTcpConnector("127.0.0.1",port),
+                { ObdPlan.metrics.filter { it.request in setOf("0105","010C") } },
+                { _,_,_ -> },continueReading={ false }) }
+            assertEquals(1,commands.count { it=="0105" })
+            assertEquals(1,commands.count { it=="010C" })
+        }
+    }
+
     @Test fun selectedEcuAcquiresAll24ReviewedQuantitiesAndPreservesExistingReads() {
         simulate(reply = ::allSupport) { port, commands ->
             val snapshot = runBlocking { ObdReader.snapshot("127.0.0.1", port, ecu) }

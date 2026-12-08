@@ -215,3 +215,17 @@ Attachment staging, sending for analysis, renaming and deletion are distinct act
 - **Don't** present generated preview media as a user's saved capture.
 
 Source limitations: this record describes source, not complete rendered verification. Tablet behavior, TalkBack, large-font layouts, dark-theme rendering and workshop acoustic performance require separate checks. Inherited Material defaults are intentionally not recast as custom app tokens.
+
+## Shared OBD conversation views
+
+OBD views use native outlined conversation cards with a header-level Expand
+control. Summary, Table and Graph share source sessions and metric/ECU identities;
+inline tables show three recent observations and full views expose more history.
+Values carry units, timestamps, last-read age and source-review notices. Separate
+metric/ECU traces use actual time coordinates, never inferred health bands or
+filled gaps. Full-view Back returns to the conversation with voice still available.
+Monitoring has a separate foreground notification and persistent Stop control.
+Selected observations and history cutoffs persist for both the user and AI;
+Latest readings resumes the current window. Decoder disagreements appear as
+explicit notices while preserving original observations.
+See [the shared-view contract](docs/design/obd-shared-views.md).

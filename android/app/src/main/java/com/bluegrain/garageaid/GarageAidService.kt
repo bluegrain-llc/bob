@@ -493,7 +493,7 @@ class GarageAidService : LifecycleService() {
     private suspend fun captureForModel(action: JSONObject, message: LibraryDatabase.Message, session: String, revision: Long): JSONObject {
         val name = action.getString("name")
         val arguments = action.getJSONObject("arguments")
-        check(if (name in setOf("cameras.list", "obd.status", "obd.setup", "obd.pair")) arguments.length() == 0
+        check(if (name in setOf("obd.read", "obd.monitor", "obd.present")) arguments.length() in 3..4 else if (name in setOf("cameras.list", "obd.status", "obd.setup", "obd.pair")) arguments.length() == 0
             else if (name == "cameras.select") arguments.length() == 1 && arguments.optString("id").isNotBlank()
             else if (name == "cameras.inspect") arguments.length() == 1 && arguments.optJSONArray("ids")?.length() in 1..4
             else if (name == "media.view_photo") arguments.length() == 1 && arguments.optString("id").isNotBlank()
@@ -506,7 +506,8 @@ class GarageAidService : LifecycleService() {
         library.index.save(LibraryDatabase.Action().apply { this.id = id; result = JSONObject().put("error", "The device action was already accepted. Check its status before requesting another attempt").toString() })
         val result = try {
             when (name) {
-                "obd.status" -> ObdAssistant.status(this, prefs)
+                "obd.read", "obd.monitor", "obd.present" -> ObdTelemetryActions.execute(this,prefs,session,name,arguments)
+                "obd.status" -> ObdAssistant.status(this, prefs).put("telemetry",ObdTelemetryActions.context(this,prefs,session))
                 "obd.setup" -> {
                     GarageAidRuntime.state.update { it.copy(navigationRequest = NavigationRequest("obd")) }
                     ObdAssistant.status(this, prefs).put("message", "OBD setup requested. Choose your adapter and allow access there. Opening setup starts no scan, read or upload.")
@@ -716,7 +717,7 @@ class GarageAidService : LifecycleService() {
         val photos = library.questionPhotos(interaction.selected)
         val photoIds = photos.map { it.id }.toSet()
         return JSONObject().put("helper_name", prefs.helperName).put("cameras", cameraContext()).put("obd", ObdAssistant.status(this, prefs))
-        .put("capabilities", JSONObject().put("obd", interaction.mode == ListeningMode.AWAKE && recording == null).put("cameras", captureEnabled() && recording == null).put("capture_photo", captureEnabled() && recording == null)
+        .put("capabilities", JSONObject().put("obd_telemetry", captureEnabled()).put("obd", interaction.mode == ListeningMode.AWAKE && recording == null).put("cameras", captureEnabled() && recording == null).put("capture_photo", captureEnabled() && recording == null)
             .put("view_photo", captureEnabled() && photos.isNotEmpty())
             .put("video_start", captureEnabled() && recording == null && supportsVideo(prefs.videoSource))
             .put("video_stop", captureEnabled() && recording != null))
@@ -726,6 +727,7 @@ class GarageAidService : LifecycleService() {
         .put("recent_photo", photos.firstOrNull()?.let { library.mediaJson(it) } ?: JSONObject.NULL)
         .put("media", JSONArray((photos.take(20).map { it.id } + staged().map { it.id } + ids).distinct().take(100).mapNotNull { library.index.media(it) }
             .map { library.mediaJson(it).put("can_view", it.id in photoIds) }))
+        .put("obd_telemetry", ObdTelemetryActions.context(this,prefs,interaction.selected))
         .put("settings", appSettings())
     }
     private suspend fun cameraContext() = JSONObject().put("cameras", CameraInventory.list(this, prefs, screenData != null))

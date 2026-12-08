@@ -56,7 +56,7 @@ import java.util.UUID
     var usbRevision by remember { mutableIntStateOf(0) }
     var usbSelected by remember { mutableStateOf<ObdUsbRow?>(null) }
     var usbMenu by remember { mutableStateOf(false) }
-    var usbBaud by rememberSaveable { mutableIntStateOf(115200) }
+    var usbBaud by rememberSaveable { mutableIntStateOf(prefs.obdUsbBaud) }
     val usbRows = remember(usbRevision, permissionRevision) { runCatching { ObdUsb.inventory(context) }.getOrDefault(emptyList()) }
     val usbReady = usbSelected?.let { chosen -> usbRows.any { it.identity == chosen.identity && it.permitted && it.profile != null } } == true
     val adapterReady = when (transport) { "tcp" -> true; "usb" -> usbReady; else -> bluetoothAllowed }
@@ -195,7 +195,7 @@ import java.util.UUID
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ObdUsbProfiles.baudRates.forEach { baud -> FilterChip(selected = usbBaud == baud, enabled = !busy, onClick = {
-                        usbBaud = baud; discovered = null; ecu = null
+                        usbBaud = baud; prefs.obdUsbBaud=baud; discovered = null; ecu = null
                     }, label = { Text("$baud") }) }
                 }
                 Text("115200 is the initial UART value; 38400 and 9600 are explicit alternatives. Changing it requires fresh ECU discovery. USB serial protocol capability is conditional ELM 1–9, never a claim about an unidentified bridge.", style = MaterialTheme.typography.bodySmall)

@@ -23,8 +23,9 @@ internal object ObdReader {
     internal val requests = listOf("0101", "0900", "0902", "0904", "0906", "03", "07",
         "020200", "020500", "020C00", "020D00")
 
+    private val access = kotlinx.coroutines.sync.Mutex()
     private class Session(val link: ObdLink, val active: () -> Unit, val commandMillis: Long) {
-        val deadline = System.nanoTime() + 90_000_000_000L
+        var deadline = System.nanoTime() + 90_000_000_000L
         var unfinished = ""
         var received = 0
         suspend fun exchange(command: String): String {
@@ -93,8 +94,51 @@ internal object ObdReader {
     }
     private suspend fun <T> connection(connector: ObdConnector, commandMillis: Long, block: suspend (Session) -> T): T = withContext(Dispatchers.IO) {
         val context = currentCoroutineContext()
-        connector.open().use { link -> block(Session(link, { context.ensureActive() }, commandMillis)) }
+        check(access.tryLock()) { "The OBD adapter is already in use" }
+        try { connector.open().use { link -> block(Session(link, { context.ensureActive() }, commandMillis)) } } finally { access.unlock() }
     }
+    /** One command in flight; support remains separate for every complete response address. */
+    suspend fun monitor(connector: ObdConnector, metrics: () -> List<ObdMetric>,
+        sample: suspend (ObdEvent, ObdEcu?, String) -> Unit, cycles: Int = Int.MAX_VALUE,
+        continueReading: () -> Boolean = { true }) = connection(connector, 8000) { session ->
+        session.deadline = Long.MAX_VALUE
+        val (protocol, initial) = session.setup()
+        require(protocol in connector.protocols)
+        val ecus = ObdPlan.replies(initial, protocol, "0100").map { ObdEcu(protocol, it.ecu) }.distinct()
+            .filter { ObdPlan.bitmap(initial, it, 0) != null }
+        check(ecus.isNotEmpty()) { "No complete ECU support replies" }
+        val support = ecus.associateWith { mutableMapOf<Int, Long>() }
+        for (base in listOf(0, 32, 64)) {
+            session.received = 0
+            val raw = if (base == 0) initial else session.exchange("01%02X".format(base))
+            sample(ObdEvent(Instant.now().toString(), protocol, "01%02X".format(base), raw), null, "support_evidence")
+            ecus.forEach { ecu -> if (base == 0 || support.getValue(ecu)[base - 32]?.and(1) == 1L)
+                ObdPlan.bitmap(raw, ecu, base)?.let { support.getValue(ecu)[base] = it } }
+            if (ecus.none { support.getValue(it)[base]?.and(1) == 1L }) break
+        }
+        var remaining = cycles
+        while (remaining-- > 0) {
+            currentCoroutineContext().ensureActive()
+            val started = System.nanoTime()
+            for (metric in metrics()) {
+                val eligible = ecus.filter { ObdPlan.advertised(support.getValue(it), metric.request.drop(2).toInt(16)) == true }
+                if (eligible.isEmpty()) {
+                    sample(ObdEvent(Instant.now().toString(), protocol, metric.request, ""), null, "unsupported_or_unknown")
+                    continue
+                }
+                session.received = 0
+                val raw = try { session.exchange(metric.request) } catch (e: Exception) {
+                    sample(ObdEvent(Instant.now().toString(), protocol, metric.request, session.unfinished), null, "interrupted")
+                    throw e
+                }
+                val event = ObdEvent(Instant.now().toString(), protocol, metric.request, raw)
+                eligible.forEach { sample(event, it, ObdPlan.status(raw, it, metric)) }
+            }
+            if(!continueReading()) break
+            kotlinx.coroutines.delay((1000 - (System.nanoTime() - started) / 1_000_000).coerceAtLeast(10))
+        }
+    }
+
     suspend fun discover(host: String, port: Int, onRetained: suspend (ObdRead) -> Unit = {},
         commandMillis: Long = 8000) = discover(ObdTcpConnector(host, port), onRetained, commandMillis)
 

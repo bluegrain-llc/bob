@@ -43,7 +43,10 @@
         "diagnostics.toyota_vin",
         "diagnostics.toyota_legacy_read",
         "diagnostics.honda_read",
-        "diagnostics.module_reads"
+        "diagnostics.module_reads",
+        "obd.read",
+        "obd.monitor",
+        "obd.present"
       ]
     },
     "arguments": {

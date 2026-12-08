@@ -1196,5 +1196,131 @@
         "additionalProperties": false
       }
     }
+  },
+  {
+    "tool": "obd.read",
+    "function": {
+      "type": "function",
+      "name": "obd_read",
+      "description": "Request a fresh OBD snapshot using the saved adapter. No extra confirmation. Results may initially be pending; present the resulting session.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "description": "Exact saved session ID, or empty for active/latest"
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Standard Service01 request IDs from the supported 24 metrics; empty uses defaults"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "summary",
+              "table",
+              "graph"
+            ]
+          }
+        },
+        "required": [
+          "session_id",
+          "requests",
+          "format"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "obd.monitor",
+    "function": {
+      "type": "function",
+      "name": "obd_monitor",
+      "description": "Start, update or stop continuous background OBD monitoring. Reuse the active session. No repeated confirmation.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "start",
+              "update",
+              "stop"
+            ]
+          },
+          "session_id": {
+            "type": "string",
+            "description": "Exact saved session ID, or empty for active/latest"
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Standard Service01 request IDs from the supported 24 metrics; empty uses defaults"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "summary",
+              "table",
+              "graph"
+            ]
+          }
+        },
+        "required": [
+          "operation",
+          "session_id",
+          "requests",
+          "format"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "obd.present",
+    "function": {
+      "type": "function",
+      "name": "obd_present",
+      "description": "Display an existing OBD session as an inline native graph, table or summary. Never invent numerical samples.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "description": "Exact saved session ID, or empty for active/latest"
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Standard Service01 request IDs from the supported 24 metrics; empty uses defaults"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "summary",
+              "table",
+              "graph"
+            ]
+          }
+        },
+        "required": [
+          "session_id",
+          "requests",
+          "format"
+        ],
+        "additionalProperties": false
+      }
+    }
   }
 ]

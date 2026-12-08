@@ -1,0 +1,418 @@
+//! Versioned, owner-scoped telemetry with separate source-arithmetic checks.
+use super::*;
+use axum::extract::{Extension, Path, Query};
+use conversation::Identity;
+use rusqlite::{OptionalExtension, params};
+use serde_json::{Value, json};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolArguments {
+    session_id: String,
+    requests: Vec<String>,
+    format: String,
+    operation: Option<String>,
+}
+pub(super) fn validate_tool(name: &str, args: &Value) -> Result<(), ApiError> {
+    let args: ToolArguments =
+        serde_json::from_value(args.clone()).map_err(|_| ApiError::invalid())?;
+    if (!args.session_id.is_empty() && Uuid::parse_str(&args.session_id).is_err())
+        || args.requests.len() > 24
+        || args
+            .requests
+            .iter()
+            .any(|r| !core_readings::Snapshot::selected(r))
+        || !["summary", "table", "graph"].contains(&args.format.as_str())
+        || if name == "obd.monitor" {
+            !args
+                .operation
+                .as_deref()
+                .is_some_and(|op| ["start", "update", "stop"].contains(&op))
+        } else {
+            args.operation.is_some()
+        }
+    {
+        return Err(ApiError::invalid());
+    }
+    Ok(())
+}
+
+pub(super) fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/v1/obd/sessions", get(list))
+        .route("/v1/obd/sessions/{id}", get(read).post(append))
+        .layer(DefaultBodyLimit::max(2 * 1024 * 1024))
+}
+fn database(s: &AppState) -> Result<std::sync::MutexGuard<'_, rusqlite::Connection>, ApiError> {
+    let db = s.store.0.lock().map_err(|_| ApiError::invalid())?;
+    db.execute_batch("CREATE TABLE IF NOT EXISTS obd_streams(owner TEXT NOT NULL,id TEXT NOT NULL,dialog TEXT NOT NULL,state TEXT NOT NULL,PRIMARY KEY(owner,id)); CREATE TABLE IF NOT EXISTS obd_samples(owner TEXT NOT NULL,session TEXT NOT NULL,seq INTEGER NOT NULL,document TEXT NOT NULL,PRIMARY KEY(owner,session,seq));").map_err(|_|ApiError::invalid())?;
+    db.execute_batch("CREATE TABLE IF NOT EXISTS obd_views(owner TEXT NOT NULL,id TEXT NOT NULL,session TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(owner,id));").map_err(|_|ApiError::invalid())?;
+    db.execute_batch("CREATE TABLE IF NOT EXISTS obd_checks(owner TEXT NOT NULL,session TEXT NOT NULL,seq INTEGER NOT NULL,version TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(owner,session,seq,version));").map_err(|_|ApiError::invalid())?;
+    Ok(db)
+}
+
+// Verify arithmetic only. Reported ECU identity, vehicle fitment and physical
+// acquisition remain unverified; original samples are never rewritten.
+fn verify(sample: &Value, source: Option<&core_readings::Snapshot>) -> Value {
+    let version = format!(
+        "{:x}",
+        Sha256::digest(include_bytes!(
+            "../../diagnostics/standard-core-reviews.json"
+        ))
+    );
+    let mut check = json!({"seq":sample["seq"],"version":version,"arithmetic_verified":false,"vehicle_verified":false,"status":"not_applicable"});
+    if sample.get("reading").is_none() {
+        return check;
+    }
+    let Some(source) = source else {
+        check["status"] = json!("source_unavailable");
+        return check;
+    };
+    let Some(request) = sample["request"]
+        .as_str()
+        .filter(|r| core_readings::Snapshot::selected(r))
+    else {
+        check["status"] = json!("outside_selected_scope");
+        return check;
+    };
+    let Some(protocol) = sample["protocol"].as_u64().filter(|p| (1..=9).contains(p)) else {
+        check["status"] = json!("invalid_protocol");
+        return check;
+    };
+    let parsed = sample["raw_reply"]
+        .as_str()
+        .ok_or_else(|| "missing_raw_reply".to_string())
+        .and_then(|raw| elm_capture::parse(raw, protocol as u8, request));
+    let Ok(parsed) = parsed else {
+        check["status"] = json!("raw_reply_not_decodable");
+        return check;
+    };
+    let Some(ecu) = sample["ecu"].as_str() else {
+        check["status"] = json!("missing_ecu");
+        return check;
+    };
+    let messages: Vec<_> = parsed["messages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|m| m["ecu"] == ecu)
+        .collect();
+    if messages.len() != 1
+        || parsed["incomplete"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|m| m["ecu"] == ecu)
+    {
+        check["status"] = json!("ambiguous_or_incomplete_ecu_reply");
+        return check;
+    }
+    let result = elm_capture::bytes(messages[0]["payload"].as_str().unwrap_or(""))
+        .and_then(|bytes| source.interpret(request, &bytes));
+    let Ok(result) = result else {
+        check["status"] = json!("raw_reply_not_decodable");
+        return check;
+    };
+    check["recomputed"] = json!({"value":result["value"],"unit":result["unit"],"status":result["status"],"source_issue_ids":result["source_issue_ids"]});
+    let claim = &sample["reading"];
+    let value_matches = match (claim["value"].as_f64(), result["value"].as_f64()) {
+        (Some(a), Some(b)) => (a - b).abs() <= 1e-9 * b.abs().max(1.0),
+        _ => claim["value"].is_null() && result["value"].is_null(),
+    };
+    let matches = value_matches
+        && claim["unit"] == result["unit"]
+        && claim["status"] == result["status"]
+        && sample["decoder_version"] == version;
+    check["arithmetic_verified"] = json!(matches);
+    check["status"] = json!(if matches {
+        "matches_pinned_source"
+    } else {
+        "decoder_mismatch"
+    });
+    check
+}
+async fn list(
+    State(s): State<AppState>,
+    Extension(owner): Extension<Identity>,
+) -> Result<Json<Value>, ApiError> {
+    let db = database(&s)?;
+    let mut stmt = db
+        .prepare(
+            "SELECT id,dialog,state FROM obd_streams WHERE owner=?1 ORDER BY rowid DESC LIMIT 50",
+        )
+        .map_err(|_| ApiError::invalid())?;
+    let rows=stmt.query_map([owner.0],|r|Ok(json!({"id":r.get::<_,String>(0)?,"dialog":r.get::<_,String>(1)?,"state":r.get::<_,String>(2)?}))).map_err(|_|ApiError::invalid())?.collect::<Result<Vec<_>,_>>().map_err(|_|ApiError::invalid())?;
+    Ok(Json(json!({"schema_version":1,"sessions":rows})))
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Batch {
+    schema_version: u8,
+    dialog: Uuid,
+    state: String,
+    samples: Vec<Value>,
+    #[serde(default)]
+    views: Vec<Value>,
+}
+async fn append(
+    State(s): State<AppState>,
+    Extension(owner): Extension<Identity>,
+    Path(id): Path<Uuid>,
+    Json(batch): Json<Batch>,
+) -> Result<Json<Value>, ApiError> {
+    if batch.schema_version != 1
+        || batch.samples.len() > 100
+        || batch.state.len() > 64
+        || batch.samples.iter().any(|v| {
+            v.to_string().len() > 20000
+                || v["seq"].as_i64().is_none_or(|n| n <= 0)
+                || v["observed_at"]
+                    .as_str()
+                    .is_none_or(|t| chrono::DateTime::parse_from_rfc3339(t).is_err())
+        })
+    {
+        return Err(ApiError::invalid());
+    }
+    if batch.views.len() > 100
+        || batch.views.iter().any(|v| {
+            v.to_string().len() > 8192
+                || v["id"]
+                    .as_str()
+                    .is_none_or(|id| Uuid::parse_str(id).is_err())
+                || v["session_id"] != id.to_string()
+                || v["revision"].as_i64().is_none_or(|n| n < 0)
+                || v["requests"].as_array().is_none_or(|a| {
+                    a.len() > 24
+                        || a.iter().any(|r| {
+                            r.as_str()
+                                .is_none_or(|id| !core_readings::Snapshot::selected(id))
+                        })
+                })
+                || !matches!(v["format"].as_str(), Some("graph" | "table" | "summary"))
+        })
+    {
+        return Err(ApiError::invalid());
+    }
+    if batch.samples.iter().any(|v| {
+        v["status"].as_str().is_none_or(|s| s.len() > 64)
+            || v.get("reading").is_some_and(|r| {
+                !r.is_object()
+                    || r["unit"].as_str().is_none_or(|s| s.len() > 64)
+                    || r["status"].as_str().is_none_or(|s| s.len() > 64)
+                    || (!r["value"].is_null() && r["value"].as_f64().is_none_or(|v| !v.is_finite()))
+            })
+    }) {
+        return Err(ApiError::invalid());
+    }
+    let source = s
+        .config
+        .diagnostics_root
+        .as_deref()
+        .and_then(|root| core_readings::Snapshot::open(root).ok());
+    let checks: Vec<_> = batch
+        .samples
+        .iter()
+        .map(|sample| verify(sample, source.as_ref()))
+        .collect();
+    let mut db = database(&s)?;
+    let tx = db.transaction().map_err(|_| ApiError::invalid())?;
+    let exists: bool = tx
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM sessions WHERE owner=?1 AND id=?2)",
+            params![owner.0, batch.dialog.to_string()],
+            |r| r.get(0),
+        )
+        .map_err(|_| ApiError::invalid())?;
+    if !exists {
+        return Err(ApiError::invalid());
+    }
+    tx.execute(
+        "INSERT OR IGNORE INTO obd_streams VALUES(?1,?2,?3,?4)",
+        params![
+            owner.0,
+            id.to_string(),
+            batch.dialog.to_string(),
+            batch.state
+        ],
+    )
+    .map_err(|_| ApiError::invalid())?;
+    let dialog: String = tx
+        .query_row(
+            "SELECT dialog FROM obd_streams WHERE owner=?1 AND id=?2",
+            params![owner.0, id.to_string()],
+            |r| r.get(0),
+        )
+        .map_err(|_| ApiError::invalid())?;
+    if dialog != batch.dialog.to_string() {
+        return Err(ApiError::invalid());
+    }
+    for sample in batch.samples {
+        let seq = sample["seq"].as_i64().unwrap();
+        let text = sample.to_string();
+        let old: Option<String> = tx
+            .query_row(
+                "SELECT document FROM obd_samples WHERE owner=?1 AND session=?2 AND seq=?3",
+                params![owner.0, id.to_string(), seq],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|_| ApiError::invalid())?;
+        if old.is_some_and(|old| old != text) {
+            return Err(ApiError::invalid());
+        }
+        tx.execute(
+            "INSERT OR IGNORE INTO obd_samples VALUES(?1,?2,?3,?4)",
+            params![owner.0, id.to_string(), seq, text],
+        )
+        .map_err(|_| ApiError::invalid())?;
+    }
+    tx.execute(
+        "UPDATE obd_streams SET state=?1 WHERE owner=?2 AND id=?3",
+        params![batch.state, owner.0, id.to_string()],
+    )
+    .map_err(|_| ApiError::invalid())?;
+    for view in batch.views {
+        let old: Option<(String, String)> = tx
+            .query_row(
+                "SELECT session,document FROM obd_views WHERE owner=?1 AND id=?2",
+                params![owner.0, view["id"].as_str()],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|_| ApiError::invalid())?;
+        if let Some((session, document)) = old {
+            if session != id.to_string() {
+                return Err(ApiError::invalid());
+            }
+            let previous: Value =
+                serde_json::from_str(&document).map_err(|_| ApiError::invalid())?;
+            if previous["revision"].as_i64() > view["revision"].as_i64() {
+                continue;
+            }
+        }
+        tx.execute(
+            "INSERT OR REPLACE INTO obd_views VALUES(?1,?2,?3,?4)",
+            params![
+                owner.0,
+                view["id"].as_str(),
+                id.to_string(),
+                view.to_string()
+            ],
+        )
+        .map_err(|_| ApiError::invalid())?;
+    }
+    for check in &checks {
+        tx.execute(
+            "INSERT OR REPLACE INTO obd_checks VALUES(?1,?2,?3,?4,?5)",
+            params![
+                owner.0,
+                id.to_string(),
+                check["seq"].as_i64(),
+                check["version"].as_str(),
+                check.to_string()
+            ],
+        )
+        .map_err(|_| ApiError::invalid())?;
+    }
+    tx.commit().map_err(|_| ApiError::invalid())?;
+    Ok(Json(
+        json!({"session_id":id,"accepted":true,"checks":checks}),
+    ))
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Page {
+    before: Option<i64>,
+}
+async fn read(
+    State(s): State<AppState>,
+    Extension(owner): Extension<Identity>,
+    Path(id): Path<Uuid>,
+    Query(page): Query<Page>,
+) -> Result<Json<Value>, ApiError> {
+    let db = database(&s)?;
+    let stream: Option<(String, String)> = db
+        .query_row(
+            "SELECT dialog,state FROM obd_streams WHERE owner=?1 AND id=?2",
+            params![owner.0, id.to_string()],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(|_| ApiError::invalid())?;
+    let Some((dialog, state)) = stream else {
+        return Err(ApiError::invalid());
+    };
+    let mut stmt=db.prepare("SELECT document FROM obd_samples WHERE owner=?1 AND session=?2 AND seq<?3 ORDER BY seq DESC LIMIT 600").map_err(|_|ApiError::invalid())?;
+    let rows = stmt
+        .query_map(
+            params![owner.0, id.to_string(), page.before.unwrap_or(i64::MAX)],
+            |r| r.get::<_, String>(0),
+        )
+        .map_err(|_| ApiError::invalid())?;
+    let mut samples = Vec::new();
+    for row in rows {
+        samples.push(
+            serde_json::from_str::<Value>(&row.map_err(|_| ApiError::invalid())?)
+                .map_err(|_| ApiError::invalid())?,
+        );
+    }
+    samples.reverse();
+    let first = samples.first().and_then(|s| s["seq"].as_i64()).unwrap_or(0);
+    let last = samples.last().and_then(|s| s["seq"].as_i64()).unwrap_or(0);
+    let mut checks_stmt=db.prepare("SELECT document FROM obd_checks WHERE owner=?1 AND session=?2 AND seq>=?3 AND seq<=?4 ORDER BY seq").map_err(|_|ApiError::invalid())?;
+    let checks = checks_stmt
+        .query_map(params![owner.0, id.to_string(), first, last], |r| {
+            r.get::<_, String>(0)
+        })
+        .map_err(|_| ApiError::invalid())?
+        .map(|row| {
+            serde_json::from_str::<Value>(&row.map_err(|_| ApiError::invalid())?)
+                .map_err(|_| ApiError::invalid())
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut views_stmt = db
+        .prepare("SELECT document FROM obd_views WHERE owner=?1 AND session=?2 LIMIT 100")
+        .map_err(|_| ApiError::invalid())?;
+    let views = views_stmt
+        .query_map(params![owner.0, id.to_string()], |r| r.get::<_, String>(0))
+        .map_err(|_| ApiError::invalid())?
+        .map(|v| {
+            serde_json::from_str::<Value>(&v.map_err(|_| ApiError::invalid())?)
+                .map_err(|_| ApiError::invalid())
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Json(
+        json!({"views":views,"schema_version":1,"session_id":id,"dialog":dialog,"state":state,"samples":samples,"checks":checks,"phone_values_verified":false}),
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn arithmetic_checks_preserve_mismatches_and_exact_ecu_identity() {
+        let (_root, source) = core_readings::Snapshot::fixture();
+        let version = format!(
+            "{:x}",
+            Sha256::digest(include_bytes!(
+                "../../diagnostics/standard-core-reviews.json"
+            ))
+        );
+        let mut sample = json!({"seq":1,"protocol":6,"request":"0105","ecu":"7E8","raw_reply":"7E8 03 41 05 82\r7E9 03 41 05 83\r","decoder_version":version,"reading":{"value":90.0,"unit":"celsius","status":"decoded"}});
+        assert_eq!(
+            verify(&sample, Some(&source))["status"],
+            "matches_pinned_source"
+        );
+        sample["reading"]["value"] = json!(91);
+        let mismatch = verify(&sample, Some(&source));
+        assert_eq!(mismatch["status"], "decoder_mismatch");
+        assert_eq!(mismatch["recomputed"]["value"], 90.0);
+        assert_eq!(sample["reading"]["value"], 91);
+        sample["ecu"] = json!("7EA");
+        assert_eq!(
+            verify(&sample, Some(&source))["status"],
+            "ambiguous_or_incomplete_ecu_reply"
+        );
+        assert_eq!(verify(&sample, None)["status"], "source_unavailable");
+    }
+}

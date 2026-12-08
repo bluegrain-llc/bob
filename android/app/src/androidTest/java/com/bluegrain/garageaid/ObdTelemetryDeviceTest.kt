@@ -1,0 +1,147 @@
+package com.bluegrain.garageaid
+
+import android.content.Context
+import android.content.Intent
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+@RunWith(AndroidJUnit4::class)
+class ObdTelemetryDeviceTest {
+    @Test fun backgroundMonitoringReconnectsAndStopsWithoutVoice() {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidTelemetryE2E")=="true")
+        val instrumentation=InstrumentationRegistry.getInstrumentation(); val context=instrumentation.targetContext
+        val settings=context.getSharedPreferences("garageaid",Context.MODE_PRIVATE); val before=settings.all.toMap()
+        val runtime=GarageAidRuntime.state.value; val oldMetrics=ObdMonitoringService.selectedMetrics.value
+        val device=UiDevice.getInstance(instrumentation)
+        val server=java.net.ServerSocket(0); server.soTimeout=1000
+        val running=java.util.concurrent.atomic.AtomicBoolean(true)
+        val connections=java.util.concurrent.atomic.AtomicInteger(0)
+        val thread=kotlin.concurrent.thread {
+            while(running.get()) try {
+                server.accept().use { socket ->
+                    socket.soTimeout=2000; val connection=connections.incrementAndGet()
+                    val input=socket.getInputStream().bufferedReader(); val output=socket.getOutputStream()
+                    while(running.get()) {
+                        val command=StringBuilder()
+                        while(true) { val b=input.read(); if(b<0)break; if(b==13)break; command.append(b.toChar()) }
+                        if(command.isEmpty()) break
+                        val response=when(command.toString()) { "ATDPN" -> "A6\r"; "0100" -> "7E8 06 41 00 08 00 00 00\r"; "0105" -> "7E8 03 41 05 82\r"; else -> "OK\r" }
+                        output.write((response+">").toByteArray()); output.flush()
+                        if(connection==1 && command.toString()=="0105") break
+                    }
+                }
+            } catch(_: java.io.IOException) { }
+        }
+        try {
+            val prefs=GarageAidPreferences(context); prefs.serverUrl="http://127.0.0.1:19891"; prefs.token="telemetry-background-fixture-00000000000000000"; prefs.finishSetup(); prefs.setConfiguredCamera("camera:0")
+            prefs.obdTransport="tcp"; prefs.obdHost="127.0.0.1"; prefs.obdPort=server.localPort
+            GarageAidRuntime.state.value=GarageAidState(running=true,mode=ListeningMode.ASLEEP)
+            val activity=instrumentation.startActivitySync(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            ObdMonitoringService.selectedMetrics.value=ObdPlan.metrics.filter { it.request=="0105" }
+            ObdTelemetry(context,prefs.accountKey).use { store ->
+                val id=store.create(java.util.UUID.randomUUID().toString()); ObdMonitoringService.start(context,"fixture",id)
+                fun waitFor(predicate:()->Boolean) { val until=System.currentTimeMillis()+20000; while(!predicate() && System.currentTimeMillis()<until) Thread.sleep(100); assertTrue(predicate()) }
+                waitFor { store.samples(id).length()>=2 }
+                val count=store.samples(id).length(); device.pressHome()
+                waitFor { connections.get()>=2 && store.samples(id).length()>count+2 }
+                val samples=store.samples(id); assertTrue((0 until samples.length()).any { samples.getJSONObject(it).optString("status")=="connection_gap" })
+                assertTrue((0 until samples.length()).any { samples.getJSONObject(it).optJSONObject("reading")?.optDouble("value")==90.0 })
+                ObdMonitoringService.stop(context); waitFor { ObdMonitoringService.active.value==null }
+                assertEquals("stopped",store.sessions().getJSONObject(0).getString("state"))
+                val stopped=store.samples(id).length(); Thread.sleep(1200); assertEquals(stopped,store.samples(id).length())
+            }
+            instrumentation.runOnMainSync { activity.finish() }
+        } finally {
+            running.set(false); server.close(); thread.join(3000)
+            if(ObdMonitoringService.active.value!=null) ObdMonitoringService.stop(context)
+            ObdMonitoringService.selectedMetrics.value=oldMetrics
+            val edit=settings.edit().clear(); before.forEach { (k,v) -> when(v) { is String -> edit.putString(k,v); is Boolean -> edit.putBoolean(k,v); is Int -> edit.putInt(k,v); is Long -> edit.putLong(k,v); is Float -> edit.putFloat(k,v) } }; edit.commit()
+            GarageAidRuntime.state.value=runtime
+        }
+    }
+
+    @Test fun graphTableExpansionAndFocusSurviveRecreation() {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidTelemetryE2E")=="true")
+        val instrumentation=InstrumentationRegistry.getInstrumentation(); val context=instrumentation.targetContext
+        val settings=context.getSharedPreferences("garageaid",Context.MODE_PRIVATE); val before=settings.all.toMap()
+        val runtime=GarageAidRuntime.state.value; val prefs=GarageAidPreferences(context)
+        val device=UiDevice.getInstance(instrumentation)
+        try {
+            prefs.serverUrl="http://127.0.0.1:19891"; prefs.token="telemetry-fixture-000000000000000000000000"
+            prefs.finishSetup(); prefs.setConfiguredCamera("camera:0")
+            LocalLibrary(context,prefs).use { library ->
+                val dialog=library.newSession("OBD simulator review"); prefs.selectedDialog=dialog.id
+                ObdTelemetry(context,prefs.accountKey).use { store ->
+                    val stream=store.create(dialog.id)
+                    for(i in 0..20) store.append(stream,JSONObject().put("origin","simulator").put("observed_at","2026-12-08T12:00:%02dZ".format(i)).put("request","0105").put("ecu","7E8").put("segment",1).put("status","reply_retained_unverified").put("reading",JSONObject().put("value",70+i).put("unit","celsius").put("status","decoded")))
+                    store.state(stream,"complete"); store.view(dialog.id,stream,"graph",listOf("0105"))
+                    GarageAidRuntime.state.value=GarageAidState(running=true,mode=ListeningMode.AWAKE,selectedDialog=dialog.id)
+                    val activity=instrumentation.startActivitySync(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    assertTrue(device.wait(Until.hasObject(By.text("Simulator data")),10000))
+                    val out=File(context.getExternalFilesDir(null),"obd-telemetry").apply { mkdirs() }
+                    device.takeScreenshot(File(out,"graph.png"))
+                    device.findObject(By.text("Table")).click()
+                    repeat(4) { if(!device.hasObject(By.textContains("2026-12-08T12:00:20Z   90"))) device.findObject(By.scrollable(true))?.scroll(androidx.test.uiautomator.Direction.DOWN,0.4f) }
+                    assertTrue(device.wait(Until.hasObject(By.textContains("2026-12-08T12:00:20Z   90")),5000))
+                    device.findObject(By.textContains("2026-12-08T12:00:20Z   90")).click()
+                    assertTrue(device.wait(Until.hasObject(By.textContains("Selected: Coolant temperature")),5000))
+                    // A selected window remains identical for user and AI even after the live
+                    // stream advances beyond the latest 600-sample page.
+                    for(i in 21..621) store.append(stream,JSONObject().put("origin","simulator").put("observed_at",java.time.Instant.parse("2026-12-08T12:00:00Z").plusSeconds(i.toLong()).toString()).put("request","0105").put("ecu","7E8").put("segment",1).put("status","reply_retained_unverified").put("reading",JSONObject().put("value",91).put("unit","celsius").put("status","decoded")))
+                    val shared=ObdTelemetryActions.context(context,prefs,dialog.id).getJSONObject("visible_data")
+                    assertEquals(90,shared.getJSONObject("selected_sample").getJSONObject("reading").getInt("value"))
+                    assertEquals(21,shared.getJSONArray("samples").getJSONObject(shared.getJSONArray("samples").length()-1).getLong("seq"))
+                    Thread.sleep(1200)
+                    assertTrue(device.hasObject(By.text("90.00 °C")))
+                    device.takeScreenshot(File(out,"table.png"))
+                    repeat(5) { if(!device.hasObject(By.text("Expand OBD view"))) device.findObject(By.scrollable(true))?.scroll(androidx.test.uiautomator.Direction.UP,0.5f) }
+                    device.waitForIdle(3000)
+                    device.findObject(By.text("Expand OBD view"))?.click() ?: run {
+                        device.findObject(By.scrollable(true))?.scroll(androidx.test.uiautomator.Direction.DOWN,0.8f)
+                        device.wait(Until.findObject(By.text("Expand OBD view")),5000).click()
+                    }
+                    if(!device.wait(Until.hasObject(By.text("Voice stays available · Return to conversation")),1000)) {
+                        device.waitForIdle(3000)
+                        device.findObject(By.text("Expand OBD view"))?.click()
+                    }
+                    device.takeScreenshot(File(out,"expand-attempt.png"))
+                    assertTrue(device.wait(Until.hasObject(By.text("Voice stays available · Return to conversation")),5000))
+                    repeat(4) { if(!device.hasObject(By.textContains("2026-12-08T12:00:00Z   70"))) device.findObjects(By.scrollable(true)).lastOrNull()?.scroll(androidx.test.uiautomator.Direction.UP,1.0f) }
+                    assertTrue(device.wait(Until.hasObject(By.textContains("2026-12-08T12:00:00Z   70")),5000))
+                    device.takeScreenshot(File(out,"expanded.png"))
+                    device.pressBack()
+                    instrumentation.runOnMainSync { activity.recreate() }
+                    assertTrue(device.wait(Until.hasObject(By.text("Simulator data")),10000))
+                    assertEquals("table",store.views(dialog.id).last().getString("format"))
+                    assertEquals(21,store.views(dialog.id).last().getLong("selected_seq"))
+                    assertTrue(device.wait(Until.hasObject(By.textContains("Selected: Coolant temperature")),5000))
+                    assertEquals(dialog.id,GarageAidRuntime.state.value.selectedDialog)
+                    repeat(5) { if(!device.hasObject(By.text("Latest readings"))) device.findObject(By.scrollable(true))?.scroll(androidx.test.uiautomator.Direction.UP,0.5f) }
+                    device.findObject(By.text("Latest readings")).click()
+                    assertTrue(device.wait(Until.hasObject(By.text("91.00 °C")),5000))
+                    val latest=ObdTelemetryActions.context(context,prefs,dialog.id).getJSONObject("visible_data")
+                    assertTrue(latest.isNull("selected_sample"))
+                    assertEquals(622,latest.getJSONArray("samples").getJSONObject(latest.getJSONArray("samples").length()-1).getLong("seq"))
+                    store.saveChecks(stream,org.json.JSONArray().put(JSONObject().put("seq",622).put("version","simulator-mismatch").put("status","decoder_mismatch")))
+                    assertTrue(device.wait(Until.hasObject(By.textContains("Decoder mismatch:")),5000))
+                    assertEquals("decoder_mismatch",ObdTelemetryActions.context(context,prefs,dialog.id).getJSONObject("visible_data").getJSONArray("checks").getJSONObject(0).getString("status"))
+                    assertEquals(91,store.sample(stream,622)!!.getJSONObject("reading").getInt("value"))
+                    device.takeScreenshot(File(out,"mismatch.png"))
+                    instrumentation.runOnMainSync { activity.finish() }
+                }
+                library.deleteSession(dialog.id)
+            }
+        } finally {
+            val edit=settings.edit().clear(); before.forEach { (k,v) -> when(v) { is String -> edit.putString(k,v); is Boolean -> edit.putBoolean(k,v); is Int -> edit.putInt(k,v); is Long -> edit.putLong(k,v); is Float -> edit.putFloat(k,v) } }; edit.commit()
+            GarageAidRuntime.state.value=runtime
+        }
+    }
+}

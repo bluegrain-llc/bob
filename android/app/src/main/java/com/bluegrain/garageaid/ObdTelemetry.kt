@@ -1,0 +1,68 @@
+package com.bluegrain.garageaid
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+/** Append-only samples; presentation state belongs to the same private account as its dialog. */
+internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelper(context, "obd-stream-${account.take(24)}.db", null, 3) {
+    override fun onCreate(db: SQLiteDatabase) { db.execSQL("CREATE TABLE sessions(id TEXT PRIMARY KEY, dialog TEXT NOT NULL, state TEXT NOT NULL)"); db.execSQL("CREATE TABLE samples(seq INTEGER NOT NULL, session TEXT NOT NULL, document TEXT NOT NULL, PRIMARY KEY(session,seq))"); db.execSQL("CREATE INDEX samples_session ON samples(session,seq)"); db.execSQL("CREATE TABLE views(id TEXT PRIMARY KEY, dialog TEXT NOT NULL, document TEXT NOT NULL)"); createChecks(db) }
+    private fun createChecks(db: SQLiteDatabase) { db.execSQL("CREATE TABLE checks(session TEXT NOT NULL,seq INTEGER NOT NULL,version TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(session,seq,version))") }
+    override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) {
+        if(old<2) {
+            db.execSQL("CREATE TABLE samples_new(seq INTEGER NOT NULL, session TEXT NOT NULL, document TEXT NOT NULL, PRIMARY KEY(session,seq))")
+            db.execSQL("INSERT INTO samples_new SELECT seq,session,document FROM samples")
+            db.execSQL("DROP TABLE samples")
+            db.execSQL("ALTER TABLE samples_new RENAME TO samples")
+            db.execSQL("CREATE INDEX samples_session ON samples(session,seq)")
+        }
+        if(old<3) createChecks(db)
+    }
+    @Synchronized fun create(dialog: String): String = UUID.randomUUID().toString().also { writableDatabase.execSQL("INSERT INTO sessions VALUES(?,?,'starting')", arrayOf(it, dialog)) }
+    @Synchronized fun state(id: String, state: String) { writableDatabase.execSQL("UPDATE sessions SET state=? WHERE id=?", arrayOf(state, id)) }
+    @Synchronized fun recover() { writableDatabase.execSQL("UPDATE sessions SET state='interrupted' WHERE state NOT IN ('stopped','complete','interrupted')") }
+    @Synchronized fun append(id: String, sample: JSONObject) {
+        writableDatabase.execSQL("INSERT INTO samples(seq,session,document) VALUES((SELECT COALESCE(MAX(seq),0)+1 FROM samples WHERE session=?),?,?)", arrayOf(id,id, sample.toString()))
+    }
+    @Synchronized fun sessions(all: Boolean=false): JSONArray = readableDatabase.rawQuery("SELECT id,dialog,state FROM sessions ORDER BY rowid DESC"+if(all) "" else " LIMIT 50", null).use { c -> JSONArray().also { rows -> while(c.moveToNext()) rows.put(JSONObject().put("id",c.getString(0)).put("dialog",c.getString(1)).put("state",c.getString(2))) } }
+    @Synchronized fun session(id: String): JSONObject? = readableDatabase.rawQuery("SELECT dialog,state FROM sessions WHERE id=?",arrayOf(id)).use { c -> if(c.moveToFirst()) JSONObject().put("id",id).put("dialog",c.getString(0)).put("state",c.getString(1)) else null }
+    @Synchronized fun batch(id: String, after: Long): JSONArray = readableDatabase.rawQuery("SELECT seq,document FROM samples WHERE session=? AND seq>? ORDER BY seq LIMIT 50", arrayOf(id,after.toString())).use { c -> JSONArray().also { a -> while(c.moveToNext()) a.put(JSONObject(c.getString(1)).put("seq",c.getLong(0))) } }
+    @Synchronized fun samples(id: String, after: Long = 0, limit: Int = 600): JSONArray = readableDatabase.rawQuery("SELECT seq,document FROM samples WHERE session=? AND seq>? ORDER BY seq DESC LIMIT ?", arrayOf(id, after.toString(), limit.coerceIn(1,600).toString())).use { c ->
+        val rows = mutableListOf<JSONObject>(); while(c.moveToNext()) rows += JSONObject(c.getString(1)).put("seq",c.getLong(0)); JSONArray(rows.reversed())
+    }
+    @Synchronized fun importSession(session: JSONObject, samples: JSONArray, views: JSONArray) {
+        val id=session.getString("id")
+        writableDatabase.beginTransaction()
+        try {
+            writableDatabase.execSQL("INSERT OR IGNORE INTO sessions VALUES(?,?,?)",arrayOf(id,session.getString("dialog"),session.getString("state")))
+            for(i in 0 until samples.length()) {
+                val row=JSONObject(samples.getJSONObject(i).toString()); val seq=row.getLong("seq"); row.remove("seq")
+                writableDatabase.execSQL("INSERT OR IGNORE INTO samples VALUES(?,?,?)",arrayOf(seq,id,row.toString()))
+            }
+            for(i in 0 until views.length()) {
+                val v=views.getJSONObject(i)
+                val previous=readableDatabase.rawQuery("SELECT document FROM views WHERE id=?",arrayOf(v.getString("id"))).use { c -> if(c.moveToFirst()) JSONObject(c.getString(0)) else null }
+                if(previous==null || previous.optLong("revision")<v.optLong("revision")) writableDatabase.execSQL("INSERT OR REPLACE INTO views VALUES(?,?,?)",arrayOf(v.getString("id"),v.optString("dialog",session.getString("dialog")),v.toString()))
+            }
+            writableDatabase.setTransactionSuccessful()
+        } finally { writableDatabase.endTransaction() }
+    }
+    @Synchronized fun sample(id: String, seq: Long): JSONObject? = readableDatabase.rawQuery("SELECT document FROM samples WHERE session=? AND seq=?",arrayOf(id,seq.toString())).use { c -> if(c.moveToFirst()) JSONObject(c.getString(0)).put("seq",seq) else null }
+    @Synchronized fun saveChecks(id: String, checks: JSONArray) {
+        writableDatabase.beginTransaction()
+        try { for(i in 0 until checks.length()) { val check=checks.getJSONObject(i); writableDatabase.execSQL("INSERT OR REPLACE INTO checks VALUES(?,?,?,?)",arrayOf(id,check.getLong("seq"),check.getString("version"),check.toString())) }; writableDatabase.setTransactionSuccessful() }
+        finally { writableDatabase.endTransaction() }
+    }
+    @Synchronized fun checks(id: String, first: Long, last: Long): JSONArray = readableDatabase.rawQuery("SELECT document FROM checks WHERE session=? AND seq>=? AND seq<=? ORDER BY seq",arrayOf(id,first.toString(),last.toString())).use { c -> JSONArray().also { a -> while(c.moveToNext()) a.put(JSONObject(c.getString(0))) } }
+    @Synchronized fun page(id: String, before: Long = Long.MAX_VALUE): JSONArray = readableDatabase.rawQuery("SELECT seq,document FROM samples WHERE session=? AND seq<? ORDER BY seq DESC LIMIT 600",arrayOf(id,before.toString())).use { c -> val rows=mutableListOf<JSONObject>(); while(c.moveToNext()) rows+=JSONObject(c.getString(1)).put("seq",c.getLong(0)); JSONArray(rows.reversed()) }
+    @Synchronized fun allViews(stream: String): JSONArray = readableDatabase.rawQuery("SELECT dialog,document FROM views ORDER BY rowid DESC LIMIT 100",null).use { c -> JSONArray().also { a -> while(c.moveToNext()) { val v=JSONObject(c.getString(1)); if(v.getString("session_id")==stream)a.put(v.put("dialog",c.getString(0))) } } }
+    @Synchronized fun view(dialog: String, stream: String, format: String, requests: List<String>): JSONObject {
+        val view = JSONObject().put("id",UUID.randomUUID().toString()).put("session_id",stream).put("format",format).put("requests",JSONArray(requests)).put("revision",System.currentTimeMillis())
+        writableDatabase.execSQL("INSERT INTO views VALUES(?,?,?)",arrayOf(view.getString("id"), dialog, view.toString())); return view
+    }
+    @Synchronized fun focus(view: JSONObject) { view.put("revision",System.currentTimeMillis()); writableDatabase.execSQL("UPDATE views SET document=? WHERE id=?",arrayOf(view.toString(),view.getString("id"))) }
+    @Synchronized fun views(dialog: String): List<JSONObject> = readableDatabase.rawQuery("SELECT document FROM views WHERE dialog=? ORDER BY rowid DESC LIMIT 10",arrayOf(dialog)).use { c -> buildList { while(c.moveToNext()) add(JSONObject(c.getString(0))) }.reversed() }
+}
