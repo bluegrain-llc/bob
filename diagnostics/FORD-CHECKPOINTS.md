@@ -21,7 +21,7 @@ PCM/ROM join. Explorer oil temperature remains debug-held at every checkpoint.
 Explorer Sport Trac rows retain their literal identity. The 2000 F-150 Lightning
 Pickup gasoline rows are separate from the modern battery-electric Lightning.
 No 7.3L or 6.0L row occurs in this selection; their vendor TFT, oil-temperature,
-injection-pressure and contribution profiles remain separately queryable and
+injection-pressure and held VREF profiles remain separately queryable and
 are never assigned to these nameplates. The 3.0L diesel is not either profile.
 
 ## Exact read geometry and source replay
@@ -63,7 +63,9 @@ retain complete headers. Do not infer PWM/CAN from calendar year.
 ## Function and module outcomes
 
 Every EPA row references the existing 24 selected core requests and their
-source-review issues. Reads remain conditional on the selected ECU's own
+source-review issues. Core response bounds use all signals in the pinned source
+command: fuel-trim 0108/0109 allow three or four application bytes while the
+selected bank uses one data byte. Additional source bytes remain separate. Reads remain conditional on the selected ECU's own
 support bitmap chain, preserving missing, negative and unsupported outcomes;
 ECU bitmap unions cannot establish support. Emissions reads retain 03/07/0A
 and 0101 selectors. Availability is conditional per ECU; legacy 0A remains

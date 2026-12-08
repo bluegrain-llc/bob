@@ -10,10 +10,12 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 
-from . import catalog, commands, decode, elm, fixtures, identity, standard_core, xgauge, year_filters
+from . import catalog, commands, decode, elm, fixtures, identity, xgauge, year_filters
 
 EVIDENCE = catalog.PACKAGE / 'ford-evidence'
 REVIEW_PATH = catalog.PACKAGE / 'ford-configuration-reviews.json'
+CORE_REVIEW_PATH = catalog.PACKAGE / 'standard-core-reviews.json'
+CORE_REVIEW = json.loads(CORE_REVIEW_PATH.read_bytes())
 DATASETS = ('Ford-F-150', 'Ford-Explorer')
 YEARS = (2000, 2005, 2010, 2015, 2020, 2025)
 SELECTED = {'Ford-F-150': ('F150_TOT', 'F150_ECT'),
@@ -155,9 +157,35 @@ def _identity_evidence(manifest, payloads, dataset, year):
             'source': _source(manifest, 'opendbc/opendbc/car/ford/values.py')}
 
 
+def _core_definitions(manifest, payloads):
+    for name in ('default.json', 'LICENSE'):
+        if manifest['files']['SAEJ1979/' + name]['sha256'] != CORE_REVIEW['sources']['obdb']['hashes'][name]:
+            raise ValueError('Ford core source differs from shared standard review')
+    document = json.loads(payloads['SAEJ1979/default.json'])
+    if json.loads(CORE_REVIEW_PATH.read_bytes()) != CORE_REVIEW:
+        raise ValueError('Shared standard review changed; reload Ford preparation')
+    definitions = []
+    for row in CORE_REVIEW['metrics']:
+        ci, si = map(int, re.fullmatch(r'/commands/(\d+)/signals/(\d+)', row['pointer']).groups())
+        command = document['commands'][ci]
+        signal = command['signals'][si]
+        if (command['cmd'] != {'01': row['id'][2:]} or signal['id'] != row['signal_id']
+                or signal['fmt'].get('bix', 0) != 0 or signal['fmt']['len'] != 8 * row['byte_width']):
+            raise ValueError('Ford core selector/geometry differs from shared standard review')
+        maximum = max((s.get('fmt', {}).get('bix', 0) + s.get('fmt', {}).get('len', 0) + 7) // 8
+                      for s in command['signals'])
+        definitions.append({'reference': 'standard-core:' + row['id'], 'request': row['id'],
+            'positive_echo': '41' + row['id'][2:], 'application_bytes_minimum': 2 + row['byte_width'],
+            'application_bytes_maximum': 2 + maximum, 'signal_bytes': row['byte_width'],
+            'remaining_source_bytes': 'Retained separately; not decoded as the selected signal.',
+            'source_pointer': row['pointer'], 'source_issue_ids': row['source_issue_ids']})
+    return definitions
+
+
 def records():
     manifest, payloads, review = inputs()
     recipes = _obdb_recipes(manifest, payloads) + _vendor_recipes(review)
+    core_definitions = _core_definitions(manifest, payloads)
     evidence_digest = hashlib.sha256((EVIDENCE / 'manifest.json').read_bytes()).hexdigest()
     provenance = {'id': review['id'], 'manifest_sha256': evidence_digest,
                   'review_sha256': hashlib.sha256(REVIEW_PATH.read_bytes()).hexdigest(),
@@ -191,15 +219,13 @@ def records():
                     'checkpoint_reference': key, 'installed_engine_PCM_ROM': None,
                     'identity_status': 'unresolved_exact_engine_PCM_ROM_join',
                     'standard_core': {'status': 'prepared_conditional_selected_ECU_support',
-                        'requests': [r['id'] for r in standard_core.REVIEW['metrics']],
-                        'read_definitions': [{'reference': 'standard-core:' + r['id'],
-                            'request': r['id'], 'positive_echo': '41' + r['id'][2:],
-                            'application_bytes': 2 + r['byte_width'],
-                            'signal_bytes': r['byte_width'], 'source_pointer': r['pointer'],
-                            'source_issue_ids': r['source_issue_ids']} for r in standard_core.REVIEW['metrics']],
-                        'review_file': standard_core.REVIEW_PATH.name,
-                        'review_sha256': hashlib.sha256(standard_core.REVIEW_PATH.read_bytes()).hexdigest(),
-                        'source_issue_ids': sorted({i for r in standard_core.REVIEW['metrics'] for i in r['source_issue_ids']}),
+                        'requests': [r['id'] for r in CORE_REVIEW['metrics']],
+                        'read_definitions': core_definitions,
+                        'source': _source(manifest, 'SAEJ1979/default.json'),
+                        'license_source': _source(manifest, 'SAEJ1979/LICENSE'),
+                        'review_file': CORE_REVIEW_PATH.name,
+                        'review_sha256': hashlib.sha256(CORE_REVIEW_PATH.read_bytes()).hexdigest(),
+                        'source_issue_ids': sorted({i for r in CORE_REVIEW['metrics'] for i in r['source_issue_ids']}),
                         'support_rule': 'Detect protocol, retain complete ECU header and advertise each PID through that same ECU bitmap chain; no union. Missing/negative/unsupported remains explicit.'},
                     'emissions': {'stored': '03', 'pending': '07', 'permanent': '0A', 'readiness': '0101',
                         'status': 'conditional_read_only', 'limits': 'Availability remains per ECU; legacy0A unreviewed, legacy fragments not a completeness proof; no clearing/inspection verdict.'},

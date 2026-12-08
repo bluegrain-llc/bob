@@ -22,7 +22,11 @@ class FordRecipeTests(unittest.TestCase):
             self.assertIsNone(row['installed_engine_PCM_ROM'])
             self.assertEqual(len(row['standard_core']['requests']), 24)
             speed = next(r for r in row['standard_core']['read_definitions'] if r['request'] == '010C')
-            self.assertEqual((speed['positive_echo'], speed['application_bytes']), ('410C', 4))
+            self.assertEqual((speed['positive_echo'], speed['application_bytes_minimum'], speed['application_bytes_maximum']), ('410C', 4, 4))
+            for request in ('0108', '0109'):
+                trim = next(r for r in row['standard_core']['read_definitions'] if r['request'] == request)
+                self.assertEqual((trim['application_bytes_minimum'], trim['application_bytes_maximum']), (3, 4))
+                self.assertEqual(trim['signal_bytes'], 1)
             self.assertFalse(row['automatic_enhanced_polling'])
             self.assertTrue(all('ford-73' not in r['reference'] and 'ford-60' not in r['reference']
                                 for r in row['enhanced_recipe_candidates']))

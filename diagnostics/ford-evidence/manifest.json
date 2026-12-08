@@ -299,6 +299,26 @@
         "url": "https://github.com/commaai/opendbc/blob/7ee5b97b6e8b6d456c2c257bf55ec481d99de42c/opendbc/car/fw_query_definitions.py",
         "license": "MIT"
       }
+    },
+    "SAEJ1979/default.json": {
+      "sha256": "eff73b10b33de96b9348f4ec280e16950b704ae9f1ec0a1c3a4a6f06079078d7",
+      "bytes": 283498,
+      "source": {
+        "repository": "https://github.com/OBDb/SAEJ1979",
+        "commit": "1abdef6ae0c1b9134c8f2a10911a9daa1354649d",
+        "url": "https://raw.githubusercontent.com/OBDb/SAEJ1979/1abdef6ae0c1b9134c8f2a10911a9daa1354649d/signalsets/v3/default.json",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "SAEJ1979/LICENSE": {
+      "sha256": "8cb7fbf0c30ba8728f4d6d276238b43554f41f8b435e23141a54f58560f5844c",
+      "bytes": 20145,
+      "source": {
+        "repository": "https://github.com/OBDb/SAEJ1979",
+        "commit": "1abdef6ae0c1b9134c8f2a10911a9daa1354649d",
+        "url": "https://raw.githubusercontent.com/OBDb/SAEJ1979/1abdef6ae0c1b9134c8f2a10911a9daa1354649d/LICENSE",
+        "license": "CC-BY-SA-4.0"
+      }
     }
   }
 }

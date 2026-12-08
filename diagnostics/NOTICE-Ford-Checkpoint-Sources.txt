@@ -8,6 +8,9 @@ OBDb/Ford-F-150, commit 7d4be545db0e1019a528389f673b0642e23b75c4:
 https://github.com/OBDb/Ford-F-150
 OBDb/Ford-Explorer, commit 516847b89816d6ed848369f63a4cda44cf78c227:
 https://github.com/OBDb/Ford-Explorer
+OBDb/SAEJ1979, commit 1abdef6ae0c1b9134c8f2a10911a9daa1354649d:
+https://github.com/OBDb/SAEJ1979
+Its full command signal geometry supplies selected core response bounds.
 Original default.json, selected YAML cases and LICENSE files are reproduced
 unchanged. Definitions, source examples and derived reference facts retain
 CC-BY-SA-4.0 attribution and applicable share-alike terms:
