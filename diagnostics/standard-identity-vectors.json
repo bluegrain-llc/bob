@@ -662,6 +662,110 @@
       "event_index": 0,
       "expected_status": "identity_observed_unverified",
       "expected_raw_hex": "00000000"
+    },
+    {
+      "name": "independent_responder_count_VIN",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0901",
+          "text": "486B1149010500\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902010000003100\r486B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 2,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "3147314A43353434345237323532333637"
+    },
+    {
+      "name": "independent_responder_count_CALID",
+      "events": [
+        {
+          "request": "0903",
+          "text": "486B1049030400\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0903",
+          "text": "486B1149030400\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0904",
+          "text": "486B104904014a4d422a00\r486B104904023336373600\r486B104904033135303000\r486B104904040000000000\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 2,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "4A4D422A333637363135303000000000"
+    },
+    {
+      "name": "independent_responder_count_CVN",
+      "events": [
+        {
+          "request": "0905",
+          "text": "486B1049050100\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0905",
+          "text": "486B1149050100\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0906",
+          "text": "486B104906011791bc8200\r",
+          "protocol": 2,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 2,
+      "expected_status": "identity_observed_unverified",
+      "expected_raw_hex": "1791BC82"
+    },
+    {
+      "name": "unattributable_malformed_count",
+      "events": [
+        {
+          "request": "0901",
+          "text": "486B1049010500\r",
+          "protocol": 1,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0901",
+          "text": "486B1Z49010500\r",
+          "protocol": 1,
+          "observed_at": "2026-12-08T12:00:00Z"
+        },
+        {
+          "request": "0902",
+          "text": "486B104902010000003100\r486B1049020247314a4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700\r",
+          "protocol": 1,
+          "observed_at": "2026-12-08T12:00:00Z"
+        }
+      ],
+      "event_index": 2,
+      "expected_status": "identity_held",
+      "expected_raw_hex": null
     }
   ]
 }

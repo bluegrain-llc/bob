@@ -19,6 +19,9 @@ replies and incomplete streams remain explicit. Complete legacy frames may
 arrive out of sequence; assembly reports both the original order and the
 `sequence_reordered` flag. Legacy checksums remain retained and unchecked.
 Identity frames are assembled within one event, never across read attempts.
+Separate earlier count replies from other complete headers do not create
+ambiguity for this ECU. An earlier count event that cannot be parsed or
+attributed remains explicit and holds count validation.
 
 VIN syntax and the US modulo11 check-digit calculation are separate outcomes;
 neither establishes manufacturer, model year, engine or installed controller.

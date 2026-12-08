@@ -110,11 +110,24 @@ class StandardIdentityTests(unittest.TestCase):
                 path.write_bytes(b'corrupt')
                 with self.assertRaises(ValueError):identity.calibration_matches(root,[group(['30677000'])],{})
 
+    def test_independent_responder_counts_and_unattributed_malformed_count(self):
+        for case in VECTORS[-4:-1]:
+            result=identity.interpret(case['events'],case['event_index'])
+            group=result['groups'][0]
+            self.assertEqual(group['status'],'identity_observed_unverified')
+            self.assertEqual(group['count_evidence']['event_indices'],[0])
+            self.assertEqual(group['records'][0]['raw_hex'],case['expected_raw_hex'])
+        case=VECTORS[-1]
+        group=identity.interpret(case['events'],case['event_index'])['groups'][0]
+        self.assertEqual(group['count_evidence']['status'],'unattributed_earlier_count_parse_error')
+        self.assertEqual(group['count_evidence']['unattributed_count_event_indices'],[1])
+        self.assertEqual(group['records'],[])
+
     def test_optional_calibration_enrichment_unavailable_preserves_identity(self):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder)
             with source_fixture(root):
-                doc={'schema_version':1,'owner':OWNER,'origin':'simulator','vehicle':{'reference':'car','dataset':'Ford-F-150','year':2000},'events':VECTORS[-6]['events']}
+                doc={'schema_version':1,'owner':OWNER,'origin':'simulator','vehicle':{'reference':'car','dataset':'Ford-F-150','year':2000},'events':next(c for c in VECTORS if c['name']=='retained_Toyota_exact_CALID')['events']}
                 raw=json.dumps(doc).encode();capture_id=captures.publish_json(root/'captures',raw)
                 path=root/'manufacturer-references/toyota-calibrations'/json.loads(identity.CAL_REVIEW.read_text())['document']['file']
                 for operation in [lambda:path.unlink(),lambda:path.write_bytes(b'corrupt')]:

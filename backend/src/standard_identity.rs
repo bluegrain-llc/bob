@@ -129,23 +129,41 @@ fn parse(event: &Value) -> Result<Value, String> {
 }
 fn count(events: &[Value], index: usize, protocol: u8, ecu: &str, pid: u8) -> Value {
     let request = format!("09{:02X}", pid - 1);
-    let attempts: Vec<_> = events
+    let mut attempts = vec![];
+    let mut unattributed = vec![];
+    for (i, event) in events
         .iter()
         .take(index)
         .enumerate()
         .filter(|(_, e)| e["protocol"] == protocol && e["request"] == request)
-        .collect();
-    let mut out = json!({"status":"missing_earlier_count","event_indices":attempts.iter().map(|(i,_)|i).collect::<Vec<_>>(),"value":null});
+    {
+        match parse(event) {
+            Err(_) => unattributed.push(i),
+            Ok(parsed) => {
+                if parsed["messages"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .chain(parsed["incomplete"].as_array().unwrap())
+                    .any(|m| m["ecu"] == ecu)
+                {
+                    attempts.push((i, parsed));
+                }
+            }
+        }
+    }
+    let mut out = json!({"status":"missing_earlier_count","event_indices":attempts.iter().map(|(i,_)|i).collect::<Vec<_>>(),"unattributed_count_event_indices":unattributed,"value":null});
+    if !unattributed.is_empty() {
+        out["status"] = json!("unattributed_earlier_count_parse_error");
+        return out;
+    }
     if attempts.len() != 1 {
         if !attempts.is_empty() {
             out["status"] = json!("multiple_earlier_count_events");
         }
         return out;
     }
-    let Ok(parsed) = parse(attempts[0].1) else {
-        out["status"] = json!("count_reply_missing_ambiguous_or_partial");
-        return out;
-    };
+    let parsed = &attempts[0].1;
     let replies: Vec<_> = parsed["messages"]
         .as_array()
         .unwrap()
@@ -279,6 +297,9 @@ pub(super) fn interpret(events: &[Value], index: usize) -> Value {
             if c["status"] != "observed_earlier_count" {
                 issues.push(match c["status"].as_str().unwrap() {
                     "missing_earlier_count" => "missing_earlier_count",
+                    "unattributed_earlier_count_parse_error" => {
+                        "unattributed_earlier_count_parse_error"
+                    }
                     "multiple_earlier_count_events" => "multiple_earlier_count_events",
                     "count_reply_not_positive_or_malformed" => {
                         "count_reply_not_positive_or_malformed"
@@ -478,6 +499,33 @@ mod tests {
             }
             assert_eq!(result, python, "{}", case["name"]);
         }
+    }
+    #[test]
+    fn earlier_counts_are_scoped_to_complete_responder_before_ambiguity() {
+        let vectors = vectors();
+        for case in vectors["cases"].as_array().unwrap().iter().filter(|c| {
+            c["name"]
+                .as_str()
+                .unwrap()
+                .starts_with("independent_responder_count_")
+        }) {
+            let r = interpret(case["events"].as_array().unwrap(), 2);
+            let group = &r["groups"][0];
+            assert_eq!(group["status"], "identity_observed_unverified");
+            assert_eq!(group["count_evidence"]["event_indices"], json!([0]));
+            assert_eq!(group["records"][0]["raw_hex"], case["expected_raw_hex"]);
+        }
+        let case = vectors["cases"].as_array().unwrap().last().unwrap();
+        let r = interpret(case["events"].as_array().unwrap(), 2);
+        assert_eq!(
+            r["groups"][0]["count_evidence"]["status"],
+            "unattributed_earlier_count_parse_error"
+        );
+        assert_eq!(
+            r["groups"][0]["count_evidence"]["unattributed_count_event_indices"],
+            json!([1])
+        );
+        assert_eq!(r["groups"][0]["records"], json!([]));
     }
     #[test]
     fn source_matching_missing_shared_conflicting_and_claims_are_independent() {

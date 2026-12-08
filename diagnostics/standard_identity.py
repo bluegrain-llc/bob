@@ -75,12 +75,24 @@ def _parse(event):
 
 
 def _count(events, index, protocol, ecu, pid, extension):
-    attempts = [(i, e) for i, e in enumerate(events[:index]) if e['protocol'] == protocol and e['request'] == f'09{pid-1:02X}' and e.get('receive_extension') == extension]
-    out = {'status':'missing_earlier_count', 'event_indices':[i for i, _ in attempts], 'value':None}
+    attempts, unattributed = [], []
+    for i, event in enumerate(events[:index]):
+        if event['protocol'] != protocol or event['request'] != f'09{pid-1:02X}' or event.get('receive_extension') != extension:
+            continue
+        parsed = _parse(event)
+        if 'parse_issue' in parsed:
+            unattributed.append(i)
+        elif any(m['ecu'] == ecu for m in parsed['messages'] + parsed['incomplete']):
+            attempts.append((i, parsed))
+    out = {'status':'missing_earlier_count', 'event_indices':[i for i, _ in attempts],
+           'unattributed_count_event_indices':unattributed, 'value':None}
+    if unattributed:
+        out['status'] = 'unattributed_earlier_count_parse_error'
+        return out
     if len(attempts) != 1:
         if attempts: out['status'] = 'multiple_earlier_count_events'
         return out
-    parsed = _parse(attempts[0][1])
+    parsed = attempts[0][1]
     replies = [m for m in parsed['messages'] if m['ecu'] == ecu]
     if 'parse_issue' in parsed or any(m['ecu'] == ecu for m in parsed['incomplete']) or len(replies) != 1:
         out['status'] = 'count_reply_missing_ambiguous_or_partial'
