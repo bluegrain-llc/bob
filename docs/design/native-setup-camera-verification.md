@@ -62,7 +62,11 @@ English name suggestions.
   ordinary typed “Use…” question through the native service and authenticated AI
   transport. The persisted payload reports the inventory failure, retains the
   effective/configured camera identities and contains no fabricated views.
-  This fixture does not inject spoken audio.
+  Its separate `garageaidCameraEnumerationDelay=cancel` and `newer` cases hold
+  real CameraX initialization until an explicit cancellation or newer question
+  has been processed. Releasing initialization must send no canceled question
+  and must preserve the newer question. Each case needs a fresh process.
+  These fixtures use typed input and do not inject spoken audio.
 - Backend pipeline checks `camera_inventory_labeled_views_and_selection_complete_in_one_turn`,
   `camera_switch_refreshes_video_capability_within_the_same_turn`, and
   `setup_guide_rejects_model_actions_before_execution` exercise authenticated

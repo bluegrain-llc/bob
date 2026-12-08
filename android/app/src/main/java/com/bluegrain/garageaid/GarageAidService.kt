@@ -29,6 +29,7 @@ class GarageAidService : LifecycleService() {
     private var backend: BackendClient? = null
     @Volatile private var recording: VideoRecorder? = null
     private var turn: Job? = null
+    private var cameraLookup: Job? = null
     private var preparation: Job? = null
     private var requestId: String? = null
     private var queuedSend: Pair<String, List<String>>? = null
@@ -123,6 +124,7 @@ class GarageAidService : LifecycleService() {
         GarageAidRuntime.status(message ?: if (recording != null) "Recording video with audio. Say: ${prefs.helperName}, stop recording" else if (interaction.mode == ListeningMode.ASLEEP) "Asleep. Say: ${prefs.helperName}, wake up" else if (GarageAidRuntime.state.value.voiceFallback) "Listening with Vosk · Gemini unavailable. Local commands stay on your phone" else "Listening. Ask a question or say: ${prefs.helperName}, sleep")
     }
     private fun cancelWork() {
+        cancelCameraLookup()
         preparation?.cancel(); preparation = null
         queuedSend = null; turn?.cancel(); turn = null
         val pending = requestId; requestId = null
@@ -134,6 +136,7 @@ class GarageAidService : LifecycleService() {
         val item = library.newSession(); interaction.select(item.id); refresh(); return item.id
     }
     private fun acceptClip(clip: VoiceClip) {
+        cancelCameraLookup()
         val local = clip.localTranscript?.getOrNull().orEmpty()
         GarageAidRuntime.voiceDiagnostics?.invoke("clip: $local; command=${clip.command}")
         if (interaction.mode == ListeningMode.AWAKE) GarageAidRuntime.state.update { it.copy(transcript = local) }
@@ -158,6 +161,7 @@ class GarageAidService : LifecycleService() {
         preparation = scope.launch { runCatching { withTimeout(5000) { syncSelection(expectedRevision = revision) } } }
     }
     private fun acceptText(text: String, clip: VoiceClip? = null) {
+        cancelCameraLookup()
         if (text.startsWith("@") && interaction.mode == ListeningMode.AWAKE && recording == null) {
             cancelWork()
             val id = text.substringAfter(':').substringBefore(':')
@@ -200,8 +204,11 @@ class GarageAidService : LifecycleService() {
         }
         val cameraRequest = CameraInventory.requestedCamera(text, prefs.helperName)
         if (cameraRequest != null && interaction.mode == ListeningMode.AWAKE) {
-            scope.launch {
+            val lookup = scope.launch(start = CoroutineStart.LAZY) {
                 val camera = CameraInventory.resolveRequest(cameraRequest) { CameraInventory.list(this@GarageAidService, prefs) }
+                ensureActive()
+                if (cameraLookup !== currentCoroutineContext()[Job]) return@launch
+                cameraLookup = null
                 if (camera == null && cameraRequest.lowercase() !in setOf("front camera", "rear camera", "front", "rear")) {
                     acceptAsk(text, clip, resolveCamera = false); return@launch
                 }
@@ -209,6 +216,8 @@ class GarageAidService : LifecycleService() {
                 if (camera == null) idle("That camera is unavailable or ambiguous. Open Devices to choose it")
                 else { prefs.selectCamera(camera); source?.close(); source = null; refresh(); idle("Using $cameraRequest for photos and video") }
             }
+            cameraLookup = lookup
+            lookup.start()
             return
         }
         val command = CommandRouter.route(text, interaction.mode == ListeningMode.AWAKE, prefs.helperName)
@@ -216,6 +225,7 @@ class GarageAidService : LifecycleService() {
         if (interaction.mode == ListeningMode.AWAKE) acceptAsk(text)
     }
     private fun acceptAsk(text: String, clip: VoiceClip? = null, resolveCamera: Boolean = true) {
+        cancelCameraLookup()
         if (resolveCamera && CameraInventory.requestedCamera(text, prefs.helperName) != null) { acceptText(text, clip); return }
         if (interaction.activity in setOf(InteractionActivity.IDLE, InteractionActivity.RECORDING)) {
             submit(text, clip); return
@@ -235,6 +245,7 @@ class GarageAidService : LifecycleService() {
         turn = replacement
         replacement.start()
     }
+    private fun cancelCameraLookup() { cameraLookup?.cancel(); cameraLookup = null }
     private fun command(command: RoutedCommand, clip: VoiceClip?) {
         when (command.command) {
             LocalCommand.TEXT, LocalCommand.DEVICES, LocalCommand.OBD, LocalCommand.DIALOGS, LocalCommand.MEDIA, LocalCommand.SETTINGS -> {

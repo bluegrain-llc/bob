@@ -18,17 +18,35 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Run alone in a fresh instrumentation process: its CameraX factory deliberately cannot initialize. */
+/** Run each opt-in case alone in a fresh process: its CameraX factory deliberately fails or waits. */
 class CameraEnumerationFailureDeviceTest {
-    @Test fun ordinaryQuestionReachesAuthenticatedAIWithAnHonestUnavailableInventory() = runBlocking {
+    @Test fun ordinaryQuestionReachesAuthenticatedAIWithAnHonestUnavailableInventory() {
         org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidCameraEnumerationFailure") == "true")
+        runFixture("failure")
+    }
+    @Test fun delayedEnumerationHonorsCancellationAndNewerQuestions() {
+        val mode = InstrumentationRegistry.getArguments().getString("garageaidCameraEnumerationDelay")
+        org.junit.Assume.assumeTrue(mode in setOf("cancel", "newer"))
+        runFixture(checkNotNull(mode))
+    }
+    private fun runFixture(mode: String) = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation(); val context = instrumentation.targetContext
-        ProcessCameraProvider.configureInstance(CameraXConfig.Builder.fromConfig(Camera2Config.defaultConfig())
-            .setCameraFactoryProvider { _, _, _, _ -> throw InitializationException(IllegalStateException("Fixture camera factory unavailable")) }
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val defaults = Camera2Config.defaultConfig()
+        ProcessCameraProvider.configureInstance(CameraXConfig.Builder.fromConfig(defaults)
+            .setCameraFactoryProvider { cameraContext, threads, selector, retry ->
+                if (mode == "failure") throw InitializationException(IllegalStateException("Fixture camera factory unavailable"))
+                entered.countDown()
+                check(release.await(20, java.util.concurrent.TimeUnit.SECONDS)) { "Fixture camera initialization was not released" }
+                checkNotNull(defaults.getCameraFactoryProvider(null)).newInstance(cameraContext, threads, selector, retry)
+            }
             .setCameraProviderInitRetryPolicy(RetryPolicy.NEVER).build())
-        val enumerationFailure = runCatching { withTimeout(10_000) { CameraSource.cameras(context) } }.exceptionOrNull()
-        assertNotNull("The actual CameraX provider must fail", enumerationFailure)
-        assertFalse("A timeout is not evidence of the configured initialization failure", enumerationFailure is TimeoutCancellationException)
+        if (mode == "failure") {
+            val enumerationFailure = runCatching { withTimeout(10_000) { CameraSource.cameras(context) } }.exceptionOrNull()
+            assertNotNull("The actual CameraX provider must fail", enumerationFailure)
+            assertFalse("A timeout is not evidence of the configured initialization failure", enumerationFailure is TimeoutCancellationException)
+        }
         val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
         val before = storage.all.toMap(); val runtime = GarageAidRuntime.state.value
         val incoming = Channel<Pair<WebSocket, JSONObject>>(8)
@@ -69,26 +87,52 @@ class CameraEnumerationFailureDeviceTest {
             awaitState { GarageAidRuntime.state.value.running && GarageAidRuntime.state.value.status.startsWith("Asleep") }
             command("Sam, wake up"); awaitState { GarageAidRuntime.state.value.mode == ListeningMode.AWAKE }
             command("Use the torque wrench")
+            val expectedText = if (mode == "newer") "Explain the connector" else "Use the torque wrench"
+            if (mode != "failure") {
+                assertTrue("The old request must actually suspend during CameraX initialization", entered.await(10, java.util.concurrent.TimeUnit.SECONDS))
+                if (mode == "cancel") {
+                    val revision = prefs.selectionRevision
+                    command("Sam, cancel")
+                    awaitState { prefs.selectionRevision > revision && GarageAidRuntime.state.value.activity == InteractionActivity.IDLE }
+                } else {
+                    command(expectedText)
+                    awaitState { GarageAidRuntime.state.value.history.any { it.role == "user" && it.text == expectedText } }
+                }
+                release.countDown()
+                assertTrue(withTimeout(10_000) { CameraSource.cameras(context) }.isNotEmpty())
+                instrumentation.waitForIdleSync()
+                if (mode == "cancel") {
+                    delay(500)
+                    assertEquals("A cancelled lookup must not transmit after initialization completes", 0, turns.get())
+                    assertFalse(GarageAidRuntime.state.value.history.any { it.text == "Use the torque wrench" })
+                    assertEquals(ListeningMode.AWAKE, GarageAidRuntime.state.value.mode)
+                    return@runBlocking
+                }
+            }
             val (socket, request) = withTimeout(15_000) { incoming.receive() }
-            assertEquals("Use the torque wrench", request.getString("text"))
+            assertEquals(expectedText, request.getString("text"))
             assertEquals(VoiceProvider.GEMINI_LIVE.name, request.getString("voice_provider"))
             val cameras = request.getJSONObject("device_context").getJSONObject("cameras")
             assertEquals("camera:1", cameras.getString("selected")); assertEquals("camera:0", cameras.getString("configured_default"))
-            assertEquals(0, cameras.getJSONArray("cameras").length()); assertTrue(cameras.getString("inventory_error").isNotBlank())
+            if (mode == "failure") {
+                assertEquals(0, cameras.getJSONArray("cameras").length()); assertTrue(cameras.getString("inventory_error").isNotBlank())
+            } else assertFalse(cameras.has("inventory_error"))
             assertEquals(0, request.getJSONArray("attachments").length())
             LocalLibrary(context, prefs).use { local ->
                 val saved = JSONObject(java.io.File(local.root, "drafts/${request.getString("id")}.json").readText())
                 assertEquals(request.getString("id"), saved.getString("id"))
-                assertEquals("Use the torque wrench", saved.getString("text"))
+                assertEquals(expectedText, saved.getString("text"))
                 assertTrue(local.index.media().isEmpty())
             }
             socket.send(JSONObject().put("type", "result").put("request_id", request.getString("id"))
                 .put("response", JSONObject().put("request_id", request.getString("id")).put("session_id", request.getString("session_id"))
                     .put("revision", request.getLong("revision")).put("transcript", request.getString("text")).put("answer", "")).toString())
             awaitState { GarageAidRuntime.state.value.activity == InteractionActivity.IDLE }
+            delay(300)
             assertEquals("No automatic replay or extra question", 1, turns.get())
             assertEquals("camera:1", prefs.source); assertEquals("camera:0", prefs.configuredCamera)
         } finally {
+            release.countDown()
             context.stopService(Intent(context, GarageAidService::class.java))
             try { withTimeout(10_000) { while (GarageAidRuntime.state.value.running) delay(50) } }
             finally {
