@@ -14,7 +14,7 @@ class ObdUsbTest {
     private class Permission(override val identity: ObdUsbIdentity) : ObdUsbPermissionHost {
         var present = true; var allowed = false; var listening = false; var cancelled = false; var requests = 0
         lateinit var callback: (ObdUsbPermissionEvent) -> Unit
-        val requested = CompletableDeferred<Unit>()
+        var requested = CompletableDeferred<Unit>()
         override fun attached() = present
         override fun granted() = allowed
         override fun listen(receive: (ObdUsbPermissionEvent) -> Unit): Closeable {
@@ -30,9 +30,9 @@ class ObdUsbTest {
         val commands = mutableListOf<String>()
         var rate = 0; var shortWrite = false
         override suspend fun configure(baud: Int) { rate = baud }
-        override fun readPacket(): ByteArray? {
+        override fun readPacket(timeoutMillis: Int): ByteArray? {
             if (closed.get()) throw IOException("USB detached")
-            return packets.poll(100, TimeUnit.MILLISECONDS)
+            return packets.poll(timeoutMillis.toLong(), TimeUnit.MILLISECONDS)
         }
         fun feed(text: String, status: Int = 0x60) {
             text.toByteArray(Charsets.US_ASCII).toList().chunked(62).forEach { packets.add(byteArrayOf(1, status.toByte()) + it.toByteArray()) }
@@ -84,7 +84,16 @@ class ObdUsbTest {
                 assertFalse(host.listening); assertTrue(host.cancelled)
             } finally { job.cancelAndJoin() }
         }
-        host.allowed = true; grantObdUsb(host); assertEquals(1, host.requests)
+        host.requested = CompletableDeferred()
+        host.cancelled = false
+        val retry = async { grantObdUsb(host) }
+        try {
+            withTimeout(1000) { host.requested.await() }
+            assertEquals(2, host.requests); assertTrue(host.listening); assertFalse(host.allowed)
+            host.allowed = true; host.callback(ObdUsbPermissionEvent(identity, true))
+            withTimeout(1000) { retry.await() }
+            assertFalse(host.listening); assertTrue(host.cancelled)
+        } finally { retry.cancelAndJoin() }
     }
     @Test fun cancelledPermissionWaitUnregistersAndIgnoresLateGrant() = runBlocking {
         val host = Permission(identity)
@@ -204,11 +213,7 @@ class ObdUsbTest {
             serial.feed("OK\r>", 0x62)
             withTimeout(1000) { while (link.available() < 4) yield() }
             // Packet bytes and line failure are published together; no response can succeed.
-            var failed = false
-            withTimeout(1000) { while (!failed) {
-                try { link.write(byteArrayOf(65)) } catch (_: IOException) { failed = true }
-                yield()
-            } }
+            try { link.write(byteArrayOf(65)); fail("Write succeeded after damaged payload became visible") } catch (_: IOException) { }
             try { link.read(); fail("Serial line error hidden") } catch (_: IOException) { }
             val raw = StringBuilder(); while (link.available() > 0) raw.append(link.pollReceived()!!.toChar())
             assertEquals("OK\r>", raw.toString())
@@ -247,7 +252,7 @@ class ObdUsbTest {
     @Test fun damagedPacketWakesPendingReadOnlyAfterItsRawPayloadIsDrainable() = runBlocking {
         val inbox = ObdUsbInbox()
         var retained = ""
-        val job = async(start = CoroutineStart.UNDISPATCHED) {
+        val job = async(Dispatchers.Unconfined) {
             try { inbox.read(); fail("Damaged packet accepted") } catch (_: IOException) {
                 retained = buildString { while (inbox.available() > 0) append(inbox.poll()!!.toChar()) }
             }
@@ -270,6 +275,46 @@ class ObdUsbTest {
         try { bounded.read(); fail("Overflow accepted") } catch (_: IOException) { }
         assertEquals(3, bounded.available())
         assertEquals(listOf(65, 66, 67), List(3) { bounded.poll() })
+    }
+    @Test fun inactiveUsbDetachDoesNotInvalidateTcpOrBluetoothDiscovery() {
+        assertTrue(usbDetachAffectsAcquisition("usb", identity, identity))
+        for (transport in listOf("tcp", "classic", "ble")) assertFalse(usbDetachAffectsAcquisition(transport, identity, identity))
+        assertFalse(usbDetachAffectsAcquisition("usb", identity, identity.copy(deviceId = 9)))
+        assertFalse(usbDetachAffectsAcquisition("usb", null, identity))
+    }
+    @Test fun cancellationBetweenUsbReadReturnAndPublicationRetainsReceivedPacket() = runBlocking {
+        val returned = java.util.concurrent.CountDownLatch(1)
+        val publish = java.util.concurrent.CountDownLatch(1)
+        val closed = AtomicBoolean(false)
+        val serial = Serial { command -> if (command == "0100") "7E8 06 41" else response(command) }
+        val driver = object : ObdUsbSerialDriver by serial {
+            override fun readPacket(timeoutMillis: Int): ByteArray? {
+                val packet = serial.readPacket(timeoutMillis)
+                if (packet != null && serial.commands.lastOrNull() == "0100") {
+                    returned.countDown()
+                    check(publish.await(2, TimeUnit.SECONDS))
+                }
+                return packet
+            }
+            override fun close() { closed.set(true); serial.close() }
+        }
+        val connector = object : ObdConnector {
+            override val description = "Simulated in-flight USB packet"
+            override suspend fun open(): ObdLink = ObdUsbSerialLink(driver)
+        }
+        var retained: ObdRead? = null
+        val job = launch(Dispatchers.IO) { ObdReader.discover(connector, onRetained = { retained = it }) }
+        try {
+            assertTrue(returned.await(2, TimeUnit.SECONDS))
+            job.cancel()
+            // Finalization cannot finish while the acquisition IO call is still in flight.
+            assertNull(withTimeoutOrNull(50) { job.join(); true })
+            assertNull(retained)
+            publish.countDown()
+            withTimeout(2000) { job.join() }
+            assertEquals("7E8 06 41", retained!!.setupEvents.last().text)
+            assertFalse(retained!!.setupEvents.last().complete); assertTrue(closed.get())
+        } finally { publish.countDown(); job.cancelAndJoin() }
     }
     @Test fun partialUsbWritesFailWithoutRetryOrCommandReplay() = runBlocking {
         val serial = Serial { null }; serial.shortWrite = true

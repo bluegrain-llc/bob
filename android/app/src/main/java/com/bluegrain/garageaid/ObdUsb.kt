@@ -119,10 +119,10 @@ private class AndroidObdUsbDriver(context: Context, private val device: UsbDevic
                 throw ObdTransportException("USB UART configuration failed. Reconnect and check the selected profile")
         }
     }
-    override fun readPacket(): ByteArray? {
+    override fun readPacket(timeoutMillis: Int): ByteArray? {
         checkAttached()
         val packet = ByteArray(64)
-        val count = connection.bulkTransfer(input, packet, packet.size, 100)
+        val count = connection.bulkTransfer(input, packet, packet.size, timeoutMillis)
         if (count < 0) { checkAttached(); return null }
         return if (count == 0) null else packet.copyOf(count)
     }

@@ -2750,7 +2750,9 @@ releases it afterward. Late detach-listener registrations are closed even if
 detach already closed the connection. FTDI controls configure the UART, not vehicle parameters.
 Each read receives one USB packet and strips its two FTDI status bytes; payload
 is queued within 16 KiB. UART overrun/parity/framing/break errors and their received payload are
-published atomically: reads fail visibly while the raw prefix remains drainable. Bulk reads poll for at most 100 ms; writes
+published atomically: reads fail visibly while the raw prefix remains drainable.
+USB polling runs on the acquisition IO coroutine, with no independent producer
+that could publish received bytes after cancellation has saved the capture. Bulk reads poll for at most 100 ms (one ms when draining/checking idle data); writes
 are bounded to three seconds and individual control transfers to one second.
 Short writes fail without resending. Existing command/session/upload bounds
 still apply. Capture adapter claims include the profile VID/PID and selected

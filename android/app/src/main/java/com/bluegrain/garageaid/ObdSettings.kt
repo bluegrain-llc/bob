@@ -93,8 +93,12 @@ import java.util.UUID
         val listener = ObdUsb.watch(context) { detached ->
             usbRevision++
             if (detached != null && usbSelected?.identity == detached) {
-                usbSelected = null; discovered = null; ecu = null
-                status = "USB adapter disconnected. Reconnect, select and grant access again. Saved captures remain available."
+                val affectsActive = usbDetachAffectsAcquisition(transport, usbSelected?.identity, detached)
+                usbSelected = null
+                if (affectsActive) {
+                    discovered = null; ecu = null
+                    status = "USB adapter disconnected. Reconnect, select and grant access again. Saved captures remain available."
+                }
             }
         }
         onDispose { listener.close() }
@@ -201,7 +205,7 @@ import java.util.UUID
                 DropdownMenu(transportMenu, { transportMenu = false }) {
                     listOf("tcp" to "Wi-Fi · ELM TCP", "classic" to "Bluetooth Classic · ELM SPP", "ble" to "BLE · OBDLink CX", "usb" to "USB · FTDI serial ELM").forEach { (id, label) ->
                         DropdownMenuItem(text = { Text(label) }, onClick = {
-                            transport = id; prefs.obdTransport = id; discovered = null; ecu = null; devices = emptyList(); transportMenu = false
+                            transport = id; prefs.obdTransport = id; usbSelected = null; discovered = null; ecu = null; devices = emptyList(); transportMenu = false
                         })
                     }
                 }

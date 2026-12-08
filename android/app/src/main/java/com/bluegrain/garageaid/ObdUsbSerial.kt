@@ -8,7 +8,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.SocketTimeoutException
-import kotlin.concurrent.thread
 
 internal data class ObdUsbProfile(val id: String, val product: Int, val label: String)
 internal object ObdUsbProfiles {
@@ -31,7 +30,7 @@ internal data class ObdUsbRow(val identity: ObdUsbIdentity, val label: String, v
 internal interface ObdUsbSerialDriver : Closeable {
     suspend fun configure(baud: Int)
     /** One full-speed packet (at most 64 bytes), including its two FTDI status bytes; null is a bounded timeout. */
-    fun readPacket(): ByteArray?
+    fun readPacket(timeoutMillis: Int = 100): ByteArray?
     fun write(bytes: ByteArray): Int
 }
 
@@ -41,6 +40,7 @@ internal class ObdUsbInbox(private val capacity: Int = 16 * 1024) {
     private var failure: IOException? = null
     private val wake = Channel<Unit>(Channel.CONFLATED)
     @Synchronized fun available() = bytes.size
+    @Synchronized fun failed() = failure != null
     @Synchronized fun poll(): Int? = if (bytes.isEmpty()) null else bytes.removeFirst()
     @Synchronized fun check() { failure?.let { throw it } }
     @Synchronized fun receive(packet: ByteArray) {
@@ -94,24 +94,34 @@ internal class ObdUsbLease(private val closeConnection: () -> Unit) : Closeable 
     }
 }
 
+/** USB polling and payload publication stay on the acquisition IO coroutine, without a separate producer. */
 internal class ObdUsbSerialLink(private val driver: ObdUsbSerialDriver) : ObdLink {
     private val inbox = ObdUsbInbox()
     private val closed = AtomicBoolean(false)
-    init {
-        thread(name = "obd-usb-reader", isDaemon = true) {
-            try {
-                while (!closed.get()) {
-                    val packet = driver.readPacket() ?: continue
-                    inbox.receive(packet)
-                    inbox.check()
-                }
-            } catch (error: IOException) { inbox.fail(error) }
-            catch (_: Exception) { inbox.fail(ObdTransportException("USB access was lost. Reconnect and grant access again")) }
+    private fun receive(timeoutMillis: Int) {
+        if (closed.get()) return
+        try { driver.readPacket(timeoutMillis)?.let(inbox::receive) }
+        catch (error: IOException) { inbox.fail(error); throw error }
+        catch (_: Exception) {
+            val error = ObdTransportException("USB access was lost. Reconnect and grant access again")
+            inbox.fail(error); throw error
         }
     }
-    override fun available() = inbox.available()
-    override fun pollReceived() = inbox.poll()
-    override suspend fun read() = inbox.read()
+    override fun available(): Int {
+        if (inbox.available() == 0 && !inbox.failed()) receive(1)
+        return inbox.available()
+    }
+    override fun pollReceived(): Int? {
+        if (inbox.available() == 0 && !inbox.failed()) receive(1)
+        return inbox.poll()
+    }
+    override suspend fun read(): Int {
+        inbox.check()
+        if (inbox.available() == 0) receive(100)
+        inbox.check()
+        if (inbox.available() == 0) throw SocketTimeoutException()
+        return inbox.read()
+    }
     override suspend fun write(bytes: ByteArray) {
         currentCoroutineContext().ensureActive()
         inbox.check()
@@ -161,3 +171,6 @@ internal class ObdUsbPermissionRoute(private val action: String, private val sel
         else -> null
     }
 }
+
+internal fun usbDetachAffectsAcquisition(transport: String, selected: ObdUsbIdentity?, detached: ObdUsbIdentity?) =
+    transport == "usb" && detached != null && selected == detached
