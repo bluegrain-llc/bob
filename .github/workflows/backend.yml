@@ -56,9 +56,10 @@ jobs:
           if ! command -v bwrap >/dev/null; then
             # Hosted runners have package indexes already. Refresh only if an
             # install fails (for example, because a cached version was removed).
-            if ! sudo apt-get install --yes --no-install-recommends bubblewrap; then
+            # The disposable runner needs no service/kernel restart scan.
+            if ! sudo env NEEDRESTART_SUSPEND=1 apt-get install --yes --no-install-recommends bubblewrap; then
               sudo apt-get update
-              sudo apt-get install --yes --no-install-recommends bubblewrap
+              sudo env NEEDRESTART_SUSPEND=1 apt-get install --yes --no-install-recommends bubblewrap
             fi
           fi
           # These tests exercise real bwrap isolation on this disposable runner.
