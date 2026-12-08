@@ -28,6 +28,7 @@ mod deepseek;
 mod diagnostics;
 mod elm_capture;
 mod environment;
+mod faults_readiness;
 mod freeze_frame;
 mod gemini;
 mod gemini_live;

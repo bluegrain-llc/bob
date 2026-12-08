@@ -10,9 +10,15 @@ struct Query {
     event_index: u8,
     message_offset: u32,
 }
-const LIMITS: &str = "Owner-supplied standard OBD interpretation candidates. Reported protocol/address and vehicle labels are unverified. Source ranges are encoding limits, not healthy ranges. Legacy checksum bytes are retained but unchecked. No outgoing route/session identity, installed engine/ECU fitment, complete module scan, vehicle connection, persistent derived observation or programming operation is established. Fault/readiness interpretation is separate. Retained Service02 frame00 quantities require earlier cause and support evidence from the same full ECU address/protocol/frame; outgoing routing remains unverified.";
+const LIMITS: &str = "Owner-supplied standard OBD interpretation candidates. Reported protocol/address and vehicle labels are unverified. Source ranges are encoding limits, not healthy ranges. Legacy checksum bytes are retained but unchecked. No outgoing route/session identity, installed engine/ECU fitment, complete module scan, vehicle connection, persistent derived observation or programming operation is established. Fault/readiness observations are per reply, with explicit support and completeness; no inspection eligibility or health verdict. Retained Service02 frame00 quantities require earlier cause and support evidence from the same full ECU address/protocol/frame; outgoing routing remains unverified.";
 
-fn support(events: &[Value], event_index: usize, protocol: u8, ecu: &str, pid: u8) -> Value {
+pub(super) fn support(
+    events: &[Value],
+    event_index: usize,
+    protocol: u8,
+    ecu: &str,
+    pid: u8,
+) -> Value {
     let mut base = 0_u8;
     let mut last = None;
     let mut checks = vec![];
@@ -134,7 +140,20 @@ pub(super) fn analyze(
         let matching = messages.iter().filter(|m| m["ecu"] == ecu).count();
         let mut row = json!({"message_index":index,"reply":message,"interpretation":null,"selected_value":null,
             "same_address_reply_count":matching,"source_integrity_verified":false,"support":null});
-        if freeze_frame::selected(request) {
+        if faults_readiness::selected(request) {
+            row.as_object_mut().unwrap().extend(
+                faults_readiness::row(
+                    doc,
+                    event_index,
+                    message,
+                    matching,
+                    incomplete.iter().any(|m| m["ecu"] == ecu),
+                )
+                .as_object()
+                .unwrap()
+                .clone(),
+            );
+        } else if freeze_frame::selected(request) {
             row["source_integrity_verified"] = json!(source.is_some());
             let freeze = freeze_frame::row(
                 doc,
@@ -321,6 +340,11 @@ pub(super) fn query_with_roots(
     } else {
         None
     };
+    let fault_source = if faults_readiness::selected(request) {
+        Some(faults_readiness::audit(root, request)?)
+    } else {
+        None
+    };
     let freeze_source = if freeze_frame::selected(request) {
         Some(freeze_frame::audit(root)?)
     } else {
@@ -332,6 +356,13 @@ pub(super) fn query_with_roots(
         q.message_offset as usize,
         source.as_ref(),
     )?;
+    if let Some(layout) = fault_source {
+        result["source_integrity_verified"] = json!(true);
+        result["fault_readiness_source"] = layout;
+        for row in result["results"].as_array_mut().unwrap() {
+            row["source_integrity_verified"] = json!(true);
+        }
+    }
     if let Some(layout) = freeze_source {
         result["source_integrity_verified"] = json!(true);
         result["formula_source_integrity_verified"] = json!(source.is_some());
@@ -454,7 +485,7 @@ mod tests {
             analyze(&doc, 0, 0, None).unwrap()["results"][0]["status"],
             "response_pending"
         );
-        let doc = json!({"events":[e("03","7E8 02 43 00\r",6)]});
+        let doc = json!({"events":[e("0112","7E8 03 41 12 00\r",6)]});
         assert_eq!(
             analyze(&doc, 0, 0, None).unwrap()["results"][0]["status"],
             "outside_selected_core_metric_scope"

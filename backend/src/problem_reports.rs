@@ -74,6 +74,7 @@ fn decoder_version() -> Value {
         include_bytes!("elm_capture.rs").as_slice(),
         include_bytes!("core_readings.rs").as_slice(),
         include_bytes!("freeze_frame.rs").as_slice(),
+        include_bytes!("faults_readiness.rs").as_slice(),
     ] {
         digest.update((bytes.len() as u64).to_be_bytes());
         digest.update(bytes);
@@ -81,6 +82,7 @@ fn decoder_version() -> Value {
     json!({"id":"native_standard_core_v1", "implementation_sha256":format!("{:x}",digest.finalize()),
         "source_review_sha256":hash(include_bytes!("../../diagnostics/standard-core-reviews.json")),
         "freeze_frame_review_sha256":hash(include_bytes!("../../diagnostics/emission-fault-reviews.json")),
+        "readiness_review_sha256":hash(include_bytes!("../../diagnostics/readiness-reviews.json")),
         "meaning":"Exact compiled analysis implementation and bundled source review at report submission; not a claim that this capture was decoded"})
 }
 fn open(root: &FsPath) -> Result<Connection, ApiError> {
