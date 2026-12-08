@@ -80,6 +80,7 @@ import java.util.UUID
     var ecuMenu by remember { mutableStateOf(false) }
     var syncing by remember { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
+    var reportsOpen by rememberSaveable { mutableStateOf(false) }
     var pending by remember(account) { mutableStateOf<JSONObject?>(null) }
     var status by remember { mutableStateOf("Choose an adapter profile and device, then discover ECUs.") }
     LaunchedEffect(transport, permissionRevision) {
@@ -146,6 +147,10 @@ import java.util.UUID
         if (prefs.serverUrl.isNotBlank() && prefs.token.isNotBlank()) refresh()
     }
     fun close() { job?.cancel(); dismiss() }
+    if (reportsOpen) {
+        ObdReports(prefs, pending, cars) { reportsOpen = false }
+        return
+    }
     AlertDialog(onDismissRequest = ::close, title = { Text("OBD-II adapters") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Select an adapter profile, discover ECUs, then choose a complete response address and read supported standard engine quantities. Other modules require separate sourced recipes.")
@@ -395,6 +400,7 @@ import java.util.UUID
                     }
                 }) { Text("Send capture to GarageAid") }
             }
+            OutlinedButton(enabled = loaded && !busy && !syncing, onClick = { reportsOpen = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Review problem reports") }
             if (busy || syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(status, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }

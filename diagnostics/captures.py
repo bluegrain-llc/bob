@@ -208,10 +208,17 @@ def compile_payload(payload):
         document = json.loads(payload, object_pairs_hook=_unique)
     except (UnicodeError, RecursionError) as error:
         raise ValueError("Invalid capture JSON encoding or nesting") from error
-    _keys(document, ("schema_version", "owner", "origin", "vehicle", "adapter", "events"), ("adapter_parameter_snapshot", "acquisition"))
+    _keys(document, ("schema_version", "owner", "origin", "vehicle", "adapter", "events"), ("adapter_parameter_snapshot", "acquisition", "provenance"))
     if type(document["schema_version"]) is not int or document["schema_version"] != 1 or document["origin"] not in ORIGINS:
         raise ValueError("Unknown capture schema/origin")
     owner_key(document["owner"])
+    if "provenance" in document:
+        p = document["provenance"]
+        _keys(p, ("app_version", "reader_sha256", "source_review_sha256"))
+        _label(p["app_version"], 32)
+        if any(not isinstance(p[k], str) or not re.fullmatch(r"[a-f0-9]{64}", p[k])
+               for k in ("reader_sha256", "source_review_sha256")):
+            raise ValueError("Invalid capture provenance")
     vehicle = document["vehicle"]
     _keys(vehicle, ("reference", "dataset", "year"), ("engine", "drivetrain"))
     _label(vehicle["reference"], 64)
@@ -288,6 +295,8 @@ def compile_payload(payload):
                "complete_event_count": sum(e["capture"]["capture_complete"] for e in compiled),
                "vehicle_verified": False, "trusted_measurement_validation": False, "metric_configuration_binding": "not_established",
                "programming_supported": False, "limits": LIMITS}
+    if 'provenance' in document:
+        summary['capture_provenance_claim'] = document['provenance']
     if 'acquisition' in document:
         claim = dict(document['acquisition'])
         if claim.get('setup_events'):

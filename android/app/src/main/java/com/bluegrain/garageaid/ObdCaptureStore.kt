@@ -44,7 +44,7 @@ internal class ObdCaptureStore(context: Context, account: String) {
             .put("protocol", event.protocol).put("request", event.request).put("text", event.text)) }
         val capture = JSONObject().put("schema_version", 1).put("origin", "local_reader_unverified")
             .put("vehicle", JSONObject().put("reference", vehicle.reference).put("dataset", vehicle.dataset).put("year", vehicle.year))
-            .put("adapter", read.adapter).put("events", events)
+            .put("adapter", read.adapter).put("events", events).put("provenance", obdProvenance())
         if (read.selectedEcu != null || read.setupEvents.isNotEmpty()) {
             capture.put("acquisition", JSONObject().put("protocol", read.selectedEcu?.protocol ?: read.discoveredProtocol ?: JSONObject.NULL)
                 .put("ecu", read.selectedEcu?.address ?: JSONObject.NULL)

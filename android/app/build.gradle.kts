@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.security.MessageDigest
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -21,6 +22,20 @@ fun configString(key: String): String {
     return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"")
         .replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t") + "\""
 }
+fun obdFingerprint(paths: List<String>): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    paths.forEach { path ->
+        digest.update(path.toByteArray(Charsets.UTF_8)); digest.update(0.toByte())
+        digest.update(rootProject.file("../$path").readBytes())
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
+}
+val obdReaderHash = obdFingerprint(listOf("android/app/src/main/java/com/bluegrain/garageaid/ObdReader.kt",
+    "android/app/src/main/java/com/bluegrain/garageaid/ObdPlan.kt", "android/app/src/main/java/com/bluegrain/garageaid/ObdTransport.kt",
+    "android/app/src/main/java/com/bluegrain/garageaid/ObdUsbSerial.kt", "android/app/src/main/java/com/bluegrain/garageaid/ObdUsb.kt",
+    "android/app/src/main/java/com/bluegrain/garageaid/ObdBluetooth.kt"))
+val obdSourceHash = MessageDigest.getInstance("SHA-256").digest(rootProject.file("../diagnostics/standard-core-reviews.json").readBytes())
+    .joinToString("") { "%02x".format(it) }
 android {
     namespace = "com.bluegrain.garageaid"
     compileSdk = 36
@@ -28,6 +43,8 @@ android {
         applicationId = "com.bluegrain.garageaid"
         minSdk = 30
         targetSdk = 36
+        buildConfigField("String", "OBD_READER_SHA256", "\"$obdReaderHash\"")
+        buildConfigField("String", "OBD_SOURCE_REVIEW_SHA256", "\"$obdSourceHash\"")
         versionCode = 25
         versionName = "0.9.0"
         // Parked until explicitly re-enabled in source; no runtime setting enables it.
@@ -65,6 +82,7 @@ dependencies {
     implementation("net.java.dev.jna:jna:5.18.1@aar")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

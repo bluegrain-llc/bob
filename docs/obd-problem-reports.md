@@ -1,0 +1,62 @@
+# Private OBD problem reports
+
+A saved capture can become a reviewed problem report from **OBD-II adapters →
+Review problem reports**. Saving a draft performs no network request. The guide
+explains what a private submission contains and offers the full JSON payload:
+raw replies and setup attempts, car/model/year and adapter claims, selected ECU
+and protocol, failure context, user notes and version fingerprints. Raw replies
+can contain a VIN or other identifiers. Submission goes to the authenticated
+GarageAid account, not to a public issue tracker. Sharing is a separate action.
+
+Reports work with successful, no-data, interrupted and discovery-only captures.
+Drafts are immutable and account-scoped in private phone storage. Closing the
+dialog, losing connectivity or losing the server response retains the draft.
+Explicit retry sends the same ID and content; the backend accepts an identical
+retry and rejects reuse with changed content. Local report pages keep older
+saved drafts reachable. Capture retention and report submission never run a
+new adapter read or replay accepted commands.
+
+The phone fingerprints the acquisition implementation and standard source-review
+file when it saves a new capture. The report separately records the reporter's
+current version. Older captures explicitly have unrecorded capture provenance;
+a current reporter does not establish a historical reader version. The server
+records its compiled standard-analysis implementation/source-review fingerprints
+at submission, without claiming that it decoded the raw evidence. Source-review
+content retains the pinned source revisions and hashes. All phone-supplied
+fingerprints and descriptions remain claims; hashes do not authenticate hardware.
+
+The server keeps owner-keyed reports and append-only outcomes, linked to the
+hash-checked immutable raw capture. A user can record worked, failed,
+inconclusive or correction outcomes with a private note. Outcomes update only
+that report's exact capture, source versions, ECU/protocol and claimed
+configuration applicability evidence. They never rewrite a source definition,
+mark a whole model/engine compatible, establish physical validation or produce
+a healthy-vehicle verdict. Live-user, simulator and unknown origins remain
+separate claims. Pending outcome content is saved before sending; explicit
+retry preserves its ID and original content. Recorded outcomes and their scope
+can be reviewed from the phone or read through the authenticated helper.
+
+`diagnostics.query` operation `problem_reports` lists ten compact owner-scoped
+summaries with an empty query. An exact report UUID returns the report, checked
+raw capture, outcomes and scoped applicability. Optional dataset/year filters
+remain exact supplied claims. The tool cannot submit or modify a report. The
+private HTTP interface uses `/v1/diagnostics/reports`, `/{id}`, `/{id}/outcomes`
+and `/{id}/export`. Report bodies are bounded at 320 KiB and outcomes at 4 KiB;
+each report allows at most 100 outcome revisions. Raw captures keep their
+existing 256 KiB/64-event bounds. Local phone report pages contain 20 drafts.
+
+**Prepare redacted shared export** obtains and previews a strict allowlisted
+summary. It includes only counts, fixed origin/operation/outcome categories and
+an interrupted flag, with explicit uncertainty. It omits raw bytes, notes, all
+free text, model/adapter labels, timestamps, car/report/owner IDs, capture hashes
+and version fingerprints. This deliberately avoids trying to recognize every
+VIN, serial or personal identifier in raw data. The separate Android share
+button opens the system chooser with only that preview. The private original
+and pending records remain saved.
+
+Automated verification covers failure/cancellation/retry persistence, strict
+schema and size checks, no-data/discovery-only reports, owner isolation,
+idempotence/conflicts, raw/report/outcome corruption, source-version separation,
+helper/HTTP parity, append-only scoped outcomes and allowlisted export. Physical
+vehicle reporting and Android system share UI remain later live validation;
+simulator preparation does not establish hardware compatibility.
