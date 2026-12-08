@@ -72,4 +72,19 @@ class ObdReportTest {
             file.writeBytes(ByteArray(320*1024+1));try{alice.reports();fail()}catch(_:IllegalArgumentException){}
         } finally {root.deleteRecursively()}
     }
+    @Test fun analysisPendingSaveIsImmutableAcrossReopenAndRetainedAfterFailure() {
+        val root=Files.createTempDirectory("analysis-test").toFile()
+        try {
+            val store=ObdReportStore(File(root,"alice")); val id=UUID.randomUUID().toString()
+            val request=JSONObject().put("id",UUID.randomUUID().toString()).put("review_sha256","a".repeat(64)).put("consent",true)
+            store.saveObservation(id,request)
+            val reopened=ObdReportStore(File(root,"alice"))
+            assertEquals(request.toString(),reopened.pendingObservation(id)!!.toString())
+            assertNull(ObdReportStore(File(root,"bob")).pendingObservation(id))
+            try { reopened.saveObservation(id,JSONObject(request.toString()).put("consent",false)); fail() } catch (_:IllegalStateException) { }
+            assertEquals(true,reopened.pendingObservation(id)!!.getBoolean("consent"))
+            reopened.observationSent(id,request);assertNull(reopened.pendingObservation(id))
+            assertEquals(1,File(root,"alice").listFiles()!!.count{it.name.endsWith(".analysis-sent")})
+        } finally {root.deleteRecursively()}
+    }
 }

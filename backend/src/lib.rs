@@ -35,6 +35,7 @@ mod gemini_live;
 mod honda_read;
 mod honda_suite_read;
 mod model_output;
+mod obd_observations;
 mod openai;
 mod phone_analysis;
 mod phone_diagnostics;
@@ -363,6 +364,30 @@ pub fn app(config: Config) -> anyhow::Result<Router> {
         .route(
             "/v1/diagnostics/captures",
             post(phone_diagnostics::upload).layer(DefaultBodyLimit::max(256 * 1024)),
+        )
+        .route(
+            "/v1/diagnostics/captures/{id}/observations",
+            get(obd_observations::history),
+        )
+        .route(
+            "/v1/diagnostics/observations/review",
+            post(obd_observations::review),
+        )
+        .route(
+            "/v1/diagnostics/observations",
+            post(obd_observations::save).layer(DefaultBodyLimit::max(4096)),
+        )
+        .route(
+            "/v1/diagnostics/observations/{id}",
+            get(obd_observations::inspect),
+        )
+        .route(
+            "/v1/diagnostics/observations/{id}/outcomes",
+            post(obd_observations::record_outcome).layer(DefaultBodyLimit::max(4096)),
+        )
+        .route(
+            "/v1/diagnostics/observations/{id}/export",
+            get(obd_observations::inspect),
         )
         .route(
             "/v1/diagnostics/reports",

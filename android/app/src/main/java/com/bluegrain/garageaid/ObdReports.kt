@@ -97,6 +97,13 @@ internal class ObdReportStore(private val directory: File) {
             Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } finally { temp.delete() }
     }
+    fun pendingObservation(id: String): JSONObject? = load("$id.analysis-pending")
+    fun saveObservation(id: String, request: JSONObject) { save("$id.analysis-pending", request, immutable = true) }
+    fun observationSent(id: String, request: JSONObject) {
+        save("$id.${request.getString("id")}.analysis-sent", request, immutable = true)
+        Files.deleteIfExists(file("$id.analysis-pending").toPath())
+    }
+    fun dismissObservation(id: String) { Files.deleteIfExists(file("$id.analysis-pending").toPath()) }
     companion object {
         private fun sha(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     }
@@ -217,6 +224,7 @@ internal class ObdReportStore(private val directory: File) {
                     status = "Private report submitted to your GarageAid account. Nothing was shared publicly."
                 } }) { Text(if (receipt == null) "I agree — submit private report" else "Retry same private report") }
                 if (receipt != null) {
+                    ObdObservationReview(prefs, account, receipt!!.getString("capture_id"), raw.getJSONArray("events").length(), store, id)
                     OutlinedButton(enabled = !busy, onClick = { runTask {
                         val detail = network { JSONObject(it.json("/v1/diagnostics/reports/$id")) }
                         check(detail.getJSONObject("report").getString("id") == id)

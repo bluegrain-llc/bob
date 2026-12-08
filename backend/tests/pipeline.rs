@@ -6375,3 +6375,446 @@ shutil.copyfile(source/'catalog.sqlite3',destination/'catalog.sqlite3')
     f.assert_clean();
     }).await.expect("authenticated fault-readiness test exceeded 60 seconds");
 }
+
+#[tokio::test]
+async fn reviewed_observations_and_later_outcomes_are_owner_scoped_and_exposed_read_only() {
+    use serde_json::{Value, json};
+    use sha2::{Digest, Sha256};
+    let script = r#"
+import json
+data=json.loads(sys.stdin.read());results=data.get('tool_results',[])
+if not results:
+    output={'answer':'','tool':'diagnostics.query','arguments':json.dumps(dict(operation='obd_observations',query='',dataset='',year=''))}
+elif 'raw_evidence' not in results[-1]['result']['results'][0]:
+    revision=results[-1]['result']['results'][0]['id']
+    output={'answer':'','tool':'diagnostics.query','arguments':json.dumps(dict(operation='obd_observations',query=revision,dataset='',year=''))}
+else:
+    result=results[-1]['result']['results'][0]
+    assert result['revision']['trusted_outcomes']==[] and result['outcomes'][0]['trusted_outcome'] is False
+    output={'answer':json.dumps(result),'tool':'none','arguments':'{}'}
+pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(json.dumps(output))
+"#;
+    let f = Fixture::new(script, Duration::ZERO, StatusCode::OK).await;
+    let http = reqwest::Client::builder()
+        .timeout(Duration::from_secs(20))
+        .build()
+        .unwrap();
+    let capture = json!({"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"private-car","dataset":"Ford-F-150","year":2000},"adapter":"simulator","events":[{"observed_at":"2026-12-08T12:00:00Z","protocol":6,"request":"010C","text":"NO DATA\r"}]});
+    let receipt: Value = http
+        .post(format!("{}/v1/diagnostics/captures", f.url))
+        .bearer_auth(&f.config.bearer_token)
+        .json(&capture)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let selection = json!({"capture_id":receipt["capture_id"],"event_index":0,"message_offset":0,"selected_ecu":null});
+    let preview_path = format!("{}/v1/diagnostics/observations/review", f.url);
+    assert_eq!(
+        http.post(&preview_path)
+            .json(&selection)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    let preview: Value = http
+        .post(&preview_path)
+        .bearer_auth(&f.config.bearer_token)
+        .json(&selection)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(preview["review"]["selected_values"], json!([]));
+    let mut request = json!({"schema_version":1,"id":uuid::Uuid::new_v4().to_string(),"parent_revision_id":null,"selection":selection,"review_sha256":preview["review_sha256"],"consent":false,"user_claims":{"evidence_origin":"simulator","outcome":"inconclusive","note":"private"}});
+    let path = format!("{}/v1/diagnostics/observations", f.url);
+    assert_eq!(
+        http.post(&path)
+            .bearer_auth(&f.config.bearer_token)
+            .json(&request)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::BAD_REQUEST
+    );
+    request["consent"] = json!(true);
+    let first: Value = http
+        .post(&path)
+        .bearer_auth(&f.config.bearer_token)
+        .json(&request)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(first["trusted_outcomes"], json!([]));
+    assert_eq!(
+        http.post(&path)
+            .bearer_auth(&f.config.bearer_token)
+            .json(&request)
+            .send()
+            .await
+            .unwrap()
+            .json::<Value>()
+            .await
+            .unwrap(),
+        first
+    );
+    let id = first["id"].as_str().unwrap();
+    let outcome = json!({"id":uuid::Uuid::new_v4().to_string(),"consent":true,"user_claims":{"evidence_origin":"live_user_connection","outcome":"correction","note":"later live report, still an unverified claim"}});
+    let outcome_path = format!("{path}/{id}/outcomes");
+    let outcome_saved: Value = http
+        .post(&outcome_path)
+        .bearer_auth(&f.config.bearer_token)
+        .json(&outcome)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(outcome_saved["revision_id"], id);
+    assert_eq!(outcome_saved["trusted_outcome"], false);
+    assert_eq!(
+        http.post(&outcome_path)
+            .bearer_auth(&f.config.bearer_token)
+            .json(&outcome)
+            .send()
+            .await
+            .unwrap()
+            .json::<Value>()
+            .await
+            .unwrap(),
+        outcome_saved
+    );
+    let store = rusqlite::Connection::open(f.config.work_root.with_extension("sqlite3")).unwrap();
+    let other = "other-observation-owner-token-0000000000000000";
+    store
+        .execute(
+            "INSERT INTO users(id,token_hash) VALUES(?1,?2)",
+            rusqlite::params![
+                uuid::Uuid::new_v4().to_string(),
+                Sha256::digest(other.as_bytes()).to_vec()
+            ],
+        )
+        .unwrap();
+    for endpoint in [
+        format!("{path}/{id}"),
+        format!("{path}/{id}/export"),
+        format!(
+            "{}/v1/diagnostics/captures/{}/observations",
+            f.url,
+            receipt["capture_id"].as_str().unwrap()
+        ),
+    ] {
+        assert_eq!(
+            http.get(&endpoint)
+                .bearer_auth(other)
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::NOT_FOUND
+        );
+    }
+    assert_eq!(
+        http.post(&preview_path)
+            .bearer_auth(other)
+            .json(&selection)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        http.post(&outcome_path)
+            .bearer_auth(other)
+            .json(&outcome)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    let detail: Value = http
+        .get(format!("{path}/{id}/export"))
+        .bearer_auth(&f.config.bearer_token)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(detail["outcomes"], json!([outcome_saved]));
+    assert_eq!(detail["raw_evidence"]["raw_integrity_verified"], true);
+    assert_eq!(detail["revision"], first);
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let helper = http
+        .post(format!("{}/v1/tools", f.url))
+        .bearer_auth(&f.config.bearer_token)
+        .json(&f.tool_body(
+            device,
+            session,
+            1,
+            "Read reviewed history",
+            "diagnostics.query",
+            json!({"operation":"obd_observations","query":id,"dataset":"","year":""}),
+        ))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(helper.status(), StatusCode::OK);
+    assert_eq!(helper.json::<Value>().await.unwrap()["results"][0], detail);
+    let ai = http
+        .post(format!("{}/v1/turns", f.url))
+        .bearer_auth(&f.config.bearer_token)
+        .json(&f.turn_body(
+            device,
+            session,
+            1,
+            "Read saved observation and later correction",
+        ))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(ai.status(), StatusCode::OK);
+    let ai: Value = ai.json().await.unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(ai["answer"].as_str().unwrap()).unwrap(),
+        detail
+    );
+    // Concurrent writers from the same reviewed parent yield one append and one stale-parent conflict.
+    let preview: Value = http
+        .post(&preview_path)
+        .bearer_auth(&f.config.bearer_token)
+        .json(&selection)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let mut a = request.clone();
+    a["id"] = json!(uuid::Uuid::new_v4().to_string());
+    a["parent_revision_id"] = preview["parent_revision_id"].clone();
+    let mut b = a.clone();
+    b["id"] = json!(uuid::Uuid::new_v4().to_string());
+    let (a, b) = tokio::join!(
+        http.post(&path)
+            .bearer_auth(&f.config.bearer_token)
+            .json(&a)
+            .send(),
+        http.post(&path)
+            .bearer_auth(&f.config.bearer_token)
+            .json(&b)
+            .send()
+    );
+    let mut statuses = vec![a.unwrap().status().as_u16(), b.unwrap().status().as_u16()];
+    statuses.sort();
+    assert_eq!(statuses, vec![200, 409]);
+}
+
+#[tokio::test]
+#[ignore = "requires retained source catalog via GARAGEAID_TEST_CATALOG"]
+async fn reviewed_positive_quantity_retains_sources_selections_and_history_after_source_changes() {
+    use serde_json::{Value, json};
+    let f = Fixture::new("", Duration::ZERO, StatusCode::OK).await;
+    let source = std::path::PathBuf::from(std::env::var("GARAGEAID_TEST_CATALOG").unwrap());
+    let data = f.config.diagnostics_root.as_ref().unwrap();
+    let review: Value = serde_json::from_slice(include_bytes!(
+        "../../diagnostics/standard-core-reviews.json"
+    ))
+    .unwrap();
+    for (name, folder) in [
+        ("obdb", "sources/SAEJ1979"),
+        ("python_obd", "references/brendan-w--python-OBD"),
+    ] {
+        for file in review["sources"][name]["hashes"]
+            .as_object()
+            .unwrap()
+            .keys()
+        {
+            let target = data.join(folder).join(file);
+            std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+            std::fs::copy(source.join(folder).join(file), target).unwrap();
+        }
+    }
+    std::fs::copy(
+        source.join("sources/SAEJ1979/provenance.json"),
+        data.join("sources/SAEJ1979/provenance.json"),
+    )
+    .unwrap();
+    std::fs::copy(source.join("catalog.sqlite3"), data.join("catalog.sqlite3")).unwrap();
+    let http = reqwest::Client::builder()
+        .timeout(Duration::from_secs(20))
+        .build()
+        .unwrap();
+    let capture = json!({"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"simulator","dataset":"Ford-F-150","year":2000},"adapter":"simulator","events":[
+        {"observed_at":"2026-12-08T12:00:00Z","protocol":6,"request":"0100","text":"7E8 06 41 00 00 10 00 00\r7E9 06 41 00 00 00 00 00\r"},
+        {"observed_at":"2026-12-08T12:00:01Z","protocol":6,"request":"010C","text":"7E8 04 41 0C 1A F8\r7E9 04 41 0C 00 00\r"}]});
+    let receipt: Value = http
+        .post(format!("{}/v1/diagnostics/captures", f.url))
+        .bearer_auth(&f.config.bearer_token)
+        .json(&capture)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let selection = json!({"capture_id":receipt["capture_id"],"event_index":1,"message_offset":0,"selected_ecu":"7E8"});
+    let preview_path = format!("{}/v1/diagnostics/observations/review", f.url);
+    let preview: Value = http
+        .post(&preview_path)
+        .bearer_auth(&f.config.bearer_token)
+        .json(&selection)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        preview["review"]["numerical_candidates"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(
+        preview["review"]["selected_values"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(preview["review"]["selected_values"][0]["value"], 1726.0);
+    assert_eq!(
+        preview["review"]["support_evidence"][0]["support"]["status"],
+        "advertised_in_earlier_same_address_reply"
+    );
+    assert_eq!(
+        preview["review"]["support_evidence"][1]["support"]["status"],
+        "not_advertised"
+    );
+    assert!(preview["review"]["numerical_candidates"][0]["interpretation"]["source"].is_object());
+    let path = format!("{}/v1/diagnostics/observations", f.url);
+    let mut request = json!({"schema_version":1,"id":uuid::Uuid::new_v4().to_string(),"parent_revision_id":null,"selection":selection,"review_sha256":preview["review_sha256"],"consent":true,"user_claims":{"evidence_origin":"simulator","outcome":"unreported","note":"positive populated preparation"}});
+    let first: Value = http
+        .post(&path)
+        .bearer_auth(&f.config.bearer_token)
+        .json(&request)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let id = first["id"].as_str().unwrap();
+    let file = data.join("sources/SAEJ1979/default.json");
+    let original = std::fs::read(&file).unwrap();
+    std::fs::write(&file, [original.as_slice(), b"changed"].concat()).unwrap();
+    assert_eq!(
+        http.post(&preview_path)
+            .bearer_auth(&f.config.bearer_token)
+            .json(&selection)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    request["id"] = json!(uuid::Uuid::new_v4().to_string());
+    request["parent_revision_id"] = json!(id);
+    assert_eq!(
+        http.post(&path)
+            .bearer_auth(&f.config.bearer_token)
+            .json(&request)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    let outcome = json!({"id":uuid::Uuid::new_v4().to_string(),"consent":true,"user_claims":{"evidence_origin":"live_user_connection","outcome":"correction","note":"physical report remains a claim"}});
+    let saved_outcome: Value = http
+        .post(format!("{path}/{id}/outcomes"))
+        .bearer_auth(&f.config.bearer_token)
+        .json(&outcome)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(saved_outcome["trusted_outcome"], false);
+    let export: Value = http
+        .get(format!("{path}/{id}/export"))
+        .bearer_auth(&f.config.bearer_token)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(export["revision"], first);
+    assert_eq!(export["outcomes"][0], saved_outcome);
+    std::fs::write(&file, original).unwrap();
+    let second: Value = http
+        .post(&path)
+        .bearer_auth(&f.config.bearer_token)
+        .json(&request)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(second["revision"], 2);
+    assert_eq!(second["parent_revision_id"], id);
+    assert_eq!(
+        http.get(format!("{path}/{id}/export"))
+            .bearer_auth(&f.config.bearer_token)
+            .send()
+            .await
+            .unwrap()
+            .json::<Value>()
+            .await
+            .unwrap(),
+        export
+    );
+}
