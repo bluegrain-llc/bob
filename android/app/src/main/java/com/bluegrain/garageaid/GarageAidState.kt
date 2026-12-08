@@ -150,6 +150,12 @@ class GarageAidPreferences(context: Context) {
             else if (data.getBoolean("local_transcription", true)) TranscriptionEngine.VOSK else TranscriptionEngine.OPENAI
         }
         set(value) { data.edit().putString("transcription_engine", value.name).apply() }
+    var obdTransport: String
+        get() = data.getString("obd_transport", "tcp")?.takeIf { it in listOf("tcp", "classic", "ble") } ?: "tcp"
+        set(value) { data.edit().putString("obd_transport", value).apply() }
+    var obdBluetoothAddress: String
+        get() = data.getString("obd_bluetooth_address", "").orEmpty()
+        set(value) { data.edit().putString("obd_bluetooth_address", value).apply() }
     var obdHost: String
         get() = data.getString("obd_host", "").orEmpty()
         set(value) { data.edit().putString("obd_host", value).apply() }

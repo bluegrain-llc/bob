@@ -2467,7 +2467,8 @@ one reported protocol/full ECU response header explicitly, then **Read and
 save** starts a fresh connection and checks that protocol and the selected
 address's support again. No automatic connection occurs when the screen opens.
 The port default is an editable convenience, not an adapter capability claim.
-No new permissions are added.
+TCP requires no new permissions. The same finite plan is also available through
+Classic SPP and the named OBDLink CX BLE profile; see the capability matrix below.
 
 The finite plan follows the selected ECU's `0100` → `0120` → `0140` support
 chain only when its preceding range advertises continuation. It conditionally
@@ -2485,10 +2486,10 @@ asserting physical ECU identity or establishing an OEM session. Complete CAN
 11/29-bit and legacy three-byte headers stay distinct. Legacy checksums remain
 unchecked. OEM routes and universal PID support are not assumed.
 
-The reader accepts only literal IPv4 endpoints, uses a three-second connect
-bound, eight-second per-command response bound, 90-second session bound and
+TCP accepts only literal IPv4 endpoints with a three-second connect bound. All
+profiles use an eight-second command bound, a 90-second session bound and
 8 KiB per reply. A session stops after its bounded raw budget to keep JSON
-within the 256 KiB upload limit. Cancellation closes the socket and saves
+within the 256 KiB upload limit. Cancellation closes the transport and saves
 completed replies plus any unfinished quantity response in private,
 account-scoped phone storage. Setup command attempts are retained separately,
 including unfinished `0100` and `ATDPN` replies, without assigning an unconfirmed
@@ -2497,7 +2498,7 @@ claim has no selected ECU; the protocol is null until confirmed. Discovery and
 interrupted setup-only captures may contain zero vehicle events; both require
 a bounded raw setup trace. Failure text preserves the
 recovery instruction, including a changed protocol requiring fresh discovery.
-**Cancel and keep partial capture** and closing
+**Cancel operation; keep received evidence** and closing
 the dialog preserve that partial capture. A later reconnect starts a fresh
 support plan, without appending to or replaying the old capture. No arbitrary
 command, fault-clear, actuator, OEM session, persistent parameter-write or
@@ -2507,7 +2508,7 @@ flashing API is exposed.
 reading if the adapter Wi-Fi has no internet; failed upload leaves the private
 local copy available for retry. Local archives preserve earlier snapshots,
 while the current screen exposes the latest snapshot for retry. An archive
-browser, Bluetooth, USB and platform Wi-Fi network binding are not implemented.
+browser, USB and platform Wi-Fi network binding are not implemented.
 
 The authenticated endpoint `POST /v1/diagnostics/captures` accepts bounded
 read-only snapshot claims, derives owner from server authorization and rejects
@@ -2641,3 +2642,65 @@ conversion-correctness proof or physical validation. Four explicit supplied
 source cases cover engine/CVT/body temperature and a KWP voltage field.
 See [Honda proof](../artifacts/obd-catalog/honda-path-verification.json) and
 [structural audit](../artifacts/obd-catalog/honda-structural-audit.json).
+
+
+## Android Bluetooth transport profiles
+
+In **Devices → OBD-II**, explicitly select **Bluetooth Classic · ELM SPP** or
+**BLE · OBDLink CX**. This is an advanced adapter setting, separate from initial
+setup. Explain and request Nearby devices access only here. Android 11 requires
+location permission for scanning; the app does not derive physical location.
+Denied access leaves Wi-Fi available. **Open GarageAid permission settings**
+opens this app’s settings; choose Permissions and allow Nearby devices (or
+Location for Android 11 scanning), return and retry. This also recovers when
+Android stops showing a permission prompt after repeated denial.
+Permission approval alone never scans, pairs, reads a vehicle or uploads data.
+
+Choose a paired device, scan for nearby devices, or enter a known Bluetooth
+address. Scans are bounded to 12 seconds for Classic and 8 seconds for BLE,
+with at most 64 entries; names do not establish adapter identity. **Pair selected
+adapter** starts Android's explicit pairing flow. It waits at most 30 seconds;
+cancelling the app's wait may leave the OS pairing dialog open. CX can also
+prompt for pairing when subscribing to its encrypted notification channel;
+the vendor limits new bonding to the first five minutes after power-on.
+
+| Profile | Required interface | Vehicle protocol scope |
+| --- | --- | --- |
+| Wi-Fi ELM TCP | Literal IPv4/port, ELM ASCII replies | Detected ELM protocols 1–9 |
+| Classic ELM SPP | Paired device, secure RFCOMM SPP UUID `00001101-0000-1000-8000-00805f9b34fb` | Detected ELM protocols 1–9, if actually supported |
+| OBDLink CX BLE `obdlink_cx_fff0` | Service FFF0; FFF1 notifications and CCCD; FFF2 acknowledged writes | ISO/KWP and CAN, ELM protocols 3–9; no J1850 |
+| Other BLE layouts | Unsupported until a separate sourced profile is added | Never inferred from a name or ELM version |
+| USB OBD | Not implemented | Separate follow-up |
+
+Bluetooth connections are explicit and finite. Classic connection establishment
+is bounded to 12 seconds and blocking writes to three seconds. BLE serializes
+connection, service discovery, profile validation, CCCD subscription and writes;
+each GATT callback has a 12-second bound, while an ELM command's eight-second
+bound includes its write acknowledgement. Default-MTU writes use chunks of at
+most 20 bytes. A failed write acknowledgement still retains notification bytes already
+received. Poll timeouts wait on wake signals; payload bytes remain in a
+synchronized queue until consumed. Notification and Classic fragments feed the
+same prompt/framing parser, per-ECU support plan and raw-retention path as TCP.
+A callback queue has 16 entries; each byte queue has a 16 KiB ceiling. Overflow,
+disconnect, missing/rejected callbacks, unsupported properties and permission
+loss fail visibly rather than selecting another profile. Bluetooth addresses
+are kept in local adapter preferences; capture metadata labels the selected
+profile as unverified without copying the address.
+
+Cancelled or interrupted reads preserve received setup/vehicle evidence in
+private storage. An explicit retry creates a new connection and repeats support
+discovery; it never resumes or replays the previous command stream automatically.
+Upload remains a separate owner-authenticated action. Tests use simulated
+Classic streams and GATT callbacks, including partial disconnects, cancellation,
+write deadlines, profile rejection, bounded queues and fresh reconnect. They do
+not establish physical adapter compatibility or OS pairing-dialog behavior.
+
+Profile evidence reviewed 2026-12-08:
+
+- [OBDLink CX developer notes](https://support.obdlink.com/support/solutions/articles/43000746707-obdlink-cx-adapter-notes), modified 2025-07-16: UART UUIDs, encrypted bonding, default ATT MTU and supported protocol families.
+- [Android Bluetooth permissions](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions): runtime Nearby devices and Android 11 scan permission requirements.
+- [Android Bluetooth connections](https://developer.android.com/develop/connectivity/bluetooth/connect-bluetooth-devices): RFCOMM connection, explicit pairing and close-to-cancel behavior.
+
+These references supply interface facts, not redistributed proprietary software
+or a promise of every OBDLink feature. Preparation remains read-only: no fault
+clearing, coding, actuator or programming commands are exposed.

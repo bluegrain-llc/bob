@@ -124,7 +124,7 @@ Owner observations expose compact per-ECU faults and frame metadata to the
 native AI/helper. Direct native freeze-frame formula execution and automatic same-ECU/frame/
 route support/cause/quantity joins remain work; a supplied quantity alone does
 not establish stored-frame validity. Four shared source issues remain visible.
-Wire VIN interpretation, observed installed-ECU binding and phone Bluetooth/USB acquisition remain incomplete. VIN11 source-candidate matching is a separate implemented research tool.
+Wire VIN interpretation, observed installed-ECU binding and phone USB acquisition remain incomplete. Classic SPP and the named OBDLink CX BLE profile are simulator-tested; other BLE layouts and physical compatibility remain unverified. VIN11 source-candidate matching is a separate implemented research tool.
 PID01 readiness is implemented; PID41/current-drive-cycle is outside its review.
 
 Transmission, ABS/ESC, airbag/SRS and body modules have separate source and

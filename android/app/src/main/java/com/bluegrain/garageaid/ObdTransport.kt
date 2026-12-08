@@ -1,0 +1,197 @@
+package com.bluegrain.garageaid
+
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.concurrent.thread
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.Closeable
+import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.net.SocketTimeoutException
+import java.util.concurrent.atomic.AtomicReference
+
+internal class ObdTransportException(message: String) : IOException(message)
+
+/** A fresh connection per discovery/read: reconnect never replays an accepted command. */
+internal interface ObdConnector {
+    val description: String
+    val protocols: IntRange get() = 1..9
+    suspend fun open(): ObdLink
+}
+internal interface ObdLink : Closeable {
+    fun available(): Int
+    fun pollReceived(): Int?
+    suspend fun read(): Int
+    suspend fun write(bytes: ByteArray)
+}
+internal class ObdTcpConnector(private val host: String, private val port: Int) : ObdConnector {
+    override val description = "User-configured ELM-compatible TCP endpoint, unverified"
+    override suspend fun open(): ObdLink = withContext(Dispatchers.IO) {
+        require(port in 1..65535 && Regex("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}").matches(host) && host.split('.').all { it.toInt() in 0..255 }) {
+            "Enter the adapter IPv4 address and port"
+        }
+        val socket = Socket()
+        try {
+            currentCoroutineContext().ensureActive()
+            socket.connect(InetSocketAddress(host, port), 3000)
+            socket.soTimeout = 100
+            val input = socket.getInputStream(); val output = socket.getOutputStream()
+            object : ObdLink {
+                override fun available() = input.available()
+                override fun pollReceived() = if (input.available() > 0) input.read().takeIf { it >= 0 } else null
+                override suspend fun read() = input.read()
+                override suspend fun write(bytes: ByteArray) { output.write(bytes); output.flush() }
+                override fun close() = socket.close()
+            }
+        } catch (error: Throwable) { socket.close(); throw error }
+    }
+}
+
+/** Bounded callback-to-reader queue; disconnect preserves the already received prefix. */
+internal class ObdBytePipe(private val capacity: Int = 16 * 1024) {
+    private val bytes = ArrayDeque<Int>()
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+    private var failure: IOException? = null
+    @Synchronized fun available() = bytes.size
+    @Synchronized fun poll(): Int? = if (bytes.isEmpty()) null else bytes.removeFirst()
+    @Synchronized fun receive(packet: ByteArray) {
+        if (failure != null || packet.isEmpty()) return
+        for (byte in packet) {
+            if (bytes.size == capacity) {
+                fail(ObdTransportException("Bluetooth response queue overflow. Reconnect the adapter"))
+                return
+            }
+            bytes.addLast(byte.toInt() and 255)
+        }
+        wake.trySend(Unit)
+    }
+    suspend fun read(): Int {
+        val until = System.nanoTime() + 100_000_000L
+        while (true) {
+            synchronized(this) {
+                poll()?.let { return it }
+                failure?.let { throw it }
+            }
+            // Only a wake token can race cancellation; payload stays in the synchronized queue.
+            val remaining = (until - System.nanoTime()) / 1_000_000
+            if (remaining <= 0 || withTimeoutOrNull(remaining) { wake.receive(); true } != true) throw SocketTimeoutException()
+        }
+    }
+    @Synchronized fun fail(error: IOException = ObdTransportException("The Bluetooth adapter disconnected")) {
+        if (failure == null) failure = error
+        wake.trySend(Unit)
+    }
+}
+
+internal object ObdCxProfile {
+    const val ID = "obdlink_cx_fff0"
+    const val SERVICE = "0000fff0-0000-1000-8000-00805f9b34fb"
+    const val NOTIFY = "0000fff1-0000-1000-8000-00805f9b34fb"
+    const val WRITE = "0000fff2-0000-1000-8000-00805f9b34fb"
+    const val CCCD = "00002902-0000-1000-8000-00805f9b34fb"
+    fun validate(notifyProperties: Int, writeProperties: Int, hasCccd: Boolean) {
+        if (notifyProperties and 0x10 == 0 || writeProperties and 0x08 == 0 || !hasCccd)
+            throw ObdTransportException("Unsupported BLE adapter: the OBDLink CX profile needs FFF1 notifications, its CCCD and FFF2 acknowledged writes")
+    }
+}
+
+/** Serial GATT operations; failed/missing callbacks cannot silently authorize the next step. */
+internal class ObdGattEvents {
+    private val events = Channel<Pair<String, Int>>(16)
+    private val failure = AtomicReference<IOException?>(null)
+    fun event(kind: String, status: Int) {
+        if (failure.get() != null) return
+        if (!events.trySend(kind to status).isSuccess) fail(ObdTransportException("Bluetooth callback queue overflow"))
+    }
+    fun fail(error: IOException) {
+        if (failure.compareAndSet(null, error)) events.close(error)
+    }
+    suspend fun await(kind: String, timeoutMillis: Long = 12_000) {
+        failure.get()?.let { throw it }
+        val event = withTimeoutOrNull(timeoutMillis) { events.receive() }
+        failure.get()?.let { throw it }
+        val error = when {
+            event == null -> ObdTransportException("Bluetooth $kind timed out. Pair the adapter and retry")
+            event.first != kind || event.second != 0 -> ObdTransportException("Bluetooth $kind failed (${event.first}, ${event.second}). Reconnect the adapter")
+            else -> null
+        }
+        if (error != null) { fail(error); throw error }
+    }
+}
+
+internal interface ObdGattDriver : Closeable {
+    val events: ObdGattEvents
+    val pipe: ObdBytePipe
+    fun begin(): Boolean
+    fun discover(): Boolean
+    fun prepareProfile()
+    fun subscribe(): Boolean
+    fun write(bytes: ByteArray): Boolean
+}
+
+/** Same handshake and ATT fragmentation for the Android driver and simulated GATT. */
+internal class ObdGattLink(private val driver: ObdGattDriver) : ObdLink {
+    suspend fun connect() {
+        if (!driver.begin()) throw ObdTransportException("Could not open BLE adapter")
+        driver.events.await("connect")
+        if (!driver.discover()) throw ObdTransportException("Could not discover BLE services")
+        driver.events.await("services")
+        driver.prepareProfile()
+        if (!driver.subscribe()) throw ObdTransportException("BLE subscription failed. Pair the adapter and retry")
+        driver.events.await("subscribe")
+    }
+    override fun available() = driver.pipe.available()
+    override fun pollReceived() = driver.pipe.poll()
+    override suspend fun read() = driver.pipe.read()
+    override suspend fun write(bytes: ByteArray) {
+        // Default ATT MTU is 23: acknowledged writes carry at most 20 bytes.
+        for (part in bytes.toList().chunked(20)) {
+            if (!driver.write(part.toByteArray())) throw ObdTransportException("Could not write the BLE command")
+            driver.events.await("write")
+        }
+    }
+    override fun close() {
+        driver.events.fail(ObdTransportException("BLE connection closed")); driver.pipe.fail()
+        driver.close()
+    }
+}
+
+internal suspend fun <T : Any> boundedBluetooth(close: () -> Unit, timeout: Long = 12_000, action: () -> T): T =
+    withTimeoutOrNull(timeout) {
+        suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation { runCatching(close) }
+            thread(name = "obd-bluetooth-operation", isDaemon = true) {
+                try { continuation.resume(action()) } catch (error: Exception) { continuation.resumeWithException(error) }
+            }
+        }
+    } ?: throw ObdTransportException("Bluetooth operation timed out. Reconnect the adapter")
+
+internal class ObdStreamLink(private val input: java.io.InputStream, private val output: java.io.OutputStream,
+    private val closeConnection: () -> Unit) : ObdLink {
+    private val pipe = ObdBytePipe()
+    init {
+        thread(name = "obd-bluetooth-reader", isDaemon = true) {
+            try {
+                val buffer = ByteArray(1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    pipe.receive(buffer.copyOf(count))
+                }
+                pipe.fail()
+            } catch (error: IOException) { pipe.fail(error) }
+        }
+    }
+    override fun available() = pipe.available()
+    override fun pollReceived() = pipe.poll()
+    override suspend fun read() = pipe.read()
+    override suspend fun write(bytes: ByteArray) { boundedBluetooth(closeConnection, 3000) { output.write(bytes); output.flush() } }
+    override fun close() { pipe.fail(); runCatching(closeConnection) }
+}
