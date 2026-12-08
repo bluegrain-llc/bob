@@ -46,6 +46,7 @@ class SetupGuideDeviceTest {
         try {
             val prefs = GarageAidPreferences(context)
             prefs.finishSetup(); prefs.helperName = "Sam"; prefs.setConfiguredCamera("camera:0")
+            prefs.obdTransport = "tcp"
             prefs.serverUrl = server.url("/").toString().trimEnd('/'); prefs.token = "obd-ui-fixture-00000000000000000000000000"
             GarageAidRuntime.state.value = GarageAidState(running = true, mode = ListeningMode.ASLEEP, status = "Asleep")
             val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -73,7 +74,7 @@ class SetupGuideDeviceTest {
             navigate("devices")
             findText("Photo and video camera").click()
             assertNull(device.findObject(By.text("Screen (photos only)")))
-            assertTrue(runBlocking { CameraInventory.list(context, prefs).toString().contains("\"id\":\"screen\"") })
+            assertTrue(runBlocking { withTimeout(10_000) { CameraInventory.list(context, prefs).toString().contains("\"id\":\"screen\"") } })
             screenshot(device, context, "camera-picker-without-screen.png")
             clickSetupText(device, "Cancel")
             navigate("media")
