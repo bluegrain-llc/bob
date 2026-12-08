@@ -1,5 +1,11 @@
 # OBD test cutoff — 2026-12-07
 
+This document preserves the historical preview introduced in
+[PR #49](https://github.com/bluegrain-llc/bob/pull/49), including its old package,
+credentials and fixed-reader instructions. For the current native app, supported
+adapter profiles, selected-ECU reads and private problem reports, use
+[the Android acquisition workflow and completion audit](obd-acquisition.md).
+
 Feature work stops at the verified Toyota VIN candidate milestone. The cutoff
 includes the earlier catalog, native AI/helper tools, owner phone capture and
 analysis, Toyota P5 interpretation, vehicle/route discovery and VIN matching.
