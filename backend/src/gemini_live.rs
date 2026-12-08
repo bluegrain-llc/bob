@@ -42,10 +42,11 @@ fn setup(config: &GeminiLiveConfig) -> Value {
         "Use only JSON with this schema: answer, tool (none for an answer), arguments (a JSON object encoded as a string).",
         "Reply with speech, without JSON. For actions call only garageaid_action with tool and arguments (a JSON object encoded as a string). Wait for the function result before answering. Do not claim an action succeeded until its result arrives. The question text in context is an approximate local hint; use the user's audio as the primary question. Do not speak technical context.",
     );
+    let grounding = "Visual grounding: You do not have a continuous camera stream. Every GarageAid request starts a new Live session. History and previous_tool_results are text and metadata only, not visible images. Never claim to see an object from those descriptions. For a request to inspect what the user is pointing at now, retake, or recheck the current scene, call garageaid_action with tool capture.photo and arguments {} in THIS request before answering, even when history contains an earlier successful capture. For a saved-photo question, reopen that photo with media.view_photo if its image is absent. Only describe actual image bytes supplied in this session, including images inside the matching function response. A previous assistant identification can be wrong; never use it as visual evidence. If no usable image is available, say so without inventing an object. Do not say you took a new photo until this request's capture result confirms it.";
     json!({"setup":{
         "model":format!("models/{}", config.model),
         "generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":config.voice}}}},
-        "systemInstruction":{"parts":[{"text":policy}]},
+        "systemInstruction":{"parts":[{"text":grounding},{"text":policy}]},
         "inputAudioTranscription":{},"outputAudioTranscription":{},
         "realtimeInputConfig":{"automaticActivityDetection":{"disabled":true}},
         "tools":[{"functionDeclarations":[{"name":"garageaid_action","description":"Request an allowed GarageAid action. Tool names and restrictions are listed in the system instructions.","behavior":"BLOCKING","parameters":{"type":"OBJECT","properties":{"tool":{"type":"STRING"},"arguments":{"type":"STRING"}},"required":["tool","arguments"]}}]}]
@@ -107,22 +108,28 @@ impl Session {
 
     async fn message(&mut self) -> Result<Value, ApiError> {
         loop {
-            match self.socket.next().await {
+            let value: Value = match self.socket.next().await {
                 Some(Ok(Message::Text(text))) if text.len() <= 2_000_000 => {
-                    let value: Value = serde_json::from_str(&text).map_err(|_| failed())?;
-                    if value.get("error").is_some() || value.get("goAway").is_some() {
-                        return Err(failed());
-                    }
-                    return Ok(value);
+                    serde_json::from_str(&text).map_err(|_| failed())?
                 }
-                Some(Ok(Message::Ping(data))) => self
-                    .socket
-                    .send(Message::Pong(data))
-                    .await
-                    .map_err(|_| failed())?,
-                Some(Ok(Message::Pong(_))) => {}
+                // Google also sends UTF-8 JSON in binary WebSocket frames.
+                Some(Ok(Message::Binary(bytes))) if bytes.len() <= 2_000_000 => {
+                    serde_json::from_slice(&bytes).map_err(|_| failed())?
+                }
+                Some(Ok(Message::Ping(data))) => {
+                    self.socket
+                        .send(Message::Pong(data))
+                        .await
+                        .map_err(|_| failed())?;
+                    continue;
+                }
+                Some(Ok(Message::Pong(_))) => continue,
                 _ => return Err(failed()),
+            };
+            if value.get("error").is_some() || value.get("goAway").is_some() {
+                return Err(failed());
             }
+            return Ok(value);
         }
     }
 
@@ -133,17 +140,27 @@ impl Session {
         wav: Option<&[u8]>,
         first: bool,
     ) -> Result<String, ApiError> {
-        let mut parts = if first {
-            vec![json!({"text":prompt})]
+        let pending = self.pending.take();
+        let mut parts = if first && pending.is_none() {
+            vec![json!({"text":format!(
+                "CURRENT REQUEST VISUAL EVIDENCE: {} image(s) supplied in this request. History and previous_tool_results do not supply image bytes. A fresh view requires a new capture.photo call; never reuse a historical capture or identification as the current view.\n\n{prompt}",
+                images.len()
+            )})]
         } else {
             Vec::new()
         };
-        for image in &images[self.sent_images..] {
-            parts.push(json!({"inlineData":{"mimeType":"image/jpeg","data":BASE64_STANDARD.encode(image)}}));
+        let mut image_refs = Vec::new();
+        for (index, image) in images.iter().enumerate().skip(self.sent_images) {
+            let mut data = json!({"mimeType":"image/jpeg","data":BASE64_STANDARD.encode(image)});
+            if pending.is_some() {
+                let name = format!("image-{index}.jpg");
+                data["displayName"] = json!(name);
+                image_refs.push(json!({"$ref":name}));
+            }
+            parts.push(json!({"inlineData":data}));
         }
         self.sent_images = images.len();
-        let pending = self.pending.take();
-        if !parts.is_empty() {
+        if pending.is_none() && !parts.is_empty() {
             self.send(json!({"clientContent":{"turns":[{"role":"user","parts":parts}],"turnComplete":first && wav.is_none()}})).await?;
         }
         if let Some(id) = pending {
@@ -161,7 +178,16 @@ impl Session {
                     object.remove(key);
                 }
             }
-            self.send(json!({"toolResponse":{"functionResponses":[{"id":id,"name":"garageaid_action","response":{"context":context}}]}})).await?;
+            let mut response =
+                json!({"id":id,"name":"garageaid_action","response":{"context":context}});
+            if !parts.is_empty() {
+                // Keep the returned images in the matching tool result. A separate
+                // user-content update can leave the resumed tool call without them.
+                response["parts"] = json!(parts);
+                response["response"]["images"] = json!(image_refs);
+            }
+            self.send(json!({"toolResponse":{"functionResponses":[response]}}))
+                .await?;
         } else if first && let Some(wav) = wav {
             let mut reader = hound::WavReader::new(Cursor::new(wav)).map_err(|_| failed())?;
             let pcm: Vec<u8> = reader
