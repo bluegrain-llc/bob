@@ -230,8 +230,8 @@ fn validate(c: &Capture) -> Result<(), ApiError> {
             .map_err(|_| ApiError::invalid())?;
         let valid_request = [
             "0100", "0101", "0105", "010C", "010D", "010F", "0110", "0111", "0120", "0140", "0160",
-            "0900", "0902", "0904", "0906", "03", "07", "0A", "020200", "020500", "020C00",
-            "020D00",
+            "0900", "0901", "0902", "0903", "0904", "0905", "0906", "03", "07", "0A", "020200",
+            "020500", "020C00", "020D00",
         ]
         .contains(&event.request.as_str())
             || core_readings::Snapshot::selected(&event.request);
@@ -448,6 +448,11 @@ pub(super) async fn upload(
         .await
         .map_err(|_| unavailable())?
         .map(Json)
+}
+
+#[cfg(test)]
+pub(super) fn retain_test(root: &Path, owner: &str, capture: Capture) -> Result<Value, ApiError> {
+    retain(root, owner, capture)
 }
 
 #[cfg(test)]

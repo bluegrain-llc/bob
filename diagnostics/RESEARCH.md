@@ -1665,3 +1665,14 @@ See [verification](../artifacts/obd-catalog/toyota-vin-verification.json),
 [reuse limits](NOTICE-Toyota-Catalog-Facts.txt). P3/P4 request placement, response
 and conversion semantics, observed identity selection, other module/vehicle
 coverage, broader phone acquisition and other OBD/firmware uses remain open.
+
+## Retained standard identity (issue37)
+
+The native phone-analysis tool and new owner-scoped
+`diagnostic_capture_identity` helper interpret reviewed CAN and legacy
+Service09 InfoTypes01–06. Counts, full headers, sequences, malformed/partial
+evidence, VIN syntax/check digit, CALID, CVN and firmware prefix contracts stay
+distinct. Exact historical Toyota CALID source matches retain independent
+model/year claims and missing/shared/conflicting states. No vehicle/engine or
+fitment is selected. [Runtime scope and verification](../docs/obd-standard-identity.md)
+distinguish generated/source preparation from later physical validation.

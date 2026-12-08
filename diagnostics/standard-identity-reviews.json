@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-12-08",
+  "source_sha256": {
+    "references/secdev--scapy/scapy/contrib/automotive/obd/iid/iids.py": "2ae05d61195ef2dfabc9abdd60649abcbea0707123b325cef6498e1cfbbe66af",
+    "references/secdev--scapy/LICENSE": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+    "references/brendan-w--python-OBD/obd/protocols/protocol_legacy.py": "ffaf79f3623995dd523f6afa77e4339d7905c3241a8e0014b7a6c2b1ade649bd",
+    "references/brendan-w--python-OBD/LICENSE": "a45d0bb572ed792ed34627a72621834b3ba92aab6e2cc4e04301dee7a728d753"
+  },
+  "sources": [
+    {
+      "provider": "SAE International",
+      "title": "J1979 APR2002",
+      "url": "https://law.resource.org/pub/us/cfr/ibr/005/sae.j1979.2002.pdf",
+      "sha256": "8772229037040be75c7997a4a604926fdcf45202a19f761e26072ad1221f3612",
+      "pdf_pages_one_based": [
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        54,
+        55,
+        94,
+        95
+      ],
+      "facts": "Legacy odd InfoTypes01/03/05 report message counts; even02/04/06 carry sequence1..N plus four data bytes. VIN5frames has3 leading00. CALID4frames per16bytes, trailing00 fill. CVN4bytes per frame. CAN02/04/06 use data-item counts and widths17/16/4; optional odd counts are1.",
+      "reuse": "Independent wire facts only. Copyrighted PDF/images/prose remain external; no document redistribution grant asserted."
+    },
+    {
+      "repository": "secdev/scapy",
+      "commit": "9192d1460fdf2770526394e3f26d2ea1e26f7409",
+      "path": "references/secdev--scapy/scapy/contrib/automotive/obd/iid/iids.py",
+      "license": "GPL-2.0-only",
+      "facts": "IID01/03/05 one count byte; IID02/04/06 count and fixed-width data items17/16/4."
+    },
+    {
+      "repository": "brendan-w/python-OBD",
+      "commit": "a378bdd81d58c67d08050e4244173a9a7dbda73d",
+      "path": "references/brendan-w--python-OBD/obd/protocols/protocol_legacy.py",
+      "license": "GPL-2.0-or-later",
+      "facts": "Complete3-byte legacy headers and sequence byte. Do not adopt its sorting, stripping or inferred source-ECU grouping."
+    },
+    {
+      "provider": "US Government Publishing Office",
+      "title": "49CFR565.13/15 and565.23/25,2024edition",
+      "url": "https://www.govinfo.gov/content/pkg/CFR-2024-title49-vol6/xhtml/CFR-2024-title49-vol6-part565.html",
+      "facts": "17uppercase characters excluding I/O/Q; position9 modulo11 transliteration check. Computational check only; market applicability, model/year and installed ECU identity are not inferred."
+    }
+  ],
+  "matching_scope": "Only exact CALID comparisons to the separately hash-checked Toyota T-SB-0247-12 Rev1 review. VIN source matching remains an explicit separate Toyota VIN11 tool; CVNs never become firmware fingerprints. Missing evidence is unknown; no vehicle/engine is selected."
+}

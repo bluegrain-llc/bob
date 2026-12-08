@@ -37,6 +37,7 @@ mod openai;
 mod phone_analysis;
 mod phone_diagnostics;
 mod problem_reports;
+mod standard_identity;
 mod store;
 mod toyota_did;
 mod toyota_legacy_read;
