@@ -344,6 +344,20 @@ mod tests {
         )
         .unwrap();
         assert!(!metrics["results"].as_array().unwrap().is_empty());
+        let app_map = query(
+            Some(&root),
+            &json!({"operation":"references","query":"reader-map:","dataset":"","year":""}),
+        )
+        .unwrap();
+        let app_rows = app_map["results"].as_array().unwrap();
+        assert_eq!(app_rows.len(), 5);
+        for row in app_rows {
+            assert_eq!(row["kind"], "reader_app_capability_map");
+            assert_eq!(row["vehicle_verified"], false);
+            assert_eq!(row["auto_execute"], false);
+            assert!(row["installed_binding"].is_null());
+            assert_eq!(row["provenance"]["reviewed_at"], "2026-12-08");
+        }
         for operation in ["plans", "evidence", "context", "readiness", "coverage_card"] {
             let result = query(
                 Some(&root),

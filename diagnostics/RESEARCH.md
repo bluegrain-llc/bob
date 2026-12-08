@@ -30,9 +30,11 @@ The open catalog described below comes from separately attributed sources.
 The inspected scanner envelope uses a binary `55AA` protocol; an ELM ASCII
 adapter cannot be substituted into that interface directly.
 
-Apple store searches did not establish a verified DiagZone equivalent. Similar
-names and related scanner apps do not establish identical software or coverage.
-iOS DiagZone parity remains unresolved.
+The [2026-12-08 capability/export review](../docs/reader-capabilities.md)
+separately pins the current Android offering and Apple reader identities.
+The official DiagZone portal explicitly excludes iOS; related Apple search
+results do not establish equivalent software or coverage. Activated packages
+and owner exports remain conditional unavailable evidence, not preparation gates.
 
 Earlier `artifacts/diagzone-research` scripts/counts are research prototypes.
 The maintained implementation is `diagnostics/`, with its current generated

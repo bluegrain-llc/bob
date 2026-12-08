@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from diagnostics import catalog, emission_faults, source_pack, standard_core
+from diagnostics import catalog, emission_faults, references, source_pack, standard_core
 
 
 class SourcePackTests(unittest.TestCase):
@@ -35,6 +35,13 @@ class SourcePackTests(unittest.TestCase):
             with closing(sqlite3.connect(root / name)) as db:
                 self.assertEqual(db.execute('PRAGMA integrity_check').fetchone(), ('ok',))
         self.assertTrue(catalog.search(root, 'engine', dataset='SAEJ1979'))
+        app_rows = references.search(root, 'reader-map:', kind='reader_app_capability_map')
+        self.assertEqual(len(app_rows), 5)
+        for row in app_rows:
+            self.assertFalse(row['vehicle_verified'])
+            self.assertFalse(row['auto_execute'])
+            self.assertIsNone(row['installed_binding'])
+        self.assertIn('diagnostics/reader-capabilities.json', first['changes']['recipe']['after'])
         states = first['optional_packs']
         self.assertEqual(states['readiness']['state'], 'verified_prerequisites')
         self.assertEqual(states['standard-identity']['state'], 'verified_prerequisites')

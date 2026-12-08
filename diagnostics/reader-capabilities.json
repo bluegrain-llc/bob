@@ -1,0 +1,371 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-12-08",
+  "issue": "https://github.com/bluegrain-llc/bob/issues/43",
+  "reuse": "Independently expressed factual app identity/capability/export map and evidence byte hashes only. No proprietary code, pages, databases, activated packages or owner sessions distributed. Purchasing access establishes no redistribution grant.",
+  "limits": "Source/feature preparation only. Mutable official pages reflect the dated snapshots; originals stay private/optional. No vehicle fitment, physical validation, verified current vendor export schema, importer or parity established. Later consented live connections/reports supply physical evidence; not a general preparation gate.",
+  "evidence": [
+    {
+      "id": "diagzone-home",
+      "url": "https://diagzone.org/",
+      "resolved_url": "https://diagzone.org/",
+      "sha256": "737c469309600875a1e93cdd6d831822c1c9040006d3a8c461a539906a422916",
+      "bytes": 395902,
+      "retrieved_at": "2026-12-08",
+      "redistributed": false
+    },
+    {
+      "id": "diagzone-activation",
+      "url": "https://diagzone.org/diagzone-activation/",
+      "resolved_url": "https://diagzone.org/diagzone-activation/",
+      "sha256": "8350ad7895b925e0e62c1fa2a277d91bbed3747292a51e2d7a8f92b40c59c9a1",
+      "bytes": 181079,
+      "retrieved_at": "2026-12-08",
+      "redistributed": false
+    },
+    {
+      "id": "carscanner-store",
+      "url": "https://apps.apple.com/us/app/car-scanner-elm-obd2/id1259933623",
+      "resolved_url": "https://apps.apple.com/us/app/car-scanner-elm-obd2/id1259933623",
+      "sha256": "a34608188fbe1026ee0b2770ab98c6119a5299b3aaf4908732932d8b18041f53",
+      "bytes": 660119,
+      "retrieved_at": "2026-12-08",
+      "redistributed": false
+    },
+    {
+      "id": "fusion-store",
+      "url": "https://apps.apple.com/us/app/obd-fusion/id650684932",
+      "resolved_url": "https://apps.apple.com/us/app/obd-fusion/id650684932",
+      "sha256": "817a542634aa741c261b7c9fcfa674284e7a1d60103443e6acc7e6b5118d6509",
+      "bytes": 638368,
+      "retrieved_at": "2026-12-08",
+      "redistributed": false
+    },
+    {
+      "id": "fusion-mobile",
+      "url": "https://www.obdsoftware.net/software/obdfusion",
+      "resolved_url": "https://www.obdsoftware.net/software/obdfusion",
+      "sha256": "6d3701fdaf8a7cb7d441ccd3ebc63b9f42bcf20426b16e631342ed393cca528d",
+      "bytes": 87870,
+      "retrieved_at": "2026-12-08",
+      "redistributed": false
+    },
+    {
+      "id": "apple-diagzone-search",
+      "url": "https://itunes.apple.com/search?term=diagzone&entity=software&country=us&limit=200",
+      "resolved_url": "https://itunes.apple.com/search?term=diagzone&entity=software&country=us&limit=200",
+      "sha256": "b401a1fc4ddf6cc1563ce61803cfea33e3e8bc3472c7e98117edadc2490c44b3",
+      "bytes": 1744886,
+      "retrieved_at": "2026-12-08",
+      "redistributed": false
+    },
+    {
+      "id": "carscanner-lookup",
+      "url": "https://itunes.apple.com/lookup?id=1259933623&country=us",
+      "sha256": "5b56f5c35edfae125912734c257943ca90da624cbeb64319ca1cb26f39cb3c3c",
+      "bytes": 11630,
+      "retrieved_at": "2026-12-08",
+      "redistributed": false
+    },
+    {
+      "id": "fusion-lookup",
+      "url": "https://itunes.apple.com/lookup?id=650684932&country=us",
+      "sha256": "4fa2f0091c8384796fa3f743abed8216edae5788ee8f344308084f630481cb3f",
+      "bytes": 13821,
+      "retrieved_at": "2026-12-08",
+      "redistributed": false
+    },
+    {
+      "id": "diagzone-initial-apk-inspection",
+      "url": null,
+      "path": "artifacts/diagzone-research/initial-apk-inspection.json",
+      "sha256": "931dd67383548ba76413993f45f870024fc7b7cc031036008de58d1fa2a1ae37",
+      "bytes": 13803,
+      "retrieved_at": "2026-12-08",
+      "inspected_at": "2026-12-07",
+      "redistributed": false
+    },
+    {
+      "id": "diagzone-findings",
+      "url": null,
+      "path": "artifacts/diagzone-research/findings.json",
+      "sha256": "24f3bd73543928000f5f2f6952060918a419639a929e4dd8c2c1f685677f6908",
+      "bytes": 11129,
+      "retrieved_at": "2026-12-08",
+      "inspected_at": "2026-12-07",
+      "redistributed": false
+    },
+    {
+      "id": "carscanner-recording",
+      "url": "https://www.carscanner.info/records/",
+      "sha256": "39e0e426b2f04ad99ae83b4dcd5d1db2334b3b8ad592a67027e8488f4ae0c57d",
+      "bytes": 86134,
+      "retrieved_at": "2026-12-08",
+      "published_at": "2019-01-18",
+      "updated_at": "2022-05-11",
+      "redistributed": false
+    },
+    {
+      "id": "diagzone-offered-apk",
+      "url": "https://cdn.diagzone.org/apks/diagzone-apks/diagzone_latest_version.apk",
+      "resolved_url": "https://cdn.diagzone.org/apks/diagzone-apks/diagzone_latest_version.apk",
+      "retrieved_at": "2026-12-08",
+      "sha256": "22f03b072b4a3cb67d1202cdd0e3698a7e10522ff2dcbb6ec6ba6b93252209fb",
+      "bytes": 68365802,
+      "redistributed": false
+    }
+  ],
+  "reviews": [
+    {
+      "id": "reader-map:diagzone-android",
+      "source_id": "diagzone-pro-v2",
+      "application": "DiagZone Pro V2 Android",
+      "identity": {
+        "inspected_package": "com.diagzone.pro.v2",
+        "inspected_version": "2.00.033",
+        "apk_sha256": "22f03b072b4a3cb67d1202cdd0e3698a7e10522ff2dcbb6ec6ba6b93252209fb",
+        "offered_latest_label": "DIAGZONE VERSION 2.00.0033",
+        "offered_stable_label": "DIAGZONE_PRO_V2_200027",
+        "offered_artifact_matches_inspected_apk": true,
+        "signature_origin_verified": false,
+        "executed": false,
+        "offered_manifest_package": "com.diagzone.pro.v2",
+        "offered_manifest_version": "2.00.033",
+        "offered_manifest_version_code": 2033,
+        "manifest_min_sdk": 21,
+        "manifest_target_sdk": 25,
+        "cryptographic_apk_signature_verified": false,
+        "certificate_sha256": "5ee51f82651ec5bd06b5930c134131dea94cd01f866a00c689e3f5555a91aed4",
+        "certificate_origin_verified": false
+      },
+      "platform_scope": "Portal states Android only, Android 7–13 and Android 14 with 32-bit support. No iOS product is offered there. APK manifest minSdk 21/targetSdk 25 are static build metadata, not verified runtime compatibility.",
+      "module_scope": "Static interfaces include module-labeled DTCs and live-data names/values/units/help/status/reference fields. Activated VEHICLES/LUDC packages were unavailable; exact manufacturer/module/year coverage is unknown.",
+      "live_data_scope": "Base interfaces establish shapes, not PID requests, conversions or installed ECU support.",
+      "service_scope": "No activated service procedure verified. A UI/interface name does not establish execution, safety or coverage.",
+      "adapter_requirements": "Portal uses serial-matched supported connectors and Bluetooth. Inspected55AA binary envelope is not ELM ASCII; generic ELM cannot substitute into that interface. This does not restrict GarageAid independent generic routes.",
+      "export_boundary": "Native recording interfaces name metadata, DTC, freeze-frame, readiness and streams. No owner session/export supplied; binary layout, actual export UI and public SDK are unverified.",
+      "garageaid_import": "unavailable_no_diagzone_session_parser",
+      "gaps": [
+        {
+          "id": "DZ-PACKAGES",
+          "state": "conditional_owner_evidence_unavailable",
+          "needed_evidence": "DiagZone activated manufacturer/version manifests and lawful owner-provided package or extracted factual session metadata.",
+          "next_action": "Inventory names/hashes/versions privately without execution or activation bypass; separate factual request/route/units from proprietary implementation/database. Review reuse rights before any tracked extraction."
+        },
+        {
+          "id": "DZ-RECORDING",
+          "state": "conditional_owner_evidence_unavailable",
+          "needed_evidence": "One consented export with exact app/package versions, export type and provenance.",
+          "next_action": "Inspect magic/version, metadata, units/times/status/module boundaries and redaction; compare displayed records with retained raw frames when present. Do not claim a parser from JNI method names."
+        }
+      ],
+      "evidence_ids": [
+        "diagzone-home",
+        "diagzone-activation",
+        "diagzone-initial-apk-inspection",
+        "diagzone-findings",
+        "diagzone-offered-apk"
+      ]
+    },
+    {
+      "id": "reader-map:diagzone-ios-identity",
+      "source_id": "diagzone-pro-v2",
+      "application": "DiagZone iOS identity check",
+      "identity": {
+        "verified_app_store_id": null,
+        "verified_publisher": null,
+        "verified_bundle_id": null,
+        "verified_version": null,
+        "storefront": "US",
+        "search_term": "diagzone",
+        "search_result_count": 177,
+        "exact_diagzone_name_matches": 0
+      },
+      "platform_scope": "Official portal explicitly says not on iOS. Apple US software search returned related apps but no exact DiagZone name; search is not a global absence proof.",
+      "module_scope": "No verified DiagZone iOS module scope. ThinkDiag+, EasyDiag4, Car Scanner and other search results are different identities, not equivalents.",
+      "live_data_scope": "unverified_for_diagzone_ios",
+      "service_scope": "unverified_for_diagzone_ios",
+      "adapter_requirements": "unverified_for_diagzone_ios",
+      "export_boundary": "No verified DiagZone iOS export format or SDK.",
+      "garageaid_import": "unavailable_no_verified_product_or_sample",
+      "gaps": [
+        {
+          "id": "IOS-IDENTITY",
+          "state": "no_verified_diagzone_ios_product",
+          "needed_evidence": "Exact Apple storefront ID, publisher and bundle/version if a future claim appears.",
+          "next_action": "Verify publisher relationship and app capabilities independently; never promote a related name or shared connector to equivalence."
+        }
+      ],
+      "evidence_ids": [
+        "diagzone-home",
+        "apple-diagzone-search"
+      ]
+    },
+    {
+      "id": "reader-map:car-scanner-ios",
+      "source_id": "car-scanner",
+      "application": "Car Scanner ELM OBD2 iOS",
+      "identity": {
+        "app_store_id": 1259933623,
+        "bundle_id": "ovz.Car-Scanner",
+        "seller": "Stanislav Svistunov",
+        "version": "2.2.61",
+        "version_released_at": "2026-12-02T16:22:37Z",
+        "minimum_ios": "13.0"
+      },
+      "module_scope": "Standard engine/emissions plus profile-dependent enhanced data; no all-module/year promise. Not a DiagZone equivalent.",
+      "live_data_scope": "Dashboard, custom enhanced PIDs, freeze-frame and Mode 06/readiness advertised; ECU support varies.",
+      "service_scope": "DTC clearing and selected VAG MQB/PQ26 coding advertised; not imported or executed by GarageAid.",
+      "adapter_requirements": "iOS listing requires Wi-Fi or Bluetooth LE ELM327-compatible adapter; generic Bluetooth Classic is not established by this listing.",
+      "export_boundary": "Vendor recording guide (2019, updated 2022) describes CSV/BRC export, BRC-only reimport. Numeric recording includes displayed data and dependencies; text is omitted. Current-version sample/schema unverified.",
+      "garageaid_import": "unavailable_no_csv_or_brc_parser",
+      "gaps": [
+        {
+          "id": "CS-CSV",
+          "state": "missing_sample_and_importer",
+          "needed_evidence": "Consented current-version CSV and recording/profile metadata.",
+          "next_action": "Specify delimiter/locale, timestamp/timezone, units, missing/duplicate samples and calculated versus observed channels. Keep text omissions and unknown ECU/route explicit; add bounded fixtures before implementing observation-only import."
+        },
+        {
+          "id": "CS-BRC",
+          "state": "proprietary_format_unverified",
+          "needed_evidence": "Lawfully supplied BRC and documented permission/format.",
+          "next_action": "Prefer vendor CSV export for numeric observations; retain original hash privately. BRC-only vendor reimport is not a GarageAid decoder contract."
+        },
+        {
+          "id": "ENHANCED-ROUTES",
+          "state": "missing_exact_profile_binding",
+          "needed_evidence": "Exact make/model/year/engine/ECU/software, module, read request/reply and route/session evidence.",
+          "next_action": "Compare independent named module cards and licensed catalog first. Add only source-qualified read recipes with generated/simulator positives/negatives; no all-trim promotion, writes or proprietary-hardware prerequisite where a reviewed generic route works."
+        }
+      ],
+      "evidence_ids": [
+        "carscanner-store",
+        "carscanner-lookup",
+        "carscanner-recording"
+      ]
+    },
+    {
+      "id": "reader-map:obd-fusion-ios",
+      "source_id": "obd-fusion",
+      "application": "OBD Fusion iOS",
+      "identity": {
+        "app_store_id": 650684932,
+        "bundle_id": "net.obdsoftware.obdfusion",
+        "seller": "OCTECH LLC",
+        "version": "7.6.0",
+        "version_released_at": "2026-11-29T18:25:30Z",
+        "minimum_ios": "17.0"
+      },
+      "module_scope": "Standard OBD; optional enhanced add-ons advertise ABS, airbag, transmission, 4x4 and body for supported vehicles. Exact vehicle/module must be checked separately; not DiagZone parity.",
+      "live_data_scope": "Live PIDs, freeze-frame, readiness, Mode05/06 and identity advertised; additional enhanced parameters require relevant add-on/vehicle.",
+      "service_scope": "Read/clear DTC advertised; no general actuator/coding/flashing scope established by reviewed mobile sources.",
+      "adapter_requirements": "Mobile vendor supports ELM-compatible Wi-Fi/BLE and supported MFi (e.g. MX+); generic Bluetooth Classic ELM is excluded on iOS. Do not transfer desktop hardware/add-on requirements.",
+      "export_boundary": "Mobile sources advertise CSV logging and shareable diagnostic reports. iOS 7.1.0 release notes describe user-defined PID export and dashboard import/export; enhanced add-on references are not independent definitions. File schemas/raw bus content unverified.",
+      "garageaid_import": "unavailable_no_fusion_csv_report_or_pid_parser",
+      "gaps": [
+        {
+          "id": "OF-EXPORTS",
+          "state": "missing_sample_and_importer",
+          "needed_evidence": "Consented mobile CSV/report/user-defined-PID export with app version and selected vehicle/add-on.",
+          "next_action": "Review each distinct schema; preserve report module/status versus numeric log facts. Validate any user-owned definition license and exact request/route/formula before a profile; never extract the purchased enhanced database by assumption."
+        },
+        {
+          "id": "ENHANCED-ROUTES",
+          "state": "missing_exact_profile_binding",
+          "needed_evidence": "Exact make/model/year/engine/ECU/software, module, read request/reply and route/session evidence.",
+          "next_action": "Compare independent named module cards and licensed catalog first. Add only source-qualified read recipes with generated/simulator positives/negatives; no all-trim promotion, writes or proprietary-hardware prerequisite where a reviewed generic route works."
+        }
+      ],
+      "evidence_ids": [
+        "fusion-store",
+        "fusion-lookup",
+        "fusion-mobile"
+      ]
+    },
+    {
+      "id": "reader-map:garageaid-boundary",
+      "source_id": "garageaid",
+      "application": "GarageAid current AI/helper and local MCP boundaries",
+      "module_scope": "Native/AI diagnostics.module_reads and MCP diagnostic_module_reads expose four named source cards; supplied-reply interpretation, not Android enhanced acquisition. See docs/obd-named-modules.md.",
+      "live_data_scope": "Android bounded standard-emissions acquisition and retained raw capture analysis; independent reviewed source formulas stay separate from vendor displays.",
+      "service_scope": "Current module functions do not clear codes, actuate, code, unlock or flash; service ideas remain references.",
+      "adapter_requirements": "Use the reviewed generic ELM route when protocol, ECU addressing, filtering and flow control allow it; extra buses/transceivers require their actual hardware. No purchase requirement follows from another app licensing its connector.",
+      "export_boundary": "Native capture import and append-only owner problem reports accept their own bounded JSON contracts, not arbitrary CSV/BRC/DiagZone files. Formatted values cannot reconstruct absent bus replies, ECU identity, request, route or DTC status.",
+      "garageaid_import": "own_capture_and_problem_report_schemas_only",
+      "gaps": [
+        {
+          "id": "OBSERVATION-ADMISSION",
+          "state": "future_import_contract_needed",
+          "needed_evidence": "A reviewed vendor sample with provenance and consent; no sample currently supplied.",
+          "next_action": "Keep original bytes private, bound size/rows, treat content as data, redact identifiers/location, preserve source/channel/unit/time. Keep missing raw route/status unknown and observations separate from metric definitions/installed bindings; add failure/negative fixtures before importer release."
+        },
+        {
+          "id": "ENHANCED-ROUTES",
+          "state": "missing_exact_profile_binding",
+          "needed_evidence": "Exact make/model/year/engine/ECU/software, module, read request/reply and route/session evidence.",
+          "next_action": "Compare independent named module cards and licensed catalog first. Add only source-qualified read recipes with generated/simulator positives/negatives; no all-trim promotion, writes or proprietary-hardware prerequisite where a reviewed generic route works."
+        }
+      ],
+      "evidence_ids": [],
+      "repository_evidence": [
+        "docs/obd-acquisition.md",
+        "docs/obd-named-modules.md",
+        "docs/obd-problem-reports.md",
+        "diagnostics/captures.py",
+        "diagnostics/mcp.py",
+        "backend/src/diagnostics.rs"
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "id": "DZ-PACKAGES",
+      "state": "conditional_owner_evidence_unavailable",
+      "needed_evidence": "DiagZone activated manufacturer/version manifests and lawful owner-provided package or extracted factual session metadata.",
+      "next_action": "Inventory names/hashes/versions privately without execution or activation bypass; separate factual request/route/units from proprietary implementation/database. Review reuse rights before any tracked extraction."
+    },
+    {
+      "id": "DZ-RECORDING",
+      "state": "conditional_owner_evidence_unavailable",
+      "needed_evidence": "One consented export with exact app/package versions, export type and provenance.",
+      "next_action": "Inspect magic/version, metadata, units/times/status/module boundaries and redaction; compare displayed records with retained raw frames when present. Do not claim a parser from JNI method names."
+    },
+    {
+      "id": "IOS-IDENTITY",
+      "state": "no_verified_diagzone_ios_product",
+      "needed_evidence": "Exact Apple storefront ID, publisher and bundle/version if a future claim appears.",
+      "next_action": "Verify publisher relationship and app capabilities independently; never promote a related name or shared connector to equivalence."
+    },
+    {
+      "id": "CS-CSV",
+      "state": "missing_sample_and_importer",
+      "needed_evidence": "Consented current-version CSV and recording/profile metadata.",
+      "next_action": "Specify delimiter/locale, timestamp/timezone, units, missing/duplicate samples and calculated versus observed channels. Keep text omissions and unknown ECU/route explicit; add bounded fixtures before implementing observation-only import."
+    },
+    {
+      "id": "CS-BRC",
+      "state": "proprietary_format_unverified",
+      "needed_evidence": "Lawfully supplied BRC and documented permission/format.",
+      "next_action": "Prefer vendor CSV export for numeric observations; retain original hash privately. BRC-only vendor reimport is not a GarageAid decoder contract."
+    },
+    {
+      "id": "OF-EXPORTS",
+      "state": "missing_sample_and_importer",
+      "needed_evidence": "Consented mobile CSV/report/user-defined-PID export with app version and selected vehicle/add-on.",
+      "next_action": "Review each distinct schema; preserve report module/status versus numeric log facts. Validate any user-owned definition license and exact request/route/formula before a profile; never extract the purchased enhanced database by assumption."
+    },
+    {
+      "id": "ENHANCED-ROUTES",
+      "state": "missing_exact_profile_binding",
+      "needed_evidence": "Exact make/model/year/engine/ECU/software, module, read request/reply and route/session evidence.",
+      "next_action": "Compare independent named module cards and licensed catalog first. Add only source-qualified read recipes with generated/simulator positives/negatives; no all-trim promotion, writes or proprietary-hardware prerequisite where a reviewed generic route works."
+    },
+    {
+      "id": "OBSERVATION-ADMISSION",
+      "state": "future_import_contract_needed",
+      "needed_evidence": "A reviewed vendor sample with provenance and consent; no sample currently supplied.",
+      "next_action": "Keep original bytes private, bound size/rows, treat content as data, redact identifiers/location, preserve source/channel/unit/time. Keep missing raw route/status unknown and observations separate from metric definitions/installed bindings; add failure/negative fixtures before importer release."
+    }
+  ]
+}

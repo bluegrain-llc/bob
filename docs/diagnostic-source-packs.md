@@ -14,6 +14,11 @@ in the build fingerprint. This does not make the full optional Honda/OEM
 catalog available or assign those source examples to an installed vehicle.
 The public input lock remains the same 15-file standard selection; owner-local
 OEM databases, raw captures and private reports are excluded.
+The reference index also includes five independently expressed, dated
+[reader capability/export maps](reader-capabilities.md), with source hash
+receipts and explicit missing importer/profile evidence. Their tracked facts
+are covered by the recipe fingerprint; no original vendor pages, activated
+packages or owner sessions are included.
 
 From the repository root:
 
