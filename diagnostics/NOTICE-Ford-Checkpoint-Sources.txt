@@ -1,0 +1,41 @@
+Ford F-150 and Explorer checkpoint preparation
+
+The ford-evidence/manifest.json file attributes each redistributed source file
+with its URL, revision, byte size and SHA-256. Runtime reads verify these bytes.
+This is a small selection from retained evidence, not a new vehicle-fitment list.
+
+OBDb/Ford-F-150, commit 7d4be545db0e1019a528389f673b0642e23b75c4:
+https://github.com/OBDb/Ford-F-150
+OBDb/Ford-Explorer, commit 516847b89816d6ed848369f63a4cda44cf78c227:
+https://github.com/OBDb/Ford-Explorer
+OBDb/SAEJ1979, commit 1abdef6ae0c1b9134c8f2a10911a9daa1354649d:
+https://github.com/OBDb/SAEJ1979
+Its full command signal geometry supplies selected core response bounds.
+Original default.json, selected YAML cases and LICENSE files are reproduced
+unchanged. Definitions, source examples and derived reference facts retain
+CC-BY-SA-4.0 attribution and applicable share-alike terms:
+https://creativecommons.org/licenses/by-sa/4.0/
+The extracted checkpoint/selector relationships and replay results are local
+interpretations. They are not upstream claims of installed US engine fitment.
+Upstream requests contact before product launch; no launch or email occurs here.
+
+commaai/opendbc, commit 7ee5b97b6e8b6d456c2c257bf55ec481d99de42c:
+https://github.com/commaai/opendbc
+Original MIT license and selected Ford source files are retained unchanged with
+their copyright notices. They are parsed as reference data, never imported or
+executed. Non-engine firmware does not identify an installed engine PCM.
+
+DOE/EPA Fuel Economy data:
+https://www.fueleconomy.gov/feg/epadata/vehicles.csv.zip
+The selected 103 public factual rows retain their per-row URLs, original snapshot
+hash and retrieval timestamp. They describe test configurations, not production
+counts or individual VIN/ECU fitment. Unrelated website content is not included.
+
+Ford manufacturer OBD operation summaries are independently summarized in
+ford-configuration-reviews.json with original URLs, hashes, revision descriptions
+and reviewed page locators. Publisher PDFs are not redistributed. Their gasoline
+monitor descriptions do not supply a diesel or enhanced-diagnostic fitment grant.
+
+Selected ScanGauge numeric recipe facts retain their existing source reviews,
+qualifiers, signedness/fuel-level holds and provenance. Copyrighted vendor pages
+are not redistributed. See README.md, “Selected ScanGauge Ford and GM recipes,” for reuse limits.

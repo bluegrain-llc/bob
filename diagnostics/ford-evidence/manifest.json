@@ -1,0 +1,324 @@
+{
+  "schema_version": 1,
+  "id": "ford-checkpoints-v1",
+  "files": {
+    "Ford-F-150/default.json": {
+      "sha256": "00b853ed70b1ce2974bb6f3e94c6f51bb6d33f7a8fa58efb6673cc0da1a843e9",
+      "bytes": 40499,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-F-150",
+        "commit": "7d4be545db0e1019a528389f673b0642e23b75c4",
+        "url": "https://raw.githubusercontent.com/OBDb/Ford-F-150/7d4be545db0e1019a528389f673b0642e23b75c4/signalsets/v3/default.json",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-F-150/LICENSE": {
+      "sha256": "8cb7fbf0c30ba8728f4d6d276238b43554f41f8b435e23141a54f58560f5844c",
+      "bytes": 20145,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-F-150",
+        "commit": "7d4be545db0e1019a528389f673b0642e23b75c4",
+        "url": "https://raw.githubusercontent.com/OBDb/Ford-F-150/7d4be545db0e1019a528389f673b0642e23b75c4/LICENSE",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-F-150/tests/test_cases/2010/command_support.yaml": {
+      "sha256": "e23431c01c43502e19633a50bd87d7df59dfcb229a2ea8a62a81cedde2fa6dc0",
+      "bytes": 6971,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-F-150",
+        "commit": "7d4be545db0e1019a528389f673b0642e23b75c4",
+        "url": "https://github.com/OBDb/Ford-F-150/blob/7d4be545db0e1019a528389f673b0642e23b75c4/tests/test_cases/2010/command_support.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-F-150/tests/test_cases/2010/commands/7DF.221E1C|f=2009-.yaml": {
+      "sha256": "c339021181deaef02b29b5d42b3bb83f7dc2c50d6cb6ff9f2008e30bd56dbec2",
+      "bytes": 109,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-F-150",
+        "commit": "7d4be545db0e1019a528389f673b0642e23b75c4",
+        "url": "https://github.com/OBDb/Ford-F-150/blob/7d4be545db0e1019a528389f673b0642e23b75c4/tests/test_cases/2010/commands/7DF.221E1C|f=2009-.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-F-150/tests/test_cases/2010/commands/7E0.7E8.22038F|f=2009-.yaml": {
+      "sha256": "44f339f958ff7df6de860b730612be986ea85bb87d61f317af4916825d3a61ab",
+      "bytes": 326,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-F-150",
+        "commit": "7d4be545db0e1019a528389f673b0642e23b75c4",
+        "url": "https://github.com/OBDb/Ford-F-150/blob/7d4be545db0e1019a528389f673b0642e23b75c4/tests/test_cases/2010/commands/7E0.7E8.22038F|f=2009-.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-F-150/tests/test_cases/2015/command_support.yaml": {
+      "sha256": "6b3ba36dae324a9a8ac10f657600f9d281b52cb4a03f1d075f4f0bf4b3d76569",
+      "bytes": 7914,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-F-150",
+        "commit": "7d4be545db0e1019a528389f673b0642e23b75c4",
+        "url": "https://github.com/OBDb/Ford-F-150/blob/7d4be545db0e1019a528389f673b0642e23b75c4/tests/test_cases/2015/command_support.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-F-150/tests/test_cases/2015/commands/7DF.221E1C|f=2009-.yaml": {
+      "sha256": "b5eb28d82ea12c5c6f9f6a937a06a525e34d78e8c3f9fda795693e2e1257226d",
+      "bytes": 314,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-F-150",
+        "commit": "7d4be545db0e1019a528389f673b0642e23b75c4",
+        "url": "https://github.com/OBDb/Ford-F-150/blob/7d4be545db0e1019a528389f673b0642e23b75c4/tests/test_cases/2015/commands/7DF.221E1C|f=2009-.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-F-150/tests/test_cases/2015/commands/7E0.7E8.22038F|f=2009-.yaml": {
+      "sha256": "e91205e1e2c9b7402d782065326328b1109a6d813af01cec5f93e6c4d53839a3",
+      "bytes": 327,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-F-150",
+        "commit": "7d4be545db0e1019a528389f673b0642e23b75c4",
+        "url": "https://github.com/OBDb/Ford-F-150/blob/7d4be545db0e1019a528389f673b0642e23b75c4/tests/test_cases/2015/commands/7E0.7E8.22038F|f=2009-.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-F-150/tests/test_cases/2020/command_support.yaml": {
+      "sha256": "8081e0de4f852d691a18c5c23ba6b1da23a804bfd7a56f013629fe86956df1f5",
+      "bytes": 8843,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-F-150",
+        "commit": "7d4be545db0e1019a528389f673b0642e23b75c4",
+        "url": "https://github.com/OBDb/Ford-F-150/blob/7d4be545db0e1019a528389f673b0642e23b75c4/tests/test_cases/2020/command_support.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-F-150/tests/test_cases/2020/commands/7DF.221E1C|f=2009-.yaml": {
+      "sha256": "947e9d66270b9494627212f4621188c0cebc4ab2ac8a95427067287af2913075",
+      "bytes": 588,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-F-150",
+        "commit": "7d4be545db0e1019a528389f673b0642e23b75c4",
+        "url": "https://github.com/OBDb/Ford-F-150/blob/7d4be545db0e1019a528389f673b0642e23b75c4/tests/test_cases/2020/commands/7DF.221E1C|f=2009-.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-F-150/tests/test_cases/2020/commands/7E0.7E8.22038F|f=2009-.yaml": {
+      "sha256": "f6ee58d3277aa67244e7f184e11d4211a23f352458d67e10923d76eb66426966",
+      "bytes": 316,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-F-150",
+        "commit": "7d4be545db0e1019a528389f673b0642e23b75c4",
+        "url": "https://github.com/OBDb/Ford-F-150/blob/7d4be545db0e1019a528389f673b0642e23b75c4/tests/test_cases/2020/commands/7E0.7E8.22038F|f=2009-.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-F-150/tests/test_cases/2025/command_support.yaml": {
+      "sha256": "20c12c55771c054b92cf0c3ff61335fca11181ecf446d91d2f974578aeffe158",
+      "bytes": 9988,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-F-150",
+        "commit": "7d4be545db0e1019a528389f673b0642e23b75c4",
+        "url": "https://github.com/OBDb/Ford-F-150/blob/7d4be545db0e1019a528389f673b0642e23b75c4/tests/test_cases/2025/command_support.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-F-150/tests/test_cases/2025/commands/7DF.221E1C|f=2009-.yaml": {
+      "sha256": "44b0110240e3b71280e984895c2de35bf6d45bc137990426203ad1732654d81f",
+      "bytes": 1223,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-F-150",
+        "commit": "7d4be545db0e1019a528389f673b0642e23b75c4",
+        "url": "https://github.com/OBDb/Ford-F-150/blob/7d4be545db0e1019a528389f673b0642e23b75c4/tests/test_cases/2025/commands/7DF.221E1C|f=2009-.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-F-150/tests/test_cases/2025/commands/7E0.7E8.22038F|f=2009-.yaml": {
+      "sha256": "ec2558210175ba084dc9edf49d12554bbc9d1be74b76305f5a0d416d6bebca24",
+      "bytes": 320,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-F-150",
+        "commit": "7d4be545db0e1019a528389f673b0642e23b75c4",
+        "url": "https://github.com/OBDb/Ford-F-150/blob/7d4be545db0e1019a528389f673b0642e23b75c4/tests/test_cases/2025/commands/7E0.7E8.22038F|f=2009-.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-Explorer/default.json": {
+      "sha256": "6c47c9fd962573c5444c95a1ff36682cf0063ae0f70e1d9675be187946a7b91d",
+      "bytes": 95346,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-Explorer",
+        "commit": "516847b89816d6ed848369f63a4cda44cf78c227",
+        "url": "https://raw.githubusercontent.com/OBDb/Ford-Explorer/516847b89816d6ed848369f63a4cda44cf78c227/signalsets/v3/default.json",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-Explorer/LICENSE": {
+      "sha256": "8cb7fbf0c30ba8728f4d6d276238b43554f41f8b435e23141a54f58560f5844c",
+      "bytes": 20145,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-Explorer",
+        "commit": "516847b89816d6ed848369f63a4cda44cf78c227",
+        "url": "https://raw.githubusercontent.com/OBDb/Ford-Explorer/516847b89816d6ed848369f63a4cda44cf78c227/LICENSE",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-Explorer/tests/test_cases/2015/command_support.yaml": {
+      "sha256": "4567f4b718b1100b13135acd163b4c61abc427ae400fd81dadb85fa27d8c6b7a",
+      "bytes": 2566,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-Explorer",
+        "commit": "516847b89816d6ed848369f63a4cda44cf78c227",
+        "url": "https://github.com/OBDb/Ford-Explorer/blob/516847b89816d6ed848369f63a4cda44cf78c227/tests/test_cases/2015/command_support.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-Explorer/tests/test_cases/2015/commands/7E0.22038F.yaml": {
+      "sha256": "18f7fe9fb7f60d7e471e2b8aca121804e0046456df77be24f3bfefcc499f2d9b",
+      "bytes": 331,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-Explorer",
+        "commit": "516847b89816d6ed848369f63a4cda44cf78c227",
+        "url": "https://github.com/OBDb/Ford-Explorer/blob/516847b89816d6ed848369f63a4cda44cf78c227/tests/test_cases/2015/commands/7E0.22038F.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-Explorer/tests/test_cases/2015/commands/7E0.7E8.221E1C.yaml": {
+      "sha256": "76b3297590e3afa21e15693e8acf678bec24e4d4b2dd4379ae3d450e028a2440",
+      "bytes": 253,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-Explorer",
+        "commit": "516847b89816d6ed848369f63a4cda44cf78c227",
+        "url": "https://github.com/OBDb/Ford-Explorer/blob/516847b89816d6ed848369f63a4cda44cf78c227/tests/test_cases/2015/commands/7E0.7E8.221E1C.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-Explorer/tests/test_cases/2020/command_support.yaml": {
+      "sha256": "fd36573dc12265ec99c4cb68a747b7cbf57b9a1a0109894c56312c2000dd4402",
+      "bytes": 16054,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-Explorer",
+        "commit": "516847b89816d6ed848369f63a4cda44cf78c227",
+        "url": "https://github.com/OBDb/Ford-Explorer/blob/516847b89816d6ed848369f63a4cda44cf78c227/tests/test_cases/2020/command_support.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-Explorer/tests/test_cases/2020/commands/7E0.22038F.yaml": {
+      "sha256": "bf4f6e71bb15334bd7434685f4e131d83749e5c90371dc4d4da998472ef95b07",
+      "bytes": 257,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-Explorer",
+        "commit": "516847b89816d6ed848369f63a4cda44cf78c227",
+        "url": "https://github.com/OBDb/Ford-Explorer/blob/516847b89816d6ed848369f63a4cda44cf78c227/tests/test_cases/2020/commands/7E0.22038F.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-Explorer/tests/test_cases/2020/commands/7E0.7E8.221E1C.yaml": {
+      "sha256": "56c405b2ed4ae2d95dc48b5621f63657340dae2ee0945c0361bb0d0707a3b421",
+      "bytes": 396,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-Explorer",
+        "commit": "516847b89816d6ed848369f63a4cda44cf78c227",
+        "url": "https://github.com/OBDb/Ford-Explorer/blob/516847b89816d6ed848369f63a4cda44cf78c227/tests/test_cases/2020/commands/7E0.7E8.221E1C.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-Explorer/tests/test_cases/2025/command_support.yaml": {
+      "sha256": "3f9191e929e2c1890fb53d1f0924b84551343b330b09abfdf69a59bdd61c6aa0",
+      "bytes": 17390,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-Explorer",
+        "commit": "516847b89816d6ed848369f63a4cda44cf78c227",
+        "url": "https://github.com/OBDb/Ford-Explorer/blob/516847b89816d6ed848369f63a4cda44cf78c227/tests/test_cases/2025/command_support.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-Explorer/tests/test_cases/2025/commands/7E0.22038F.yaml": {
+      "sha256": "fb2304d630719c5ad8605605d56d54cf71c1a3f9c97485389dbdd2b222c2219f",
+      "bytes": 331,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-Explorer",
+        "commit": "516847b89816d6ed848369f63a4cda44cf78c227",
+        "url": "https://github.com/OBDb/Ford-Explorer/blob/516847b89816d6ed848369f63a4cda44cf78c227/tests/test_cases/2025/commands/7E0.22038F.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "Ford-Explorer/tests/test_cases/2025/commands/7E0.7E8.221E1C.yaml": {
+      "sha256": "4bb6ce2a3ed34367a8670e66f0e77ea36e50f34efd07c5d138dff0f3d283a483",
+      "bytes": 321,
+      "source": {
+        "repository": "https://github.com/OBDb/Ford-Explorer",
+        "commit": "516847b89816d6ed848369f63a4cda44cf78c227",
+        "url": "https://github.com/OBDb/Ford-Explorer/blob/516847b89816d6ed848369f63a4cda44cf78c227/tests/test_cases/2025/commands/7E0.7E8.221E1C.yaml",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "epa-configurations.json": {
+      "sha256": "68bd67c9eb13093ddd6fc22ce8a8612cba00a2c49c59e1e8f86dbeab3cd04c2d",
+      "bytes": 232462,
+      "source": {
+        "url": "https://www.fueleconomy.gov/feg/epadata/vehicles.csv.zip",
+        "reuse": "Selected public DOE/EPA factual rows; complete source snapshot hash and per-row URLs retained"
+      }
+    },
+    "opendbc/LICENSE": {
+      "sha256": "6543c4a66b46affddae1b9ae1e1992687f0b7191e74ba3a7235388b9f42a6d13",
+      "bytes": 1059,
+      "source": {
+        "repository": "https://github.com/commaai/opendbc",
+        "commit": "7ee5b97b6e8b6d456c2c257bf55ec481d99de42c",
+        "url": "https://github.com/commaai/opendbc/blob/7ee5b97b6e8b6d456c2c257bf55ec481d99de42c/LICENSE",
+        "license": "MIT"
+      }
+    },
+    "opendbc/opendbc/car/ford/fingerprints.py": {
+      "sha256": "523b681ac439a75787d0bbe7f383a2554ae70a1a5428a7c9d5e51bd70375fa74",
+      "bytes": 10013,
+      "source": {
+        "repository": "https://github.com/commaai/opendbc",
+        "commit": "7ee5b97b6e8b6d456c2c257bf55ec481d99de42c",
+        "url": "https://github.com/commaai/opendbc/blob/7ee5b97b6e8b6d456c2c257bf55ec481d99de42c/opendbc/car/ford/fingerprints.py",
+        "license": "MIT"
+      }
+    },
+    "opendbc/opendbc/car/ford/values.py": {
+      "sha256": "d313f1ca8e30e9e44611ec9c965a50fe8382a497e0fe9f0dc27e4a05efbb8893",
+      "bytes": 11867,
+      "source": {
+        "repository": "https://github.com/commaai/opendbc",
+        "commit": "7ee5b97b6e8b6d456c2c257bf55ec481d99de42c",
+        "url": "https://github.com/commaai/opendbc/blob/7ee5b97b6e8b6d456c2c257bf55ec481d99de42c/opendbc/car/ford/values.py",
+        "license": "MIT"
+      }
+    },
+    "opendbc/opendbc/car/fw_query_definitions.py": {
+      "sha256": "3ac96c91c50b14965783bb207e1fbfbaf6c757ea59261056015cae58bd4dc87a",
+      "bytes": 6606,
+      "source": {
+        "repository": "https://github.com/commaai/opendbc",
+        "commit": "7ee5b97b6e8b6d456c2c257bf55ec481d99de42c",
+        "url": "https://github.com/commaai/opendbc/blob/7ee5b97b6e8b6d456c2c257bf55ec481d99de42c/opendbc/car/fw_query_definitions.py",
+        "license": "MIT"
+      }
+    },
+    "SAEJ1979/default.json": {
+      "sha256": "eff73b10b33de96b9348f4ec280e16950b704ae9f1ec0a1c3a4a6f06079078d7",
+      "bytes": 283498,
+      "source": {
+        "repository": "https://github.com/OBDb/SAEJ1979",
+        "commit": "1abdef6ae0c1b9134c8f2a10911a9daa1354649d",
+        "url": "https://raw.githubusercontent.com/OBDb/SAEJ1979/1abdef6ae0c1b9134c8f2a10911a9daa1354649d/signalsets/v3/default.json",
+        "license": "CC-BY-SA-4.0"
+      }
+    },
+    "SAEJ1979/LICENSE": {
+      "sha256": "8cb7fbf0c30ba8728f4d6d276238b43554f41f8b435e23141a54f58560f5844c",
+      "bytes": 20145,
+      "source": {
+        "repository": "https://github.com/OBDb/SAEJ1979",
+        "commit": "1abdef6ae0c1b9134c8f2a10911a9daa1354649d",
+        "url": "https://raw.githubusercontent.com/OBDb/SAEJ1979/1abdef6ae0c1b9134c8f2a10911a9daa1354649d/LICENSE",
+        "license": "CC-BY-SA-4.0"
+      }
+    }
+  }
+}

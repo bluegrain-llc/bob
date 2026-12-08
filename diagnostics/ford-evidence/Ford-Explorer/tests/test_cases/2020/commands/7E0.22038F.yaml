@@ -1,0 +1,11 @@
+command_id: 7E0.22038F
+test_cases:
+- expected_values:
+    EXPLORER_ECT: 25.59375
+  response: 7E80562038F0666
+- expected_values:
+    EXPLORER_ECT: 79.95312
+  response: 7E80562038F13FD
+- expected_values:
+    EXPLORER_ECT: 88.04688
+  response: 7E80562038F1603
