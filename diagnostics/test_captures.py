@@ -60,8 +60,17 @@ class CaptureTests(unittest.TestCase):
         _, summary, events = captures.compile_payload(encode(doc))
         self.assertEqual([], events)
         self.assertEqual(0, summary['event_count'])
-        self.assertEqual(plan, summary['acquisition_claim'])
+        self.assertEqual(1, summary['acquisition_claim']['setup_event_count'])
+        self.assertNotIn('setup_events', summary['acquisition_claim'])
         plan['interrupted'] = False
+        with self.assertRaises(ValueError):
+            captures.compile_payload(encode(doc))
+        plan['ecu'] = None
+        plan['protocol'] = None
+        _, summary, _ = captures.compile_payload(encode(doc))
+        self.assertIsNone(summary['acquisition_claim']['ecu'])
+        self.assertEqual(1, summary['acquisition_claim']['setup_event_count'])
+        plan['results'][0]['status'] = 'unsupported'
         with self.assertRaises(ValueError):
             captures.compile_payload(encode(doc))
 

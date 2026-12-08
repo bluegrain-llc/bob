@@ -63,8 +63,9 @@ separate. Request-level source-year candidate counts appear on each card.
 Native owner-scoped `diagnostics.phone_analysis` now reassembles retained phone
 replies and interprets these24 Service01 quantities after source/hash checks.
 Selection requires earlier same-address/protocol advertisement and an
-unambiguous complete reply. Android's fixed snapshot acquires six scalar
-quantities. This implementation milestone establishes no new vehicle binding.
+unambiguous complete reply. Android conditionally acquires the 24 quantities
+using one explicitly selected ECU response address and its own support chain.
+This implementation milestone establishes no new vehicle binding.
 
 | Request | Quantity | Source unit | Formula preparation |
 | --- | --- | --- | --- |

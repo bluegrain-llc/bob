@@ -183,7 +183,7 @@ class ObdReaderTest {
             }
         }
     }
-    @Test fun cancellationDuringDiscoveryRetainsTheUnfinishedAttempt() {
+    @Test fun cancellationDuringSnapshotSetupRetainsTheUnfinishedAttempt() {
         val sent = CompletableDeferred<Unit>()
         var saved: ObdRead? = null
         simulate(prompt = { it != "0100" }, afterReply = { if (it == "0100") sent.complete(Unit) },
@@ -191,6 +191,49 @@ class ObdReaderTest {
             val task = launch { ObdReader.snapshot("127.0.0.1", port, ecu, onRetained = { saved = it }) }
             try { withTimeout(3000) { sent.await() } } finally { withTimeout(3000) { task.cancelAndJoin() } }
             assertTrue(saved!!.events.isEmpty())
+            assertEquals("0100", saved!!.setupEvents.last().command)
+            assertFalse(saved!!.setupEvents.last().complete)
+            assertTrue("7E8 06 41 00".startsWith(saved!!.setupEvents.last().text))
+        } }
+    }
+    @Test fun initialDiscoveryRetainsRawSetupWithoutSelectingAnEcu() {
+        for (noData in listOf(false, true)) simulate(reply = {
+            if (noData) "NO DATA\r" else "7E8 06 41 00 00 10 00 00\r"
+        }) { port, _ ->
+            var saved: ObdRead? = null
+            val discovery = runBlocking { ObdReader.discover("127.0.0.1", port, onRetained = { saved = it }) }
+            assertEquals(if (noData) emptyList<ObdEcu>() else listOf(ecu), discovery.ecus)
+            assertNull(saved!!.selectedEcu)
+            assertEquals(6, saved!!.discoveredProtocol)
+            assertFalse(saved!!.interrupted)
+            assertTrue(saved!!.events.isEmpty())
+            assertEquals(10, saved!!.setupEvents.size)
+            assertTrue(saved!!.results.all { it.status == "not_attempted" })
+        }
+    }
+    @Test fun initialDiscoveryFailureRetainsAttemptsBeforeProtocolConfirmation() {
+        simulate(protocol = "AB", reply = { "7E8 06 41 00 00 10 00 00\r" }) { port, _ ->
+            var saved: ObdRead? = null
+            assertThrows(java.io.IOException::class.java) {
+                runBlocking { ObdReader.discover("127.0.0.1", port, onRetained = { saved = it }) }
+            }
+            assertTrue(saved!!.interrupted)
+            assertNull(saved!!.selectedEcu)
+            assertNull(saved!!.discoveredProtocol)
+            assertEquals("Vehicle protocol could not be identified", saved!!.failure)
+            assertEquals("7E8 06 41 00 00 10 00 00\r", saved!!.setupEvents.first { it.command == "0100" }.text)
+        }
+    }
+    @Test fun cancellingInitialDiscoveryRetainsItsUnfinishedResponse() {
+        val sent = CompletableDeferred<Unit>()
+        var saved: ObdRead? = null
+        simulate(prompt = { it != "0100" }, afterReply = { if (it == "0100") sent.complete(Unit) },
+            reply = { "7E8 06 41 00" }) { port, _ -> runBlocking {
+            val task = launch { ObdReader.discover("127.0.0.1", port, onRetained = { saved = it }) }
+            try { withTimeout(3000) { sent.await() } } finally { withTimeout(3000) { task.cancelAndJoin() } }
+            assertTrue(saved!!.interrupted)
+            assertNull(saved!!.discoveredProtocol)
+            assertNull(saved!!.selectedEcu)
             assertEquals("0100", saved!!.setupEvents.last().command)
             assertFalse(saved!!.setupEvents.last().complete)
             assertTrue("7E8 06 41 00".startsWith(saved!!.setupEvents.last().text))

@@ -56,8 +56,8 @@ WORKFLOWS = [
      'remaining': 'PID41/current-drive-cycle interpretation and live ECU evidence; no inspection eligibility or healthy verdict.',
      'evidence': ['standard_obd.py', 'captures.py']},
     {'id': 'selected_core_measurements', 'status': 'implemented_with_source_review_items',
-     'implemented': 'Pinned-source selected Service01 response interpreter and attributed capture-metric binding. Native AI/helper diagnostics.phone_analysis now checks owner/raw/source integrity, reassembles CAN or legacy ATH1 replies and interprets the24 reviewed formulas. Earlier same-address/protocol bitmap chains and unambiguous replies gate selected values; unselected candidates and source-null policies remain visible.',
-     'remaining': 'Four source-policy/prose review items, exact vehicle/engine/ECU identity and live evidence. Android snapshot still acquires six of these24 quantities; the analysis tool does not expand polling or infer other module support.',
+     'implemented': 'Pinned-source selected Service01 response interpreter and attributed capture-metric binding. Native AI/helper diagnostics.phone_analysis now checks owner/raw/source integrity, reassembles CAN or legacy ATH1 replies and interprets the24 reviewed formulas. Earlier same-address/protocol bitmap chains and unambiguous replies gate selected values; unselected candidates and source-null policies remain visible. Android conditionally acquires all24 quantities from one selected ECU support chain.',
+     'remaining': 'Four source-policy/prose review items, exact vehicle/engine/ECU identity and live evidence. Analysis does not initiate reads or infer other module support.',
      'evidence': ['standard_core.py', 'capture_metrics.py']},
 ]
 
@@ -255,8 +255,8 @@ def build(root):
                         'adapter': {'generic_lane': 'ELM-compatible read-only interface supporting actual vehicle protocol',
                                     'possible_classic_protocols': list(range(1, 10)),
                                     'list_is_not_a_claim_vehicle_uses_every_protocol': True,
-                                    'phone_acquisition_driver': 'partial_standard_snapshot_WiFi_TCP_simulator_tested',
-                                    'phone_acquisition_limits': 'Explicit user action, bounded fixed standard reads; no automatic support-based poll selection, selected-ECU scheduling, Bluetooth/USB, OEM routes or physical validation.',
+                                    'phone_acquisition_driver': 'selected_ECU_conditional_core_WiFi_TCP_simulator_tested',
+                                    'phone_acquisition_limits': 'Explicit user discovery and ECU selection, bounded reads conditional on that complete address support chain; no continuous polling, Bluetooth/USB, OEM routes or physical validation.',
                                     'enhanced_lane': 'Separate source-qualified hardware requirements for raw/multi-bus or newer transports.'},
                         'workflows': WORKFLOWS,
                         'OEM_live_data': oem_cohorts.card(dataset, year, oem_inventory),

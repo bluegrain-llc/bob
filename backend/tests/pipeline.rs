@@ -758,7 +758,8 @@ async fn setup_only_obd_failure_is_available_to_the_authenticated_helper() {
     assert_eq!(uploaded.status(), StatusCode::OK);
     let receipt: serde_json::Value = uploaded.json().await.unwrap();
     assert_eq!(receipt["event_count"], 0);
-    assert_eq!(receipt["acquisition_claim"], plan);
+    assert_eq!(receipt["acquisition_claim"]["setup_event_count"], 1);
+    assert!(receipt["acquisition_claim"].get("setup_events").is_none());
     let device = uuid::Uuid::new_v4();
     let session = uuid::Uuid::new_v4();
     f.session(session, false).await;
@@ -2999,7 +3000,7 @@ with standard_fixture(root),generated_evidence(root),vendor_fixture(root):
     }));
     assert_eq!(
         app["results"][0]["adapter"]["phone_acquisition_driver"],
-        "partial_standard_snapshot_WiFi_TCP_simulator_tested"
+        "selected_ECU_conditional_core_WiFi_TCP_simulator_tested"
     );
     let missing = f.post_json("/v1/tools", f.tool_body(device, session, 1, "Другой год", "diagnostics.query",
         serde_json::json!({"operation":"coverage_card","query":"","dataset":"Ford-F-150","year":"2001"}))).await;

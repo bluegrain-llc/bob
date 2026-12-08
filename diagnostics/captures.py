@@ -165,17 +165,20 @@ def _acquisition(plan, events):
         previous = stamp
     if plan.get('failure') is not None:
         _label(plan['failure'], 512)
-    if not events and (not plan['interrupted'] or not setup):
+    if not events and ((plan['ecu'] is not None and not plan['interrupted']) or not setup):
         raise ValueError('Empty capture requires interrupted setup evidence')
     protocol = plan['protocol']
-    width = 3 if protocol in (6, 8) else 8 if protocol in (7, 9) else 6
-    if (type(protocol) is not int or not 1 <= protocol <= 9
-            or not isinstance(plan['ecu'], str) or not re.fullmatch('[0-9A-F]{' + str(width) + '}', plan['ecu'])
-            or (width == 3 and int(plan['ecu'], 16) > 0x7FF)
-            or (width == 8 and int(plan['ecu'], 16) > 0x1FFFFFFF)
-            or type(plan['interrupted']) is not bool or not isinstance(plan['results'], list)
-            or len(plan['results']) != 24):
-        raise ValueError('Invalid selected ECU acquisition claim')
+    if (protocol is not None and (type(protocol) is not int or not 1 <= protocol <= 9)
+            or type(plan['interrupted']) is not bool or not isinstance(plan['results'], list) or len(plan['results']) != 24):
+        raise ValueError('Invalid acquisition claim')
+    if plan['ecu'] is None:
+        if not setup:
+            raise ValueError('Discovery needs bounded setup evidence')
+    else:
+        width = 3 if protocol in (6, 8) else 8 if protocol in (7, 9) else 6
+        if (protocol is None or not isinstance(plan['ecu'], str) or not re.fullmatch('[0-9A-F]{' + str(width) + '}', plan['ecu'])
+                or (width == 3 and int(plan['ecu'], 16) > 0x7FF) or (width == 8 and int(plan['ecu'], 16) > 0x1FFFFFFF)):
+            raise ValueError('Invalid selected ECU acquisition claim')
     from .standard_core import REVIEW
     expected = {r['id'] for r in REVIEW['metrics']}
     seen = set()
@@ -187,6 +190,8 @@ def _acquisition(plan, events):
                 'negative_response', 'reply_retained_unverified', 'malformed_selected_reply'):
             raise ValueError('Invalid acquisition result')
         seen.add(row['request'])
+        if plan['ecu'] is None and (row['status'] != 'not_attempted' or row['event_index'] is not None):
+            raise ValueError('Discovery cannot select quantity evidence')
         index = row['event_index']
         if index is not None and (type(index) is not int or not 0 <= index < len(events)
                 or not isinstance(events[index], dict) or events[index].get('request') != row['request']
@@ -284,7 +289,10 @@ def compile_payload(payload):
                "vehicle_verified": False, "trusted_measurement_validation": False, "metric_configuration_binding": "not_established",
                "programming_supported": False, "limits": LIMITS}
     if 'acquisition' in document:
-        summary['acquisition_claim'] = document['acquisition']
+        claim = dict(document['acquisition'])
+        if claim.get('setup_events'):
+            claim['setup_event_count'] = len(claim.pop('setup_events'))
+        summary['acquisition_claim'] = claim
     if 'adapter_parameter_snapshot' in document:
         snapshot = document['adapter_parameter_snapshot']
         _keys(snapshot, ('observed_at', 'text'), ('version_claim',))

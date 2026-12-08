@@ -2492,8 +2492,10 @@ within the 256 KiB upload limit. Cancellation closes the socket and saves
 completed replies plus any unfinished quantity response in private,
 account-scoped phone storage. Setup command attempts are retained separately,
 including unfinished `0100` and `ATDPN` replies, without assigning an unconfirmed
-vehicle protocol. An interrupted setup-only capture may contain zero vehicle
-events; it must include a bounded raw setup trace. Failure text preserves the
+vehicle protocol. Initial discovery also saves its raw attempts. Its acquisition
+claim has no selected ECU; the protocol is null until confirmed. Discovery and
+interrupted setup-only captures may contain zero vehicle events; both require
+a bounded raw setup trace. Failure text preserves the
 recovery instruction, including a changed protocol requiring fresh discovery.
 **Cancel and keep partial capture** and closing
 the dialog preserve that partial capture. A later reconnect starts a fresh
@@ -2521,13 +2523,16 @@ Native `diagnostics.query(operation="phone_captures", query="", dataset="",
 year="")` lists up to ten owner receipts. Use a complete capture ID as query
 to retrieve original events with the file hash and owner checked. These results
 are `raw_pending_decode`, retain supplied vehicle/protocol claims and establish
-no ECU binding, complete fault list or healthy verdict. The native query never
-opens an adapter connection. This operation is included in the native model
+no ECU binding, complete fault list or healthy verdict. List summaries retain setup counts rather than raw traces; an exact capture-ID
+query returns the hash-checked full trace. The native query never opens an
+adapter connection. This operation is included in the native model
 tool registry as well as the helper's direct tool path.
 
-Existing owner-scoped MCP `diagnostic_capture_event` can inspect the saved
-schema1 raw file immediately, including per-event parsing, without a summary
-index. An operator can separately run:
+For captures containing vehicle events, owner-scoped MCP
+`diagnostic_capture_event` can inspect the saved schema1 raw file immediately,
+including per-event parsing, without a summary index. Setup-only captures have
+no vehicle event to interpret; use the native exact-ID capture query for their
+raw trace. An operator can separately run:
 
 ```sh
 python3 -m diagnostics.captures --root artifacts/obd-catalog import \

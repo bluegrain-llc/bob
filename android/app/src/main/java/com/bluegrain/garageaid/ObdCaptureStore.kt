@@ -45,8 +45,9 @@ internal class ObdCaptureStore(context: Context, account: String) {
         val capture = JSONObject().put("schema_version", 1).put("origin", "local_reader_unverified")
             .put("vehicle", JSONObject().put("reference", vehicle.reference).put("dataset", vehicle.dataset).put("year", vehicle.year))
             .put("adapter", "User-configured ELM-compatible TCP endpoint, unverified").put("events", events)
-        read.selectedEcu?.let { ecu ->
-            capture.put("acquisition", JSONObject().put("protocol", ecu.protocol).put("ecu", ecu.address)
+        if (read.selectedEcu != null || read.setupEvents.isNotEmpty()) {
+            capture.put("acquisition", JSONObject().put("protocol", read.selectedEcu?.protocol ?: read.discoveredProtocol ?: JSONObject.NULL)
+                .put("ecu", read.selectedEcu?.address ?: JSONObject.NULL)
                 .put("interrupted", read.interrupted).put("failure", read.failure ?: JSONObject.NULL)
                 .put("setup_events", JSONArray().also { rows -> read.setupEvents.forEach { event ->
                     rows.put(JSONObject().put("observed_at", event.observedAt).put("command", event.command)

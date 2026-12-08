@@ -46,7 +46,8 @@ Do not substitute universal healthy ranges for operating-condition evidence.
 Native owner-scoped phone analysis now interprets24 reviewed Service01
 quantities from retained CAN or legacy replies. It checks raw/source integrity
 and uses earlier same-address/protocol bitmap chains to gate selected values.
-The Android fixed snapshot acquires six scalar quantities. Neither source
+Android discovers ECU response headers and conditionally acquires the 24
+quantities using one explicitly selected address support chain. Neither source
 arithmetic nor advertisement binds a quantity to every engine on a year card.
 
 The [source matrix](COVERAGE-MATRIX.md) now materializes all 48 checkpoint

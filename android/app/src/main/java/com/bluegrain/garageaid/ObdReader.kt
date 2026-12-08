@@ -15,7 +15,8 @@ internal data class ObdEvent(val observedAt: String, val protocol: Int, val requ
 internal data class ObdSetupEvent(val observedAt: String, val command: String, val text: String, val complete: Boolean)
 internal data class ObdRead(val events: List<ObdEvent>, val interrupted: Boolean,
     val selectedEcu: ObdEcu? = null, val results: List<ObdResult> = emptyList(),
-    val setupEvents: List<ObdSetupEvent> = emptyList(), val failure: String? = null)
+    val setupEvents: List<ObdSetupEvent> = emptyList(), val failure: String? = null,
+    val discoveredProtocol: Int? = null)
 
 /** Finite functional reads; selection filters complete response addresses, never unions ECUs. */
 internal object ObdReader {
@@ -82,11 +83,27 @@ internal object ObdReader {
             block(Session(socket, { context.ensureActive() }, commandMillis))
         }
     }
-    suspend fun discover(host: String, port: Int): ObdDiscovery = connection(host, port, 8000) { session ->
-        val (protocol, text) = session.setup()
-        val ecus = ObdPlan.replies(text, protocol, "0100").map { ObdEcu(protocol, it.ecu) }.distinct()
-            .filter { ObdPlan.bitmap(text, it, 0) != null }.take(16)
-        ObdDiscovery(protocol, ecus)
+    suspend fun discover(host: String, port: Int, onRetained: suspend (ObdRead) -> Unit = {},
+        commandMillis: Long = 8000): ObdDiscovery = connection(host, port, commandMillis) { session ->
+        val trace = mutableListOf<ObdSetupEvent>()
+        var protocol: Int? = null
+        var interrupted = true
+        var failure: String? = null
+        try {
+            val (detected, text) = session.setup(trace)
+            protocol = detected
+            val ecus = ObdPlan.replies(text, detected, "0100").map { ObdEcu(detected, it.ecu) }.distinct()
+                .filter { ObdPlan.bitmap(text, it, 0) != null }.take(16)
+            interrupted = false
+            ObdDiscovery(detected, ecus)
+        } catch (error: IOException) { failure = error.message; throw error }
+        finally {
+            if (trace.isNotEmpty()) withContext(NonCancellable) {
+                onRetained(ObdRead(emptyList(), interrupted,
+                    results = ObdPlan.metrics.map { ObdResult(it.request, "not_attempted") },
+                    setupEvents = trace.toList(), failure = failure, discoveredProtocol = protocol))
+            }
+        }
     }
 
     suspend fun snapshot(host: String, port: Int, ecu: ObdEcu,

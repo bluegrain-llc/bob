@@ -1460,8 +1460,10 @@ through `diagnostics.phone_analysis`. The backend verifies authorization, raw
 hash and owner before decoding one selected event, without an operator import
 or Python subprocess. CAN11/CAN29 ISO-TP and legacy full-header parsing preserve
 per-address replies, incomplete streams, errors and negative responses. Legacy
-checksums remain unchecked. No new adapter operations or Android polling were
-added: the fixed snapshot acquires six scalar quantities.
+checksums remain unchecked. At this analysis milestone, no new adapter
+operations or Android polling were added; its fixed snapshot acquired six
+scalar quantities. The subsequent selected-ECU acquisition change is described
+in the README phone-capture section.
 
 Twenty-four reviewed Service01 source formulas are available after fresh
 source/license/provenance and exact compiled-definition checks. Numeric

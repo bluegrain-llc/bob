@@ -148,12 +148,16 @@ import java.util.UUID
             OutlinedTextField(port, { port = it.take(5); discovered = null; ecu = null }, label = { Text("TCP port") }, enabled = !busy,
                 singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
             Text("Model and year are supplied claims. Each parameter depends on the car and adapter.", style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(enabled = loaded && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+            OutlinedButton(enabled = loaded && selected != null && !adding && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+                val car = selected ?: return@OutlinedButton
                 busy = true; error = false; ecu = null; discovered = null
                 status = "Discovering ECU support…"
                 job = scope.launch {
                     try {
-                        val found = ObdReader.discover(host, port.toIntOrNull() ?: 0)
+                        val found = ObdReader.discover(host, port.toIntOrNull() ?: 0, onRetained = { read ->
+                            pending = withContext(Dispatchers.IO) { store.save(car, read) }
+                            if (read.interrupted) status = "Discovery stopped. Its raw setup attempts are saved on your phone."
+                        })
                         discovered = found
                         status = if (found.ecus.isEmpty()) "No complete ECU support replies. Check the adapter and try discovery again."
                             else "Protocol ${found.protocol}: select an ECU address. These are reported identities, not verified vehicle fitment."
@@ -203,12 +207,15 @@ import java.util.UUID
             if (busy) TextButton(onClick = { job?.cancel() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel and keep partial capture") }
             if (pending != null) {
                 pending!!.optJSONObject("acquisition")?.let { acquisition ->
-                    Text("ECU ${acquisition.getString("ecu")} · protocol ${acquisition.getInt("protocol")} · " +
-                        if (acquisition.getBoolean("interrupted")) "Interrupted capture" else "Read plan finished")
+                    val hasSelection = !acquisition.isNull("ecu")
+                    val selection = if (hasSelection) "ECU ${acquisition.getString("ecu")}" else "Discovery · no ECU selected"
+                    val protocol = if (acquisition.isNull("protocol")) "protocol not confirmed" else "protocol ${acquisition.getInt("protocol")}"
+                    Text("$selection · $protocol · " + if (acquisition.getBoolean("interrupted")) "Interrupted capture"
+                        else if (hasSelection) "Read plan finished" else "Discovery complete")
                     acquisition.optString("failure").takeIf { it.isNotEmpty() && it != "null" }?.let { Text(it) }
                     acquisition.optJSONArray("setup_events")?.let { Text("Setup command attempts retained: ${it.length()}", style = MaterialTheme.typography.bodySmall) }
                     val rows = acquisition.getJSONArray("results")
-                    for (index in 0 until rows.length()) {
+                    for (index in 0 until if (hasSelection) rows.length() else 0) {
                         val row = rows.getJSONObject(index)
                         val label = ObdPlan.metrics.firstOrNull { it.request == row.getString("request") }?.name ?: row.getString("request")
                         Text("$label: ${row.getString("status").replace('_', ' ')}", style = MaterialTheme.typography.bodySmall)
