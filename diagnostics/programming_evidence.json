@@ -1,0 +1,76 @@
+{
+  "scope": "Generated packet/memory bootloader model; no AVR application execution, electrical or physical validation",
+  "plan_sha256": "bbbc08da2e5585b291f28fe16400f3f762fa7429c8cd4e78aa06d15f4b197478",
+  "profile_sha256": "5c9322626dd71bc08d759091cd0fb0a996bd91435f4f80606b1ae4ea3873de3b",
+  "before": {
+    "version": "202501.6",
+    "revision": "6429cdd1bc72eb63cbb7668b06f34f064cbfc929",
+    "sha256": "b91ac84188846dc976b258466cf4536240372405afc646ef5f8c85b6c63a2e3f",
+    "hex_sha256": "bc09c1441cc7952411d76c9fa7ec15f9922cfe765a7d939e2f44b45b31cd5c36",
+    "runtime": {
+      "Q": "speeduino 202501",
+      "S": "Speeduino 2025.01.6"
+    },
+    "non_ff_extent": 225516,
+    "environment": "megaatmega2560"
+  },
+  "target": {
+    "version": "202501.7",
+    "revision": "cd3d0e38d276a7bd087a9dc86fd976780539ce8f",
+    "sha256": "a9c74852516d5a9a2836ed1f4691b58d66617f98c9f370fee778691eb5cbb51a",
+    "hex_sha256": "079c8439322da351ee1d292ee1c820e05e2fad112c7633d80c688f2bb6e25743",
+    "runtime": {
+      "Q": "speeduino 202501",
+      "S": "Speeduino 2025.01.7"
+    },
+    "non_ff_extent": 225172,
+    "environment": "megaatmega2560"
+  },
+  "changed_pages": 871,
+  "changed_bytes": 211259,
+  "full_flash_bytes_verified": 262144,
+  "EEPROM_bytes_verified": 4096,
+  "pages_written_per_attempt": 960,
+  "bootloader_sha256": "fdef04c5b772b0b4cc6e8919f90036ae88217cf3f0c17c399ef09fa8742db711",
+  "evidence": {
+    "plan_sha256": "bbbc08da2e5585b291f28fe16400f3f762fa7429c8cd4e78aa06d15f4b197478",
+    "executor_sha256": "dd3772df425985f4e1ff9d2bd4d0ff4e4195182f142048f8189683bc6f72aef2",
+    "passed": true,
+    "cases": [
+      {
+        "fault": null,
+        "complete": true
+      },
+      {
+        "fault": "before",
+        "uncertain_page": 17,
+        "resumed_from": 0,
+        "idle_started_application": true,
+        "complete": true
+      },
+      {
+        "fault": "torn",
+        "uncertain_page": 17,
+        "resumed_from": 0,
+        "idle_started_application": true,
+        "complete": true
+      },
+      {
+        "fault": "after",
+        "uncertain_page": 17,
+        "resumed_from": 0,
+        "idle_started_application": true,
+        "complete": true
+      },
+      {
+        "fault": "repeated_17_torn_5_lost_ack_25_before",
+        "resumed_from": 0,
+        "complete": true,
+        "remaining_uncertain_pages": []
+      }
+    ],
+    "scope": "Generated packet/memory bootloader model; no AVR application execution, electrical or physical validation"
+  },
+  "physical_validation": false,
+  "live_authorization": false
+}

@@ -1,0 +1,2 @@
+# Only needed for the explicitly invoked local owner serial CLI.
+pyserial==3.5

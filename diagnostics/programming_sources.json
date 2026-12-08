@@ -1,0 +1,95 @@
+{
+  "family": "Speeduino v0.4 / stock Mega2560 R3 / ATmega2560 / stock 16U2 DTR / STK500v2",
+  "images": [
+    {
+      "version": "202501.6",
+      "revision": "6429cdd1bc72eb63cbb7668b06f34f064cbfc929",
+      "sha256": "b91ac84188846dc976b258466cf4536240372405afc646ef5f8c85b6c63a2e3f",
+      "hex_sha256": "bc09c1441cc7952411d76c9fa7ec15f9922cfe765a7d939e2f44b45b31cd5c36",
+      "runtime": {
+        "Q": "speeduino 202501",
+        "S": "Speeduino 2025.01.6"
+      },
+      "non_ff_extent": 225516,
+      "environment": "megaatmega2560"
+    },
+    {
+      "version": "202501.7",
+      "revision": "cd3d0e38d276a7bd087a9dc86fd976780539ce8f",
+      "sha256": "a9c74852516d5a9a2836ed1f4691b58d66617f98c9f370fee778691eb5cbb51a",
+      "hex_sha256": "079c8439322da351ee1d292ee1c820e05e2fad112c7633d80c688f2bb6e25743",
+      "runtime": {
+        "Q": "speeduino 202501",
+        "S": "Speeduino 2025.01.7"
+      },
+      "non_ff_extent": 225172,
+      "environment": "megaatmega2560"
+    }
+  ],
+  "bootloader": {
+    "repository": "arduino/ArduinoCore-avr",
+    "revision": "11b9130371e8447920edb65a75706a6c951e51fc",
+    "path": "bootloaders/stk500v2/stk500boot_v2_mega2560.hex",
+    "sha256": "fdef04c5b772b0b4cc6e8919f90036ae88217cf3f0c17c399ef09fa8742db711",
+    "size": 8192,
+    "erase_end_exclusive": 245760,
+    "source_machine_code_check": "stock HEX disassembly 0x3f8ae..0x3f8b6 compares erase cursor to0x3c000;0x3f8d4 SPM erase;0x3fa70 ELPM read",
+    "disassembly_sha256": "839a1f8553228201ccec526ce4612f76bfb9b9c0c30f4fcb7985a83fc08a9edf"
+  },
+  "build": {
+    "platformio": "6.2.0",
+    "platform": "atmelavr@5.3.0",
+    "framework": "framework-arduino-avr@5.4.0",
+    "toolchain": "toolchain-atmelavr@1.70300.191015 (avr-gcc7.3.0)",
+    "Time": "1.6.1",
+    "SimplyAtomic": "1.0.0",
+    "fp64lib": "1.1.33",
+    "EEPROM": "2.0",
+    "SPI": "1.0",
+    "command": "pio run -e megaatmega2560"
+  },
+  "eeprom": {
+    "schema_version": 24,
+    "required_byte_zero": 24,
+    "write_supported": false,
+    "migration_supported": false,
+    "board_mapping_offset": 306,
+    "board_mapping_value": 3,
+    "offset_evidence": "AVR compiler static assertions: offsetof(config2,pinMapping)=15, sizeof(config2)=128; EEPROM_CONFIG2_START=291"
+  },
+  "limits": [
+    "Exact two source build digests only; modified images and other board/build variants rejected",
+    "Bench ECU only; engine and all outputs disconnected; no installed vehicle programming",
+    "Generated packet/memory simulator, not physical validation or execution of firmware machine code",
+    "ATmega2560 has no queried unique serial; owner asset label plus exact original flash/EEPROM/bootloader binds consent, not hardware cryptographic identity",
+    "No EEPROM/bootloader/fuse/lock writes; inaccessible bootloader, unknown security/fuses, reset-control modifications and other USB bridges rejected/unsupported",
+    "Application software may use EEPROM after reset; schema24 required, no tune migration; verify bench calibration separately before reconnecting outputs",
+    "No OEM vehicle coverage, security bypass, tune editing, actuator execution or automatic writes"
+  ],
+  "source_hashes_by_revision": {
+    "ArduinoCore-avr/11b9130371e8447920edb65a75706a6c951e51fc": {
+      "boards.txt": "e49283dc7a276291e24e91d04b883ea4e884ea2375ed80ede0d69cbf25d40a5d",
+      "bootloaders/stk500v2/command.h": "3e500e6df387c48b1ebebbc496a4773a289aaf94226a700e2fc8d615d8ecc283",
+      "bootloaders/stk500v2/stk500boot.c": "d060b08ff9d8eb74f9b8813619e691533913aa203972b57d8a895a5df7c3cbf8",
+      "bootloaders/stk500v2/stk500boot_v2_mega2560.hex": "081bd53f385df747b03bdafe7e154c1f72589f490be8138f3c4cc5517c93253b"
+    },
+    "speeduino/6429cdd1bc72eb63cbb7668b06f34f064cbfc929": {
+      "platformio.ini": "c6328c6376a8316e8049b3ccbb7f460bba275b6ba3d28b46b2300f4325f46b2c",
+      "speeduino/comms_legacy.cpp": "c7bc2e161028ae89ae705551183d448e09e92bb20a956e142511ef0eb2b6f0ba",
+      "speeduino/globals.h": "61b20f6cec7250804ac33c950cb1a509dd7326be910f361cfe80780f1514cafb",
+      "speeduino/updates.cpp": "39eeb3824f4db04cab6094cec7934ad332ab85a239d95a2fc6baeee49ed39b3f",
+      "speeduino/storage.cpp": "b2bd6b4720f94c6baea759925e9f038ac1d97d887552144088368832cbffd976",
+      "speeduino/storage.h": "d8a172be6af78f582a52c5fab9b12fadb728f8822ce975b3056409acab55763a",
+      "speeduino/init.cpp": "f899e5aa43f63d6d8764219b5dd21ac84899f90b4c1641369999956c1c2a8d9a"
+    },
+    "speeduino/cd3d0e38d276a7bd087a9dc86fd976780539ce8f": {
+      "platformio.ini": "c6328c6376a8316e8049b3ccbb7f460bba275b6ba3d28b46b2300f4325f46b2c",
+      "speeduino/comms_legacy.cpp": "90324634cf70bd8eebb4df7c0c3299fb7fe0904cc0ceaac735fa3fa6f965db71",
+      "speeduino/globals.h": "61b20f6cec7250804ac33c950cb1a509dd7326be910f361cfe80780f1514cafb",
+      "speeduino/updates.cpp": "39eeb3824f4db04cab6094cec7934ad332ab85a239d95a2fc6baeee49ed39b3f",
+      "speeduino/storage.cpp": "b2bd6b4720f94c6baea759925e9f038ac1d97d887552144088368832cbffd976",
+      "speeduino/storage.h": "d8a172be6af78f582a52c5fab9b12fadb728f8822ce975b3056409acab55763a",
+      "speeduino/init.cpp": "f899e5aa43f63d6d8764219b5dd21ac84899f90b4c1641369999956c1c2a8d9a"
+    }
+  }
+}

@@ -2903,3 +2903,14 @@ requires the python-OBD originals/license listed in `readiness-reviews.json`.
 These prerequisites are checked after authenticated owner and raw-hash checks.
 Missing/corrupt evidence preserves the saved raw capture. Pack expansion is
 separate work; no copyrighted source asset is redistributed here.
+
+## Exact owner-operated programming
+
+[The Speeduino bench workflow](PROGRAMMING.md) is a separate local programming
+CLI for exact source-built202501.6/.7 images on a stock v0.4/Mega2560 ECU.
+Its read-only `diagnostic_programming_plan` AI tool exposes prepared plans,
+diffs, checksums and simulator evidence. It cannot authorize or execute writes.
+The restricted serial executor, durable owner consent and source-specific
+interruption recovery have packet/memory simulator evidence only; no physical
+ECU or AVR application execution was tested. Ordinary diagnostic readers remain
+separate. No other ECU family gains programming support.
