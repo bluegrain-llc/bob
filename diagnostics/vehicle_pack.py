@@ -131,6 +131,7 @@ def build(source, output):
             'Original definitions, fixture evidence, provenance, LICENSE and source notices are retained.\n'
             'OBDb requests contact at support@clutch.engineering before product launch.\n'
             'python-OBD reference source: GPL-2.0-or-later; retained as unexecuted evidence with LICENSE.\n'
+            'Scapy identity reference source: GPL-2.0-only; retained as unexecuted evidence with LICENSE.\n'
             'libmut reference source: GPL-2.0-or-later; originals, license and generated local oracle retained.\n'
             'Mitsubishi historical controller facts retain primary-document attribution, revision and digest.\n'
             'DOE/EPA configurations: public downloadable reference data; source and snapshot hashes retained.\n\n'

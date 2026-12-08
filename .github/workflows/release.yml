@@ -140,6 +140,12 @@ jobs:
           (cd "$source_dir" && echo 'b62a0fa112e65685d08bc5c933638254e36b6b08eb4b2a5238aa124e12b0ccd7  garageaid-obd-montero-traverse-0.8.0-linux-x86_64.tar.gz' | sha256sum --check)
           tar -xzf "$source_dir/garageaid-obd-montero-traverse-0.8.0-linux-x86_64.tar.gz" \
             -C "$source_dir" --no-same-owner --no-same-permissions ./catalog
+          scapy_root="$source_dir/catalog/references/secdev--scapy"
+          scapy_url='https://raw.githubusercontent.com/secdev/scapy/9192d1460fdf2770526394e3f26d2ea1e26f7409'
+          mkdir -p "$scapy_root/scapy/contrib/automotive/obd/iid"
+          curl --fail --location --retry 3 "$scapy_url/LICENSE" -o "$scapy_root/LICENSE"
+          curl --fail --location --retry 3 "$scapy_url/scapy/contrib/automotive/obd/iid/iids.py" \
+            -o "$scapy_root/scapy/contrib/automotive/obd/iid/iids.py"
           python3 -m venv "$RUNNER_TEMP/garageaid-data-python"
           "$RUNNER_TEMP/garageaid-data-python/bin/pip" install -r diagnostics/requirements-data.txt
           GARAGEAID_PYTHON="$RUNNER_TEMP/garageaid-data-python/bin/python" \

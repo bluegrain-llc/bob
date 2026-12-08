@@ -71,7 +71,10 @@ AAB signing configuration must use that key instead; see [Play Console setup](pl
 The Linux bundle is rebuilt from current backend source. Its public diagnostic
 evidence is bootstrapped from the `v0.8.0` bundle, whose SHA-256 is pinned in the
 workflow. Extraction happens only after that archive digest is verified. The
+two Scapy identity evidence files are fetched from the reviewed commit
+`9192d1460fdf2770526394e3f26d2ea1e26f7409`, including its license. The
 catalog builder then verifies every evidence file against the current source
 lock and rebuilds its indexes. A source-lock change that needs new evidence
-requires updating the pinned bootstrap bundle/hash in the workflow. Private
+requires updating the pinned bootstrap bundle/hash or pinned supplemental sources
+in the workflow. Private
 workspace catalogs and owner captures are not release inputs.
