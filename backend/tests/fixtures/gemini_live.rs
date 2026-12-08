@@ -56,7 +56,18 @@ impl LiveProvider {
                 setup["setup"]["realtimeInputConfig"]["automaticActivityDetection"]["disabled"],
                 true
             );
-            ws_send(&mut socket, json!({"setupComplete":{}})).await;
+            if mode == "binary" {
+                socket
+                    .send(WsMessage::Binary(
+                        serde_json::to_vec(&json!({"setupComplete":{}}))
+                            .unwrap()
+                            .into(),
+                    ))
+                    .await
+                    .unwrap();
+            } else {
+                ws_send(&mut socket, json!({"setupComplete":{}})).await;
+            }
             let context = ws_event(&mut socket).await;
             assert_eq!(context["clientContent"]["turns"][0]["role"], "user");
             if context["clientContent"]["turnComplete"] != true {
@@ -93,16 +104,31 @@ impl LiveProvider {
             if ["photo", "denied"].contains(&mode) {
                 ws_send(&mut socket, json!({"toolCall":{"functionCalls":[{"id":"capture-one","name":"garageaid_action","args":{"tool":"capture.photo","arguments":"{}"}}]}})).await;
                 if mode == "photo" {
-                    let context = ws_event(&mut socket).await;
-                    assert_eq!(context["clientContent"]["turnComplete"], false);
-                    assert_eq!(
-                        context["clientContent"]["turns"][0]["parts"][0]["inlineData"]["mimeType"],
-                        "image/jpeg"
-                    );
                     let receipt = ws_event(&mut socket).await;
+                    let response = &receipt["toolResponse"]["functionResponses"][0];
+                    assert_eq!(response["id"], "capture-one");
+                    assert_eq!(response["parts"].as_array().unwrap().len(), 1);
+                    let image = &response["parts"][0]["inlineData"];
+                    assert_eq!(image["mimeType"], "image/jpeg");
+                    assert_eq!(image["data"], photo_attachment()["frames"][0]["jpeg"]);
                     assert_eq!(
-                        receipt["toolResponse"]["functionResponses"][0]["id"],
-                        "capture-one"
+                        response["response"]["images"][0]["$ref"],
+                        image["displayName"]
+                    );
+                    assert_eq!(
+                        image["displayName"],
+                        format!(
+                            "image-{}.jpg",
+                            context["clientContent"]["turns"][0]["parts"]
+                                .as_array()
+                                .unwrap()
+                                .len()
+                                - 1
+                        )
+                    );
+                    assert_eq!(
+                        response["response"]["context"]["attachments"][0]["source"]["source_id"],
+                        "camera:0"
                     );
                     assert!(receipt.to_string().contains("Fresh photo received"));
                 }
@@ -117,7 +143,17 @@ impl LiveProvider {
                 assert!(receipt.to_string().contains("not yet been applied"));
             }
             if !["cancel", "denied"].contains(&mode) {
-                ws_send(&mut socket, json!({"serverContent":{"outputTranscription":{"text":"Это alternator."},"modelTurn":{"parts":[{"inlineData":{"mimeType":if mode == "bad-rate" {"audio/pcm;rate=16000"} else {"audio/pcm;rate=24000"},"data":BASE64_STANDARD.encode([0_u8;4800])}}]}}})).await;
+                let response = json!({"serverContent":{"outputTranscription":{"text":"Это alternator."},"modelTurn":{"parts":[{"inlineData":{"mimeType":if mode == "bad-rate" {"audio/pcm;rate=16000"} else {"audio/pcm;rate=24000"},"data":BASE64_STANDARD.encode([0_u8;4800])}}]}}});
+                if mode == "binary" {
+                    socket
+                        .send(WsMessage::Binary(
+                            serde_json::to_vec(&response).unwrap().into(),
+                        ))
+                        .await
+                        .unwrap();
+                } else {
+                    ws_send(&mut socket, response).await;
+                }
                 if mode != "disconnect" {
                     ws_send(&mut socket, json!({"serverContent":{"turnComplete":true}})).await;
                 }
@@ -190,6 +226,27 @@ fn voice_body(f: &Fixture, device: uuid::Uuid, session: uuid::Uuid, audio: bool)
 }
 
 #[tokio::test]
+async fn binary_provider_frames_support_setup_transcripts_and_audio() {
+    let provider = LiveProvider::new("binary").await;
+    let f = provider.fixture().await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let mut socket = f.socket().await;
+    let body = voice_body(&f, device, session, true);
+    ws_send(&mut socket, json!({"type":"turn","request":body})).await;
+    assert_eq!(ws_event(&mut socket).await["type"], "voice_text");
+    let audio = ws_event(&mut socket).await;
+    assert_eq!(audio["type"], "audio");
+    assert_eq!(audio["sample_rate"], 24000);
+    let result = ws_event(&mut socket).await;
+    assert_eq!(result["type"], "result", "{result}");
+    assert_eq!(result["response"]["answer"], "Это alternator.");
+    assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
 async fn audio_in_out_capture_receipts_transcripts_and_history_use_only_live() {
     let provider = LiveProvider::new("photo").await;
     let f = provider.fixture().await;
@@ -231,6 +288,29 @@ async fn audio_in_out_capture_receipts_transcripts_and_history_use_only_live() {
     // Reconciliation returns text/history without replaying audio or camera work.
     ws_send(&mut socket, json!({"type":"turn","request":body})).await;
     assert_eq!(ws_event(&mut socket).await, result);
+}
+
+#[tokio::test]
+async fn capture_tool_result_contains_only_the_new_photo() {
+    let provider = LiveProvider::new("photo").await;
+    let f = provider.fixture().await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let mut socket = f.socket().await;
+    let mut body = voice_body(&f, device, session, false);
+    body["text"] = json!("Take another photo and describe the current view");
+    body["attachments"] = json!([photo_attachment()]);
+    ws_send(&mut socket, json!({"type":"turn","request":body})).await;
+    let action = ws_event(&mut socket).await;
+    assert_eq!(action["type"], "action");
+    ws_send(&mut socket, json!({"type":"tool_result","request":capture_result_body(&body, &action["action"], json!({"attachment":photo_attachment()}))})).await;
+    assert_eq!(ws_event(&mut socket).await["type"], "voice_text");
+    assert_eq!(ws_event(&mut socket).await["type"], "audio");
+    let result = ws_event(&mut socket).await;
+    assert_eq!(result["type"], "result", "{result}");
+    assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 0);
 }
 
 #[tokio::test]
