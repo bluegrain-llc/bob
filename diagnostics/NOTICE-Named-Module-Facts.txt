@@ -15,6 +15,9 @@ The small commaai/opendbc source subset retains its MIT license. Those
 files are retained reference evidence and are never imported or executed
 by the named module interpreter. Source firmware bytes are opaque examples,
 not installed vehicle identities or a complete firmware census.
+Known inaccurate source comments are corrected by the hash-bound companion
+module-evidence/errata.json, exposed in card and decode results; the byte-pinned
+source originals remain unchanged.
 
 The HondaDiagnosticSuite protocol/discovery facts and simulator reply
 reconstructions are independently expressed interoperability facts. Its

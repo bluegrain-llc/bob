@@ -46,6 +46,16 @@ def checked_sources():
                 or path.stat().st_size > 2 * 1024 * 1024
                 or hashlib.sha256(path.read_bytes()).hexdigest() != digest):
             raise ValueError('Module evidence integrity failure: ' + name)
+    errata = _json(EVIDENCE / 'errata.json')
+    if errata.get('schema_version') != 1 or len(errata['entries']) != 3:
+        raise ValueError('Unsupported module reference errata')
+    for entry in errata['entries']:
+        source = review['sources'][entry['source']]
+        if entry['source_sha256'] != source['sha256'] or len(entry['lines']) != len(entry['claims']):
+            raise ValueError('Module reference errata source mismatch')
+        lines = (catalog.PACKAGE.parent / source['path']).read_text().splitlines()
+        if any(claim not in lines[line - 1] for line, claim in zip(entry['lines'], entry['claims'])):
+            raise ValueError('Module reference errata claim mismatch')
     return review
 
 
@@ -127,7 +137,8 @@ def normalized():
                            'positive_probe': route['fixture']['positive_probe']}})
     op['source']['selected_temperature_facts'] = {'path': temp['facts_path'], 'sha256': temp['facts_sha256']}
     ops.append(op)
-    return {'schema_version': 1, 'limits': LIMITS, 'operations': ops}
+    return {'schema_version': 1, 'limits': LIMITS, 'operations': ops,
+            'reference_errata': _json(EVIDENCE / 'errata.json')}
 
 
 def definitions():
@@ -144,7 +155,8 @@ def cards():
          'installed_binding': None, 'selected_value': None, 'physical_validation_required_for_preparation': False,
          'remaining': ('SRS data quantities and BCM-specific reads are unprepared; gateway and meter are separate electrical modules.'
                        if module in ('SRS', 'body_electrical') else 'Source roles, exact installed fitment and live access remain separate.')}
-        for module in MODULES], 'live_vehicle_connection': False, 'source_functions_sha256': hashlib.sha256(FUNCTIONS.read_bytes()).hexdigest(), 'limits': LIMITS}
+        for module in MODULES], 'live_vehicle_connection': False, 'source_functions_sha256': hashlib.sha256(FUNCTIONS.read_bytes()).hexdigest(),
+        'reference_errata': document['reference_errata'], 'limits': LIMITS}
 
 
 def _hex(value):
@@ -186,14 +198,16 @@ def _proofs(recipe, supplied, protocol, tx, rx):
 
 
 def inspect(recipe_id, protocol, transmit_id, response_ecu, session_action, application_response, outcome, prerequisites):
-    matches = [r for r in definitions()['operations'] if r['id'] == recipe_id]
+    document = definitions()
+    matches = [r for r in document['operations'] if r['id'] == recipe_id]
     if len(matches) != 1:
         raise ValueError('Expected one exact reviewed named module recipe')
     recipe = matches[0]
     raw = _hex(application_response)
     result = {'recipe': recipe, 'raw_hex': raw.hex().upper(), 'status': None, 'selected_value': None,
               'installed_binding': None, 'trusted_physical': False, 'live_vehicle_connection': False,
-              'session_verified': False, 'source_functions_sha256': hashlib.sha256(FUNCTIONS.read_bytes()).hexdigest(), 'limits': LIMITS}
+              'session_verified': False, 'source_functions_sha256': hashlib.sha256(FUNCTIONS.read_bytes()).hexdigest(),
+              'reference_errata': document['reference_errata'], 'limits': LIMITS}
     def held(status):
         result['status'] = status
         return result
@@ -268,7 +282,10 @@ def query(operation, recipe_id=None, protocol=None, transmit_id=None, response_e
 
 
 def records():
-    for card in cards()['cards']:
+    document = cards()
+    for card in document['cards']:
         yield {'kind': 'named_module_function_card', 'key': 'named-module:' + card['module'],
                'scope': 'named_source_module_preparation',
-               'definition': card, 'provenance': {'id': 'named-module-functions-v1', 'scope': LIMITS}}
+               'definition': {**card, 'reference_errata': document['reference_errata'],
+                              'source_functions_sha256': document['source_functions_sha256']},
+               'provenance': {'id': 'named-module-functions-v1', 'scope': LIMITS}}

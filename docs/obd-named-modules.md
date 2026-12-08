@@ -70,7 +70,13 @@ gate.
 
 `module-evidence/identity-review.json` records reviewed primary source hashes,
 queries, discovery predicates, reuse limits and simulator reconstruction origins.
-The tracked MIT source files are unexecuted evidence. HondaSuite OEM originals
+The tracked MIT source files are unexecuted evidence. Their immutable originals
+contain three known factual comment errors: subaddressed frame payload counts,
+a stale-data drain assertion and a fuzzy-matcher return description.
+`module-evidence/errata.json` pins the exact original hashes, claim lines and
+source-backed corrections. Both card and decode results expose these companion
+corrections as `reference_errata`; build/version identity covers them.
+HondaSuite OEM originals
 remain owner-local and are not required to run these independently expressed
 facts. The small OBDb selection retains CC-BY-SA attribution and licenses in
 `module-evidence/metrics`; its upstream product-launch notice is retained in

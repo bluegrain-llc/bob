@@ -10,6 +10,25 @@ from diagnostics import mcp, module_reads, references
 
 
 class NamedModuleTests(unittest.TestCase):
+    def test_reference_errata_are_hash_bound_and_visible_without_changing_originals(self):
+        document = module_reads.cards()
+        errata = document['reference_errata']
+        self.assertEqual({e['id'] for e in errata['entries']}, {
+            'opendbc-subaddress-payload-counts', 'opendbc-stale-drain-generator', 'opendbc-fuzzy-return-contract'})
+        review = json.loads((module_reads.EVIDENCE / 'identity-review.json').read_bytes())
+        for entry in errata['entries']:
+            self.assertEqual(entry['source_sha256'], review['sources'][entry['source']]['sha256'])
+        case = json.loads((module_reads.FUNCTIONS.parent / 'module-read-vectors.json').read_bytes())['cases'][0]
+        self.assertEqual(module_reads.query(**case['arguments'])['reference_errata'], errata)
+        for record in module_reads.records():
+            self.assertEqual(record['definition']['reference_errata'], errata)
+        with tempfile.TemporaryDirectory() as temporary:
+            copied = Path(temporary) / 'evidence'; shutil.copytree(module_reads.EVIDENCE, copied)
+            altered = deepcopy(errata); altered['entries'][0]['source_sha256'] = '0' * 64
+            (copied / 'errata.json').write_text(json.dumps(altered))
+            with patch.object(module_reads, 'EVIDENCE', copied), self.assertRaises(ValueError):
+                module_reads.definitions()
+
     def test_source_and_simulator_vectors(self):
         cases = json.loads((module_reads.FUNCTIONS.parent / 'module-read-vectors.json').read_bytes())['cases']
         for case in cases:

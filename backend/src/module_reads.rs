@@ -115,7 +115,7 @@ pub(super) fn query(args: &Value) -> Result<Value, ApiError> {
             json!({"module":module,"recipes":recipes,"installed_binding":null,"selected_value":null,"physical_validation_required_for_preparation":false,"remaining":if ["SRS","body_electrical"].contains(module) {"SRS data quantities and BCM-specific reads are unprepared; gateway and meter are separate electrical modules."} else {"Source roles, exact installed fitment and live access remain separate."}})
         }).collect();
         return Ok(
-            json!({"status":"source_functions_prepared_installed_support_unresolved","cards":cards,"live_vehicle_connection":false,"limits":facts["limits"],"source_functions_sha256":format!("{:x}",Sha256::digest(FACTS))}),
+            json!({"status":"source_functions_prepared_installed_support_unresolved","cards":cards,"live_vehicle_connection":false,"limits":facts["limits"],"reference_errata":facts["reference_errata"],"source_functions_sha256":format!("{:x}",Sha256::digest(FACTS))}),
         );
     }
     if q.operation != "decode" || FIELDS[1..].iter().any(|k| args[*k].is_null()) {
@@ -129,7 +129,9 @@ pub(super) fn query(args: &Value) -> Result<Value, ApiError> {
         .iter()
         .find(|r| r["id"] == id)
         .ok_or_else(ApiError::invalid)?;
-    decode(recipe, &q, &facts["limits"])
+    let mut result = decode(recipe, &q, &facts["limits"])?;
+    result["reference_errata"] = facts["reference_errata"].clone();
+    Ok(result)
 }
 
 fn proofs(recipe: &Value, q: &Query) -> Result<bool, ApiError> {
@@ -397,6 +399,15 @@ mod tests {
             assert!(actual["installed_binding"].is_null());
             assert_eq!(actual["trusted_physical"], false);
             assert_eq!(actual["session_verified"], false);
+            let facts: Value = serde_json::from_slice(FACTS).unwrap();
+            assert_eq!(actual["reference_errata"], facts["reference_errata"]);
+            assert_eq!(
+                actual["reference_errata"]["entries"]
+                    .as_array()
+                    .unwrap()
+                    .len(),
+                3
+            );
             assert_eq!(
                 actual["source_functions_sha256"],
                 format!("{:x}", Sha256::digest(FACTS))
