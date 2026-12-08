@@ -163,7 +163,17 @@ fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
             if data["device_context"]["setup_guide"] == true && entry["tool"] != "none" {
                 return false;
             }
+            if data["device_context"]["obd_guide_only"] == true
+                && entry["tool"] != "none"
+                && entry["tool"] != "obd.guide"
+            {
+                return false;
+            }
+            if entry["tool"] == "obd.pair" && data["device_context"]["obd"]["guide"].is_object() {
+                return false;
+            }
             let capability = match entry["tool"].as_str() {
+                Some("obd.guide") => Some("obd_guide"),
                 Some("obd.status" | "obd.setup" | "obd.pair") => Some("obd"),
                 Some("obd.read" | "obd.monitor" | "obd.present") => Some("obd_telemetry"),
                 Some("cameras.list" | "cameras.inspect" | "cameras.select") => Some("cameras"),
@@ -175,7 +185,7 @@ fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
             };
             capability.is_none_or(|cap| {
                 data["device_context"]["capabilities"][cap] == true
-                    && (cap == "obd" || data["configuration_dialog"] != true)
+                    && (cap == "obd" || cap == "obd_guide" || data["configuration_dialog"] != true)
             })
         })
         .map(|entry| entry["function"].clone())
@@ -552,6 +562,44 @@ mod tests {
                 assert!(enabled.iter().any(|tool| tool["name"] == name));
             }
         }
+    }
+    #[test]
+    fn dongle_guide_only_exposes_its_page_tool_with_explicit_capability() {
+        let enabled = tools(&json!({"configuration_dialog":true,"device_context":{"obd_guide_only":true,"capabilities":{"obd_guide":true,"obd":true,"cameras":true}}}).to_string()).unwrap();
+        let names: Vec<_> = enabled
+            .iter()
+            .map(|tool| tool["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(names.len(), 2);
+        assert!(names.contains(&"obd_guide") && names.contains(&"garageaid_answer"));
+        let active = tools(&json!({"device_context":{"obd":{"guide":{"page":"PAIR"}},"capabilities":{"obd":true,"obd_guide":true}}}).to_string()).unwrap();
+        assert!(active.iter().all(|tool| tool["name"] != "obd_pair"));
+        assert!(active.iter().any(|tool| tool["name"] == "obd_guide"));
+        for context in [
+            json!({}),
+            json!({"device_context":{"setup_guide":true,"capabilities":{"obd_guide":true}}}),
+        ] {
+            assert!(
+                tools(&context.to_string())
+                    .unwrap()
+                    .iter()
+                    .all(|tool| tool["name"] != "obd_guide")
+            );
+        }
+        assert!(
+            convert(
+                "obd_guide",
+                &json!({"token":"t","operation":"next","value":"","detail":""}).to_string()
+            )
+            .is_ok()
+        );
+        assert!(
+            convert(
+                "obd_guide",
+                &json!({"token":"t","operation":"upload","value":"","detail":""}).to_string()
+            )
+            .is_err()
+        );
     }
     #[test]
     fn native_toyota_tool_preserves_bounded_integers_and_nullable_fields() {

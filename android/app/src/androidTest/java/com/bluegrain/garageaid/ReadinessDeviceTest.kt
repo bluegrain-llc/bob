@@ -115,6 +115,7 @@ class ReadinessDeviceTest {
         try {
             val prefs = GarageAidPreferences(context)
             prefs.finishSetup(); prefs.helperName = "Sam"; prefs.setConfiguredCamera("camera:0"); prefs.obdTransport = "classic"
+            prefs.obdSetupDraft = DongleDraft(transport = "classic").json().toString(); prefs.obdPairingPending = ""
             LocalLibrary(context, prefs).use { library ->
                 val session = library.newSession("Dongle recovery fixture"); fixtureSession = session.id; prefs.selectedDialog = session.id
                 val message = LibraryDatabase.Message().apply { id = java.util.UUID.randomUUID().toString(); this.session = session.id; role = "user"; text = "Help me connect my dongle."; created = System.currentTimeMillis(); status = "sent" }
@@ -135,7 +136,7 @@ class ReadinessDeviceTest {
                 Triple("camera-recovery", "Shared camera", "Use selected camera"),
                 Triple("storage", "Recording space", "Review saved media"),
                 Triple("connections", "Connections", "Review Wi-Fi connection"),
-                Triple("obd", "Connect OBD dongle", "Advanced connection details")
+                Triple("obd", "OBD dongle", "USB cable")
             ).filter { InstrumentationRegistry.getArguments().getString("readinessFocus") != "insets" || it.first in setOf("camera-recovery", "storage") }) {
                 GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest(destination))
                 assertNotNull(freshSetupNode(device, By.text(title)))

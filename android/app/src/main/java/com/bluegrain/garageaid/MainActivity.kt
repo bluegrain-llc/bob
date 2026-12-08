@@ -242,7 +242,8 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(state.navigationRequest) {
             state.navigationRequest?.let { request ->
                 navigation.close()
-                navigate(request.destination)
+                if (request.destination == "obd-guide") ObdGuide.invite(prefs.accountKey)
+                navigate(if (request.destination == "obd-guide") "obd" else request.destination)
                 GarageAidRuntime.state.update { if (it.navigationRequest?.id == request.id) it.copy(navigationRequest = null) else it }
             }
         }

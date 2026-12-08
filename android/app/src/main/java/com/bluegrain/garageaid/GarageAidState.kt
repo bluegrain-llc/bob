@@ -199,6 +199,19 @@ class GarageAidPreferences(context: Context) {
             else if (data.getBoolean("local_transcription", true)) TranscriptionEngine.VOSK else TranscriptionEngine.OPENAI
         }
         set(value) { data.edit().putString("transcription_engine", value.name).apply() }
+    internal var obdGuideActions: String
+        get() = data.getString("obd_guide_actions:$accountKey", "[]").orEmpty()
+        set(value) { check(data.edit().putString("obd_guide_actions:$accountKey", value).commit()) }
+    internal var obdSetupDraft: String
+        get() = data.getString("obd_setup:$accountKey", "").orEmpty()
+        set(value) { check(data.edit().putString("obd_setup:$accountKey", value).commit()) }
+    internal fun saveObdConnection(draft: DongleDraft) {
+        val receipt = requireNotNull(draft.receipt)
+        check(data.edit().putString("obd_transport", receipt.transport)
+            .putString("obd_bluetooth_address", receipt.address).putString("obd_host", receipt.host)
+            .putInt("obd_port", receipt.port.toIntOrNull() ?: 35000).putInt("obd_usb_baud", receipt.baud)
+            .putString("obd_setup:$accountKey", draft.json().toString()).commit())
+    }
     var obdTransport: String
         get() = data.getString("obd_transport", "tcp")?.takeIf { it in listOf("tcp", "classic", "ble", "usb") } ?: "tcp"
         set(value) { data.edit().putString("obd_transport", value).apply() }

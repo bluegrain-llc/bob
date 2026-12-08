@@ -730,6 +730,29 @@ pub(super) async fn run_turn(
                     "Setup guidance cannot execute actions",
                 ));
             }
+            if b.device_context["obd_guide_only"] == true && output.tool != "obd.guide" {
+                return Err(ApiError::new(
+                    StatusCode::BAD_REQUEST,
+                    "guide_tool_only",
+                    "Only the dongle guide is available here",
+                ));
+            }
+            if output.tool == "obd.pair" && b.device_context["obd"]["guide"].is_object() {
+                return Err(ApiError::new(
+                    StatusCode::BAD_REQUEST,
+                    "guide_pairing_required",
+                    "Use the visible dongle guide to confirm its current selected adapter",
+                ));
+            }
+            if output.tool == "obd.guide" && args["operation"] != "status" {
+                if results
+                    .iter()
+                    .any(|result| result["tool"] == "obd.guide" && result["guide_changed"] == true)
+                {
+                    results.push(json!({"tool":"obd.guide","result":{"error":"One guide step per question. Explain the current page and wait for the person."}}));
+                    continue;
+                }
+            }
             if output.tool == "obd.pair"
                 && results.iter().any(|result| result["tool"] == "obd.pair")
             {
@@ -737,6 +760,7 @@ pub(super) async fn run_turn(
                 continue;
             }
             let capture_capability = match output.tool.as_str() {
+                "obd.guide" => Some("obd_guide"),
                 "obd.status" | "obd.setup" | "obd.pair" => Some("obd"),
                 "obd.read" | "obd.monitor" | "obd.present" => Some("obd_telemetry"),
                 "cameras.list" | "cameras.inspect" | "cameras.select" => Some("cameras"),
@@ -889,6 +913,9 @@ pub(super) async fn run_turn(
                 };
                 if output.tool.starts_with("obd.") && outcome.get("error").is_none() {
                     b.device_context["obd"] = outcome.clone();
+                    if output.tool == "obd.setup" && outcome["guide"].is_object() {
+                        b.device_context["capabilities"]["obd_guide"] = json!(true);
+                    }
                 }
                 if matches!(
                     output.tool.as_str(),
@@ -908,7 +935,7 @@ pub(super) async fn run_turn(
                         params![u.0, tool_id, outcome.to_string()],
                     )
                     .map_err(storage)?;
-                results.push(json!({"tool":output.tool,"result":outcome}));
+                results.push(json!({"tool":output.tool,"result":outcome,"guide_changed":output.tool == "obd.guide" && args["operation"] != "status"}));
                 continue;
             }
             if result.get("device_action").is_some() {
@@ -1070,6 +1097,32 @@ struct ToolContext<'a> {
     media: &'a Value,
     sending_allowed: bool,
 }
+fn validate_obd_guide(args: &Value) -> Result<(), ApiError> {
+    let object = args.as_object().ok_or_else(invalid)?;
+    if object.len() != 4
+        || ["token", "operation", "value", "detail"]
+            .iter()
+            .any(|key| !args[key].is_string() || args[key].as_str().unwrap().len() > 2048)
+        || ![
+            "status",
+            "next",
+            "back",
+            "choose_transport",
+            "select_device",
+            "set_endpoint",
+            "set_baud",
+            "enter_address",
+            "request_action",
+            "edit_settings",
+        ]
+        .contains(&args["operation"].as_str().unwrap())
+        || args["operation"] != "status" && args["token"].as_str().unwrap().is_empty()
+    {
+        return Err(invalid());
+    }
+    Ok(())
+}
+
 fn execute_tool(
     s: &AppState,
     ctx: &ToolContext<'_>,
@@ -1105,6 +1158,10 @@ fn execute_tool(
         return Err(invalid());
     }
     match name {
+        "obd.guide" if turn_id.is_some() => {
+            validate_obd_guide(args)?;
+            Ok(device_action(name, args, revision))
+        }
         "obd.status" | "obd.setup" | "obd.pair" | "obd.read" | "obd.monitor" | "obd.present"
             if turn_id.is_some()
                 && (matches!(name, "obd.read" | "obd.monitor" | "obd.present")
@@ -1762,6 +1819,15 @@ fn record_capture_result(s: &AppState, owner: &str, b: &ToolResult) -> Result<bo
         return Err(storage("cancelled photo"));
     }
     match pending.action["name"].as_str() {
+        Some("obd.guide") => {
+            if !b.result.is_object()
+                || b.result.get("error").is_none()
+                    && (!b.result["guide"]["token"].is_string()
+                        || !b.result["guide"]["page"].is_string())
+            {
+                return Err(invalid());
+            }
+        }
         Some(
             "obd.status" | "obd.setup" | "obd.pair" | "obd.read" | "obd.monitor" | "obd.present",
         ) => {

@@ -291,7 +291,7 @@ class GarageAidService : LifecycleService() {
         when (command.command) {
             LocalCommand.TEXT, LocalCommand.DEVICES, LocalCommand.OBD, LocalCommand.DIALOGS, LocalCommand.MEDIA, LocalCommand.SETTINGS -> {
                 val destination = when (command.command) {
-                    LocalCommand.TEXT -> "typing"; LocalCommand.DEVICES -> "devices"; LocalCommand.OBD -> "obd"; LocalCommand.DIALOGS -> "sessions"; LocalCommand.MEDIA -> "media"; else -> "configuration"
+                    LocalCommand.TEXT -> "typing"; LocalCommand.DEVICES -> "devices"; LocalCommand.OBD -> "obd-guide"; LocalCommand.DIALOGS -> "sessions"; LocalCommand.MEDIA -> "media"; else -> "configuration"
                 }
                 GarageAidRuntime.state.update { it.copy(navigationRequest = NavigationRequest(destination)) }
             }
@@ -566,7 +566,7 @@ class GarageAidService : LifecycleService() {
     private suspend fun captureForModel(action: JSONObject, message: LibraryDatabase.Message, session: String, revision: Long): JSONObject {
         val name = action.getString("name")
         val arguments = action.getJSONObject("arguments")
-        check(if (name in setOf("obd.read", "obd.monitor", "obd.present")) arguments.length() in 3..4 else if (name in setOf("cameras.list", "obd.status", "obd.setup", "obd.pair")) arguments.length() == 0
+        check(if (name == "obd.guide") arguments.length() == 4 else if (name in setOf("obd.read", "obd.monitor", "obd.present")) arguments.length() in 3..4 else if (name in setOf("cameras.list", "obd.status", "obd.setup", "obd.pair")) arguments.length() == 0
             else if (name == "cameras.select") arguments.length() == 1 && arguments.optString("id").isNotBlank()
             else if (name == "cameras.inspect") arguments.length() == 1 && arguments.optJSONArray("ids")?.length() in 1..4
             else if (name == "media.view_photo") arguments.length() == 1 && arguments.optString("id").isNotBlank()
@@ -580,10 +580,15 @@ class GarageAidService : LifecycleService() {
         val result = try {
             when (name) {
                 "obd.read", "obd.monitor", "obd.present" -> ObdTelemetryActions.execute(this,prefs,session,name,arguments)
-                "obd.status" -> ObdAssistant.status(this, prefs).put("telemetry",ObdTelemetryActions.context(this,prefs,session))
+                "obd.guide" -> ObdGuide.execute(prefs, id, arguments)
+                "obd.status" -> (ObdGuide.snapshot(prefs) ?: ObdAssistant.status(this, prefs)).put("telemetry",ObdTelemetryActions.context(this,prefs,session))
                 "obd.setup" -> {
-                    requestRecovery(RecoveryTask.OBD)
-                    ObdAssistant.status(this, prefs).put("message", "OBD setup requested. Choose your adapter and allow access there. Opening setup starts no scan, read or upload.")
+                    GarageAidRuntime.state.update { it.copy(navigationRequest = NavigationRequest("obd-guide")) }
+                    var guide: JSONObject? = null
+                    repeat(20) { if (guide == null) { delay(100); guide = ObdGuide.snapshot(prefs) } }
+                    (guide ?: ObdAssistant.status(this, prefs)).put("message", if (guide == null)
+                        "Open the app to show the dongle guide, then ask again. No scan, pairing, read or upload started."
+                        else "The dongle guide is open at its actual current page. Explain it, then wait for the person’s next instruction. No scan, pairing, read or upload started.")
                 }
                 "obd.pair" -> {
                     check(recording == null) { "Stop and save the video before pairing an OBD adapter" }
@@ -795,8 +800,9 @@ class GarageAidService : LifecycleService() {
         val photoIds = photos.map { it.id }.toSet()
         val cameras = cameraContext()
         val camera = cameras.getString("selected")
-        return JSONObject().put("helper_name", prefs.helperName).put("cameras", cameras).put("obd", ObdAssistant.status(this, prefs))
-        .put("capabilities", JSONObject().put("obd_telemetry", captureEnabled()).put("obd", interaction.mode == ListeningMode.AWAKE && recording == null).put("cameras", captureEnabled() && recording == null).put("capture_photo", captureEnabled() && recording == null)
+        val guide = ObdGuide.snapshot(prefs)
+        return JSONObject().put("helper_name", prefs.helperName).put("cameras", cameras).put("obd", guide ?: ObdAssistant.status(this, prefs))
+        .put("capabilities", JSONObject().put("obd_guide", guide != null && interaction.mode == ListeningMode.AWAKE && recording == null).put("obd_telemetry", captureEnabled()).put("obd", interaction.mode == ListeningMode.AWAKE && recording == null).put("cameras", captureEnabled() && recording == null).put("capture_photo", captureEnabled() && recording == null)
             .put("view_photo", captureEnabled() && photos.isNotEmpty())
             .put("video_start", captureEnabled() && recording == null && supportsVideo(camera))
             .put("video_stop", captureEnabled() && recording != null))
