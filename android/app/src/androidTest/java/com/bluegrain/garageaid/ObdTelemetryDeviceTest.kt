@@ -15,6 +15,60 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class ObdTelemetryDeviceTest {
+    @Test fun finiteReadIncludesFaultsAndLiveValuesWithoutVehicleRegistration() {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidTelemetryE2E")=="true")
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val settings = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
+        val before = settings.all.toMap()
+        val oldMetrics = ObdMonitoringService.selectedMetrics.value
+        val server = java.net.ServerSocket(0).apply { soTimeout = 10000 }
+        val threadFailure = java.util.concurrent.atomic.AtomicReference<Exception?>(null)
+        val thread = kotlin.concurrent.thread {
+            try { server.accept().use { socket ->
+                val input = socket.getInputStream(); val output = socket.getOutputStream()
+                while (true) {
+                    val command = StringBuilder()
+                    while (true) { val b = input.read(); if (b < 0) return@thread; if (b == 13) break; command.append(b.toChar()) }
+                    val response = when(command.toString()) {
+                        "ATDPN" -> "A6\r"
+                        "0100" -> "7E8 06 41 00 08 00 00 00\r"
+                        "0105" -> "7E8 03 41 05 82\r"
+                        "03" -> "7E8 04 43 01 01 33\r"
+                        "07", "0A" -> "NO DATA\r"
+                        else -> "OK\r"
+                    }
+                    output.write((response + ">").toByteArray()); output.flush()
+                }
+            } } catch (error: java.io.IOException) { if (!server.isClosed) threadFailure.set(error) }
+        }
+        try {
+            val prefs = GarageAidPreferences(context)
+            prefs.serverUrl = "http://127.0.0.1:19891"; prefs.token = "basic-read-fixture-000000000000000000000"
+            prefs.finishSetup(); prefs.obdTransport = "tcp"; prefs.obdHost = "127.0.0.1"; prefs.obdPort = server.localPort
+            ObdMonitoringService.selectedMetrics.value = ObdPlan.metrics.filter { it.request == "0105" }
+            ObdTelemetry(context, prefs.accountKey).use { store ->
+                prefs.workingVehicleId = ""
+                val id = store.create(java.util.UUID.randomUUID().toString())
+                ObdMonitoringService.start(context, "fixture", id, once = true)
+                val until = System.currentTimeMillis() + 20000
+                while (store.session(id)?.optString("state") != "complete" && System.currentTimeMillis() < until) Thread.sleep(100)
+                assertNull("Fixture transport failed", threadFailure.get())
+                assertEquals("complete", store.session(id)?.optString("state"))
+                val rows = store.samples(id).let { a -> (0 until a.length()).map(a::getJSONObject) }
+                assertEquals("[\"P0133\"]", rows.single { it.optString("request") == "03" }.getJSONObject("faults").getJSONArray("codes").toString())
+                assertEquals(90.0, rows.single { it.optString("request") == "0105" }.getJSONObject("reading").getDouble("value"), 0.0)
+                assertEquals("no_data", rows.single { it.optString("request") == "07" }.getJSONObject("faults").getString("status"))
+            }
+        } finally {
+            if (ObdMonitoringService.active.value != null) ObdMonitoringService.stop(context)
+            server.close(); thread.join(3000)
+            ObdMonitoringService.selectedMetrics.value = oldMetrics
+            val edit = settings.edit().clear()
+            before.forEach { (k,v) -> when(v) { is String -> edit.putString(k,v); is Boolean -> edit.putBoolean(k,v); is Int -> edit.putInt(k,v); is Long -> edit.putLong(k,v); is Float -> edit.putFloat(k,v) } }; edit.commit()
+        }
+    }
+
     // Ticking live views can replace semantics nodes between a lookup and a gesture.
     private fun scrollVertical(device: UiDevice, direction: androidx.test.uiautomator.Direction, amount: Float) {
         repeat(3) {

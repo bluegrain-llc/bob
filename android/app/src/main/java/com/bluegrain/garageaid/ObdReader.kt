@@ -10,8 +10,10 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 import java.time.Instant
 
-internal data class ObdEvent(val observedAt: String, val protocol: Int, val request: String, val text: String)
-internal data class ObdSetupEvent(val observedAt: String, val command: String, val text: String, val complete: Boolean)
+internal data class ObdEvent(val observedAt: String, val protocol: Int, val request: String, val text: String,
+    val adapterEvidence: Map<String, Any?> = emptyMap())
+internal data class ObdSetupEvent(val observedAt: String, val command: String, val text: String, val complete: Boolean,
+    val adapterEvidence: Map<String, Any?> = emptyMap())
 internal data class ObdRead(val events: List<ObdEvent>, val interrupted: Boolean,
     val selectedEcu: ObdEcu? = null, val results: List<ObdResult> = emptyList(),
     val setupEvents: List<ObdSetupEvent> = emptyList(), val failure: String? = null,
@@ -25,10 +27,22 @@ internal object ObdReader {
 
     private val access = kotlinx.coroutines.sync.Mutex()
     private class Session(val link: ObdLink, val active: () -> Unit, val commandMillis: Long) {
+        fun event(protocol: Int, request: String, text: String) = ObdEvent(Instant.now().toString(), protocol, request, text,
+            if (text.isEmpty()) emptyMap() else (link as? ObdCommandLink)?.evidence().orEmpty())
         var deadline = System.nanoTime() + 90_000_000_000L
         var unfinished = ""
         var received = 0
         suspend fun exchange(command: String): String {
+            if (link is ObdCommandLink) {
+                active(); unfinished = ""
+                if (received >= 16 * 1024 || System.nanoTime() >= deadline) throw IOException("The capture reached its limit")
+                val remaining = minOf(commandMillis, ((deadline - System.nanoTime()) / 1_000_000).coerceAtLeast(1))
+                try { return link.exchange(command, remaining).also {
+                    val wire = link.evidence()["wire_reply_base64"] as? String
+                    received += maxOf(it.length, wire?.let { raw -> java.util.Base64.getDecoder().decode(raw).size } ?: 0)
+                } }
+                finally { unfinished = link.unfinished }
+            }
             unfinished = ""
             active()
             if (received >= 16 * 1024) throw IOException("The capture reached its size limit")
@@ -77,6 +91,7 @@ internal object ObdReader {
             }
         }
         suspend fun setup(trace: MutableList<ObdSetupEvent> = mutableListOf()): Pair<Int, String> {
+            if (link is ObdCommandLink) return link.initialize(trace)
             suspend fun setupExchange(command: String): String {
                 var complete = false
                 try { return exchange(command).also { complete = true } }
@@ -100,7 +115,7 @@ internal object ObdReader {
     /** One command in flight; support remains separate for every complete response address. */
     suspend fun monitor(connector: ObdConnector, metrics: () -> List<ObdMetric>,
         sample: suspend (ObdEvent, ObdEcu?, String) -> Unit, cycles: Int = Int.MAX_VALUE,
-        continueReading: () -> Boolean = { true }) = connection(connector, 8000) { session ->
+        continueReading: () -> Boolean = { true }, includeFaults: Boolean = false) = connection(connector, 8000) { session ->
         session.deadline = Long.MAX_VALUE
         val (protocol, initial) = session.setup()
         require(protocol in connector.protocols)
@@ -111,10 +126,21 @@ internal object ObdReader {
         for (base in listOf(0, 32, 64)) {
             session.received = 0
             val raw = if (base == 0) initial else session.exchange("01%02X".format(base))
-            sample(ObdEvent(Instant.now().toString(), protocol, "01%02X".format(base), raw), null, "support_evidence")
+            sample(session.event(protocol, "01%02X".format(base), raw), null, "support_evidence")
             ecus.forEach { ecu -> if (base == 0 || support.getValue(ecu)[base - 32]?.and(1) == 1L)
                 ObdPlan.bitmap(raw, ecu, base)?.let { support.getValue(ecu)[base] = it } }
             if (ecus.none { support.getValue(it)[base]?.and(1) == 1L }) break
+        }
+        if (includeFaults) {
+            for (request in ObdBasicFaults.requests.filter { it != "0A" || protocol >= 6 }) {
+                session.received = 0
+                val raw = try { session.exchange(request) } catch (e: Exception) {
+                    sample(session.event(protocol, request, session.unfinished), null, "interrupted")
+                    throw e
+                }
+                val event = session.event(protocol, request, raw)
+                ecus.forEach { ecu -> sample(event, ecu, "fault_reply_retained_unverified") }
+            }
         }
         var remaining = cycles
         while (remaining-- > 0) {
@@ -123,15 +149,15 @@ internal object ObdReader {
             for (metric in metrics()) {
                 val eligible = ecus.filter { ObdPlan.advertised(support.getValue(it), metric.request.drop(2).toInt(16)) == true }
                 if (eligible.isEmpty()) {
-                    sample(ObdEvent(Instant.now().toString(), protocol, metric.request, ""), null, "unsupported_or_unknown")
+                    sample(session.event(protocol, metric.request, ""), null, "unsupported_or_unknown")
                     continue
                 }
                 session.received = 0
                 val raw = try { session.exchange(metric.request) } catch (e: Exception) {
-                    sample(ObdEvent(Instant.now().toString(), protocol, metric.request, session.unfinished), null, "interrupted")
+                    sample(session.event(protocol, metric.request, session.unfinished), null, "interrupted")
                     throw e
                 }
-                val event = ObdEvent(Instant.now().toString(), protocol, metric.request, raw)
+                val event = session.event(protocol, metric.request, raw)
                 eligible.forEach { sample(event, it, ObdPlan.status(raw, it, metric)) }
             }
             if(!continueReading()) break
@@ -181,7 +207,7 @@ internal object ObdReader {
         fun result() = ObdRead(events.toList(), interrupted, ecu, results.values.toList(), setupEvents.toList(), failure, adapter = connector.description)
         try {
             val (protocol, discovery) = session.setup(setupEvents)
-            events += ObdEvent(Instant.now().toString(), protocol, "0100", discovery)
+            events += session.event(protocol, "0100", discovery)
             if (protocol !in connector.protocols) throw ObdTransportException("This adapter profile does not support vehicle protocol $protocol")
             if (protocol != ecu.protocol) throw IOException("Vehicle protocol changed. Discover ECUs again")
             if (ObdPlan.bitmap(discovery, ecu, 0) == null)
@@ -189,10 +215,10 @@ internal object ObdReader {
             suspend fun read(request: String): String {
                 progress("ECU ${ecu.address} · $request · ${events.size} replies retained")
                 val text = try { session.exchange(request) } catch (e: Exception) {
-                    events += ObdEvent(Instant.now().toString(), protocol, request, session.unfinished)
+                    events += session.event(protocol, request, session.unfinished)
                     throw e
                 }
-                events += ObdEvent(Instant.now().toString(), protocol, request, text)
+                events += session.event(protocol, request, text)
                 if (text.trim() == "?" || "BUFFER FULL" in text.uppercase()) throw IOException("Adapter rejected the read")
                 return text
             }

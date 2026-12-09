@@ -21,6 +21,7 @@ internal class ObdTransportException(message: String) : IOException(message)
 
 /** A fresh connection per discovery/read: reconnect never replays an accepted command. */
 internal interface ObdConnector {
+    val transport: String? get() = null
     val description: String
     val protocols: IntRange get() = 1..9
     suspend fun open(): ObdLink
@@ -30,6 +31,10 @@ internal interface ObdLink : Closeable {
     fun pollReceived(): Int?
     suspend fun read(): Int
     suspend fun write(bytes: ByteArray)
+}
+internal interface ObdConfigurableLink : ObdLink {
+    fun services(): List<Map<String, Any?>>
+    suspend fun configure(options: Map<String, Any?>)
 }
 internal class ObdTcpConnector(private val host: String, private val port: Int) : ObdConnector {
     override val description = "User-configured ELM-compatible TCP endpoint, unverified"
@@ -127,6 +132,11 @@ internal class ObdGattEvents {
 }
 
 internal interface ObdGattDriver : Closeable {
+    val desiredMtu: Int get() = 23
+    val packetBytes: Int get() = 20
+    fun requestMtu(): Boolean = false
+    fun services(): List<Map<String, Any?>> = emptyList()
+    fun select(options: Map<String, Any?>): Unit = throw ObdTransportException("BLE configuration unsupported")
     val events: ObdGattEvents
     val pipe: ObdBytePipe
     fun begin(): Boolean
@@ -137,22 +147,36 @@ internal interface ObdGattDriver : Closeable {
 }
 
 /** Same handshake and ATT fragmentation for the Android driver and simulated GATT. */
-internal class ObdGattLink(private val driver: ObdGattDriver) : ObdLink {
-    suspend fun connect() {
+internal class ObdGattLink(private val driver: ObdGattDriver) : ObdConfigurableLink {
+    private var prepared = false
+    suspend fun connect(discoverOnly: Boolean = false) {
         if (!driver.begin()) throw ObdTransportException("Could not open BLE adapter")
         driver.events.await("connect")
         if (!driver.discover()) throw ObdTransportException("Could not discover BLE services")
         driver.events.await("services")
+        if (!discoverOnly) prepare()
+    }
+    private suspend fun prepare() {
         driver.prepareProfile()
         if (!driver.subscribe()) throw ObdTransportException("BLE subscription failed. Pair the adapter and retry")
         driver.events.await("subscribe")
+        if (driver.desiredMtu > 23) {
+            if (!driver.requestMtu()) throw ObdTransportException("BLE MTU negotiation unavailable")
+            driver.events.await("mtu")
+        }
+        prepared = true
+    }
+    override fun services() = driver.services()
+    override suspend fun configure(options: Map<String, Any?>) {
+        check(!prepared) { "BLE layout is already configured" }; driver.select(options); prepare()
     }
     override fun available() = driver.pipe.available()
     override fun pollReceived() = driver.pipe.poll()
     override suspend fun read() = driver.pipe.read()
     override suspend fun write(bytes: ByteArray) {
+        check(prepared) { "Configure the BLE layout before writing" }
         // Default ATT MTU is 23: acknowledged writes carry at most 20 bytes.
-        for (part in bytes.toList().chunked(20)) {
+        for (part in bytes.toList().chunked(driver.packetBytes.coerceIn(20,512))) {
             if (!driver.write(part.toByteArray())) throw ObdTransportException("Could not write the BLE command")
             driver.events.await("write")
         }

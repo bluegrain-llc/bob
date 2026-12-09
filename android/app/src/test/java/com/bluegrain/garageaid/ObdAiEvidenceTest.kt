@@ -12,6 +12,17 @@ class ObdAiEvidenceTest {
         .put("raw_reply","7E8 03 41 05 82")
         .put("reading",JSONObject().put("status","decoded").put("value",value).put("unit","celsius"))
 
+    @Test fun scriptWireBytesStayPrivateWithoutLosingNormalizationProvenance() {
+        val original = sample(1).put("adapter_evidence",JSONObject().put("normalized",true)
+            .put("source_sha256","a".repeat(64)).put("wire_reply_base64","AAEC").put("wire_command_base64","BA=="))
+        val projected = ObdAiEvidence.sample(original)
+        assertFalse(projected.has("raw_reply"))
+        val evidence = projected.getJSONObject("adapter_evidence")
+        assertTrue(evidence.getBoolean("normalized")); assertEquals("a".repeat(64),evidence.getString("source_sha256"))
+        assertFalse(evidence.has("wire_reply_base64")); assertFalse(evidence.has("wire_command_base64"))
+        assertEquals("AAEC",original.getJSONObject("adapter_evidence").getString("wire_reply_base64"))
+    }
+
     @Test fun omittedMismatchStillHoldsTheWholeDisplayedWindow() {
         val rows = (1L..600L).map { sample(it) }
         val checks = JSONArray().put(JSONObject().put("seq",1).put("status","decoder_mismatch"))

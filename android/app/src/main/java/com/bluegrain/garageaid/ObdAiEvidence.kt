@@ -5,7 +5,12 @@ import org.json.JSONObject
 
 /** Read-only projections of retained evidence. Raw adapter replies stay in their explicit capture path. */
 internal object ObdAiEvidence {
-    fun sample(row: JSONObject): JSONObject = JSONObject(row.toString()).apply { remove("raw_reply") }
+    fun sample(row: JSONObject): JSONObject = JSONObject(row.toString()).apply {
+        remove("raw_reply")
+        optJSONObject("adapter_evidence")?.let { evidence ->
+            evidence.remove("wire_reply_base64"); evidence.remove("wire_command_base64")
+        }
+    }
 
     fun syncedView(view: JSONObject): JSONObject = JSONObject(view.toString()).apply {
         val analysis = optJSONObject("capture_selection")?.optJSONObject("analysis") ?: return@apply

@@ -1,0 +1,249 @@
+package com.bluegrain.garageaid
+
+import android.content.*
+import android.os.*
+import com.bluegrain.obdscript.Json
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
+import java.io.File
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.security.MessageDigest
+import java.time.Instant
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** Command boundary allows adapter languages/framing to change independently of ECU decoders. */
+internal interface ObdCommandLink : ObdLink {
+    val unfinished: String
+    fun evidence(): Map<String, Any?>
+    suspend fun initialize(trace: MutableList<ObdSetupEvent>): Pair<Int, String>
+    suspend fun exchange(command: String, timeoutMillis: Long): String
+}
+
+internal class ObdScriptConnector(private val context: Context, private val native: ObdConnector,
+    private val selection: ObdSelectedScript, override val transport: String? = native.transport) : ObdConnector {
+    private val packageBytes = selection.bytes
+    private val digest = MessageDigest.getInstance("SHA-256").digest(packageBytes).joinToString("") { "%02x".format(it) }
+    override val description = native.description + " · package ${selection.digest} · source $digest · bridge 1 / Rhino 1.9.2"
+    override val protocols get() = native.protocols
+    override suspend fun open(): ObdLink {
+        val manifest = com.bluegrain.obdscript.Trust.packagePayload(packageBytes, BuildConfig.VERSION_CODE, ObdScriptPackages.capabilities)
+        require(transport == null || Json.array(manifest["supported_transports"]).contains(transport)) { "Script does not support selected transport" }
+        return ObdScriptLink(context.applicationContext, native, packageBytes, digest, selection.digest, transport).also { it.bind() }
+    }
+}
+
+/** One connection, one generation, no reconnect/retry. Cancellation closes before unbinding. */
+internal class ObdScriptLink(private val context: Context, private val connector: ObdConnector,
+    private val payload: ByteArray, private val digest: String, private val packageDigest: String,
+    private val transport: String?) : ObdCommandLink {
+    private val generation = System.nanoTime()
+    private val stopped = AtomicBoolean()
+    private val signals = Channel<String>(32)
+    private val connected = CompletableDeferred<IObdScriptRuntime>()
+    private var runtime: IObdScriptRuntime? = null
+    private var bound = false
+    private var link: ObdLink? = null
+    private var rateStarted = SystemClock.elapsedRealtime()
+    private var rateBytes = 0
+    private var rateWrites = 0
+    private fun charge(bytes: Int, writing: Boolean) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - rateStarted >= 1000) { rateStarted = now; rateBytes = 0; rateWrites = 0 }
+        rateBytes += bytes; if (writing) rateWrites++
+        require(rateBytes <= 262144 && rateWrites <= 256) { "Bridge transport rate limit" }
+    }
+    private var request = 0L
+    private val operations = mutableSetOf<String>()
+    private val setupWire = mutableListOf<Pair<ByteArray, StringBuilder>>()
+    private var initializing = false
+    override var unfinished = ""; private set
+    private var normalized = false
+    private var wireSnapshot = ""
+    private var writeStarted = false
+    private var writeCompleted = false
+    override fun evidence() = mapOf("package_sha256" to packageDigest, "source_sha256" to digest,
+        "host_sha256" to BuildConfig.OBD_SCRIPT_HOST_SHA256,
+        "bridge_major" to 1, "rhino" to "1.9.2", "normalized" to normalized,
+        "write_may_have_been_accepted" to writeStarted, "write_completed" to writeCompleted,
+        "wire_reply_base64" to java.util.Base64.getEncoder().encodeToString((wireSnapshot.ifEmpty { unfinished }).toByteArray(Charsets.ISO_8859_1)))
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+            try { ObdScriptProcesses.claim(binder, { ObdScriptPackages(context).checkAllowed(packageDigest, digest) }, { close() }) }
+            catch (error: Exception) { connected.completeExceptionally(error); return }
+            val service = IObdScriptRuntime.Stub.asInterface(binder)
+            runtime = service; connected.complete(service)
+        }
+        override fun onServiceDisconnected(name: ComponentName) { fail("Script process disconnected") }
+        override fun onBindingDied(name: ComponentName) { fail("Script process died") }
+        override fun onNullBinding(name: ComponentName) { fail("Script binding unavailable") }
+    }
+    private val callback = object : IObdScriptCallback.Stub() {
+        override fun onActions(gen: Long, actions: String) {
+            if (gen != generation || stopped.get()) return
+            if (actions.toByteArray().size > 32768 || !signals.trySend(actions).isSuccess) fail("Script event queue overflow")
+        }
+        override fun onFailure(gen: Long, reason: String) {
+            if (gen == generation && !stopped.get()) {
+                if (reason in setOf("script_failed", "script_watchdog")) runCatching { ObdScriptPackages(context).quarantine(digest) }
+                fail("Script stopped: ${reason.take(64)}")
+            }
+        }
+    }
+    private fun fail(message: String) {
+        signals.close(ObdTransportException(message)); connected.completeExceptionally(ObdTransportException(message))
+        runCatching { link?.close() }
+    }
+    suspend fun bind() {
+        try {
+            check(!ObdScriptProcesses.alive()) { "Previous OBD runtime has not stopped" }
+            bound = context.bindIsolatedService(Intent(context, ObdScriptService::class.java), Context.BIND_AUTO_CREATE,
+                "obd" + UUID.randomUUID().toString().replace("-", ""), context.mainExecutor, connection)
+            check(bound) { "Script service could not bind" }
+            val remote = withTimeout(5000) { connected.await() }
+            val file = File.createTempFile("obd-script-", ".json", context.cacheDir)
+            try {
+                file.outputStream().use { it.write(payload); it.fd.sync() }
+                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+                    remote.start(fd, digest, generation, callback)
+                }
+                withTimeout(5000) { check(signals.receive() == "[]") }
+            } finally { file.delete() }
+        } catch (error: Throwable) { close(); throw error }
+    }
+    private fun turn(method: String, data: Map<String, Any?>) {
+        check(!stopped.get()); checkNotNull(runtime).turn(generation, method, Json.write(data))
+    }
+    private suspend fun pump(): Map<String, Any?> {
+        while (true) {
+            val actions = Json.array(Json.parse(withTimeout(1500) { signals.receive() }, 32768))
+            require(actions.size in 1..32)
+            for (raw in actions) {
+                val action = Json.map(raw); Json.fields(action, "method", "args")
+                val args = Json.array(action["args"]); val method = Json.string(action["method"])
+                if (method == "emit") {
+                    require(args.size == 1 && actions.size == 1)
+                    return Json.map(args.single())
+                }
+                require(actions.size == 1) { "One transport action per event is supported by bridge 1.0" }
+                require(args.size in 1..3)
+                val id = Json.string(args[0]).also { require(it.length in 1..64 && operations.add(it)) }
+                require(operations.size <= 100000) { "Script session operation limit" }
+                val event = mutableMapOf<String, Any?>("operation_id" to id, "status" to "completed")
+                try {
+                    ObdScriptPackages(context).checkAllowed(packageDigest, digest)
+                    when (method) {
+                        "open" -> {
+                            require(args.size == 2 && Json.map(args[1]).isEmpty() && link == null); link = connector.open()
+                            (link as? ObdConfigurableLink)?.let { event["services"] = it.services() }
+                        }
+                        "configure" -> {
+                            require(args.size == 2)
+                            withTimeout(12000) { (link as? ObdConfigurableLink ?: throw ObdTransportException("Transport configuration unsupported")).configure(Json.map(args[1])) }
+                        }
+                        "write" -> {
+                            require(args.size == 3)
+                            val bytes = Json.array(args[1]).also { require(it.size in 1..4096) }
+                                .map { Json.integer(it).also { n -> require(n in 0..255) }.toByte() }.toByteArray()
+                            val timeout = Json.integer(args[2]).also { require(it in 1..8000) }
+                            val transport = checkNotNull(link)
+                            require(transport.available() == 0) { "Unexpected adapter data" }
+                            if (initializing) { require(setupWire.size < 32); setupWire += bytes to StringBuilder() }
+                            charge(bytes.size, true)
+                            writeStarted = true; writeCompleted = false
+                            withTimeout(timeout) { transport.write(bytes) }
+                            writeCompleted = true
+                        }
+                        "read" -> {
+                            require(args.size == 3)
+                            val maximum = Json.integer(args[1]).also { require(it in 1..4096) }.toInt()
+                            val timeout = Json.integer(args[2]).also { require(it in 1..8000) }
+                            val transport = checkNotNull(link); val bytes = mutableListOf<Long>()
+                            withTimeout(timeout) {
+                                while (bytes.isEmpty()) {
+                                    currentCoroutineContext().ensureActive()
+                                    val first = try { transport.read() } catch (_: SocketTimeoutException) { continue }
+                                    if (first < 0) throw IOException("Adapter disconnected")
+                                    bytes += first.toLong()
+                                }
+                                while (bytes.size < maximum && transport.available() > 0) {
+                                    val byte = transport.pollReceived() ?: break; bytes += byte.toLong()
+                                }
+                            }
+                            charge(bytes.size, false)
+                            // Broker-owned raw bytes survive a script exception and cancellation.
+                            unfinished += bytes.map { it.toInt().toChar() }.joinToString("")
+                            if (initializing) setupWire.lastOrNull()?.second?.append(bytes.map { it.toInt().toChar() }.joinToString(""))
+                            require(unfinished.length <= 65536) { "Wire response limit" }
+                            event["bytes"] = bytes
+                        }
+                        "timer" -> { require(args.size == 2); delay(Json.integer(args[1]).also { require(it in 1..8000) }) }
+                        else -> throw ObdTransportException("Unsupported bridge operation $method")
+                    }
+                } catch (error: CancellationException) {
+                    // Only the operation's own deadline becomes an event; caller cancellation propagates.
+                    currentCoroutineContext().ensureActive()
+                    event["status"] = "timeout"
+                } catch (_: IOException) { event["status"] = "failed" }
+                turn("onEvent", event)
+            }
+        }
+    }
+    override suspend fun initialize(trace: MutableList<ObdSetupEvent>): Pair<Int, String> {
+        initializing = true
+        val result = try { turn("start", mapOf("capabilities" to ObdScriptPackages.capabilities.toList(),
+            "transport" to transport,
+            "bridge_major" to 1, "bridge_minor" to 0, "limits" to mapOf("chunk_bytes" to 4096, "response_bytes" to 65536)));
+            withTimeout(90000) { pump() } }
+        finally {
+            initializing = false
+            setupWire.forEach { (commandBytes, raw) ->
+                val command = commandBytes.toString(Charsets.US_ASCII).removeSuffix("\r").let { s -> if (s.length <= 64 && s.all { it.code in 32..126 }) s else "adapter_init" }
+                val complete = raw.endsWith(">") && raw.count { it == '>' } == 1
+                val text = raw.toString().let { if (complete) it.removeSuffix(">") else it }
+                val metadata = evidence() + mapOf("wire_command_base64" to java.util.Base64.getEncoder().encodeToString(commandBytes),
+                    "wire_reply_base64" to java.util.Base64.getEncoder().encodeToString(raw.toString().toByteArray(Charsets.ISO_8859_1)))
+                trace += ObdSetupEvent(Instant.now().toString(), command,
+                    if (text.all { it.code in 9..13 || it.code in 32..126 }) text else "Binary adapter reply retained in wire evidence", complete, metadata)
+            }
+        }
+        if (result["kind"] != "ready") throw ObdTransportException(Json.string(result["detail"]))
+        wireSnapshot = setupWire.lastOrNull { it.first.toString(Charsets.US_ASCII) == "0100\r" }?.second?.toString().orEmpty()
+        normalized = wireSnapshot != Json.string(result["discovery"]) + ">"
+        unfinished = ""
+        return Json.integer(result["protocol"]).toInt().also { require(it in connector.protocols) } to Json.string(result["discovery"])
+    }
+    override suspend fun exchange(command: String, timeoutMillis: Long): String {
+        unfinished = ""; wireSnapshot = ""; normalized = false; writeStarted = false; writeCompleted = false; val id = "request-${++request}"
+        turn("submit", mapOf("request_id" to id, "command" to command, "timeout_ms" to timeoutMillis.coerceIn(1,8000)))
+        val result = try { withTimeout(timeoutMillis + 1500) { pump() } }
+        catch (error: Throwable) {
+            // Preserve a prefix that arrived just before cancellation/write acknowledgement.
+            while (unfinished.length < 65536) {
+                val byte = runCatching { link?.pollReceived() }.getOrNull() ?: break
+                unfinished += byte.toChar()
+            }
+            wireSnapshot = unfinished
+            throw error
+        }
+        require(result["request_id"] == id)
+        if (result["kind"] != "complete") throw ObdTransportException(Json.string(result["detail"]))
+        val text = Json.string(result["text"])
+        require(text.length <= 8192 && text.all { it.code in 9..13 || it.code in 32..126 })
+        normalized = unfinished != text + ">"
+        wireSnapshot = unfinished; unfinished = text
+        return text
+    }
+    override fun available() = 0
+    override fun pollReceived(): Int? = null
+    override suspend fun read(): Int = error("Use the script command interface")
+    override suspend fun write(bytes: ByteArray): Unit = error("Use the script command interface")
+    override fun close() {
+        if (!stopped.compareAndSet(false, true)) return
+        runCatching { link?.close() }; link = null; signals.close()
+        runCatching { runtime?.stop(generation) }
+        if (bound) runCatching { context.unbindService(connection) }
+        runtime = null
+    }
+}

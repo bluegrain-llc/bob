@@ -1250,7 +1250,7 @@
     "function": {
       "type": "function",
       "name": "obd_read",
-      "description": "Request a fresh OBD snapshot using the saved adapter. No extra confirmation. Results may initially be pending; present the resulting session.",
+      "description": "Request standard live values plus stored/pending emissions fault replies (and permanent faults on CAN). Uses the saved adapter, or a single recognized already-paired Classic adapter when no endpoint is saved. No make/model/year is required. No extra confirmation. Results may initially be pending; present the resulting session. Fault observations remain separate by ECU and may be incomplete.",
       "strict": true,
       "parameters": {
         "type": "object",

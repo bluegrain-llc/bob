@@ -33,28 +33,38 @@ fun obdFingerprint(paths: List<String>): String {
 val obdReaderHash = obdFingerprint(listOf("android/app/src/main/java/com/bluegrain/garageaid/ObdReader.kt",
     "android/app/src/main/java/com/bluegrain/garageaid/ObdPlan.kt", "android/app/src/main/java/com/bluegrain/garageaid/ObdTransport.kt",
     "android/app/src/main/java/com/bluegrain/garageaid/ObdUsbSerial.kt", "android/app/src/main/java/com/bluegrain/garageaid/ObdUsb.kt",
-    "android/app/src/main/java/com/bluegrain/garageaid/ObdBluetooth.kt"))
+    "android/app/src/main/java/com/bluegrain/garageaid/ObdBluetooth.kt",
+    "android/app/src/main/java/com/bluegrain/garageaid/ObdDrivers.kt", "android/app/src/main/java/com/bluegrain/garageaid/ObdDriverCatalog.kt",
+    "android/app/src/main/java/com/bluegrain/garageaid/ObdBasicFaults.kt", "android/app/src/main/assets/obd/drivers.json"))
 val obdSourceHash = MessageDigest.getInstance("SHA-256").digest(rootProject.file("../diagnostics/standard-core-reviews.json").readBytes())
     .joinToString("") { "%02x".format(it) }
+val obdScriptHostHash = obdFingerprint(listOf("android/obd-script-lock.json",
+    "android/app/src/main/java/com/bluegrain/garageaid/ObdScriptLink.kt",
+    "android/app/src/main/java/com/bluegrain/garageaid/ObdScriptPackages.kt",
+    "android/app/src/main/java/com/bluegrain/garageaid/ObdScriptProcesses.kt",
+    "android/app/src/main/java/com/bluegrain/garageaid/ObdScriptService.kt"))
 android {
     namespace = "com.bluegrain.garageaid"
     compileSdk = 36
     defaultConfig {
         applicationId = "com.bluegrain.garageaid"
+        if (providers.gradleProperty("garageaidObdQualification").orNull == "true") applicationId = "com.bluegrain.garageaid.obdqualification"
         minSdk = 30
         targetSdk = 36
         buildConfigField("String", "OBD_READER_SHA256", "\"$obdReaderHash\"")
         buildConfigField("String", "OBD_SOURCE_REVIEW_SHA256", "\"$obdSourceHash\"")
-        versionCode = 28
-        versionName = "0.9.3"
+        buildConfigField("String", "OBD_SCRIPT_HOST_SHA256", "\"$obdScriptHostHash\"")
+        versionCode = 29
+        versionName = "0.10.0"
         // Parked until explicitly re-enabled in source; no runtime setting enables it.
         buildConfigField("boolean", "HEADSET_ENABLED", "false")
+        buildConfigField("boolean", "OBD_SCRIPTS_ENABLED", (providers.gradleProperty("garageaidObdScripts").orNull == "true").toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "DEFAULT_SERVER_URL", configString("serverUrl"))
         buildConfigField("String", "PREVIOUS_SERVER_URLS", configString("previousServerUrls"))
         buildConfigField("String", "DEFAULT_BEARER_TOKEN", configString("bearerToken"))
     }
-    buildFeatures { compose = true; buildConfig = true }
+    buildFeatures { compose = true; buildConfig = true; aidl = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     packaging {
@@ -64,6 +74,7 @@ android {
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 dependencies {
+    implementation(project(":obd-script-runtime"))
     implementation("com.herohan:UVCAndroid:1.0.13")
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
@@ -102,3 +113,11 @@ tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.con
     // A separate prerequisite also runs when merged assets come from cache.
     dependsOn(verifySpeechModel)
 }
+
+// First production activation requires a separately reviewed root and hardware qualification.
+// The property currently enables development/qualification builds only.
+val rejectUnqualifiedObdRelease by tasks.registering {
+    val requested = providers.gradleProperty("garageaidObdScripts").orNull == "true"
+    doLast { check(!requested) { "Production OBD script activation awaits provisioned trust and signed hardware qualification; use a qualification debug build" } }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(rejectUnqualifiedObdRelease) }

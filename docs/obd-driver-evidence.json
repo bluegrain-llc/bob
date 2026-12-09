@@ -1,0 +1,34 @@
+{
+  "observed_date": "2026-12-08",
+  "method": "USB ADB package inventory; APK metadata and static interoperability analysis with JADX 1.5.7. No third-party app storage access or source redistribution.",
+  "applications": [
+    {
+      "package": "com.aistudio.elmreader.obdxqk",
+      "label": "PolyDiag",
+      "version_name": "32.0",
+      "version_code": 32,
+      "base_apk_sha256": "e0334547ab6b59d5c37cdefb8279ecbdbcebd4e4f41932ee3d24284cf516664d"
+    },
+    {
+      "package": "com.obdocker.obdocker",
+      "label": "OBDocker",
+      "version_name": "3.2.7",
+      "version_code": 736,
+      "base_apk_sha256": "c2ac3731aa41cfd06ef3716a0e107216c273ce01bfae3cd94bbfd5c8815a462a"
+    },
+    {
+      "package": "org.eobdfacile.android",
+      "label": "EOBD Facile",
+      "version_name": "3.92.1215",
+      "version_code": 220,
+      "base_apk_sha256": "129452ba6dc7841d1cf42021b9e6a8ac75515bca7ebbb4d8529f5cac1f310f86"
+    }
+  ],
+  "phone_bluetooth_observation": {
+    "adapter_name": "VEEPEAK",
+    "device_type": "DUAL",
+    "advertised_service": "00001101-0000-1000-8000-00805f9b34fb",
+    "bonded": true,
+    "vehicle_connection_proven": false
+  }
+}

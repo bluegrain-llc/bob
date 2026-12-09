@@ -34,6 +34,7 @@
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity>
         <service android:name=".ObdMonitoringService" android:exported="false" android:foregroundServiceType="connectedDevice" />
+        <service android:name=".ObdScriptService" android:exported="false" android:isolatedProcess="true" android:process=":obdscript" />
         <service android:name=".GarageAidService" android:exported="false" android:foregroundServiceType="microphone|camera|mediaProjection|dataSync" />
     </application>
 </manifest>
