@@ -40,9 +40,11 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.first
 
 class MainActivity : ComponentActivity() {
     private lateinit var prefs: GarageAidPreferences
@@ -59,6 +61,7 @@ class MainActivity : ComponentActivity() {
     private var pageHistory by mutableStateOf<List<String>>(emptyList())
     private var pendingFileAccount: String? = null
     private var pendingFileDialog: String? = null
+    private var afterStop: Job? = null
     private val filePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         val account = pendingFileAccount
         val dialog = pendingFileDialog
@@ -220,11 +223,31 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) { GarageAidRuntime.status("Open GarageAid and tap Continue to allow recording") }
     }
     private fun stop() {
+        afterStop?.cancel(); afterStop = null
         queuedCommand = null
         prefs.wanted = false
         if (GarageAidRuntime.state.value.running) {
             startService(Intent(this, GarageAidService::class.java).setAction(GarageAidService.STOP))
         } else GarageAidRuntime.state.update { it.copy(needsResume = true, status = "GarageAid stopped") }
+    }
+    private fun stopThen(action: () -> Unit) {
+        stop()
+        afterStop = lifecycleScope.launch {
+            GarageAidRuntime.state.first { !it.running }
+            action()
+        }
+    }
+    private fun saveSettings(kind: String?, server: String?, token: String, recognition: TranscriptionEngine) {
+        showSettings = false; setting = null
+        stopThen {
+            if (kind != "recognition") prefs.saveServer(requireNotNull(server), token)
+            if (kind != "server") prefs.transcriptionEngine = recognition
+            settingsRevision++
+            if (kind == "server" || kind == null) {
+                refreshFiles()
+                GarageAidRuntime.state.update { it.copy(answer = "", transcript = "") }
+            }
+        }
     }
     private fun headsetPermissions(): List<String> = buildList {
         if (BuildConfig.HEADSET_ENABLED && Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)
@@ -293,7 +316,7 @@ class MainActivity : ComponentActivity() {
         when (action) {
             "voice" -> if (GarageAidRuntime.state.value.textOnly) {
                 if (GarageAidRuntime.state.value.activity != InteractionActivity.IDLE) { GarageAidRuntime.status("Wait for the current action before enabling voice"); return }
-                stop(); requestStart()
+                stopThen { requestStart() }
             } else if (!GarageAidRuntime.state.value.running) requestStart() else command(if (GarageAidRuntime.state.value.mode == ListeningMode.ASLEEP) "${prefs.helperName}, wake up" else "${prefs.helperName}, sleep")
             "attach" -> pickFiles()
             "photo" -> awakeCommand("${prefs.helperName}, photo")
@@ -684,16 +707,7 @@ class MainActivity : ComponentActivity() {
             else if (kind != "recognition" && parsed == null) error = "Use HTTPS or a Tailscale HTTP address (100.64–127.x.x), without query parameters, fragments, or passwords"
             else if (kind != "recognition" && token.trim().length < 32) error = "The token must contain at least 32 characters"
             else {
-                if (GarageAidRuntime.state.value.running) stop()
-                if (kind != "recognition") { prefs.saveServer(requireNotNull(parsed), token) }
-                if (kind != "server") prefs.transcriptionEngine = transcriptionEngine
-                showSettings = false; setting = null; settingsRevision++
-                if (kind == "server" || kind == null) {
-                    LocalLibrary(this@MainActivity, prefs).use { library ->
-                        val selectedId = prefs.selectedDialog?.takeIf { library.index.session(it) != null }
-                        GarageAidRuntime.state.update { it.copy(sessions = library.index.sessions(), media = library.index.media(), selectedDialog = selectedId, history = selectedId?.let { id -> library.index.messages(id) }.orEmpty(), answer = "", transcript = "", attachments = emptyList()) }
-                    }
-                }
+                saveSettings(kind, parsed, token, transcriptionEngine)
             }
         }) { Text(if (liveState.running) "Stop and save" else "Save") } }, dismissButton = { TextButton(onClick = { showSettings = false; setting = null }) { Text("Cancel") } })
     }
