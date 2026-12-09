@@ -7,6 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -102,6 +103,8 @@ class Scan11RegressionTests(unittest.TestCase):
                        {'commands': [{'signals': [{'id': 'x', 'name': {}, 'fmt': {'len': 8}}]}]},
                        {'commands': [{'signals': [{'id': 'x', 'name': '\ud800', 'fmt': {'len': 8}}]}]},
                        {'commands': [{'signals': [{'id': '\ud800', 'fmt': {'len': 8}}]}]},
+                       *[{'commands': [{'signals': [{'id': 'x', field: '\ud800', 'fmt': {'len': 8}}]}]}
+                         for field in ('path', 'description', 'suggestedMetric')],
                        {'commands': [{'signals': [{'id': 'x', 'fmt': {'len': 8}}]}], 'ecu': [None]},
                        {'commands': [], 'ecu': None},
                        {'commands': [{'signals': [None]}]},
@@ -113,7 +116,7 @@ class Scan11RegressionTests(unittest.TestCase):
                     result = catalog.fetch_one(Path(temporary), 'Generated-Model')
                     self.assertEqual(result['status'], 'fetch_failed')
                     self.assertEqual(fetch.call_count, 1)
-            self.assertEqual(list(Path(temporary).iterdir()), [])
+            self.assertEqual(list(Path(temporary).iterdir()), [Path(temporary) / '.catalog-sources.lock'])
 
     def test_hash_valid_malformed_cached_source_is_refetched(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -169,6 +172,73 @@ class Scan11RegressionTests(unittest.TestCase):
             self.assertIn('format objects', coverage['rejected_sources'][0]['error'])
             self.assertEqual((folder / 'default.json').read_bytes(), malformed)
             self.assertEqual([item['dataset'] for item in catalog.search(root, 'Generated')], ['Generated-Good'])
+
+    def test_late_source_replacement_failures_preserve_the_complete_old_triplet(self):
+        commit = type('Remote', (), {'stdout': '0' * 40 + '\trefs/heads/main\n'})()
+        valid = json.dumps({'commands': [{'signals': [{'id': 'x', 'name': 'Generated', 'fmt': {'len': 8}}]}]}).encode()
+        license_data = b'Generated Attribution-ShareAlike 4.0 license fixture'
+        for failure in ('default.json', 'LICENSE', 'provenance.json', 'metadata', 'activation', 'rollback'):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                for name in ('Generated-Good', 'Generated-Bad'):
+                    with patch.object(catalog.subprocess, 'run', return_value=commit), \
+                         patch.object(catalog, 'download', side_effect=[valid, license_data]):
+                        self.assertEqual(catalog.fetch_one(root, name)['status'], 'snapshot_imported')
+                folder = root / 'sources/Generated-Bad'
+                backup = root / '.source-previous-Generated-Bad'
+                malformed = json.dumps({'commands': [{'signals': [{'id': 'x', 'fmt': []}]}]}).encode()
+                catalog.save(folder / 'default.json', malformed)
+                metadata = json.loads((folder / 'provenance.json').read_bytes())
+                metadata['hashes']['default.json'] = hashlib.sha256(malformed).hexdigest()
+                catalog.save(folder / 'provenance.json', metadata)
+                before = {path.name: path.read_bytes() for path in folder.iterdir()}
+                replacement = json.dumps({'commands': [], 'notice': '\ud800'}).encode() if failure == 'metadata' else valid
+                save, replace = catalog.save, catalog.os.replace
+                def fail_save(path, value):
+                    if Path(path).parent.name == 'snapshot' and Path(path).name == failure:
+                        raise OSError('staged write failed')
+                    return save(path, value)
+                def fail_replace(src, dst):
+                    if Path(dst) == folder and (Path(src).name == 'snapshot' and failure in ('activation', 'rollback')
+                                                or Path(src) == backup and failure == 'rollback'):
+                        raise OSError('activation or rollback failed')
+                    return replace(src, dst)
+                with patch.object(catalog.subprocess, 'run', return_value=commit), \
+                     patch.object(catalog, 'download', side_effect=[replacement, license_data]), \
+                     patch.object(catalog, 'save', side_effect=fail_save), \
+                     patch.object(catalog.os, 'replace', side_effect=fail_replace):
+                    result = catalog.fetch_one(root, 'Generated-Bad')
+                self.assertEqual(result['status'], 'fetch_failed')
+                if failure == 'rollback':
+                    self.assertFalse(folder.exists())
+                    self.assertEqual({path.name: path.read_bytes() for path in backup.iterdir()}, before)
+                coverage = catalog.build(root)
+                self.assertEqual({path.name: path.read_bytes() for path in folder.iterdir()}, before)
+                self.assertEqual(coverage['definition_records'], 1)
+                self.assertEqual([source['dataset'] for source in coverage['rejected_sources']], ['Generated-Bad'])
+                self.assertEqual([item['dataset'] for item in catalog.search(root, 'Generated')], ['Generated-Good'])
+                self.assertEqual(list(root.glob('.source-refresh-*')), [])
+                self.assertFalse(backup.exists())
+
+    def test_catalog_build_recovers_interrupted_source_switches(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            commit = type('Remote', (), {'stdout': '0' * 40 + '\trefs/heads/main\n'})()
+            content = json.dumps({'commands': [{'signals': [{'id': 'x', 'fmt': {'len': 8}}]}]}).encode()
+            with patch.object(catalog.subprocess, 'run', return_value=commit), \
+                 patch.object(catalog, 'download', side_effect=[content, b'Generated Attribution-ShareAlike 4.0 license']):
+                self.assertEqual(catalog.fetch_one(root, 'Generated-Model')['status'], 'snapshot_imported')
+            folder = root / 'sources/Generated-Model'
+            before = {path.name: path.read_bytes() for path in folder.iterdir()}
+            backup = root / '.source-previous-Generated-Model'
+            os.replace(folder, backup)
+            self.assertEqual(catalog.build(root)['definition_records'], 1)
+            self.assertEqual({path.name: path.read_bytes() for path in folder.iterdir()}, before)
+            shutil.copytree(folder, backup)
+            (backup / 'obsolete').write_bytes(b'old snapshot marker')
+            self.assertEqual(catalog.build(root)['definition_records'], 1)
+            self.assertEqual({path.name: path.read_bytes() for path in folder.iterdir()}, before)
+            self.assertFalse(backup.exists())
 
     def test_reference_refresh_preserves_old_snapshot_on_download_or_publish_failure(self):
         source = {'id': 'generated', 'url': 'https://github.com/test/repo', 'inspected_commit': '1' * 40,

@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import sqlite3
 import subprocess
 import tempfile
@@ -66,6 +67,52 @@ def scope():
     return json.loads((PACKAGE / "scope.json").read_text())
 
 
+@contextmanager
+def _source_snapshots(root):
+    import fcntl
+    root.mkdir(parents=True, exist_ok=True)
+    with (root / ".catalog-sources.lock").open("a+b") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        for backup in sorted(root.glob(".source-previous-*")):
+            folder = root / "sources" / backup.name.removeprefix(".source-previous-")
+            if folder.exists():
+                shutil.rmtree(backup, ignore_errors=True)
+            else:
+                folder.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(backup, folder)
+        yield
+
+
+def _publish_source(root, name, content, license_data, metadata):
+    folder = root / "sources" / name
+    backup = root / (".source-previous-" + name)
+    with tempfile.TemporaryDirectory(dir=root, prefix=".source-refresh-") as temporary:
+        stage = Path(temporary) / "snapshot"
+        save(stage / "default.json", content)
+        save(stage / "LICENSE", license_data)
+        save(stage / "provenance.json", metadata)
+        with _source_snapshots(root):
+            if backup.exists():
+                raise OSError("Previous source backup could not be removed")
+            folder.parent.mkdir(parents=True, exist_ok=True)
+            if folder.exists():
+                os.replace(folder, backup)
+            try:
+                os.replace(stage, folder)
+            except BaseException:
+                if backup.exists():
+                    os.replace(backup, folder)
+                raise
+            if backup.exists():
+                shutil.rmtree(backup, ignore_errors=True)
+
+
+def _signal_search_text(signal):
+    text = " ".join(str(signal.get(k, "")) for k in ("id", "name", "path", "description", "suggestedMetric"))
+    text.encode("utf-8")
+    return text
+
+
 def _source_document(content):
     parsed = json.loads(content)
     if not isinstance(parsed, dict) or not isinstance(parsed.get("commands"), list):
@@ -79,9 +126,7 @@ def _source_document(content):
                     or ("name" in signal and not isinstance(signal["name"], str))
                     or ("fmt" in signal and not isinstance(signal["fmt"], dict))):
                 raise ValueError("Expected signal objects with string IDs/names and format objects")
-            for field in ("id", "name"):
-                if field in signal:
-                    signal[field].encode("utf-8")
+            _signal_search_text(signal)
     if not isinstance(parsed.get("ecu", []), list) or any(not isinstance(ecu, dict) for ecu in parsed.get("ecu", [])):
         raise ValueError("Expected an ECU object list")
     if not isinstance(parsed.get("synthetics", []), list):
@@ -94,15 +139,16 @@ def fetch_one(root, name):
         raise ValueError("Invalid source name")
     folder = root / "sources" / name
     # Verify the last complete immutable snapshot before reusing it.
-    if (folder / "provenance.json").exists():
-        try:
-            old = json.loads((folder / "provenance.json").read_text())
-            if all(hashlib.sha256((folder / f).read_bytes()).hexdigest() == digest for f, digest in old["hashes"].items()):
-                _source_document((folder / "default.json").read_bytes())
-                return old
-        except (OSError, ValueError, KeyError, RecursionError):
-            pass
     try:
+        with _source_snapshots(root):
+            if (folder / "provenance.json").exists():
+                try:
+                    old = json.loads((folder / "provenance.json").read_text())
+                    if all(hashlib.sha256((folder / f).read_bytes()).hexdigest() == digest for f, digest in old["hashes"].items()):
+                        _source_document((folder / "default.json").read_bytes())
+                        return old
+                except (OSError, ValueError, KeyError, RecursionError):
+                    pass
         remote = f"https://github.com/OBDb/{name}.git"
         result = subprocess.run(["git", "-c", "credential.helper=", "ls-remote", remote, "refs/heads/main"],
                                 capture_output=True, text=True, timeout=35, check=True,
@@ -127,9 +173,7 @@ def fetch_one(root, name):
                     "commands": len(parsed["commands"]), "synthetics": len(parsed.get("synthetics", [])),
                     "status": "snapshot_imported", "vehicle_verified": False,
                     "hashes": {"default.json": hashlib.sha256(content).hexdigest(), "LICENSE": hashlib.sha256(license_data).hexdigest()}}
-        save(folder / "default.json", content)
-        save(folder / "LICENSE", license_data)
-        save(folder / "provenance.json", metadata)
+        _publish_source(root, name, content, license_data, metadata)
         return metadata
     except (OSError, ValueError, IndexError, RecursionError, subprocess.SubprocessError) as error:
         return {"id": f"obdb:{name}", "dataset": name, "status": "fetch_failed", "error": str(error)}
@@ -149,6 +193,11 @@ def definition_record(meta, source, command_index, signal_index):
 
 
 def build(root):
+    with _source_snapshots(root):
+        return _build(root)
+
+
+def _build(root):
     root.mkdir(parents=True, exist_ok=True)
     database = root / "catalog.sqlite3"
     rejected, rejected_sources, datasets = [], [], []
@@ -176,7 +225,7 @@ def build(root):
                         rejected.append({"dataset": meta["dataset"], "pointer": f"/commands/{ci}/signals/{si}"})
                         continue
                     item = definition_record(meta, source, ci, si)
-                    text = " ".join(str(signal.get(k, "")) for k in ("id", "name", "path", "description", "suggestedMetric"))
+                    text = _signal_search_text(signal)
                     db.execute("INSERT INTO definitions(dataset,signal_id,name,search_text,definition) VALUES(?,?,?,?,?)",
                                (meta["dataset"], signal["id"], signal.get("name", ""), text, json.dumps(item)))
             for synthetic in source.get("synthetics", []):
