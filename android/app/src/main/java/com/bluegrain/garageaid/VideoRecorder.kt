@@ -35,7 +35,7 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
     private var codec: MediaCodec? = null
     private var preview: Preview? = null
     private var usb: UsbCameraSource? = null
-    private var usbSurface: android.view.Surface? = null
+    private var inputSurface: android.view.Surface? = null
     private var drain: Deferred<Unit>? = null
     private var startNano = 0L
     private var startBootNano = 0L
@@ -69,7 +69,6 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
                 }
                 usb = camera
                 val surface = prepareEncoder(camera.width, camera.height)
-                usbSurface = surface
                 camera.addSurface(surface)
                 withTimeout(8000) {
                     while (firstVideoUs == null) {
@@ -94,7 +93,9 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
                         val size = request.resolution
                         check(size.width.toLong() * size.height <= 1280L * 720) { "The camera does not support 720p recording" }
                         val surface = prepareEncoder(size.width, size.height)
-                        request.provideSurface(surface, ContextCompat.getMainExecutor(context)) { surface.release() }
+                        provideInputSurface(surface) { released ->
+                            request.provideSurface(surface, ContextCompat.getMainExecutor(context)) { released() }
+                        }
                         ready.complete(Unit)
                     } catch (e: Exception) { request.willNotProvideSurface(); ready.completeExceptionally(e) }
                 }
@@ -104,7 +105,7 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
             timer = scope.launch { delay(limitSeconds * 1000L); if (limitReached.compareAndSet(false, true)) onLimit() }
         } catch (e: Exception) { GarageAidRuntime.voiceDiagnostics?.invoke("video failed: ${e.message}"); abort(); throw e }
     }
-    private fun prepareEncoder(width: Int, height: Int): android.view.Surface {
+    internal fun prepareEncoder(width: Int, height: Int): android.view.Surface {
         item.width = width; item.height = height; library.index.save(item)
         val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         codec = encoder
@@ -113,13 +114,19 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
             setInteger(MediaFormat.KEY_BIT_RATE, 4_000_000); setInteger(MediaFormat.KEY_FRAME_RATE, 30); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }
         encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-        val surface = encoder.createInputSurface()
+        val surface = encoder.createInputSurface().also { inputSurface = it }
         startNano = System.nanoTime()
         startBootNano = android.os.SystemClock.elapsedRealtimeNanos()
         pcm = FileOutputStream(pcmFile); accepting = true
         encoder.start()
         drain = encodingScope.async { val context = currentCoroutineContext(); drainVideo(encoder) { context.ensureActive() } }
         return surface
+    }
+    internal fun provideInputSurface(surface: android.view.Surface, provide: (() -> Unit) -> Unit) {
+        val released = AtomicBoolean(false)
+        provide { if (released.compareAndSet(false, true)) surface.release() }
+        // CameraX owns release timing after accepting the surface; failed handoff remains ours.
+        if (inputSurface === surface) inputSurface = null
     }
     @Synchronized fun append(samples: ShortArray, length: Int, offset: Long, sampleTimeNanos: Long) {
         if (!accepting) return
@@ -174,7 +181,7 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
             withTimeout(10_000) { drain?.await() }
             preview?.let { CameraSource.provider(context).unbind(it) }; preview = null
             codec?.stop(); codec?.release(); codec = null
-            usbSurface?.release(); usbSurface = null
+            inputSurface?.release(); inputSurface = null
             check(!captureFailed) { "Could not record audio. The video was not saved" }
             check(writtenSamples > 0 && rawVideo.length() > 0) { "Could not record video with audio" }
             withContext(Dispatchers.IO) {
@@ -193,15 +200,16 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
         } catch (e: Exception) { GarageAidRuntime.voiceDiagnostics?.invoke("video failed: ${e.message}"); abort(); throw e }
         finally { releaseCamera?.invoke(); releaseCamera = null; encodingScope.cancel(); library.endWrite(item.id) }
     }
-    private fun encodeAudio(target: File) {
-        val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
-        val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, 16000, 1).apply {
-            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
-            setInteger(MediaFormat.KEY_BIT_RATE, 64000); setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 8192)
-        }
-        val mux = MediaMuxer(target.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+    internal fun encodeAudio(target: File, encoder: MediaCodec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)) {
+        var mux: MediaMuxer? = null
         var started = false
         try {
+            val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, 16000, 1).apply {
+                setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+                setInteger(MediaFormat.KEY_BIT_RATE, 64000); setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 8192)
+            }
+            val output = MediaMuxer(target.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            mux = output
             encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); encoder.start()
             pcmFile.inputStream().use { input ->
                 val info = MediaCodec.BufferInfo(); var inputEnded = false; var outputEnded = false; var offset = 0L; var track = -1
@@ -222,17 +230,17 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
                         }
                     }
                     val index = encoder.dequeueOutputBuffer(info, 10_000)
-                    if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { track = mux.addTrack(encoder.outputFormat); mux.start(); started = true }
+                    if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { track = output.addTrack(encoder.outputFormat); output.start(); started = true }
                     else if (index >= 0) {
-                        if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) { check(started); mux.writeSampleData(track, encoder.getOutputBuffer(index)!!, info) }
+                        if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) { check(started); output.writeSampleData(track, encoder.getOutputBuffer(index)!!, info) }
                         outputEnded = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                         encoder.releaseOutputBuffer(index, false)
                     }
                 }
             }
         } finally {
-            runCatching { encoder.stop() }; encoder.release()
-            try { if (started) mux.stop() } finally { mux.release() }
+            try { runCatching { encoder.stop() }; encoder.release() }
+            finally { mux?.let { try { if (started) it.stop() } finally { it.release() } } }
         }
     }
     private fun bootVideoTime(timestampUs: Long): Long {
@@ -277,7 +285,7 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
                 preview?.let { runCatching { CameraSource.provider(context).unbind(it) } }
             }
             preview = null; runCatching { codec?.stop() }; runCatching { codec?.release() }; codec = null
-            usbSurface?.release(); usbSurface = null
+            inputSurface?.release(); inputSurface = null
             item.status = "failed"; library.index.save(item); dir.deleteRecursively()
         } finally { releaseCamera?.invoke(); releaseCamera = null; encodingScope.cancel(); library.endWrite(item.id) }
     }

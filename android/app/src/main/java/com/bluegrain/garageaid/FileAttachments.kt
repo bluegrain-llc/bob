@@ -35,7 +35,7 @@ object FileAttachments {
             val files = uris.distinct().map { uri ->
                 if (uri.authority == LibraryDocumentsProvider.AUTHORITY) {
                     val document = android.provider.DocumentsContract.getDocumentId(uri)
-                    val prefix = LibraryDocumentsProvider.owner(GarageAidPreferences(context)) + ":"
+                    val prefix = library.owner + ":"
                     check(document.startsWith(prefix)) { "File unavailable" }
                     checkNotNull(library.index.media(document.removePrefix(prefix))) { "File unavailable" }
                 } else {
@@ -92,13 +92,16 @@ object FileAttachments {
             LibraryDocumentsProvider.notify(context)
             files
         } catch (error: Throwable) {
-            added.forEach {
-                if (it.status == "ready") library.deleteMedia(it.id)
-                else {
-                    val directory = File(library.root, it.id)
-                    check(!directory.exists() || directory.deleteRecursively()) { "Could not remove the interrupted file" }
-                    library.index.deleteMedia(it.id)
-                }
+            added.forEach { item ->
+                try {
+                    // Consult persisted state: the ready upsert may have failed after changing the object.
+                    if (library.index.media(item.id) != null) library.deleteMedia(item.id)
+                    else {
+                        val directory = File(library.root, item.id)
+                        check(!directory.exists() || directory.deleteRecursively()) { "Could not remove the interrupted file" }
+                        library.index.deleteMedia(item.id)
+                    }
+                } catch (cleanup: Throwable) { error.addSuppressed(cleanup) }
             }
             throw error
         } finally {

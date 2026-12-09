@@ -55,7 +55,11 @@ enum class VoiceProvider(val label: String) {
 }
 internal data class ServerConnection(val url: String, val token: String)
 class GarageAidPreferences(context: Context) {
-    private companion object { val cameraProcessOwner = java.util.UUID.randomUUID().toString(); val cameraLock = Any() }
+    private companion object {
+        val cameraProcessOwner = java.util.UUID.randomUUID().toString()
+        val cameraLock = Any()
+        val stopActionLock = Any()
+    }
     private val data = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
     init {
         if (!data.contains("setup_complete")) data.edit().putBoolean("setup_complete", data.contains("helper_name")).commit()
@@ -121,6 +125,24 @@ class GarageAidPreferences(context: Context) {
     }
     fun saveServer(url: String, token: String) {
         check(data.edit().putString("server", url.trim().trimEnd('/')).putString("token", token.trim()).commit())
+    }
+    internal var pendingStopAction: PendingStopAction?
+        get() = synchronized(stopActionLock) {
+            data.getString("pending_stop_action", null)?.let { runCatching { PendingStopAction.decode(it) }.getOrNull() }
+        }
+        set(value) = synchronized(stopActionLock) {
+            check(data.edit().putString("pending_stop_action", value?.encode()).commit())
+        }
+    internal fun completeStopAction(action: PendingStopAction): Boolean = synchronized(stopActionLock) {
+        if (pendingStopAction?.id != action.id) return@synchronized false
+        val edit = data.edit().remove("pending_stop_action")
+        val current = accountKey == action.account
+        if (current && action.kind != "voice") {
+            if (action.kind != "recognition") edit.putString("server", action.server.trim().trimEnd('/')).putString("token", action.token.trim())
+            if (action.kind != "server") edit.putString("transcription_engine", action.recognition.name)
+        }
+        check(edit.commit())
+        current
     }
     internal val accountKey: String get() = connection.let { ServerAddress.accountKey(data, it.url, it.token) }
     private fun draftKey(session: String?): String {
