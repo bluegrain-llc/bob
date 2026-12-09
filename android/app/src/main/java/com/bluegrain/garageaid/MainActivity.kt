@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
                 try {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         check(prefs.accountKey == account) { "Account changed. Select your files again." }
-                        LocalLibrary(this@MainActivity, prefs).use { library ->
+                        LocalLibrary(this@MainActivity, prefs, account).use { library ->
                             val target = dialog?.let { library.index.session(it) } ?: if (dialog == null) library.newSession() else error("Dialog unavailable")
                             check(!target.closed && !target.configuration) { "Choose an open conversation before attaching files" }
                             importedSession = target.id
@@ -184,7 +184,7 @@ class MainActivity : ComponentActivity() {
         if (initialLaunch) {
             initialLaunch = false
             val state = GarageAidRuntime.state.value
-            if (!state.running && selected.isNotEmpty() && !showHelperSetup && !showSettings && !state.needsResume) requestStart()
+            if (prefs.wanted && !state.running && selected.isNotEmpty() && !showHelperSetup && !showSettings && !state.needsResume) requestStart()
         }
     }
     private fun hasRequiredPermissions(): Boolean = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
@@ -222,8 +222,9 @@ class MainActivity : ComponentActivity() {
     private fun stop() {
         queuedCommand = null
         prefs.wanted = false
-        stopService(Intent(this, GarageAidService::class.java))
-        GarageAidRuntime.state.update { it.copy(running = false, needsResume = true, status = "GarageAid stopped") }
+        if (GarageAidRuntime.state.value.running) {
+            startService(Intent(this, GarageAidService::class.java).setAction(GarageAidService.STOP))
+        } else GarageAidRuntime.state.update { it.copy(needsResume = true, status = "GarageAid stopped") }
     }
     private fun headsetPermissions(): List<String> = buildList {
         if (BuildConfig.HEADSET_ENABLED && Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)

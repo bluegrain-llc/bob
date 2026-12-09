@@ -7,11 +7,11 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
-class LocalLibrary(private val context: Context, prefs: GarageAidPreferences) : AutoCloseable {
+class LocalLibrary(private val context: Context, prefs: GarageAidPreferences, account: String = prefs.accountKey) : AutoCloseable {
     companion object { private val activeWrites = mutableSetOf<String>() }
     // Changing server credentials opens another private index; AI cannot select an owner.
-    internal val accountKey = prefs.accountKey
-    private val owner = accountKey.take(24)
+    internal val accountKey = account
+    internal val owner = accountKey.take(24)
     val root = File(context.filesDir, "library/$owner").apply { mkdirs() }
     private val db = Room.databaseBuilder(context, LibraryDatabase::class.java, "library-$owner.db").allowMainThreadQueries().build()
     val index = db.index()
@@ -38,17 +38,23 @@ class LocalLibrary(private val context: Context, prefs: GarageAidPreferences) : 
     fun newSession(title: String = "New dialog", configuration: Boolean = false): LibraryDatabase.Session = LibraryDatabase.Session().apply {
         id = UUID.randomUUID().toString(); this.title = title.take(160); created = System.currentTimeMillis(); this.configuration = configuration; index.save(this)
     }
-    fun savePhoto(frame: VisualFrame, session: String?): LibraryDatabase.Media {
+    fun savePhoto(frame: VisualFrame, session: String?): LibraryDatabase.Media = savePhoto(frame, session) { file, bytes ->
+        file.outputStream().use { it.write(bytes); it.fd.sync() }
+    }
+    internal fun savePhoto(frame: VisualFrame, session: String?, write: (File, ByteArray) -> Unit): LibraryDatabase.Media {
         val item = LibraryDatabase.Media().apply {
             id = UUID.randomUUID().toString(); type = "photo"; label = "Photo"; created = System.currentTimeMillis()
             source = frame.sourceId; this.session = session; width = frame.width; height = frame.height
         }
-        val dir = File(root, item.id).apply { mkdirs() }; val target = File(dir, "photo.jpg")
-        item.path = target.absolutePath; index.save(item)
-        try { target.outputStream().use { it.write(frame.jpeg); it.fd.sync() }; item.status = "ready"; index.save(item) }
-        catch (e: Exception) { item.status = "failed"; index.save(item); throw e }
-        LibraryDocumentsProvider.notify(context)
-        return item
+        val dir = beginWrite(item.id)
+        try {
+            val target = File(dir, "photo.jpg")
+            item.path = target.absolutePath; index.save(item)
+            try { write(target, frame.jpeg); item.status = "ready"; index.save(item) }
+            catch (e: Exception) { item.status = "failed"; index.save(item); throw e }
+            LibraryDocumentsProvider.notify(context)
+            return item
+        } finally { endWrite(item.id) }
     }
     fun staged() = index.media().filter { it.staged }
     fun stage(ids: List<String>, session: String, value: Boolean) = db.runInTransaction {

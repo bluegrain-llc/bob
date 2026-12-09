@@ -42,6 +42,7 @@ class GarageAidService : LifecycleService() {
     private var remoteConfirmation: String? = null
     private var screenData: Intent? = null
     private var starting = false
+    private var stopping = false
     private var textOnly = false
     private var recordingCamera: String? = null
         set(value) { field = value; if (::prefs.isInitialized) prefs.pinRecordingCamera(value) }
@@ -56,8 +57,9 @@ class GarageAidService : LifecycleService() {
     @android.annotation.SuppressLint("WakelockTimeout")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        if (stopping) return START_NOT_STICKY
         when (intent?.action) {
-            STOP -> { prefs.wanted = false; GarageAidRuntime.status("GarageAid stopped"); stopSelf(); return START_NOT_STICKY }
+            STOP -> { stopGracefully(); return START_NOT_STICKY }
             FILES_CHANGED -> {
                 if (interaction.selected == null) intent.getStringExtra("session")?.let { id ->
                     library.index.session(id)?.takeIf { !it.closed && !it.configuration }?.let { prefs.moveNewDraft(id); voice?.invalidatePending(); interaction.select(id) }
@@ -119,6 +121,26 @@ class GarageAidService : LifecycleService() {
             }
         } catch (_: Exception) { fail("Allow microphone access and tap Continue") }
         return START_NOT_STICKY
+    }
+    private fun stopGracefully() {
+        if (stopping) return
+        stopping = true; prefs.wanted = false
+        val previous = turn
+        cancelWork()
+        val current = recording; recording = null
+        recordingCamera?.let { prefs.cameraUsed(it) }; recordingCamera = null
+        voice?.close(); voice = null
+        interaction.activity(InteractionActivity.FINALIZING); refresh()
+        GarageAidRuntime.status(if (current != null) "Stopping GarageAid. Saving video locally…" else "Stopping GarageAid…")
+        turn = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            var status = "GarageAid stopped"
+            finishBeforeStopping(previous, {
+                if (current != null) {
+                    try { current.finish(); status = "GarageAid stopped. Video saved on your phone" }
+                    catch (e: Exception) { status = e.userMessage("GarageAid stopped. Could not save the video") }
+                }
+            }) { GarageAidRuntime.status(status); stopSelf() }
+        }
     }
     private fun requestRecovery(task: RecoveryTask, target: String = "") {
         val request = RecoveryRequest(task, target, session = interaction.selected,
@@ -187,6 +209,7 @@ class GarageAidService : LifecycleService() {
         }
     }
     private fun acceptClip(clip: VoiceClip) {
+        if (stopping) return
         if (voice?.accepts(clip) == false) return
         cancelCameraLookup()
         val local = clip.localTranscript?.getOrNull().orEmpty()
@@ -213,6 +236,7 @@ class GarageAidService : LifecycleService() {
         preparation = scope.launch { runCatching { withTimeout(5000) { syncSelection(expectedRevision = revision) } } }
     }
     private fun acceptText(text: String, clip: VoiceClip? = null, composerDraft: String? = text.takeIf { clip == null }) {
+        if (stopping) return
         cancelCameraLookup()
         if (text.startsWith("@") && interaction.mode == ListeningMode.AWAKE && recording == null) {
             cancelWork()
@@ -300,6 +324,7 @@ class GarageAidService : LifecycleService() {
     }
     private fun cancelCameraLookup() { cameraLookup?.cancel(); cameraLookup = null }
     private fun command(command: RoutedCommand, clip: VoiceClip?, composerDraft: String? = null) {
+        if (stopping) return
         when (command.command) {
             LocalCommand.TEXT, LocalCommand.DEVICES, LocalCommand.OBD, LocalCommand.DIALOGS, LocalCommand.MEDIA, LocalCommand.SETTINGS -> {
                 val destination = when (command.command) {
