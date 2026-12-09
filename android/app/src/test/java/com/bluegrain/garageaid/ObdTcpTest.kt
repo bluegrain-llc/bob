@@ -3,8 +3,8 @@ package com.bluegrain.garageaid
 import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
-import java.io.IOException
 import java.net.ServerSocket
+import java.net.SocketTimeoutException
 
 class ObdTcpTest {
     @Test fun cancellingBackpressuredWritePreservesReplyAndReturnsPromptly() = runBlocking<Unit> {
@@ -28,6 +28,21 @@ class ObdTcpTest {
                 }
             }
         }
+    }
+    @Test fun openIdleConnectionIsRejectedByClosedConnectionCheck() = runBlocking<Unit> {
+        ServerSocket(0).use { server ->
+            server.soTimeout = 2000
+            ObdTcpConnector("127.0.0.1", server.localPort).open().use { link ->
+                server.accept().use {
+                    try { withTimeout(2000) { assertClosed(link) }; fail("Open connection passed the closure check") }
+                    catch (_: SocketTimeoutException) { }
+                }
+            }
+        }
+    }
+    private suspend fun assertClosed(link: ObdLink) {
+        try { link.read(); fail("Closed connection accepted a read") }
+        catch (error: ObdTransportException) { assertEquals("TCP connection is closed", error.message) }
     }
     private suspend fun backpressuredWrite(cancel: Boolean) {
         ServerSocket(0).use { server ->
@@ -57,7 +72,7 @@ class ObdTcpTest {
                             val retained = buildString { while (true) append((link.pollReceived() ?: break).toChar()) }
                             assertEquals(prefix, retained)
                             assertEquals(0, link.available())
-                            try { link.read(); fail("Closed connection accepted a read") } catch (_: IOException) { }
+                            assertClosed(link)
                         } finally {
                             link.close()
                             withTimeout(2000) { writing.cancelAndJoin() }
