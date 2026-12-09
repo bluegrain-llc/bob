@@ -36,6 +36,12 @@ internal class ObdCaptureStore(private val directory: File) {
         vehicles.forEach { rows.put(it.json()) }
         write(garage, rows.toString().toByteArray(Charsets.UTF_8))
     }
+    fun workingVehicle(prefs: GarageAidPreferences): ObdVehicle? = vehicles().firstOrNull { it.id == prefs.workingVehicleId }
+    fun latest(vehicle: ObdVehicle): JSONObject? = directory.listFiles().orEmpty()
+        .filter { Regex("[a-f0-9]{64}\\.json").matches(it.name) }.sortedByDescending { it.lastModified() }
+        .firstNotNullOfOrNull { file -> runCatching { JSONObject(file.readText()) }.getOrNull()?.takeIf {
+            it.optJSONObject("vehicle")?.optString("reference") == vehicle.reference
+        } }
     fun load(): JSONObject? = if (pending.baseFile.exists()) JSONObject(pending.openRead().use { it.readBytes().toString(Charsets.UTF_8) }) else null
     private fun uploadFile(capture: JSONObject) = AtomicFile(File(directory, "upload-${digest(capture.toString().toByteArray(Charsets.UTF_8))}.json"))
     fun uploadState(capture: JSONObject): JSONObject? = uploadFile(capture).let { file ->

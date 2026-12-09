@@ -29,11 +29,14 @@ internal class ObdSyncWorker(context: Context, parameters: WorkerParameters) : C
                 val sessions=store.sessions(all=true)
                 for(i in 0 until sessions.length()) {
                     val session=sessions.getJSONObject(i); val id=session.getString("id")
+                    // Manual OBD acquisition can create a local dialog before voice is started.
+                    val dialog = LocalLibrary(applicationContext,prefs).use { it.index.session(session.getString("dialog")) }
+                    if(dialog!=null) client.syncSession(dialog)
                     for(batch in 0 until 2000) {
                         if(android.os.SystemClock.elapsedRealtime()>deadline) { remaining=true; break }
                         check(prefs.accountKey==account)
                         val rows=store.batch(id,checkpoints.getLong(id,0))
-                        val receipt=JSONObject(client.json("/v1/obd/sessions/$id",JSONObject().put("schema_version",1).put("dialog",session.getString("dialog")).put("state",session.getString("state")).put("samples",rows).put("views",store.allViews(id))))
+                        val receipt=JSONObject(client.json("/v1/obd/sessions/$id",JSONObject().put("schema_version",1).put("dialog",session.getString("dialog")).put("state",session.getString("state")).put("vehicle",session.optJSONObject("vehicle") ?: JSONObject.NULL).put("samples",rows).put("views",store.allViews(id))))
                         check(receipt.getBoolean("accepted"))
                         store.saveChecks(id,receipt.optJSONArray("checks") ?: org.json.JSONArray())
                         if(rows.length()>0) check(checkpoints.edit().putLong(id,rows.getJSONObject(rows.length()-1).getLong("seq")).commit())

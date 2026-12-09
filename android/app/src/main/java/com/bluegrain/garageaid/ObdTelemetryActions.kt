@@ -17,11 +17,11 @@ internal object ObdTelemetryActions {
         val matching=page.filter { requests.isEmpty() || it.optString("request") in requests || !it.has("request") }
         val rows=JSONArray(matching.takeLast(40))
         for(i in 0 until rows.length()) rows.getJSONObject(i).remove("raw_reply")
-        return JSONObject().put("session_id",id).put("samples",rows).put("checks",if(rows.length()>0)store.checks(id,rows.getJSONObject(0).getLong("seq"),rows.getJSONObject(rows.length()-1).getLong("seq")) else JSONArray()).put("page_sample_count",matching.size).put("truncated",matching.size>40).put("as_of",java.time.Instant.now().toString())
+        return JSONObject().put("session_id",id).put("vehicle",store.session(id)?.optJSONObject("vehicle") ?: JSONObject.NULL).put("samples",rows).put("checks",if(rows.length()>0)store.checks(id,rows.getJSONObject(0).getLong("seq"),rows.getJSONObject(rows.length()-1).getLong("seq")) else JSONArray()).put("page_sample_count",matching.size).put("truncated",matching.size>40).put("as_of",java.time.Instant.now().toString())
     }
     fun context(context: Context,prefs: GarageAidPreferences,dialog: String?): JSONObject = ObdTelemetry(context,prefs.accountKey).use { store ->
         val view=dialog?.let { store.views(it).maxByOrNull { v -> v.optLong("revision") } }
-        JSONObject().put("active_session",ObdMonitoringService.active.value ?: JSONObject.NULL).put("sessions",store.sessions())
+        JSONObject().put("working_vehicle", runCatching { ObdCaptureStore(context,prefs.accountKey).workingVehicle(prefs)?.json() }.getOrNull() ?: JSONObject.NULL).put("active_session",ObdMonitoringService.active.value ?: JSONObject.NULL).put("sessions",store.sessions())
             .put("focused_view",view ?: JSONObject.NULL).put("visible_data",view?.let { compact(store,it.getString("session_id"),it).put("selected_sample",if(it.has("selected_seq")) store.sample(it.getString("session_id"),it.getLong("selected_seq")) else JSONObject.NULL) } ?: JSONObject.NULL)
     }
     suspend fun execute(context: Context,prefs: GarageAidPreferences,dialog: String,name: String,args: JSONObject): JSONObject = ObdTelemetry(context,prefs.accountKey).use { store ->
@@ -30,13 +30,23 @@ internal object ObdTelemetryActions {
         if(name=="obd.monitor") require(args.getString("operation") in setOf("start","update","stop"))
         val metrics=(0 until requested.length()).map { id -> ObdPlan.metrics.single { it.request==requested.getString(id) } }.distinct()
         val supplied=args.optString("session_id").takeIf { it.isNotBlank() }
-        val id=supplied ?: ObdMonitoringService.active.value ?: store.sessions().optJSONObject(0)?.getString("id")
+        val car = ObdCaptureStore(context,prefs.accountKey).workingVehicle(prefs)
+        val id=supplied ?: ObdMonitoringService.active.value ?: car?.let { store.sessionsFor(it).firstOrNull()?.getString("id") }
         if(name=="obd.monitor" && args.getString("operation")=="stop") {
             check(id!=null) { "No OBD session is selected" }
             if(ObdMonitoringService.active.value==null) return@use JSONObject().put("session_id",id).put("state","not_monitoring")
             check(id==ObdMonitoringService.active.value) { "A different monitoring session is active" }
             ObdMonitoringService.stop(context)
             return@use JSONObject().put("session_id",id).put("state","stopping")
+        }
+        if(name=="obd.read" || name=="obd.monitor") {
+            if(car==null) {
+                GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(navigationRequest=NavigationRequest("vehicles"))
+                throw ObdTransportException("Choose your working vehicle in Vehicles before starting OBD. No reading was started.")
+            }
+            ObdMonitoringService.active.value?.let { active ->
+                check(store.vehicle(active) == car) { "Monitoring belongs to another vehicle. Stop it before starting work on this vehicle." }
+            }
         }
         if(name=="obd.monitor" && args.getString("operation")=="update") check(ObdMonitoringService.active.value!=null) { "No active session to update" }
         if(supplied!=null && name in setOf("obd.read","obd.monitor") && ObdMonitoringService.active.value!=null) check(supplied==ObdMonitoringService.active.value) { "A different OBD session is active" }
@@ -55,7 +65,7 @@ internal object ObdTelemetryActions {
                     GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(navigationRequest=NavigationRequest("obd"))
                     throw ObdTransportException("Select your adapter and allow Android access in OBD setup. Your conversation stays open.")
                 }
-                stream=store.create(dialog)
+                stream=store.create(dialog,checkNotNull(car))
                 ObdMonitoringService.start(context,dialog,stream,once=name=="obd.read")
                 repeat(15) { if(ObdMonitoringService.active.value==null) delay(100) }
             } else {

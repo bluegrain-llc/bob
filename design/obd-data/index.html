@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2458d5">
+  <title>GarageAid — OBD evidence drafts</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a href="#draft" class="skip-link">Skip to app draft</a>
+  <header class="review-header">
+    <a class="brand" href="./" aria-label="GarageAid draft home"><span id="brand-icon" aria-hidden="true"></span>GarageAid</a>
+    <span class="review-title">OBD evidence drafts</span>
+    <button class="text-button" id="theme" aria-pressed="false">Dark theme</button>
+  </header>
+  <div class="layout">
+    <aside class="review-rail" aria-label="Prototype review controls">
+      <h1>A reading.<br>A useful answer.</h1>
+      <p class="intro">Explore the same OBD evidence through the questions people bring to it.</p>
+      <nav id="view-nav" aria-label="Draft views"></nav>
+      <div class="review-options">
+        <label for="evidence">Evidence state</label>
+        <select id="evidence">
+          <option value="captured">Captured sample</option>
+          <option value="stale">Stale readings</option>
+          <option value="disconnected">Connection lost</option>
+          <option value="unsupported">Not supported</option>
+          <option value="empty">Nothing read yet</option>
+          <option value="mismatch">Decoder disagreement</option>
+        </select>
+      </div>
+      <p class="boundary">Interactive design proposal.<br>All readings are synthetic. No real dongle, AI call or upload.</p>
+    </aside>
+    <main id="draft" class="app" tabindex="-1" aria-label="GarageAid app draft">
+      <div class="demo-bar">Design draft · all readings are synthetic</div>
+      <header class="app-bar">
+        <div class="app-identity"><span class="app-symbol" id="app-icon" aria-hidden="true"></span><div><strong>OBD evidence</strong><span id="session-label">2015 Ford Explorer · petrol</span></div></div>
+        <div class="audience" role="group" aria-label="Level of detail">
+          <button data-audience="owner" aria-pressed="true">Owner</button>
+          <button data-audience="mechanic" aria-pressed="false">Mechanic</button>
+        </div>
+      </header>
+      <div id="context-strip" class="context-strip"></div>
+      <div id="content" class="app-content"></div>
+      <footer class="conversation-footer">
+        <span id="focus-label">Selected: session overview</span>
+        <button id="ask" class="primary">Ask about this evidence <span id="ask-icon" aria-hidden="true"></span></button>
+      </footer>
+    </main>
+    <aside class="design-notes" aria-label="Design rationale">
+      <h2 id="note-title"></h2>
+      <p id="note-summary"></p>
+      <dl id="notes"></dl>
+      <div class="detail-key"><h3>Read the evidence</h3><p><span class="key-dot"></span> Standard definition</p><p><span class="key-dash"></span> Missing interval</p><p><span class="key-outline"></span> Conditional OEM access</p></div>
+      <p class="review-hint">Try Owner / Mechanic.<br>Then explore the evidence states.</p>
+    </aside>
+  </div>
+  <div id="notice" class="snackbar" role="status"></div>
+</body>
+</html>

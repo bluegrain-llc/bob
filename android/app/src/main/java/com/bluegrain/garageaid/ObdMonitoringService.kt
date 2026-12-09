@@ -29,13 +29,18 @@ internal class ObdMonitoringService : Service() {
         if (work?.isActive == true) { if(intent?.getBooleanExtra("once",false)==false) once=false; return START_NOT_STICKY }
         val dialog = intent?.getStringExtra("dialog") ?: run { stopSelf(); return START_NOT_STICKY }
         val id = intent.getStringExtra("session") ?: run { stopSelf(); return START_NOT_STICKY }
+        val vehicle = store.vehicle(id)
+        if (vehicle == null || store.session(id)?.optString("dialog") != dialog ||
+            runCatching { ObdCaptureStore(this, account).workingVehicle(prefs) }.getOrNull() != vehicle) {
+            store.state(id,"interrupted"); stopSelf(); return START_NOT_STICKY
+        }
         active.value = id
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("obd-monitor", "OBD monitoring", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop = PendingIntent.getService(this,1,Intent(this,ObdMonitoringService::class.java).setAction("stop"),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = NotificationCompat.Builder(this,"obd-monitor").setSmallIcon(R.drawable.ui_obd).setContentTitle("OBD monitoring active")
-            .setContentText("Readings are saved · Tap to open GarageAid").setContentIntent(open).setOngoing(true).addAction(0,"Stop",stop).build()
+            .setContentText("${vehicle.name} · Readings are saved").setContentIntent(open).setOngoing(true).addAction(0,"Stop",stop).build()
         try { ServiceCompat.startForeground(this,41,notification,if(Build.VERSION.SDK_INT>=29)ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0) }
         catch(e: Exception) { store.state(id,"interrupted"); active.value=null; stopSelf(); return START_NOT_STICKY }
         wake = getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK,"GarageAid:OBD").apply { acquire(10*60*1000L) }

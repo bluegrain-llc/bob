@@ -36,10 +36,13 @@ import java.time.Instant
 }
 
 @Composable private fun ObdDataView(store: ObdTelemetry, view: JSONObject) {
+    val active by ObdMonitoringService.active.collectAsState()
+    val context = LocalContext.current
     var expanded by rememberSaveable(view.getString("id")) { mutableStateOf(false) }
     if(expanded) Dialog(onDismissRequest={expanded=false},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
         Surface(Modifier.fillMaxSize()) { Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             PageBar("OBD readings",onBack={expanded=false},subtitle="Voice stays available · Return to conversation")
+            if(active==view.optString("session_id")) TextButton(onClick={ObdMonitoringService.stop(context)},modifier=Modifier.heightIn(min=48.dp)) { Text("Stop monitoring") }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp)) { ObdDataContent(store,view,compact=false) }
         } }
     }
@@ -52,12 +55,46 @@ import java.time.Instant
     } }
 }
 
-@Composable private fun ObdDataContent(store: ObdTelemetry, view: JSONObject, compact: Boolean=true) {
+@Composable internal fun ObdDataContent(store: ObdTelemetry, view: JSONObject?, compact: Boolean=true, knownVehicle: ObdVehicle?=null) {
+    Column(verticalArrangement=Arrangement.spacedBy(12.dp), modifier=Modifier.fillMaxWidth()) {
+        ObdDataBody(store, view, compact, knownVehicle)
+    }
+}
+
+@Composable private fun ObdDataBody(store: ObdTelemetry, view: JSONObject?, compact: Boolean, knownVehicle: ObdVehicle?) {
     val context=LocalContext.current
     val active by ObdMonitoringService.active.collectAsState()
     var tick by remember { mutableLongStateOf(0) }
-    LaunchedEffect(view.getString("id")) { while(true) { delay(1000); tick++ } }
-    val rows=remember(tick,view.toString()) { ObdTelemetryActions.page(store,view) }
+    LaunchedEffect(view?.optString("id")) { while(true) { delay(1000); tick++ } }
+    val vehicle = view?.let { store.vehicle(it.getString("session_id")) } ?: knownVehicle
+    var lens by remember(view?.optString("id"), vehicle?.id) { mutableStateOf(view?.optString("lens")?.let { runCatching { ObdLens.valueOf(it) }.getOrNull() } ?: if(view!=null) ObdLens.SIGNALS else ObdLens.OVERVIEW) }
+    var mechanic by remember(view?.optString("id"), vehicle?.id) { mutableStateOf(view?.optString("audience") == "mechanic") }
+    fun focus() { view?.put("lens", lens.name)?.put("audience", if(mechanic) "mechanic" else "owner"); view?.let(store::focus); tick++ }
+    Text(vehicle?.let { "${it.name} · ${it.dataset} · ${it.year}" } ?: "Vehicle unrecorded · Legacy evidence", style=MaterialTheme.typography.titleMedium)
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        FilterChip(!mechanic, { mechanic=false; focus() }, label={Text("Owner")}, modifier=Modifier.heightIn(min=48.dp))
+        FilterChip(mechanic, { mechanic=true; focus() }, label={Text("Mechanic")}, modifier=Modifier.heightIn(min=48.dp))
+    }
+    var lensMenu by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick={lensMenu=true},modifier=Modifier.heightIn(min=48.dp).semantics { contentDescription="Choose evidence view" }) { Text("View: ${lens.label}") }
+        DropdownMenu(expanded=lensMenu,onDismissRequest={lensMenu=false}) {
+            ObdLens.entries.forEach { item -> DropdownMenuItem(text={Text(item.label)},onClick={lens=item; lensMenu=false; focus()}) }
+        }
+    }
+    if(lens==ObdLens.SIGNALS && view!=null) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        mapOf("All signals" to emptyList(), "Warm-up" to listOf("0105","010C","010F"), "Fuel / air" to listOf("0106","0107","0108","0109","0110","010B"), "Electrical" to listOf("0142")).forEach { (label, ids) ->
+            FilterChip(view.optString("signal_group", "All signals")==label, { view.put("signal_group",label).put("requests",org.json.JSONArray(ids)); focus() }, label={Text(label)},modifier=Modifier.heightIn(min=48.dp))
+        }
+    }
+    val rows=remember(tick,view.toString()) { view?.let { ObdTelemetryActions.page(store,it) }.orEmpty() }
+    val mismatch = view?.let { v -> if(rows.isEmpty()) false else store.checks(v.getString("session_id"),rows.first().getLong("seq"),rows.last().getLong("seq")).let { a -> (0 until a.length()).any { a.getJSONObject(it).optString("status")=="decoder_mismatch" } } } ?: false
+    val filteredRows = rows.filter { row ->
+        val requested = view?.optJSONArray("requests")
+        requested==null || requested.length()==0 || (0 until requested.length()).any { requested.getString(it)==row.optString("request") }
+    }
+    ObdEvidenceSummary(lens, mechanic, store, view, vehicle, if(lens==ObdLens.COMPARE) filteredRows else rows, mismatch)
+    if(view==null) return
     val checks=remember(tick,rows.firstOrNull()?.optLong("seq"),rows.lastOrNull()?.optLong("seq")) { if(rows.isEmpty()) emptyList() else store.checks(view.getString("session_id"),rows.first().getLong("seq"),rows.last().getLong("seq")).let { a -> (0 until a.length()).map { a.getJSONObject(it) } } }
     val format=view.getString("format")
     val requests=view.getJSONArray("requests").let { a -> (0 until a.length()).map { a.getString(it) } }
@@ -67,6 +104,7 @@ import java.time.Instant
     val displayState=if(state in setOf("starting","connecting","monitoring","reconnecting") && active!=view.getString("session_id")) "interrupted" else state
     Text("${displayState.replace('_',' ')} · ${view.getString("session_id").take(8)}",style=MaterialTheme.typography.labelMedium)
     if(checks.any { it.optString("status")=="decoder_mismatch" }) Text("Decoder mismatch: the server and phone calculated different results. Original readings are retained for review.",color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium)
+    if(lens in setOf(ObdLens.OVERVIEW, ObdLens.SIGNALS)) {
     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         listOf("summary","table","graph").forEach { kind -> FilterChip(format==kind,{tick++; view.put("format",kind); store.focus(view)},label={Text(kind.replaceFirstChar { it.uppercase() })}) }
     }
@@ -78,20 +116,20 @@ import java.time.Instant
         val name=ObdPlan.metrics.firstOrNull { it.request==selected.optString("request") }?.name ?: selected.optString("request")
         Text("Selected: $name · ECU ${selected.optString("ecu")} · ${selected.getString("observed_at")} · ${selected.optJSONObject("reading")?.opt("value")}",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
     }
-    if(groups.isEmpty()) Text("Waiting for supported readings. Check OBD setup if the adapter cannot connect.")
-    groups.values.take(if(compact)3 else 24).forEach { samples ->
+    if(groups.isEmpty()) Text("No supported measurements in this window. Readings are never substituted with zero.")
+    groups.values.take(if(compact || lens==ObdLens.OVERVIEW)3 else 24).forEach { samples ->
         key(samples.first().optString("request"),samples.first().optString("ecu")) {
         val last=samples.last(); val reading=last.getJSONObject("reading")
         val label=ObdPlan.metrics.firstOrNull { it.request==last.getString("request") }?.name ?: last.getString("request")
         val unit=reading.getString("unit").let { mapOf("celsius" to "°C","kilometersPerHour" to "km/h","percent" to "%","volts" to "V","gramsPerSecond" to "g/s","kilopascal" to "kPa","kilometers" to "km","seconds" to "s","degrees" to "°","scalar" to "").getOrDefault(it,it) }
         val age=java.time.Duration.between(Instant.parse(last.getString("observed_at")),Instant.now()).seconds.coerceAtLeast(0)
-        val value=if(reading.isNull("value")) "Unavailable" else "%.2f".format(reading.getDouble("value"))
+        val value=if(mismatch) "Held for review" else if(reading.isNull("value")) "Unavailable" else "%.2f".format(reading.getDouble("value"))
         Text("$label · ECU ${last.optString("ecu")}",style=MaterialTheme.typography.labelLarge)
         Text("$value $unit",style=MaterialTheme.typography.titleLarge)
         Text("${last.getString("observed_at").substringAfter('T')} · ${reading.getString("status").replace('_',' ')}",style=MaterialTheme.typography.bodySmall)
         if(age>10) Text("Last read ${if(age<60) "$age seconds" else "${age/60} minutes"} ago",style=MaterialTheme.typography.labelMedium)
         if(reading.optBoolean("source_review_required")) Text("Source policies differ; this value follows the bundled source.",style=MaterialTheme.typography.bodySmall)
-        if(format=="graph") {
+        if(format=="graph" && !mismatch) {
             val color=MaterialTheme.colorScheme.primary
             val valid=samples.filter { !it.getJSONObject("reading").isNull("value") }
             val selected=valid.firstOrNull { it.getLong("seq")==view.optLong("selected_seq",-1) }
@@ -118,7 +156,7 @@ import java.time.Instant
 
             }
         }
-        if(format=="table") {
+        if(format=="table" && !mismatch) {
             @Composable fun TableObservation(sample: JSONObject) {
                 val selected=sample.getLong("seq")==view.optLong("selected_seq",-1)
                 TextButton(onClick={view.put("selected_seq",sample.getLong("seq")); view.put("cutoff_seq",rows.last().getLong("seq")); store.focus(view); tick++}) {
@@ -128,17 +166,29 @@ import java.time.Instant
             if(compact) samples.takeLast(3).forEach { TableObservation(it) }
             else {
                 val tableState=rememberLazyListState(initialFirstVisibleItemIndex=(samples.size-12).coerceAtLeast(0))
-                LazyColumn(Modifier.fillMaxWidth().height(360.dp),state=tableState) {
+                LazyColumn(Modifier.fillMaxWidth().height(360.dp).semantics { contentDescription="Readings table" },state=tableState) {
                     items(samples,key={it.getLong("seq")}) { TableObservation(it) }
                 }
             }
         }
     }
     }
+    }
     val unavailable=rows.filter { !it.has("reading") && it.optString("status")!="support_evidence" }.takeLast(4)
     unavailable.forEach { Text("${it.optString("request")} · ${it.optString("status").replace('_',' ')}",style=MaterialTheme.typography.bodySmall) }
     unavailable.lastOrNull { it.has("reason") }?.let { Text(it.getString("reason"),style=MaterialTheme.typography.bodySmall) }
     if(active==view.getString("session_id")) TextButton(onClick={ObdMonitoringService.stop(context)}) { Text("Stop monitoring") }
+    TextButton(onClick={
+        store.focus(view)
+        val prefs=GarageAidPreferences(context)
+        val dialog=store.session(view.getString("session_id"))?.optString("dialog")
+        if(dialog!=null) {
+            prefs.selectedDialog=dialog
+            val question="Help me understand the ${lens.label.lowercase()} for ${vehicle?.name ?: "this saved session"}, with ${if(mechanic) "mechanic" else "owner"} detail. Use the focused OBD evidence and its limits."
+            if(prefs.draft(dialog).isBlank()) prefs.draft(dialog,question)
+            GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(selectedDialog=dialog,navigationRequest=NavigationRequest("obd-ask:$dialog"))
+        }
+    },modifier=Modifier.heightIn(min=48.dp)) { Text("Ask about this evidence") }
     TextButton(onClick={GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(navigationRequest=NavigationRequest("obd"))}) { Text("OBD connection settings") }
 }
 
