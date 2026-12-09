@@ -75,6 +75,31 @@ class BackendClient(private val prefs: GarageAidPreferences) {
             })
         }
     }
+    /** Knowledge downloads are bounded even when the server omits Content-Length. */
+    internal suspend fun knowledgeBytes(path: String, limit: Int): ByteArray = suspendCancellableCoroutine { continuation ->
+        val request = Request.Builder().url(connection.url.trimEnd('/') + path)
+            .header("Authorization", "Bearer ${connection.token}").build()
+        val call = client.newCall(request)
+        continuation.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { if (continuation.isActive) continuation.resumeWithException(e) }
+            override fun onResponse(call: Call, response: Response) {
+                try { response.use {
+                    check(it.isSuccessful) { "Car knowledge download failed (${it.code}). Check connectivity and server package availability." }
+                    val body = checkNotNull(it.body)
+                    require(body.contentLength() in -1..limit.toLong())
+                    val bytes = body.byteStream().use { input ->
+                        val out = java.io.ByteArrayOutputStream(); val chunk = ByteArray(8192)
+                        while (true) { val count = input.read(chunk); if (count < 0) break
+                            require(out.size() + count <= limit); out.write(chunk, 0, count)
+                        }
+                        out.toByteArray()
+                    }
+                    if (continuation.isActive) continuation.resume(bytes)
+                } } catch (e: Exception) { if (continuation.isActive) continuation.resumeWithException(e) }
+            }
+        })
+    }
     suspend fun turn(payload: JSONObject, voiceEvent: (JSONObject) -> Unit = {}, action: suspend (JSONObject) -> JSONObject): JSONObject {
         // OkHttp limits its WebSocket send queue to 16 MiB. Preserve the HTTP
         // upload path for unusually large valid attachments, before any send.

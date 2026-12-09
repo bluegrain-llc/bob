@@ -19,6 +19,10 @@ import org.json.JSONObject
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val account = prefs.accountKey
+    LaunchedEffect(account, vehicle.id) {
+        try { CarKnowledgeDownloads.load(context, prefs, vehicle) }
+        catch (e: Exception) { currentCoroutineContext().ensureActive(); GarageAidRuntime.status(e.message ?: "Download car knowledge in Vehicles when connected. Saved evidence remains available.") }
+    }
     val connection = remember(account) { ObdConnectionState(context, prefs, scope) }
     val tick = readinessRevision()
     var evidence by rememberSaveable(account, vehicle.id) { mutableStateOf(false) }

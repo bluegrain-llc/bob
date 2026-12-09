@@ -1,5 +1,8 @@
 # Vehicle knowledge and provisioning
 
+[Downloadable car knowledge](car-knowledge-packages.md) describes the phone's
+persistent packages, shared components, automatic updates and package issue reports.
+
 New model knowledge and individual car registrations are data. After deploying
 this backend and Android version once, adding another model or car does not
 require rebuilding the APK within the capabilities described below.

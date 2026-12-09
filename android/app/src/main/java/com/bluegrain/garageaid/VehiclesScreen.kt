@@ -116,6 +116,7 @@ import java.util.UUID
                 } }
                 OutlinedButton(onClick = { adding = true; status = "" }, enabled = loaded && !busy && !syncing && active == null, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Add a vehicle") }
                 Button(onClick = openObd, enabled = loaded && cars.any { it.id == selectedId } && !busy && !syncing, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Open OBD for this vehicle") }
+                cars.firstOrNull { it.id == selectedId }?.let { car -> key(account, car.id) { CarKnowledgePanel(prefs, car) } }
                 HorizontalDivider()
                 Text("Vehicles are saved in this account on your phone. Sync registers local vehicles with GarageAid and downloads your vehicle list and model catalog.", style = MaterialTheme.typography.bodySmall)
                 TextButton(onClick = { scope.launch { refresh() } }, enabled = loaded && !busy && !syncing && prefs.serverUrl.isNotBlank() && prefs.token.isNotBlank(), modifier = Modifier.heightIn(min = 48.dp)) { Text("Sync vehicles and model catalog") }

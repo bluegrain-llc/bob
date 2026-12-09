@@ -5,8 +5,8 @@ import org.json.JSONObject
 import java.security.MessageDigest
 
 /** Pinned source arithmetic, never a health range or a vehicle applicability claim. */
-internal class ObdDecoder(private val review: JSONObject, private val source: JSONObject) {
-    val version: String get() = "6dbd6b31bbf85e47c9e2e86d41f67525e0a990cbbb79c0a07847e3ce38358a19"
+internal class ObdDecoder @JvmOverloads constructor(private val review: JSONObject, private val source: JSONObject,
+    val version: String = "6dbd6b31bbf85e47c9e2e86d41f67525e0a990cbbb79c0a07847e3ce38358a19") {
     fun decode(request: String, payload: List<Int>): JSONObject {
         val metrics = review.getJSONArray("metrics")
         val row = (0 until metrics.length()).map { metrics.getJSONObject(it) }.single { it.getString("id") == request }
@@ -24,6 +24,38 @@ internal class ObdDecoder(private val review: JSONObject, private val source: JS
             .put("decoder_version", version).put("raw", raw)
     }
     companion object {
+        fun fromKnowledge(snapshot: CarKnowledgeSnapshot): ObdDecoder {
+            val core = snapshot.core()
+            val reviewText = core.getString("review_json")
+            val sourceText = core.getString("source_json")
+            val review = CarKnowledgeStore.parse(reviewText.toByteArray(), CarKnowledgeStore.OBJECT_LIMIT)
+            val source = CarKnowledgeStore.parse(sourceText.toByteArray(), CarKnowledgeStore.OBJECT_LIMIT)
+            val hashes = review.getJSONObject("sources").getJSONObject("obdb").getJSONObject("hashes")
+            require(CarKnowledgeStore.sha(sourceText.toByteArray()) == hashes.getString("default.json"))
+            require(CarKnowledgeStore.sha(core.getString("license").toByteArray()) == hashes.getString("LICENSE"))
+            val rows = review.getJSONArray("metrics")
+            require(rows.length() == ObdPlan.metrics.size)
+            val ids = mutableSetOf<String>()
+            for (i in 0 until rows.length()) {
+                val row = rows.getJSONObject(i); val id = row.getString("id")
+                require(ids.add(id))
+                val metric = ObdPlan.metrics.single { it.request == id }
+                require(row.getInt("byte_width") == metric.width)
+                val pointer = row.getString("pointer").split('/')
+                require(pointer.size == 5 && pointer[1] == "commands" && pointer[3] == "signals")
+                val command = source.getJSONArray("commands").getJSONObject(pointer[2].toInt())
+                require(command.getJSONObject("cmd").getString("01") == id.drop(2))
+                val signal = command.getJSONArray("signals").getJSONObject(pointer[4].toInt())
+                require(signal.getString("id") == row.getString("signal_id"))
+                val fmt = signal.getJSONObject("fmt")
+                require(fmt.keys().asSequence().all { it in setOf("len", "bix", "mul", "div", "add", "min", "max", "nullmin", "nullmax", "unit") })
+                require(fmt.getInt("len") == metric.width * 8 && fmt.optInt("bix", 0) == 0 && fmt.getString("unit") == row.getString("expected_source_unit"))
+                for (field in listOf("mul", "div", "add", "min", "max", "nullmin", "nullmax")) if (fmt.has(field)) require(fmt.getDouble(field).isFinite())
+                require(fmt.optDouble("div", 1.0) != 0.0)
+                row.getJSONArray("source_issue_ids")
+            }
+            return ObdDecoder(review, source, CarKnowledgeStore.sha(reviewText.toByteArray()))
+        }
         fun load(context: Context): ObdDecoder {
             val reviewBytes = context.assets.open("obd/review.json").use { it.readBytes() }
             fun sha(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }

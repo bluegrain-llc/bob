@@ -34,6 +34,7 @@ mod gemini;
 mod gemini_live;
 mod honda_read;
 mod honda_suite_read;
+mod knowledge;
 mod model_output;
 mod module_reads;
 mod obd_observations;
@@ -354,6 +355,7 @@ pub fn app(config: Config) -> anyhow::Result<Router> {
     };
     codex_server::warm(&state);
     Ok(Router::new()
+        .merge(knowledge::routes())
         .merge(obd_scripts::routes())
         .merge(conversation::routes())
         .route("/v1/diagnostics/models", get(vehicles::models))

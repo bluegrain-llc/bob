@@ -57,6 +57,9 @@ def compile_catalog(root):
     applicability.build(root)
     readiness.build(root)
     coverage_cards.build(root)
+    from . import knowledge_pack
+    knowledge_pack.build(root, root / 'knowledge',
+                         root / 'knowledge-components.json' if (root / 'knowledge-components.json').exists() else None)
 
 
 def build(source, output):

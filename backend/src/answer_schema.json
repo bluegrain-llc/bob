@@ -48,7 +48,9 @@
         "obd.read",
         "obd.monitor",
         "obd.present",
-        "obd.query"
+        "obd.query",
+        "knowledge.query",
+        "knowledge.report"
       ]
     },
     "arguments": {
