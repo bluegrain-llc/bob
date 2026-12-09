@@ -69,4 +69,24 @@ class ObdSyncPayloadTest {
             fail("Expected invalid cursor rejection")
         } catch(_: IllegalArgumentException) { }
     }
+
+    @Test fun budgetPauseRetainsItsHistoryCursorBeforeTheNextAttempt() = runBlocking {
+        val retained=mutableSetOf<Long>()
+        var cursor: Long?=null
+        var remaining=1
+        val load: suspend (Long?) -> JSONObject = { before ->
+            remaining--
+            val seq=before?.minus(1) ?: 3L
+            JSONObject().put("samples",JSONArray().put(JSONObject().put("seq",seq)))
+                .put("next_before_seq",if(seq>1) seq else JSONObject.NULL)
+        }
+        val retain: (JSONObject)->Unit = { retained += it.getJSONArray("samples").getJSONObject(0).getLong("seq") }
+        assertFalse(syncObdHistory(cursor,false,load,{it in retained},retain,{cursor=it},{remaining>0}))
+        assertEquals(setOf(3L),retained)
+        assertEquals(3L,cursor)
+        remaining=2
+        assertTrue(syncObdHistory(cursor,false,load,{it in retained},retain,{cursor=it},{remaining>0}))
+        assertEquals(setOf(1L,2L,3L),retained)
+        assertNull(cursor)
+    }
 }

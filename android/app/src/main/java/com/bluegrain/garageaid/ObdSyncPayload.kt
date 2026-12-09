@@ -37,15 +37,17 @@ internal suspend fun syncObdHistory(
     known: (Long) -> Boolean,
     retain: (JSONObject) -> Unit,
     checkpoint: (Long?) -> Unit,
-) {
+    canLoad: () -> Boolean = { true },
+): Boolean {
     var before = initialBefore
     while (true) {
+        if (!canLoad()) return false
         val page = load(before)
         val rows = page.getJSONArray("samples")
         val overlaps = (0 until rows.length()).any { known(rows.getJSONObject(it).getLong("seq")) }
         val next = ObdSyncPayload.nextBefore(page,before)
         retain(page)
-        if (next == null || completed && overlaps) { checkpoint(null); return }
+        if (next == null || completed && overlaps) { checkpoint(null); return true }
         checkpoint(next)
         before = next
     }

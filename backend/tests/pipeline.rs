@@ -8013,6 +8013,8 @@ async fn continuous_obd_large_wire_failures_page_without_loss_and_importers_pres
             let bytes = response.bytes().await.unwrap();
             assert!(bytes.len() < 2*1024*1024);
             let page: Value = serde_json::from_slice(&bytes).unwrap();
+            let sample_bytes: usize = page["samples"].as_array().unwrap().iter().map(|row| row.to_string().len()).sum();
+            assert!(sample_bytes <= 1024*1024, "page sample documents exceed 1 MiB: {sample_bytes}");
             for row in page["samples"].as_array().unwrap() {
                 assert_eq!(row["raw_reply"],"\u{1}".repeat(65536));
                 assert_eq!(row["adapter_evidence"]["wire_reply_base64"],wire);
