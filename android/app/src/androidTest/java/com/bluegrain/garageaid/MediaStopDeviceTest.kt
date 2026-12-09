@@ -5,9 +5,17 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiSelector
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
@@ -166,6 +174,123 @@ class MediaStopDeviceTest {
         assertNull(prefs.pendingStopAction)
     }
 
+    @Test fun newDialogButtonAndCreationStayAvailableInEveryListeningAndActivityState() = fixture {
+        launch()
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        var created = 0
+        val screenshots = File(context.filesDir, "dialog-availability").apply { mkdirs() }
+        val states = listOf(false, true).flatMap { running -> ListeningMode.entries.flatMap { mode ->
+            InteractionActivity.entries.map { busy -> GarageAidState(running = running, mode = mode, activity = busy) }
+        } }
+        val state = androidx.compose.runtime.mutableStateOf(states.first())
+        activity!!.onActivity { instance -> instance.setContent {
+                GarageAidTheme { Surface(Modifier.fillMaxSize().systemBarsPadding()) {
+                    Dialogs(state.value, {}, { created++ }, {}, {}, {})
+                } }
+        } }
+        for (value in states) {
+            activity!!.onActivity { state.value = value }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            val button = checkNotNull(freshSetupNode(device, By.text("New dialog")))
+            assertTrue("New dialog must be enabled: $value", button.isEnabled)
+            if (value == states.first()) {
+                assertTrue(device.takeScreenshot(File(screenshots, "stopped-dialogs.png")))
+            }
+        }
+        checkNotNull(freshSetupNode(device, By.text("New dialog"))).click()
+        assertTrue(device.findObject(UiSelector().className("android.widget.EditText")).setText("Next task"))
+        for (value in states) {
+            activity!!.onActivity { state.value = value }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            assertNotNull("Create must stay enabled: $value", freshSetupNode(device, By.text("Create").enabled(true)))
+        }
+        checkNotNull(freshSetupNode(device, By.text("Create"))).click()
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        assertEquals(1, created)
+        assertFalse(GarageAidRuntime.state.value.running)
+    }
+
+    @Test fun creatingDialogWhileStoppedKeepsHistoryAndDraftsWithoutStartingVoice() = fixture {
+        val old = LocalLibrary(context, prefs).use { library ->
+            library.newSession("Previous task").also { session ->
+                library.index.save(LibraryDatabase.Message().apply {
+                    id = UUID.randomUUID().toString(); this.session = session.id; role = "user"; text = "Keep my question"; status = "sent"
+                })
+            }
+        }
+        prefs.selectedDialog = old.id
+        prefs.draft(old.id, "Unsent old question")
+        GarageAidRuntime.state.value = GarageAidState(answer = "Old status", transcript = "Old transcript", needsResume = true)
+        launch()
+        invokeActivity("createDialog", arrayOf(String::class.java), "Next task")
+        val selected = checkNotNull(prefs.selectedDialog)
+        assertNotEquals(old.id, selected)
+        assertEquals(selected, GarageAidRuntime.state.value.selectedDialog)
+        assertFalse(GarageAidRuntime.state.value.running)
+        assertFalse(prefs.wanted)
+        assertTrue(GarageAidRuntime.state.value.history.isEmpty())
+        assertEquals("", GarageAidRuntime.state.value.answer)
+        assertEquals("", GarageAidRuntime.state.value.transcript)
+        assertEquals("Unsent old question", prefs.draft(old.id))
+        LocalLibrary(context, prefs).use { library ->
+            assertEquals("Next task", library.index.session(selected)?.title)
+            assertEquals("Keep my question", library.index.messages(old.id).single().text)
+        }
+        activity!!.recreate()
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        assertEquals(selected, GarageAidRuntime.state.value.selectedDialog)
+        assertTrue(GarageAidRuntime.state.value.history.isEmpty())
+    }
+
+    @Test fun localDialogSelectionWorksAsleepAndPreservesPendingVideoFinalization() = fixture {
+        for (finalizing in listOf(false, true)) {
+            val completed = CompletableDeferred<Unit>()
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+            var service: GarageAidService? = null
+            val next = LocalLibrary(context, prefs).use { it.newSession("Next task") }
+            try {
+                withContext(Dispatchers.Main) {
+                    val current = newService(); service = current
+                    val interaction = GarageAidService::class.java.getDeclaredField("interaction").apply { isAccessible = true }.get(current) as InteractionCoordinator
+                    assertEquals(ListeningMode.ASLEEP, interaction.mode)
+                    val save = scope.launch(start = CoroutineStart.UNDISPATCHED) { completed.await() }
+                    current.job("turn", save)
+                    if (finalizing) interaction.activity(InteractionActivity.FINALIZING)
+                    current.onStartCommand(Intent(context, GarageAidService::class.java).setAction(GarageAidService.OPEN_DIALOG).putExtra("session", next.id), 0, 1)
+                    assertEquals(next.id, prefs.selectedDialog)
+                    assertEquals(next.id, interaction.selected)
+                    assertEquals(ListeningMode.ASLEEP, interaction.mode)
+                    assertEquals(if (finalizing) InteractionActivity.FINALIZING else InteractionActivity.IDLE, interaction.activity)
+                    assertEquals(!finalizing, save.isCancelled)
+                    assertFalse(GarageAidRuntime.state.value.running)
+                    assertTrue(GarageAidRuntime.state.value.history.isEmpty())
+                    assertEquals("", GarageAidRuntime.state.value.answer)
+                }
+            } finally {
+                completed.complete(Unit)
+                try { service?.dispose() } finally { scope.cancel() }
+            }
+        }
+    }
+
+    @Test fun creatingDialogWithSleepingServiceDoesNotWakeOrEnableTheMicrophone() = fixture {
+        launch(); startTyped()
+        context.startService(Intent(context, GarageAidService::class.java).setAction(GarageAidService.COMMAND)
+            .putExtra(GarageAidService.TEXT, "${prefs.helperName}, sleep"))
+        withTimeout(5000) { while (GarageAidRuntime.state.value.mode != ListeningMode.ASLEEP) delay(20) }
+        val old = GarageAidRuntime.state.value.selectedDialog
+        invokeActivity("createDialog", arrayOf(String::class.java), "Sleeping service task")
+        val next = LocalLibrary(context, prefs).use { it.index.sessions().single { it.title == "Sleeping service task" }.id }
+        withTimeout(5000) { while (GarageAidRuntime.state.value.selectedDialog != next) delay(20) }
+        assertNotEquals(old, next)
+        assertTrue(GarageAidRuntime.state.value.running)
+        assertTrue(GarageAidRuntime.state.value.textOnly)
+        assertEquals(ListeningMode.ASLEEP, GarageAidRuntime.state.value.mode)
+        assertEquals("Sleeping service task", LocalLibrary(context, prefs).use { it.index.session(prefs.selectedDialog!!)?.title })
+        assertTrue(GarageAidRuntime.state.value.history.isEmpty())
+        assertEquals("", GarageAidRuntime.state.value.answer)
+    }
+
     private fun Fixture.newService(): GarageAidService = GarageAidService().also { service ->
         ContextWrapper::class.java.getDeclaredMethod("attachBaseContext", Context::class.java).apply { isAccessible = true }.invoke(service, context)
         service.onCreate()
@@ -250,6 +375,15 @@ class MediaStopDeviceTest {
             withTimeout(5000) { startup!!.join() }
             assertFalse(microphoneStarted.get())
             assertEquals(InteractionActivity.FINALIZING, GarageAidRuntime.state.value.activity)
+            val next = LocalLibrary(context, prefs).use { it.newSession("Next task during shutdown") }
+            withContext(Dispatchers.Main) {
+                service!!.onStartCommand(Intent(context, GarageAidService::class.java).setAction(GarageAidService.OPEN_DIALOG)
+                    .putExtra("session", next.id), 0, 1)
+            }
+            assertEquals(next.id, prefs.selectedDialog)
+            assertEquals(InteractionActivity.FINALIZING, GarageAidRuntime.state.value.activity)
+            assertFalse(previous!!.isCompleted)
+            assertFalse(stopped.isCompleted)
         } finally {
             cleanup.complete(Unit); resumeStartup.complete(Unit)
             withContext(NonCancellable + Dispatchers.Main) {
