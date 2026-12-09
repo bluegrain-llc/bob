@@ -437,12 +437,13 @@ class GarageAidService : LifecycleService() {
         refresh()
         idle("The server dialog was deleted. Local history and drafts are saved. Your next question will start a new dialog")
     }
-    private fun submit(local: String, clip: VoiceClip? = null, waking: Boolean = false, explicitIds: List<String>? = null, retry: LibraryDatabase.Message? = null) {
+    private fun submit(local: String, clip: VoiceClip? = null, waking: Boolean = false, explicitIds: List<String>? = null, retry: LibraryDatabase.Message? = null, composerDraft: String? = null) {
         if (GarageAidRuntime.state.value.importingAttachments) {
             GarageAidRuntime.status("Files are still being added. Wait before sending your question.")
             return
         }
         if (interaction.activity !in setOf(InteractionActivity.IDLE, InteractionActivity.RECORDING) || interaction.mode != ListeningMode.AWAKE) return
+        val originalDraft = composerDraft ?: local.takeIf { clip == null && explicitIds == null && retry == null }
         interaction.activity(InteractionActivity.THINKING); refresh()
         turn = scope.launch {
             var draft: LibraryDatabase.Message? = null
@@ -454,7 +455,7 @@ class GarageAidService : LifecycleService() {
                 if (!liveVoice) ensureLocalSpeaker()
                 val routed = if (clip == null) CommandRouter.route(local, true, prefs.helperName) else null
                 if (routed != null) { command(routed, clip); return@launch }
-                if (retry == null && explicitIds == null && localOperation(local)) { if (interaction.activity in setOf(InteractionActivity.THINKING, InteractionActivity.IDLE)) idle(); return@launch }
+                if (retry == null && explicitIds == null && localOperation(local, originalDraft)) { if (interaction.activity in setOf(InteractionActivity.THINKING, InteractionActivity.IDLE)) idle(); return@launch }
                 val session = ensureDialog(); val revision = interaction.revision
                 requestRevision = revision
                 val transcript = if (clip == null) local else if (liveVoice) null else when (if (prefs.voiceProvider == VoiceProvider.GEMINI_LIVE) TranscriptionEngine.VOSK else prefs.transcriptionEngine) {
@@ -480,7 +481,7 @@ class GarageAidService : LifecycleService() {
                 }
                 val message = retry ?: LibraryDatabase.Message().apply { id = UUID.randomUUID().toString(); this.session = session; role = "user"; text = transcript ?: local; created = System.currentTimeMillis(); status = "sending"; attachments = JSONArray(selected.map { it.id }).toString() }
                 message.status = "sending"; draft = message; library.index.save(message)
-                if (clip == null) prefs.consumeDraft(session, local)
+                originalDraft?.let { prefs.consumeDraft(session, it) }
                 refresh()
                 GarageAidRuntime.status("Preparing an answer…")
                 val payloadFile = java.io.File(library.root, "drafts/${message.id}.json")
@@ -698,11 +699,11 @@ class GarageAidService : LifecycleService() {
         library.index.updateAction(id, JSONObject().put("error", "This device action was already completed. Check its status or ask a new question").toString())
         return result
     }
-    private fun queueMessage(question: String, ids: List<String>) {
+    private fun queueMessage(question: String, ids: List<String>, composerDraft: String? = null) {
         val selected = interaction.selected; val revision = interaction.revision
         scope.launch {
             yield()
-            if (interaction.mode == ListeningMode.AWAKE && interaction.selected == selected && interaction.revision == revision) submit(question, explicitIds = ids)
+            if (interaction.mode == ListeningMode.AWAKE && interaction.selected == selected && interaction.revision == revision) submit(question, explicitIds = ids, composerDraft = composerDraft)
         }
     }
     private fun stage(ids: List<String>, value: Boolean) {
@@ -714,7 +715,7 @@ class GarageAidService : LifecycleService() {
         Regex("\\b(?:third|three)\\b").containsMatchIn(text) -> 2
         else -> Regex("\\d+").find(text)?.value?.toIntOrNull()?.minus(1)
     }
-    private suspend fun localOperation(text: String): Boolean {
+    private suspend fun localOperation(text: String, composerDraft: String? = null): Boolean {
         val words = CommandRouter.normalized(text).removePrefix("${CommandRouter.normalized(prefs.helperName)} ")
         val selected = interaction.selected
         when {
@@ -758,7 +759,7 @@ class GarageAidService : LifecycleService() {
             words.startsWith("send ") && (words.contains("photo") || words.contains("video")) -> {
                 val item = resolveMedia(words); val question = CommandRouter.forwardedQuestion(text, prefs.helperName)
                     ?: "What is in this ${if (item.type == "photo") "photo" else "video"}?"
-                queueMessage(question, listOf(item.id))
+                queueMessage(question, listOf(item.id), composerDraft)
             }
             words == "finish setup" || words == "end setup" -> finishConfiguration()
             else -> return false

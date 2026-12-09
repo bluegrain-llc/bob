@@ -66,4 +66,102 @@ class ConversationDraftDeviceTest {
             }
         } finally { GarageAidRuntime.state.value = oldState }
     }
+    @Test fun transformedLocalSendConsumesOnlyItsOriginalDraftAfterMessagePersistence() = kotlinx.coroutines.runBlocking {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidConversationRecovery") == "true")
+        transformedLocalSend(preserveNewerEdit = false)
+        transformedLocalSend(preserveNewerEdit = true)
+    }
+    private suspend fun transformedLocalSend(preserveNewerEdit: Boolean) = kotlinx.coroutines.withTimeout(30_000) {
+        assumeTrue(!GarageAidRuntime.state.value.running)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
+        val original = storage.all.toMap()
+        val oldState = GarageAidRuntime.state.value
+        val prefs = GarageAidPreferences(context)
+        val voiceSeen = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val releaseVoice = java.util.concurrent.CountDownLatch(1)
+        val submitted = kotlinx.coroutines.CompletableDeferred<org.json.JSONObject>()
+        val server = okhttp3.mockwebserver.MockWebServer()
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): okhttp3.mockwebserver.MockResponse = when (request.path) {
+                "/v1/voice" -> {
+                    voiceSeen.complete(Unit)
+                    check(releaseVoice.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                    okhttp3.mockwebserver.MockResponse().setBody("{\"gemini_live\":{\"available\":true}}")
+                }
+                "/v1/socket" -> okhttp3.mockwebserver.MockResponse().withWebSocketUpgrade(object : okhttp3.WebSocketListener() {
+                    override fun onMessage(socket: okhttp3.WebSocket, text: String) {
+                        val frame = org.json.JSONObject(text)
+                        if (frame.optString("type") != "turn") return
+                        val payload = frame.getJSONObject("request")
+                        submitted.complete(payload)
+                        val response = org.json.JSONObject().put("request_id", payload.getString("id"))
+                            .put("session_id", payload.getString("session_id")).put("revision", payload.getLong("revision"))
+                            .put("transcript", payload.getString("text")).put("answer", "Done")
+                        check(socket.send(org.json.JSONObject().put("type", "result").put("request_id", payload.getString("id")).put("response", response).toString()))
+                    }
+                    override fun onClosing(socket: okhttp3.WebSocket, code: Int, reason: String) { socket.close(code, null) }
+                })
+                else -> okhttp3.mockwebserver.MockResponse().setBody("{}")
+            }
+        }
+        var library: LocalLibrary? = null
+        var activity: ActivityScenario<MainActivity>? = null
+        try {
+            server.start()
+            prefs.serverUrl = server.url("/").toString(); prefs.token = "composer-local-send-${UUID.randomUUID()}"
+            prefs.voiceProvider = VoiceProvider.GEMINI_LIVE; prefs.wanted = false
+            check(storage.edit().putBoolean("setup_complete", true).commit())
+            val local = LocalLibrary(context, prefs); library = local
+            val session = local.newSession("Composer local send"); prefs.selectedDialog = session.id
+            val bitmap = android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888)
+            val bytes = java.io.ByteArrayOutputStream()
+            try { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, bytes)) }
+            finally { bitmap.recycle() }
+            val photo = local.savePhoto(VisualFrame(bytes.toByteArray(), "2026-12-09T00:00:00Z", "file:picker", 4, 4), session.id)
+            val originalQuestion = "send the last photo—and explain -0.5 V"
+            val newerQuestion = "a newer unsent question"
+            prefs.draft(session.id, originalQuestion)
+            GarageAidRuntime.state.value = GarageAidState(needsResume = true)
+            activity = ActivityScenario.launch(MainActivity::class.java)
+            androidx.core.content.ContextCompat.startForegroundService(context, android.content.Intent(context, GarageAidService::class.java)
+                .putExtra(GarageAidService.TYPED_ONLY, true).putExtra(GarageAidService.TEXT, originalQuestion))
+            voiceSeen.await()
+            // Dispatch and the availability probe have not durably accepted the transformed question.
+            assertTrue(local.index.messages(session.id).isEmpty())
+            assertEquals(originalQuestion, prefs.draft(session.id))
+            if (preserveNewerEdit) prefs.draft(session.id, newerQuestion)
+            releaseVoice.countDown()
+            val payload = submitted.await()
+            assertEquals("explain -0.5 V", payload.getString("text"))
+            assertEquals(photo.id, payload.getJSONArray("attachments").getJSONObject(0).getString("id"))
+            while (GarageAidRuntime.state.value.activity != InteractionActivity.IDLE || local.index.messages(session.id).none { it.role == "assistant" }) kotlinx.coroutines.delay(20)
+            assertEquals("explain -0.5 V", local.index.messages(session.id).first { it.role == "user" }.text)
+            val expected = if (preserveNewerEdit) newerQuestion else ""
+            assertEquals(expected, prefs.draft(session.id))
+            assertEquals(expected, GarageAidPreferences(context).draft(session.id))
+        } finally { kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+            releaseVoice.countDown()
+            try {
+                context.stopService(android.content.Intent(context, GarageAidService::class.java))
+                kotlinx.coroutines.withTimeout(5000) { while (GarageAidRuntime.state.value.running) kotlinx.coroutines.delay(20) }
+            } finally { try { activity?.close() }
+                finally { try { library?.let { local ->
+                    try { local.index.media().forEach { local.deleteMedia(it.id) }; local.index.sessions().forEach { local.deleteSession(it.id) } }
+                    finally { local.close() }
+                } } finally { try { server.close() }
+                    finally {
+                        val editor = storage.edit().clear()
+                        original.forEach { (key, value) -> when (value) {
+                            is String -> editor.putString(key, value); is Boolean -> editor.putBoolean(key, value)
+                            is Int -> editor.putInt(key, value); is Long -> editor.putLong(key, value)
+                            is Float -> editor.putFloat(key, value); is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+                        } }
+                        try { assertTrue(editor.commit()) } finally { GarageAidRuntime.state.value = oldState }
+                    }
+                } }
+            }
+        } }
+    }
+
 }
