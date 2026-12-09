@@ -452,7 +452,7 @@ class MainActivity : ComponentActivity() {
                                     foreground = setting == null && !showSettings && deleteDialog == null && !navigationOpen)
                                 "devices" -> DevicesScreen(state)
                                 "sessions" -> Dialogs(state, { id -> navigate("dialog"); awakeCommand("@select:$id") }, ::createDialog, { id -> awakeCommand("@close-session:$id") }, { id -> deleteDialog = state.sessions.firstOrNull { it.id == id } }, { query -> awakeCommand("Find a dialog about $query") })
-                                else -> Conversation(state, ::awakeCommand) { request ->
+                                else -> Conversation(state) { request ->
                                     when (request.task) {
                                         RecoveryTask.OBD -> if (prefs.obdTransport in setOf("classic", "ble")) BluetoothAccessCard(prefs) { navigate("obd") }
                                             else RecoveryCard("Connect OBD dongle", "Review your selected ${if (prefs.obdTransport == "usb") "USB adapter and access" else "Wi-Fi adapter network and address"}. Opening setup starts no scan, read or upload.", "Continue dongle setup", onAction = { navigate("obd") })
