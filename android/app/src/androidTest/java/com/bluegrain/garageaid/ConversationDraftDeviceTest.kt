@@ -62,16 +62,35 @@ class ConversationDraftDeviceTest {
                 // Only the Composer callback ran; it did not save a service message.
                 assertEquals(question, prefs.draft("dialog"))
                 scenario.recreate()
-                assertEquals(question, prefs.draft("dialog"))
+                scenario.onActivity { activity -> activity.setContent {
+                    MaterialTheme { Composer(GarageAidState(selectedDialog = "dialog"), prefs, {}, { submitted.set(it) }) }
+                } }
+                val restored = device.wait(Until.findObject(By.clazz("android.widget.EditText").text(question)), 5000)
+                assertNotNull("Recreated Composer must restore the unsent question", restored)
+                assertEquals(question, restored.text)
             }
         } finally { GarageAidRuntime.state.value = oldState }
     }
     @Test fun transformedLocalSendConsumesOnlyItsOriginalDraftAfterMessagePersistence() = kotlinx.coroutines.runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidConversationRecovery") == "true")
-        transformedLocalSend(preserveNewerEdit = false)
-        transformedLocalSend(preserveNewerEdit = true)
+        for (prefix in listOf("", "Garage Aid, ")) for (newerEdit in listOf(false, true)) {
+            typedQuestion("${prefix}send the last photo—and explain -0.5 V", "explain -0.5 V", sendPhoto = true, preserveNewerEdit = newerEdit)
+        }
     }
-    private suspend fun transformedLocalSend(preserveNewerEdit: Boolean) = kotlinx.coroutines.withTimeout(30_000) {
+    @Test fun wakeQuestionConsumesOnlyItsOriginalDraftAfterMessagePersistence() = kotlinx.coroutines.runBlocking {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidConversationRecovery") == "true")
+        for (newerEdit in listOf(false, true)) typedQuestion("Garage Aid, wake up explain voltage", "explain voltage", preserveNewerEdit = newerEdit)
+    }
+    @Test fun plainQuestionConsumesOnlyItsOriginalDraftAfterMessagePersistence() = kotlinx.coroutines.runBlocking {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidConversationRecovery") == "true")
+        for (newerEdit in listOf(false, true)) typedQuestion("Explain -0.5 V", "Explain -0.5 V", preserveNewerEdit = newerEdit)
+    }
+    @Test fun generatedAttachmentQuestionDoesNotConsumeMatchingComposerDraft() = kotlinx.coroutines.runBlocking {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidConversationRecovery") == "true")
+        typedQuestion("Describe what is visible in the photo", "Describe what is visible in the photo", sendPhoto = true, generated = true)
+    }
+    private suspend fun typedQuestion(originalQuestion: String, expectedQuestion: String, sendPhoto: Boolean = false,
+        preserveNewerEdit: Boolean = false, generated: Boolean = false) = kotlinx.coroutines.withTimeout(30_000) {
         assumeTrue(!GarageAidRuntime.state.value.running)
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
@@ -110,7 +129,7 @@ class ConversationDraftDeviceTest {
         try {
             server.start()
             prefs.serverUrl = server.url("/").toString(); prefs.token = "composer-local-send-${UUID.randomUUID()}"
-            prefs.voiceProvider = VoiceProvider.GEMINI_LIVE; prefs.wanted = false
+            prefs.voiceProvider = VoiceProvider.GEMINI_LIVE; prefs.wanted = false; prefs.helperName = "Garage Aid"
             check(storage.edit().putBoolean("setup_complete", true).commit())
             val local = LocalLibrary(context, prefs); library = local
             val session = local.newSession("Composer local send"); prefs.selectedDialog = session.id
@@ -119,13 +138,12 @@ class ConversationDraftDeviceTest {
             try { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, bytes)) }
             finally { bitmap.recycle() }
             val photo = local.savePhoto(VisualFrame(bytes.toByteArray(), "2026-12-09T00:00:00Z", "file:picker", 4, 4), session.id)
-            val originalQuestion = "send the last photo—and explain -0.5 V"
             val newerQuestion = "a newer unsent question"
             prefs.draft(session.id, originalQuestion)
             GarageAidRuntime.state.value = GarageAidState(needsResume = true)
             activity = ActivityScenario.launch(MainActivity::class.java)
             androidx.core.content.ContextCompat.startForegroundService(context, android.content.Intent(context, GarageAidService::class.java)
-                .putExtra(GarageAidService.TYPED_ONLY, true).putExtra(GarageAidService.TEXT, originalQuestion))
+                .putExtra(GarageAidService.TYPED_ONLY, true).putExtra(GarageAidService.TEXT, if (generated) "@send:${photo.id}:${session.id}" else originalQuestion))
             voiceSeen.await()
             // Dispatch and the availability probe have not durably accepted the transformed question.
             assertTrue(local.index.messages(session.id).isEmpty())
@@ -133,11 +151,12 @@ class ConversationDraftDeviceTest {
             if (preserveNewerEdit) prefs.draft(session.id, newerQuestion)
             releaseVoice.countDown()
             val payload = submitted.await()
-            assertEquals("explain -0.5 V", payload.getString("text"))
-            assertEquals(photo.id, payload.getJSONArray("attachments").getJSONObject(0).getString("id"))
+            assertEquals(expectedQuestion, payload.getString("text"))
+            if (sendPhoto) assertEquals(photo.id, payload.getJSONArray("attachments").getJSONObject(0).getString("id"))
+            else assertEquals(0, payload.getJSONArray("attachments").length())
             while (GarageAidRuntime.state.value.activity != InteractionActivity.IDLE || local.index.messages(session.id).none { it.role == "assistant" }) kotlinx.coroutines.delay(20)
-            assertEquals("explain -0.5 V", local.index.messages(session.id).first { it.role == "user" }.text)
-            val expected = if (preserveNewerEdit) newerQuestion else ""
+            assertEquals(expectedQuestion, local.index.messages(session.id).first { it.role == "user" }.text)
+            val expected = if (preserveNewerEdit) newerQuestion else if (generated) originalQuestion else ""
             assertEquals(expected, prefs.draft(session.id))
             assertEquals(expected, GarageAidPreferences(context).draft(session.id))
         } finally { kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {

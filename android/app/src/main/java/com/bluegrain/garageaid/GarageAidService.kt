@@ -212,7 +212,7 @@ class GarageAidService : LifecycleService() {
         scope.launch { runCatching { backend?.warm() } }
         preparation = scope.launch { runCatching { withTimeout(5000) { syncSelection(expectedRevision = revision) } } }
     }
-    private fun acceptText(text: String, clip: VoiceClip? = null) {
+    private fun acceptText(text: String, clip: VoiceClip? = null, composerDraft: String? = text.takeIf { clip == null }) {
         cancelCameraLookup()
         if (text.startsWith("@") && interaction.mode == ListeningMode.AWAKE && recording == null) {
             cancelWork()
@@ -263,7 +263,7 @@ class GarageAidService : LifecycleService() {
                 if (cameraLookup !== currentCoroutineContext()[Job]) return@launch
                 cameraLookup = null
                 if (camera == null && cameraRequest.lowercase() !in setOf("front camera", "rear camera", "front", "rear")) {
-                    acceptAsk(text, clip, resolveCamera = false); return@launch
+                    acceptAsk(text, clip, resolveCamera = false, composerDraft = composerDraft); return@launch
                 }
                 if (recording != null || turn?.isActive == true) { GarageAidRuntime.status("Finish the current action before switching cameras"); return@launch }
                 if (camera == null) idle("That camera is unavailable or ambiguous. Open Devices to choose it")
@@ -274,14 +274,14 @@ class GarageAidService : LifecycleService() {
             return
         }
         val command = CommandRouter.route(text, interaction.mode == ListeningMode.AWAKE, prefs.helperName)
-        if (command != null) { command(command, null); return }
-        if (interaction.mode == ListeningMode.AWAKE) acceptAsk(text)
+        if (command != null) { command(command, null, composerDraft); return }
+        if (interaction.mode == ListeningMode.AWAKE) acceptAsk(text, clip, composerDraft = composerDraft)
     }
-    private fun acceptAsk(text: String, clip: VoiceClip? = null, resolveCamera: Boolean = true) {
+    private fun acceptAsk(text: String, clip: VoiceClip? = null, resolveCamera: Boolean = true, composerDraft: String? = null) {
         cancelCameraLookup()
-        if (resolveCamera && CameraInventory.requestedCamera(text, prefs.helperName) != null) { acceptText(text, clip); return }
+        if (resolveCamera && CameraInventory.requestedCamera(text, prefs.helperName) != null) { acceptText(text, clip, composerDraft); return }
         if (interaction.activity in setOf(InteractionActivity.IDLE, InteractionActivity.RECORDING)) {
-            submit(text, clip); return
+            submit(text, clip, composerDraft = composerDraft); return
         }
         val previous = turn
         cancelWork()
@@ -293,13 +293,13 @@ class GarageAidService : LifecycleService() {
             ensureActive()
             if (turn !== currentCoroutineContext()[Job]) return@launch
             idle()
-            submit(text, clip)
+            submit(text, clip, composerDraft = composerDraft)
         }
         turn = replacement
         replacement.start()
     }
     private fun cancelCameraLookup() { cameraLookup?.cancel(); cameraLookup = null }
-    private fun command(command: RoutedCommand, clip: VoiceClip?) {
+    private fun command(command: RoutedCommand, clip: VoiceClip?, composerDraft: String? = null) {
         when (command.command) {
             LocalCommand.TEXT, LocalCommand.DEVICES, LocalCommand.OBD, LocalCommand.DIALOGS, LocalCommand.MEDIA, LocalCommand.SETTINGS -> {
                 val destination = when (command.command) {
@@ -309,7 +309,7 @@ class GarageAidService : LifecycleService() {
             }
             LocalCommand.WAKE -> {
                 if (interaction.mode == ListeningMode.ASLEEP) wake()
-                if (command.remainder.isNotEmpty()) acceptAsk(command.remainder)
+                if (command.remainder.isNotEmpty()) acceptAsk(command.remainder, composerDraft = composerDraft)
                 else if (turn?.isActive != true) idle()
             }
             LocalCommand.SLEEP, LocalCommand.CANCEL, LocalCommand.VIDEO_STOP -> {
@@ -443,7 +443,7 @@ class GarageAidService : LifecycleService() {
             return
         }
         if (interaction.activity !in setOf(InteractionActivity.IDLE, InteractionActivity.RECORDING) || interaction.mode != ListeningMode.AWAKE) return
-        val originalDraft = composerDraft ?: local.takeIf { clip == null && explicitIds == null && retry == null }
+        val originalDraft = composerDraft
         interaction.activity(InteractionActivity.THINKING); refresh()
         turn = scope.launch {
             var draft: LibraryDatabase.Message? = null
@@ -454,7 +454,7 @@ class GarageAidService : LifecycleService() {
             try {
                 if (!liveVoice) ensureLocalSpeaker()
                 val routed = if (clip == null) CommandRouter.route(local, true, prefs.helperName) else null
-                if (routed != null) { command(routed, clip); return@launch }
+                if (routed != null) { command(routed, clip, originalDraft); return@launch }
                 if (retry == null && explicitIds == null && localOperation(local, originalDraft)) { if (interaction.activity in setOf(InteractionActivity.THINKING, InteractionActivity.IDLE)) idle(); return@launch }
                 val session = ensureDialog(); val revision = interaction.revision
                 requestRevision = revision
