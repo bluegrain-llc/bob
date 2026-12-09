@@ -51,7 +51,12 @@ class VehicleUiDeviceTest {
     private fun field(label: String, value: String) {
         val control = find(By.clazz("android.widget.EditText").hasDescendant(By.desc(label)))
         control.click(); control.text = value
-        device.pressBack() // Hide the keyboard without accepting or navigating the form.
+        instrumentation.runOnMainSync {
+            val activity = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single()
+            context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                .hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+        }
         device.waitForIdle()
     }
     private fun shot(name: String) {
