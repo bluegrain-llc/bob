@@ -329,7 +329,9 @@ class MainActivity : ComponentActivity() {
             state.navigationRequest?.let { request ->
                 navigation.close()
                 if (request.destination == "obd-guide") ObdGuide.invite(prefs.accountKey)
-                navigate(if (request.destination == "obd-guide") "obd" else request.destination)
+                if (request.destination == "vin-scanner") {
+                    if (setting != "vehicle-picker") { setting = null; showSettings = false; deleteDialog = null; navigate("vehicles") }
+                } else navigate(if (request.destination == "obd-guide") "obd" else request.destination)
                 GarageAidRuntime.state.update { if (it.navigationRequest?.id == request.id) it.copy(navigationRequest = null) else it }
             }
         }
@@ -398,7 +400,8 @@ class MainActivity : ComponentActivity() {
                         Box(Modifier.weight(1f).fillMaxWidth().navigationSwipe(enabled = page == "dialog", towardsLeft = true, onSwipe = openNavigation)) {
                             when (page) {
                                 "configuration" -> Configuration(prefs, settingsRevision) { key -> if (key == "devices") navigate("devices") else if (key == "voice-config") { navigate("dialog"); awakeCommand("${prefs.helperName}, setup") } else setting = key }
-                                "vehicles" -> VehiclesScreen(prefs, ::goBack, ::goBack)
+                                "vehicles" -> VehiclesScreen(prefs, ::goBack, ::goBack,
+                                    foreground = setting == null && !showSettings && deleteDialog == null && !navigationOpen)
                                 "devices" -> DevicesScreen(state)
                                 "sessions" -> Dialogs(state, { id -> navigate("dialog"); awakeCommand("@select:$id") }, { title -> navigate("dialog"); awakeCommand("@new:$title") }, { id -> awakeCommand("@close-session:$id") }, { id -> deleteDialog = state.sessions.firstOrNull { it.id == id } }, { query -> awakeCommand("Find a dialog about $query") })
                                 else -> Conversation(state, ::awakeCommand) { request ->

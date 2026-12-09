@@ -175,6 +175,7 @@ fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
             let capability = match entry["tool"].as_str() {
                 Some("knowledge.query" | "knowledge.report") => Some("car_knowledge"),
                 Some("obd.guide") => Some("obd_guide"),
+                Some("vehicles.scan_vin") => Some("vin_scanner"),
                 Some("obd.status" | "obd.setup" | "obd.pair") => Some("obd"),
                 Some("obd.read" | "obd.monitor" | "obd.present") => Some("obd_telemetry"),
                 Some("obd.query") => Some("obd_evidence"),
@@ -637,6 +638,29 @@ mod tests {
         assert!(rules.contains("configuration_propose(settings_json)"));
         assert!(rules.contains("Deletion always requires preview first"));
         assert!(!rules.contains("Use only JSON with this schema"));
+    }
+    #[test]
+    fn vin_scanner_is_capability_gated_and_unavailable_in_setup() {
+        for context in [
+            json!({}),
+            json!({"device_context":{"capabilities":{"vin_scanner":false}}}),
+            json!({"configuration_dialog":true,"device_context":{"capabilities":{"vin_scanner":true}}}),
+            json!({"device_context":{"setup_guide":true,"capabilities":{"vin_scanner":true}}}),
+            json!({"device_context":{"obd_guide_only":true,"capabilities":{"vin_scanner":true}}}),
+        ] {
+            assert!(
+                tools(&context.to_string())
+                    .unwrap()
+                    .iter()
+                    .all(|tool| tool["name"] != "vehicles_scan_vin")
+            );
+        }
+        assert!(
+            tools(&json!({"device_context":{"capabilities":{"vin_scanner":true}}}).to_string())
+                .unwrap()
+                .iter()
+                .any(|tool| tool["name"] == "vehicles_scan_vin")
+        );
     }
     #[test]
     fn obd_tools_require_capability_and_are_hidden_in_read_only_guides() {

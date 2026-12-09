@@ -35,6 +35,7 @@ class CameraSource private constructor(
     private val executor: java.util.concurrent.ExecutorService,
     private val orientation: android.view.OrientationEventListener,
     private val removeObserver: () -> Unit,
+    private val releaseCamera: () -> Unit,
 ) : VisualSource {
     override suspend fun capture(): VisualFrame = withContext(Dispatchers.Main) {
         // Still capture runs CameraX's AF/AE/AWB preparation. The first preview
@@ -65,12 +66,16 @@ class CameraSource private constructor(
             }
         }
     }
+    private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
     override fun close() {
-        removeObserver()
-        orientation.disable()
-        analysis.clearAnalyzer()
-        provider.unbind(analysis, imageCapture)
-        executor.shutdown()
+        if (!closed.compareAndSet(false, true)) return
+        try {
+            removeObserver()
+            orientation.disable()
+            analysis.clearAnalyzer()
+            provider.unbind(analysis, imageCapture)
+            executor.shutdown()
+        } finally { releaseCamera() }
     }
     companion object {
         suspend fun provider(context: Context): ProcessCameraProvider = suspendCancellableCoroutine { continuation ->
@@ -94,56 +99,59 @@ class CameraSource private constructor(
             }
         }
         suspend fun open(context: Context, owner: LifecycleOwner, id: String, onFrame: (Bitmap) -> Unit, onLost: () -> Unit): CameraSource {
-            val provider = provider(context)
-            val info = provider.availableCameraInfos.firstOrNull { "camera:${Camera2CameraInfo.from(it).cameraId}" == id }
-                ?: error("The selected camera is unavailable. Connect it and tap Continue")
-            val selector = CameraSelector.Builder().addCameraFilter { infos -> infos.filter { it == info } }.build()
-            val analysis = ImageAnalysis.Builder()
-                .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build())
-                .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
-                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
-            val imageCapture = ImageCapture.Builder()
-                .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build())
-                .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
-                .setFlashMode(ImageCapture.FLASH_MODE_OFF)
-                .build()
-            val executor = Executors.newSingleThreadExecutor()
-            var lastFrame = 0L
-            analysis.setAnalyzer(executor) { proxy ->
-                try {
-                    val now = android.os.SystemClock.elapsedRealtime()
-                    if (now - lastFrame >= 150) {
-                        lastFrame = now
-                        val padded = proxy.toBitmap()
-                        val rotation = Matrix().apply { postRotate(proxy.imageInfo.rotationDegrees.toFloat()) }
-                        val bitmap = Bitmap.createBitmap(padded, 0, 0, padded.width, padded.height, rotation, true).fit()
-                        onFrame(bitmap)
-                    }
-                } catch (_: Exception) { onLost() }
-                finally { proxy.close() }
-            }
-            var observerCleanup: (() -> Unit)? = null
+            val release = CameraAccess.acquireWhenReady()
             try {
-                val camera = provider.bindToLifecycle(owner, selector, analysis, imageCapture)
-                val state = camera.cameraInfo.cameraState
-                val observer = androidx.lifecycle.Observer<androidx.camera.core.CameraState> { if (it.error != null) onLost() }
-                observerCleanup = { state.removeObserver(observer) }
-                state.observe(owner, observer)
-                val orientation = object : android.view.OrientationEventListener(context) {
-                    override fun onOrientationChanged(degrees: Int) {
-                        if (degrees == ORIENTATION_UNKNOWN) return
-                        analysis.targetRotation = when (degrees) {
-                            in 45..134 -> android.view.Surface.ROTATION_270
-                            in 135..224 -> android.view.Surface.ROTATION_180
-                            in 225..314 -> android.view.Surface.ROTATION_90
-                            else -> android.view.Surface.ROTATION_0
+                val provider = provider(context)
+                val info = provider.availableCameraInfos.firstOrNull { "camera:${Camera2CameraInfo.from(it).cameraId}" == id }
+                    ?: error("The selected camera is unavailable. Connect it and tap Continue")
+                val selector = CameraSelector.Builder().addCameraFilter { infos -> infos.filter { it == info } }.build()
+                val analysis = ImageAnalysis.Builder()
+                    .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build())
+                    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
+                val imageCapture = ImageCapture.Builder()
+                    .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build())
+                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                    .setFlashMode(ImageCapture.FLASH_MODE_OFF)
+                    .build()
+                val executor = Executors.newSingleThreadExecutor()
+                var lastFrame = 0L
+                analysis.setAnalyzer(executor) { proxy ->
+                    try {
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (now - lastFrame >= 150) {
+                            lastFrame = now
+                            val padded = proxy.toBitmap()
+                            val rotation = Matrix().apply { postRotate(proxy.imageInfo.rotationDegrees.toFloat()) }
+                            val bitmap = Bitmap.createBitmap(padded, 0, 0, padded.width, padded.height, rotation, true).fit()
+                            onFrame(bitmap)
                         }
-                        imageCapture.targetRotation = analysis.targetRotation
-                    }
+                    } catch (_: Exception) { onLost() }
+                    finally { proxy.close() }
                 }
-                if (orientation.canDetectOrientation()) orientation.enable()
-                return CameraSource(id, provider, analysis, imageCapture, executor, orientation, observerCleanup)
-            } catch (e: Exception) { observerCleanup?.invoke(); analysis.clearAnalyzer(); provider.unbind(analysis, imageCapture); executor.shutdown(); throw e }
+                var observerCleanup: (() -> Unit)? = null
+                try {
+                    val camera = provider.bindToLifecycle(owner, selector, analysis, imageCapture)
+                    val state = camera.cameraInfo.cameraState
+                    val observer = androidx.lifecycle.Observer<androidx.camera.core.CameraState> { if (it.error != null) onLost() }
+                    observerCleanup = { state.removeObserver(observer) }
+                    state.observe(owner, observer)
+                    val orientation = object : android.view.OrientationEventListener(context) {
+                        override fun onOrientationChanged(degrees: Int) {
+                            if (degrees == ORIENTATION_UNKNOWN) return
+                            analysis.targetRotation = when (degrees) {
+                                in 45..134 -> android.view.Surface.ROTATION_270
+                                in 135..224 -> android.view.Surface.ROTATION_180
+                                in 225..314 -> android.view.Surface.ROTATION_90
+                                else -> android.view.Surface.ROTATION_0
+                            }
+                            imageCapture.targetRotation = analysis.targetRotation
+                        }
+                    }
+                    if (orientation.canDetectOrientation()) orientation.enable()
+                    return CameraSource(id, provider, analysis, imageCapture, executor, orientation, observerCleanup, release)
+                } catch (e: Exception) { observerCleanup?.invoke(); analysis.clearAnalyzer(); provider.unbind(analysis, imageCapture); executor.shutdown(); throw e }
+            } catch (e: Throwable) { release(); throw e }
         }
     }
 }

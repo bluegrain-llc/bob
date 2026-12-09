@@ -243,8 +243,13 @@ See [the shared-view contract](docs/design/obd-shared-views.md).
 Cars opens from the car icon in the conversation's bottom action strip or the
 navigation menu. Flat car rows separate selection from an explicit edit icon.
 The editor contains Make, Model, Year, VIN and Notes, with native outlined fields
-and a Save car action. VIN camera/photo controls remain disabled and explicitly
-labeled unavailable; manual entry is supported. Car knowledge opens separately
+and a Save car action. VIN tools offer live camera scanning, local character
+dictation and clipboard paste, alongside manual entry. Acquisition opens editable
+review with explicit replacement confirmation; Save car remains separate. The
+scanner explains local processing and SDK metrics before Start, uses the shared
+camera, maps its guide to the OCR crop, and keeps Start/Pause visible while its
+content scrolls. Camera and dictated audio are not retained or uploaded by these
+tools. Car knowledge opens separately
 from each saved profile. The list and editor use a bounded reading width on
 tablets and scroll with large text and the keyboard.
 

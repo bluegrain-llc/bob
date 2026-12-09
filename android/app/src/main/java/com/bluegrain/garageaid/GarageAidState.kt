@@ -55,7 +55,7 @@ enum class VoiceProvider(val label: String) {
 }
 internal data class ServerConnection(val url: String, val token: String)
 class GarageAidPreferences(context: Context) {
-    private companion object { val cameraProcessOwner = java.util.UUID.randomUUID().toString() }
+    private companion object { val cameraProcessOwner = java.util.UUID.randomUUID().toString(); val cameraLock = Any() }
     private val data = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
     init {
         if (!data.contains("setup_complete")) data.edit().putBoolean("setup_complete", data.contains("helper_name")).commit()
@@ -178,16 +178,20 @@ class GarageAidPreferences(context: Context) {
     var videoSource: String
         get() = source.takeIf(::supportsVideo).orEmpty()
         set(value) { if (value.isNotEmpty()) setConfiguredCamera(value) }
-    fun setConfiguredCamera(value: String) {
+    val cameraRevision: Long get() = data.getLong("camera_revision", 0)
+    fun setConfiguredCamera(value: String) = synchronized(cameraLock) {
         require(value.isEmpty() || value == "screen" || supportsVideo(value) || BuildConfig.HEADSET_ENABLED && value.startsWith("headset:")) { "Source unavailable" }
-        check(data.edit().putString("source", value).putString("video_source", value.takeIf(::supportsVideo).orEmpty())
+        check(data.edit().putLong("camera_revision", cameraRevision + 1).putString("source", value).putString("video_source", value.takeIf(::supportsVideo).orEmpty())
             .remove("active_camera").remove("camera_pending").remove("camera_last_use").commit())
     }
-    fun selectCamera(value: String) {
+    fun selectCamera(value: String) = synchronized(cameraLock) {
         require(value.isNotBlank())
-        check(data.edit().putString("active_camera", value).putBoolean("camera_pending", true).commit())
+        check(data.edit().putLong("camera_revision", cameraRevision + 1).putString("active_camera", value).putBoolean("camera_pending", true).commit())
     }
-    fun cameraUsed(value: String, now: Long = System.currentTimeMillis()) {
+    fun cameraUsedIfCurrent(value: String, revision: Long): Boolean = synchronized(cameraLock) {
+        if (cameraRevision != revision) false else { cameraUsed(value); true }
+    }
+    fun cameraUsed(value: String, now: Long = System.currentTimeMillis()) = synchronized(cameraLock) {
         check(data.edit().putString("active_camera", value).putLong("camera_last_use", now).putBoolean("camera_pending", false).commit())
     }
     internal fun pinRecordingCamera(value: String?) {
@@ -264,6 +268,8 @@ class GarageAidPreferences(context: Context) {
 internal fun Exception.userMessage(fallback: String): String = message?.takeIf { it in userFacingErrors } ?: fallback
 
 private val userFacingErrors = setOf(
+    CameraAccess.busy,
+    CameraAccess.releaseFailed,
     "Enable voice input before recording video with audio",
     "Check recording space before starting video",
     "Speech volume is muted. Your written answer is kept; turn up the speech volume",
