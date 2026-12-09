@@ -185,7 +185,7 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
             item.durationMs = writtenSamples * 1000 / 16000
             check(File(item.path).length() > 0) { "Could not save the cleaned video" }
             check(File(item.path).length() <= limitMiB * 1024L * 1024L) { "Video exceeded the size limit" }
-            item.status = "ready"; library.index.save(item)
+            item.status = "ready"; library.index.save(item); LibraryDocumentsProvider.notify(context)
             listOf(rawVideo, pcmFile, File(dir, "clean.m4a"), File(dir, "cleanup.json")).forEach { it.delete() }
             return item
         } catch (e: Exception) { GarageAidRuntime.voiceDiagnostics?.invoke("video failed: ${e.message}"); abort(); throw e }

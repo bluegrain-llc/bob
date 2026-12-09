@@ -33,6 +33,10 @@
         <activity android:name=".MainActivity" android:exported="true" >
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity>
+        <provider android:name=".LibraryDocumentsProvider" android:authorities="com.bluegrain.garageaid.files"
+            android:exported="true" android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter><action android:name="android.content.action.DOCUMENTS_PROVIDER" /></intent-filter>
+        </provider>
         <service android:name=".ObdMonitoringService" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <service android:name=".GarageAidService" android:exported="false" android:foregroundServiceType="microphone|camera|mediaProjection|dataSync" />
     </application>

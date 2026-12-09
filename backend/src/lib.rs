@@ -666,6 +666,7 @@ fn validate_image(jpeg: &[u8], source: &SourceMetadata) -> Result<(), ApiError> 
         || source.source_id.len() > 128
         || !(source.source_id == "screen"
             || source.source_id.starts_with("camera:")
+            || source.source_id == "file:picker"
             || valid_usb_source(&source.source_id)
             || valid_headset_source(&source.source_id))
         || source.source_id == "camera:"

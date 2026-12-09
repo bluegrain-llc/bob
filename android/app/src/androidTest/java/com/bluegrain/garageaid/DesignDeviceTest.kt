@@ -71,7 +71,7 @@ class DesignDeviceTest {
                 return
             }
             if(InstrumentationRegistry.getArguments().getString("garageaidDesignCaptureOnly")=="true") {
-                listOf("dialog" to "conversation","configuration" to "configuration","sessions" to "dialogs","media" to "media","devices" to "devices").forEach{(route,name)->
+                listOf("dialog" to "conversation","configuration" to "configuration","sessions" to "dialogs","devices" to "devices").forEach{(route,name)->
                     navigate(route);screenshot(name)
                     if(route=="dialog") {
                         clickDescription("Open navigation menu");screenshot("navigation-menu")
@@ -106,7 +106,7 @@ class DesignDeviceTest {
             clickDescription("Open navigation menu")
             device.swipe(device.displayWidth/2,device.displayHeight/3,device.displayWidth*9/10,device.displayHeight/3,20)
             waitIdle();assertNull(device.findObject(By.text("Menu")))
-            listOf("Dialogs","Media","Devices","Settings").forEach { destination ->
+            listOf("Dialogs","Devices","Settings").forEach { destination ->
                 clickDescription("Open navigation menu");clickText(destination)
                 assertNull(device.findObject(By.text("Menu")))
                 assertNotNull(device.findObject(By.text(destination)))
@@ -142,14 +142,7 @@ class DesignDeviceTest {
             clickText("Closed");assertNotNull(device.wait(Until.findObject(By.text("Battery check")),5000));assertNull(device.findObject(By.text("Front brakes")))
             clickText("Open");assertNotNull(device.wait(Until.findObject(By.text("Front brakes")),5000))
             clickText("New dialog");clickText("Create");assertNotNull(device.wait(Until.findObject(By.text("What are we working on?")),5000));clickText("Cancel")
-            navigate("media");screenshot("media")
-            clickText("Video");assertNotNull(device.wait(Until.findObject(By.text("No files")),5000));clickText("Photo")
-            clickText("Alternator connector");screenshot("asset")
-            assertNotNull(device.wait(Until.findObject(By.text("Attaching a file does not send it")),5000))
-            clickDescription("File actions");clickText("Delete…")
-            assertNotNull(device.wait(Until.findObject(By.textContains("The file will be deleted from your phone")),5000));clickText("Cancel")
-            assertTrue(sample.exists())
-            clickDescription("Back")
+            // Android Files management and document picking have their own native acceptance test.
             navigate("devices");screenshot("devices")
             clickText("Video source");assertNotNull(device.wait(Until.findObject(By.text("Disabled")),5000));clickText("Cancel")
             navigate("dialog")

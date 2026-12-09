@@ -7557,3 +7557,92 @@ pathlib.Path(sys.argv[sys.argv.index('--output-last-message')+1]).write_text(jso
     );
     f.assert_clean();
 }
+
+#[tokio::test]
+async fn explicit_text_and_pdf_documents_reach_the_model_with_names_and_contents() {
+    let script = r#"
+import json
+marker=pathlib.Path.cwd().parent.parent/'document-model-called'
+assert not marker.exists()
+marker.touch()
+args=sys.argv
+payload=json.loads(sys.stdin.read())
+attachments=payload['attachments']
+assert attachments[0]['kind']=='document'
+assert attachments[0]['name']=='notes.txt'
+assert attachments[0]['transcript']=='Pin 1: 12 V'
+assert attachments[1]['name']=='diagram.pdf'
+assert len(attachments[1]['timestamps_ms'])==1
+assert '--image' in args
+pathlib.Path(args[args.index('--output-last-message')+1]).write_text(json.dumps({'answer':'Documents received','tool':'none','arguments':'{}'}))
+"#;
+    let f = Fixture::with_key(script, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let text = serde_json::json!({"id":uuid::Uuid::new_v4(),"kind":"document","name":"notes.txt","source":{"source_id":"file:picker","captured_at":"2026-12-08T00:00:00Z","width":0,"height":0},"frames":[],"transcript":"Pin 1: 12 V"});
+    let mut pdf = photo_attachment();
+    pdf["kind"] = "document".into();
+    pdf["name"] = "diagram.pdf".into();
+    pdf["source"]["source_id"] = "file:picker".into();
+    pdf["transcript"] = "PDF pages in order".into();
+    let mut body = f.turn_body(device, session, 1, "Explain the documents");
+    body["attachments"] = serde_json::json!([text, pdf]);
+    let response = f.post_json("/v1/turns", body.clone()).await;
+    assert_eq!(
+        response.status(),
+        StatusCode::OK,
+        "{}",
+        response.text().await.unwrap()
+    );
+    // A completed turn is reconciled without another model invocation.
+    let response = f.post_json("/v1/turns", body).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.json::<serde_json::Value>().await.unwrap()["answer"],
+        "Documents received"
+    );
+    f.assert_clean();
+}
+
+#[tokio::test]
+async fn invalid_document_payloads_are_rejected_before_model_execution() {
+    let f = Fixture::with_key(CONVERSATION, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let document = serde_json::json!({"id":uuid::Uuid::new_v4(),"kind":"document","name":"notes.txt","source":{"source_id":"file:picker","captured_at":"2026-12-08T00:00:00Z","width":0,"height":0},"frames":[],"transcript":"Pin 1: 12 V"});
+    let mut cases = Vec::new();
+    let mut empty = document.clone();
+    empty["transcript"] = " ".into();
+    cases.push(empty);
+    let mut oversized = document.clone();
+    oversized["transcript"] = "x".repeat(100_001).into();
+    cases.push(oversized);
+    let mut dimensions = document.clone();
+    dimensions["source"]["width"] = 1.into();
+    cases.push(dimensions);
+    let mut source = document.clone();
+    source["source"]["source_id"] = "camera:0".into();
+    cases.push(source);
+    let mut name = document.clone();
+    name["name"] = "bad\nname".into();
+    cases.push(name);
+    let mut timestamp = document;
+    timestamp["source"]["captured_at"] = "invalid".into();
+    cases.push(timestamp);
+    for attachment in cases {
+        let mut body = f.turn_body(device, session, 1, "Explain the document");
+        body["attachments"] = serde_json::json!([attachment]);
+        let response = f.post_json("/v1/turns", body).await;
+        assert_eq!(
+            response.status(),
+            StatusCode::BAD_REQUEST,
+            "{}",
+            response.text().await.unwrap()
+        );
+    }
+    f.assert_clean();
+}

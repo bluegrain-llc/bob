@@ -7,7 +7,7 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
-class LocalLibrary(context: Context, prefs: GarageAidPreferences) : AutoCloseable {
+class LocalLibrary(private val context: Context, prefs: GarageAidPreferences) : AutoCloseable {
     companion object { private val activeRecordings = mutableSetOf<String>() }
     // Changing server credentials opens another private index; AI cannot select an owner.
     private val owner = prefs.accountKey.take(24)
@@ -43,10 +43,11 @@ class LocalLibrary(context: Context, prefs: GarageAidPreferences) : AutoCloseabl
         item.path = target.absolutePath; index.save(item)
         try { target.outputStream().use { it.write(frame.jpeg); it.fd.sync() }; item.status = "ready"; index.save(item) }
         catch (e: Exception) { item.status = "failed"; index.save(item); throw e }
+        LibraryDocumentsProvider.notify(context)
         return item
     }
     fun staged() = index.media().filter { it.staged }
-    fun stage(ids: List<String>, session: String, value: Boolean) {
+    fun stage(ids: List<String>, session: String, value: Boolean) = db.runInTransaction {
         val exact = ids.map { checkNotNull(index.media(it)) { "File unavailable" } }
         val combined = (index.media().filter { it.staged && it.stagedSession == session }.map { it.id } + ids).toSet()
         if (value) check(combined.size <= 4) { "You can attach up to four files per message" }
@@ -58,7 +59,7 @@ class LocalLibrary(context: Context, prefs: GarageAidPreferences) : AutoCloseabl
             created = row.getLong("created") * 1000; status = "sent"
         })
     }
-    fun deleteMedia(id: String) { val item = index.media(id) ?: return; item.status = "deleting"; index.save(item); File(root, id).deleteRecursively(); index.deleteMedia(id) }
+    fun deleteMedia(id: String) { val item = index.media(id) ?: return; item.status = "deleting"; index.save(item); check(!File(root, id).exists() || File(root, id).deleteRecursively()) { "Could not delete file" }; index.deleteMedia(id); LibraryDocumentsProvider.notify(context) }
     fun deleteSession(id: String) { index.messages(id).forEach { File(root, "drafts/${it.id}.json").delete() }; db.runInTransaction { index.deleteMessages(id); index.deleteSession(id) } }
     fun context(): JSONObject = JSONObject().put("sessions", JSONArray(index.sessions().take(100).map { sessionJson(it) })).put("media", JSONArray(index.media().take(100).map { mediaJson(it) }))
     fun sessionJson(item: LibraryDatabase.Session) = JSONObject().put("id", item.id).put("title", item.title).put("created", item.created).put("closed", item.closed).put("configuration", item.configuration)

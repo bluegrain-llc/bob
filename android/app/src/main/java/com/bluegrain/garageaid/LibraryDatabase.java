@@ -59,6 +59,10 @@ public abstract class LibraryDatabase extends RoomDatabase {
         @Query("SELECT * FROM media WHERE status!='ready'") List<Media> unfinished();
         @Query("SELECT * FROM media WHERE id=:id AND status='ready'") Media media(String id);
         @Upsert void save(Media value);
+        @Query("UPDATE media SET staged=0, stagedSession=NULL WHERE id=:id AND stagedSession=:session")
+        void clearStaged(String id, String session);
+        @Query("UPDATE media SET label=:label WHERE id=:id AND status='ready'")
+        void renameMedia(String id, String label);
         @Query("DELETE FROM media WHERE id=:id") void deleteMedia(String id);
         @Query("SELECT * FROM actions WHERE id=:id") Action action(String id);
         @Insert(onConflict = OnConflictStrategy.IGNORE) void save(Action value);

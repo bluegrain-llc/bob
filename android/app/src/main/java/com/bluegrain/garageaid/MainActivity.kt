@@ -57,7 +57,67 @@ class MainActivity : ComponentActivity() {
     private var initialLaunch = true
     private var page by mutableStateOf("dialog")
     private var pageHistory by mutableStateOf<List<String>>(emptyList())
-    private var viewing by mutableStateOf<LibraryDatabase.Media?>(null)
+    private var pendingFileAccount: String? = null
+    private var pendingFileDialog: String? = null
+    private var importingFiles by mutableStateOf(false)
+    private val filePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        val account = pendingFileAccount
+        val dialog = pendingFileDialog
+        pendingFileAccount = null; pendingFileDialog = null
+        if (uris.isNotEmpty() && account != null) {
+            importingFiles = true
+            lifecycleScope.launch {
+                try {
+                    val session = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        check(prefs.accountKey == account) { "Account changed. Select your files again." }
+                        LocalLibrary(this@MainActivity, prefs).use { library ->
+                            val target = dialog?.let { library.index.session(it) } ?: if (dialog == null) library.newSession() else error("Dialog unavailable")
+                            check(!target.closed && !target.configuration) { "Choose an open conversation before attaching files" }
+                            FileAttachments.import(this@MainActivity, library, uris, target.id)
+                            target.id
+                        }
+                    }
+                    if (prefs.accountKey == account) {
+                        if (GarageAidRuntime.state.value.selectedDialog == null && dialog == null) prefs.selectedDialog = session
+                        refreshFiles(session.takeIf { dialog == null })
+                        GarageAidRuntime.status("Files attached locally. Send a question to share them with GarageAid.")
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) { GarageAidRuntime.status(e.message ?: "Could not attach files. Try another file.") }
+                finally { importingFiles = false }
+            }
+        }
+    }
+    private fun pickFiles() {
+        val state = GarageAidRuntime.state.value
+        if (importingFiles || state.activity != InteractionActivity.IDLE) return
+        pendingFileAccount = prefs.accountKey; pendingFileDialog = state.selectedDialog
+        try { filePicker.launch(arrayOf("*/*")) }
+        catch (_: android.content.ActivityNotFoundException) { pendingFileAccount = null; pendingFileDialog = null; GarageAidRuntime.status("Install or enable an Android file picker to attach files") }
+    }
+    private fun openFiles() {
+        val uri = android.provider.DocumentsContract.buildRootUri(LibraryDocumentsProvider.AUTHORITY, LibraryDocumentsProvider.owner(prefs))
+        try { startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, android.provider.DocumentsContract.Root.MIME_TYPE_ITEM)) }
+        catch (_: android.content.ActivityNotFoundException) { GarageAidRuntime.status("Open Android Files and choose GarageAid to manage saved files") }
+    }
+    private fun refreshFiles(newSession: String? = null) {
+        if (GarageAidRuntime.state.value.running) {
+            startService(Intent(this, GarageAidService::class.java).setAction(GarageAidService.FILES_CHANGED).putExtra("session", newSession))
+        } else LocalLibrary(this, prefs).use { library ->
+            val id = prefs.selectedDialog?.takeIf { library.index.session(it) != null }
+            GarageAidRuntime.state.update { it.copy(sessions = library.index.sessions(), media = library.index.media(), selectedDialog = id,
+                history = id?.let { library.index.messages(it) }.orEmpty(),
+                attachments = library.index.media().filter { it.staged && it.stagedSession == id }.map { it.label },
+                dialogPreviews = library.index.sessions().associate { it.id to library.index.messages(it.id).lastOrNull()?.text.orEmpty().take(160) }) }
+        }
+    }
+    private fun detachFile(item: LibraryDatabase.Media) {
+        LocalLibrary(this, prefs).use { library ->
+            val current = library.index.media(item.id) ?: return
+            library.stage(listOf(current.id), current.stagedSession ?: return, false)
+        }
+        refreshFiles()
+    }
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (headsetPermissionPending) { headsetPermissionPending = false; listHeadsets() }
         else if (cameraPermissionPending) { cameraPermissionPending = false; listCameras(); GarageAidRuntime.state.update { it.copy(needsCameraPermission = false) } }
@@ -76,13 +136,15 @@ class MainActivity : ComponentActivity() {
         requestedOrientation = resources.getInteger(R.integer.garageaid_screen_orientation)
         volumeControlStream = GarageAidSpeechAudio.volumeStream
         prefs = GarageAidPreferences(this)
+        pendingFileAccount = savedInstanceState?.getString("file-account")
+        pendingFileDialog = savedInstanceState?.getString("file-dialog")
         cameraPermissionPending = savedInstanceState?.getBoolean("camera-permission-pending") ?: false
         headsetPermissionPending = savedInstanceState?.getBoolean("headset-permission-pending") ?: false
         showHelperSetup = !prefs.setupComplete
         GarageAidRuntime.state.update { it.copy(helperName = prefs.helperName, recoveryHistory = prefs.recoveries()) }
         selected = prefs.source
         selectedVideo = prefs.videoSource
-        page = savedInstanceState?.getString("garageaid-page") ?: if (selected.isEmpty()) "devices" else "dialog"
+        page = savedInstanceState?.getString("garageaid-page")?.takeUnless { it == "media" } ?: if (selected.isEmpty()) "devices" else "dialog"
         pageHistory = savedInstanceState?.getStringArrayList("garageaid-page-history")?.toList().orEmpty()
         typing = savedInstanceState?.getBoolean("garageaid-typing") ?: false
         setting = savedInstanceState?.getString("garageaid-setting")
@@ -92,6 +154,8 @@ class MainActivity : ComponentActivity() {
         listCameras()
     }
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("file-account", pendingFileAccount)
+        outState.putString("file-dialog", pendingFileDialog)
         outState.putBoolean("camera-permission-pending", cameraPermissionPending)
         outState.putBoolean("headset-permission-pending", headsetPermissionPending)
         outState.putString("garageaid-setting", setting)
@@ -105,10 +169,7 @@ class MainActivity : ComponentActivity() {
         selectedVideo = prefs.videoSource
         listHeadsets()
         listCameras()
-        if (!GarageAidRuntime.state.value.running) LocalLibrary(this, prefs).use { library ->
-            val id = prefs.selectedDialog?.takeIf { library.index.session(it) != null }
-            GarageAidRuntime.state.update { it.copy(sessions = library.index.sessions(), media = library.index.media(), selectedDialog = id, history = id?.let { library.index.messages(it) }.orEmpty(), dialogPreviews = library.index.sessions().associate { it.id to library.index.messages(it.id).lastOrNull()?.text.orEmpty().take(160) }) }
-        }
+        refreshFiles()
         // Rotation and background/foreground transitions attach to the same running service.
         if (initialLaunch) {
             initialLaunch = false
@@ -176,7 +237,7 @@ class MainActivity : ComponentActivity() {
     private var queuedCommand: String? = null
 
     private fun navigate(destination: String) {
-        viewing = null
+        if (destination == "media" || destination == "files") { openFiles(); return }
         if (destination in setOf("voice-check", "camera-recovery", "storage", "connections")) { setting = destination; return }
         if (destination.startsWith("obd-ask:")) {
             val id = destination.substringAfter(':')
@@ -203,7 +264,6 @@ class MainActivity : ComponentActivity() {
         if (destination == "devices") { listCameras(); listHeadsets() }
     }
     private fun goBack() {
-        if (viewing != null) { viewing = null; return }
         if (typing) { typing = false; return }
         page = pageHistory.lastOrNull() ?: "dialog"
         pageHistory = pageHistory.dropLast(1)
@@ -226,6 +286,7 @@ class MainActivity : ComponentActivity() {
                 if (GarageAidRuntime.state.value.activity != InteractionActivity.IDLE) { GarageAidRuntime.status("Wait for the current action before enabling voice"); return }
                 stop(); requestStart()
             } else if (!GarageAidRuntime.state.value.running) requestStart() else command(if (GarageAidRuntime.state.value.mode == ListeningMode.ASLEEP) "${prefs.helperName}, wake up" else "${prefs.helperName}, sleep")
+            "attach" -> pickFiles()
             "photo" -> awakeCommand("${prefs.helperName}, photo")
             "video" -> awakeCommand(if (GarageAidRuntime.state.value.activity == InteractionActivity.RECORDING) "${prefs.helperName}, stop video" else "${prefs.helperName}, video")
             else -> navigate(action)
@@ -250,7 +311,7 @@ class MainActivity : ComponentActivity() {
         val keyboard = LocalSoftwareKeyboardController.current
         LaunchedEffect(navigationOpen) { if (navigationOpen) keyboard?.hide() }
         var deleteDialog by remember { mutableStateOf<LibraryDatabase.Session?>(null) }
-        androidx.activity.compose.BackHandler(viewing != null || page != "dialog" || typing) {
+        androidx.activity.compose.BackHandler(page != "dialog" || typing) {
             goBack()
         }
         LaunchedEffect(state.photoSource, state.videoSource, state.running) {
@@ -289,11 +350,11 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     Column(Modifier.weight(1f).fillMaxHeight()) {
-                        val title = if (viewing != null) "Media" else when (page) {
+                        val title = when (page) {
                             "sessions" -> "Dialogs"; "media" -> "Media"; "configuration" -> "Settings"; "devices" -> "Devices"; else -> "GarageAid"
                         }
-                        if (page != "dialog" || viewing != null) PageBar(title, ::goBack) {
-                            if (viewing == null && page == "devices") {
+                        if (page != "dialog") PageBar(title, ::goBack) {
+                            if (page == "devices") {
                                 GarageAidIconButton(R.drawable.ui_plus, "Add device", { setting = "add-device" })
                             }
                         }
@@ -326,14 +387,12 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         if (state.voiceMissing) TextButton(onClick = { runCatching { startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) } }) { Text("Install an English voice") }
-                        Box(Modifier.weight(1f).fillMaxWidth().navigationSwipe(enabled = page == "dialog" && viewing == null, towardsLeft = true, onSwipe = openNavigation)) {
-                            val item = viewing?.let { saved -> state.media.firstOrNull { it.id == saved.id } }
-                            if (viewing != null && item != null) MediaDetails(item, state) else when (page) {
+                        Box(Modifier.weight(1f).fillMaxWidth().navigationSwipe(enabled = page == "dialog", towardsLeft = true, onSwipe = openNavigation)) {
+                            when (page) {
                                 "configuration" -> Configuration(prefs, settingsRevision) { key -> if (key == "devices") navigate("devices") else if (key == "voice-config") { navigate("dialog"); awakeCommand("${prefs.helperName}, setup") } else setting = key }
                                 "vehicles" -> VehiclesScreen(prefs) { navigate("obd") }
                                 "devices" -> DevicesScreen(state)
                                 "sessions" -> Dialogs(state, { id -> navigate("dialog"); awakeCommand("@select:$id") }, { title -> navigate("dialog"); awakeCommand("@new:$title") }, { id -> awakeCommand("@close-session:$id") }, { id -> deleteDialog = state.sessions.firstOrNull { it.id == id } }, { query -> awakeCommand("Find a dialog about $query") })
-                                "media" -> MediaLibrary(state, { viewing = it })
                                 else -> Conversation(state, ::awakeCommand) { request ->
                                     when (request.task) {
                                         RecoveryTask.OBD -> if (prefs.obdTransport in setOf("classic", "ble")) BluetoothAccessCard(prefs) { navigate("obd") }
@@ -350,13 +409,15 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
-                        if (viewing == null && page == "dialog") {
-                            if (typing) Composer(state, prefs, { typing = false }, ::awakeCommand) else ActionRail(state, ::railAction, hintsEnabled = !navigationOpen)
+                        if (page == "dialog") {
+                            AttachmentTray(state, importingFiles, ::detachFile)
+                            if (typing) Composer(state, prefs, { typing = false }, ::awakeCommand, ::pickFiles, !importingFiles)
+                            else ActionRail(state, ::railAction, hintsEnabled = !navigationOpen)
                         }
                     }
                 }
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (page == "dialog" && !typing) 138.dp else 16.dp))
-                if (viewing == null) NavigationHandle(openNavigation, Modifier.align(Alignment.CenterEnd))
+                NavigationHandle(openNavigation, Modifier.align(Alignment.CenterEnd))
             }
         }
         deleteDialog?.let { item -> AlertDialog(onDismissRequest = { deleteDialog = null }, title = { Text("Delete dialog?") }, text = { Text("«${item.title}»\n\nThe conversation will be deleted. Photos and videos will remain in Media.") }, confirmButton = { TextButton(onClick = { deleteDialog = null; awakeCommand("@delete-session:${item.id}") }) { Text("Continue") } }, dismissButton = { TextButton(onClick = { deleteDialog = null }) { Text("Cancel") } }) }
@@ -419,53 +480,6 @@ class MainActivity : ComponentActivity() {
                 }
             }, confirmButton = { TextButton(enabled = editable && (cameras + headsets).any { it.first == chosen }, onClick = { saveCaptureSources(chosen, chosen.takeIf(::supportsVideo).orEmpty()); picking = false }) { Text("Save camera") } }, dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } })
         }
-    }
-
-    @Composable private fun MediaDetails(item: LibraryDatabase.Media, state: GarageAidState) {
-        var more by remember { mutableStateOf(false) }; var action by remember { mutableStateOf<String?>(null) }
-        var label by remember(item.id, item.label) { mutableStateOf(item.label) };var play by remember(item.id) { mutableStateOf(false) }
-        val usable = state.running && state.mode == ListeningMode.AWAKE && state.activity !in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)
-        val canDelete = usable || !state.running
-        val stagedTarget = state.sessions.firstOrNull { it.id == item.stagedSession }
-        val target = state.sessions.firstOrNull { it.id == state.selectedDialog && !it.closed && !it.configuration }
-        Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxWidth().background(androidx.compose.ui.graphics.Color(0xFF121B27))) {
-                if (play && item.type == "video") androidx.compose.ui.viewinterop.AndroidView(factory = { context -> android.widget.VideoView(context).apply { setVideoPath(item.path); setMediaController(android.widget.MediaController(context).also { it.setAnchorView(this) }); setOnPreparedListener { start() } } }, onRelease = { it.stopPlayback() }, modifier = Modifier.fillMaxSize())
-                else { MediaThumbnail(item, Modifier.fillMaxSize(), true); if (item.type == "video") FilledIconButton(onClick = { play = true }, modifier = Modifier.align(Alignment.Center).size(64.dp)) { GarageAidIcon(R.drawable.ui_play, "Play video") } }
-            }
-            Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState()).padding(24.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(item.label, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    Box { GarageAidIconButton(R.drawable.ui_more, "File actions", { more = true }); DropdownMenu(more, { more = false }) { listOf("rename" to "Rename", "send" to "Send to GarageAid…", "delete" to "Delete…").forEach { (id, title) -> DropdownMenuItem({ Text(title) }, { more = false; action = id }, enabled = if (id == "delete") canDelete else usable) } } }
-                }
-                Text((if (item.type == "video") "Video · ${durationLabel(item.durationMs)}" else "Photo") + " · ${sourceLabel(item.source)} · ${dateLabel(item.created)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(if (item.staged) "Attached to «${stagedTarget?.title ?: "saved dialog"}»" else target?.let { "To dialog «${it.title}»" } ?: "Select a dialog first", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 20.dp))
-            }
-            Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
-                Button(onClick = { if (target == null && !item.staged) action = "pick" else awakeCommand("@stage:${item.id}") }, enabled = usable, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { GarageAidIcon(R.drawable.ui_attach); Spacer(Modifier.width(12.dp)); Text(if (item.staged) "Detach from dialog" else "Attach to dialog") }
-                Text("Attaching a file does not send it", style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        if (action == "rename") AlertDialog(onDismissRequest = { action = null }, title = { Text("Rename") }, text = { OutlinedTextField(label, { label = it.take(160) }, label = { Text("Name") }) }, confirmButton = { TextButton(enabled = usable && label.isNotBlank(), onClick = { awakeCommand("@rename:${item.id}:${label.trim()}"); action = null }) { Text("Save") } }, dismissButton = { TextButton(onClick = { action = null }) { Text("Cancel") } })
-        if (action == "delete") AlertDialog(onDismissRequest = { action = null }, title = { Text("Delete file?") }, text = { Text("«${item.label}»\n${dateLabel(item.created)}\n\nThe file will be deleted from your phone.") }, confirmButton = { TextButton(enabled = canDelete, onClick = {
-            action = null
-            if (GarageAidRuntime.state.value.running) { viewing = null; awakeCommand("@delete:${item.id}") }
-            else {
-                val account = prefs.accountKey
-                lifecycleScope.launch {
-                    try {
-                        val remaining = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                            check(prefs.accountKey == account)
-                            LocalLibrary(this@MainActivity, prefs).use { library -> library.deleteMedia(item.id); library.index.media() }
-                        }
-                        if (prefs.accountKey == account) { viewing = null; GarageAidRuntime.state.update { it.copy(media = remaining) } }
-                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                    catch (_: Exception) { GarageAidRuntime.status("Could not delete the file. Review saved media and try again.") }
-                }
-            }
-        }) { Text(if (state.running) "Continue" else "Delete") } }, dismissButton = { TextButton(onClick = { action = null }) { Text("Cancel") } })
-        if (action == "pick" || action == "send" && target == null) AlertDialog(onDismissRequest = { action = null }, title = { Text("Choose a dialog") }, text = { Text("Open or create a dialog before attaching and sending files.") }, confirmButton = { TextButton(onClick = { action = null; navigate("sessions") }) { Text("Dialogs") } }, dismissButton = { TextButton(onClick = { action = null }) { Text("Cancel") } })
-        if (action == "send" && target != null) AlertDialog(onDismissRequest = { action = null }, title = { Text("Send for analysis?") }, text = { Text("«${item.label}»\nTo dialog «${target.title}».\n\n" + if (item.type == "video") "GarageAid will receive selected frames and an audio transcript." else "The photo will be sent to GarageAid.") }, confirmButton = { TextButton(enabled = usable, onClick = { action = null; navigate("dialog"); awakeCommand("@send:${item.id}:${target.id}") }) { Text("Send") } }, dismissButton = { TextButton(onClick = { action = null }) { Text("Cancel") } })
     }
 
     private fun sourceLabel(id: String): String = when {
