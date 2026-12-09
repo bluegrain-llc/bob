@@ -1,6 +1,6 @@
 ---
 name: GarageAid Android
-description: Russian-first native workshop conversation with focused cobalt actions.
+description: English-first native workshop conversation with focused cobalt actions.
 colors:
   primary: "#2458D5"
   on-primary: "#FFFFFF"
@@ -89,16 +89,18 @@ components:
 
 ## Overview
 
-**Creative North Star: "На ходу"**
+**Creative North Star: "On the go"**
 
-GarageAid places Russian conversation on a quiet native Android canvas. Cobalt identifies the action in focus; white space and restrained tonal containers keep answers readable while capture, device and management operations remain available through focused controls.
+The owner selected this direction as «На ходу» in the original Russian-language prototype on 2026-12-06. That name records historical provenance; the owner changed the product to English-first on 2026-12-07.
+
+GarageAid places English conversation on a quiet native Android canvas. Cobalt identifies the action in focus; white space and restrained tonal containers keep answers readable while capture, device and management operations remain available through focused controls.
 
 This system records the Compose implementation in `android/app/src/main/java/com/bluegrain/garageaid/GarageAidUi.kt` and `MainActivity.kt`. Approved browser prototypes establish the direction; native source establishes these tokens. Dimensions use Android dp and type uses sp through Material 3, not browser pixels.
 
 **Key Characteristics:**
 - Conversation before management controls.
 - Cobalt focus with pale tonal selection.
-- Center-focused circular actions with short Russian voice hints.
+- Center-focused circular actions with short English voice hints.
 - Native app bars, dialogs, menus and form controls.
 - Real local media with explicit attachment and sending actions.
 
@@ -134,7 +136,7 @@ The application calls `MaterialTheme` without a custom `Typography`, inheriting 
 - **Body medium / small:** Previews, explanatory text and compact recovery messages.
 - **Label large / medium / small:** Section titles, filters through native defaults, status, timestamps and attachment information.
 
-**The Native Type Rule.** Extend the inherited Material 3 roles; retain sp-based scaling and Russian text rather than adding a decorative type hierarchy.
+**The Native Type Rule.** Extend the inherited Material 3 roles; retain sp-based scaling and English-first text rather than adding a decorative type hierarchy.
 
 ## Layout
 
@@ -160,7 +162,7 @@ Icons are authored vector drawables in `android/app/src/main/res/drawable/ui_*.x
 
 ### Buttons
 
-Primary capture and new-dialog controls pair a native vector icon and short Russian label. Their explicitly shaped variants use the primary-button tokens and a minimum `56dp` height. Text buttons reveal secondary actions. Other buttons retain their Material default shape unless the source explicitly overrides it. Enabled state reflects the operation's runtime availability; retain the native disabled treatment.
+Primary capture and new-dialog controls pair a native vector icon and short English label. Their explicitly shaped variants use the primary-button tokens and a minimum `56dp` height. Text buttons reveal secondary actions. Other buttons retain their Material default shape unless the source explicitly overrides it. Enabled state reflects the operation's runtime availability; retain the native disabled treatment.
 
 ### Chips
 
@@ -193,7 +195,7 @@ chips state that files are local until the next question is sent.
 
 ### Focused action strip
 
-The conversation action strip uses a center-snapping horizontal `LazyRow`. Photo, video, voice, typing, file attachment and Cars share the ordered strip; navigation belongs to the menu. Scrolling changes focus without executing an action. Tapping a neighboring action scrolls it into focus; tapping the focused action activates it. Focus and the short caption update as the nearest icon crosses the center. Neighbor taps and release snaps use a 140 ms decelerating tween without an inertial approach; the focused circle changes size in 100 ms. Android Remove animations makes these transitions immediate. A moving strip cannot execute an action. A short action label and English voice hint remain visible above the strip in an opaque inverse-surface container, including `«Bob, photo»`. The hint reserves layout space below the conversation so it does not cover messages, and updates when the focused action or its command changes. It is suppressed while navigation is open and returns when navigation closes. Conversation and strip gestures have separate hit regions. Voice action copy changes with stopped, asleep and awake states. After setup, the stopped-state hint explains how to enable the microphone; finishing setup itself never starts listening.
+The conversation action strip uses a center-snapping horizontal `LazyRow`. Photo, video, voice, typing, file attachment and Cars share the ordered strip; navigation belongs to the menu. Scrolling changes focus without executing an action. Tapping a neighboring action scrolls it into focus; tapping the focused action activates it. Focus and the short caption update as the nearest icon crosses the center. Neighbor taps and release snaps use a 140 ms decelerating tween without an inertial approach; the focused circle changes size in 100 ms. Android Remove animations makes these transitions immediate. A moving strip cannot execute an action. A short action label and English voice hint remain visible above the strip in an opaque inverse-surface container, including `«Garage Aid, photo»` with the default helper name. The hint reserves layout space below the conversation so it does not cover messages, and updates when the focused action or its command changes. It is suppressed while navigation is open and returns when navigation closes. Conversation and strip gestures have separate hit regions. Voice action copy changes with stopped, asleep and awake states. After setup, the stopped-state hint explains how to enable the microphone; finishing setup itself never starts listening.
 
 ### Dialog creation
 
