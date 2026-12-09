@@ -1,15 +1,11 @@
 package com.bluegrain.garageaid
 
 import android.animation.ValueAnimator
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.media.MediaMetadataRetriever
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -21,9 +17,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -39,10 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -146,7 +137,8 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
         RailAction("photo",R.drawable.ui_photo,"Take photo","${state.helperName}, photo"),
         RailAction("video",R.drawable.ui_video,if(state.activity==InteractionActivity.RECORDING)"Stop video" else "Record video",if(state.activity==InteractionActivity.RECORDING)"${state.helperName}, stop video" else "${state.helperName}, video"),
         RailAction("voice",R.drawable.ui_mic,if(state.textOnly)"Enable voice input" else if(!state.running)"Start GarageAid" else if(state.mode==ListeningMode.ASLEEP)"Wake GarageAid" else "Sleep mode",if(state.textOnly)"Tap to enable the microphone" else if(!state.running)"Tap to enable the microphone" else if(state.mode==ListeningMode.ASLEEP)"${state.helperName}, wake up" else "${state.helperName}, sleep"),
-        RailAction("typing",R.drawable.ui_keyboard,"Type a question","${state.helperName}, text"))
+        RailAction("typing",R.drawable.ui_keyboard,"Type a question","${state.helperName}, text"),
+        RailAction("attach",R.drawable.ui_attach,"Attach files","Choose from Android Files"))
     val list=rememberLazyListState(initialFirstVisibleItemIndex=2)
     var savedFocus by rememberSaveable { mutableIntStateOf(2) }
     val focused=savedFocus.takeIf { it in actions.indices } ?: 2
@@ -201,19 +193,20 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
     }
 }
 
-@Composable internal fun Composer(state:GarageAidState,prefs:GarageAidPreferences,onBack:()->Unit,onSend:(String)->Unit) {
+@Composable internal fun Composer(state:GarageAidState,prefs:GarageAidPreferences,onBack:()->Unit,onSend:(String)->Unit,onAttach:()->Unit={},canAttach:Boolean=true) {
     // Preferences already persist each edit under its account and dialog.
     // Saved Compose state cannot safely restore text without that identity.
     var text by remember(prefs.accountKey, state.selectedDialog) { mutableStateOf(prefs.draft(state.selectedDialog)) }
     val keyboard=LocalSoftwareKeyboardController.current
     val focus=remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val canSend = state.activity == InteractionActivity.IDLE
+    val canSend = state.activity == InteractionActivity.IDLE && !state.importingAttachments
     fun send(){if(text.isNotBlank()&&canSend){onSend(text);text="";prefs.draft(state.selectedDialog,"")}}
     Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         Surface(shape=RoundedCornerShape(28.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.weight(1f)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 GarageAidIconButton(R.drawable.ui_back,"Return to voice actions",{keyboard?.hide();onBack()})
+                GarageAidIconButton(R.drawable.ui_attach,"Attach files",{keyboard?.hide();onAttach()},enabled=canAttach&&canSend)
                 androidx.compose.foundation.text.BasicTextField(text,{text=it;prefs.draft(state.selectedDialog,it)},modifier=Modifier.weight(1f).focusRequester(focus).padding(end=16.dp,top=14.dp,bottom=14.dp).heightIn(max=140.dp),textStyle=MaterialTheme.typography.bodyLarge.copy(color=MaterialTheme.colorScheme.onSurface),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={send()}),decorationBox={inner->if(text.isEmpty())Text("Ask GarageAid…",color=MaterialTheme.colorScheme.onSurfaceVariant);inner()})
             }
         }
@@ -273,36 +266,18 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
     if(creating)AlertDialog(onDismissRequest={creating=false},title={Text("New dialog")},text={OutlinedTextField(title,{title=it.take(160)},label={Text("What are we working on?")},singleLine=true)},confirmButton={TextButton(onClick={creating=false;onNew(title.trim());title=""},enabled=title.isNotBlank()&&available){Text("Create")}},dismissButton={TextButton(onClick={creating=false}){Text("Cancel")}})
 }
 
-@Composable internal fun MediaThumbnail(item:LibraryDatabase.Media,modifier:Modifier=Modifier,full:Boolean=false) {
-    val bitmap by produceState<Bitmap?>(null,item.path,full) {
-        value=withContext(Dispatchers.IO) { runCatching {
-            if(item.type=="photo") {
-                val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true};BitmapFactory.decodeFile(item.path,bounds)
-                val max=if(full)1600 else 400
-                var scale=1;while(bounds.outWidth/scale>max*2||bounds.outHeight/scale>max*2)scale*=2
-                BitmapFactory.decodeFile(item.path,BitmapFactory.Options().apply{inSampleSize=scale})
-            } else MediaMetadataRetriever().use { retriever->retriever.setDataSource(item.path);retriever.getScaledFrameAtTime(0,MediaMetadataRetriever.OPTION_CLOSEST_SYNC,if(full)1000 else 400,if(full)750 else 300) }
-        }.getOrNull() }
-    }
-    Box(modifier.background(if(full)Color(0xFF121B27) else MaterialTheme.colorScheme.surfaceContainer),contentAlignment=Alignment.Center) {
-        val image=bitmap
-        if(image!=null)Image(image.asImageBitmap(),item.label,Modifier.fillMaxSize(),contentScale=if(full)ContentScale.Fit else ContentScale.Crop)
-        else GarageAidIcon(if(item.type=="photo")R.drawable.ui_photo else R.drawable.ui_video,"Image unavailable")
-    }
-}
-@Composable internal fun MediaLibrary(state:GarageAidState,onView:(LibraryDatabase.Media)->Unit) {
-    var kind by rememberSaveable{mutableStateOf("all")}
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.padding(horizontal=24.dp,vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) { listOf("all" to "All","photo" to "Photo","video" to "Video").forEach{(value,label)->FilterChip(kind==value,{kind=value},{Text(label)})} }
-        val media=state.media.filter{kind=="all"||it.type==kind}
-        if(media.isEmpty())EmptyState("No files","Take a photo or record a video.",Modifier.weight(1f)) else LazyVerticalGrid(columns=GridCells.Adaptive(150.dp),modifier=Modifier.weight(1f),contentPadding=PaddingValues(24.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(24.dp)) {
-            items(media,key={it.id}) { item ->
-                Column(Modifier.clickable{onView(item)}.semantics{role=Role.Button}) {
-                    Box { MediaThumbnail(item,Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)))
-                        if(item.type=="video")Surface(color=Color(0xDD192941),contentColor=Color.White,shape=RoundedCornerShape(6.dp),modifier=Modifier.align(Alignment.BottomEnd).padding(8.dp)) {Row(Modifier.padding(horizontal=6.dp,vertical=3.dp),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically){GarageAidIcon(R.drawable.ui_play,modifier=Modifier.size(12.dp));Text(durationLabel(item.durationMs),style=MaterialTheme.typography.labelSmall)}}
-                    }
-                    Text(item.label,style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.Medium,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=10.dp))
-                    Text((if(item.staged)"Attached · " else "")+dateLabel(item.created),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=4.dp))
+
+@Composable internal fun AttachmentTray(state:GarageAidState,importing:Boolean,onDetach:(LibraryDatabase.Media)->Unit) {
+    val staged = state.media.filter { it.staged && it.stagedSession == state.selectedDialog }
+    if (importing || staged.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(horizontal=16.dp)) {
+        if(importing) Text("Adding files…",style=MaterialTheme.typography.labelMedium,modifier=Modifier.padding(8.dp))
+        if(staged.isNotEmpty()) {
+            Text("Attached locally · sent with your next question",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                items(staged,key={it.id}) { item ->
+                    InputChip(selected=true,onClick={onDetach(item)},enabled=state.activity==InteractionActivity.IDLE&&!importing,
+                        label={Text(item.label,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.widthIn(max=200.dp))},
+                        trailingIcon={GarageAidIcon(R.drawable.ui_close,"Remove ${item.label}")})
                 }
             }
         }

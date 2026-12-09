@@ -52,7 +52,7 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
 
     suspend fun start() {
         check(TaskReadiness.storage(context, GarageAidPreferences(context)).ready) { "Check recording space before starting video" }
-        library.beginRecording(item.id)
+        library.beginWrite(item.id)
         try {
             check(supportsVideo(sourceId)) { "This source does not support video recording" }
             // Refuse a device without AAC rather than silently producing a silent movie.
@@ -185,11 +185,11 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
             item.durationMs = writtenSamples * 1000 / 16000
             check(File(item.path).length() > 0) { "Could not save the cleaned video" }
             check(File(item.path).length() <= limitMiB * 1024L * 1024L) { "Video exceeded the size limit" }
-            item.status = "ready"; library.index.save(item)
+            item.status = "ready"; library.index.save(item); LibraryDocumentsProvider.notify(context)
             listOf(rawVideo, pcmFile, File(dir, "clean.m4a"), File(dir, "cleanup.json")).forEach { it.delete() }
             return item
         } catch (e: Exception) { GarageAidRuntime.voiceDiagnostics?.invoke("video failed: ${e.message}"); abort(); throw e }
-        finally { encodingScope.cancel(); library.endRecording(item.id) }
+        finally { encodingScope.cancel(); library.endWrite(item.id) }
     }
     private fun encodeAudio(target: File) {
         val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
@@ -277,6 +277,6 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
             preview = null; runCatching { codec?.stop() }; runCatching { codec?.release() }; codec = null
             usbSurface?.release(); usbSurface = null
             item.status = "failed"; library.index.save(item); dir.deleteRecursively()
-        } finally { encodingScope.cancel(); library.endRecording(item.id) }
+        } finally { encodingScope.cancel(); library.endWrite(item.id) }
     }
 }
