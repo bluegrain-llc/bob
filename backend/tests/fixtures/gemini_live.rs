@@ -133,6 +133,17 @@ impl LiveProvider {
                     assert!(receipt.to_string().contains("Fresh photo received"));
                 }
             }
+            if mode == "apply-disconnect" {
+                ws_send(&mut socket, json!({"toolCall":{"functionCalls":[{"id":"apply-one","name":"garageaid_action","args":{"tool":"configuration.apply","arguments":"{\"proposal_id\":\"11111111-1111-4111-8111-111111111111\"}"}}]}})).await;
+                let receipt = ws_event(&mut socket).await;
+                assert_eq!(
+                    receipt["toolResponse"]["functionResponses"][0]["id"],
+                    "apply-one"
+                );
+                socket.close(None).await.unwrap();
+                let _ = done.send(());
+                return;
+            }
             if mode == "create" {
                 ws_send(&mut socket, json!({"toolCall":{"functionCalls":[{"id":"create-one","name":"garageaid_action","args":{"tool":"sessions.create","arguments":"{\"title\":\"Тормоза\"}"}}]}})).await;
                 let receipt = ws_event(&mut socket).await;
@@ -414,5 +425,92 @@ async fn typed_input_gets_native_audio_and_deferred_actions_keep_their_receipts(
         "Создай новый диалог про тормоза"
     );
     assert!(!result["response"]["action"].is_null());
+    assert_eq!(result["response"]["answer"], "Это alternator.");
+    let history = f
+        .get_json(&format!("/v1/sessions/{session}/messages"))
+        .await;
+    assert_eq!(history[1]["text"], result["response"]["answer"]);
+    let found = f.get_json("/v1/sessions?q=alternator").await;
+    assert!(
+        found
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["id"] == session.to_string())
+    );
+    let status = f
+        .get_json(&format!("/v1/turns/{}", body["id"].as_str().unwrap()))
+        .await;
+    assert_eq!(status["response"], result["response"]);
     assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn committed_settings_survive_live_disconnect_during_narration() {
+    tokio::time::timeout(Duration::from_secs(5), async {
+        let provider = LiveProvider::new("apply-disconnect").await;
+        let f = provider.fixture().await;
+        let device = uuid::Uuid::new_v4();
+        let session = uuid::Uuid::new_v4();
+        f.session(session, true).await;
+        f.select(device, session, 1).await;
+        let db = rusqlite::Connection::open(f.config.work_root.with_extension("sqlite3")).unwrap();
+        let owner: String = db
+            .query_row("SELECT id FROM users LIMIT 1", [], |r| r.get(0))
+            .unwrap();
+        db.execute(
+            "INSERT INTO proposals VALUES(?1,?2,0,?3,?4,?5,1,?6)",
+            rusqlite::params![
+                owner,
+                "11111111-1111-4111-8111-111111111111",
+                json!({"answer_style":"brief"}).to_string(),
+                epoch() + 30,
+                device.to_string(),
+                session.to_string()
+            ],
+        )
+        .unwrap();
+        let mut body = voice_body(&f, device, session, false);
+        body["text"] = json!("Apply settings");
+        let mut socket = f.socket().await;
+        ws_send(&mut socket, json!({"type":"turn","request":body})).await;
+        let result = ws_event(&mut socket).await;
+        assert_eq!(result["type"], "result", "{result}");
+        let response = &result["response"];
+        assert_eq!(response["action"]["name"], "configuration.applied");
+        assert_eq!(response["answer"], "Action prepared");
+        let status = f
+            .get_json(&format!("/v1/turns/{}", body["id"].as_str().unwrap()))
+            .await;
+        assert_eq!(status["status"], "complete");
+        assert_eq!(status["response"], *response);
+        assert_eq!(
+            db.query_row(
+                "SELECT revision FROM configuration WHERE owner=?1",
+                [&owner],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+            1
+        );
+        assert_eq!(
+            db.query_row("SELECT count(*) FROM proposals", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+        // The same accepted request reconciles the saved action without another provider session.
+        ws_send(&mut socket, json!({"type":"turn","request":body})).await;
+        assert_eq!(ws_event(&mut socket).await["response"], *response);
+        assert_eq!(
+            db.query_row(
+                "SELECT revision FROM configuration WHERE owner=?1",
+                [&owner],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+            1
+        );
+    })
+    .await
+    .expect("Live action recovery exceeded its local deadline");
 }

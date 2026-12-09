@@ -6,6 +6,7 @@ use rusqlite::{
 };
 use serde_json::{Value, json};
 use std::io::Read;
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Component, Path};
 
 const BASE: &[u8] = include_bytes!("../../diagnostics/toyota-catalog-reviews.json");
@@ -178,9 +179,26 @@ impl Catalog {
                 memberships = document["categories"].clone();
             }
         }
+        // The review pins the main image only. Ignore mutable WAL sidecars.
+        let absolute = std::fs::canonicalize(folder.join(safe_relative(database)?))
+            .map_err(|_| unavailable())?;
+        let encoded: String = absolute
+            .as_os_str()
+            .as_bytes()
+            .iter()
+            .map(|byte| {
+                if byte.is_ascii_alphanumeric() || b"/._-".contains(byte) {
+                    char::from(*byte).to_string()
+                } else {
+                    format!("%{byte:02X}")
+                }
+            })
+            .collect();
         let db = Connection::open_with_flags(
-            folder.join(safe_relative(database)?),
-            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+            format!("file:{encoded}?immutable=1"),
+            OpenFlags::SQLITE_OPEN_READ_ONLY
+                | OpenFlags::SQLITE_OPEN_NO_MUTEX
+                | OpenFlags::SQLITE_OPEN_URI,
         )
         .map_err(|_| unavailable())?;
         db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON;")
@@ -799,6 +817,74 @@ with fixture() as (root,folder,review,path,_):
         let mut review = review;
         review["base_review_sha256"] = json!(digest(&bytes));
         assert!(Catalog::open(dir.path(), &bytes, &serde_json::to_vec(&review).unwrap()).is_err());
+    }
+
+    #[test]
+    fn toyota_native_catalog_ignores_unpinned_wal_pages() {
+        let dir = fixture();
+        let root = dir.path();
+        let database = root.join("source/catalog.sqlite");
+        let writer = Connection::open(&database).unwrap();
+        writer.execute_batch("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; PRAGMA wal_checkpoint(TRUNCATE);").unwrap();
+        // Pin the main image after enabling WAL, before any sidecar-only change.
+        let main_hash = digest(&std::fs::read(&database).unwrap());
+        let mut base: Value =
+            serde_json::from_slice(&std::fs::read(root.join("review.json")).unwrap()).unwrap();
+        let mut review: Value =
+            serde_json::from_slice(&std::fs::read(root.join("did-review.json")).unwrap()).unwrap();
+        base["hashes"]["catalog.sqlite"] = json!(main_hash);
+        for (manifest, file) in [
+            (&mut base, "memberships.json"),
+            (&mut review, "did-memberships.json"),
+        ] {
+            let path = root.join("source").join(file);
+            let mut doc: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+            doc["source_db_sha256"] = json!(main_hash);
+            let bytes = serde_json::to_vec(&doc).unwrap();
+            std::fs::write(path, &bytes).unwrap();
+            manifest["membership_sha256"] = json!(digest(&bytes));
+        }
+        let metadata = json!({"repository":base["repository"],"commit":base["commit"],"hashes":base["hashes"]});
+        std::fs::write(root.join("source/metadata.json"), metadata.to_string()).unwrap();
+        let base_bytes = serde_json::to_vec(&base).unwrap();
+        review["base_review_sha256"] = json!(digest(&base_bytes));
+        writer
+            .execute(
+                "UPDATE meta SET value='unpinned-release' WHERE key='release'",
+                [],
+            )
+            .unwrap();
+        assert!(
+            std::fs::metadata(root.join("source/catalog.sqlite-wal"))
+                .unwrap()
+                .len()
+                > 0
+        );
+        assert_eq!(digest(&std::fs::read(&database).unwrap()), main_hash);
+        let ordinary =
+            Connection::open_with_flags(&database, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        assert_eq!(
+            ordinary
+                .query_row("SELECT value FROM meta WHERE key='release'", [], |r| r
+                    .get::<_, String>(
+                    0
+                ))
+                .unwrap(),
+            "unpinned-release"
+        );
+        let checked =
+            Catalog::open(root, &base_bytes, &serde_json::to_vec(&review).unwrap()).unwrap();
+        assert_eq!(
+            checked
+                .db
+                .query_row("SELECT value FROM meta WHERE key='release'", [], |r| r
+                    .get::<_, String>(
+                    0
+                ))
+                .unwrap(),
+            base["source_release"].as_str().unwrap()
+        );
+        assert_eq!(checked.provenance["database_sha256"], main_hash);
     }
 
     #[test]

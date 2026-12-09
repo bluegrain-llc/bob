@@ -587,12 +587,11 @@ async fn read(
     let vehicle = vehicle
         .map(|v| serde_json::from_str::<Value>(&v).map_err(|_| ApiError::invalid()))
         .transpose()?;
-    let mut stmt=db.prepare("SELECT document FROM obd_samples WHERE owner=?1 AND session=?2 AND seq<?3 ORDER BY seq DESC LIMIT 600").map_err(|_|ApiError::invalid())?;
+    let mut stmt=db.prepare("SELECT document FROM obd_samples WHERE owner=?1 AND session=?2 AND (?3 IS NULL OR seq<?3) ORDER BY seq DESC LIMIT 600").map_err(|_|ApiError::invalid())?;
     let rows = stmt
-        .query_map(
-            params![owner.0, id.to_string(), page.before.unwrap_or(i64::MAX)],
-            |r| r.get::<_, String>(0),
-        )
+        .query_map(params![owner.0, id.to_string(), page.before], |r| {
+            r.get::<_, String>(0)
+        })
         .map_err(|_| ApiError::invalid())?;
     let mut samples = Vec::new();
     for row in rows {

@@ -616,7 +616,20 @@ pub(super) async fn upload(
     let root = s.config.diagnostics_data_root();
     // This blocking job owns both retention and its receipt even if the HTTP client disconnects.
     tokio::task::spawn_blocking(move || {
-        let receipt = retain(&root, &identity.0, capture)?;
+        let receipt = match retain(&root, &identity.0, capture) {
+            Ok(receipt) => receipt,
+            Err(error) => {
+                // Retention is content-addressed and idempotent. A failed attempt
+                // can safely retry, including after a partial file publication.
+                if let Some(id) = query.upload_id {
+                    s.store.0.lock().map_err(|_| unavailable())?.execute(
+                        "DELETE FROM capture_uploads WHERE owner=?1 AND id=?2 AND receipt IS NULL",
+                        params![identity.0, id.to_string()],
+                    ).map_err(|_| unavailable())?;
+                }
+                return Err(error);
+            }
+        };
         if let Some(id) = query.upload_id {
             let db = s.store.0.lock().map_err(|_| unavailable())?;
             db.execute(
