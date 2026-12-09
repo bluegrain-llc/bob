@@ -13,7 +13,7 @@ internal suspend fun syncObdDirections(
     return first && second
 }
 
-/** Rotate after each attempted session; its separate page cursor retains partial progress. */
+/** Rotate after complete or partial results; thrown session errors retain the position. */
 internal suspend fun syncObdRound(
     ids: List<String>, nextId: String?, canContinue: () -> Boolean,
     checkpoint: (String) -> Unit,

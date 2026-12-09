@@ -247,9 +247,11 @@ immutable vehicle snapshot; migrated legacy streams remain unbound. A car's
 identity never establishes adapter or ECU compatibility.
 
 Telemetry synchronization follows the server's `next_before_seq` cursor and
-retains progress across interrupted history downloads. Attempts alternate which
-direction runs first and retain their next session, so slow history refreshes
-cannot repeatedly consume the upload budget. Partial sessions keep their page
+retains progress across interrupted history downloads. Session discovery still
+returns the newest 50 sessions; complete sample paging applies within those
+discovered sessions. Attempts alternate which direction runs first and retain
+their next session, so slow history refreshes cannot repeatedly consume the
+upload budget. Partial sessions keep their page
 cursor while later sessions get a turn. Transfers retain full raw
 adapter evidence: samples are limited to 512 KiB, with at most 1 MiB of sample
 documents per page or Android upload batch. The existing 2 MiB request limit
