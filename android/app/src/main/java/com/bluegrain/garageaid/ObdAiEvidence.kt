@@ -37,10 +37,16 @@ internal object ObdAiEvidence {
 
     fun comparison(before: List<JSONObject>, after: List<JSONObject>, blocked: Boolean): JSONObject {
         val pairs = if (blocked) emptyList() else ObdEvidenceComparison.pairs(before, after)
-        return JSONObject().put("status", if (blocked) "held_for_decoder_review" else if (pairs.isEmpty()) "no_compatible_measurements" else "comparable_definitions_only")
+        val retained = JSONArray(pairs.take(12).map { (a, b) -> JSONObject().put("before", sample(a)).put("after", sample(b)) })
+        val comparison = JSONObject().put("status", if (blocked) "held_for_decoder_review" else if (pairs.isEmpty()) "no_compatible_measurements" else "comparable_definitions_only")
             .put("operating_conditions_matched", false).put("repair_improvement_established", false)
             .put("pair_count", pairs.size).put("truncated", pairs.size > 12)
-            .put("pairs", JSONArray(pairs.take(12).map { (a, b) -> JSONObject().put("before", sample(a)).put("after", sample(b)) }))
+            .put("pairs", retained)
+        while (comparison.toString().toByteArray().size > 24_000 && retained.length() > 0) {
+            retained.remove(retained.length() - 1)
+            comparison.put("truncated",true)
+        }
+        return comparison
     }
 
     /** The facts rendered by the fault/readiness panel, with source and completeness gates. */

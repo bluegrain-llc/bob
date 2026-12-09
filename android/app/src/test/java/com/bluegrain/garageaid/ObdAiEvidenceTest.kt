@@ -40,6 +40,25 @@ class ObdAiEvidenceTest {
         assertEquals(0,ObdAiEvidence.comparison(listOf(sample(1)),listOf(sample(2).put("ecu","7E9")),false).getInt("pair_count"))
     }
 
+    @Test fun importedComparisonObservationsStayWithinTheConversationBudget() {
+        val before = ObdPlan.metrics.take(12).mapIndexed { index, metric ->
+            sample(index+1L).put("request",metric.request).put("notes","x".repeat(5_000))
+        }
+        val after = before.map { JSONObject(it.toString()).put("seq",it.getLong("seq")+20) }
+        val original = before.map { it.toString() } + after.map { it.toString() }
+        val comparison = ObdAiEvidence.comparison(before,after,false)
+        assertEquals(12,comparison.getInt("pair_count"))
+        assertTrue(comparison.getBoolean("truncated"))
+        assertTrue(comparison.getJSONArray("pairs").length() in 1..11)
+        assertTrue(comparison.toString().toByteArray().size <= 24_000)
+        val context = ObdAiEvidence.window(after,JSONArray()).put("comparison",comparison)
+        assertTrue(context.toString().toByteArray().size < 100_000)
+        val pair = comparison.getJSONArray("pairs").getJSONObject(0)
+        assertEquals(before.first().getLong("seq"),pair.getJSONObject("before").getLong("seq"))
+        assertEquals(after.first().getLong("seq"),pair.getJSONObject("after").getLong("seq"))
+        assertEquals(original,before.map { it.toString() } + after.map { it.toString() })
+    }
+
     @Test fun captureContextPreservesDisplayedFactsAndInterpretationGates() {
         val row = JSONObject().put("reply",JSONObject().put("ecu","7E8").put("raw","private raw"))
             .put("status","decoded_source_candidate").put("source_integrity_verified",false)
