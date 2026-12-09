@@ -74,6 +74,19 @@ class ObdAiEvidenceDeviceTest {
                 assertEquals("0105",preserved.getJSONArray("requests").getString(0))
                 assertEquals(5,preserved.getInt("selected_seq"))
 
+                val newer = ObdTelemetryActions.execute(context,prefs,dialog,"obd.present",JSONObject()
+                    .put("session_id",current).put("requests",JSONObject.NULL).put("format","graph")
+                    .put("focus",JSONObject().put("selected_seq",600)))
+                assertEquals(600,newer.getJSONObject("view").getInt("selected_seq"))
+                assertEquals(600,newer.getJSONObject("view").getInt("cutoff_seq"))
+                assertEquals(600,ObdTelemetryActions.page(store,newer.getJSONObject("view")).last().getInt("seq"))
+                assertEquals(600,newer.getJSONObject("data").getJSONObject("selected_sample").getInt("seq"))
+                assertEquals(600,newer.getJSONObject("data").getInt("window_last_seq"))
+                assertEquals("mechanic",newer.getJSONObject("view").getString("audience"))
+                ObdTelemetryActions.execute(context,prefs,dialog,"obd.present",JSONObject()
+                    .put("session_id",current).put("requests",JSONObject.NULL).put("format","graph")
+                    .put("focus",JSONObject().put("selected_seq",5)))
+
                 val pinned = store.savedView(view.getString("id"))!!.toString()
                 try {
                     ObdTelemetryActions.execute(context,prefs,dialog,"obd.present",args.put("focus",JSONObject().put("comparison_session",other)))

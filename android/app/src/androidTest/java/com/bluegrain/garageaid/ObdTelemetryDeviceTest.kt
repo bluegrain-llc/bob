@@ -106,6 +106,19 @@ class ObdTelemetryDeviceTest {
                     assertTrue(device.wait(Until.hasObject(By.text("Simulator data")),10000))
                     val out=File(context.getExternalFilesDir(null),"obd-telemetry").apply { mkdirs() }
                     device.takeScreenshot(File(out,"graph.png"))
+                    kotlinx.coroutines.runBlocking {
+                        ObdTelemetryActions.execute(context,prefs,dialog.id,"obd.present",JSONObject()
+                            .put("session_id",stream).put("requests",JSONObject.NULL).put("format","graph")
+                            .put("focus",JSONObject().put("lens","SIGNALS").put("audience","mechanic")))
+                    }
+                    assertTrue(device.wait(Until.hasObject(By.text("Keep each request, responding ECU and time window separate. Gaps remain gaps.")),5000))
+                    repeat(8) { if(!device.hasObject(By.descStartsWith("Coolant temperature over time"))) scrollVertical(device,androidx.test.uiautomator.Direction.DOWN,0.25f) }
+                    device.wait(Until.findObject(By.descStartsWith("Coolant temperature over time")),5000).click()
+                    val graphSelection = store.views(dialog.id).last()
+                    assertTrue("Graph tap must select a sample",graphSelection.has("selected_seq"))
+                    assertEquals("mechanic",graphSelection.getString("audience"))
+                    assertEquals("SIGNALS",graphSelection.getString("lens"))
+                    repeat(8) { if(!device.hasObject(By.text("Table"))) scrollVertical(device,androidx.test.uiautomator.Direction.UP,0.25f) }
                     device.findObject(By.text("Table")).click()
                     repeat(4) { if(!device.hasObject(By.textContains("2026-12-08T12:00:20Z   90"))) scrollVertical(device,androidx.test.uiautomator.Direction.DOWN,0.4f) }
                     assertTrue(device.wait(Until.hasObject(By.textContains("2026-12-08T12:00:20Z   90")),5000))

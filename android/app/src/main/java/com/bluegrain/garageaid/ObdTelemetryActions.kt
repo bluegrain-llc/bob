@@ -161,7 +161,10 @@ internal object ObdTelemetryActions {
             else {
                 check(store.sample(view.getString("session_id"),seq) != null) { "No sample at this sequence in this session" }
                 val rows = page(store,view)
-                if (rows.none { it.getLong("seq") == seq }) view.put("before_seq",seq+1)
+                if (rows.none { it.getLong("seq") == seq }) {
+                    view.remove("cutoff_seq")
+                    view.put("before_seq",seq+1)
+                }
                 view.put("selected_seq",seq).put("cutoff_seq",page(store,view).last().getLong("seq"))
             }
         }
