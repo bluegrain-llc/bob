@@ -481,7 +481,7 @@ class GarageAidService : LifecycleService() {
                 }
                 val message = retry ?: LibraryDatabase.Message().apply { id = UUID.randomUUID().toString(); this.session = session; role = "user"; text = transcript ?: local; created = System.currentTimeMillis(); status = "sending"; attachments = JSONArray(selected.map { it.id }).toString() }
                 message.status = "sending"; draft = message; library.index.save(message)
-                originalDraft?.let { prefs.consumeDraft(session, it) }
+                originalDraft?.let { prefs.consumeDraft(session, it, library.accountKey) }
                 refresh()
                 GarageAidRuntime.status("Preparing an answer…")
                 val payloadFile = java.io.File(library.root, "drafts/${message.id}.json")
@@ -953,8 +953,9 @@ class GarageAidService : LifecycleService() {
         interaction.sleep(); prefs.selectionRevision = interaction.revision
         val selected = interaction.selected; val revision = interaction.revision
         // The service scope is going away; bounded cancellation uses an independent client.
+        val shutdownConnection = prefs.connection
         CoroutineScope(Dispatchers.IO).launch {
-            val cancellationClient = BackendClient(prefs)
+            val cancellationClient = BackendClient(prefs, shutdownConnection)
             try { withTimeout(5000) { if (pendingId != null) cancellationClient.cancel(pendingId); cancellationClient.event("sleep", selected, revision) } }
             catch (_: Exception) { /* An unavailable backend still has a bounded turn deadline. */ }
             finally { cancellationClient.close() }

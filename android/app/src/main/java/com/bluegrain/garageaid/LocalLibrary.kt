@@ -10,7 +10,8 @@ import java.util.UUID
 class LocalLibrary(private val context: Context, prefs: GarageAidPreferences) : AutoCloseable {
     companion object { private val activeWrites = mutableSetOf<String>() }
     // Changing server credentials opens another private index; AI cannot select an owner.
-    private val owner = prefs.accountKey.take(24)
+    internal val accountKey = prefs.accountKey
+    private val owner = accountKey.take(24)
     val root = File(context.filesDir, "library/$owner").apply { mkdirs() }
     private val db = Room.databaseBuilder(context, LibraryDatabase::class.java, "library-$owner.db").allowMainThreadQueries().build()
     val index = db.index()

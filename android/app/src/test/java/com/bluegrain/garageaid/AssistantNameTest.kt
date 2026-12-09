@@ -52,6 +52,15 @@ class AssistantNameTest {
         assertNull(CommandRouter.forwardedQuestion("send the candy photo"))
         assertEquals(question, CommandRouter.forwardedQuestion("And, send the last photo—and $question", "And"))
     }
+    @Test fun leadingPunctuationDoesNotMakeTheHelperAndBecomeTheQuestionConjunction() {
+        val question = "Explain -0.5 V, pin 1.2: 25%?"
+        for (prefix in listOf("\"", "—", "(_", "é")) {
+            val command = "${prefix}And, send the last photo—and $question"
+            assertEquals("send the last photo—and $question", CommandRouter.serverText(command, "And"))
+            assertEquals(question, CommandRouter.forwardedQuestion(command, "And"))
+        }
+        assertEquals("Sam, send the last photo and $question", CommandRouter.serverText("Sam, send the last photo and $question", "And"))
+    }
     @Test fun wakeRoutingPreservesRawQuestionAcrossAcceptedNameAndTokenSeparators() {
         val question = "Explain -0.5 V, pin 1.2: 25%?"
         for (name in listOf("Garage Aid", "Nova", "Wake Up", "And")) {

@@ -39,6 +39,21 @@ class ConversationDraftDeviceTest {
         assertEquals("another question", prefs.draft(null))
         assertEquals("existing draft", prefs.draft("existing"))
     }
+    @Test fun acceptedDraftConsumptionStaysInItsOriginalAccountAfterPreferencesSwitch() {
+        val prefs = preferences()
+        val session = "same-dialog"
+        val question = "Explain -0.5 V"
+        prefs.saveServer("http://127.0.0.1:18080", "original-account")
+        val acceptedAccount = prefs.accountKey
+        prefs.draft(session, question)
+        prefs.saveServer("http://127.0.0.1:18080", "second-account")
+        assertNotEquals(acceptedAccount, prefs.accountKey)
+        prefs.draft(session, question)
+        prefs.consumeDraft(session, question, acceptedAccount)
+        assertEquals(question, prefs.draft(session))
+        prefs.saveServer("http://127.0.0.1:18080", "original-account")
+        assertEquals("", prefs.draft(session))
+    }
     @Test fun composerDispatchKeepsDraftUntilDurableAcceptance() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidConversationRecovery") == "true")
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -99,8 +114,39 @@ class ConversationDraftDeviceTest {
         assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidConversationRecovery") == "true")
         typedQuestion("Describe what is visible in the photo", "Describe what is visible in the photo", sendPhoto = true, generated = true)
     }
+    @Test fun punctuatedAndHelperForwardsOnlyTheQuestionAndRetainsDraftOwnership() = kotlinx.coroutines.runBlocking {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidConversationRecovery") == "true")
+        val question = "Explain -0.5 V, pin 1.2: 25%?"
+        for (prefix in listOf("\"And, ", "—And, ")) for (newerEdit in listOf(false, true)) {
+            typedQuestion("${prefix}send the last photo—and $question", question, sendPhoto = true, preserveNewerEdit = newerEdit, helperName = "And")
+        }
+    }
+    @Test fun deferredShutdownClientKeepsItsCapturedFixtureConnection() = kotlinx.coroutines.runBlocking {
+        kotlinx.coroutines.withTimeout(15_000) {
+            val prefs = preferences()
+            val fixture = okhttp3.mockwebserver.MockWebServer()
+            val restored = okhttp3.mockwebserver.MockWebServer()
+            try {
+                fixture.start(); restored.start()
+                fixture.enqueue(okhttp3.mockwebserver.MockResponse().setBody("{}"))
+                restored.enqueue(okhttp3.mockwebserver.MockResponse().setBody("{}"))
+                prefs.saveServer(fixture.url("/").toString(), "fixture-token")
+                val shutdownConnection = prefs.connection
+                prefs.saveServer(restored.url("/").toString(), "restored-token")
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val client = BackendClient(prefs, shutdownConnection)
+                    try { client.event("sleep", "fixture-session", 1) } finally { client.close() }
+                }
+                val request = checkNotNull(fixture.takeRequest(5, java.util.concurrent.TimeUnit.SECONDS)) { "Shutdown must use its captured fixture" }
+                assertEquals("/v1/device-events", request.path)
+                assertEquals("Bearer fixture-token", request.getHeader("Authorization"))
+                assertEquals("sleep", org.json.JSONObject(request.body.readUtf8()).getString("kind"))
+                assertEquals(0, restored.requestCount)
+            } finally { try { fixture.close() } finally { restored.close() } }
+        }
+    }
     private suspend fun typedQuestion(originalQuestion: String, expectedQuestion: String, sendPhoto: Boolean = false,
-        preserveNewerEdit: Boolean = false, generated: Boolean = false) = kotlinx.coroutines.withTimeout(30_000) {
+        preserveNewerEdit: Boolean = false, generated: Boolean = false, helperName: String = "Garage Aid") = kotlinx.coroutines.withTimeout(30_000) {
         assumeTrue(!GarageAidRuntime.state.value.running)
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
@@ -139,7 +185,7 @@ class ConversationDraftDeviceTest {
         try {
             server.start()
             prefs.serverUrl = server.url("/").toString(); prefs.token = "composer-local-send-${UUID.randomUUID()}"
-            prefs.voiceProvider = VoiceProvider.GEMINI_LIVE; prefs.wanted = false; prefs.helperName = "Garage Aid"
+            prefs.voiceProvider = VoiceProvider.GEMINI_LIVE; prefs.wanted = false; prefs.helperName = helperName
             check(storage.edit().putBoolean("setup_complete", true).commit())
             val local = LocalLibrary(context, prefs); library = local
             val session = local.newSession("Composer local send"); prefs.selectedDialog = session.id

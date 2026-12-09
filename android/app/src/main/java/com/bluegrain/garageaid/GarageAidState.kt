@@ -128,8 +128,8 @@ class GarageAidPreferences(context: Context) {
     }
     fun draft(session: String?) = data.getString(draftKey(session), "") ?: ""
     fun draft(session: String?, text: String) { data.edit().putString(draftKey(session), text).apply() }
-    internal fun consumeDraft(session: String?, expected: String) {
-        val key = draftKey(session)
+    internal fun consumeDraft(session: String?, expected: String, expectedAccount: String = accountKey) {
+        val key = "draft:$expectedAccount:${session ?: "new"}"
         if (data.getString(key, "") == expected) check(data.edit().putString(key, "").commit())
     }
     internal fun moveNewDraft(session: String, expectedAccount: String = accountKey) {

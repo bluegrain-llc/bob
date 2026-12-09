@@ -17,8 +17,8 @@ internal class BackendException(val code: String, message: String) : IOException
         fun from(error: JSONObject) = BackendException(error.optString("code"), error.optString("message", "Server error"))
     }
 }
-class BackendClient(private val prefs: GarageAidPreferences) {
-    private val connection = prefs.connection
+class BackendClient internal constructor(private val prefs: GarageAidPreferences, private val connection: ServerConnection) {
+    constructor(prefs: GarageAidPreferences) : this(prefs, prefs.connection)
     private val client = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(155, TimeUnit.SECONDS).callTimeout(160, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).pingInterval(15, TimeUnit.SECONDS).build()
     private val socket = TurnSocket(client, prefs, connection)
     suspend fun warm() = socket.warm()

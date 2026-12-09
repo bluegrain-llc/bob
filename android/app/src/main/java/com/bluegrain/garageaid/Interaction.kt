@@ -35,7 +35,7 @@ object CommandRouter {
         val prefix = Regex("^[^а-яa-z0-9]*$name${separator}wake${separator}up(?![а-яa-z0-9])(?:\\s|[,!]|\\.(?![0-9]))*", RegexOption.IGNORE_CASE)
         return text.replaceFirst(prefix, "").trim()
     }
-    /** Extract the original diagnostic question after the same conjunction that routing recognizes. */
+    /** Extract the original diagnostic question following a standalone English "and". */
     fun forwardedQuestion(text: String, helperName: String = AssistantName.DEFAULT): String? {
         val body = serverText(text, helperName)
         return Regex("(?<![\\p{L}\\p{N}])and(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
@@ -47,8 +47,8 @@ object CommandRouter {
         val body = words.removePrefix("${normalized(helperName)} ")
         if (body == "apply settings" || body == "confirm deletion") return body
         if (body.startsWith("send ") || body.startsWith("forward ")) {
-            val name = helperName.split(' ').joinToString("[^\\p{L}\\p{N}]+") { Regex.escape(it) }
-            return text.replaceFirst(Regex("^\\s*$name(?:[^\\p{L}\\p{N}]+|$)", RegexOption.IGNORE_CASE), "").trim()
+            val name = normalized(helperName).split(' ').joinToString("[^а-яa-z0-9]+") { Regex.escape(it) }
+            return text.replaceFirst(Regex("^[^а-яa-z0-9]*$name(?:[^а-яa-z0-9]+|$)", RegexOption.IGNORE_CASE), "").trim()
         }
         return text
     }
