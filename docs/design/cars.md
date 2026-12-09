@@ -8,16 +8,16 @@ existing contracts; a VIN does not verify the car.
 
 ## Direction
 
-A compact roster becomes a workspace for the car being inspected. Its actions
-and knowledge stay within its expandable card. The surface contract is
+A compact roster exposes selection and two management actions per car. Profile
+editing and knowledge management open separate native views. The surface contract is
 [Compact Cars workspace](../../.impeccable/surfaces/com-bluegrain-garageaid-vehiclesscreen-kt-47577e62.md).
 
-The final source was checked against [DESIGN.md](../../DESIGN.md) and
+The current source was checked against [DESIGN.md](../../DESIGN.md) and
 `.impeccable/design.json`: semantic colors, native type and existing shape rules
 are preserved within the cobalt/slate Material system.
-Selected headers use `primaryContainer`, a cobalt outline and an explicit
-**In use** label. Other headers use the normal surface; secondary text uses
-`onSurfaceVariant`. Cards retain 16dp corners, quiet outlines and Material type.
+Selected rows use `primaryContainer`, a cobalt outline and a check. Other rows
+use the normal surface; secondary text uses `onSurfaceVariant`. Cards use the
+existing 12dp shape, quiet outlines and Material type.
 Controls retain native targets of at least 48dp. There are no new global tokens
 or shipping raster assets; controls use the existing native vector icons.
 The registry's pre-existing Russian narrative and button copy differ from the
@@ -25,24 +25,33 @@ English-first product and design records; that unrelated prose drift is unchange
 
 ## Roster and knowledge
 
-The Cars bar exposes **Add car** and a menu for **Sync cars**. **For new readings**
-and **Saved sessions keep their original car** explain selection briefly. A tonal
-**No car** row precedes tightly spaced headers showing make/model, year and the
-VIN suffix when available. The header is a disclosure button with expanded or
-collapsed state; opening it does not select the car. Disclosure is immediate
-and preserves list position.
+The Cars bar exposes **Add car** and a menu for **Sync cars**. Each nonexpandable
+row has a 64dp minimum height, an identity selection toggle, a 48dp Edit icon
+and a 48dp knowledge status icon. Identity shows make/model and year followed by
+the full VIN when present; metadata wraps rather than truncating the VIN.
+Larger text can increase row height. Selecting a car moves it first while the
+remaining cars keep their order. Selecting it again clears selection. There is
+no separate No car row, selected-car chip or introductory readings copy.
+The main Cars destination stays open after selection; the OBD car picker still
+returns to its caller. Editing and knowledge actions do not select the car.
 
-Expanded cards place **Use car** and **Edit** first, then the full VIN, notes and
-**Car knowledge**. Knowledge state, progress and errors remain visible. The
-compact **Download** or **Check updates** action has the fuller accessible label
+The knowledge icon exposes saved, pending and error state through native vector
+glyphs, semantic colors and accessible labels. Opening it shows the dedicated
+**Car knowledge** view with the car identity, real local package state and any
+errors. Downloads and update checks use the backend; opening the view alone does
+not start an explicit download. The **Download** or **Check updates** action has the fuller accessible label
 **Download car knowledge** or **Check for knowledge updates**. Its overflow menu
 keeps details, reviewed issue reporting and removal available. Existing removal
-confirmation and monitoring restrictions remain in force. Sync discloses the
-car details, VINs and notes being sent and requires confirmation.
+confirmation and monitoring restrictions remain in force. An indeterminate
+progress indicator and **Cancel download** accompany a running download; cancel
+retains saved knowledge and readings. Download state is shared with the roster
+while navigating within Cars. Sync discloses the car details, VINs and notes
+being sent and requires confirmation.
 
 ## Compact editor
 
-The editor uses a scrollable form and a separate bottom action row, keeping
+Add car opens the existing empty profile form; Edit opens its saved values,
+including notes. The editor uses a scrollable form and a separate bottom action row, keeping
 **Cancel** and **Save car** visible above the keyboard. Make, model and year are
 required; VIN and notes are optional. Model and Year share a row only when the
 form's available width is at least 340dp and font scale is at most 1.2; otherwise
@@ -57,20 +66,22 @@ character review. Saving disables acquisition actions, and active dictation
 disables Save. Compact copy does not remove VIN validity guidance or the warning
 that a VIN does not verify a car.
 
-## Verification — 2026-12-09
+## Browser studies and native verification
 
-The final build passed 226 JVM tests, Android lint, and debug app and
-instrumentation APK builds. On API 35 emulators, 14 native scenarios passed
-across runs, including a focused rerun after correcting the busy-state test
-selector.
+The prepared [browser drafts](car-drafts.md) in `design/cars/` record the compact
+row, full-VIN and separate knowledge direction. They use synthetic data and
+simulated operations; their transient LAN server and browser controls are design
+evidence, not shipped Android features or proof of native behavior. The native
+implementation uses its own Compose controls, persistence and backend operations.
 
-Captures cover light phone (411dp, font scale 1.0), dark phone (font scale 1.3),
-narrow phone (320dp, font scale 1.3) and light tablet (1280×800dp, font scale 1.0).
-The local generated native screenshot manifest is
-`.impeccable/review/car-workspace/final/review-packet.json`.
-These use synthetic car and knowledge fixtures. They establish no physical
-vehicle, physical phone or TalkBack coverage. Native screenshots are review
-evidence, not new app imagery. A fresh independent default reviewer, substituting
-for the unavailable specialized role, inspected all 26 required captures and
-returned **ship** with no material fixes. The bounded review is local generated
-evidence at `.impeccable/review/car-workspace/final/finish-review.md`.
+The compact native implementation's final build, emulator matrix and independent
+review are in progress. The earlier expandable workspace passed 226 JVM tests,
+lint and debug app/instrumentation builds, with 14 passing API 35 emulator
+scenarios across runs. Its 26-capture review returned **ship** with no material
+fixes. That historical result covers the earlier workspace only; it does not
+verify the current compact rows or dedicated knowledge view. Local generated
+records remain in `.impeccable/review/car-workspace/final/`.
+
+Synthetic fixtures and emulator evidence establish no physical vehicle,
+physical phone or TalkBack coverage. Native screenshots are review evidence,
+not new app imagery.

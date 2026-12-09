@@ -1,6 +1,8 @@
 package com.bluegrain.garageaid
 
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -45,6 +47,60 @@ class CarKnowledgeTest {
         }
     }
     private fun car() = ObdVehicle(UUID.randomUUID().toString(), "Customer car", "Brand-Model", 2026)
+
+    @Test fun cancelledUpdateCannotReplaceInstalledKnowledge() = runBlocking<Unit> {
+        val directory = Files.createTempDirectory("knowledge-cancelled-update").toFile()
+        try {
+            val car = car(); val published = Published(); val store = CarKnowledgeStore(directory)
+            val initial = store.install(car, store.catalog(published.catalog(car)), 0) { hash, _ -> published.objects.getValue(hash) }
+            val update = store.catalog(published.catalog(car, revision = "cancelled", sequence = 2))
+            val download = launch {
+                store.install(car, update, 0) { hash, _ ->
+                    // A completed fetch can race Cancel before the atomic install.
+                    coroutineContext.cancel()
+                    published.objects.getValue(hash)
+                }
+            }
+            download.join()
+            assertTrue(download.isCancelled)
+            assertEquals(initial.digest, store.installed(car)!!.digest)
+        } finally { directory.deleteRecursively() }
+    }
+
+    @Test fun cancellingWhileWaitingToCommitRetainsInstalledKnowledge() = runBlocking<Unit> {
+        val directory = Files.createTempDirectory("knowledge-cancelled-commit").toFile()
+        val fetched = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        var download: kotlinx.coroutines.Job? = null
+        try {
+            val car = car(); val published = Published(); val store = CarKnowledgeStore(directory)
+            val initial = store.install(car, store.catalog(published.catalog(car)), 0) { hash, _ -> published.objects.getValue(hash) }
+            val update = store.catalog(published.catalog(car, revision = "cancelled at commit", sequence = 2))
+            val worker = java.util.concurrent.atomic.AtomicReference<Thread>()
+            download = launch(kotlinx.coroutines.Dispatchers.IO) {
+                store.install(car, update, 0) { hash, _ ->
+                    val bytes = published.objects.getValue(hash)
+                    if (JSONObject(bytes.toString(Charsets.UTF_8)).getString("kind") == "vehicle") {
+                        worker.set(Thread.currentThread()); fetched.countDown()
+                        check(release.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                    }
+                    bytes
+                }
+            }
+            assertTrue(fetched.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            val lock = requireNotNull(CarKnowledgeStore::class.java.getDeclaredField("lock").apply { isAccessible = true }.get(null))
+            synchronized(lock) {
+                release.countDown()
+                val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
+                while (worker.get().state != Thread.State.BLOCKED && System.nanoTime() < deadline) Thread.sleep(1)
+                assertEquals("Install has reached the final store lock", Thread.State.BLOCKED, worker.get().state)
+                download.cancel()
+            }
+            download.join()
+            assertTrue(download.isCancelled)
+            assertEquals(initial.digest, store.installed(car)!!.digest)
+        } finally { release.countDown(); download?.cancel(); download?.join(); directory.deleteRecursively() }
+    }
 
     @Test fun editedProfilesDoNotClaimOldKnowledgeAndSummariesExcludePrivateFields() = runBlocking<Unit> {
         val directory = Files.createTempDirectory("knowledge-edited-profile").toFile()

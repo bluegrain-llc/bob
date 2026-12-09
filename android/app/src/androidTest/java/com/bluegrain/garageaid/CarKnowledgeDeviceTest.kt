@@ -29,6 +29,7 @@ class CarKnowledgeDeviceTest {
         val config = Configurator.getInstance(); val idle = config.waitForIdleTimeout
         val objects = mutableMapOf<String,String>()
         val knowledgeRequests = java.util.concurrent.atomic.AtomicInteger()
+        val slowCatalog = java.util.concurrent.atomic.AtomicBoolean()
         fun put(doc: JSONObject): JSONObject {
             val bytes = doc.toString().toByteArray(); val sha = CarKnowledgeStore.sha(bytes)
             objects[sha] = bytes.toString(Charsets.UTF_8)
@@ -57,7 +58,9 @@ class CarKnowledgeDeviceTest {
                     }
                     else -> return MockResponse().setResponseCode(404)
                 }
-                return MockResponse().setHeader("Content-Type","application/json").setBody(body)
+                return MockResponse().setHeader("Content-Type","application/json").setBody(body).also { response ->
+                    if (path == "/v1/knowledge/catalog" && slowCatalog.getAndSet(false)) response.setHeadersDelay(3, java.util.concurrent.TimeUnit.SECONDS)
+                }
             }
         }
         try {
@@ -87,9 +90,21 @@ class CarKnowledgeDeviceTest {
             val variant = InstrumentationRegistry.getArguments().getString("knowledgeVariant") ?: "phone"
             val out = File(context.getExternalFilesDir(null),"car-knowledge").apply { mkdirs() }
             fun shot(name: String) { device.waitForIdle(); device.takeScreenshot(File(out,"$variant-$name.png")) }
-            tap("${car.make} ${car.model}")
+            checkNotNull(device.wait(Until.findObject(By.desc("Car knowledge for ${car.name}")), 10000)).click()
             find("Download car knowledge"); shot("missing")
-            tap("Download car knowledge")
+            slowCatalog.set(true)
+            tap("Download car knowledge"); find("Cancel download"); shot("downloading")
+            tap("Cancel download")
+            find("Download cancelled. Saved knowledge and readings are retained.")
+            assertNull("Cancel keeps missing knowledge uninstalled", CarKnowledgeStore(context, account).installed(car))
+            slowCatalog.set(true)
+            tap("Download car knowledge"); find("Cancel download")
+            device.pressBack()
+            checkNotNull(device.wait(Until.findObject(By.desc("Car knowledge for ${car.name}")), 10000)).let { icon ->
+                shot("downloading-icon")
+                icon.click()
+            }
+            assertEquals("Package navigation keeps the selected car", car.id, prefs.workingVehicleId)
             find("Check for knowledge updates"); shot("downloaded")
             val count = server.requestCount
             assertNotNull(CarKnowledgeDownloads.load(context,prefs,car)); assertEquals(count,server.requestCount)
