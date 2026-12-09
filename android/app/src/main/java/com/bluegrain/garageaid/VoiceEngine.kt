@@ -77,6 +77,7 @@ internal class VoiceEngine(
                         recorder = input; audio = input
                         ensureActive()
                         input.start()
+                        VinDictation.sourceStarted(input)
                         ready.complete(Unit)
                         val ring = PcmRing()
                         val buffer = ShortArray(1600)
@@ -203,7 +204,7 @@ internal class VoiceEngine(
                 if (!closed.get() && e !is CancellationException) onError(e.userMessage("The microphone or English model is unavailable. Tap Continue"))
             } finally {
                 val input = recorder
-                input?.close()
+                try { input?.close() } finally { if (input != null) VinDictation.sourceEnded(input) }
                 if (audio === input) audio = null
                 onAudioLevel(0f)
             }

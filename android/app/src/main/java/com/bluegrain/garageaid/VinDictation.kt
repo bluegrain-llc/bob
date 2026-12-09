@@ -12,20 +12,26 @@ import java.util.concurrent.atomic.AtomicBoolean
 /** A foreground, local-only consumer of the assistant's microphone, or its own input. */
 internal object VinDictation {
     @Volatile private var sink: Channel<ShortArray>? = null
-    val active: Boolean get() = sink != null
+    @Volatile private var sourceOwner: Any? = null
+    val sharedMicrophoneAvailable: Boolean get() = sourceOwner != null
+    @Synchronized fun sourceStarted(owner: Any) { sourceOwner = owner }
+    @Synchronized fun sourceEnded(owner: Any) { if (sourceOwner === owner) { sourceOwner = null; sink?.close() } }
+    @Synchronized private fun claim(frames: Channel<ShortArray>): Boolean {
+        check(sink == null) { "VIN dictation is already running" }
+        sink = frames
+        return sharedMicrophoneAvailable
+    }
     fun offer(pcm: ShortArray, length: Int): Boolean {
         val channel = sink ?: return false
         channel.trySend(pcm.copyOf(length))
         return true
     }
     suspend fun listen(context: Context, stop: AtomicBoolean, partial: (String) -> Unit): String = coroutineScope {
-        check(sink == null) { "VIN dictation is already running" }
         val frames = Channel<ShortArray>(32)
-        sink = frames
+        val shared = claim(frames)
         var microphone: AndroidVoiceMicrophone? = null
         var reader: Job? = null
         try {
-            val shared = GarageAidRuntime.state.value.let { it.running && !it.textOnly && !it.voiceMissing }
             if (!shared) {
                 microphone = AndroidVoiceMicrophone(context) { stop.set(true) }
                 val input = microphone!!

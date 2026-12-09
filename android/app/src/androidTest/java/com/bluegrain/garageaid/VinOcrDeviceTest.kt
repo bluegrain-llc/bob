@@ -39,4 +39,34 @@ class VinOcrDeviceTest {
             canvas.drawColor(Color.GRAY); assertTrue(imageQuality(image)!!.contains("detail"))
         } finally { recognizer.close(); image.recycle() }
     }
+    @Test fun sharedVinDictationWorksWhenSpeakerMissingWhileMicrophoneIsAlive() = kotlinx.coroutines.runBlocking {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        org.junit.Assume.assumeTrue(context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+        val previous = GarageAidRuntime.state.value
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+        val errors = java.util.concurrent.ConcurrentLinkedQueue<String>()
+        val engine = VoiceEngine(context, scope, {}, {}, { errors.add(it) })
+        try {
+            engine.start()
+            assertTrue(VinDictation.sharedMicrophoneAvailable)
+            GarageAidRuntime.state.value = previous.copy(running = true, textOnly = false, voiceMissing = true, voiceFallback = true)
+            val result = kotlinx.coroutines.withTimeout(15_000) {
+                VinDictation.listen(context, java.util.concurrent.atomic.AtomicBoolean(true)) { }
+            }
+            assertEquals("", result)
+            assertTrue(VinDictation.sharedMicrophoneAvailable)
+            assertTrue(errors.toString(), errors.isEmpty())
+        } finally {
+            engine.close()
+            try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    kotlinx.coroutines.withTimeout(5000) { while (VinDictation.sharedMicrophoneAvailable) kotlinx.coroutines.delay(50) }
+                }
+            } finally {
+                scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+                GarageAidRuntime.state.value = previous
+            }
+        }
+    }
+
 }

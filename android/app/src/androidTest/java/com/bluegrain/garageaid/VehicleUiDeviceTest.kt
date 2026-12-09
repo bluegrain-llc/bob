@@ -327,6 +327,7 @@ class VehicleUiDeviceTest {
         val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
         while (storage.getLong("camera_last_use", 0) == 0L && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(100)
         assertTrue("Actual preview frames must refresh shared camera use", storage.getLong("camera_last_use", 0) > 0)
+        assertTrue("A rendered live image must replace the placeholder", device.wait(Until.gone(By.text("Camera preview")), 5000))
         shot("vin-live-preview")
         prefs.selectCamera(cameraId)
         val lastUse = storage.getLong("camera_last_use", 0)
@@ -337,6 +338,37 @@ class VehicleUiDeviceTest {
         tap("Cancel")
         val release = CameraAccess.acquire(); release()
         assertEquals(cameraId, prefs.source)
+    }
+
+    @Test fun phoneVideoRecordingExcludesScannerCameraOwnership() = fixture { prefs ->
+        org.junit.Assume.assumeTrue(context.checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+        kotlinx.coroutines.runBlocking {
+            val cameraId = CameraSource.cameras(context).first().first
+            var owner: androidx.lifecycle.LifecycleOwner? = null
+            instrumentation.runOnMainSync {
+                owner = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single() as androidx.lifecycle.LifecycleOwner
+            }
+            val recordingScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+            LocalLibrary(context, prefs).use { library ->
+                val recorder = VideoRecorder(context, owner!!, library, cameraId, null, recordingScope, 5, 16, {})
+                try {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { recorder.start() }
+                    try { CameraAccess.acquire().also { it() }; fail("Recording must exclude scanner acquisition") }
+                    catch (error: IllegalStateException) { assertTrue(error.message!!.contains("camera is in use")) }
+                } finally {
+                    try { kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.Main) { recorder.abort() } }
+                    finally { recordingScope.coroutineContext[kotlinx.coroutines.Job]?.cancel() }
+                }
+                val release = CameraAccess.acquire()
+                try {
+                    val blocked = VideoRecorder(context, owner!!, library, cameraId, null, recordingScope, 5, 16, {})
+                    try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { blocked.start() }; fail("Scanner ownership must exclude recording") }
+                    catch (error: IllegalStateException) { assertTrue(error.message!!.contains("camera is in use")) }
+                } finally { release() }
+                CameraAccess.acquire().invoke()
+            }
+        }
     }
 
 }

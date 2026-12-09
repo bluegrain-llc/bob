@@ -49,6 +49,7 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
     private var accepting = false
     private var timer: Job? = null
     private var orientationHint = 0
+    private var releaseCamera: (() -> Unit)? = null
 
     suspend fun start() {
         check(TaskReadiness.storage(context, GarageAidPreferences(context)).ready) { "Check recording space before starting video" }
@@ -77,6 +78,7 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
                     }
                 }
             } else {
+                releaseCamera = CameraAccess.acquire()
                 val provider = CameraSource.provider(context)
                 val info = provider.availableCameraInfos.firstOrNull { "camera:${Camera2CameraInfo.from(it).cameraId}" == sourceId }
                     ?: error("The selected camera is unavailable")
@@ -189,7 +191,7 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
             listOf(rawVideo, pcmFile, File(dir, "clean.m4a"), File(dir, "cleanup.json")).forEach { it.delete() }
             return item
         } catch (e: Exception) { GarageAidRuntime.voiceDiagnostics?.invoke("video failed: ${e.message}"); abort(); throw e }
-        finally { encodingScope.cancel(); library.endWrite(item.id) }
+        finally { releaseCamera?.invoke(); releaseCamera = null; encodingScope.cancel(); library.endWrite(item.id) }
     }
     private fun encodeAudio(target: File) {
         val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
@@ -277,6 +279,6 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
             preview = null; runCatching { codec?.stop() }; runCatching { codec?.release() }; codec = null
             usbSurface?.release(); usbSurface = null
             item.status = "failed"; library.index.save(item); dir.deleteRecursively()
-        } finally { encodingScope.cancel(); library.endWrite(item.id) }
+        } finally { releaseCamera?.invoke(); releaseCamera = null; encodingScope.cancel(); library.endWrite(item.id) }
     }
 }
