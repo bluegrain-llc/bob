@@ -17,6 +17,7 @@ from . import applicability, catalog, coverage_cards, fixtures, plans, readiness
 
 LOCK_PATH = catalog.PACKAGE / 'vehicle-pack-lock.json'
 MANIFEST = 'vehicle-pack-manifest.json'
+MAX_MANIFEST_FILES = 20000
 
 
 def digest(data):
@@ -42,7 +43,7 @@ def checked_bytes(root, name, expected):
 
 def verify(root):
     manifest = json.loads((root / MANIFEST).read_bytes())
-    if manifest.get('schema_version') != 1 or not 1 <= len(manifest['files']) <= 2000:
+    if manifest.get('schema_version') != 1 or not 1 <= len(manifest['files']) <= MAX_MANIFEST_FILES:
         raise ValueError('Unsupported pack manifest')
     for name, expected in manifest['files'].items():
         checked_bytes(root, name, expected)
