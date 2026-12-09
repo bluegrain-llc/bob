@@ -21,7 +21,7 @@ import java.util.Locale
 import java.util.UUID
 
 /** Car profiles are independent of adapter configuration and acquisition. */
-@Composable internal fun VehiclesScreen(prefs: GarageAidPreferences, onBack: () -> Unit, onSelected: () -> Unit) {
+@Composable internal fun VehiclesScreen(prefs: GarageAidPreferences, onBack: () -> Unit, onSelected: () -> Unit, foreground: Boolean = true) {
     val context = LocalContext.current.applicationContext
     val account = prefs.accountKey
     val store = remember(account) { VehicleStore(context, account) }
@@ -85,8 +85,8 @@ import java.util.UUID
         }
     }
     val invitationVersion by VinEntryStore.invitations.collectAsState()
-    LaunchedEffect(loaded, invitationVersion, busy, dictating) {
-        if (loaded && !busy && !dictating && drafts.takeInvitation() != null) {
+    LaunchedEffect(foreground, loaded, invitationVersion, busy, dictating) {
+        if (foreground && loaded && !busy && !dictating && drafts.takeInvitation() != null) {
             if (editorId == null) edit(cars.firstOrNull { it.id == selectedId })
             scanning = true
         }
@@ -110,6 +110,8 @@ import java.util.UUID
         }
     }
     fun back() { if (!busy) when { editorId != null -> { editorId = null; status = "" }; knowledgeId != null -> knowledgeId = null; else -> onBack() } }
+    // Retain the editor and any save in progress, but dispose acquisition while another screen covers Cars.
+    if (!foreground) return
     if (scanning) {
         VinScannerScreen(prefs, { text, source -> candidate = text; candidateSource = source; scanning = false }, { scanning = false }, { scanning = false })
         return

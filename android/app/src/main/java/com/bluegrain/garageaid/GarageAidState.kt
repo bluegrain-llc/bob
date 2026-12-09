@@ -268,6 +268,8 @@ class GarageAidPreferences(context: Context) {
 internal fun Exception.userMessage(fallback: String): String = message?.takeIf { it in userFacingErrors } ?: fallback
 
 private val userFacingErrors = setOf(
+    CameraAccess.busy,
+    CameraAccess.releaseFailed,
     "Enable voice input before recording video with audio",
     "Check recording space before starting video",
     "Speech volume is muted. Your written answer is kept; turn up the speech volume",

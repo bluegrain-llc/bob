@@ -94,4 +94,14 @@ class VinRecognitionTest {
         finally { first(); next.cancelAndJoin() }
     }
 
+    @Test fun cameraBusyRecoverySurvivesTheUserMessageFilter() {
+        val first = CameraAccess.acquire()
+        try {
+            try { CameraAccess.acquire().invoke(); fail("Must reject a second owner") }
+            catch (error: IllegalStateException) { assertEquals(CameraAccess.busy, error.userMessage("generic failure")) }
+            assertEquals(CameraAccess.releaseFailed, IllegalStateException(CameraAccess.releaseFailed).userMessage("generic failure"))
+            assertEquals("generic failure", IllegalStateException("untrusted details").userMessage("generic failure"))
+        } finally { first() }
+    }
+
 }

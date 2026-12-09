@@ -366,6 +366,45 @@ class VehicleUiDeviceTest {
         } finally { unblock.countDown(); blocker.join(5000); assertFalse(blocker.isAlive) }
     }
 
+    @Test fun onlyTheVisibleCarsPickerConsumesScannerInvitations() = fixture { prefs ->
+        navigate("vehicles"); tap("Add car"); field("Make", "Toyota")
+        navigate("obd"); find(By.text("OBD dongle"))
+        val drafts = VinEntryStore(context, prefs.accountKey)
+        drafts.invite("covered-cars")
+        device.waitForIdle(); instrumentation.waitForIdleSync()
+        assertEquals("covered-cars", context.getSharedPreferences("vehicle-editor", Context.MODE_PRIVATE)
+            .getString("invitation:${prefs.accountKey}", null))
+        tap("OBD readings"); tap("Choose a car (recommended)")
+        find(By.text("Frame the VIN"), scrolling = false)
+        tap("Cancel")
+        // Both Cars instances remain composed; the new invitation must belong to the visible picker.
+        drafts.invite("visible-picker")
+        navigate("vin-scanner")
+        find(By.text("Frame the VIN"), scrolling = false)
+        assertFalse(device.hasObject(By.text("OBD dongle")))
+        tap("Enter VIN manually")
+        assertEquals("Toyota", drafts.load().getString("make"))
+        assertNull(drafts.takeInvitation())
+        shot("vin-visible-picker")
+    }
+
+    @Test fun coveringTheScannerWithObdReleasesCameraAndRequiresExplicitRestart() = fixture { prefs ->
+        org.junit.Assume.assumeTrue(context.checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+        prefs.setConfiguredCamera(kotlinx.coroutines.runBlocking { CameraSource.cameras(context).first().first })
+        navigate("vehicles"); tap("Add car"); field("Make", "Toyota")
+        tap("Scan VIN with camera"); tap("Start scanning")
+        find(By.desc("Live camera preview"), scrolling = false)
+        navigate("obd"); find(By.text("OBD dongle"))
+        val release = CameraAccess.acquire(); release()
+        assertFalse(device.hasObject(By.text("Pause scanning")))
+        device.pressBack()
+        find(By.text("Start scanning"), scrolling = false)
+        assertFalse(device.hasObject(By.text("Pause scanning")))
+        tap("Enter VIN manually")
+        assertEquals("Toyota", VinEntryStore(context, prefs.accountKey).load().getString("make"))
+        shot("vin-paused-after-obd")
+    }
+
     @Test fun vinLivePreviewHonorsExplicitSelectionAndReleasesCamera() = fixture { prefs ->
         org.junit.Assume.assumeTrue(context.checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED)
         val cameraId = kotlinx.coroutines.runBlocking { CameraSource.cameras(context).first().first }

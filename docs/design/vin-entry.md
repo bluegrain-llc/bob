@@ -34,8 +34,8 @@ a gap over 1200 ms, conflicting candidates, invalid syntax or insufficient image
 quality resets agreement. These initial tuning values need physical-camera
 qualification. Repetition does not prove text correctness. A detection advances
 once to review and supplies an accessibility announcement and notification tone.
-Rescan creates fresh acquisition state. Leaving/backgrounding releases the camera;
-resuming requires Start scanning again.
+Rescan creates fresh acquisition state. Leaving/backgrounding or covering Cars
+with another screen releases the camera; resuming requires Start scanning again.
 
 Dictation explains local processing before microphone permission and Start
 dictation. Bundled Vosk accepts character names, NATO words and digit words for
@@ -55,7 +55,8 @@ navigation to the consent screen, using the existing at-most-once action receipt
 It does not grant permission, start capture, return a scanned VIN or save a car.
 Repeated requests in one model turn do not reopen the scanner.
 Scanner requests bring consent above existing settings/recovery dialogs, or reuse
-an already-visible Cars picker. Invitations wait for an in-flight car save or
+an already-visible Cars picker. Only the foreground Cars screen consumes an
+invitation. Invitations wait for an in-flight car save or
 dictation to finish. VIN tools are disabled during saving; Save car is disabled
 while dictation owns its input, including cancellation cleanup.
 
@@ -69,8 +70,11 @@ plus scanner invitations, paste/replacement confirmation, cancellation, dictatio
 cancellation, permission denial and activity recreation. Authenticated backend
 fixtures cover capability/setup rejection, stale receipts and turn replay.
 
-Run `VinOcrDeviceTest`, the `vin*` methods and
-`savingDisablesVinAcquisitionAndDefersScannerInvitations` in `VehicleUiDeviceTest`. The denial
+Run `VinOcrDeviceTest`, the `vin*` methods,
+`savingDisablesVinAcquisitionAndDefersScannerInvitations`,
+`onlyTheVisibleCarsPickerConsumesScannerInvitations` and
+`coveringTheScannerWithObdReleasesCameraAndRequiresExplicitRestart` in
+`VehicleUiDeviceTest`. The denial
 scenario requires CAMERA denied and RECORD_AUDIO granted before instrumentation;
 restore device permission state after the run. Captures under the test app's
 `independent-cars` directory are synthetic UI evidence. Physical windshield glare,

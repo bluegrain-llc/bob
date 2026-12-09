@@ -18,7 +18,7 @@ internal object VinText {
         val expected = if (sum % 11 == 10) 'X' else ('0'.code + sum % 11).toChar()
         return if (value[8] != expected) "Check digit does not match the US calculation. Market applicability is unknown; review the VIN before using it." else null
     }
-    // Delimiters may surround a VIN, but never take an arbitrary 17-character slice of longer text.
+    // Whitespace may surround a VIN, but never take an arbitrary 17-character slice of longer text.
     fun candidates(lines: List<String>): Set<String> = lines.map(::normalize)
         .filter { it.length == 17 && it.all(Char::isLetterOrDigit) }.toSet()
     private val words = ("alpha bravo charlie delta echo foxtrot golf hotel india juliett kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu")
@@ -55,7 +55,8 @@ internal class VinStability {
 
 /** One physical camera owner across foreground scanning and assistant capture/recording. */
 internal object CameraAccess {
-    private const val busy = "The camera is in use. Finish the current capture or recording, then try again."
+    const val busy = "The camera is in use. Pause scanning or finish the current capture or recording, then try again."
+    const val releaseFailed = "Camera release did not finish. Reconnect the camera and try again."
     private var owner: Lease? = null
     class Lease internal constructor() : () -> Unit {
         internal var closing = false
@@ -78,8 +79,8 @@ internal object CameraAccess {
                 current
             }
             val remaining = 10_000 - (System.nanoTime() - start) / 1_000_000
-            check(remaining > 0) { "Camera release did not finish. Reconnect the camera and try again." }
-            kotlinx.coroutines.withTimeout(remaining) { previous.ended.await() }
+            check(remaining > 0) { releaseFailed }
+            check(kotlinx.coroutines.withTimeoutOrNull(remaining) { previous.ended.await(); true } == true) { releaseFailed }
         }
     }
 }
