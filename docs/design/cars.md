@@ -74,13 +74,20 @@ simulated operations; their transient LAN server and browser controls are design
 evidence, not shipped Android features or proof of native behavior. The native
 implementation uses its own Compose controls, persistence and backend operations.
 
-The compact native implementation's final build, emulator matrix and independent
-review are in progress. The earlier expandable workspace passed 226 JVM tests,
-lint and debug app/instrumentation builds, with 14 passing API 35 emulator
-scenarios across runs. Its 26-capture review returned **ship** with no material
-fixes. That historical result covers the earlier workspace only; it does not
-verify the current compact rows or dedicated knowledge view. Local generated
-records remain in `.impeccable/review/car-workspace/final/`.
+Final validation on 2026-12-09 passed 228 JVM tests with zero failures, Android
+lint, and debug app/instrumentation APK builds. The repaired APK passed all 15
+API 35 emulator checks: seven phone, three dark phone at 130% text, two narrow
+320dp phone at 130% text, and three 1280×800dp tablet checks. The current
+26-capture manifest is local generated evidence at
+`.impeccable/review/compact-native/review-packet.json`; the build log is
+`/tmp/garageaid-compact-final-checks.log`. Independent native finish review
+returned **ship** with no material fixes after opening all 26 required captures
+and confirming production source hashes match the packet. The prior download
+cancellation race is resolved, with cancellation guards and a deterministic
+regression test for the final installation lock. Its local generated record is
+`.impeccable/review/compact-native/finish-review.md`. This verdict covers the
+reviewed compact native Cars and knowledge change. Earlier expandable-workspace
+results remain historical evidence only.
 
 Synthetic fixtures and emulator evidence establish no physical vehicle,
 physical phone or TalkBack coverage. Native screenshots are review evidence,
