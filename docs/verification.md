@@ -422,3 +422,19 @@ The bottom strip now updates focus and its short caption while moving. Neighbor 
 Phones now request portrait in MainActivity before the Compose UI is shown; the sw600dp resource leaves large-screen orientation unspecified. The installed Xiaomi stays at 1080×2400 for display rotation requests 0, 1 and 3. The phone rotation policy is restored afterward. This checks fullscreen phone behavior, not Android multi-window or tablets. Android build, lint and 27 JVM tests pass. The release verification also passes all 73 Rust tests, formatting and Clippy with warnings denied.
 
 `scripts/build-distribution-apk.sh` creates a debug-signed preview with empty server/token/previous-endpoint defaults, even if private garageaid.properties exists. The script verifies the generated constants and scans APK DEX files for the configured private connection values before copying the asset. The configured APK and phone evidence remain private and ignored. Release users enter their own server and token.
+
+### Dialog keyboard positioning — 2026-12-09
+
+On the Xiaomi 24116RACCG with 0.10.2, opening keyboard mode reproduced a
+754 px gap between the composer's send button and the keyboard. Android had
+selected `adjustPan` while Compose also applied IME padding, displacing the
+conversation. MainActivity now explicitly requests `adjustResize`.
+
+The opt-in `KeyboardDialogDeviceTest`, enabled with `garageaidKeyboardE2E=true`,
+fails against the original installed app and passes against the signed local
+update (1 test, 15.06 s). It checks the real IME and composer bounds on entry,
+after hiding and reopening the keyboard, and after activity recreation. It sends
+no questions and does not edit drafts. The release build, 226 JVM tests and
+Android lint pass. The signed update is installed on the phone; before/after
+screenshots and logs remain private under ignored `artifacts/keyboard-mode/`.
+The temporary instrumentation helper is removed after verification.
