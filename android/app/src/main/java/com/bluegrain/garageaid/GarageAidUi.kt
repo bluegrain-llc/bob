@@ -32,10 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -192,12 +192,11 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
     }
 }
 
-@Composable internal fun Composer(state:GarageAidState,prefs:GarageAidPreferences,onBack:()->Unit,onSend:(String)->Unit,onAttach:()->Unit={},canAttach:Boolean=true) {
+@Composable internal fun Composer(state:GarageAidState,prefs:GarageAidPreferences,onSend:(String)->Unit) {
     // Preferences already persist each edit under its account and dialog.
     // Saved Compose state cannot safely restore text without that identity.
     var text by remember(prefs.accountKey, state.selectedDialog) { mutableStateOf(prefs.draft(state.selectedDialog)) }
     LaunchedEffect(state.activity, state.selectedDialog, state.history) { text = prefs.draft(state.selectedDialog) }
-    val keyboard=LocalSoftwareKeyboardController.current
     val focus=remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val canSend = state.activity == InteractionActivity.IDLE && !state.importingAttachments
@@ -205,9 +204,7 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
     Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         Surface(shape=RoundedCornerShape(28.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.weight(1f)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
-                GarageAidIconButton(R.drawable.ui_back,"Return to voice actions",{keyboard?.hide();onBack()})
-                GarageAidIconButton(R.drawable.ui_attach,"Attach files",{keyboard?.hide();onAttach()},enabled=canAttach&&canSend)
-                androidx.compose.foundation.text.BasicTextField(text,{text=it;prefs.draft(state.selectedDialog,it)},modifier=Modifier.weight(1f).focusRequester(focus).padding(end=16.dp,top=14.dp,bottom=14.dp).heightIn(max=140.dp),textStyle=MaterialTheme.typography.bodyLarge.copy(color=MaterialTheme.colorScheme.onSurface),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={send()}),decorationBox={inner->if(text.isEmpty())Text("Ask GarageAid…",color=MaterialTheme.colorScheme.onSurfaceVariant);inner()})
+                androidx.compose.foundation.text.BasicTextField(text,{text=it;prefs.draft(state.selectedDialog,it)},modifier=Modifier.weight(1f).focusRequester(focus).padding(horizontal=16.dp,vertical=14.dp).heightIn(max=140.dp),textStyle=MaterialTheme.typography.bodyLarge.copy(color=MaterialTheme.colorScheme.onSurface),cursorBrush=SolidColor(if(isSystemInDarkTheme()) Color.White else MaterialTheme.colorScheme.onSurface),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={send()}),decorationBox={inner->if(text.isEmpty())Text("Ask GarageAid…",color=MaterialTheme.colorScheme.onSurfaceVariant);inner()})
             }
         }
         FilledIconButton(onClick={send()},enabled=canSend&&text.isNotBlank(),modifier=Modifier.size(56.dp)){GarageAidIcon(R.drawable.ui_send,"Send question")}
