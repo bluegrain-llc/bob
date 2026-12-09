@@ -68,7 +68,7 @@ class ConversationDraftDeviceTest {
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity { activity -> activity.setContent {
-                    MaterialTheme { Composer(GarageAidState(selectedDialog = "dialog"), prefs, {}, { submitted.set(it); acknowledged.countDown() }) }
+                    MaterialTheme { Composer(GarageAidState(selectedDialog = "dialog"), prefs, { submitted.set(it); acknowledged.countDown() }) }
                 } }
                 val device = UiDevice.getInstance(instrumentation)
                 val send = device.wait(Until.findObject(By.desc("Send question")), 5000)
@@ -79,7 +79,7 @@ class ConversationDraftDeviceTest {
                 assertEquals(question, prefs.draft("dialog"))
                 scenario.recreate()
                 scenario.onActivity { activity -> activity.setContent {
-                    MaterialTheme { Composer(GarageAidState(selectedDialog = "dialog"), prefs, {}, { submitted.set(it); acknowledged.countDown() }) }
+                    MaterialTheme { Composer(GarageAidState(selectedDialog = "dialog"), prefs, { submitted.set(it); acknowledged.countDown() }) }
                 } }
                 val restored = device.wait(Until.findObject(By.clazz("android.widget.EditText").text(question)), 5000)
                 assertNotNull("Recreated Composer must restore the unsent question", restored)
