@@ -42,10 +42,15 @@ def database_build(destination):
 def save(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
     data = value if isinstance(value, bytes) else (json.dumps(value, indent=2, ensure_ascii=False) + "\n").encode()
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
-        f.write(data)
-        temp = Path(f.name)
-    os.replace(temp, path)
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+            temp = Path(f.name)
+            f.write(data)
+        os.replace(temp, path)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
 
 
 def download(url):
@@ -84,8 +89,13 @@ def fetch_one(root, name):
         base = f"https://raw.githubusercontent.com/OBDb/{name}/{commit}"
         content = download(base + "/signalsets/v3/default.json")
         parsed = json.loads(content)
-        if not isinstance(parsed.get("commands"), list):
+        if not isinstance(parsed, dict) or not isinstance(parsed.get("commands"), list):
             raise ValueError("No command list")
+        if any(not isinstance(command, dict) or not isinstance(command.get("signals", []), list)
+               for command in parsed["commands"]):
+            raise ValueError("Expected command objects with signal lists")
+        if not isinstance(parsed.get("synthetics", []), list):
+            raise ValueError("Expected a synthetic list")
         license_data = download(base + "/LICENSE")
         if b"Attribution-ShareAlike 4.0" not in license_data:
             raise ValueError("Expected source license not found")

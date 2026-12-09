@@ -18,8 +18,9 @@ garageaid_archive=$(mktemp "$(dirname -- "$garageaid_output")/.obd-bundle.XXXXXX
 trap 'rm -rf -- "$garageaid_stage" "$garageaid_archive"' EXIT
 cd -- "$garageaid_root"
 "$garageaid_python" -m diagnostics.vehicle_pack build --source "$garageaid_source" --output "$garageaid_stage/catalog"
-cargo build --release --locked --manifest-path backend/Cargo.toml
-cp -- backend/target/release/garageaid-backend "$garageaid_stage/garageaid-backend-linux-x86_64"
+cargo build --release --locked --manifest-path backend/Cargo.toml \
+    --target x86_64-unknown-linux-gnu --target-dir "$garageaid_root/backend/target"
+cp -- backend/target/x86_64-unknown-linux-gnu/release/garageaid-backend "$garageaid_stage/garageaid-backend-linux-x86_64"
 cat > "$garageaid_stage/start-backend.sh" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail

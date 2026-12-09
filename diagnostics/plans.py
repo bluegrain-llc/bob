@@ -87,11 +87,9 @@ def build(root):
                     if len(candidate["sources"]) < 3:
                         candidate["sources"][example["source_url"]] = {k: example[k] for k in ("source_url", "source_sha256", "license", "case_index")}
     database = root / "read-plans.sqlite3"
-    temporary = root / "read-plans.build.sqlite3"
-    temporary.unlink(missing_ok=True)
     totals, years, names, year_statuses = Counter(), defaultdict(set), set(), Counter()
     filter_implementation_sha256 = hashlib.sha256(Path(year_filters.__file__).read_bytes()).hexdigest()
-    with closing(sqlite3.connect(temporary)) as db:
+    with catalog.database_build(database) as db:
         db.executescript("CREATE TABLE plans(dataset TEXT,year INTEGER,signal_id TEXT,command_id TEXT,search_text TEXT,plan TEXT); CREATE INDEX plan_lookup ON plans(dataset,year,signal_id);")
         for (vehicle, year, cid, formula_dataset, pointer), item in sorted(candidates.items()):
             definition, address = item["definition"], item["addressing"]
@@ -159,7 +157,6 @@ def build(root):
             names.add(vehicle)
             years[vehicle].add(year)
         db.commit()
-    os.replace(temporary, database)
     summary = {"counts": dict(totals), "nameplates": len(names), "nameplate_years": sum(len(v) for v in years.values()),
                "years_by_nameplate": {k: sorted(v) for k, v in sorted(years.items())},
                "support_report_claims": sum(len(v) for v in claims.values()), "missing_definition_bindings": missing_bindings,

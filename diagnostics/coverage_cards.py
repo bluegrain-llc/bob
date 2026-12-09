@@ -377,16 +377,13 @@ def build(root):
         path = input_path(root, name)
         if sha(path) != digest:
             raise ValueError('Coverage matrix input changed while building: ' + name)
-    temporary = root / 'coverage-cards.build.sqlite3'
-    temporary.unlink(missing_ok=True)
-    with closing(sqlite3.connect(temporary)) as db, db:
+    with catalog.database_build(root / 'coverage-cards.sqlite3') as db:
         db.executescript('CREATE TABLE cards(dataset TEXT,year INTEGER,card TEXT,search_text TEXT,PRIMARY KEY(dataset,year));'
                          'CREATE TABLE metadata(summary TEXT);')
         for card in cards:
             text = json.dumps(card, ensure_ascii=False)
             db.execute('INSERT INTO cards VALUES(?,?,?,?)', (card['dataset'], card['year'], text, text))
         db.execute('INSERT INTO metadata VALUES(?)', (json.dumps(report),))
-    os.replace(temporary, root / 'coverage-cards.sqlite3')
     catalog.save(root / 'coverage-card-summary.json', report)
     return report
 

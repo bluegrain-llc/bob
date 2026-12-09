@@ -77,7 +77,7 @@ def _parse(event):
 def _count(events, index, protocol, ecu, pid, extension):
     attempts, unattributed = [], []
     for i, event in enumerate(events[:index]):
-        if event['protocol'] != protocol or event['request'] != f'09{pid-1:02X}' or event.get('receive_extension') != extension:
+        if event['protocol'] != protocol or elm.request_bytes(event['request']).hex().upper() != f'09{pid-1:02X}' or event.get('receive_extension') != extension:
             continue
         parsed = _parse(event)
         if 'parse_issue' in parsed:
@@ -107,7 +107,7 @@ def _count(events, index, protocol, ecu, pid, extension):
 
 def interpret(events, event_index):
     event = events[event_index]
-    request, protocol = event['request'], event['protocol']
+    request, protocol = elm.request_bytes(event['request']).hex().upper(), event['protocol']
     if request not in REQUESTS:
         raise ValueError('Expected Service09 InfoType01..06')
     pid = int(request[2:],16)
