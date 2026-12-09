@@ -70,14 +70,57 @@ class ObdScriptStoreDeviceTest {
                 assertEquals(digest,link.evidence()["package_sha256"])
                 assertEquals(1,commands.count { it == "010C" })
             } finally { link.close(); withTimeout(5000) { while (ObdScriptProcesses.alive()) delay(20) } }
-            catalog["sequence"] = 2; catalog["operation_id"] = "qualification-2"
+            // Release B is downloaded while release A still serves an active exchange.
+            val secondPack = pack.toMutableMap().apply {
+                put("version", "0.1.2"); put("release_sequence", 3)
+                put("modules", Json.array(pack["modules"]).map { value -> Json.map(value).toMutableMap().apply {
+                    put("source", get("source").toString() + "\n// Qualification release B.\n")
+                } })
+            }
+            val secondPayload = Json.write(secondPack).toByteArray()
+            val secondSigned = envelope("PACKAGE", secondPayload, listOf(keys[3]))
+            val secondDigest = Trust.sha(secondSigned)
+            val secondEntry = entry + mapOf("version" to "0.1.2", "release_sequence" to 3,
+                "sha256" to secondDigest, "length" to secondSigned.size,
+                "baseline_sha256" to secondDigest, "baseline_length" to secondSigned.size, "baseline_version" to "0.1.2")
+            catalog["sequence"] = 2; catalog["operation_id"] = "qualification-2"; catalog["entries"] = listOf(secondEntry)
+            val secondCatalog = envelope("CATALOG", Json.write(catalog).toByteArray(), listOf(keys[4]))
+            val fetching = CompletableDeferred<Unit>()
+            val releaseFetch = java.util.concurrent.CountDownLatch(1)
+            val update = async(Dispatchers.IO) {
+                store.accept(rootBytes, secondCatalog, emptyList()) { _, _ ->
+                    fetching.complete(Unit)
+                    check(releaseFetch.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                    secondSigned
+                }
+            }
+            var permission: Deferred<Unit>? = null
+            try {
+                withTimeout(5000) { fetching.await() }
+                permission = async(Dispatchers.IO) { store.checkAllowed(digest, Trust.sha(payload)) }
+                withTimeout(1000) { permission.await() }
+            } finally {
+                releaseFetch.countDown()
+                withTimeout(5000) { update.await(); permission?.cancelAndJoin() }
+            }
+            assertEquals(secondDigest, store.selectedPayload().digest)
+            store.quarantine(Trust.sha(secondPayload))
+            assertEquals(digest, store.selectedPayload().digest)
+            // Refreshing B must not erase A, including after another store instance reloads.
+            store.accept(rootBytes, secondCatalog, emptyList()) { _, _ -> error("Cached release must not download") }
+            assertEquals(digest, ObdScriptPackages(context).selectedPayload().digest)
+            val afterRefresh = Json.map(Json.parse(journal.readBytes(), 512 * 1024))
+            assertEquals(digest, afterRefresh["previous"])
+            assertNull(afterRefresh["staged"])
+            catalog["sequence"] = 3; catalog["operation_id"] = "qualification-3"
+
             catalog["withdrawals"] = listOf(mapOf("sha256" to digest, "mode" to "deny"))
             catalog["entries"] = listOf(entry + mapOf("sha256" to "a".repeat(64)))
             assertThrows(Exception::class.java) {
                 store.accept(rootBytes, envelope("CATALOG", Json.write(catalog).toByteArray(), listOf(keys[4])), emptyList()) { _, _ -> error("Offline") }
             }
             assertThrows(Exception::class.java) { store.checkAllowed(digest) }
-            assertEquals(2L, ObdScriptPackages(context).trustState()!!.second)
+            assertEquals(3L, ObdScriptPackages(context).trustState()!!.second)
             journal.writeText("{broken")
             assertThrows(Exception::class.java) { ObdScriptPackages(context).selectedPayload() }
             assertEquals("{broken", journal.readText())

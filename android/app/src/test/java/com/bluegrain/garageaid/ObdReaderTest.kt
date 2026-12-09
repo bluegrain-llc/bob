@@ -299,6 +299,64 @@ class ObdReaderTest {
             }
         }
     }
+    @Test fun kwpPayloadLengthDoesNotChangeTheSelectedEcu() {
+        for (protocol in listOf(4, 5)) simulate(protocol = "A$protocol", reply = { command -> when (command) {
+            "0100" -> "86 F1 10 41 00 00 10 00 00 D8\r"
+            "010C" -> "84 F1 10 41 0C 1A F8 E4\r"
+            else -> "NO DATA\r"
+        } }) { port, _ ->
+            val selected = ObdEcu(protocol, "86F110")
+            val read = runBlocking { ObdReader.snapshot("127.0.0.1", port, selected) }
+            assertFalse(read.interrupted)
+            assertEquals("reply_retained_unverified", read.results.first { it.request == "010C" }.status)
+            assertEquals("84 F1 10 41 0C 1A F8 E4\r", read.events.first { it.request == "010C" }.text)
+            assertEquals(selected, read.selectedEcu)
+        }
+        assertFalse(ObdPlan.matchesEcu(3, "84F110", "86F110"))
+        assertFalse(ObdPlan.matchesEcu(4, "84F111", "86F110"))
+        assertFalse(ObdPlan.matchesEcu(5, "84F210", "86F110"))
+        assertFalse(ObdPlan.matchesEcu(4, "C4F110", "86F110"))
+        assertFalse(ObdPlan.matchesEcu(6, "7E9", "7E8"))
+    }
+    @Test fun interruptedSupportExtensionRetainsItsPrefixBeforeClosing() = runBlocking {
+        for (request in listOf("0120", "0140")) for (cancelled in listOf(false, true)) {
+            var closed = false
+            val commands = mutableListOf<String>()
+            val rows = mutableListOf<Pair<ObdEvent, String>>()
+            val connector = object : ObdConnector {
+                override val description = "Interrupted support fixture, no physical vehicle"
+                override suspend fun open() = object : ObdCommandLink {
+                    override var unfinished = ""; private set
+                    override fun evidence(): Map<String, Any?> = emptyMap()
+                    override suspend fun initialize(trace: MutableList<ObdSetupEvent>) = 6 to "7E8 06 41 00 FF FF FF FF\r"
+                    override suspend fun exchange(command: String, timeoutMillis: Long): String {
+                        commands += command
+                        if (command != request) return "7E8 06 41 20 FF FF FF FF\r"
+                        unfinished = "7E8 06 41 " + command.takeLast(2)
+                        if (cancelled) throw CancellationException("Cancelled support extension")
+                        throw java.io.IOException("Adapter disconnected")
+                    }
+                    override fun available() = 0
+                    override fun pollReceived(): Int? = null
+                    override suspend fun read(): Int = error("Command fixture")
+                    override suspend fun write(bytes: ByteArray): Unit = error("Command fixture")
+                    override fun close() { closed = true }
+                }
+            }
+            try {
+                ObdReader.monitor(connector, { emptyList() }, { event, ecu, status ->
+                    assertNull(ecu); rows += event to status
+                }, cycles = 1)
+                fail("Interrupted support reply accepted")
+            } catch (_: java.io.IOException) { assertFalse(cancelled) }
+            catch (_: CancellationException) { assertTrue(cancelled) }
+            assertTrue(closed)
+            assertEquals(1, commands.count { it == request })
+            assertEquals(request, rows.last().first.request)
+            assertEquals("7E8 06 41 " + request.takeLast(2), rows.last().first.text)
+            assertEquals("interrupted", rows.last().second)
+        }
+    }
     @Test fun invalidProtocolAndHostnamesAreRejected() {
         simulate(protocol = "AB") { port, _ ->
             assertThrows(java.io.IOException::class.java) { runBlocking { ObdReader.discover("127.0.0.1", port) } }

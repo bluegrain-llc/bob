@@ -23,6 +23,18 @@ class ObdDriverTest {
         assertEquals(veepeak, ObdDrivers.automaticClassic(listOf(veepeak, veepeak), catalog()))
         assertNull(ObdDrivers.automaticClassic(listOf(veepeak) + List(63) { headset.copy(address = "headset-$it") }, catalog()))
     }
+    @Test fun captureAdapterLabelsRespectTheUtf8ByteLimit() {
+        val description = "elm_spp · User-selected Bluetooth Classic SPP endpoint, unverified · package " +
+            "a".repeat(64) + " · source " + "b".repeat(64) + " · bridge 1 / Rhino 1.9.2"
+        for (text in listOf(description, "a".repeat(255) + "·", "a".repeat(253) + "🚗", "short")) {
+            val label = obdAdapterDescription(text)
+            assertTrue(label.toByteArray(Charsets.UTF_8).size <= 256)
+            assertTrue(text.startsWith(label))
+            assertFalse(label.any { Character.isSurrogate(it) })
+        }
+        assertEquals("a".repeat(254) + "·", obdAdapterDescription("a".repeat(254) + "·x"))
+        assertEquals("short", obdAdapterDescription("short"))
+    }
     @Test fun packsCannotInjectCommandsOrSelectUncompiledEngines() {
         for (field in listOf("commands", "class_name", "code", "permissions")) {
             val json = JSONObject(bytes().toString(Charsets.UTF_8))

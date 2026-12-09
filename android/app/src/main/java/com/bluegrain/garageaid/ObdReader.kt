@@ -125,8 +125,12 @@ internal object ObdReader {
         val support = ecus.associateWith { mutableMapOf<Int, Long>() }
         for (base in listOf(0, 32, 64)) {
             session.received = 0
-            val raw = if (base == 0) initial else session.exchange("01%02X".format(base))
-            sample(session.event(protocol, "01%02X".format(base), raw), null, "support_evidence")
+            val request = "01%02X".format(base)
+            val raw = try { if (base == 0) initial else session.exchange(request) } catch (error: Exception) {
+                withContext(NonCancellable) { sample(session.event(protocol, request, session.unfinished), null, "interrupted") }
+                throw error
+            }
+            sample(session.event(protocol, request, raw), null, "support_evidence")
             ecus.forEach { ecu -> if (base == 0 || support.getValue(ecu)[base - 32]?.and(1) == 1L)
                 ObdPlan.bitmap(raw, ecu, base)?.let { support.getValue(ecu)[base] = it } }
             if (ecus.none { support.getValue(it)[base]?.and(1) == 1L }) break

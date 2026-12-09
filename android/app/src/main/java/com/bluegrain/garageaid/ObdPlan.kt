@@ -51,11 +51,20 @@ internal object ObdPlan {
             add(Reply(ecu, payload))
         }
     }
+    // ISO 14230-4 includes payload length in the low six format-byte bits
+    // (ELM327 datasheet, p.38). Keep the observed header in retained evidence.
+    fun matchesEcu(protocol: Int, observed: String, selected: String): Boolean {
+        if (protocol !in 4..5) return observed == selected
+        if (observed.length != 6 || selected.length != 6) return false
+        val a = observed.toIntOrNull(16) ?: return false
+        val b = selected.toIntOrNull(16) ?: return false
+        return (a and 0xC0FFFF) == (b and 0xC0FFFF)
+    }
     fun bitmap(text: String, ecu: ObdEcu, base: Int): Long? {
         if (listOf("ERROR", "BUFFER FULL", "STOPPED", "UNABLE", "?").any { it in text.uppercase() }) return null
         val parsed = replies(text, ecu.protocol, "01%02X".format(base))
         if (parsed.any { it.ecu.isEmpty() }) return null
-        val rows = parsed.filter { it.ecu == ecu.address }
+        val rows = parsed.filter { matchesEcu(ecu.protocol, it.ecu, ecu.address) }
         if (rows.size != 1) return null
         val payload = rows.single().payload
         if (payload.size != 6 || payload.take(2) != listOf(0x41, base)) return null
@@ -73,7 +82,7 @@ internal object ObdPlan {
     fun status(text: String, ecu: ObdEcu, metric: ObdMetric): String {
         val parsed = replies(text, ecu.protocol, metric.request)
         if (parsed.any { it.ecu.isEmpty() }) return "malformed_selected_reply"
-        val rows = parsed.filter { it.ecu == ecu.address }
+        val rows = parsed.filter { matchesEcu(ecu.protocol, it.ecu, ecu.address) }
         if (rows.size != 1) return if (rows.isEmpty()) {
             if (text.trim().equals("NO DATA", true)) "no_data" else "missing_or_malformed_selected_reply"
         } else "ambiguous_selected_reply"

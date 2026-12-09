@@ -214,13 +214,28 @@ class ObdUsbTest {
         val serial = Serial { null }
         ObdUsbSerialLink(serial).use { link ->
             serial.feed("OK\r>", 0x62)
-            withTimeout(1000) { while (link.available() < 4) yield() }
+            assertThrows(IOException::class.java) { link.available() }
             // Packet bytes and line failure are published together; no response can succeed.
             try { link.write(byteArrayOf(65)); fail("Write succeeded after damaged payload became visible") } catch (_: IOException) { }
             try { link.read(); fail("Serial line error hidden") } catch (_: IOException) { }
             val raw = StringBuilder()
             while (true) raw.append((link.pollReceived() ?: break).toChar())
             assertEquals("OK\r>", raw.toString())
+        }
+    }
+    @Test fun damagedPromptAtBridgeBatchLimitFailsBeforeItCanCompleteTheReply() = runBlocking {
+        val serial = Serial { null }
+        ObdUsbSerialLink(serial).use { link ->
+            serial.feed("A".repeat(4095))
+            serial.feed(">", 0x62)
+            val raw = StringBuilder()
+            try {
+                raw.append(link.read().toChar())
+                while (raw.length < 4096 && link.available() > 0) raw.append(link.pollReceived()!!.toChar())
+                fail("Damaged byte at the batch boundary accepted")
+            } catch (_: IOException) { }
+            while (true) raw.append((link.pollReceived() ?: break).toChar())
+            assertEquals("A".repeat(4095) + ">", raw.toString())
         }
     }
     @Test fun immutablePermissionActionCompletesWithoutDeviceOrGrantFillInExtras() {

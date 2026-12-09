@@ -31,7 +31,7 @@ internal object ObdDrivers {
                 if (!BuildConfig.OBD_SCRIPTS_ENABLED) return engine.open()
                 val payload = ObdScriptPackages(context).selectedPayload()
                 val bridge = ObdScriptConnector(context, engine, payload, transport)
-                description = (profile.id + " · " + bridge.description).take(256)
+                description = obdAdapterDescription(profile.id + " · " + bridge.description)
                 return bridge.open()
             }
         }
@@ -46,5 +46,17 @@ internal object ObdDrivers {
             row.paired && row.type != 2 && classic.any { it.matchesName(row.name) }
         }
         return candidates.singleOrNull()
+    }
+}
+
+/** Capture schema counts UTF-8 bytes; never split a code point in its display label. */
+internal fun obdAdapterDescription(value: String): String = buildString {
+    var bytes = 0
+    val points = value.codePoints().iterator()
+    while (points.hasNext()) {
+        val text = String(Character.toChars(points.nextInt()))
+        val count = text.toByteArray(Charsets.UTF_8).size
+        if (bytes + count > 256) break
+        append(text); bytes += count
     }
 }

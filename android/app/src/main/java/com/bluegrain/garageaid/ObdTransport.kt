@@ -52,7 +52,9 @@ internal class ObdTcpConnector(private val host: String, private val port: Int) 
                 override fun available() = input.available()
                 override fun pollReceived() = if (input.available() > 0) input.read().takeIf { it >= 0 } else null
                 override suspend fun read() = input.read()
-                override suspend fun write(bytes: ByteArray) { output.write(bytes); output.flush() }
+                override suspend fun write(bytes: ByteArray) {
+                    boundedBluetooth({ socket.close() }, 3000, "TCP write timed out. Reconnect the adapter") { output.write(bytes); output.flush() }
+                }
                 override fun close() = socket.close()
             }
         } catch (error: Throwable) { socket.close(); throw error }
@@ -187,7 +189,8 @@ internal class ObdGattLink(private val driver: ObdGattDriver) : ObdConfigurableL
     }
 }
 
-internal suspend fun <T : Any> boundedBluetooth(close: () -> Unit, timeout: Long = 12_000, action: () -> T): T =
+internal suspend fun <T : Any> boundedBluetooth(close: () -> Unit, timeout: Long = 12_000,
+    timeoutMessage: String = "Bluetooth operation timed out. Reconnect the adapter", action: () -> T): T =
     withTimeoutOrNull(timeout) {
         suspendCancellableCoroutine { continuation ->
             continuation.invokeOnCancellation { runCatching(close) }
@@ -195,7 +198,7 @@ internal suspend fun <T : Any> boundedBluetooth(close: () -> Unit, timeout: Long
                 try { continuation.resume(action()) } catch (error: Exception) { continuation.resumeWithException(error) }
             }
         }
-    } ?: throw ObdTransportException("Bluetooth operation timed out. Reconnect the adapter")
+    } ?: throw ObdTransportException(timeoutMessage)
 
 internal class ObdStreamLink(private val input: java.io.InputStream, private val output: java.io.OutputStream,
     private val closeConnection: () -> Unit) : ObdLink {

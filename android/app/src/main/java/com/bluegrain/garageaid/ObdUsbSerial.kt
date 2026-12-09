@@ -125,9 +125,10 @@ internal class ObdUsbSerialLink(private val driver: ObdUsbSerialDriver) : ObdLin
     }
     override fun available(): Int {
         pollPendingPackets()
-        val count = inbox.available()
-        if (count == 0) inbox.check()
-        return count
+        // A damaged packet remains drainable through pollReceived for evidence,
+        // but must fail the bridge's normal available/read path before success.
+        inbox.check()
+        return inbox.available()
     }
     override fun pollReceived(): Int? {
         pollPendingPackets()
