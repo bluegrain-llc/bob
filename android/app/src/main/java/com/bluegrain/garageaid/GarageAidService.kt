@@ -30,6 +30,7 @@ class GarageAidService : LifecycleService() {
     @Volatile private var recording: VideoRecorder? = null
     private var turn: Job? = null
     private var cameraLookup: Job? = null
+    private var historyLookup: Job? = null
     private var preparation: Job? = null
     private var requestId: String? = null
     private var queuedSend: Pair<String, List<String>>? = null
@@ -59,7 +60,7 @@ class GarageAidService : LifecycleService() {
             STOP -> { prefs.wanted = false; GarageAidRuntime.status("GarageAid stopped"); stopSelf(); return START_NOT_STICKY }
             FILES_CHANGED -> {
                 if (interaction.selected == null) intent.getStringExtra("session")?.let { id ->
-                    library.index.session(id)?.takeIf { !it.closed && !it.configuration }?.let { interaction.select(id) }
+                    library.index.session(id)?.takeIf { !it.closed && !it.configuration }?.let { prefs.moveNewDraft(id); voice?.invalidatePending(); interaction.select(id) }
                 }
                 refresh()
                 return START_NOT_STICKY
@@ -146,6 +147,8 @@ class GarageAidService : LifecycleService() {
     }
     private fun cancelWork() {
         cancelCameraLookup()
+        historyLookup?.cancel(); historyLookup = null
+        voice?.invalidatePending()
         preparation?.cancel(); preparation = null
         queuedSend = null; turn?.cancel(); turn = null
         val pending = requestId; requestId = null
@@ -154,7 +157,8 @@ class GarageAidService : LifecycleService() {
     }
     private fun ensureDialog(): String {
         interaction.selected?.let { return it }
-        val item = library.newSession(); interaction.select(item.id); refresh(); return item.id
+        val item = library.newSession(); prefs.moveNewDraft(item.id)
+        voice?.invalidatePending(); interaction.select(item.id); refresh(); return item.id
     }
     /** Read-only reconciliation. A missing request enables a separate explicit retry. */
     private fun checkSavedRequest(id: String) {
@@ -183,6 +187,7 @@ class GarageAidService : LifecycleService() {
         }
     }
     private fun acceptClip(clip: VoiceClip) {
+        if (voice?.accepts(clip) == false) return
         cancelCameraLookup()
         val local = clip.localTranscript?.getOrNull().orEmpty()
         GarageAidRuntime.voiceDiagnostics?.invoke("clip: $local; command=${clip.command}")
@@ -207,7 +212,7 @@ class GarageAidService : LifecycleService() {
         scope.launch { runCatching { backend?.warm() } }
         preparation = scope.launch { runCatching { withTimeout(5000) { syncSelection(expectedRevision = revision) } } }
     }
-    private fun acceptText(text: String, clip: VoiceClip? = null) {
+    private fun acceptText(text: String, clip: VoiceClip? = null, composerDraft: String? = text.takeIf { clip == null }) {
         cancelCameraLookup()
         if (text.startsWith("@") && interaction.mode == ListeningMode.AWAKE && recording == null) {
             cancelWork()
@@ -258,7 +263,7 @@ class GarageAidService : LifecycleService() {
                 if (cameraLookup !== currentCoroutineContext()[Job]) return@launch
                 cameraLookup = null
                 if (camera == null && cameraRequest.lowercase() !in setOf("front camera", "rear camera", "front", "rear")) {
-                    acceptAsk(text, clip, resolveCamera = false); return@launch
+                    acceptAsk(text, clip, resolveCamera = false, composerDraft = composerDraft); return@launch
                 }
                 if (recording != null || turn?.isActive == true) { GarageAidRuntime.status("Finish the current action before switching cameras"); return@launch }
                 if (camera == null) idle("That camera is unavailable or ambiguous. Open Devices to choose it")
@@ -269,14 +274,14 @@ class GarageAidService : LifecycleService() {
             return
         }
         val command = CommandRouter.route(text, interaction.mode == ListeningMode.AWAKE, prefs.helperName)
-        if (command != null) { command(command, null); return }
-        if (interaction.mode == ListeningMode.AWAKE) acceptAsk(text)
+        if (command != null) { command(command, null, composerDraft); return }
+        if (interaction.mode == ListeningMode.AWAKE) acceptAsk(text, clip, composerDraft = composerDraft)
     }
-    private fun acceptAsk(text: String, clip: VoiceClip? = null, resolveCamera: Boolean = true) {
+    private fun acceptAsk(text: String, clip: VoiceClip? = null, resolveCamera: Boolean = true, composerDraft: String? = null) {
         cancelCameraLookup()
-        if (resolveCamera && CameraInventory.requestedCamera(text, prefs.helperName) != null) { acceptText(text, clip); return }
+        if (resolveCamera && CameraInventory.requestedCamera(text, prefs.helperName) != null) { acceptText(text, clip, composerDraft); return }
         if (interaction.activity in setOf(InteractionActivity.IDLE, InteractionActivity.RECORDING)) {
-            submit(text, clip); return
+            submit(text, clip, composerDraft = composerDraft); return
         }
         val previous = turn
         cancelWork()
@@ -288,13 +293,13 @@ class GarageAidService : LifecycleService() {
             ensureActive()
             if (turn !== currentCoroutineContext()[Job]) return@launch
             idle()
-            submit(text, clip)
+            submit(text, clip, composerDraft = composerDraft)
         }
         turn = replacement
         replacement.start()
     }
     private fun cancelCameraLookup() { cameraLookup?.cancel(); cameraLookup = null }
-    private fun command(command: RoutedCommand, clip: VoiceClip?) {
+    private fun command(command: RoutedCommand, clip: VoiceClip?, composerDraft: String? = null) {
         when (command.command) {
             LocalCommand.TEXT, LocalCommand.DEVICES, LocalCommand.OBD, LocalCommand.DIALOGS, LocalCommand.MEDIA, LocalCommand.SETTINGS -> {
                 val destination = when (command.command) {
@@ -304,7 +309,7 @@ class GarageAidService : LifecycleService() {
             }
             LocalCommand.WAKE -> {
                 if (interaction.mode == ListeningMode.ASLEEP) wake()
-                if (command.remainder.isNotEmpty()) acceptAsk(command.remainder)
+                if (command.remainder.isNotEmpty()) acceptAsk(command.remainder, composerDraft = composerDraft)
                 else if (turn?.isActive != true) idle()
             }
             LocalCommand.SLEEP, LocalCommand.CANCEL, LocalCommand.VIDEO_STOP -> {
@@ -313,7 +318,7 @@ class GarageAidService : LifecycleService() {
                 val current = recording; recording = null; recordingCamera?.let { prefs.cameraUsed(it) }; recordingCamera = null; voice?.filming(false)
                 if (current != null) {
                     interaction.activity(InteractionActivity.FINALIZING); refresh(); GarageAidRuntime.status("Cleaning and saving video…")
-                    turn = scope.launch(start = CoroutineStart.UNDISPATCHED) { try { withContext(NonCancellable) { current.finish(clip?.startSample) }; idle("Video cleaned and saved on your phone") }
+                    turn = scope.launch(start = CoroutineStart.UNDISPATCHED) { try { finishRecordingSafely({ current.finish(clip?.startSample) }) { idle("Video cleaned and saved on your phone") } }
                         catch (e: Exception) { currentCoroutineContext().ensureActive(); idle(e.userMessage("Could not clean the video. The file is unavailable")) } }
                 } else { source?.close(); source = null; screenData = null; idle() }
                 scope.launch { runCatching { syncSelection(if (interaction.mode == ListeningMode.ASLEEP) "sleep" else "cancel") } }
@@ -428,16 +433,17 @@ class GarageAidService : LifecycleService() {
         // Keep the local history, drafts and media as an archive. Recreating a
         // deleted server ID would undo deletion and silently lose model history.
         interaction.selected?.let { library.index.session(it)?.let { item -> item.closed = true; library.index.save(item) } }
-        interaction.select(null); syncedRevision = null; remoteConfirmation = null
+        voice?.invalidatePending(); interaction.select(null); syncedRevision = null; remoteConfirmation = null
         refresh()
         idle("The server dialog was deleted. Local history and drafts are saved. Your next question will start a new dialog")
     }
-    private fun submit(local: String, clip: VoiceClip? = null, waking: Boolean = false, explicitIds: List<String>? = null, retry: LibraryDatabase.Message? = null) {
+    private fun submit(local: String, clip: VoiceClip? = null, waking: Boolean = false, explicitIds: List<String>? = null, retry: LibraryDatabase.Message? = null, composerDraft: String? = null) {
         if (GarageAidRuntime.state.value.importingAttachments) {
             GarageAidRuntime.status("Files are still being added. Wait before sending your question.")
             return
         }
         if (interaction.activity !in setOf(InteractionActivity.IDLE, InteractionActivity.RECORDING) || interaction.mode != ListeningMode.AWAKE) return
+        val originalDraft = composerDraft
         interaction.activity(InteractionActivity.THINKING); refresh()
         turn = scope.launch {
             var draft: LibraryDatabase.Message? = null
@@ -448,8 +454,8 @@ class GarageAidService : LifecycleService() {
             try {
                 if (!liveVoice) ensureLocalSpeaker()
                 val routed = if (clip == null) CommandRouter.route(local, true, prefs.helperName) else null
-                if (routed != null) { command(routed, clip); return@launch }
-                if (retry == null && explicitIds == null && localOperation(local)) { if (interaction.activity in setOf(InteractionActivity.THINKING, InteractionActivity.IDLE)) idle(); return@launch }
+                if (routed != null) { command(routed, clip, originalDraft); return@launch }
+                if (retry == null && explicitIds == null && localOperation(local, originalDraft)) { if (interaction.activity in setOf(InteractionActivity.THINKING, InteractionActivity.IDLE)) idle(); return@launch }
                 val session = ensureDialog(); val revision = interaction.revision
                 requestRevision = revision
                 val transcript = if (clip == null) local else if (liveVoice) null else when (if (prefs.voiceProvider == VoiceProvider.GEMINI_LIVE) TranscriptionEngine.VOSK else prefs.transcriptionEngine) {
@@ -474,7 +480,9 @@ class GarageAidService : LifecycleService() {
                     }
                 }
                 val message = retry ?: LibraryDatabase.Message().apply { id = UUID.randomUUID().toString(); this.session = session; role = "user"; text = transcript ?: local; created = System.currentTimeMillis(); status = "sending"; attachments = JSONArray(selected.map { it.id }).toString() }
-                message.status = "sending"; draft = message; library.index.save(message); refresh()
+                message.status = "sending"; draft = message; library.index.save(message)
+                originalDraft?.let { prefs.consumeDraft(session, it, library.accountKey) }
+                refresh()
                 GarageAidRuntime.status("Preparing an answer…")
                 val payloadFile = java.io.File(library.root, "drafts/${message.id}.json")
                 val savedPayload = if (retry != null && payloadFile.exists()) JSONObject(withContext(Dispatchers.IO) { payloadFile.readText() }) else null
@@ -691,11 +699,11 @@ class GarageAidService : LifecycleService() {
         library.index.updateAction(id, JSONObject().put("error", "This device action was already completed. Check its status or ask a new question").toString())
         return result
     }
-    private fun queueMessage(question: String, ids: List<String>) {
+    private fun queueMessage(question: String, ids: List<String>, composerDraft: String? = null) {
         val selected = interaction.selected; val revision = interaction.revision
         scope.launch {
             yield()
-            if (interaction.mode == ListeningMode.AWAKE && interaction.selected == selected && interaction.revision == revision) submit(question, explicitIds = ids)
+            if (interaction.mode == ListeningMode.AWAKE && interaction.selected == selected && interaction.revision == revision) submit(question, explicitIds = ids, composerDraft = composerDraft)
         }
     }
     private fun stage(ids: List<String>, value: Boolean) {
@@ -707,7 +715,7 @@ class GarageAidService : LifecycleService() {
         Regex("\\b(?:third|three)\\b").containsMatchIn(text) -> 2
         else -> Regex("\\d+").find(text)?.value?.toIntOrNull()?.minus(1)
     }
-    private suspend fun localOperation(text: String): Boolean {
+    private suspend fun localOperation(text: String, composerDraft: String? = null): Boolean {
         val words = CommandRouter.normalized(text).removePrefix("${CommandRouter.normalized(prefs.helperName)} ")
         val selected = interaction.selected
         when {
@@ -749,8 +757,9 @@ class GarageAidService : LifecycleService() {
                 val item = resolveMedia(words); interaction.preview("media", listOf(item.id), System.currentTimeMillis()); report("Delete ${item.label}, ${date(item.created)}? Say Confirm deletion within 30 seconds")
             }
             words.startsWith("send ") && (words.contains("photo") || words.contains("video")) -> {
-                val item = resolveMedia(words); val question = words.substringAfter(" and ", "What is in this ${if (item.type == "photo") "photo" else "video"}?")
-                queueMessage(question, listOf(item.id))
+                val item = resolveMedia(words); val question = CommandRouter.forwardedQuestion(text, prefs.helperName)
+                    ?: "What is in this ${if (item.type == "photo") "photo" else "video"}?"
+                queueMessage(question, listOf(item.id), composerDraft)
             }
             words == "finish setup" || words == "end setup" -> finishConfiguration()
             else -> return false
@@ -797,13 +806,19 @@ class GarageAidService : LifecycleService() {
     private fun select(id: String?) {
         val item = id?.let { checkNotNull(library.index.session(it)) { "Dialog not found" } }
         preparation?.cancel(); preparation = null
+        historyLookup?.cancel(); historyLookup = null
+        voice?.invalidatePending()
         item?.let { it.closed = false; library.index.save(it) }
         interaction.select(id); remoteConfirmation = null; sessionMatches = emptyList(); mediaMatches = emptyList(); refresh()
-        scope.launch { runCatching {
+        val revision = interaction.revision
+        historyLookup = scope.launch { runCatching {
             syncSelection()
             if (id != null) {
-                val history = JSONArray(backend!!.json("/v1/sessions/$id/messages"))
-                repeat(history.length()) { i -> library.mergeMessage(id, history.getJSONObject(i)) }; refresh()
+                mergeDialogHistory(
+                    fetch = { JSONArray(backend!!.json("/v1/sessions/$id/messages")) },
+                    current = { interaction.accepts(id, revision) && library.index.session(id) != null },
+                    merge = { library.mergeMessage(id, it) })
+                refresh()
             }
         } }
         report(if (item == null) "Dialog closed. Your next question will start a new one" else "Selected dialog: ${item.title}")
@@ -938,8 +953,9 @@ class GarageAidService : LifecycleService() {
         interaction.sleep(); prefs.selectionRevision = interaction.revision
         val selected = interaction.selected; val revision = interaction.revision
         // The service scope is going away; bounded cancellation uses an independent client.
+        val shutdownConnection = prefs.connection
         CoroutineScope(Dispatchers.IO).launch {
-            val cancellationClient = BackendClient(prefs)
+            val cancellationClient = BackendClient(prefs, shutdownConnection)
             try { withTimeout(5000) { if (pendingId != null) cancellationClient.cancel(pendingId); cancellationClient.event("sleep", selected, revision) } }
             catch (_: Exception) { /* An unavailable backend still has a bounded turn deadline. */ }
             finally { cancellationClient.close() }

@@ -15,7 +15,7 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
-data class VoiceClip(val wav: ByteArray, val localTranscript: Result<String>? = null, val startSample: Long = 0, val endSample: Long = 0, val command: RoutedCommand? = null)
+data class VoiceClip(val wav: ByteArray, val localTranscript: Result<String>? = null, val startSample: Long = 0, val endSample: Long = 0, val command: RoutedCommand? = null, val generation: Int? = null)
 
 private sealed interface DecoderEvent {
     data class Begin(val pcm: ByteArray, val generation: Int, val awake: Boolean) : DecoderEvent
@@ -56,6 +56,8 @@ internal class VoiceEngine(
     private val generation = AtomicInteger(0)
     private val closed = AtomicBoolean(false)
 
+    fun invalidatePending() { generation.incrementAndGet() }
+    fun accepts(clip: VoiceClip) = clip.generation == null || clip.generation == generation.get()
     fun pause() { listening.set(false) }
     fun resume() { if (!listening.getAndSet(true)) generation.incrementAndGet() }
 
@@ -123,10 +125,10 @@ internal class VoiceEngine(
                                             val localCommand = LocalCommandGrammar.confirm(text, constrained, helperName)
                                             val controlText = text
                                             val recordingControl = if (pending.filming) recordingControls.feed(controlText, pending.start, pending.end) else null
-                                            val command = if (wakeConfirmed) RoutedCommand(LocalCommand.WAKE, CommandRouter.normalized(text).substringAfter("wake up").trim()) else recordingControl?.command ?: localCommand ?: CommandRouter.route(text, pending.awake, helperName).takeIf { pending.awake }
+                                            val command = if (wakeConfirmed) RoutedCommand(LocalCommand.WAKE, CommandRouter.route(text, false, helperName)?.remainder ?: CommandRouter.normalized(text).substringAfter("wake up").trim()) else recordingControl?.command ?: localCommand ?: CommandRouter.route(text, pending.awake, helperName).takeIf { pending.awake }
                                             val control = command?.command in setOf(LocalCommand.SLEEP, LocalCommand.CANCEL, LocalCommand.VIDEO_STOP)
-                                            if (pending.generation == generation.get() && (pending.awake || wakeConfirmed || control)) onClip(VoiceClip(pending.wav, decoded, recordingControl?.start ?: pending.start, pending.end, command))
-                                            else if (!pending.awake && pending.generation == generation.get()) onClip(VoiceClip(pending.wav, null, pending.start, pending.end))
+                                            if (pending.generation == generation.get() && (pending.awake || wakeConfirmed || control)) onClip(VoiceClip(pending.wav, decoded, recordingControl?.start ?: pending.start, pending.end, command, pending.generation))
+                                            else if (!pending.awake && pending.generation == generation.get()) onClip(VoiceClip(pending.wav, null, pending.start, pending.end, generation = pending.generation))
                                         }
                                     }
                                 }

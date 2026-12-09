@@ -25,18 +25,32 @@ object CommandRouter {
         val words = normalized(text)
         val name = normalized(helperName)
         val wake = "$name wake up"
-        if (words == wake || words.startsWith("$wake ")) return RoutedCommand(LocalCommand.WAKE, words.removePrefix(wake).trim())
+        if (words == wake || words.startsWith("$wake ")) return RoutedCommand(LocalCommand.WAKE, stripWake(text, helperName))
         if (!awake) return null
         return phrases[words.removePrefix("$name ")]?.let { RoutedCommand(it) }
     }
-    fun stripWake(text: String, helperName: String = AssistantName.DEFAULT) = text.replace(
-        Regex("(?i)^\\s*" + helperName.split(' ').joinToString("[ ,.!]+") { Regex.escape(it) } + "[ ,.!]+wake[ ,.!]+up[ ,.!]*"), ""
-    ).trim()
+    fun stripWake(text: String, helperName: String = AssistantName.DEFAULT): String {
+        val separator = "[^а-яa-z0-9]+"
+        val name = normalized(helperName).split(' ').joinToString(separator) { Regex.escape(it) }
+        val prefix = Regex("^[^а-яa-z0-9]*$name${separator}wake${separator}up(?![а-яa-z0-9])(?:\\s|[,!]|\\.(?![0-9]))*", RegexOption.IGNORE_CASE)
+        return text.replaceFirst(prefix, "").trim()
+    }
+    /** Extract the original diagnostic question following a standalone English "and". */
+    fun forwardedQuestion(text: String, helperName: String = AssistantName.DEFAULT): String? {
+        val body = serverText(text, helperName)
+        return Regex("(?<![\\p{L}\\p{N}])and(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
+            .find(body)?.let { body.substring(it.range.last + 1).trim() }
+    }
     /** Keep explicit consent compatible with servers that know only the original name suggestions. */
     fun serverText(text: String, helperName: String): String {
         val words = normalized(text)
         val body = words.removePrefix("${normalized(helperName)} ")
-        return if (body == "apply settings" || body == "confirm deletion" || body.startsWith("send ") || body.startsWith("forward ")) body else text
+        if (body == "apply settings" || body == "confirm deletion") return body
+        if (body.startsWith("send ") || body.startsWith("forward ")) {
+            val name = normalized(helperName).split(' ').joinToString("[^а-яa-z0-9]+") { Regex.escape(it) }
+            return text.replaceFirst(Regex("^[^а-яa-z0-9]*$name(?:[^а-яa-z0-9]+|$)", RegexOption.IGNORE_CASE), "").trim()
+        }
+        return text
     }
 }
 

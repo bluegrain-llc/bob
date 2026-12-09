@@ -18,13 +18,16 @@ object WakePhrases {
     fun confirm(raw: String, constrained: String, helperName: String = AssistantName.DEFAULT): Boolean {
         if (!matches(constrained, helperName)) return false
         val full = CommandRouter.normalized(raw)
-        val wake = Regex("(?:^| )wake up(?= |$)").find(full) ?: return false
+        val name = CommandRouter.normalized(helperName)
+        // A custom name can itself contain “wake up”; its following phrase is the request.
+        val wake = Regex("(?:^| )wake up(?= |$)").findAll(full).firstOrNull {
+            full.substring(0, it.range.first).trim() == name
+        } ?: Regex("(?:^| )wake up(?= |$)").find(full) ?: return false
         val before = full.substring(0, wake.range.first).trim()
         if (before.isEmpty()) return false
         val words = before.split(' ')
         if (words.size > CommandRouter.normalized(helperName).split(' ').size + 1) return false
         if (words.any { it in AssistantName.reservedWords }) return false
-        val name = CommandRouter.normalized(helperName)
         // Repairs were checked for the original suggestions. Custom names need an exact positive name.
         if (AssistantName.choices.none { CommandRouter.normalized(it) == name }) return before == name
         return AssistantName.choices.none { CommandRouter.normalized(it) != CommandRouter.normalized(helperName) && CommandRouter.normalized(it) == before }

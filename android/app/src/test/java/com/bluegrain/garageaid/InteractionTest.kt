@@ -38,7 +38,7 @@ class InteractionTest {
     @Test fun asleepAcceptsOnlyWakeAndPreservesQuestion() {
         listOf("take a photo", "Garage Aid look what is this", "Garage Aid sleep", "why is the alternator buzzing").forEach { assertNull(CommandRouter.route(it, false)) }
         val wake = CommandRouter.route("Garage Aid, wake up! Why is the alternator buzzing?", false)!!
-        assertEquals(LocalCommand.WAKE, wake.command); assertEquals("why is the alternator buzzing", wake.remainder)
+        assertEquals(LocalCommand.WAKE, wake.command); assertEquals("Why is the alternator buzzing?", wake.remainder)
     }
     @Test fun localCommandsRequireCompleteNonNegatedUtterances() {
         listOf("Garage Aid do not take a photo", "Do not start recording video", "Garage Aid do not sleep", "He said garage aid take a photo", "If I say garage aid start recording", "Garage Aid take a photo later", "Garage Aid stop recording please and delete everything").forEach { assertNull(it, CommandRouter.route(it, true)) }

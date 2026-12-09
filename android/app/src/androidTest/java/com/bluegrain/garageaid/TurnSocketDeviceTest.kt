@@ -27,6 +27,7 @@ class TurnSocketDeviceTest {
         private val oldUrl = prefs.serverUrl
         private val oldToken = prefs.token
         val incoming = Channel<Pair<WebSocket, JSONObject>>(16)
+        val disconnected = CompletableDeferred<Unit>()
         val socket: TurnSocket
         init {
             server.start()
@@ -39,6 +40,8 @@ class TurnSocketDeviceTest {
                     check(incoming.trySend(webSocket to JSONObject(text)).isSuccess)
                 }
                 override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(code, null) }
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { disconnected.complete(Unit) }
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { disconnected.complete(Unit) }
             }))
         }
         suspend fun next() = withTimeout(5_000) { incoming.receive() }
@@ -117,6 +120,31 @@ class TurnSocketDeviceTest {
             assertNotSame(ws, fresh)
             assertEquals(payload.getString("id"), request.getJSONObject("request").getString("id"))
             f.result(fresh, payload); second.await(); assertEquals(2, f.server.requestCount)
+        } }
+    }
+    @Test fun disconnectDiscardsActionsQueuedBehindPausedVoiceDelivery() = runBlocking {
+        Fixture().use { f -> withTimeout(15_000) {
+            f.connection()
+            val paused = java.util.concurrent.CountDownLatch(1)
+            val release = java.util.concurrent.CountDownLatch(1)
+            val captures = java.util.concurrent.atomic.AtomicInteger()
+            val payload = f.payload()
+            val result = async(Dispatchers.Default) { runCatching { f.socket.turn(payload, voiceEvent = {
+                paused.countDown(); check(release.await(5, TimeUnit.SECONDS))
+            }) { captures.incrementAndGet(); JSONObject().put("status", "saved") } } }
+            try {
+                val (ws, _) = f.next()
+                assertTrue(ws.send(JSONObject().put("type", "voice_text").put("request_id", payload.getString("id")).toString()))
+                withContext(Dispatchers.IO) { assertTrue(paused.await(5, TimeUnit.SECONDS)) }
+                assertTrue(ws.send(JSONObject().put("type", "action").put("request_id", payload.getString("id"))
+                    .put("action", JSONObject().put("id", "queued-action").put("expires_at", 12345)).toString()))
+                // An invalid frame fails the client connection while the action is buffered.
+                assertTrue(ws.send("invalid-json"))
+                withTimeout(5000) { f.disconnected.await() }
+                release.countDown()
+                assertTrue(result.await().exceptionOrNull() is IOException)
+                assertEquals(0, captures.get())
+            } finally { release.countDown(); result.cancelAndJoin() }
         } }
     }
     @Test fun protocolErrorWithoutTurnIdFailsPromptly() = runBlocking {

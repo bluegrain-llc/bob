@@ -17,8 +17,8 @@ internal class BackendException(val code: String, message: String) : IOException
         fun from(error: JSONObject) = BackendException(error.optString("code"), error.optString("message", "Server error"))
     }
 }
-class BackendClient(private val prefs: GarageAidPreferences) {
-    private val connection = prefs.connection
+class BackendClient internal constructor(private val prefs: GarageAidPreferences, private val connection: ServerConnection) {
+    constructor(prefs: GarageAidPreferences) : this(prefs, prefs.connection)
     private val client = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(155, TimeUnit.SECONDS).callTimeout(160, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).pingInterval(15, TimeUnit.SECONDS).build()
     private val socket = TurnSocket(client, prefs, connection)
     suspend fun warm() = socket.warm()
@@ -44,7 +44,7 @@ class BackendClient(private val prefs: GarageAidPreferences) {
                 override fun onResponse(call: Call, response: Response) {
                     try {
                         response.use {
-                            val raw = it.body?.string() ?: error("The server returned an empty answer")
+                            val raw = boundedResponse(checkNotNull(it.body) { "The server returned an empty answer" }, 256 * 1024)
                             val json = try { JSONObject(raw) } catch (_: Exception) { error("The server returned an invalid response. Check the server address") }
                             if (!it.isSuccessful) error(json.optJSONObject("error")?.optString("message") ?: "Server error (${it.code}). Repeat your question")
                             check(json.getString("request_id") == id) { "The server returned an answer for a different request" }
@@ -66,7 +66,7 @@ class BackendClient(private val prefs: GarageAidPreferences) {
                 override fun onFailure(call: Call, e: IOException) { if (continuation.isActive) continuation.resumeWithException(IOException("The server is unavailable. Your files and draft are saved", e)) }
                 override fun onResponse(call: Call, response: Response) {
                     try { response.use {
-                        val raw = it.body?.string() ?: error("The server returned an empty answer")
+                        val raw = boundedResponse(checkNotNull(it.body) { "The server returned an empty answer" }, 8 * 1024 * 1024)
                         if (!it.isSuccessful) throw runCatching { BackendException.from(JSONObject(raw).getJSONObject("error")) }
                             .getOrDefault(BackendException("http_error", "Server error: ${it.code}"))
                         if (continuation.isActive) continuation.resume(raw)
@@ -135,4 +135,11 @@ class BackendClient(private val prefs: GarageAidPreferences) {
             finally { client.dispatcher.executorService.shutdown() }
         }
     }
+}
+
+/** Bound bytes before decoding, including chunked/error responses and decompressed bodies. */
+internal fun boundedResponse(body: ResponseBody, limit: Int): String {
+    require(body.contentLength() in -1..limit.toLong()) { "The server response is too large" }
+    check(!body.source().request(limit.toLong() + 1)) { "The server response is too large" }
+    return body.string()
 }

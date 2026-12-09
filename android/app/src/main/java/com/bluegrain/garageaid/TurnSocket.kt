@@ -66,7 +66,7 @@ internal class TurnSocket(private val client: OkHttpClient, private val prefs: G
     private fun fail(revision: Long, error: Exception) = synchronized(lock) {
         if (generation == revision) {
             connected?.completeExceptionally(error); connected = null; socket = null
-            active?.close(error)
+            active?.cancel(CancellationException(error.message, error))
         }
     }
     suspend fun turn(payload: JSONObject, voiceEvent: (JSONObject) -> Unit = {}, action: suspend (JSONObject) -> JSONObject): JSONObject = turns.withLock {
@@ -79,6 +79,8 @@ internal class TurnSocket(private val client: OkHttpClient, private val prefs: G
             check(connection.send(JSONObject().put("type", "turn").put("request", payload).toString())) { "Could not send the question. Your draft is saved" }
             withTimeout(160_000) {
                 for (message in messages) {
+                    currentCoroutineContext().ensureActive()
+                    synchronized(lock) { check(active === messages && socket === connection) { "Connection interrupted. Your draft is saved" } }
                     when (message.getString("type")) {
                         "audio", "voice_text" -> voiceEvent(message)
                         "action" -> {
@@ -96,6 +98,9 @@ internal class TurnSocket(private val client: OkHttpClient, private val prefs: G
                 }
                 error("Connection interrupted. Your draft is saved")
             }
+        } catch (e: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            throw (e.cause as? IOException ?: e)
         } finally {
             if (!complete) connection.send(JSONObject().put("type", "cancel").put("id", id).toString())
             synchronized(lock) { if (activeId == id) { activeId = null; active = null } }
@@ -105,7 +110,7 @@ internal class TurnSocket(private val client: OkHttpClient, private val prefs: G
     override fun close() = synchronized(lock) {
         closed = true; generation++
         val error = IOException("Connection closed")
-        active?.close(error); connected?.completeExceptionally(error)
+        active?.cancel(CancellationException(error.message, error)); connected?.completeExceptionally(error)
         socket?.cancel(); socket = null; connected = null
     }
 }

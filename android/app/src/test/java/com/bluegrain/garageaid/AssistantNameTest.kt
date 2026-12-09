@@ -37,6 +37,56 @@ class AssistantNameTest {
         assertEquals("Sam, apply settings", CommandRouter.serverText("Sam, apply settings", "Nova"))
         assertEquals("Nova is a star", CommandRouter.serverText("Nova is a star", "Nova"))
     }
+    @Test fun forwardingPreservesDiagnosticPunctuationAndCustomAddressing() {
+        val question = "forward this photo and explain -0.5 V, pin 1.2: 25%?"
+        assertEquals(question, CommandRouter.serverText(question, "Nova"))
+        assertEquals(question, CommandRouter.serverText("Nova, $question", "Nova"))
+        assertEquals("send this photo and explain -0.5 V", CommandRouter.serverText("Blue Bird, send this photo and explain -0.5 V", "Blue Bird"))
+        assertEquals("Nova, don't forward this photo", CommandRouter.serverText("Nova, don't forward this photo", "Nova"))
+    }
+    @Test fun sendQuestionsUseRawConjunctionBoundariesWithoutLosingDiagnosticSymbols() {
+        val question = "explain -0.5 V, pin 1.2: 25%?"
+        listOf("send the last photo and $question", "Send the last photo—and $question", "send the last photo,AND $question",
+            "send the last photo_and $question").forEach { text -> assertEquals(text, question, CommandRouter.forwardedQuestion(text)) }
+        assertEquals("-0.5 V", CommandRouter.forwardedQuestion("send the last photo and -0.5 V"))
+        assertNull(CommandRouter.forwardedQuestion("send the candy photo"))
+        assertEquals(question, CommandRouter.forwardedQuestion("And, send the last photo—and $question", "And"))
+    }
+    @Test fun leadingPunctuationDoesNotMakeTheHelperAndBecomeTheQuestionConjunction() {
+        val question = "Explain -0.5 V, pin 1.2: 25%?"
+        for (prefix in listOf("\"", "—", "(_", "é")) {
+            val command = "${prefix}And, send the last photo—and $question"
+            assertEquals("send the last photo—and $question", CommandRouter.serverText(command, "And"))
+            assertEquals(question, CommandRouter.forwardedQuestion(command, "And"))
+        }
+        assertEquals("Sam, send the last photo and $question", CommandRouter.serverText("Sam, send the last photo and $question", "And"))
+    }
+    @Test fun wakeRoutingPreservesRawQuestionAcrossAcceptedNameAndTokenSeparators() {
+        val question = "Explain -0.5 V, pin 1.2: 25%?"
+        for (name in listOf("Garage Aid", "Nova", "Wake Up", "And")) {
+            for (separator in listOf(" ", ",", "—", "_")) {
+                val addressed = name.replace(" ", separator) + separator + "wake" + separator + "up! "
+                val routed = CommandRouter.route(addressed + question, false, name)!!
+                assertEquals(LocalCommand.WAKE, routed.command)
+                assertEquals(question, routed.remainder)
+                assertEquals(question, CommandRouter.stripWake(addressed + question, name))
+                val send = CommandRouter.route(addressed + "send the last photo—and $question", false, name)!!
+                assertEquals(question, CommandRouter.forwardedQuestion(send.remainder, name))
+            }
+            assertEquals(".5 V", CommandRouter.route("$name wake up .5 V", false, name)!!.remainder)
+            assertEquals("-0.5 V", CommandRouter.route("$name wake up -0.5 V", false, name)!!.remainder)
+            assertNull(CommandRouter.route("$name do not wake up $question", false, name))
+            assertNull(CommandRouter.route("if $name wake up $question", false, name))
+        }
+    }
+    @Test fun wakeUpCanBeTheAcceptedHelperNameWithoutLosingItsRequestOrQuestion() {
+        assertTrue(AssistantName.valid("Wake Up"))
+        assertTrue(WakePhrases.confirm("wake up wake up", "wake up wake up", "Wake Up"))
+        assertTrue(WakePhrases.confirm("wake up wake up what part is this", "wake up wake up", "Wake Up"))
+        assertEquals("what part is this", CommandRouter.route("wake up wake up what part is this", false, "Wake Up")!!.remainder)
+        assertFalse(WakePhrases.confirm("wake up do not wake up", "wake up wake up", "Wake Up"))
+        assertFalse(WakePhrases.confirm("wake up", "wake up wake up", "Wake Up"))
+    }
     @Test fun namedStopKeepsTheOriginalRecordingBoundary() {
         val controls = RecordingControls("Sam")
         assertNull(controls.feed("sam", 100, 200))
