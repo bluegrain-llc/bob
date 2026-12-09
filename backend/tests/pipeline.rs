@@ -7982,3 +7982,63 @@ async fn failed_capture_retention_releases_only_the_retryable_reservation() {
         }
     }).await.expect("capture retry exceeded its local deadline");
 }
+
+#[tokio::test]
+async fn continuous_obd_large_wire_failures_page_without_loss_and_importers_preserve_state() {
+    use serde_json::{Value, json};
+    tokio::time::timeout(Duration::from_secs(30), async {
+        let f = Fixture::with_key("", Duration::ZERO, StatusCode::OK, "").await;
+        let dialog = uuid::Uuid::new_v4();
+        f.session(dialog, false).await;
+        let stream = uuid::Uuid::new_v4();
+        let path = format!("/v1/obd/sessions/{stream}");
+        let client = reqwest::Client::new();
+        let wire = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, vec![1_u8; 65536]);
+        for group in 0..4 {
+            let samples: Vec<_> = (1..=3).map(|n| json!({
+                "seq":group*3+n,"observed_at":"2026-12-08T12:00:00Z","status":"interrupted",
+                "raw_reply":"\u{1}".repeat(65536),"adapter_evidence":{"wire_reply_base64":wire}
+            })).collect();
+            let body = json!({"schema_version":1,"dialog":dialog,"state":"monitoring","samples":samples});
+            assert!(body.to_string().len() < 2*1024*1024);
+            assert_eq!(f.post_json(&path,body).await.status(),StatusCode::OK);
+        }
+        let mut before = None;
+        let mut retained = std::collections::BTreeSet::new();
+        let mut verified = std::collections::BTreeSet::new();
+        for _ in 0..13 {
+            let url = format!("{}{}{}",f.url,path,before.map(|n|format!("?before={n}")).unwrap_or_default());
+            let response = client.get(url).bearer_auth(&f.config.bearer_token).send().await.unwrap();
+            assert_eq!(response.status(),StatusCode::OK);
+            let bytes = response.bytes().await.unwrap();
+            assert!(bytes.len() < 2*1024*1024);
+            let page: Value = serde_json::from_slice(&bytes).unwrap();
+            for row in page["samples"].as_array().unwrap() {
+                assert_eq!(row["raw_reply"],"\u{1}".repeat(65536));
+                assert_eq!(row["adapter_evidence"]["wire_reply_base64"],wire);
+                assert!(retained.insert(row["seq"].as_i64().unwrap()));
+            }
+            for check in page["checks"].as_array().unwrap() { verified.insert(check["seq"].as_i64().unwrap()); }
+            let next = page["next_before_seq"].as_i64();
+            if let (Some(old),Some(new)) = (before,next) { assert!(new<old); }
+            before = next;
+            if before.is_none() { break; }
+        }
+        assert!(before.is_none());
+        assert_eq!(retained,(1..=12).collect());
+        assert_eq!(retained,verified);
+        // Another phone completes the session after this importing phone's last GET.
+        let complete = json!({"schema_version":1,"dialog":dialog,"state":"complete","samples":[]});
+        assert_eq!(f.post_json(&path,complete).await.status(),StatusCode::OK);
+        let view = json!({"id":uuid::Uuid::new_v4(),"session_id":stream,"revision":1,"format":"graph","requests":["0105"]});
+        let stale = json!({"schema_version":1,"dialog":dialog,"state":"monitoring","update_state":false,"samples":[],"views":[view]});
+        assert_eq!(f.post_json(&path,stale).await.status(),StatusCode::OK);
+        let saved: Value = client.get(format!("{}{}",f.url,path)).bearer_auth(&f.config.bearer_token).send().await.unwrap().json().await.unwrap();
+        assert_eq!(saved["state"],"complete");
+        assert_eq!(saved["views"].as_array().unwrap().len(),1);
+        let too_large = json!({"schema_version":1,"dialog":dialog,"state":"complete","samples":[{
+            "seq":13,"observed_at":"2026-12-08T12:00:00Z","status":"interrupted","raw_reply":"x".repeat(512*1024)
+        }]});
+        assert_eq!(f.post_json(&path,too_large).await.status(),StatusCode::BAD_REQUEST);
+    }).await.expect("bounded telemetry regression exceeded its deadline");
+}

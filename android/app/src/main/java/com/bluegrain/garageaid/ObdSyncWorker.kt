@@ -14,18 +14,32 @@ internal class ObdSyncWorker(context: Context, parameters: WorkerParameters) : C
         if(prefs.accountKey!=account) return Result.success()
         val checkpoints=applicationContext.getSharedPreferences("obd-sync-${account.take(24)}",Context.MODE_PRIVATE)
         val client=BackendClient(prefs)
+        val deadline=android.os.SystemClock.elapsedRealtime()+6*60*1000
         try {
             ObdTelemetry(applicationContext,account).use { store ->
                 val remote=JSONObject(client.json("/v1/obd/sessions")).getJSONArray("sessions")
                 for(r in 0 until remote.length()) {
                     check(prefs.accountKey==account)
                     val remoteSession=remote.getJSONObject(r)
-                    val detail=JSONObject(client.json("/v1/obd/sessions/${remoteSession.getString("id")}"))
-                    store.importSession(remoteSession,detail.getJSONArray("samples"),detail.optJSONArray("views") ?: org.json.JSONArray())
-                    store.saveChecks(remoteSession.getString("id"),detail.optJSONArray("checks") ?: org.json.JSONArray())
+                    val id=remoteSession.getString("id")
+                    val cursorKey="history-before-$id"
+                    syncObdHistory(checkpoints.getLong(cursorKey,0).takeIf { it>0 },checkpoints.getBoolean("history-complete-$id",false),
+                        load={ before ->
+                            check(prefs.accountKey==account)
+                            check(android.os.SystemClock.elapsedRealtime()<=deadline) { "OBD history will resume in the next synchronization" }
+                            JSONObject(client.json("/v1/obd/sessions/$id"+(before?.let { "?before=$it" } ?: "")))
+                        }, known={ seq -> store.sample(id,seq)!=null },
+                        retain={ detail ->
+                            val session=JSONObject(remoteSession.toString()).put("state",detail.getString("state"))
+                            store.importSession(session,detail.getJSONArray("samples"),detail.optJSONArray("views") ?: org.json.JSONArray())
+                            store.saveChecks(id,detail.optJSONArray("checks") ?: org.json.JSONArray())
+                        }, checkpoint={ next ->
+                            val edit=checkpoints.edit()
+                            if(next==null) edit.remove(cursorKey).putBoolean("history-complete-$id",true) else edit.putLong(cursorKey,next)
+                            check(edit.commit())
+                        })
                 }
                 var remaining=false
-                val deadline=android.os.SystemClock.elapsedRealtime()+6*60*1000
                 val sessions=store.sessions(all=true)
                 for(i in 0 until sessions.length()) {
                     val session=obdSessionTransport(sessions.getJSONObject(i)); val id=session.getString("id")
@@ -36,11 +50,11 @@ internal class ObdSyncWorker(context: Context, parameters: WorkerParameters) : C
                         if(android.os.SystemClock.elapsedRealtime()>deadline) { remaining=true; break }
                         check(prefs.accountKey==account)
                         val rows=store.batch(id,checkpoints.getLong(id,0))
-                        val receipt=JSONObject(client.json("/v1/obd/sessions/$id",JSONObject().put("schema_version",1).put("dialog",session.getString("dialog")).put("state",session.getString("state")).put("vehicle",session.optJSONObject("vehicle") ?: JSONObject.NULL).put("samples",rows).put("views",store.allViews(id))))
+                        val receipt=JSONObject(client.json("/v1/obd/sessions/$id",JSONObject().put("schema_version",1).put("dialog",session.getString("dialog")).put("state",session.getString("state")).put("update_state",store.ownsState(id)).put("vehicle",session.optJSONObject("vehicle") ?: JSONObject.NULL).put("samples",rows).put("views",store.allViews(id))))
                         check(receipt.getBoolean("accepted"))
                         store.saveChecks(id,receipt.optJSONArray("checks") ?: org.json.JSONArray())
                         if(rows.length()>0) check(checkpoints.edit().putLong(id,rows.getJSONObject(rows.length()-1).getLong("seq")).commit())
-                        if(rows.length()<50) break
+                        if(rows.length()==0 || !store.hasSamplesAfter(id,rows.getJSONObject(rows.length()-1).getLong("seq"))) break
                     }
                 }
                 if(remaining) return Result.retry()

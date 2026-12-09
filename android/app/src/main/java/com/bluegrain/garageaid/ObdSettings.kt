@@ -294,7 +294,20 @@ private enum class ReadingPage(val title: String) {
                                     status = "The capture is available to GarageAid for analysis. ID: ${receipt.getString("capture_id")}. The local copy is retained."
                                 } catch (e: Exception) {
                                     currentCoroutineContext().ensureActive(); error = true; status = e.obdMessage("The result is not confirmed. Check upload status before another attempt. The local capture is safe.")
-                                } finally { client.close(); busy = false }
+                                } finally {
+                                    client.close()
+                                    // IO may have saved an intent even when dispatcher return was cancelled.
+                                    // Reconcile that durable record before another Send can become available.
+                                    uploadLoaded = false
+                                    try {
+                                        reconcileObdUploadState({ store.uploadState(capture) }) { saved ->
+                                            uploadState = saved; uploadLoaded = true
+                                        }
+                                    } catch (e: Exception) {
+                                        error = true
+                                        status = "Could not check saved upload status. Reopen OBD-II to recover the saved capture."
+                                    } finally { busy = false }
+                                }
                             }
                         }) { Text(when (uploadState?.optString("status")) { null -> "Send capture to GarageAid"; "not_found" -> "Retry saved capture upload"; else -> "Check upload status" }) }
                     }

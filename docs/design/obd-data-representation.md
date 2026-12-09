@@ -246,6 +246,17 @@ remains stoppable. SQLite and owner-scoped server retention preserve each stream
 immutable vehicle snapshot; migrated legacy streams remain unbound. A car's
 identity never establishes adapter or ECU compatibility.
 
+Telemetry synchronization follows the server's `next_before_seq` cursor and
+retains progress across interrupted history downloads. Transfers retain full raw
+adapter evidence: samples are limited to 512 KiB, with at most 1 MiB of sample
+documents per page or Android upload batch. The existing 2 MiB request limit
+also covers presentation metadata. Imported sessions refresh their server state;
+their presentation uploads use `update_state=false` to preserve changes made by
+the recording phone. Existing clients that omit this flag retain their previous
+state-update behavior. These transfer changes require matching Android and backend
+updates; they do not deploy either component. Migration leaves legacy sessions
+without state ownership; new local acquisition establishes it explicitly.
+
 Native evidence offers all seven lenses and Owner/Mechanic detail. Signals reuse
 the existing graph/table samples, selection and gap rules. Fault/readiness views
 interpret only an explicitly uploaded saved snapshot via the existing source-checked
