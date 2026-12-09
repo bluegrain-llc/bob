@@ -93,6 +93,7 @@ class CarKnowledgeDeviceTest {
             val variant = InstrumentationRegistry.getArguments().getString("knowledgeVariant") ?: "phone"
             val out = File(context.getExternalFilesDir(null),"car-knowledge").apply { mkdirs() }
             fun shot(name: String) { device.waitForIdle(); device.takeScreenshot(File(out,"$variant-$name.png")) }
+            tap("Car knowledge")
             find("Download car knowledge"); shot("missing")
             tap("Download car knowledge")
             find("Check for knowledge updates"); shot("downloaded")
@@ -150,6 +151,7 @@ class CarKnowledgeDeviceTest {
                 }
                 File(context.filesDir,"car-knowledge/${CarKnowledgeStore.sha(account.toByteArray())}").deleteRecursively()
                 File(context.filesDir,"obd/${CarKnowledgeStore.sha(account.toByteArray())}").deleteRecursively()
+                File(context.filesDir,"vehicles/${CarKnowledgeStore.sha(account.toByteArray())}").deleteRecursively()
                 context.deleteDatabase("obd-stream-${account.take(24)}.db")
             }
         }

@@ -30,9 +30,7 @@ internal class ObdMonitoringService : Service() {
         val dialog = intent?.getStringExtra("dialog") ?: run { stopSelf(); return START_NOT_STICKY }
         val id = intent.getStringExtra("session") ?: run { stopSelf(); return START_NOT_STICKY }
         val vehicle = store.vehicle(id)
-        val finite = intent.getBooleanExtra("once",false)
-        if (vehicle == null && !finite || store.session(id)?.optString("dialog") != dialog ||
-            runCatching { ObdCaptureStore(this, account).workingVehicle(prefs) }.getOrNull() != vehicle) {
+        if (store.session(id)?.optString("dialog") != dialog || prefs.accountKey != account) {
             store.state(id,"interrupted"); stopSelf(); return START_NOT_STICKY
         }
         active.value = id
@@ -41,7 +39,7 @@ internal class ObdMonitoringService : Service() {
         val open = PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop = PendingIntent.getService(this,1,Intent(this,ObdMonitoringService::class.java).setAction("stop"),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = NotificationCompat.Builder(this,"obd-monitor").setSmallIcon(R.drawable.ui_obd).setContentTitle("OBD monitoring active")
-            .setContentText("${vehicle?.name ?: "Unassigned basic read"} · Readings are saved").setContentIntent(open).setOngoing(true).addAction(0,"Stop",stop).build()
+            .setContentText("${vehicle?.name ?: "No car selected"} · Readings are saved").setContentIntent(open).setOngoing(true).addAction(0,"Stop",stop).build()
         try { ServiceCompat.startForeground(this,41,notification,if(Build.VERSION.SDK_INT>=29)ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0) }
         catch(e: Exception) { store.state(id,"interrupted"); active.value=null; stopSelf(); return START_NOT_STICKY }
         wake = getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK,"GarageAid:OBD").apply { acquire(10*60*1000L) }
@@ -54,11 +52,19 @@ internal class ObdMonitoringService : Service() {
             var knowledge: CarKnowledgeSnapshot? = null
             val decoder = try {
                 if (vehicle == null) ObdDecoder.load(this@ObdMonitoringService) else {
-                    knowledge = CarKnowledgeDownloads.load(this@ObdMonitoringService, prefs, vehicle)
-                    ObdDecoder.fromKnowledge(knowledge!!)
+                    // A car supplies context; it must never gate standard OBD acquisition.
+                    try {
+                        knowledge = CarKnowledgeStore(this@ObdMonitoringService, account).installed(vehicle)
+                        knowledge?.let(ObdDecoder::fromKnowledge) ?: ObdDecoder.load(this@ObdMonitoringService)
+                    } catch (e: Exception) {
+                        currentCoroutineContext().ensureActive()
+                        knowledge = null
+                        GarageAidRuntime.status("Car knowledge is unavailable. Standard OBD readings remain available.")
+                        ObdDecoder.load(this@ObdMonitoringService)
+                    }
                 }
             } catch (e: Exception) {
-                if (e !is CancellationException && !stopRequested) GarageAidRuntime.status(e.message ?: "Car knowledge is unavailable. Download it in Vehicles before reading.")
+                if (e !is CancellationException && !stopRequested) GarageAidRuntime.status(e.message ?: "Standard OBD definitions are unavailable.")
                 store.state(id,if(stopRequested) "stopped" else if(e is CancellationException) "interrupted" else "decoder_unavailable")
                 active.value=null; revision.value++; ObdSyncWorker.schedule(this@ObdMonitoringService,account)
                 store.close(); stopSelf(); return@launch

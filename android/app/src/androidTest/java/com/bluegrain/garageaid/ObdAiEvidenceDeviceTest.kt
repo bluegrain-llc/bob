@@ -49,7 +49,7 @@ class ObdAiEvidenceDeviceTest {
                 store.focus(store.view(dialog,first,"summary",listOf("0105")).put("lens","SIGNALS"))
                 val opened = instrumentation.startActivitySync(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
                 activity = opened
-                instrumentation.runOnMainSync { opened.setContent { MaterialTheme { ObdEvidenceWorkspace(prefs,vehicle) {} } } }
+                instrumentation.runOnMainSync { opened.setContent { MaterialTheme { ObdEvidenceWorkspace(prefs,vehicle,{}) {} } } }
                 val device = UiDevice.getInstance(instrumentation)
                 assertTrue(device.wait(Until.hasObject(By.text("Read once")),5_000))
                 repeat(8) {

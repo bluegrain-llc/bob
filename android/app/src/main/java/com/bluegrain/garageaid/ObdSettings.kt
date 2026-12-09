@@ -15,17 +15,20 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 
-@Composable internal fun ObdSettings(prefs: GarageAidPreferences, vehicle: ObdVehicle, dismiss: () -> Unit) {
+@Composable internal fun ObdSettings(prefs: GarageAidPreferences, dismiss: () -> Unit, openVehicles: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val account = prefs.accountKey
-    LaunchedEffect(account, vehicle.id) {
-        try { CarKnowledgeDownloads.load(context, prefs, vehicle) }
-        catch (e: Exception) { currentCoroutineContext().ensureActive(); GarageAidRuntime.status(e.message ?: "Download car knowledge in Vehicles when connected. Saved evidence remains available.") }
+    var vehicle by remember(account) { mutableStateOf<ObdVehicle?>(null) }
+    var selectionLoaded by remember(account) { mutableStateOf(false) }
+    LaunchedEffect(account) {
+        try { vehicle = withContext(Dispatchers.IO) { VehicleStore(context, account).workingVehicle(prefs) } }
+        catch (e: Exception) { currentCoroutineContext().ensureActive(); GarageAidRuntime.status("Saved cars could not be loaded. OBD remains available without a car.") }
+        finally { selectionLoaded = true }
     }
     val connection = remember(account) { ObdConnectionState(context, prefs, scope) }
     val tick = readinessRevision()
-    var evidence by rememberSaveable(account, vehicle.id) { mutableStateOf(false) }
+    var evidence by rememberSaveable(account) { mutableStateOf(false) }
     var readings by rememberSaveable(account) { mutableStateOf(false) }
     val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     LaunchedEffect(connection, ObdGuide.invitationRevision) {
@@ -46,10 +49,10 @@ import org.json.JSONObject
         lifecycle.addObserver(observer); sync()
         onDispose { lifecycle.removeObserver(observer); ObdGuide.detach(connection); connection.dismissGuideProposal() }
     }
-    if (evidence) { ObdEvidenceWorkspace(prefs, vehicle) { evidence = false }; return }
+    if (evidence) { ObdEvidenceWorkspace(prefs, vehicle, openVehicles) { evidence = false }; return }
     if (readings) pages.SaveableStateProvider("readings:$account") {
-        ObdReadings(prefs, vehicle, connection, { evidence = true }) { readings = false }
-    } else ObdDongleSetup(prefs, connection, { connection.cancel(); dismiss() }, { readings = true }, "${vehicle.name} · ${vehicle.year}")
+        ObdReadings(prefs, vehicle, connection, { evidence = true }, openVehicles) { readings = false }
+    } else ObdDongleSetup(prefs, connection, { connection.cancel(); dismiss() }, { if (selectionLoaded) readings = true })
 }
 
 private enum class ReadingPage(val title: String) {
@@ -57,7 +60,7 @@ private enum class ReadingPage(val title: String) {
     RESULTS("Vehicle test results"), PLAN("Review read plan"), CAPTURE("Saved capture"), HELP("Vehicle setup help")
 }
 
-@Composable private fun ObdReadings(prefs: GarageAidPreferences, vehicle: ObdVehicle, connection: ObdConnectionState, openEvidence: () -> Unit, dismiss: () -> Unit) {
+@Composable private fun ObdReadings(prefs: GarageAidPreferences, vehicle: ObdVehicle?, connection: ObdConnectionState, openEvidence: () -> Unit, openVehicles: () -> Unit, dismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val account = prefs.accountKey
@@ -80,7 +83,7 @@ private enum class ReadingPage(val title: String) {
     var error by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val selected = vehicle
-    val cars = listOf(vehicle)
+    val cars = listOfNotNull(vehicle)
     val adapterReady = connection.ready && connection.savedCurrent
     val recovery = pending?.let { ObdCaptureRecovery(it) }
     val retryTarget = retryContext?.takeIf { it.first == pending?.toString() }?.second
@@ -93,9 +96,9 @@ private enum class ReadingPage(val title: String) {
         uploadState = pending?.let { withContext(Dispatchers.IO) { store.uploadState(it) } }
         uploadLoaded = true
     }
-    LaunchedEffect(connection.fingerprint, adapterReady, vehicle.id) { discovered = null; ecu = null }
+    LaunchedEffect(connection.fingerprint, adapterReady, vehicle?.id) { discovered = null; ecu = null }
 
-    LaunchedEffect(store, vehicle.id) {
+    LaunchedEffect(store, vehicle?.id) {
         try {
             pending = withContext(Dispatchers.IO) { store.latest(vehicle) }
             loaded = true
@@ -164,7 +167,7 @@ private enum class ReadingPage(val title: String) {
             ReadingPage.HELP -> helpReturn
         }
     }
-    if (reportsOpen) { ObdReports(prefs, pending, cars) { reportsOpen = false }; return }
+    if (reportsOpen) { ObdReports(prefs, pending) { reportsOpen = false }; return }
     RecoveryPage(::back) {
         key(page) {
         DongleScaffold(page.title, ::back, help = if (page != ReadingPage.HELP) ({ helpReturn = page; page = ReadingPage.HELP }) else null,
@@ -194,13 +197,14 @@ private enum class ReadingPage(val title: String) {
                     ReadingPage.HELP -> OutlinedButton(onClick = ::back, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Return to vehicle setup") }
                 }
             }) {
-            Text("${vehicle.name} · ${vehicle.year}", style = MaterialTheme.typography.titleMedium)
+            Text(vehicle?.let { "${it.name} · ${it.year}" } ?: "No car selected", style = MaterialTheme.typography.titleMedium)
             if (status.isNotBlank()) DongleNote(status, error)
             when (page) {
                 ReadingPage.PREPARE -> {
                     DongleHeading("Check the vehicle before reading", "This test opens a fresh adapter connection and requests ECU support. Pairing or saved settings alone do not confirm vehicle communication.")
+                    ObdCarRecommendation(vehicle, openVehicles)
                     SettingRow(R.drawable.ui_obd, "Explore OBD evidence", "Overview, signals, faults, readiness and coverage", openEvidence)
-                    if (pending != null) SettingRow(R.drawable.ui_obd, "Latest saved capture", "Evidence for ${vehicle.name}", { page = ReadingPage.CAPTURE })
+                    if (pending != null) SettingRow(R.drawable.ui_obd, "Latest saved capture", vehicle?.let { "Evidence for ${it.name}" } ?: "Evidence saved without a car", { page = ReadingPage.CAPTURE })
                     SettingRow(R.drawable.ui_devices, "Problem reports", "Review existing reports", { reportsOpen = true }, loaded && !busy)
                     Text("1. Park safely and keep the vehicle stationary.")
                     Text("2. Plug the adapter firmly into the vehicle’s OBD port and check its power light.")
@@ -258,7 +262,8 @@ private enum class ReadingPage(val title: String) {
                         }
                         Text(pending!!.getJSONObject("vehicle").let { v ->
                             val carName = cars.firstOrNull { it.reference == v.getString("reference") }?.name
-                            "Latest capture: ${carName ?: v.getString("reference")} · ${v.getString("dataset")} · ${v.getInt("year")} · ${pending!!.getJSONArray("events").length()} replies"
+                            val label = if (v.optString("reference") == "unassigned") "No car selected" else "${carName ?: v.getString("reference")} · ${v.getString("dataset")} · ${v.getInt("year")}"
+                            "Latest capture: $label · ${pending!!.getJSONArray("events").length()} replies"
                         }, style = MaterialTheme.typography.bodySmall)
                         if (!uploadLoaded) Text("Checking locally saved upload status…")
                         else if (uploadState?.optString("status") == "complete") Text("Upload confirmed. The local copy is retained. No second upload was sent.")
@@ -283,11 +288,7 @@ private enum class ReadingPage(val title: String) {
                                         } else status = "Upload outcome is not confirmed. The capture is saved locally; no upload was repeated."
                                         return@launch
                                     }
-                                    val reference = capture.getJSONObject("vehicle").getString("reference")
-                                    if (reference.startsWith("vehicle:")) {
-                                        val car = cars.firstOrNull { it.reference == reference } ?: throw IllegalStateException("The capture car was not found. Refresh the list.")
-                                        client.json("/v1/diagnostics/vehicles", car.json())
-                                    }
+                                    registerObdCaptureVehicle(context, prefs, client, capture)
                                     check(prefs.accountKey == account) { "The account changed. Open OBD-II again." }
                                     val operation = withContext(Dispatchers.IO) { if (prior != null) store.resumeUpload(capture, prior) else store.beginUpload(capture) }
                                     uploadState = operation
@@ -304,7 +305,7 @@ private enum class ReadingPage(val title: String) {
 
                 }
                 ReadingPage.HELP -> {
-                    DongleHeading("Help with vehicle setup", "Your working vehicle was set before OBD. Use the local steps to test ECU support, review the read plan and save evidence. AI explanations cannot start a read or upload.")
+                    DongleHeading("Help with vehicle setup", "A saved car is optional. Use the local steps to test ECU support, review the read plan and save evidence. AI explanations cannot start a read or upload.")
                     val saved = recovery.takeIf { helpReturn == ReadingPage.CAPTURE }
                     if (saved?.interrupted == true) {
                         DongleNote("${saved.title}. ${saved.explanation}", true)

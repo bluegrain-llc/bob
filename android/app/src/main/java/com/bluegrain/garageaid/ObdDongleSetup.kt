@@ -139,7 +139,7 @@ import androidx.compose.ui.unit.dp
 }
 
 @Composable internal fun ObdDongleSetup(
-    prefs: GarageAidPreferences, connection: ObdConnectionState, close: () -> Unit, vehicle: () -> Unit, vehicleName: String,
+    prefs: GarageAidPreferences, connection: ObdConnectionState, close: () -> Unit, readings: () -> Unit,
 ) {
     val context = LocalContext.current
     val d = connection.draft
@@ -257,7 +257,7 @@ import androidx.compose.ui.unit.dp
                     DonglePage.REVIEW -> {
                         DongleAction("Save connection settings", connection.ready, connection::save)
                         if (connection.ready && d.receipt != null && connection.savedCurrent)
-                            TextButton(onClick = vehicle, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Test vehicle connection") }
+                            TextButton(onClick = readings, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Test vehicle connection") }
                         if (!connection.ready) TextButton(onClick = { go(connection.unfinishedPage()) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Continue unfinished setup") }
                     }
                     DonglePage.ADDRESS -> DongleAction("Use this address") {
@@ -273,7 +273,6 @@ import androidx.compose.ui.unit.dp
                     DonglePage.PAIR -> if (d.transport == "ble") "CX connection" else "Android pairing"; DonglePage.USB_ACCESS -> "USB access"
                     DonglePage.SERIAL -> "Connection settings"; DonglePage.NETWORK -> "Adapter network"; DonglePage.ENDPOINT -> "TCP address"; else -> "Review"
                 })
-            Text(vehicleName, style = MaterialTheme.typography.titleMedium)
             when (d.page) {
                 DonglePage.OVERVIEW -> {
                     if (d.receipt == null && d.adapter.isBlank()) {
@@ -286,7 +285,7 @@ import androidx.compose.ui.unit.dp
                         DongleNote(if (!connection.savedCurrent) "These changes are not saved yet. Review and save them before testing a vehicle." else if (connection.ready) "Phone-side configuration ready. Vehicle communication is not established by this page." else "Connection needs attention. Saved settings and captures are kept.")
                         SettingRow(R.drawable.ui_devices, "Connection type", DongleTransport.from(d.transport).title, { go(DonglePage.TYPE) })
                         SettingRow(R.drawable.ui_settings, "Connection details", "Address, serial speed and supported profiles", { go(DonglePage.DETAILS) })
-                        SettingRow(R.drawable.ui_obd, "Vehicle & readings", "Test this vehicle or review saved captures", vehicle)
+                        SettingRow(R.drawable.ui_obd, "OBD readings", "Test ECU support or review saved captures", readings)
                     }
                 }
                 DonglePage.TYPE -> {

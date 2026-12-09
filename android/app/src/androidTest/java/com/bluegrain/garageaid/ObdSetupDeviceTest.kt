@@ -162,7 +162,7 @@ class ObdSetupDeviceTest {
         assertEquals(35001, prefs.obdPort)
         assertEquals(0, server.requestCount)
         // A new connect request opens configuration even from the vehicle workspace.
-        tap("Vehicle & readings"); find("Check the vehicle before reading")
+        tap("OBD readings"); find("Check the vehicle before reading")
         assertNull(kotlinx.coroutines.runBlocking { ObdGuide.snapshot(prefs) })
         GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("obd-guide"))
         find("Your adapter is configured")
@@ -370,7 +370,7 @@ class ObdSetupDeviceTest {
                 ObdSetupEvent("2026-12-08T00:00:01Z", "0100", "SEARCHING...\rUNABLE TO CONNECT\r", true),
                 ObdSetupEvent("2026-12-08T00:00:02Z", "ATDPN", "A0\r", true)),
             "Vehicle protocol could not be identified"), draft.target + "|")
-        recreate(); find("Your adapter is configured"); tap("Vehicle & readings"); tap("Latest saved capture")
+        recreate(); find("Your adapter is configured"); tap("OBD readings"); tap("Latest saved capture")
         find("Adapter could not connect to the vehicle"); find("Retry snapshot"); shot("saved-failure")
         assertEquals(saved.toString(), store.load()!!.toString()); assertEquals(0, backend.requestCount)
         tap("Help"); find("Help with vehicle setup"); find("Ask AI for setup help"); shot("saved-help")
@@ -418,7 +418,7 @@ class ObdSetupDeviceTest {
             prefs.saveObdConnection(DongleDraft(transport = "tcp", adapter = receipt.adapter, host = receipt.host, port = receipt.port,
                 wifiAcknowledged = true, receipt = receipt))
             recreate()
-            find("Your adapter is configured"); tap("Vehicle & readings")
+            find("Your adapter is configured"); tap("OBD readings")
             find("Check the vehicle before reading"); shot("vehicle-test")
             assertTrue(commands.isEmpty()); assertEquals(0, backend.requestCount)
             assertNull(freshSetupNode(device, By.text("Choose a vehicle"), 300))

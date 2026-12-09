@@ -193,7 +193,7 @@ chips state that files are local until the next question is sent.
 
 ### Focused action strip
 
-The conversation action strip uses a center-snapping horizontal `LazyRow`. Photo, video, voice, typing and file attachment share the ordered strip; navigation belongs to the menu. Scrolling changes focus without executing an action. Tapping a neighboring action scrolls it into focus; tapping the focused action activates it. Focus and the short caption update as the nearest icon crosses the center. Neighbor taps and release snaps use a 140 ms decelerating tween without an inertial approach; the focused circle changes size in 100 ms. Android Remove animations makes these transitions immediate. A moving strip cannot execute an action. A short action label and English voice hint remain visible above the strip in an opaque inverse-surface container, including `«Bob, photo»`. The hint reserves layout space below the conversation so it does not cover messages, and updates when the focused action or its command changes. It is suppressed while navigation is open and returns when navigation closes. Conversation and strip gestures have separate hit regions. Voice action copy changes with stopped, asleep and awake states. After setup, the stopped-state hint explains how to enable the microphone; finishing setup itself never starts listening.
+The conversation action strip uses a center-snapping horizontal `LazyRow`. Photo, video, voice, typing, file attachment and Cars share the ordered strip; navigation belongs to the menu. Scrolling changes focus without executing an action. Tapping a neighboring action scrolls it into focus; tapping the focused action activates it. Focus and the short caption update as the nearest icon crosses the center. Neighbor taps and release snaps use a 140 ms decelerating tween without an inertial approach; the focused circle changes size in 100 ms. Android Remove animations makes these transitions immediate. A moving strip cannot execute an action. A short action label and English voice hint remain visible above the strip in an opaque inverse-surface container, including `«Bob, photo»`. The hint reserves layout space below the conversation so it does not cover messages, and updates when the focused action or its command changes. It is suppressed while navigation is open and returns when navigation closes. Conversation and strip gestures have separate hit regions. Voice action copy changes with stopped, asleep and awake states. After setup, the stopped-state hint explains how to enable the microphone; finishing setup itself never starts listening.
 
 ### File attachments and management
 
@@ -236,3 +236,19 @@ Selected observations and history cutoffs persist for both the user and AI;
 Latest readings resumes the current window. Decoder disagreements appear as
 explicit notices while preserving original observations.
 See [the shared-view contract](docs/design/obd-shared-views.md).
+
+
+## Independent car profiles
+
+Cars opens from the car icon in the conversation's bottom action strip or the
+navigation menu. Flat car rows separate selection from an explicit edit icon.
+The editor contains Make, Model, Year, VIN and Notes, with native outlined fields
+and a Save car action. VIN camera/photo controls remain disabled and explicitly
+labeled unavailable; manual entry is supported. Car knowledge opens separately
+from each saved profile. The list and editor use a bounded reading width on
+tablets and scroll with large text and the keyboard.
+
+Adapter configuration opens without a car. Before starting readings, a quiet
+recommendation links to the separate Cars screen. Selection or editing applies
+to future sessions; it never relabels saved evidence or interrupts active
+monitoring. No car is a valid selection for finite reads and monitoring.

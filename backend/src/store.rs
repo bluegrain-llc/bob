@@ -32,6 +32,20 @@ impl Store {
           CREATE TABLE IF NOT EXISTS events(owner TEXT NOT NULL, id TEXT NOT NULL, fingerprint TEXT NOT NULL, result TEXT NOT NULL, PRIMARY KEY(owner,id));
           UPDATE turns SET status='cancelled' WHERE status='running';
           DELETE FROM confirmations;")?;
+        // Add profile columns to existing installations without rewriting car or capture IDs.
+        let columns = {
+            let mut statement = db.prepare("PRAGMA table_info(vehicles)")?;
+            statement
+                .query_map([], |row| row.get::<_, String>(1))?
+                .collect::<Result<Vec<_>, _>>()?
+        };
+        for column in ["make", "model", "vin", "notes"] {
+            if !columns.iter().any(|name| name == column) {
+                db.execute_batch(&format!("ALTER TABLE vehicles ADD COLUMN {column} TEXT"))?;
+            }
+        }
+        db.execute_batch("CREATE TABLE IF NOT EXISTS vehicle_versions(owner TEXT NOT NULL,id TEXT NOT NULL,dataset TEXT NOT NULL,year INTEGER NOT NULL,PRIMARY KEY(owner,id,dataset,year));
+          INSERT OR IGNORE INTO vehicle_versions SELECT owner,id,dataset,year FROM vehicles;")?;
         db.execute(
             "INSERT OR IGNORE INTO users VALUES(?1,?2)",
             params![Uuid::new_v4().to_string(), token_hash],

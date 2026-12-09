@@ -11,10 +11,11 @@ Mode: Operate. Extend the existing Android Material 3 cobalt/slate system.
 Authority: approved code-led browser drafts in design/obd-data, translated into
 native Compose rather than browser styling. Equal owner and mechanic emphasis.
 
-Vehicle selection belongs to the preceding Vehicles workspace. Every OBD entry
-requires an account-scoped working vehicle. OBD receives that context and shows
-its identity read-only: no picker, registration form, or change-car action.
-Sessions retain their original vehicle snapshot. Legacy sessions stay unbound.
+Vehicle selection is optional and recommended when starting OBD work. Adapter
+setup, finite reads and monitoring work without a car. A separate Cars workspace
+owns selection, registration and edits; a car icon in the conversation action strip
+opens it. Sessions retain their original vehicle snapshot, including no-car state.
+Changes to car profiles or selection apply only to future work.
 
 Seven evidence lenses: overview, faults, signals, readiness, comparison, costs,
 coverage. Use real retained evidence only. Explain unavailable source/acquisition
@@ -42,9 +43,8 @@ OWN-WORLD: inherit native Material 3 cobalt/slate roles, Roboto, quiet rows,
 24dp page insets and 48dp actions. No new visual identity or raster assets.
 STORY: select a car, see whether knowledge is saved, download/update or remove
 it, and prepare a private package issue without needing an adapter capture.
-FIRST VIEWPORT: retain the vehicle picker and Open OBD action. Place knowledge
-availability and package actions immediately below the selected vehicle's work
-actions; expand issue drafting inline with review before explicit submission.
+FIRST VIEWPORT: retain the separate car list. Place knowledge
+availability and package actions behind an explicit Car knowledge action; expand issue drafting inline with review before explicit submission.
 FORM: seed: none (pinned), “for user car info is a single package”. Async state
 changes use native progress indicators; errors keep saved packages and drafts.
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.
@@ -58,3 +58,25 @@ download/offline reuse/report/removal scenarios passed after the fixes.
 Existing DESIGN.md matches the inherited Material system and remains unchanged.
 No raster assets or native design detector were used. Synthetic fixtures prove
 software behavior only; physical vehicle fitment remains unverified.
+
+
+## Direction contract: independent cars and OBD
+
+THESIS: a car is optional context for diagnostic work; managing a car never
+requires an adapter and configuring an adapter never requires a car.
+OWN-WORLD: extend cobalt/slate Material 3, native type, quiet rows, 24dp insets,
+48dp actions and a bounded 640dp reading width. Workshop light follows the system
+light/dark scheme. No raster imagery or new visual identity.
+STORY: open Cars from the bottom conversation action strip, choose no car or a
+saved car, add or edit Make, Model, Year, VIN and Notes, then return to work.
+Manual VIN entry works; camera/photo scan controls explicitly say unavailable.
+FIRST VIEWPORT: Cars title and close/back, selected-context explanation, an Add
+car action, No car selection and flat car rows with independent edit actions.
+The editor presents the five fields, VIN tools beside VIN and a clear Save car.
+OBD configuration shows no car identity; reading entry recommends an optional
+car with a separate-screen action and leaves read actions available.
+FORM: seed: none (pinned), “split them completely” and “picking a car is done in a
+separate UI”. Native navigation is the signature interaction: return to the exact
+entry surface without launching any acquisition. Native focus and progress
+feedback respect Remove animations and preserve drafts through recreation.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.

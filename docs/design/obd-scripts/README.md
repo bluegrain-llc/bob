@@ -30,6 +30,6 @@ Normal app builds keep the existing native path. `-PgarageaidObdScripts=true` en
 
 Scripts contain JavaScript source and JSON metadata. Rhino, Java/native libraries, Android APIs, new USB chip support and bridge primitives still require an app upgrade. The app sends no account credentials or arbitrary network capability into the script.
 
-The [binding onboarding rules](../onboarding.md#binding-product-rules) continue to apply. Basic standard reads need no make/model/year; vehicle-bound historical evidence and continuous monitoring retain their identity requirements. Provider fallback never replays accepted device actions.
+The [binding onboarding rules](../onboarding.md#binding-product-rules) continue to apply. Basic standard reads need no make/model/year; continuous monitoring also works without a car; vehicle-bound historical reports retain their identity requirements. Provider fallback never replays accepted device actions.
 
 Google's [Device and Network Abuse policy](https://support.google.com/googleplay/android-developer/answer/16559646) includes an interpreted-code exception with indirect Android API access. This architecture intends to fit that boundary; signatures and tests do not guarantee Play approval. It downloads no DEX, JAR or native library.

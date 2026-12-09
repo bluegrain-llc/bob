@@ -138,7 +138,8 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
         RailAction("video",R.drawable.ui_video,if(state.activity==InteractionActivity.RECORDING)"Stop video" else "Record video",if(state.activity==InteractionActivity.RECORDING)"${state.helperName}, stop video" else "${state.helperName}, video"),
         RailAction("voice",R.drawable.ui_mic,if(state.textOnly)"Enable voice input" else if(!state.running)"Start GarageAid" else if(state.mode==ListeningMode.ASLEEP)"Wake GarageAid" else "Sleep mode",if(state.textOnly)"Tap to enable the microphone" else if(!state.running)"Tap to enable the microphone" else if(state.mode==ListeningMode.ASLEEP)"${state.helperName}, wake up" else "${state.helperName}, sleep"),
         RailAction("typing",R.drawable.ui_keyboard,"Type a question","${state.helperName}, text"),
-        RailAction("attach",R.drawable.ui_attach,"Attach files","Choose from Android Files"))
+        RailAction("attach",R.drawable.ui_attach,"Attach files","Choose from Android Files"),
+        RailAction("vehicles",R.drawable.ui_car,"Cars","Choose, add or edit a car"))
     val list=rememberLazyListState(initialFirstVisibleItemIndex=2)
     var savedFocus by rememberSaveable { mutableIntStateOf(2) }
     val focused=savedFocus.takeIf { it in actions.indices } ?: 2

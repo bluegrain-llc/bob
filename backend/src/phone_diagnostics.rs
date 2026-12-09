@@ -157,7 +157,11 @@ fn validate_with_module_requests(c: &Capture, module_requests: &[String]) -> Res
             .dataset
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b))
-        || !(2000..=2099).contains(&c.vehicle.year)
+        || if c.vehicle.reference == "unassigned" {
+            c.vehicle.dataset != "unassigned" || c.vehicle.year != 0
+        } else {
+            !(1886..=2099).contains(&c.vehicle.year)
+        }
         || c.adapter.trim().is_empty()
         || c.adapter.len() > 256
         || c.adapter.chars().any(char::is_control)
@@ -639,6 +643,25 @@ mod tests {
     fn payload() -> Value {
         json!({"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"car","dataset":"Ford-F-150","year":2000},"adapter":"ELM TCP, unverified","events":[{"observed_at":"2026-12-07T12:00:00Z","protocol":2,"request":"010C","text":"NO DATA\r"}]})
     }
+    #[test]
+    fn unassigned_capture_has_explicit_absent_identity() {
+        let mut doc = payload();
+        doc["vehicle"] = json!({"reference":"unassigned","dataset":"unassigned","year":0});
+        validate_value(&doc).unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let retained = retain(
+            root.path(),
+            "owner",
+            serde_json::from_value(doc.clone()).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(retained["vehicle_claim"], doc["vehicle"]);
+        doc["vehicle"]["dataset"] = json!("Ford-Explorer");
+        assert!(validate_value(&doc).is_err());
+        doc["vehicle"] = json!({"reference":"vehicle:123","dataset":"Ford-Explorer","year":0});
+        assert!(validate_value(&doc).is_err());
+    }
+
     #[test]
     fn adapter_wire_evidence_is_bounded_and_retained_without_verification_claims() {
         let mut doc = payload();

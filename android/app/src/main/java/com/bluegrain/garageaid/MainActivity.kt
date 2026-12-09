@@ -259,9 +259,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (destination == "obd") {
-            val car = runCatching { ObdCaptureStore(this, prefs.accountKey).workingVehicle(prefs) }.getOrNull()
-            if (car == null) { setting = null; navigate("vehicles") }
-            else { navigate("devices"); setting = "obd" }
+            setting = "obd"
             return
         }
         val target = if (destination == "typing") "dialog" else destination
@@ -360,7 +358,7 @@ class MainActivity : ComponentActivity() {
                         val title = when (page) {
                             "sessions" -> "Dialogs"; "media" -> "Media"; "configuration" -> "Settings"; "devices" -> "Devices"; else -> "GarageAid"
                         }
-                        if (page != "dialog") PageBar(title, ::goBack) {
+                        if (page !in setOf("dialog", "vehicles")) PageBar(title, ::goBack) {
                             if (page == "devices") {
                                 GarageAidIconButton(R.drawable.ui_plus, "Add device", { setting = "add-device" })
                             }
@@ -397,7 +395,7 @@ class MainActivity : ComponentActivity() {
                         Box(Modifier.weight(1f).fillMaxWidth().navigationSwipe(enabled = page == "dialog", towardsLeft = true, onSwipe = openNavigation)) {
                             when (page) {
                                 "configuration" -> Configuration(prefs, settingsRevision) { key -> if (key == "devices") navigate("devices") else if (key == "voice-config") { navigate("dialog"); awakeCommand("${prefs.helperName}, setup") } else setting = key }
-                                "vehicles" -> VehiclesScreen(prefs) { navigate("obd") }
+                                "vehicles" -> VehiclesScreen(prefs, ::goBack, ::goBack)
                                 "devices" -> DevicesScreen(state)
                                 "sessions" -> Dialogs(state, { id -> navigate("dialog"); awakeCommand("@select:$id") }, { title -> navigate("dialog"); awakeCommand("@new:$title") }, { id -> awakeCommand("@close-session:$id") }, { id -> deleteDialog = state.sessions.firstOrNull { it.id == id } }, { query -> awakeCommand("Find a dialog about $query") })
                                 else -> Conversation(state, ::awakeCommand) { request ->
@@ -430,7 +428,14 @@ class MainActivity : ComponentActivity() {
         deleteDialog?.let { item -> AlertDialog(onDismissRequest = { deleteDialog = null }, title = { Text("Delete dialog?") }, text = { Text("«${item.title}»\n\nThe conversation will be deleted. Photos and videos will remain in Media.") }, confirmButton = { TextButton(onClick = { deleteDialog = null; awakeCommand("@delete-session:${item.id}") }) { Text("Continue") } }, dismissButton = { TextButton(onClick = { deleteDialog = null }) { Text("Cancel") } }) }
         if (setting == "helper-name") HelperNameDialog()
         else if (showSettings && !showHelperSetup) SettingsDialog()
-        setting?.let { key -> if (key == "helper-name") Unit else if (key in listOf("recognition", "server")) FocusedSettings(key) else SettingSheet(key, state) }
+        val obdPageState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+        LaunchedEffect(setting) { if (setting !in setOf("obd", "vehicle-picker")) obdPageState.removeState("obd") }
+        setting?.let { key ->
+            if (key == "helper-name") Unit
+            else if (key in listOf("recognition", "server")) FocusedSettings(key)
+            else if (key == "obd") obdPageState.SaveableStateProvider("obd") { SettingSheet(key, state) }
+            else SettingSheet(key, state)
+        }
     }
 
     @Composable private fun HelperNameDialog() {
@@ -513,9 +518,13 @@ class MainActivity : ComponentActivity() {
     @Composable private fun FocusedSettings(kind: String) { SettingsDialog(kind) }
     @Composable private fun SettingSheet(key: String, state: GarageAidState) {
         if (key == "obd") {
-            val car = remember(prefs.accountKey) { runCatching { ObdCaptureStore(this, prefs.accountKey).workingVehicle(prefs) }.getOrNull() }
-            if (car != null) ObdSettings(prefs, car) { setting = null }
-            else LaunchedEffect(Unit) { setting = null; navigate("vehicles") }
+            ObdSettings(prefs, dismiss = { setting = null }, openVehicles = { setting = "vehicle-picker" })
+            return
+        }
+        if (key == "vehicle-picker") {
+            RecoveryPage({ setting = "obd" }) {
+                VehiclesScreen(prefs, onBack = { setting = "obd" }, onSelected = { setting = "obd" })
+            }
             return
         }
         if (key in setOf("voice-check", "camera-recovery", "storage", "connections")) {

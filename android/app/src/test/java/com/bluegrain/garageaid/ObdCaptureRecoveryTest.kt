@@ -54,6 +54,14 @@ class ObdCaptureRecoveryTest {
         raw.getJSONObject("acquisition").put("failure", "Selected ECU did not provide a complete support reply. Test vehicle connection again")
         assertNull(obdRetryEcu(raw, "classic|a", "classic|a", car))
     }
+    @Test fun unassignedRetryKeepsItsOriginalContextWithoutRequiringACar() {
+        val raw = capture().put("vehicle", JSONObject().put("reference", "unassigned").put("dataset", "unassigned").put("year", 0))
+        assertEquals(ObdEcu(3, "486B00"), obdRetryEcu(raw, "tcp|a", "tcp|a", null))
+        assertNull(obdRetryEcu(raw, "tcp|a", "tcp|b", null))
+        assertNull(obdRetryEcu(raw, "tcp|a", "tcp|a", car))
+        raw.getJSONObject("vehicle").put("reference", car.reference)
+        assertNull(obdRetryEcu(raw, "tcp|a", "tcp|a", null))
+    }
     @Test fun helpUsesBoundedFactsAndExcludesRawVehicleAndSetupPayloads() {
         val raw = capture(failure = "private failure VIN ".repeat(1000))
         raw.getJSONObject("acquisition").put("ecu", "private ECU VIN ".repeat(1000))

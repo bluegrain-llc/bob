@@ -8,39 +8,18 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
 
-internal data class ObdVehicle(val id: String, val name: String, val dataset: String, val year: Int) {
-    init {
-        require(UUID.fromString(id).toString() == id && name.isNotBlank() && name.toByteArray().size <= 128 && name.none(Char::isISOControl))
-        require(Regex("[A-Za-z0-9_.-]{1,128}").matches(dataset) && year in 2000..2099)
-    }
-    val reference get() = "vehicle:$id"
-    fun json() = JSONObject().put("id", id).put("name", name).put("dataset", dataset).put("year", year)
-    companion object {
-        fun from(json: JSONObject) = ObdVehicle(json.getString("id"), json.getString("name"), json.getString("dataset"), json.getInt("year"))
-    }
-}
-
 /** Pending upload is scoped to the configured backend account. */
-internal class ObdCaptureStore(private val directory: File) {
-    constructor(context: Context, account: String) : this(File(context.filesDir, "obd/${digest(account.toByteArray())}"))
+internal class ObdCaptureStore(private val directory: File, private val vehicleStore: VehicleStore = VehicleStore(directory)) {
+    constructor(context: Context, account: String) : this(File(context.filesDir, "obd/${digest(account.toByteArray())}"), VehicleStore(context, account))
     private val pending get() = AtomicFile(File(directory, "pending.json"))
-    private val garage get() = AtomicFile(File(directory, "vehicles.json"))
-    fun vehicles(): List<ObdVehicle> {
-        if (!garage.baseFile.exists()) return emptyList()
-        val rows = JSONArray(garage.openRead().use { it.readBytes().toString(Charsets.UTF_8) })
-        return (0 until rows.length()).map { ObdVehicle.from(rows.getJSONObject(it)) }
-    }
-    fun saveVehicles(vehicles: List<ObdVehicle>) {
-        check(directory.mkdirs() || directory.isDirectory)
-        val rows = JSONArray()
-        vehicles.forEach { rows.put(it.json()) }
-        write(garage, rows.toString().toByteArray(Charsets.UTF_8))
-    }
-    fun workingVehicle(prefs: GarageAidPreferences): ObdVehicle? = vehicles().firstOrNull { it.id == prefs.workingVehicleId }
-    fun latest(vehicle: ObdVehicle): JSONObject? = directory.listFiles().orEmpty()
+    // Compatibility entry points; vehicle management owns its independent store.
+    fun vehicles(): List<ObdVehicle> = vehicleStore.vehicles()
+    fun saveVehicles(vehicles: List<ObdVehicle>) = vehicleStore.saveVehicles(vehicles)
+    fun workingVehicle(prefs: GarageAidPreferences): ObdVehicle? = vehicleStore.workingVehicle(prefs)
+    fun latest(vehicle: ObdVehicle?): JSONObject? = directory.listFiles().orEmpty()
         .filter { Regex("[a-f0-9]{64}\\.json").matches(it.name) }.sortedByDescending { it.lastModified() }
         .firstNotNullOfOrNull { file -> runCatching { JSONObject(file.readText()) }.getOrNull()?.takeIf {
-            it.optJSONObject("vehicle")?.optString("reference") == vehicle.reference
+            it.optJSONObject("vehicle")?.optString("reference") == (vehicle?.reference ?: "unassigned")
         } }
     fun load(): JSONObject? = if (pending.baseFile.exists()) JSONObject(pending.openRead().use { it.readBytes().toString(Charsets.UTF_8) }) else null
     private fun uploadFile(capture: JSONObject) = AtomicFile(File(directory, "upload-${digest(capture.toString().toByteArray(Charsets.UTF_8))}.json"))
@@ -72,15 +51,15 @@ internal class ObdCaptureStore(private val directory: File) {
             JSONObject(file.openRead().use { it.readBytes().toString(Charsets.UTF_8) }).getString("target")
         } catch (_: Exception) { null } // Unreadable context requires an explicit new discovery.
     }
-    fun save(vehicle: ObdVehicle, read: ObdRead, retryTarget: String? = null): JSONObject {
-        ObdVehicle.from(vehicle.json())
+    fun save(vehicle: ObdVehicle?, read: ObdRead, retryTarget: String? = null): JSONObject {
+        vehicle?.let { ObdVehicle.from(it.json()) }
         val events = JSONArray()
         read.events.forEach { event -> events.put(JSONObject().put("observed_at", event.observedAt)
             .put("protocol", event.protocol).put("request", event.request).put("text", event.text).also {
                 if (event.adapterEvidence.isNotEmpty()) it.put("adapter_evidence", JSONObject(event.adapterEvidence))
             }) }
         val capture = JSONObject().put("schema_version", 1).put("origin", "local_reader_unverified")
-            .put("vehicle", JSONObject().put("reference", vehicle.reference).put("dataset", vehicle.dataset).put("year", vehicle.year))
+            .put("vehicle", JSONObject().put("reference", vehicle?.reference ?: "unassigned").put("dataset", vehicle?.dataset ?: "unassigned").put("year", vehicle?.year ?: 0))
             .put("adapter", read.adapter).put("events", events).put("provenance", obdProvenance())
         if (read.selectedEcu != null || read.setupEvents.isNotEmpty()) {
             capture.put("acquisition", JSONObject().put("protocol", read.selectedEcu?.protocol ?: read.discoveredProtocol ?: JSONObject.NULL)

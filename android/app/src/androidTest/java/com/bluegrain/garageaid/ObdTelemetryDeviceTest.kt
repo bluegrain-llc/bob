@@ -49,7 +49,7 @@ class ObdTelemetryDeviceTest {
             ObdMonitoringService.selectedMetrics.value = ObdPlan.metrics.filter { it.request == "0105" }
             ObdTelemetry(context, prefs.accountKey).use { store ->
                 prefs.workingVehicleId = ""
-                val id = store.create(java.util.UUID.randomUUID().toString())
+                val id = store.create("fixture")
                 ObdMonitoringService.start(context, "fixture", id, once = true)
                 val until = System.currentTimeMillis() + 20000
                 while (store.session(id)?.optString("state") != "complete" && System.currentTimeMillis() < until) Thread.sleep(100)
@@ -66,6 +66,94 @@ class ObdTelemetryDeviceTest {
             ObdMonitoringService.selectedMetrics.value = oldMetrics
             val edit = settings.edit().clear()
             before.forEach { (k,v) -> when(v) { is String -> edit.putString(k,v); is Boolean -> edit.putBoolean(k,v); is Int -> edit.putInt(k,v); is Long -> edit.putLong(k,v); is Float -> edit.putFloat(k,v) } }; edit.commit()
+        }
+    }
+
+    @Test fun monitoringWithoutACarKeepsItsUnassignedSnapshotAfterSelectionAndEdit() {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidTelemetryE2E") == "true")
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val settings = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
+        val previous = settings.all.toMap()
+        val runtime = GarageAidRuntime.state.value
+        val oldMetrics = ObdMonitoringService.selectedMetrics.value
+        val server = java.net.ServerSocket(0).apply { soTimeout = 1000 }
+        val running = java.util.concurrent.atomic.AtomicBoolean(true)
+        val socketRef = java.util.concurrent.atomic.AtomicReference<java.net.Socket?>(null)
+        val failure = java.util.concurrent.atomic.AtomicReference<Exception?>(null)
+        val thread = kotlin.concurrent.thread {
+            while (running.get()) try {
+                server.accept().use { socket ->
+                    socketRef.set(socket); socket.soTimeout = 2000
+                    val input = socket.getInputStream(); val output = socket.getOutputStream()
+                    while (running.get()) {
+                        val command = StringBuilder()
+                        while (true) { val value = input.read(); if (value < 0) return@use; if (value == 13) break; command.append(value.toChar()) }
+                        val response = when (command.toString()) {
+                            "ATDPN" -> "A6\r"
+                            "0100" -> "7E8 06 41 00 08 00 00 00\r"
+                            "0105" -> "7E8 03 41 05 82\r"
+                            "03", "07", "0A" -> "NO DATA\r"
+                            else -> "OK\r"
+                        }
+                        output.write((response + ">").toByteArray()); output.flush()
+                    }
+                }
+            } catch (_: java.net.SocketTimeoutException) {
+                // Bounded accept/read lets cleanup terminate without a leaked fixture thread.
+            } catch (e: java.io.IOException) { if (running.get()) failure.set(e) }
+        }
+        var activity: android.app.Activity? = null
+        var account = ""
+        var sessionId: String? = null
+        fun awaitState(predicate: () -> Boolean) {
+            val deadline = System.currentTimeMillis() + 20000
+            while (!predicate() && System.currentTimeMillis() < deadline) Thread.sleep(100)
+            assertTrue("Timed out waiting for OBD state", predicate())
+        }
+        try {
+            val prefs = GarageAidPreferences(context)
+            prefs.saveServer("http://127.0.0.1:19891", "unassigned-monitor-" + java.util.UUID.randomUUID())
+            account = prefs.accountKey
+            prefs.finishSetup(); prefs.workingVehicleId = ""
+            prefs.obdTransport = "tcp"; prefs.obdHost = "127.0.0.1"; prefs.obdPort = server.localPort
+            GarageAidRuntime.state.value = GarageAidState(needsResume = true)
+            activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            val dialog = java.util.UUID.randomUUID().toString()
+            fun request(operation: String, id: String = "") = kotlinx.coroutines.runBlocking {
+                ObdTelemetryActions.execute(context, prefs, dialog, "obd.monitor", JSONObject()
+                    .put("operation", operation).put("session_id", id).put("requests", org.json.JSONArray().put("0105")).put("format", "summary"))
+            }
+            val result = request("start")
+            val id = result.getJSONObject("view").getString("session_id"); sessionId = id
+            ObdTelemetry(context, account).use { store ->
+                awaitState { store.samples(id).length() >= 2 }
+                assertNull(store.vehicle(id))
+                val car = ObdVehicle.profile(java.util.UUID.randomUUID().toString(), "Toyota", "Camry", 2020, "", "Selected after monitoring began")
+                VehicleStore(context, account).saveVehicles(listOf(car)); prefs.workingVehicleId = car.id
+                request("update", id)
+                VehicleStore(context, account).saveVehicles(listOf(car.copy(year = 2021, notes = "Edited while monitoring")))
+                assertEquals(id, ObdMonitoringService.active.value)
+                assertNull("Selection/edit must never relabel the original stream", store.vehicle(id))
+                request("stop", id)
+                awaitState { ObdMonitoringService.active.value == null }
+                assertEquals("stopped", store.session(id)?.getString("state"))
+                assertNull(store.vehicle(id))
+                assertNull("Transport fixture failed", failure.get())
+            }
+        } finally {
+            if (sessionId != null && ObdMonitoringService.active.value == sessionId) {
+                ObdMonitoringService.stop(context)
+                val deadline = System.currentTimeMillis() + 5000
+                while (ObdMonitoringService.active.value != null && System.currentTimeMillis() < deadline) Thread.sleep(50)
+            }
+            running.set(false); socketRef.get()?.close(); server.close(); thread.join(3000)
+            activity?.let { instrumentation.runOnMainSync { it.finish() } }
+            ObdMonitoringService.selectedMetrics.value = oldMetrics
+            val edit = settings.edit().clear()
+            previous.forEach { (key, value) -> when (value) { is String -> edit.putString(key,value); is Boolean -> edit.putBoolean(key,value); is Int -> edit.putInt(key,value); is Long -> edit.putLong(key,value); is Float -> edit.putFloat(key,value) } }; edit.commit()
+            GarageAidRuntime.state.value = runtime
+            if (account.isNotBlank()) context.deleteDatabase("obd-stream-${account.take(24)}.db")
         }
     }
 
