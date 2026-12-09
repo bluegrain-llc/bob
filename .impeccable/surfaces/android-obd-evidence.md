@@ -49,6 +49,17 @@ FORM: seed: none (pinned), “for user car info is a single package”. Async st
 changes use native progress indicators; errors keep saved packages and drafts.
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.
 
+Independent-cars verification (2026-12-09): a fresh independent finish reviewer
+validated 21 native captures across phone, dark phone at font scale 1.3 and tablet,
+returning ship with no material design fixes. The unavailable specialized role
+was replaced by a fresh default reviewer using the supplied finish instructions.
+The review fixes passed 179 JVM tests, Android lint and debug/instrumentation APK
+builds. Four native car UI tests passed; a final focused rerun passed the stronger
+historical-capture identity assertion and car-knowledge download/offline/report/
+removal plus bundled-definition acquisition and intentional Stop. The saved capture
+render retains its original model/year after profile editing. Native fixtures use
+synthetic data; TalkBack and physical vehicle/adapter compatibility were not checked.
+
 Car knowledge finish evidence: twelve native captures cover missing, downloaded,
 issue review and removal on phone, tablet and dark phone at font scale 1.3.
 The full finish review requested bounded tablet reading width and readable,

@@ -50,18 +50,24 @@ internal class VehicleStore(private val directory: File, private val legacyDirec
     constructor(context: Context, account: String) : this(
         File(context.filesDir, "vehicles/${digest(account)}"), File(context.filesDir, "obd/${digest(account)}"))
     private val garage get() = AtomicFile(File(directory, "vehicles.json"))
-    fun vehicles(): List<ObdVehicle> {
-        val source = if (garage.baseFile.exists()) garage else legacyDirectory?.let { AtomicFile(File(it, "vehicles.json")) } ?: return emptyList()
-        if (!source.baseFile.exists()) return emptyList()
-        val rows = JSONArray(source.openRead().use { it.readBytes().toString(Charsets.UTF_8) })
-        val cars = (0 until rows.length()).map { ObdVehicle.from(rows.getJSONObject(it)) }
-        if (source.baseFile != garage.baseFile) saveVehicles(cars)
-        return cars
+    private fun state(): VehicleSyncState {
+        val source = if (garage.baseFile.exists()) garage else legacyDirectory?.let { AtomicFile(File(it, "vehicles.json")) } ?: return VehicleSyncState()
+        if (!source.baseFile.exists()) return VehicleSyncState()
+        val saved = VehicleSyncState.from(source.openRead().use { it.readBytes().toString(Charsets.UTF_8) })
+        if (source.baseFile != garage.baseFile) write(saved)
+        return saved
     }
+    fun vehicles(): List<ObdVehicle> = state().vehicles
+    fun pendingSyncIds(): Set<String> = state().pendingSyncIds
     fun saveVehicles(vehicles: List<ObdVehicle>) {
+        write(state().afterLocalSave(vehicles))
+    }
+    fun saveSynchronizedVehicles(vehicles: List<ObdVehicle>) = write(VehicleSyncState(vehicles))
+    private fun write(state: VehicleSyncState) {
+        val vehicles = state.vehicles
         require(vehicles.map { it.id }.distinct().size == vehicles.size)
         check(directory.mkdirs() || directory.isDirectory)
-        val bytes = JSONArray().also { rows -> vehicles.forEach { rows.put(it.json()) } }.toString().toByteArray(Charsets.UTF_8)
+        val bytes = state.json().toString().toByteArray(Charsets.UTF_8)
         val stream = garage.startWrite()
         try { stream.write(bytes); garage.finishWrite(stream) }
         catch (error: Exception) { garage.failWrite(stream); throw error }
@@ -70,4 +76,35 @@ internal class VehicleStore(private val directory: File, private val legacyDirec
     companion object {
         private fun digest(account: String) = MessageDigest.getInstance("SHA-256").digest(account.toByteArray()).joinToString("") { "%02x".format(it) }
     }
+}
+
+/** Only an explicit local edit is republished; an unchanged cache follows the account. */
+internal data class VehicleSyncState(val vehicles: List<ObdVehicle> = emptyList(), val pendingSyncIds: Set<String> = emptySet()) {
+    fun afterLocalSave(updated: List<ObdVehicle>): VehicleSyncState {
+        val changed = updated.filter { car -> vehicles.firstOrNull { it.id == car.id } != car }.map { it.id }
+        val retained = updated.map { it.id }.toSet()
+        return VehicleSyncState(updated, (pendingSyncIds + changed).intersect(retained))
+    }
+    fun json() = JSONObject().put("vehicles", JSONArray().also { rows -> vehicles.forEach { rows.put(it.json()) } })
+        .put("pending_sync", JSONArray().also { rows -> pendingSyncIds.forEach(rows::put) })
+    companion object {
+        fun from(text: String): VehicleSyncState {
+            val oldArray = text.trimStart().startsWith("[")
+            val document = if (oldArray) null else JSONObject(text)
+            val rows = document?.getJSONArray("vehicles") ?: JSONArray(text)
+            val pending = document?.optJSONArray("pending_sync") ?: JSONArray()
+            return VehicleSyncState((0 until rows.length()).map { ObdVehicle.from(rows.getJSONObject(it)) },
+                (0 until pending.length()).map { pending.getString(it) }.toSet())
+        }
+    }
+}
+
+internal suspend fun synchronizeCarProfiles(cars: List<ObdVehicle>, pendingSyncIds: Set<String>,
+    metadata: suspend (String, JSONObject?) -> String): List<ObdVehicle> {
+    val path = "/v1/diagnostics/vehicles"
+    val rows = JSONObject(metadata(path, null)).getJSONArray("vehicles")
+    val remote = (0 until rows.length()).map { ObdVehicle.from(rows.getJSONObject(it)) }
+    val changed = cars.filter { it.id in pendingSyncIds || remote.none { accountCar -> accountCar.id == it.id } }
+    changed.forEach { metadata(path, it.json()) }
+    return (changed + remote + cars).distinctBy { it.id }
 }

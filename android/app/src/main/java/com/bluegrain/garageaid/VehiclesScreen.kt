@@ -77,13 +77,13 @@ import java.util.UUID
             val client = BackendClient(prefs)
             try {
                 suspend fun metadata(path: String, body: JSONObject? = null) = withTimeout(5_000) { client.json(path, body) }
-                // Publish local edits before merging the account list so stale remote rows cannot replace them.
-                cars.forEach { car -> check(prefs.accountKey == account); metadata("/v1/diagnostics/vehicles", car.json()) }
-                val rows = JSONObject(metadata("/v1/diagnostics/vehicles")).getJSONArray("vehicles")
-                val remote = (0 until rows.length()).map { ObdVehicle.from(rows.getJSONObject(it)) }
+                val pending = withContext(Dispatchers.IO) { store.pendingSyncIds() }
+                val merged = synchronizeCarProfiles(cars, pending) { path, body ->
+                    check(prefs.accountKey == account)
+                    metadata(path, body)
+                }
                 check(prefs.accountKey == account)
-                val merged = (cars + remote).distinctBy { it.id }
-                withContext(Dispatchers.IO) { store.saveVehicles(merged) }
+                withContext(Dispatchers.IO) { store.saveSynchronizedVehicles(merged) }
                 cars = merged; error = false; status = "Cars synchronized with your account."
             } catch (e: Exception) { currentCoroutineContext().ensureActive(); error = true; status = e.userMessage("Could not sync cars. Saved cars and edits remain on this phone; try again when connected.") }
             finally { client.close(); busy = false }

@@ -217,7 +217,7 @@ internal class ObdReportStore(private val directory: File) {
                 Text(if (receipt == null) "Not confirmed submitted. If a previous response was lost, retry uses this same immutable ID." else "Server receipt: ${receipt!!.getString("id")}. The local report remains saved.")
                 Button(enabled = !busy, onClick = { runTask {
                     withContext(Dispatchers.IO) { store.submit(report) { exact -> network { client ->
-                        registerObdCaptureVehicle(context, prefs, client, raw)
+                        registerObdCaptureVehicle(client, raw)
                         check(prefs.accountKey == account) { "Account changed" }
                         JSONObject(client.json("/v1/diagnostics/reports", exact))
                     } } }

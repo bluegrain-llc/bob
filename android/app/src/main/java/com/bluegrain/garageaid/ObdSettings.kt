@@ -83,7 +83,6 @@ private enum class ReadingPage(val title: String) {
     var error by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val selected = vehicle
-    val cars = listOfNotNull(vehicle)
     val adapterReady = connection.ready && connection.savedCurrent
     val recovery = pending?.let { ObdCaptureRecovery(it) }
     val retryTarget = retryContext?.takeIf { it.first == pending?.toString() }?.second
@@ -197,14 +196,15 @@ private enum class ReadingPage(val title: String) {
                     ReadingPage.HELP -> OutlinedButton(onClick = ::back, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Return to vehicle setup") }
                 }
             }) {
-            Text(vehicle?.let { "${it.name} · ${it.year}" } ?: "No car selected", style = MaterialTheme.typography.titleMedium)
+            Text(if (page == ReadingPage.CAPTURE && pending != null) obdCaptureVehicleLabel(pending!!.getJSONObject("vehicle"))
+                else vehicle?.let { "${it.name} · ${it.year}" } ?: "No car selected", style = MaterialTheme.typography.titleMedium)
             if (status.isNotBlank()) DongleNote(status, error)
             when (page) {
                 ReadingPage.PREPARE -> {
                     DongleHeading("Check the vehicle before reading", "This test opens a fresh adapter connection and requests ECU support. Pairing or saved settings alone do not confirm vehicle communication.")
                     ObdCarRecommendation(vehicle, openVehicles)
                     SettingRow(R.drawable.ui_obd, "Explore OBD evidence", "Overview, signals, faults, readiness and coverage", openEvidence)
-                    if (pending != null) SettingRow(R.drawable.ui_obd, "Latest saved capture", vehicle?.let { "Evidence for ${it.name}" } ?: "Evidence saved without a car", { page = ReadingPage.CAPTURE })
+                    if (pending != null) SettingRow(R.drawable.ui_obd, "Latest saved capture", obdCaptureVehicleLabel(pending!!.getJSONObject("vehicle")), { page = ReadingPage.CAPTURE })
                     SettingRow(R.drawable.ui_devices, "Problem reports", "Review existing reports", { reportsOpen = true }, loaded && !busy)
                     Text("1. Park safely and keep the vehicle stationary.")
                     Text("2. Plug the adapter firmly into the vehicle’s OBD port and check its power light.")
@@ -260,11 +260,7 @@ private enum class ReadingPage(val title: String) {
                                 }
                             }
                         }
-                        Text(pending!!.getJSONObject("vehicle").let { v ->
-                            val carName = cars.firstOrNull { it.reference == v.getString("reference") }?.name
-                            val label = if (v.optString("reference") == "unassigned") "No car selected" else "${carName ?: v.getString("reference")} · ${v.getString("dataset")} · ${v.getInt("year")}"
-                            "Latest capture: $label · ${pending!!.getJSONArray("events").length()} replies"
-                        }, style = MaterialTheme.typography.bodySmall)
+                        Text("Latest capture: ${obdCaptureVehicleLabel(pending!!.getJSONObject("vehicle"))} · ${pending!!.getJSONArray("events").length()} replies", style = MaterialTheme.typography.bodySmall)
                         if (!uploadLoaded) Text("Checking locally saved upload status…")
                         else if (uploadState?.optString("status") == "complete") Text("Upload confirmed. The local copy is retained. No second upload was sent.")
                         else OutlinedButton(enabled = loaded && uploadLoaded && !busy && !syncing && prefs.serverUrl.isNotBlank() && prefs.token.isNotBlank(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
@@ -288,7 +284,7 @@ private enum class ReadingPage(val title: String) {
                                         } else status = "Upload outcome is not confirmed. The capture is saved locally; no upload was repeated."
                                         return@launch
                                     }
-                                    registerObdCaptureVehicle(context, prefs, client, capture)
+                                    registerObdCaptureVehicle(client, capture)
                                     check(prefs.accountKey == account) { "The account changed. Open OBD-II again." }
                                     val operation = withContext(Dispatchers.IO) { if (prior != null) store.resumeUpload(capture, prior) else store.beginUpload(capture) }
                                     uploadState = operation

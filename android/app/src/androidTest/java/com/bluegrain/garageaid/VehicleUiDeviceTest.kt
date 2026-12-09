@@ -21,8 +21,16 @@ class VehicleUiDeviceTest {
     private val device get() = UiDevice.getInstance(instrumentation)
 
     private fun scroll(direction: Direction) {
-        device.findObjects(By.scrollable(true)).firstOrNull { it.visibleBounds.height() > device.displayHeight / 3 }
-            ?.scroll(direction, 0.65f)
+        repeat(3) {
+            try {
+                device.findObjects(By.scrollable(true)).firstOrNull { it.visibleBounds.height() > device.displayHeight / 3 }
+                    ?.scroll(direction, 0.65f)
+                return
+            } catch (error: StaleObjectException) {
+                if (it == 2) throw error
+                device.waitForIdle()
+            }
+        }
     }
     private fun top() { repeat(7) { scroll(Direction.UP) } }
     private fun find(selector: BySelector, scrolling: Boolean = true): UiObject2 {
@@ -34,7 +42,12 @@ class VehicleUiDeviceTest {
         } while (SystemClock.elapsedRealtime() < deadline)
         error("Missing native vehicle control: $selector")
     }
-    private fun tap(text: String) { find(By.text(text)).click(); device.waitForIdle() }
+    private fun tap(text: String) {
+        repeat(3) {
+            try { find(By.text(text)).click(); device.waitForIdle(); return }
+            catch (error: StaleObjectException) { if (it == 2) throw error }
+        }
+    }
     private fun field(label: String, value: String) {
         val control = find(By.clazz("android.widget.EditText").hasDescendant(By.desc(label)))
         control.click(); control.text = value
@@ -120,11 +133,15 @@ class VehicleUiDeviceTest {
             val store = VehicleStore(context, prefs.accountKey)
             val migrated = store.vehicles().single()
             assertEquals(original.id, migrated.id); assertEquals(original.name, migrated.name)
+            assertTrue(store.pendingSyncIds().isEmpty())
             assertTrue(File(context.filesDir, "vehicles/$digest/vehicles.json").exists())
             val edited = ObdVehicle.profile(original.id, "Toyota", "Corolla", 2018,
                 "4T1G11AK0LU000001", "Manual VIN retained after migration")
             store.saveVehicles(listOf(edited))
             assertEquals(edited, store.vehicles().single())
+            assertEquals(setOf(edited.id), VehicleStore(context, prefs.accountKey).pendingSyncIds())
+            store.saveSynchronizedVehicles(listOf(edited))
+            assertTrue(VehicleStore(context, prefs.accountKey).pendingSyncIds().isEmpty())
             assertEquals(snapshot, telemetry.session(session)!!.getJSONObject("vehicle").toString())
         }
     }
@@ -207,5 +224,23 @@ class VehicleUiDeviceTest {
             assertEquals(snapshot, telemetry.session(id)!!.getJSONObject("vehicle").toString())
         }
         assertNull(ObdMonitoringService.active.value)
+    }
+
+    @Test fun savedFiniteCaptureLabelRetainsOriginalDetailsAfterEditingCar() = fixture { prefs ->
+        val car = ObdVehicle.profile(UUID.randomUUID().toString(), "Toyota", "Camry", 2020, "", "Original fixture")
+        val store = VehicleStore(context, prefs.accountKey)
+        store.saveVehicles(listOf(car)); prefs.workingVehicleId = car.id
+        val captureStore = ObdCaptureStore(context, prefs.accountKey)
+        val saved = captureStore.save(car, ObdRead(emptyList(), false, adapter = "Synthetic fixture"))
+        store.saveVehicles(listOf(car.copy(name = "Toyota Corolla", dataset = "Toyota-Corolla", year = 2021)))
+        navigate("obd")
+        tap("OBD readings")
+        tap("Latest saved capture")
+        val historical = find(By.textContains("Latest capture:"))
+        assertTrue(historical.text.contains("Toyota-Camry · 2020"))
+        assertFalse(historical.text.contains("Corolla"))
+        assertFalse(device.hasObject(By.textContains("Toyota Corolla")))
+        assertEquals(saved.toString(), captureStore.load().toString())
+        shot("historical-capture-label")
     }
 }

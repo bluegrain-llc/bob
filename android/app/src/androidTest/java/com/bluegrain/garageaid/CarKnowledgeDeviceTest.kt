@@ -28,9 +28,7 @@ class CarKnowledgeDeviceTest {
         var account = ""
         val config = Configurator.getInstance(); val idle = config.waitForIdleTimeout
         val objects = mutableMapOf<String,String>()
-        val holdCatalog = java.util.concurrent.atomic.AtomicBoolean(false)
-        val catalogWaiting = java.util.concurrent.CountDownLatch(1)
-        val releaseCatalog = java.util.concurrent.CountDownLatch(1)
+        val knowledgeRequests = java.util.concurrent.atomic.AtomicInteger()
         fun put(doc: JSONObject): JSONObject {
             val bytes = doc.toString().toByteArray(); val sha = CarKnowledgeStore.sha(bytes)
             objects[sha] = bytes.toString(Charsets.UTF_8)
@@ -48,14 +46,9 @@ class CarKnowledgeDeviceTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.path.orEmpty()
+                if (path == "/v1/knowledge/catalog" || path.startsWith("/v1/knowledge/objects/")) knowledgeRequests.incrementAndGet()
                 val body = when {
-                    path == "/v1/knowledge/catalog" -> {
-                        if (holdCatalog.get()) {
-                            catalogWaiting.countDown()
-                            check(releaseCatalog.await(10,java.util.concurrent.TimeUnit.SECONDS)) { "Catalog fixture release timed out" }
-                        }
-                        catalog
-                    }
+                    path == "/v1/knowledge/catalog" -> catalog
                     path.startsWith("/v1/knowledge/objects/") -> objects[path.substringAfterLast('/')] ?: return MockResponse().setResponseCode(404)
                     path == "/v1/knowledge/reports" && request.method == "POST" -> {
                         val report = JSONObject(request.body.readUtf8())
@@ -112,25 +105,28 @@ class CarKnowledgeDeviceTest {
             find("Download car knowledge"); shot("removed")
             assertNull(CarKnowledgeStore(context,account).installed(car))
             assertEquals(car,ObdCaptureStore(context,account).workingVehicle(prefs))
-            // Stop while the missing package is waiting for HTTP, before any
-            // adapter connection. Cancellation must remain an intentional stop.
-            holdCatalog.set(true)
+            // A missing package uses bundled definitions without fetching knowledge.
+            // Stop while the adapter is waiting for its first protocol reply.
+            val requestsBeforeMonitoring = knowledgeRequests.get()
             java.net.ServerSocket(0).use { adapter ->
-                adapter.soTimeout = 500
+                adapter.soTimeout = 8_000
                 prefs.obdTransport = "tcp"; prefs.obdHost = "127.0.0.1"; prefs.obdPort = adapter.localPort
                 ObdTelemetry(context,account).use { telemetry ->
                     val session = telemetry.create("knowledge-stop-fixture",car)
                     try {
                         ObdMonitoringService.start(context,"knowledge-stop-fixture",session)
-                        assertTrue(catalogWaiting.await(8,java.util.concurrent.TimeUnit.SECONDS))
-                        ObdMonitoringService.stop(context)
-                        val deadline = android.os.SystemClock.elapsedRealtime() + 8_000
-                        while (telemetry.session(session)?.getString("state") != "stopped" && android.os.SystemClock.elapsedRealtime() < deadline) kotlinx.coroutines.delay(50)
-                        assertEquals("stopped",telemetry.session(session)?.getString("state"))
-                        assertNull(ObdMonitoringService.active.value)
-                        assertEquals(0,telemetry.samples(session).length())
-                        assertThrows(java.net.SocketTimeoutException::class.java) { adapter.accept().close() }
-                    } finally { ObdMonitoringService.stop(context); releaseCatalog.countDown() }
+                        adapter.accept().use { peer ->
+                            peer.soTimeout = 8_000
+                            assertTrue("Expected adapter setup with bundled definitions", peer.getInputStream().read() >= 0)
+                            ObdMonitoringService.stop(context)
+                            val deadline = android.os.SystemClock.elapsedRealtime() + 8_000
+                            while (telemetry.session(session)?.getString("state") != "stopped" && android.os.SystemClock.elapsedRealtime() < deadline) kotlinx.coroutines.delay(50)
+                            assertEquals("stopped",telemetry.session(session)?.getString("state"))
+                            assertNull(ObdMonitoringService.active.value)
+                            assertEquals(0,telemetry.samples(session).length())
+                            assertEquals(requestsBeforeMonitoring,knowledgeRequests.get())
+                        }
+                    } finally { ObdMonitoringService.stop(context) }
                 }
             }
         } catch (error: Throwable) {
@@ -138,7 +134,6 @@ class CarKnowledgeDeviceTest {
             device.takeScreenshot(File(out,"failure.png")); device.dumpWindowHierarchy(File(out,"failure.xml"))
             throw error
         } finally {
-            releaseCatalog.countDown()
             activity?.let { instrumentation.runOnMainSync { it.finish() } }
             server.shutdown(); config.waitForIdleTimeout = idle
             val edit = storage.edit().clear()
