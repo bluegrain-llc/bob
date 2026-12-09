@@ -40,6 +40,7 @@ import java.util.UUID
     var knowledgeId by rememberSaveable(account) { mutableStateOf<String?>(null) }
     var loaded by remember(account) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var dictating by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
     var candidate by rememberSaveable(account) { mutableStateOf(draft.optString("candidate").takeIf(String::isNotEmpty)) }
@@ -67,6 +68,7 @@ import java.util.UUID
         catch (e: Exception) { error = true; status = e.userMessage("Could not select the car. Try again.") }
     }
     fun save() {
+        if (busy || dictating) return
         attempted = true
         val car = try { ObdVehicle.profile(requireNotNull(editorId), make.trim(), model.trim(), year.toIntOrNull() ?: 0, vin.trim(), notes.trim()) }
         catch (_: IllegalArgumentException) { error = true; status = "Check Make, Model, Year and VIN, then save again."; return }
@@ -83,8 +85,8 @@ import java.util.UUID
         }
     }
     val invitationVersion by VinEntryStore.invitations.collectAsState()
-    LaunchedEffect(loaded, invitationVersion) {
-        if (loaded && drafts.takeInvitation() != null) {
+    LaunchedEffect(loaded, invitationVersion, busy, dictating) {
+        if (loaded && !busy && !dictating && drafts.takeInvitation() != null) {
             if (editorId == null) edit(cars.firstOrNull { it.id == selectedId })
             scanning = true
         }
@@ -130,9 +132,9 @@ import java.util.UUID
                 OutlinedTextField(model, { model = it.take(64) }, label = { Text("Model") }, singleLine = true, enabled = !busy, isError = attempted && model.isBlank(), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Model" })
                 OutlinedTextField(year, { year = it.filter(Char::isDigit).take(4) }, label = { Text("Year") }, supportingText = { Text("1886–2099") }, singleLine = true, enabled = !busy, isError = attempted && year.toIntOrNull() !in 1886..2099, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Year" })
                 OutlinedTextField(vin, { vin = it.uppercase(Locale.ROOT).filterNot(Char::isWhitespace).take(17) }, label = { Text("VIN (optional)") }, supportingText = { Text("17 letters and digits; I, O and Q are not used.") }, singleLine = true, enabled = !busy, isError = attempted && vin.isNotEmpty() && !Regex("[A-HJ-NPR-Z0-9]{17}").matches(vin), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "VIN" })
-                VinEntryTools(prefs, { text, source -> candidate = text; candidateSource = source }, { scanning = true })
+                VinEntryTools(prefs, !busy, { dictating = it }, { text, source -> candidate = text; candidateSource = source }, { scanning = true })
                 OutlinedTextField(notes, { if (it.toByteArray().size <= 4000) notes = it }, label = { Text("Notes (optional)") }, minLines = 3, enabled = !busy, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Notes" })
-                Button(onClick = ::save, enabled = loaded && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Save car") }
+                Button(onClick = ::save, enabled = loaded && !busy && !dictating, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Save car") }
                 TextButton(onClick = ::back, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
             } else if (carKnowledge != null) {
                 Text("${carKnowledge.make} ${carKnowledge.model} · ${carKnowledge.year}", style = MaterialTheme.typography.titleMedium)

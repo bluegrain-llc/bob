@@ -289,6 +289,8 @@ class VehicleUiDeviceTest {
             navigate("vehicles"); tap("Add car"); field("Make", "Toyota"); field("Model", "Camry"); field("Year", "2020")
             tap("Dictate VIN"); tap("Start dictation")
             find(By.text("Finish dictation")); shot("vin-local-dictation")
+            assertFalse(find(By.text("Save car")).isEnabled)
+            top()
             tap("Cancel dictation")
             assertEquals("", VinEntryStore(context, prefs.accountKey).load().getString("vin"))
             top(); tap("Scan VIN with camera"); tap("Start scanning")
@@ -314,6 +316,48 @@ class VehicleUiDeviceTest {
         assertEquals("Toyota", VinEntryStore(context, prefs.accountKey).load().getString("make"))
         assertNull(VinEntryStore(context, prefs.accountKey).takeInvitation())
         shot("vin-recovered-draft")
+    }
+
+    @Test fun vinInvitationSurfacesAboveExistingRecoveryDialogs() = fixture { prefs ->
+        navigate("vehicles"); tap("Add car")
+        field("Make", "Toyota"); field("Model", "Camry"); field("Year", "2020")
+        for ((destination, title) in listOf("connections" to "Connections", "camera-recovery" to "Shared camera", "obd" to "OBD dongle")) {
+            navigate(destination); find(By.text(title))
+            VinEntryStore(context, prefs.accountKey).invite("recovery-$destination")
+            navigate("vin-scanner")
+            find(By.text("Frame the VIN"), scrolling = false)
+            assertFalse(device.hasObject(By.text(title)))
+            shot("vin-over-recovery")
+            tap("Cancel")
+            assertEquals("Toyota", VinEntryStore(context, prefs.accountKey).load().getString("make"))
+        }
+    }
+
+    @Test fun savingDisablesVinAcquisitionAndDefersScannerInvitations() = fixture { prefs ->
+        navigate("vehicles"); tap("Add car")
+        field("Make", "Toyota"); field("Model", "Camry"); field("Year", "2020")
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val unblock = java.util.concurrent.CountDownLatch(1)
+        val lock = VehicleStore::class.java.getDeclaredField("lock").apply { isAccessible = true }.get(null)
+        val blocker = Thread {
+            synchronized(lock) { entered.countDown(); check(unblock.await(30, TimeUnit.SECONDS)) }
+        }
+        blocker.start()
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            tap("Save car")
+            assertFalse(find(By.text("Paste VIN")).isEnabled)
+            assertFalse(find(By.text("Scan VIN with camera")).isEnabled)
+            assertFalse(find(By.text("Dictate VIN")).isEnabled)
+            shot("vin-save-busy")
+            VinEntryStore(context, prefs.accountKey).invite("save-in-flight")
+            device.waitForIdle()
+            assertFalse(device.hasObject(By.text("Frame the VIN")))
+            unblock.countDown()
+            find(By.text("Frame the VIN"))
+            assertEquals(1, VehicleStore(context, prefs.accountKey).vehicles().size)
+            tap("Cancel")
+        } finally { unblock.countDown(); blocker.join(5000); assertFalse(blocker.isAlive) }
     }
 
     @Test fun vinLivePreviewHonorsExplicitSelectionAndReleasesCamera() = fixture { prefs ->

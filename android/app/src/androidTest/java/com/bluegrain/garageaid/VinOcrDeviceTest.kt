@@ -10,6 +10,7 @@ import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.herohan.uvcapp.LeasedUsbCameraHelper
 import kotlinx.coroutines.async
 import org.junit.Assert.*
 import org.junit.Test
@@ -51,10 +52,13 @@ class VinOcrDeviceTest {
             engine.start()
             assertTrue(VinDictation.sharedMicrophoneAvailable)
             GarageAidRuntime.state.value = previous.copy(running = true, textOnly = false, voiceMissing = true, voiceFallback = true)
+            val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+            var receivedAudio = false
             val result = kotlinx.coroutines.withTimeout(15_000) {
-                VinDictation.listen(context, java.util.concurrent.atomic.AtomicBoolean(true)) { }
+                VinDictation.listen(context, stop) { receivedAudio = true; stop.set(true) }
             }
             assertEquals("", result)
+            assertTrue("Dictation must consume PCM from the existing microphone", receivedAudio)
             assertTrue(VinDictation.sharedMicrophoneAvailable)
             assertTrue(errors.toString(), errors.isEmpty())
         } finally {
@@ -116,6 +120,37 @@ class VinOcrDeviceTest {
                 } finally { crop?.recycle(); image.recycle() }
             }
         } finally { recognizer.close() }
+    }
+
+    @Test fun usbLeaseRemainsHeldUntilTheQueuedConnectionReleaseCompletes() = kotlinx.coroutines.runBlocking {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        com.serenegiant.utils.UVCUtils.init(context.applicationContext)
+        val release = CameraAccess.acquire()
+        var helper: LeasedUsbCameraHelper? = null
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val unblock = java.util.concurrent.CountDownLatch(1)
+        try {
+            helper = LeasedUsbCameraHelper(release)
+            // Pin the real helper queue before its asynchronous release operation.
+            val field = com.herohan.uvcapp.CameraHelper::class.java.getDeclaredField("mAsyncHandler").apply { isAccessible = true }
+            val handler = field.get(helper) as android.os.Handler
+            handler.post { entered.countDown(); check(unblock.await(15, TimeUnit.SECONDS)) }
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            helper.release()
+            try { CameraAccess.acquire().also { it() }; fail("Queued native release must retain ownership") }
+            catch (error: IllegalStateException) { assertTrue(error.message!!.contains("camera is in use")) }
+            unblock.countDown()
+            kotlinx.coroutines.withTimeout(5000) {
+                while (true) {
+                    val next = runCatching { CameraAccess.acquire() }.getOrNull()
+                    if (next != null) { next(); break }
+                    kotlinx.coroutines.delay(25)
+                }
+            }
+        } finally {
+            unblock.countDown()
+            if (helper == null) release() else helper.release()
+        }
     }
 
 }

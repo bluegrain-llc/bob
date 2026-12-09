@@ -18,6 +18,8 @@ preview frames refresh the existing active-camera period; screen lifecycle does
 not set its expiry. A source-selection revision prevents an old scan from
 refreshing a newer explicit choice. A process-wide camera lease prevents scanner
 and assistant captures/recordings from taking over one another's physical camera.
+USB ownership remains held through UVCAndroid's queued native and connection
+release, including cancellation while opening.
 
 The 16:9 preview uses centered cropping without stretching. Its guide maps to
 the exact bitmap region passed to recognition, including portrait camera frames.
@@ -48,6 +50,10 @@ update. The authenticated, capability-gated `vehicles.scan_vin` action requests
 navigation to the consent screen, using the existing at-most-once action receipt.
 It does not grant permission, start capture, return a scanned VIN or save a car.
 Repeated requests in one model turn do not reopen the scanner.
+Scanner requests bring consent above existing settings/recovery dialogs, or reuse
+an already-visible Cars picker. Invitations wait for an in-flight car save or
+dictation to finish. VIN tools are disabled during saving; Save car is disabled
+while dictation owns its input, including cancellation cleanup.
 
 ## Verification boundary
 
@@ -59,7 +65,8 @@ plus scanner invitations, paste/replacement confirmation, cancellation, dictatio
 cancellation, permission denial and activity recreation. Authenticated backend
 fixtures cover capability/setup rejection, stale receipts and turn replay.
 
-Run `VinOcrDeviceTest` and the `vin*` methods in `VehicleUiDeviceTest`. The denial
+Run `VinOcrDeviceTest`, the `vin*` methods and
+`savingDisablesVinAcquisitionAndDefersScannerInvitations` in `VehicleUiDeviceTest`. The denial
 scenario requires CAMERA denied and RECORD_AUDIO granted before instrumentation;
 restore device permission state after the run. Captures under the test app's
 `independent-cars` directory are synthetic UI evidence. Physical windshield glare,

@@ -139,7 +139,7 @@ import java.util.concurrent.atomic.AtomicBoolean
     }
 }
 
-@Composable internal fun VinEntryTools(prefs: GarageAidPreferences, candidate: (String, String) -> Unit, scan: () -> Unit) {
+@Composable internal fun VinEntryTools(prefs: GarageAidPreferences, enabled: Boolean, dictationChanged: (Boolean) -> Unit, candidate: (String, String) -> Unit, scan: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current
@@ -152,28 +152,28 @@ import java.util.concurrent.atomic.AtomicBoolean
     val stop = remember { AtomicBoolean(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed -> message = if (allowed) "Microphone access allowed. Tap Start dictation when ready." else "Microphone access denied. Type or paste your VIN, or allow access in Android settings." }
     DisposableEffect(lifecycle) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) { job?.cancel(); dictating = false } }
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) job?.cancel() }
         lifecycle.lifecycle.addObserver(observer)
-        onDispose { lifecycle.lifecycle.removeObserver(observer); job?.cancel() }
+        onDispose { lifecycle.lifecycle.removeObserver(observer); job?.cancel(); dictationChanged(false) }
     }
-    OutlinedButton(scan, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Scan VIN with camera") }
+    OutlinedButton(scan, enabled = enabled && !dictating, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Scan VIN with camera") }
     OutlinedButton({
         val text = clipboard.getText()?.text.orEmpty()
         if (text.isBlank()) message = "The clipboard has no text. Copy a VIN first." else if (text.length > 256) message = "Clipboard text is too long for a VIN. Copy just the 17 characters." else candidate(VinText.normalize(text), "Pasted text")
-    }, enabled = !dictating, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Paste VIN") }
-    OutlinedButton({ explainSpeech = !explainSpeech }, enabled = !dictating, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Dictate VIN") }
+    }, enabled = enabled && !dictating, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Paste VIN") }
+    OutlinedButton({ explainSpeech = !explainSpeech }, enabled = enabled && !dictating, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Dictate VIN") }
     if (explainSpeech) {
         Text("Dictation uses bundled Vosk on this phone. Audio is not saved or sent. Say one character at a time; use Alpha, Bravo, Charlie for letters and Zero to Nine for digits. Check every character afterwards.")
         if (dictating) {
             Text(transcript.ifBlank { "Listening for VIN characters…" }, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             Button({ stop.set(true) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Finish dictation") }
-            TextButton({ job?.cancel(); dictating = false; message = "Dictation cancelled. Your VIN is unchanged." }) { Text("Cancel dictation") }
+            TextButton({ job?.cancel(); message = "Dictation cancelled. Your VIN is unchanged." }) { Text("Cancel dictation") }
         } else Button({
             if (GarageAidRuntime.state.value.activity != InteractionActivity.IDLE) { message = "Wait for the assistant to finish its current action before dictating."; return@Button }
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.RECORD_AUDIO)
             else {
                 val account = prefs.accountKey
-                stop.set(false); dictating = true; transcript = ""; message = ""
+                stop.set(false); dictating = true; dictationChanged(true); transcript = ""; message = ""
                 job = scope.launch {
                     try {
                         val spoken = VinDictation.listen(context, stop) { partial -> scope.launch { transcript = partial } }
@@ -183,10 +183,10 @@ import java.util.concurrent.atomic.AtomicBoolean
                             else candidate(value, "Local dictation")
                         }
                     } catch (e: Exception) { currentCoroutineContext().ensureActive(); message = e.userMessage("Dictation unavailable. Type or paste the VIN, or try again.") }
-                    finally { dictating = false }
+                    finally { dictating = false; dictationChanged(false) }
                 }
             }
-        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Start dictation") }
+        }, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Start dictation") }
         TextButton({ openRecoverySettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }) { Text("Android microphone permissions") }
     }
     if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)

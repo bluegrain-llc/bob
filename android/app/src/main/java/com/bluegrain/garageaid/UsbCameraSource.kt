@@ -11,6 +11,7 @@ import android.view.Surface
 import com.herohan.uvcapp.CameraException
 import com.herohan.uvcapp.CameraHelper
 import com.herohan.uvcapp.ICameraHelper
+import com.herohan.uvcapp.LeasedUsbCameraHelper
 import com.serenegiant.usb.UVCCamera
 import com.serenegiant.utils.UVCUtils
 import kotlinx.coroutines.CompletableDeferred
@@ -22,7 +23,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 /** Direct UVC capture for phones that do not expose USB cameras through Camera2. */
 class UsbCameraSource private constructor(override val id: String, private val helper: CameraHelper,
-    private val onLost: () -> Unit, private val releaseCamera: () -> Unit) : VisualSource {
+    private val onLost: () -> Unit) : VisualSource {
     private val ready = CompletableDeferred<Unit>()
     private val pending = AtomicReference<CompletableDeferred<VisualFrame>?>(null)
     @Volatile private var closed = false
@@ -59,13 +60,13 @@ class UsbCameraSource private constructor(override val id: String, private val h
         helper.addSurface(surface, true)
     }
 
-    override fun close() {
+    @Synchronized override fun close() {
         if (closed) return
         closed = true
         pending.getAndSet(null)?.cancel()
         ready.cancel()
-        // The helper serializes stop, native camera destruction and USB release.
-        try { helper.release() } finally { releaseCamera() }
+        // Completion of the helper's queued release ends its camera lease.
+        helper.release()
     }
 
     companion object {
@@ -93,12 +94,14 @@ class UsbCameraSource private constructor(override val id: String, private val h
 
         suspend fun open(context: Context, id: String, onFrame: ((Bitmap) -> Unit)? = null, onLost: () -> Unit): UsbCameraSource = withContext(Dispatchers.Main) {
             val release = CameraAccess.acquire()
+            var ownedHelper: LeasedUsbCameraHelper? = null
             try {
                 val device = device(context, id)
                 UVCUtils.init(context.applicationContext)
-                val helper = CameraHelper()
+                val helper = LeasedUsbCameraHelper(release)
+                ownedHelper = helper
                 helper.videoCaptureConfig = helper.videoCaptureConfig.setAudioCaptureEnable(false)
-                val source = UsbCameraSource(id, helper, onLost, release)
+                val source = UsbCameraSource(id, helper, onLost)
                 helper.setStateCallback(object : ICameraHelper.StateCallback {
                     override fun onAttach(device: UsbDevice) = Unit
                     override fun onDeviceOpen(device: UsbDevice, isFirstOpen: Boolean) {
@@ -146,7 +149,7 @@ class UsbCameraSource private constructor(override val id: String, private val h
                     withTimeout(30_000) { source.ready.await() }
                     source
                 } catch (e: Exception) { source.close(); throw e }
-            } catch (e: Throwable) { release(); throw e }
+            } catch (e: Throwable) { if (ownedHelper == null) release() else ownedHelper.release(); throw e }
         }
     }
 }
