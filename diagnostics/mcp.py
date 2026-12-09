@@ -395,7 +395,7 @@ def serve(root, online=False, capture_owner=None, capture_root=None):
         except (ValueError, TypeError, KeyError, RecursionError) as error:
             response = {"jsonrpc": "2.0", "id": response_id,
                         "error": {"code": -32700 if isinstance(error, json.JSONDecodeError) else -32600, "message": str(error)}}
-        print(json.dumps(response, ensure_ascii=False, allow_nan=False), flush=True)
+        print(json.dumps(response, ensure_ascii=True, allow_nan=False), flush=True)
 
 
 if __name__ == "__main__":

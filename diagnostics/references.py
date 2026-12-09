@@ -1,12 +1,14 @@
 """Index inspected secondary sources without executing their code or formulas."""
 import ast
-from contextlib import closing
+from contextlib import closing, contextmanager
 import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
 import re
 import sqlite3
+import shutil
+import tempfile
 import tarfile
 import xml.etree.ElementTree as ET
 
@@ -36,7 +38,34 @@ EXTRA_FILES = {
 }
 
 
+@contextmanager
+def _snapshot_lock(root):
+    try:
+        import fcntl
+    except ImportError as error:
+        raise ValueError('Reference fetch and index writes require Unix file locking') from error
+    root.mkdir(parents=True, exist_ok=True)
+    refs = root / 'references'
+    refs.mkdir(exist_ok=True)
+    with (root / '.references.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        # Recover an interrupted directory switch before any indexed reads.
+        for backup in root.glob('.reference-previous-*'):
+            folder = refs / backup.name.removeprefix('.reference-previous-')
+            if folder.exists():
+                shutil.rmtree(backup)
+            else:
+                os.replace(backup, folder)
+        yield
+
+
 def fetch(root=DEFAULT_ROOT):
+    with _snapshot_lock(root):
+        results = _fetch(root)
+    return {"snapshots": len(results), "indexed": index(root)}
+
+
+def _fetch(root):
     """Reproduce the pinned inspected references listed in the tracked registry."""
     results = []
     for source in json.loads((PACKAGE / "sources.json").read_text())["sources"]:
@@ -45,21 +74,34 @@ def fetch(root=DEFAULT_ROOT):
         repo = source["url"].removeprefix("https://github.com/")
         commit = source["inspected_commit"]
         folder = root / "references" / repo.replace("/", "--")
-        files, hashes = [], {}
-        for path in source.get("evidence_files", []) + EXTRA_FILES.get(source["id"], []):
-            data = download(f"https://raw.githubusercontent.com/{repo}/{commit}/{path}")
-            save(folder / path, data)
-            files.append(path)
-            hashes[path] = hashlib.sha256(data).hexdigest()
-        if source["id"] == "opendbc":
-            data = download(f"https://codeload.github.com/{repo}/tar.gz/{commit}")
-            save(folder / "source.tar.gz", data)
-            hashes["source.tar.gz"] = hashlib.sha256(data).hexdigest()
-        meta = {"repository": repo, "commit": commit, "files": files, "hashes": hashes, "reuse": source["reuse"]}
-        save(folder / "metadata.json", meta)
+        with tempfile.TemporaryDirectory(dir=root, prefix='.reference-refresh-') as temporary:
+            staged = Path(temporary) / 'snapshot'
+            files, hashes = [], {}
+            for path in source.get("evidence_files", []) + EXTRA_FILES.get(source["id"], []):
+                data = download(f"https://raw.githubusercontent.com/{repo}/{commit}/{path}")
+                save(staged / path, data)
+                files.append(path)
+                hashes[path] = hashlib.sha256(data).hexdigest()
+            if source["id"] == "opendbc":
+                data = download(f"https://codeload.github.com/{repo}/tar.gz/{commit}")
+                save(staged / "source.tar.gz", data)
+                hashes["source.tar.gz"] = hashlib.sha256(data).hexdigest()
+            meta = {"repository": repo, "commit": commit, "files": files, "hashes": hashes, "reuse": source["reuse"]}
+            save(staged / "metadata.json", meta)
+            backup = root / ('.reference-previous-' + folder.name)
+            if folder.exists():
+                os.replace(folder, backup)
+            try:
+                os.replace(staged, folder)
+            except BaseException:
+                if backup.exists():
+                    os.replace(backup, folder)
+                raise
+            if backup.exists():
+                shutil.rmtree(backup)
         results.append(meta)
     save(root / "references" / "fetch-results.json", results)
-    return {"snapshots": len(results), "indexed": index(root)}
+    return results
 
 
 def parse_dbc(text):
@@ -91,6 +133,11 @@ def parse_dbc(text):
 
 
 def index(root=DEFAULT_ROOT):
+    with _snapshot_lock(root):
+        return _index(root)
+
+
+def _index(root):
     refs = root / "references"
     records, evidence, rejected_files = [], [], []
     from . import reader_capabilities
@@ -291,8 +338,11 @@ def index(root=DEFAULT_ROOT):
     folder = refs / repo.replace("/", "--")
     poll = re.compile(r"^\s*\{\s*(0x[0-9a-fA-F]+),\s*(0x[0-9a-fA-F]+),\s*(VEHICLE_POLL_TYPE_\w+),\s*(0x[0-9a-fA-F]+),.*?(?://\s*(.*))?$")
     for filename in sorted(folder.glob("vehicle/OVMS.V3/components/vehicle_*/src/*.cpp")):
-        payload = filename.read_bytes()
         path = filename.relative_to(folder).as_posix()
+        meta = json.loads((folder / "metadata.json").read_text())
+        if path not in meta.get("hashes", {}):
+            continue
+        payload = filename.read_bytes()
         for line_no, line in enumerate(payload.decode(errors="replace").splitlines(), 1):
             if match := poll.match(line):
                 tx, rx, poll_type, pid, _ = match.groups()
@@ -307,8 +357,11 @@ def index(root=DEFAULT_ROOT):
         records.extend(os_records)
         evidence.extend(r["provenance"] for r in os_records)
     for filename in sorted(folder.glob("Apps/UI/WindowsForms/PcmLogger/Parameters.*.xml")):
-        payload = filename.read_bytes()
         path = filename.relative_to(folder).as_posix()
+        meta = json.loads((folder / "metadata.json").read_text())
+        if path not in meta.get("hashes", {}):
+            continue
+        payload = filename.read_bytes()
         try:
             tree = ET.fromstring(payload)
         except ET.ParseError as error:

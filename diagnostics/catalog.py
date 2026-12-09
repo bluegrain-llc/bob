@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import sqlite3
 import subprocess
 import tempfile
@@ -42,10 +43,15 @@ def database_build(destination):
 def save(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
     data = value if isinstance(value, bytes) else (json.dumps(value, indent=2, ensure_ascii=False) + "\n").encode()
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
-        f.write(data)
-        temp = Path(f.name)
-    os.replace(temp, path)
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+            temp = Path(f.name)
+            f.write(data)
+        os.replace(temp, path)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
 
 
 def download(url):
@@ -61,19 +67,88 @@ def scope():
     return json.loads((PACKAGE / "scope.json").read_text())
 
 
+@contextmanager
+def _source_snapshots(root):
+    import fcntl
+    root.mkdir(parents=True, exist_ok=True)
+    with (root / ".catalog-sources.lock").open("a+b") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        for backup in sorted(root.glob(".source-previous-*")):
+            folder = root / "sources" / backup.name.removeprefix(".source-previous-")
+            if folder.exists():
+                shutil.rmtree(backup, ignore_errors=True)
+            else:
+                folder.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(backup, folder)
+        yield
+
+
+def _publish_source(root, name, content, license_data, metadata):
+    folder = root / "sources" / name
+    backup = root / (".source-previous-" + name)
+    with tempfile.TemporaryDirectory(dir=root, prefix=".source-refresh-") as temporary:
+        stage = Path(temporary) / "snapshot"
+        save(stage / "default.json", content)
+        save(stage / "LICENSE", license_data)
+        save(stage / "provenance.json", metadata)
+        with _source_snapshots(root):
+            if backup.exists():
+                raise OSError("Previous source backup could not be removed")
+            folder.parent.mkdir(parents=True, exist_ok=True)
+            if folder.exists():
+                os.replace(folder, backup)
+            try:
+                os.replace(stage, folder)
+            except BaseException:
+                if backup.exists():
+                    os.replace(backup, folder)
+                raise
+            if backup.exists():
+                shutil.rmtree(backup, ignore_errors=True)
+
+
+def _signal_search_text(signal):
+    text = " ".join(str(signal.get(k, "")) for k in ("id", "name", "path", "description", "suggestedMetric"))
+    text.encode("utf-8")
+    return text
+
+
+def _source_document(content):
+    parsed = json.loads(content)
+    if not isinstance(parsed, dict) or not isinstance(parsed.get("commands"), list):
+        raise ValueError("No command list")
+    for command in parsed["commands"]:
+        if not isinstance(command, dict) or not isinstance(command.get("signals", []), list):
+            raise ValueError("Expected command objects with signal lists")
+        for signal in command.get("signals", []):
+            if (not isinstance(signal, dict)
+                    or ("id" in signal and not isinstance(signal["id"], str))
+                    or ("name" in signal and not isinstance(signal["name"], str))
+                    or ("fmt" in signal and not isinstance(signal["fmt"], dict))):
+                raise ValueError("Expected signal objects with string IDs/names and format objects")
+            _signal_search_text(signal)
+    if not isinstance(parsed.get("ecu", []), list) or any(not isinstance(ecu, dict) for ecu in parsed.get("ecu", [])):
+        raise ValueError("Expected an ECU object list")
+    if not isinstance(parsed.get("synthetics", []), list):
+        raise ValueError("Expected a synthetic list")
+    return parsed
+
+
 def fetch_one(root, name):
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
         raise ValueError("Invalid source name")
     folder = root / "sources" / name
     # Verify the last complete immutable snapshot before reusing it.
-    if (folder / "provenance.json").exists():
-        try:
-            old = json.loads((folder / "provenance.json").read_text())
-            if all(hashlib.sha256((folder / f).read_bytes()).hexdigest() == digest for f, digest in old["hashes"].items()):
-                return old
-        except (OSError, ValueError, KeyError):
-            pass
     try:
+        with _source_snapshots(root):
+            if (folder / "provenance.json").exists():
+                try:
+                    old = json.loads((folder / "provenance.json").read_text())
+                    if all(hashlib.sha256((folder / f).read_bytes()).hexdigest() == digest for f, digest in old["hashes"].items()):
+                        _source_document((folder / "default.json").read_bytes())
+                        return old
+                except (OSError, ValueError, KeyError, RecursionError):
+                    pass
         remote = f"https://github.com/OBDb/{name}.git"
         result = subprocess.run(["git", "-c", "credential.helper=", "ls-remote", remote, "refs/heads/main"],
                                 capture_output=True, text=True, timeout=35, check=True,
@@ -83,9 +158,7 @@ def fetch_one(root, name):
             raise ValueError("No immutable commit found")
         base = f"https://raw.githubusercontent.com/OBDb/{name}/{commit}"
         content = download(base + "/signalsets/v3/default.json")
-        parsed = json.loads(content)
-        if not isinstance(parsed.get("commands"), list):
-            raise ValueError("No command list")
+        parsed = _source_document(content)
         license_data = download(base + "/LICENSE")
         if b"Attribution-ShareAlike 4.0" not in license_data:
             raise ValueError("Expected source license not found")
@@ -100,11 +173,9 @@ def fetch_one(root, name):
                     "commands": len(parsed["commands"]), "synthetics": len(parsed.get("synthetics", [])),
                     "status": "snapshot_imported", "vehicle_verified": False,
                     "hashes": {"default.json": hashlib.sha256(content).hexdigest(), "LICENSE": hashlib.sha256(license_data).hexdigest()}}
-        save(folder / "default.json", content)
-        save(folder / "LICENSE", license_data)
-        save(folder / "provenance.json", metadata)
+        _publish_source(root, name, content, license_data, metadata)
         return metadata
-    except (OSError, ValueError, IndexError, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, IndexError, RecursionError, subprocess.SubprocessError) as error:
         return {"id": f"obdb:{name}", "dataset": name, "status": "fetch_failed", "error": str(error)}
 
 
@@ -122,9 +193,14 @@ def definition_record(meta, source, command_index, signal_index):
 
 
 def build(root):
+    with _source_snapshots(root):
+        return _build(root)
+
+
+def _build(root):
     root.mkdir(parents=True, exist_ok=True)
     database = root / "catalog.sqlite3"
-    rejected, datasets = [], []
+    rejected, rejected_sources, datasets = [], [], []
     with database_build(database) as db:
         db.executescript("""CREATE TABLE definitions(id INTEGER PRIMARY KEY, dataset TEXT, signal_id TEXT,
           name TEXT, search_text TEXT, definition TEXT);
@@ -136,7 +212,11 @@ def build(root):
             for filename, digest in meta["hashes"].items():
                 if hashlib.sha256((path.parent / filename).read_bytes()).hexdigest() != digest:
                     raise ValueError(f"Snapshot integrity failure: {meta['dataset']}/{filename}")
-            source = json.loads((path.parent / "default.json").read_text())
+            try:
+                source = _source_document((path.parent / "default.json").read_bytes())
+            except (ValueError, RecursionError) as error:
+                rejected_sources.append({"dataset": meta["dataset"], "error": str(error)})
+                continue
             db.execute("INSERT INTO sources VALUES(?,?)", (meta["id"], json.dumps(meta)))
             datasets.append(meta)
             for ci, command in enumerate(source["commands"]):
@@ -145,7 +225,7 @@ def build(root):
                         rejected.append({"dataset": meta["dataset"], "pointer": f"/commands/{ci}/signals/{si}"})
                         continue
                     item = definition_record(meta, source, ci, si)
-                    text = " ".join(str(signal.get(k, "")) for k in ("id", "name", "path", "description", "suggestedMetric"))
+                    text = _signal_search_text(signal)
                     db.execute("INSERT INTO definitions(dataset,signal_id,name,search_text,definition) VALUES(?,?,?,?,?)",
                                (meta["dataset"], signal["id"], signal.get("name", ""), text, json.dumps(item)))
             for synthetic in source.get("synthetics", []):
@@ -166,7 +246,8 @@ def build(root):
                                 "status": "not_audited",
                                 "reason": "Run diagnostics.readiness build to inspect evidence gates; nameplate-wide configuration readiness remains unestablished"},
               "vehicle_verified": 0, "missing_or_empty": [n for n in targets if n not in present],
-              "datasets": [{"dataset": k, "signals": v} for k, v in sorted(counts.items())], "rejected_signals": rejected}
+              "datasets": [{"dataset": k, "signals": v} for k, v in sorted(counts.items())],
+              "rejected_signals": rejected, "rejected_sources": rejected_sources}
     save(root / "coverage.json", report)
     return {k: v for k, v in report.items() if k not in ("scope", "datasets")}
 

@@ -4,6 +4,8 @@ Operator CLI imports bounded JSON or an explicit ELM read saves one event.
 Owner-scoped lookup is read-only. No network is opened by this module.
 """
 import argparse
+import base64
+import binascii
 from contextlib import closing
 from datetime import datetime
 import hashlib
@@ -148,16 +150,47 @@ def _unique(pairs):
     return result
 
 
+def _adapter_evidence(value):
+    _keys(value, ('package_sha256', 'source_sha256', 'host_sha256', 'bridge_major', 'rhino',
+                  'normalized', 'write_may_have_been_accepted', 'write_completed', 'wire_reply_base64'),
+          ('wire_command_base64',))
+    if (type(value['bridge_major']) is not int or value['bridge_major'] != 1 or value['rhino'] != '1.9.2'
+            or any(not isinstance(value[key], str) or not re.fullmatch('[0-9a-f]{64}', value[key])
+                   for key in ('package_sha256', 'source_sha256', 'host_sha256'))
+            or any(type(value[key]) is not bool
+                   for key in ('normalized', 'write_may_have_been_accepted', 'write_completed'))
+            or (value['write_completed'] and not value['write_may_have_been_accepted'])):
+        raise ValueError('Invalid adapter evidence')
+    for key, limit in (('wire_reply_base64', 65536), ('wire_command_base64', 4096)):
+        if key not in value:
+            continue
+        encoded = value[key]
+        if not isinstance(encoded, str) or len(encoded) > ((limit + 2) // 3) * 4:
+            raise ValueError('Invalid bounded adapter wire evidence')
+        try:
+            raw = base64.b64decode(encoded, validate=True)
+        except (ValueError, binascii.Error) as error:
+            raise ValueError('Invalid adapter wire evidence') from error
+        if len(raw) > limit or base64.b64encode(raw).decode('ascii') != encoded:
+            raise ValueError('Invalid adapter wire evidence')
+
+
 def _acquisition(plan, events):
     _keys(plan, ('protocol', 'ecu', 'interrupted', 'results'), ('setup_events', 'failure'))
     setup = plan.get('setup_events', [])
-    if not isinstance(setup, list) or len(setup) > 10:
+    if (not isinstance(setup, list) or len(setup) > 32
+            or (len(setup) > 10 and any(not isinstance(event, dict) or event.get('adapter_evidence') is None
+                                       for event in setup))):
         raise ValueError('Invalid bounded setup trace')
     previous = None
     for event in setup:
-        _keys(event, ('observed_at', 'command', 'text', 'complete'))
+        _keys(event, ('observed_at', 'command', 'text', 'complete'), ('adapter_evidence',))
+        if 'adapter_evidence' in event:
+            _adapter_evidence(event['adapter_evidence'])
         stamp = _timestamp(event['observed_at'])
-        if (event['command'] not in ('ATD', 'ATE0', 'ATL0', 'ATS1', 'ATH1', 'ATCAF1', 'ATCFC1', 'ATSP0', '0100', 'ATDPN')
+        if ((not isinstance(event['command'], str) or not 1 <= len(event['command']) <= 64
+                 or any(not 32 <= ord(c) <= 126 for c in event['command']))
+                or ('adapter_evidence' not in event and event['command'] not in ('ATD', 'ATE0', 'ATL0', 'ATS1', 'ATH1', 'ATCAF1', 'ATCFC1', 'ATSP0', '0100', 'ATDPN'))
                 or type(event['complete']) is not bool or not isinstance(event['text'], str) or len(event['text']) > 8192
                 or any(not (9 <= ord(c) <= 13 or 32 <= ord(c) <= 126) for c in event['text'])
                 or (previous is not None and stamp < previous)):
@@ -241,7 +274,9 @@ def compile_payload(payload):
     compiled, previous_time, ecus, requests, protocols = [], None, set(), [], set()
     nondecreasing_timestamps = True
     for index, event in enumerate(events):
-        _keys(event, ("observed_at", "protocol", "request", "text"), ("transmit_id", "receive_id", "receive_extension", "decoder_profile"))
+        _keys(event, ("observed_at", "protocol", "request", "text"), ("transmit_id", "receive_id", "receive_extension", "decoder_profile", "adapter_evidence"))
+        if "adapter_evidence" in event:
+            _adapter_evidence(event["adapter_evidence"])
         stamp = _timestamp(event["observed_at"])
         if previous_time is not None and stamp < previous_time:
             nondecreasing_timestamps = False

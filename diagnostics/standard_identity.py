@@ -77,7 +77,13 @@ def _parse(event):
 def _count(events, index, protocol, ecu, pid, extension):
     attempts, unattributed = [], []
     for i, event in enumerate(events[:index]):
-        if event['protocol'] != protocol or event['request'] != f'09{pid-1:02X}' or event.get('receive_extension') != extension:
+        if event['protocol'] != protocol or event.get('receive_extension') != extension:
+            continue
+        try:
+            request = elm.request_bytes(event['request']).hex().upper()
+        except ValueError:
+            continue
+        if request != f'09{pid-1:02X}':
             continue
         parsed = _parse(event)
         if 'parse_issue' in parsed:
@@ -107,7 +113,7 @@ def _count(events, index, protocol, ecu, pid, extension):
 
 def interpret(events, event_index):
     event = events[event_index]
-    request, protocol = event['request'], event['protocol']
+    request, protocol = elm.request_bytes(event['request']).hex().upper(), event['protocol']
     if request not in REQUESTS:
         raise ValueError('Expected Service09 InfoType01..06')
     pid = int(request[2:],16)
@@ -244,7 +250,7 @@ def retained(root, owner, capture_id, event_index, source_root):
                   raw_event=events[event_index],
                   decoder_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                   transport_decoder_sha256=hashlib.sha256(Path(elm.__file__).read_bytes()).hexdigest())
-    if events[event_index]['request'] == '0904':
+    if result['request'] == '0904':
         try:
             result['source_candidates'] = calibration_matches(source_root,result['groups'],doc['vehicle'])
         except (OSError,ValueError):
