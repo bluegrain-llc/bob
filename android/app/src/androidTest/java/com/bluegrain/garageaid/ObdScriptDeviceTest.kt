@@ -11,7 +11,7 @@ import java.util.Base64
 @RunWith(AndroidJUnit4::class)
 class ObdScriptDeviceTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
-    private fun native(commands: MutableList<String>, partial: CompletableDeferred<Unit>? = null, configured: ((Map<String, Any?>) -> Unit)? = null, closed: () -> Unit) = object : ObdConnector {
+    internal fun native(commands: MutableList<String>, partial: CompletableDeferred<Unit>? = null, configured: ((Map<String, Any?>) -> Unit)? = null, closed: () -> Unit) = object : ObdConnector {
         override val description = "Synthetic wire fixture; no physical vehicle"
         override suspend fun open(): ObdLink = object : ObdConfigurableLink {
             override fun services(): List<Map<String, Any?>> = listOf(mapOf("uuid" to "0000fff0-0000-1000-8000-00805f9b34fb", "characteristics" to listOf(
@@ -39,6 +39,31 @@ class ObdScriptDeviceTest {
             }
             override fun close() { closed(); pipe.fail() }
         }
+    }
+    @Test fun runawayStartDiesBeforeOpeningDeviceAndCannotBeReplayed() = runBlocking<Unit>(Dispatchers.IO) {
+        withTimeout(5000) { while (ObdScriptProcesses.alive()) delay(20) }
+        val bundled = com.bluegrain.obdscript.Json.map(com.bluegrain.obdscript.Json.parse(
+            ObdScriptPackages(context).selectedPayload().bytes, 1024 * 1024)).toMutableMap()
+        val modules = com.bluegrain.obdscript.Json.array(bundled["modules"]).map { value ->
+            com.bluegrain.obdscript.Json.map(value).toMutableMap().apply {
+                if (get("path") == bundled["entry"]) put("source",get("source").toString()+"\nmodule.exports.start=function(){while(true){}};\n")
+            }
+        }
+        bundled["modules"] = modules
+        val bytes = com.bluegrain.obdscript.Json.write(bundled).toByteArray()
+        val digest = com.bluegrain.obdscript.Trust.sha(bytes)
+        var opened = false
+        val engine = object : ObdConnector {
+            override val description = "Runaway test; must never open"
+            override suspend fun open(): ObdLink { opened = true; error("Forbidden") }
+        }
+        val link = ObdScriptConnector(context, engine, ObdSelectedScript(bytes,digest)).open() as ObdCommandLink
+        try {
+            var failed = false
+            try { withTimeout(5000) { link.initialize(mutableListOf()) } } catch (_: Exception) { failed = true }
+            assertTrue(failed); assertFalse(opened)
+        } finally { link.close(); withTimeout(5000) { while (ObdScriptProcesses.alive()) delay(20) } }
+        assertThrows(Exception::class.java) { ObdScriptPackages(context).checkAllowed(digest) }
     }
     @Test fun scriptSelectsBleLayoutBeforeFirstWrite() = runBlocking(Dispatchers.IO) {
         withTimeout(5000) { while (ObdScriptProcesses.alive()) delay(20) }

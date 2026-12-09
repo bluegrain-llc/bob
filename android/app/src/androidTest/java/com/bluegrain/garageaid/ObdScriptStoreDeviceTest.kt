@@ -7,6 +7,7 @@ import com.bluegrain.obdscript.Trust
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlinx.coroutines.*
 import java.io.File
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -21,7 +22,7 @@ class ObdScriptStoreDeviceTest {
             Signature.getInstance("SHA256withRSA").run { initSign(key.private); update(Trust.signedBytes(role, payload)); sign() })) }
         return Json.write(mapOf("payload" to Base64.getEncoder().encodeToString(payload), "signatures" to signatures)).toByteArray()
     }
-    @Test fun authenticatedDownloadSurvivesRestartAndDenialsApplyWhenFetchFails() {
+    @Test fun authenticatedDownloadSurvivesRestartAndDenialsApplyWhenFetchFails() = runBlocking(Dispatchers.IO) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         check(context.packageName.endsWith(".obdqualification")) { "Run only in the separate qualification app" }
         val directory = File(context.noBackupFilesDir, "obd-scripts")
@@ -37,11 +38,16 @@ class ObdScriptStoreDeviceTest {
                 "PACKAGE" to mapOf("keys" to listOf(ids[3]), "threshold" to 1), "CATALOG" to mapOf("keys" to listOf(ids[4]), "threshold" to 1)),
             "denied_digests" to emptyList<String>(), "retained_digests" to emptyList<String>())
         val rootBytes = envelope("ROOT", Json.write(root).toByteArray(), keys.take(2))
-        val payload = context.assets.open("obd/scripts/standard-elm.payload.json").use { it.readBytes() }
+        val pack = context.assets.open("obd/scripts/standard-elm.payload.json").use { Json.map(Json.parse(it.readBytes(), 1024 * 1024)) }.toMutableMap()
+        pack["version"] = "0.1.1"; pack["release_sequence"] = 2
+        pack["modules"] = Json.array(pack["modules"]).map { value -> Json.map(value).toMutableMap().apply {
+            put("source",get("source").toString()+"\n// Separately signed downloaded qualification revision.\n")
+        } }
+        val payload = Json.write(pack).toByteArray()
         val signed = envelope("PACKAGE", payload, listOf(keys[3])); val digest = Trust.sha(signed)
-        val entry = mapOf("id" to "standard-elm", "version" to "0.1.0", "sha256" to digest, "length" to signed.size,
-            "release_sequence" to 1, "basis_points" to 10000, "rollout_salt" to "qualification",
-            "baseline_sha256" to digest, "baseline_length" to signed.size, "baseline_version" to "0.1.0")
+        val entry = mapOf("id" to "standard-elm", "version" to "0.1.1", "sha256" to digest, "length" to signed.size,
+            "release_sequence" to 2, "basis_points" to 10000, "rollout_salt" to "qualification",
+            "baseline_sha256" to digest, "baseline_length" to signed.size, "baseline_version" to "0.1.1")
         val catalog = mutableMapOf<String, Any?>("schema" to 1, "channel" to "stable", "bridge_major" to 1, "sequence" to 1,
             "issued_at" to now.toString(), "expires" to now.plusSeconds(86400).toString(), "operation_id" to "qualification-1",
             "entries" to listOf(entry), "withdrawals" to emptyList<Any>())
@@ -55,6 +61,15 @@ class ObdScriptStoreDeviceTest {
             store.accept(rootBytes, envelope("CATALOG", Json.write(catalog).toByteArray(), listOf(keys[4])), emptyList()) { _, _ -> signed }
             val reloaded = ObdScriptPackages(context).selectedPayload()
             assertEquals(digest, reloaded.digest); assertArrayEquals(payload, reloaded.bytes)
+            withTimeout(5000) { while (ObdScriptProcesses.alive()) delay(20) }
+            val commands = mutableListOf<String>()
+            val link = ObdScriptConnector(context, ObdScriptDeviceTest().native(commands) {}, reloaded, "classic.spp").open() as ObdCommandLink
+            try {
+                assertEquals(6,link.initialize(mutableListOf()).first)
+                assertEquals("7E8 04 41 0C 1A F8\r",link.exchange("010C",8000))
+                assertEquals(digest,link.evidence()["package_sha256"])
+                assertEquals(1,commands.count { it == "010C" })
+            } finally { link.close(); withTimeout(5000) { while (ObdScriptProcesses.alive()) delay(20) } }
             catalog["sequence"] = 2; catalog["operation_id"] = "qualification-2"
             catalog["withdrawals"] = listOf(mapOf("sha256" to digest, "mode" to "deny"))
             catalog["entries"] = listOf(entry + mapOf("sha256" to "a".repeat(64)))
