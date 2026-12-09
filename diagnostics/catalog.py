@@ -66,6 +66,23 @@ def scope():
     return json.loads((PACKAGE / "scope.json").read_text())
 
 
+def _source_document(content):
+    parsed = json.loads(content)
+    if not isinstance(parsed, dict) or not isinstance(parsed.get("commands"), list):
+        raise ValueError("No command list")
+    for command in parsed["commands"]:
+        if not isinstance(command, dict) or not isinstance(command.get("signals", []), list):
+            raise ValueError("Expected command objects with signal lists")
+        for signal in command.get("signals", []):
+            if (not isinstance(signal, dict)
+                    or ("id" in signal and not isinstance(signal["id"], str))
+                    or ("fmt" in signal and not isinstance(signal["fmt"], dict))):
+                raise ValueError("Expected signal objects with string IDs and format objects")
+    if not isinstance(parsed.get("synthetics", []), list):
+        raise ValueError("Expected a synthetic list")
+    return parsed
+
+
 def fetch_one(root, name):
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
         raise ValueError("Invalid source name")
@@ -75,8 +92,9 @@ def fetch_one(root, name):
         try:
             old = json.loads((folder / "provenance.json").read_text())
             if all(hashlib.sha256((folder / f).read_bytes()).hexdigest() == digest for f, digest in old["hashes"].items()):
+                _source_document((folder / "default.json").read_bytes())
                 return old
-        except (OSError, ValueError, KeyError):
+        except (OSError, ValueError, KeyError, RecursionError):
             pass
     try:
         remote = f"https://github.com/OBDb/{name}.git"
@@ -88,14 +106,7 @@ def fetch_one(root, name):
             raise ValueError("No immutable commit found")
         base = f"https://raw.githubusercontent.com/OBDb/{name}/{commit}"
         content = download(base + "/signalsets/v3/default.json")
-        parsed = json.loads(content)
-        if not isinstance(parsed, dict) or not isinstance(parsed.get("commands"), list):
-            raise ValueError("No command list")
-        if any(not isinstance(command, dict) or not isinstance(command.get("signals", []), list)
-               for command in parsed["commands"]):
-            raise ValueError("Expected command objects with signal lists")
-        if not isinstance(parsed.get("synthetics", []), list):
-            raise ValueError("Expected a synthetic list")
+        parsed = _source_document(content)
         license_data = download(base + "/LICENSE")
         if b"Attribution-ShareAlike 4.0" not in license_data:
             raise ValueError("Expected source license not found")

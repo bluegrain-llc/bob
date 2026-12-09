@@ -95,6 +95,9 @@ class Scan11RegressionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             inputs = [json.dumps(source).encode() for source in
                       [[], {'commands': [None]}, {'commands': [{'signals': None}]},
+                       {'commands': [{'signals': [{'id': 'x', 'fmt': []}]}]},
+                       {'commands': [{'signals': [{'id': ['x'], 'fmt': {}}]}]},
+                       {'commands': [{'signals': [None]}]},
                        {'commands': [], 'synthetics': None}]]
             inputs.append(b'{"commands":[{"signals":' + b'[' * 2000 + b'0' + b']' * 2000 + b'}]}')
             for index, content in enumerate(inputs):
@@ -103,6 +106,27 @@ class Scan11RegressionTests(unittest.TestCase):
                     result = catalog.fetch_one(Path(temporary), 'Generated-Model')
                     self.assertEqual(result['status'], 'fetch_failed')
             self.assertEqual(list(Path(temporary).iterdir()), [])
+
+    def test_hash_valid_malformed_cached_source_is_refetched(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            folder = root / 'sources/Generated-Model'
+            malformed = json.dumps({'commands': [{'signals': [{'id': 'x', 'fmt': []}]}]}).encode()
+            license_data = b'Generated Attribution-ShareAlike 4.0 license fixture'
+            catalog.save(folder / 'default.json', malformed)
+            catalog.save(folder / 'LICENSE', license_data)
+            catalog.save(folder / 'provenance.json', {'id': 'obdb:Generated-Model', 'status': 'snapshot_imported',
+                         'hashes': {'default.json': hashlib.sha256(malformed).hexdigest(),
+                                    'LICENSE': hashlib.sha256(license_data).hexdigest()}})
+            valid = json.dumps({'commands': [{'signals': [{'id': 'x', 'fmt': {'len': 8}}]}]}).encode()
+            commit = type('Remote', (), {'stdout': '0' * 40 + '\trefs/heads/main\n'})()
+            with patch.object(catalog.subprocess, 'run', return_value=commit), \
+                 patch.object(catalog, 'download', side_effect=[valid, license_data]) as fetch:
+                result = catalog.fetch_one(root, 'Generated-Model')
+            self.assertEqual(result['status'], 'snapshot_imported')
+            self.assertEqual(fetch.call_count, 2)
+            self.assertEqual((folder / 'default.json').read_bytes(), valid)
+            self.assertEqual(catalog.build(root)['definition_records'], 1)
 
     def test_reference_refresh_preserves_old_snapshot_on_download_or_publish_failure(self):
         source = {'id': 'generated', 'url': 'https://github.com/test/repo', 'inspected_commit': '1' * 40,
@@ -173,6 +197,26 @@ class Scan11RegressionTests(unittest.TestCase):
         expected = standard_identity.interpret(case['events'], case['event_index'])
         self.assertEqual(result, expected)
         self.assertEqual(result['groups'][0]['count_evidence']['status'], 'observed_earlier_count')
+
+    def test_unrelated_malformed_prior_request_does_not_block_retained_identity(self):
+        case = VECTORS[0]
+        expected = standard_identity.interpret(case['events'], case['event_index'])['groups'][0]['records']
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with source_fixture(root):
+                for request in ('ATZ', '', '09', '09 ZZ'):
+                    with self.subTest(request=request):
+                        doc = document()
+                        doc['events'] = [dict(case['events'][0], request=request)] + case['events']
+                        payload = json.dumps(doc).encode()
+                        capture_id = captures.publish_json(root / 'captures', payload)
+                        result = mcp.call('diagnostic_capture_identity', {'capture_id': capture_id, 'event_index': 2},
+                                          root, capture_owner=doc['owner'])
+                        self.assertEqual(result['groups'][0]['records'], expected)
+                        count = result['groups'][0]['count_evidence']
+                        self.assertEqual(count['status'], 'observed_earlier_count')
+                        self.assertEqual(count['event_indices'], [1])
+                        self.assertEqual((root / 'captures' / (capture_id + '.json')).read_bytes(), payload)
 
     def test_spaced_retained_calibration_request_keeps_source_enrichment(self):
         with tempfile.TemporaryDirectory() as temporary:
