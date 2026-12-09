@@ -86,6 +86,7 @@ class ObdTelemetryDeviceTest {
         val instrumentation=InstrumentationRegistry.getInstrumentation(); val context=instrumentation.targetContext
         val settings=context.getSharedPreferences("garageaid",Context.MODE_PRIVATE); val before=settings.all.toMap()
         val runtime=GarageAidRuntime.state.value; val oldMetrics=ObdMonitoringService.selectedMetrics.value
+        var knowledgeFixture: Pair<String,ObdVehicle>? = null
         val device=UiDevice.getInstance(instrumentation)
         val server=java.net.ServerSocket(0); server.soTimeout=1000
         val running=java.util.concurrent.atomic.AtomicBoolean(true)
@@ -115,6 +116,8 @@ class ObdTelemetryDeviceTest {
             ObdTelemetry(context,prefs.accountKey).use { store ->
                 val vehicle=ObdVehicle(java.util.UUID.randomUUID().toString(),"Workshop fixture","Toyota-Camry",2020)
                 ObdCaptureStore(context,prefs.accountKey).saveVehicles(listOf(vehicle)); prefs.workingVehicleId=vehicle.id
+                knowledgeFixture = prefs.accountKey to vehicle
+                installStandardKnowledgeFixture(context,prefs.accountKey,vehicle)
                 val dialog=java.util.UUID.randomUUID().toString()
                 val id=store.create(dialog,vehicle); ObdMonitoringService.start(context,dialog,id)
                 fun waitFor(predicate:()->Boolean) { val until=System.currentTimeMillis()+20000; while(!predicate() && System.currentTimeMillis()<until) Thread.sleep(100); assertTrue(predicate()) }
@@ -131,6 +134,7 @@ class ObdTelemetryDeviceTest {
         } finally {
             running.set(false); server.close(); thread.join(3000)
             if(ObdMonitoringService.active.value!=null) ObdMonitoringService.stop(context)
+            knowledgeFixture?.let { (account,car) -> CarKnowledgeStore(context,account).remove(car) }
             ObdMonitoringService.selectedMetrics.value=oldMetrics
             val edit=settings.edit().clear(); before.forEach { (k,v) -> when(v) { is String -> edit.putString(k,v); is Boolean -> edit.putBoolean(k,v); is Int -> edit.putInt(k,v); is Long -> edit.putLong(k,v); is Float -> edit.putFloat(k,v) } }; edit.commit()
             GarageAidRuntime.state.value=runtime

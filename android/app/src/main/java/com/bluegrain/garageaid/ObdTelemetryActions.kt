@@ -58,6 +58,7 @@ internal object ObdTelemetryActions {
         val view=dialog?.let { store.views(it).maxByOrNull { v -> ObdTelemetry.focusOrder(v) } }
         JSONObject().put("working_vehicle", runCatching { ObdCaptureStore(context,prefs.accountKey).workingVehicle(prefs)?.json() }.getOrNull() ?: JSONObject.NULL).put("active_session",ObdMonitoringService.active.value ?: JSONObject.NULL).put("sessions",store.sessions())
             .put("focused_view",view ?: JSONObject.NULL).put("visible_data",view?.let { shared(store,it) } ?: JSONObject.NULL)
+            .put("car_knowledge", CarKnowledgeActions.context(context, prefs))
     }
     suspend fun execute(context: Context,prefs: GarageAidPreferences,dialog: String,name: String,args: JSONObject): JSONObject = ObdTelemetry(context,prefs.accountKey).use { store ->
         if (name == "obd.query") {

@@ -155,7 +155,7 @@ fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
         .filter(|entry| {
             if entry["tool"]
                 .as_str()
-                .is_some_and(|name| name.starts_with("diagnostics."))
+                .is_some_and(|name| name.starts_with("diagnostics.") || name.starts_with("knowledge."))
                 && data["configuration_dialog"] == true
             {
                 return false;
@@ -173,6 +173,7 @@ fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
                 return false;
             }
             let capability = match entry["tool"].as_str() {
+                Some("knowledge.query" | "knowledge.report") => Some("car_knowledge"),
                 Some("obd.guide") => Some("obd_guide"),
                 Some("obd.status" | "obd.setup" | "obd.pair") => Some("obd"),
                 Some("obd.read" | "obd.monitor" | "obd.present") => Some("obd_telemetry"),
@@ -273,6 +274,12 @@ fn convert(name: &str, raw: &str) -> Result<String, ApiError> {
             types[0].as_str().ok_or_else(failed)?
         };
         let length = match kind {
+            "boolean" => {
+                if !value.is_boolean() {
+                    return Err(failed());
+                }
+                continue;
+            }
             "string" => {
                 let text = value.as_str().ok_or_else(failed)?;
                 if let Some(pattern) = spec["pattern"].as_str()
@@ -507,6 +514,7 @@ mod tests {
                         Value::Null
                     } else {
                         match spec["type"].as_str().unwrap() {
+                            "boolean" => json!(false),
                             "array" => json!(["11111111-1111-4111-8111-111111111111"]),
                             "integer" => spec["minimum"].clone(),
                             "string" if key == "capture_id" => json!("0".repeat(64)),

@@ -28,6 +28,11 @@ knowledge stays under `GARAGEAID_DIAGNOSTICS_ROOT`; private capture data uses
 for storage boundaries, adding models/cars without another APK release, and
 the remaining reader/decoder limits.
 
+[Car knowledge packages](docs/car-knowledge-packages.md) download diagnostic
+definitions and related OBD information once, reuse shared engine/transmission
+components, check installed packages for updates, and support private package
+issue reporting from Vehicles or AI.
+
 Requires Rust, a logged-in Codex CLI supporting `--ignore-user-config` and `--ephemeral`, and Tailscale on the server. The phone needs Tailscale for a private tailnet address; it can use a public HTTPS endpoint without Tailscale or ADB forwarding. An OpenAI API key is optional for cloud transcription (`gpt-transcribe`) or the direct OpenAI conversational provider. Codex is authenticated independently from transcription. The API key stays on Linux.
 
 Conversational turns also require `--strict-config`, `model_instructions_file` and the settings in [GarageAid's invocation profile](backend/src/codex_profile.txt). Codex 0.171.0 was verified with this profile. Unsupported settings fail the request; they do not silently restore the coding-agent prompt. The [latency notes](docs/latency.md) include phone measurements and opt-in provider comparisons.

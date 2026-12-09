@@ -116,12 +116,24 @@ fn database(s: &AppState) -> Result<std::sync::MutexGuard<'_, rusqlite::Connecti
 // Verify arithmetic only. Reported ECU identity, vehicle fitment and physical
 // acquisition remain unverified; original samples are never rewritten.
 fn verify(sample: &Value, source: Option<&core_readings::Snapshot>) -> Value {
-    let version = format!(
-        "{:x}",
-        Sha256::digest(include_bytes!(
-            "../../diagnostics/standard-core-reviews.json"
-        ))
-    );
+    verify_basis(sample, source, None)
+}
+fn verify_basis(
+    sample: &Value,
+    source: Option<&core_readings::Snapshot>,
+    package_core: Option<&Value>,
+) -> Value {
+    let version = package_core
+        .and_then(|c| c["review_json"].as_str())
+        .map(|text| knowledge::hash(text.as_bytes()))
+        .unwrap_or_else(|| {
+            format!(
+                "{:x}",
+                Sha256::digest(include_bytes!(
+                    "../../diagnostics/standard-core-reviews.json"
+                ))
+            )
+        });
     let mut check = json!({"seq":sample["seq"],"version":version,"arithmetic_verified":false,"vehicle_verified":false,"status":"not_applicable"});
     check["adapter_translation_verified"] = json!(false);
     check["reply_basis"] = json!(if sample["adapter_evidence"]["normalized"] == true {
@@ -132,10 +144,10 @@ fn verify(sample: &Value, source: Option<&core_readings::Snapshot>) -> Value {
     if sample.get("reading").is_none() {
         return check;
     }
-    let Some(source) = source else {
+    if source.is_none() && package_core.is_none() {
         check["status"] = json!("source_unavailable");
         return check;
-    };
+    }
     let Some(request) = sample["request"]
         .as_str()
         .filter(|r| core_readings::Snapshot::selected(r))
@@ -175,8 +187,15 @@ fn verify(sample: &Value, source: Option<&core_readings::Snapshot>) -> Value {
         check["status"] = json!("ambiguous_or_incomplete_ecu_reply");
         return check;
     }
-    let result = elm_capture::bytes(messages[0]["payload"].as_str().unwrap_or(""))
-        .and_then(|bytes| source.interpret(request, &bytes));
+    let result =
+        elm_capture::bytes(messages[0]["payload"].as_str().unwrap_or("")).and_then(|bytes| {
+            if let Some(core) = package_core {
+                knowledge::interpret(core, request, &bytes)
+                    .map_err(|_| "package_source_not_decodable".to_owned())
+            } else {
+                source.unwrap().interpret(request, &bytes)
+            }
+        });
     let Ok(result) = result else {
         check["status"] = json!("raw_reply_not_decodable");
         return check;
@@ -302,10 +321,39 @@ async fn append(
         .diagnostics_root
         .as_deref()
         .and_then(|root| core_readings::Snapshot::open(root).ok());
+    let mut package_cores = std::collections::HashMap::new();
+    for sample in &batch.samples {
+        if let Some(package) = sample["knowledge_package_sha256"].as_str()
+            && !package_cores.contains_key(package)
+        {
+            let loaded = (|| {
+                let root = knowledge::storage_root(&s.config);
+                let m = knowledge::manifest(&root, package).ok()?;
+                let vehicle = batch.vehicle.as_ref()?;
+                if m["dataset"] != vehicle.dataset || m["year"] != vehicle.year {
+                    return None;
+                }
+                knowledge::core(&root, package).ok()
+            })();
+            package_cores.insert(package.to_owned(), loaded);
+        }
+    }
     let checks: Vec<_> = batch
         .samples
         .iter()
-        .map(|sample| verify(sample, source.as_ref()))
+        .map(|sample| {
+            if let Some(package) = sample["knowledge_package_sha256"].as_str() {
+                let mut check = verify_basis(
+                    sample,
+                    None,
+                    package_cores.get(package).and_then(Option::as_ref),
+                );
+                check["knowledge_package_sha256"] = json!(package);
+                check
+            } else {
+                verify(sample, source.as_ref())
+            }
+        })
         .collect();
     let mut db = database(&s)?;
     let tx = db.transaction().map_err(|_| ApiError::invalid())?;

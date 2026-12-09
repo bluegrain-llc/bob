@@ -16,7 +16,7 @@ import org.json.JSONObject
 internal class ObdMonitoringService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var work: Job? = null
-    private var stopRequested=false
+    @Volatile private var stopRequested=false
     @Volatile private var once=false
     private lateinit var prefs: GarageAidPreferences
     private lateinit var store: ObdTelemetry
@@ -51,7 +51,20 @@ internal class ObdMonitoringService : Service() {
         val host=prefs.obdHost; val port=prefs.obdPort; val address=automaticAddress ?: prefs.obdBluetoothAddress; val baud=prefs.obdUsbBaud
         ObdSyncWorker.schedule(this,account)
         work = scope.launch {
-            val decoder = runCatching { ObdDecoder.load(this@ObdMonitoringService) }.getOrElse { store.state(id,"decoder_unavailable"); active.value=null; store.close(); stopSelf(); return@launch }
+            var knowledge: CarKnowledgeSnapshot? = null
+            val decoder = try {
+                if (vehicle == null) ObdDecoder.load(this@ObdMonitoringService) else {
+                    knowledge = CarKnowledgeDownloads.load(this@ObdMonitoringService, prefs, vehicle)
+                    ObdDecoder.fromKnowledge(knowledge!!)
+                }
+            } catch (e: Exception) {
+                if (e !is CancellationException && !stopRequested) GarageAidRuntime.status(e.message ?: "Car knowledge is unavailable. Download it in Vehicles before reading.")
+                store.state(id,if(stopRequested) "stopped" else if(e is CancellationException) "interrupted" else "decoder_unavailable")
+                active.value=null; revision.value++; ObdSyncWorker.schedule(this@ObdMonitoringService,account)
+                store.close(); stopSelf(); return@launch
+            }
+            knowledgeSnapshot.value = knowledge
+            knowledgeAccount = account
             var completed=false
             var usbIdentity: String? = null
             var segment = 0
@@ -78,6 +91,7 @@ internal class ObdMonitoringService : Service() {
                             check(prefs.accountKey==account)
                             val sample = JSONObject().put("observed_at",event.observedAt).put("protocol",event.protocol).put("request",event.request)
                                 .put("raw_reply",event.text).put("ecu",ecu?.address ?: JSONObject.NULL).put("status",status).put("segment",segment).put("decoder_version",decoder.version)
+                            knowledge?.let { sample.put("knowledge_package_sha256", it.digest) }
                             if (event.adapterEvidence.isNotEmpty()) sample.put("adapter_evidence", JSONObject(event.adapterEvidence))
                             if(ecu!=null && status=="reply_retained_unverified") {
                                 val reply = ObdPlan.replies(event.text,event.protocol,event.request).singleOrNull { it.ecu==ecu.address }
@@ -105,9 +119,11 @@ internal class ObdMonitoringService : Service() {
         return START_NOT_STICKY
     }
     private fun stopMonitoring() { stopRequested=true; work?.cancel(); if(work==null) stopSelf() }
-    override fun onDestroy() { work?.cancel(); scope.cancel(); if(wake?.isHeld==true)wake?.release(); active.value=null; revision.value++; super.onDestroy() }
+    override fun onDestroy() { work?.cancel(); scope.cancel(); if(wake?.isHeld==true)wake?.release(); active.value=null; knowledgeSnapshot.value=null; knowledgeAccount=""; revision.value++; super.onDestroy() }
     companion object {
         val active = MutableStateFlow<String?>(null)
+        val knowledgeSnapshot = MutableStateFlow<CarKnowledgeSnapshot?>(null)
+        @Volatile var knowledgeAccount: String = ""
         val revision = MutableStateFlow(0L)
         val defaultMetrics = ObdPlan.metrics.filter { it.request in setOf("010C","0105","0104","0142") }
         val selectedMetrics = MutableStateFlow(defaultMetrics)

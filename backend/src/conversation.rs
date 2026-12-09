@@ -773,6 +773,7 @@ pub(super) async fn run_turn(
                 continue;
             }
             let capture_capability = match output.tool.as_str() {
+                "knowledge.query" | "knowledge.report" => Some("car_knowledge"),
                 "obd.guide" => Some("obd_guide"),
                 "obd.status" | "obd.setup" | "obd.pair" => Some("obd"),
                 "obd.read" | "obd.monitor" | "obd.present" => Some("obd_telemetry"),
@@ -863,6 +864,7 @@ pub(super) async fn run_turn(
                 // Headset Bluetooth setup and photo transfer can outlast 30 seconds.
                 // Keep ordinary actions short; all captures still die with the turn.
                 if output.tool == "cameras.inspect"
+                    || output.tool == "knowledge.query"
                     || output.tool == "obd.pair"
                     || output.tool == "capture.photo"
                         && b.device_context["settings"]["source"]
@@ -1174,12 +1176,31 @@ fn execute_tool(
     if is_config
         && matches!(
             name,
-            "obd.read" | "obd.monitor" | "obd.present" | "obd.query"
+            "obd.read"
+                | "obd.monitor"
+                | "obd.present"
+                | "obd.query"
+                | "knowledge.query"
+                | "knowledge.report"
         )
     {
         return Err(invalid());
     }
     match name {
+        "knowledge.query" | "knowledge.report" if turn_id.is_some() && !is_config => {
+            super::knowledge::validate_tool(name, args)?;
+            if name == "knowledge.report"
+                && args["operation"] == "submit"
+                && without_helper_name(&spoken(user_text), helper_name) != "submit package issue"
+            {
+                return Err(ApiError::new(
+                    StatusCode::BAD_REQUEST,
+                    "package_issue_confirmation_required",
+                    "Review the saved draft, then say: Submit package issue",
+                ));
+            }
+            Ok(device_action(name, args, revision))
+        }
         "obd.guide" if turn_id.is_some() => {
             validate_obd_guide(args)?;
             Ok(device_action(name, args, revision))
@@ -1858,7 +1879,7 @@ fn record_capture_result(s: &AppState, owner: &str, b: &ToolResult) -> Result<bo
         }
         Some(
             "obd.status" | "obd.setup" | "obd.pair" | "obd.read" | "obd.monitor" | "obd.present"
-            | "obd.query",
+            | "obd.query" | "knowledge.query" | "knowledge.report",
         ) => {
             if !b.result.is_object()
                 || matches!(

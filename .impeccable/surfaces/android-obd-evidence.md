@@ -33,3 +33,28 @@ surfaces. All 20 required captures valid; no material findings. Phone, dark
 font1.3 and tablet navigation, shared-sample/recreation and finite acquisition
 checks passed. Physical vehicle validation remains outside this evidence.
 Existing DESIGN.md and design registry were preserved as an ordinary extension.
+
+## Direction contract: car knowledge
+
+THESIS: Vehicles presents one downloadable knowledge package per selected car;
+shared engine and transmission storage remains an implementation detail.
+OWN-WORLD: inherit native Material 3 cobalt/slate roles, Roboto, quiet rows,
+24dp page insets and 48dp actions. No new visual identity or raster assets.
+STORY: select a car, see whether knowledge is saved, download/update or remove
+it, and prepare a private package issue without needing an adapter capture.
+FIRST VIEWPORT: retain the vehicle picker and Open OBD action. Place knowledge
+availability and package actions immediately below the selected vehicle's work
+actions; expand issue drafting inline with review before explicit submission.
+FORM: seed: none (pinned), “for user car info is a single package”. Async state
+changes use native progress indicators; errors keep saved packages and drafts.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.
+
+Car knowledge finish evidence: twelve native captures cover missing, downloaded,
+issue review and removal on phone, tablet and dark phone at font scale 1.3.
+The full finish review requested bounded tablet reading width and readable,
+concise update status. Its verdict pass scored both fixes resolved and returned
+ship at that scope, with no observed fix-batch regressions. All three native
+download/offline reuse/report/removal scenarios passed after the fixes.
+Existing DESIGN.md matches the inherited Material system and remains unchanged.
+No raster assets or native design detector were used. Synthetic fixtures prove
+software behavior only; physical vehicle fitment remains unverified.

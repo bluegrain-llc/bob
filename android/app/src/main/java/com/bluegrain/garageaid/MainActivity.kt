@@ -142,6 +142,7 @@ class MainActivity : ComponentActivity() {
         requestedOrientation = resources.getInteger(R.integer.garageaid_screen_orientation)
         volumeControlStream = GarageAidSpeechAudio.volumeStream
         prefs = GarageAidPreferences(this)
+        CarKnowledgeWorker.schedule(this, prefs.accountKey)
         pendingFileAccount = savedInstanceState?.getString("file-account")
         pendingFileDialog = savedInstanceState?.getString("file-dialog")
         cameraPermissionPending = savedInstanceState?.getBoolean("camera-permission-pending") ?: false

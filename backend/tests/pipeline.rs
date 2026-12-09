@@ -13,6 +13,196 @@ use std::{
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+#[tokio::test]
+async fn car_knowledge_publication_updates_and_private_issue_retries_survive_restarts() {
+    use http_body_util::BodyExt;
+    use serde_json::{Value, json};
+    use sha2::{Digest, Sha256};
+    use tower::ServiceExt;
+    async fn request(
+        router: &Router,
+        token: &str,
+        path: &str,
+        body: Option<Value>,
+    ) -> (StatusCode, Value) {
+        let mut builder = axum::http::Request::builder()
+            .uri(path)
+            .header("Authorization", format!("Bearer {token}"));
+        let body = if let Some(doc) = body {
+            builder = builder
+                .method("POST")
+                .header("Content-Type", "application/json");
+            axum::body::Body::from(doc.to_string())
+        } else {
+            axum::body::Body::empty()
+        };
+        let response = router
+            .clone()
+            .oneshot(builder.body(body).unwrap())
+            .await
+            .unwrap();
+        let status = response.status();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        (status, serde_json::from_slice(&bytes).unwrap())
+    }
+    let f = Fixture::new("", Duration::ZERO, StatusCode::OK).await;
+    let root = f.config.diagnostics_root.as_ref().unwrap();
+    std::fs::create_dir_all(root).unwrap();
+    // The shared engine occupies about 4 MiB but has eighteen alternative
+    // applicability bindings in one package: reference lengths exceed 64 MiB.
+    let script = r#"from pathlib import Path
+import json, sys
+from diagnostics.test_knowledge_pack import fixture
+from diagnostics.knowledge_pack import build
+r=Path(sys.argv[1]); fixture(r)
+p=r/'bindings.json'; d=json.loads(p.read_bytes())
+d['components'][0]['records'][0]['synthetic_padding']='x'*(4*1024*1024)
+binding=d['bindings'][0]
+d['bindings'] += [dict(binding,requires={'engine':'EXACT_TEST_ENGINE','calibration':str(i)}) for i in range(17)]
+p.write_text(json.dumps(d)); build(r,r/'knowledge',p)
+"#;
+    let output = tokio::time::timeout(
+        Duration::from_secs(30),
+        tokio::process::Command::new("python3")
+            .kill_on_drop(true)
+            .current_dir(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .parent()
+                    .unwrap(),
+            )
+            .args(["-c", script, root.to_str().unwrap()])
+            .output(),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let router = app(f.config.clone()).unwrap();
+    let token = &f.config.bearer_token;
+    assert_eq!(
+        request(&router, "wrong", "/v1/knowledge/catalog", None)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (status, first) = request(&router, token, "/v1/knowledge/catalog", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(first["sequence"], 1);
+    let original = first["packages"][0]["sha256"].as_str().unwrap();
+    let path = format!("/v1/knowledge/objects/{original}");
+    let (_, manifest) = request(&router, token, &path, None).await;
+    assert_eq!(manifest["dataset"], "Brand-First");
+    assert_eq!(
+        request(&router, token, "/v1/knowledge/objects/not-a-digest", None)
+            .await
+            .0,
+        StatusCode::BAD_REQUEST
+    );
+
+    let db = rusqlite::Connection::open(root.join("coverage-cards.sqlite3")).unwrap();
+    db.execute(
+        "UPDATE cards SET card=?1 WHERE dataset='Brand-First'",
+        ["{\"status\":\"updated\"}"],
+    )
+    .unwrap();
+    drop(db);
+    let rebuild = "from pathlib import Path; import sys; from diagnostics.knowledge_pack import build; r=Path(sys.argv[1]); build(r,r/'knowledge',r/'bindings.json')";
+    let output = tokio::time::timeout(
+        Duration::from_secs(30),
+        tokio::process::Command::new("python3")
+            .kill_on_drop(true)
+            .current_dir(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .parent()
+                    .unwrap(),
+            )
+            .args(["-c", rebuild, root.to_str().unwrap()])
+            .output(),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    // A newly deployed source bundle may have its own sequence reset to one.
+    let catalog_path = root.join("knowledge/catalog.json");
+    let mut source: Value = serde_json::from_slice(&std::fs::read(&catalog_path).unwrap()).unwrap();
+    source["sequence"] = json!(1);
+    std::fs::write(catalog_path, source.to_string()).unwrap();
+    let (_, second) = request(&router, token, "/v1/knowledge/catalog", None).await;
+    assert_eq!(second["sequence"], 2);
+    assert_ne!(
+        first["packages"][0]["sha256"],
+        second["packages"][0]["sha256"]
+    );
+    assert_eq!(request(&router, token, &path, None).await.1, manifest);
+
+    let other = "another-owner-token-which-is-long-enough";
+    let users = rusqlite::Connection::open(f.config.work_root.with_extension("sqlite3")).unwrap();
+    users
+        .execute(
+            "INSERT INTO users VALUES(?1,?2)",
+            rusqlite::params![
+                uuid::Uuid::new_v4().to_string(),
+                Sha256::digest(other.as_bytes()).as_slice()
+            ],
+        )
+        .unwrap();
+    let id = uuid::Uuid::new_v4().to_string();
+    let mut report = json!({"schema_version":1,"id":id,"created_at":"2026-12-09T00:00:00Z","origin":"ai_assisted",
+        "dataset":"Brand-First","year":2026,"package_sha256":original,"component_sha256":null,
+        "summary":"Engine definition issue","details":"Private reviewed notes without raw capture"});
+    for _ in 0..2 {
+        assert_eq!(
+            request(
+                &router,
+                token,
+                "/v1/knowledge/reports",
+                Some(report.clone())
+            )
+            .await
+            .0,
+            StatusCode::OK
+        );
+    }
+    report["summary"] = json!("Changed retry");
+    assert_eq!(
+        request(&router, token, "/v1/knowledge/reports", Some(report))
+            .await
+            .0,
+        StatusCode::CONFLICT
+    );
+    let detail = format!("/v1/knowledge/reports/{id}");
+    assert_eq!(
+        request(&router, other, &detail, None).await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        request(&router, other, "/v1/knowledge/reports", None)
+            .await
+            .1["reports"],
+        json!([])
+    );
+    let restarted = app(f.config.clone()).unwrap();
+    assert_eq!(
+        request(&restarted, token, "/v1/knowledge/catalog", None)
+            .await
+            .1["sequence"],
+        2
+    );
+    assert_eq!(
+        request(&restarted, token, &detail, None).await.1["report"]["package_sha256"],
+        original
+    );
+}
+
 #[path = "fixtures/claude.rs"]
 mod claude;
 #[path = "fixtures/deepseek.rs"]
