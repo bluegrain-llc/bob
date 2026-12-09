@@ -475,12 +475,17 @@ class GarageAidService : LifecycleService() {
                 val payloadFile = java.io.File(library.root, "drafts/${message.id}.json")
                 val savedPayload = if (retry != null && payloadFile.exists()) JSONObject(withContext(Dispatchers.IO) { payloadFile.readText() }) else null
                 val attachments = savedPayload?.getJSONArray("attachments") ?: JSONArray()
-                val videos = selected.count { it.type == "video" }
-                val documentPages = withContext(Dispatchers.IO) { selected.sumOf { FileAttachments.pageCount(it) } }
-                val remainingFrames = 12 - selected.count { it.type == "photo" } - documentPages
-                check(remainingFrames >= videos) { "Send fewer files (12 images/pages total)" }
-                val frameLimit = if (videos == 0) 12 else remainingFrames / videos
-                if (savedPayload == null) for (item in selected) attachments.put(MediaAttachments.prepare(this@GarageAidService, item, prefs, backend!!, frameLimit))
+                if (savedPayload == null) try {
+                    val videos = selected.count { it.type == "video" }
+                    val documentPages = withContext(Dispatchers.IO) { selected.sumOf { FileAttachments.pageCount(it) } }
+                    val videoFrameLimit = videoAttachmentFrameLimit(selected.count { it.type == "photo" }, documentPages, videos)
+                    for (item in selected) attachments.put(MediaAttachments.prepare(this@GarageAidService, item, prefs, backend!!,
+                        if (item.type == "video") videoFrameLimit else 12))
+                } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    if (e is AttachmentPreparationException) throw e
+                    throw AttachmentPreparationException(e.userMessage("Could not prepare the selected files. Remove missing or unsupported files and try again."), e)
+                }
                 syncSelection()
                 if (!interaction.accepts(session, revision)) return@launch
                 requestId = message.id
@@ -535,9 +540,9 @@ class GarageAidService : LifecycleService() {
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
                 syncedRevision = null
-                if (liveVoice) { requestRecovery(RecoveryTask.NETWORK); voiceAvailability.failed(android.os.SystemClock.elapsedRealtime()); GarageAidRuntime.state.update { it.copy(voiceFallback = true) }; ensureLocalSpeaker() }
+                if (liveVoice && e !is AttachmentPreparationException) { requestRecovery(RecoveryTask.NETWORK); voiceAvailability.failed(android.os.SystemClock.elapsedRealtime()); GarageAidRuntime.state.update { it.copy(voiceFallback = true) }; ensureLocalSpeaker() }
                 if (e is BackendException && e.code == "session_not_found" && interaction.revision == requestRevision) recoverMissingSession()
-                idle(if (liveVoice) "Gemini is unavailable. Vosk is active for your next question. Your draft is saved; no action was repeated" else e.userMessage("Could not answer. Your files and draft are saved"))
+                idle(if (e is AttachmentPreparationException) e.message else if (liveVoice) "Gemini is unavailable. Vosk is active for your next question. Your draft is saved; no action was repeated" else e.userMessage("Could not answer. Your files and draft are saved"))
             } finally {
                 liveSpeaker?.close()
                 if (liveVoice) voice?.playback(null)

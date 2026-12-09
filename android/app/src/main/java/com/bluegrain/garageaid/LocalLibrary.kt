@@ -27,7 +27,10 @@ class LocalLibrary(private val context: Context, prefs: GarageAidPreferences) : 
         }
         index.media().filter { it.type == "video" }.forEach { item ->
             if (File(root, item.id).absolutePath !in activeRecordings) {
-                listOf("video.mp4", "microphone.pcm", "clean.m4a", "cleanup.json").forEach { name -> File(root, "${item.id}/$name").delete() }
+                listOf("video.mp4", "microphone.pcm", "clean.m4a", "cleanup.json").forEach { name ->
+                    val intermediate = File(root, "${item.id}/$name")
+                    if (intermediate.canonicalPath != File(item.path).canonicalPath) intermediate.delete()
+                }
             }
         }
     }

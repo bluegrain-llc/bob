@@ -25,6 +25,76 @@ import java.util.UUID
 
 /** Opt-in native checks use synthetic files and an isolated account. */
 class SystemFilesDeviceTest {
+    @Test fun overBudgetDocumentsKeepHealthyGeminiAndTheSavedDraft() = runBlocking {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidFilesE2E") == "true")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
+        val original = storage.all.toMap()
+        val prefs = GarageAidPreferences(context)
+        val server = okhttp3.mockwebserver.MockWebServer()
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest) = okhttp3.mockwebserver.MockResponse()
+                .setBody(if (request.path == "/v1/voice") "{\"gemini_live\":{\"available\":true}}" else "{}")
+        }
+        var library: LocalLibrary? = null
+        try {
+            context.stopService(Intent(context, GarageAidService::class.java))
+            kotlinx.coroutines.withTimeout(5000) { while (GarageAidRuntime.state.value.running) kotlinx.coroutines.delay(50) }
+            server.start()
+            prefs.serverUrl = server.url("/").toString(); prefs.token = "files-budget-${UUID.randomUUID()}"
+            prefs.voiceProvider = VoiceProvider.GEMINI_LIVE; prefs.wanted = false; prefs.source = ""
+            GarageAidRuntime.state.value = GarageAidState()
+            val local = LocalLibrary(context, prefs); library = local
+            val session = local.newSession("Document budget"); prefs.selectedDialog = session.id
+            val documents = (0..1).map {
+                val item = LibraryDatabase.Media().apply {
+                    id = UUID.randomUUID().toString(); type = "document"; status = "ready"
+                    source = "file:picker"; label = "diagram.pdf"; path = File(local.root, "$id/file.pdf").absolutePath
+                }
+                val file = File(item.path).apply { parentFile!!.mkdirs() }
+                val pdf = PdfDocument()
+                try {
+                    repeat(7) { number ->
+                        val page = pdf.startPage(PdfDocument.PageInfo.Builder(100, 100, number + 1).create())
+                        pdf.finishPage(page)
+                    }
+                    file.outputStream().use { pdf.writeTo(it) }
+                } finally { pdf.close() }
+                local.index.save(item); item
+            }
+            local.stage(documents.map { it.id }, session.id, true)
+            androidx.core.content.ContextCompat.startForegroundService(context, Intent(context, GarageAidService::class.java)
+                .putExtra(GarageAidService.TYPED_ONLY, true).putExtra(GarageAidService.TEXT, "Summarize these documents"))
+            kotlinx.coroutines.withTimeout(15_000) {
+                while (!GarageAidRuntime.state.value.status.contains("Send fewer files")) kotlinx.coroutines.delay(50)
+                while (local.index.messages(session.id).none { it.status == "draft" }) kotlinx.coroutines.delay(50)
+            }
+            assertFalse(GarageAidRuntime.state.value.voiceFallback)
+            assertEquals(VoiceProvider.GEMINI_LIVE, prefs.voiceProvider)
+            assertEquals(2, local.staged().size)
+            assertTrue(documents.all { File(it.path).exists() })
+            assertEquals(1, local.index.messages(session.id).size)
+        } finally {
+            context.stopService(Intent(context, GarageAidService::class.java))
+            try {
+                kotlinx.coroutines.withTimeout(5000) { while (GarageAidRuntime.state.value.running) kotlinx.coroutines.delay(50) }
+            } finally {
+                library?.let { local ->
+                    local.index.media().forEach { local.deleteMedia(it.id) }
+                    local.index.sessions().forEach { local.deleteSession(it.id) }; local.close()
+                }
+                server.shutdown()
+                val editor = storage.edit().clear()
+                original.forEach { (key, value) -> when (value) {
+                    is String -> editor.putString(key, value); is Boolean -> editor.putBoolean(key, value)
+                    is Int -> editor.putInt(key, value); is Long -> editor.putLong(key, value)
+                    is Float -> editor.putFloat(key, value); is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+                } }
+                assertTrue(editor.commit()); GarageAidRuntime.state.value = GarageAidState()
+            }
+        }
+    }
+
     @Test fun systemFilesImportsStagesAndManagesDocumentsWithoutSending() = runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidFilesE2E") == "true")
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -61,9 +131,12 @@ class SystemFilesDeviceTest {
             val pdfBytes = java.io.ByteArrayOutputStream().use { out ->
                 val pdf = PdfDocument()
                 try {
-                    val page = pdf.startPage(PdfDocument.PageInfo.Builder(400, 600, 1).create())
-                    page.canvas.drawText("Wiring diagram", 30f, 60f, Paint().apply { textSize = 24f })
-                    pdf.finishPage(page); pdf.writeTo(out)
+                    repeat(10) { number ->
+                        val page = pdf.startPage(PdfDocument.PageInfo.Builder(400, 600, number + 1).create())
+                        page.canvas.drawText("Wiring diagram ${number + 1}", 30f, 60f, Paint().apply { textSize = 24f })
+                        pdf.finishPage(page)
+                    }
+                    pdf.writeTo(out)
                 } finally { pdf.close() }; out.toByteArray()
             }
             val pdf = download("garageaid-test-diagram.pdf", "application/pdf", pdfBytes)
@@ -74,6 +147,18 @@ class SystemFilesDeviceTest {
             }
             val image = download("garageaid-test-image.png", "image/png", imageBytes)
             val imported = FileAttachments.import(context, local, listOf(text, pdf, image), session.id)
+            val video = LibraryDatabase.Media().apply {
+                id = UUID.randomUUID().toString(); type = "video"; status = "ready"; source = "file:picker"
+                label = "video.mp4"; path = File(local.root, "$id/video.mp4").absolutePath
+            }
+            val savedVideo = File(video.path).apply { parentFile!!.mkdirs(); writeText("ready payload") }
+            val intermediate = File(savedVideo.parentFile, "microphone.pcm").apply { writeText("raw intermediate") }
+            local.index.save(video)
+            local.recover()
+            assertEquals("ready payload", savedVideo.readText())
+            assertFalse(intermediate.exists())
+            assertNotNull(local.index.media(video.id))
+            local.deleteMedia(video.id)
             assertEquals(3, local.staged().size)
             assertTrue(local.index.messages(session.id).isEmpty())
             assertArrayEquals(imageBytes, File(imported[2].path).readBytes())
@@ -84,7 +169,7 @@ class SystemFilesDeviceTest {
                 assertTrue(preparedText.getString("transcript").contains("12 V"))
                 assertEquals(0, preparedText.getJSONArray("frames").length())
                 val preparedPdf = MediaAttachments.prepare(context, imported[1], prefs, backend)
-                assertEquals(1, preparedPdf.getJSONArray("frames").length())
+                assertEquals(10, preparedPdf.getJSONArray("frames").length())
                 assertEquals(960, preparedPdf.getJSONObject("source").getInt("width"))
                 val preparedImage = MediaAttachments.prepare(context, imported[2], prefs, backend)
                 val bytes = android.util.Base64.decode(preparedImage.getJSONArray("frames").getJSONObject(0).getString("jpeg"), android.util.Base64.DEFAULT)
