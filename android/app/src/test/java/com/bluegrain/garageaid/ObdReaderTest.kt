@@ -80,6 +80,31 @@ class ObdReaderTest {
         }
     }
 
+    @Test fun basicReadNeedsNoVehicleAndKeepsFaultRepliesSeparateByEcuOnOneConnection() {
+        simulate(reply = { command -> when (command) {
+            "0100" -> "7E8 06 41 00 08 00 00 00\r7E9 06 41 00 00 00 00 00\r"
+            "0105" -> "7E8 03 41 05 82\r"
+            "03" -> "7E8 04 43 01 01 33\r7E9 02 43 00\r"
+            "07" -> "NO DATA\r"
+            "0A" -> "7E8 02 4A 00\r"
+            else -> "NO DATA\r"
+        } }) { port, commands ->
+            val faults = mutableListOf<Pair<String, String>>()
+            runBlocking { ObdReader.monitor(ObdTcpConnector("127.0.0.1", port),
+                { ObdPlan.metrics.filter { it.request == "0105" } }, { event, ecu, _ ->
+                    if (event.request == "03" && ecu != null)
+                        faults += ecu.address to ObdBasicFaults.decode(event, ecu).getJSONArray("codes").toString()
+                }, cycles = 1, includeFaults = true) }
+            assertEquals(listOf("7E8" to "[\"P0133\"]", "7E9" to "[]"), faults)
+            assertEquals(1, commands.count { it == "0100" })
+            assertEquals(1, commands.count { it == "03" })
+            assertEquals(1, commands.count { it == "07" })
+            assertEquals(1, commands.count { it == "0A" })
+            assertEquals(1, commands.count { it == "0105" })
+            assertFalse(commands.any { it in setOf("04", "08") })
+        }
+    }
+
     @Test fun selectedEcuAcquiresAll24ReviewedQuantitiesAndPreservesExistingReads() {
         simulate(reply = ::allSupport) { port, commands ->
             val snapshot = runBlocking { ObdReader.snapshot("127.0.0.1", port, ecu) }

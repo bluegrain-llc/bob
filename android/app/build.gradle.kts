@@ -33,7 +33,9 @@ fun obdFingerprint(paths: List<String>): String {
 val obdReaderHash = obdFingerprint(listOf("android/app/src/main/java/com/bluegrain/garageaid/ObdReader.kt",
     "android/app/src/main/java/com/bluegrain/garageaid/ObdPlan.kt", "android/app/src/main/java/com/bluegrain/garageaid/ObdTransport.kt",
     "android/app/src/main/java/com/bluegrain/garageaid/ObdUsbSerial.kt", "android/app/src/main/java/com/bluegrain/garageaid/ObdUsb.kt",
-    "android/app/src/main/java/com/bluegrain/garageaid/ObdBluetooth.kt"))
+    "android/app/src/main/java/com/bluegrain/garageaid/ObdBluetooth.kt",
+    "android/app/src/main/java/com/bluegrain/garageaid/ObdDrivers.kt", "android/app/src/main/java/com/bluegrain/garageaid/ObdDriverCatalog.kt",
+    "android/app/src/main/java/com/bluegrain/garageaid/ObdBasicFaults.kt", "android/app/src/main/assets/obd/drivers.json"))
 val obdSourceHash = MessageDigest.getInstance("SHA-256").digest(rootProject.file("../diagnostics/standard-core-reviews.json").readBytes())
     .joinToString("") { "%02x".format(it) }
 android {

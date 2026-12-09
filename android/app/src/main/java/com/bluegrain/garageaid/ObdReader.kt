@@ -100,7 +100,7 @@ internal object ObdReader {
     /** One command in flight; support remains separate for every complete response address. */
     suspend fun monitor(connector: ObdConnector, metrics: () -> List<ObdMetric>,
         sample: suspend (ObdEvent, ObdEcu?, String) -> Unit, cycles: Int = Int.MAX_VALUE,
-        continueReading: () -> Boolean = { true }) = connection(connector, 8000) { session ->
+        continueReading: () -> Boolean = { true }, includeFaults: Boolean = false) = connection(connector, 8000) { session ->
         session.deadline = Long.MAX_VALUE
         val (protocol, initial) = session.setup()
         require(protocol in connector.protocols)
@@ -115,6 +115,17 @@ internal object ObdReader {
             ecus.forEach { ecu -> if (base == 0 || support.getValue(ecu)[base - 32]?.and(1) == 1L)
                 ObdPlan.bitmap(raw, ecu, base)?.let { support.getValue(ecu)[base] = it } }
             if (ecus.none { support.getValue(it)[base]?.and(1) == 1L }) break
+        }
+        if (includeFaults) {
+            for (request in ObdBasicFaults.requests.filter { it != "0A" || protocol >= 6 }) {
+                session.received = 0
+                val raw = try { session.exchange(request) } catch (e: Exception) {
+                    sample(ObdEvent(Instant.now().toString(), protocol, request, session.unfinished), null, "interrupted")
+                    throw e
+                }
+                val event = ObdEvent(Instant.now().toString(), protocol, request, raw)
+                ecus.forEach { ecu -> sample(event, ecu, "fault_reply_retained_unverified") }
+            }
         }
         var remaining = cycles
         while (remaining-- > 0) {

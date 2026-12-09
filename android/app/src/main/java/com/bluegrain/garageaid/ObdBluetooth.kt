@@ -16,7 +16,7 @@ import kotlinx.coroutines.*
 import java.io.IOException
 import java.util.UUID
 
-internal data class ObdBluetoothDevice(val address: String, val name: String, val paired: Boolean)
+internal data class ObdBluetoothDevice(val address: String, val name: String, val paired: Boolean, val type: Int = BluetoothDevice.DEVICE_TYPE_UNKNOWN)
 internal object ObdBluetoothPolicy {
     fun permissions(api: Int, scan: Boolean): Array<String> = if (api >= 31)
         arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
@@ -32,7 +32,7 @@ internal object ObdBluetooth {
         return context.getSystemService(BluetoothManager::class.java)?.adapter?.takeIf { it.isEnabled }
             ?: throw ObdTransportException("Enable Bluetooth in Android settings, then retry")
     }
-    private fun row(device: BluetoothDevice) = ObdBluetoothDevice(device.address, device.name?.take(64) ?: "Unnamed adapter", device.bondState == BluetoothDevice.BOND_BONDED)
+    private fun row(device: BluetoothDevice) = ObdBluetoothDevice(device.address, device.name?.take(64) ?: "Unnamed adapter", device.bondState == BluetoothDevice.BOND_BONDED, device.type)
     fun paired(context: Context) = adapter(context).bondedDevices.map(::row).sortedBy { it.name }.take(64)
     fun isPaired(context: Context, address: String) =
         adapter(context).getRemoteDevice(address).bondState == BluetoothDevice.BOND_BONDED
@@ -92,16 +92,17 @@ internal object ObdBluetooth {
 }
 
 @SuppressLint("MissingPermission")
-internal class ObdBluetoothConnector(private val context: Context, private val address: String, private val ble: Boolean) : ObdConnector {
-    override val description = if (ble) "User-selected OBDLink CX BLE FFF0 profile, unverified" else "User-selected ELM-compatible Bluetooth Classic SPP profile, unverified"
-    override val protocols get() = if (ble) 3..9 else 1..9
+internal class ObdBluetoothConnector(private val context: Context, private val address: String, private val ble: Boolean,
+    private val bleProfile: ObdDriverProfile? = null) : ObdConnector {
+    override val description = if (ble) "User-selected ${bleProfile?.label ?: "OBDLink CX BLE FFF0"} profile, unverified" else "User-selected ELM-compatible Bluetooth Classic SPP profile, unverified"
+    override val protocols get() = if (ble) bleProfile?.protocols ?: (3..9) else 1..9
     override suspend fun open(): ObdLink = withContext(Dispatchers.IO) {
         require(BluetoothAdapter.checkBluetoothAddress(address)) { "Select a Bluetooth adapter address" }
         val adapter = ObdBluetooth.adapter(context)
         adapter.cancelDiscovery()
         val device = adapter.getRemoteDevice(address)
         if (ble) {
-            val link = ObdGattLink(AndroidObdGattDriver(context, device))
+            val link = ObdGattLink(AndroidObdGattDriver(context, device, bleProfile))
             try { link.connect(); link } catch (error: Throwable) { link.close(); throw error }
         } else {
             if (device.type == BluetoothDevice.DEVICE_TYPE_LE) throw ObdTransportException("This is a BLE device. Select the supported BLE profile instead")
@@ -116,7 +117,11 @@ internal class ObdBluetoothConnector(private val context: Context, private val a
 }
 
 @SuppressLint("MissingPermission")
-private class AndroidObdGattDriver(private val context: Context, private val device: BluetoothDevice) : ObdGattDriver {
+private class AndroidObdGattDriver(private val context: Context, private val device: BluetoothDevice,
+    private val profile: ObdDriverProfile?) : ObdGattDriver {
+    private val serviceId get() = profile?.service ?: ObdCxProfile.SERVICE
+    private val notifyId get() = profile?.notify ?: ObdCxProfile.NOTIFY
+    private val writeId get() = profile?.write ?: ObdCxProfile.WRITE
     override val pipe = ObdBytePipe()
     override val events = ObdGattEvents()
     private var gatt: BluetoothGatt? = null
@@ -131,17 +136,17 @@ private class AndroidObdGattDriver(private val context: Context, private val dev
         }
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) { events.event("services", status) }
         override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
-            if (descriptor.uuid.toString() == ObdCxProfile.CCCD && descriptor.characteristic.uuid.toString() == ObdCxProfile.NOTIFY) events.event("subscribe", status)
+            if (descriptor.uuid.toString() == ObdCxProfile.CCCD && descriptor.characteristic.uuid.toString() == notifyId) events.event("subscribe", status)
         }
         override fun onCharacteristicWrite(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
-            if (characteristic.uuid.toString() == ObdCxProfile.WRITE) events.event("write", status)
+            if (characteristic.uuid.toString() == writeId) events.event("write", status)
         }
         override fun onCharacteristicChanged(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray) {
-            if (characteristic.uuid.toString() == ObdCxProfile.NOTIFY) pipe.receive(value)
+            if (characteristic.uuid.toString() == notifyId) pipe.receive(value)
         }
         @Deprecated("Android 12 callback")
         override fun onCharacteristicChanged(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
-            if (Build.VERSION.SDK_INT < 33 && characteristic.uuid.toString() == ObdCxProfile.NOTIFY) {
+            if (Build.VERSION.SDK_INT < 33 && characteristic.uuid.toString() == notifyId) {
                 @Suppress("DEPRECATION") val value = characteristic.value
                 if (value != null) pipe.receive(value.copyOf())
             }
@@ -154,11 +159,12 @@ private class AndroidObdGattDriver(private val context: Context, private val dev
     override fun discover() = gatt?.discoverServices() == true
     override fun prepareProfile() {
         val connection = gatt ?: throw ObdTransportException("BLE is disconnected")
-        val service = connection.getService(UUID.fromString(ObdCxProfile.SERVICE)) ?: throw ObdTransportException("Unsupported BLE adapter: OBDLink CX FFF0 service is missing")
-        val notify = service.getCharacteristic(UUID.fromString(ObdCxProfile.NOTIFY)) ?: throw ObdTransportException("Unsupported BLE adapter: FFF1 is missing")
-        val write = service.getCharacteristic(UUID.fromString(ObdCxProfile.WRITE)) ?: throw ObdTransportException("Unsupported BLE adapter: FFF2 is missing")
+        val service = connection.getService(UUID.fromString(serviceId)) ?: throw ObdTransportException("Unsupported BLE adapter: service $serviceId is missing")
+        val notify = service.getCharacteristic(UUID.fromString(notifyId)) ?: throw ObdTransportException("Unsupported BLE adapter: notification characteristic $notifyId is missing")
+        val write = service.getCharacteristic(UUID.fromString(writeId)) ?: throw ObdTransportException("Unsupported BLE adapter: write characteristic $writeId is missing")
         val descriptor = notify.getDescriptor(UUID.fromString(ObdCxProfile.CCCD))
-        ObdCxProfile.validate(notify.properties, write.properties, descriptor != null)
+        if (profile != null) profile.validateGatt(notify.properties, write.properties, descriptor != null)
+        else ObdCxProfile.validate(notify.properties, write.properties, descriptor != null)
         writer = write; notifications = notify; cccd = descriptor
     }
     override fun subscribe(): Boolean {

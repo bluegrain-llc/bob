@@ -219,9 +219,9 @@ import org.json.JSONObject
         refresh()
         check(ready && savedCurrent) { "Review and save dongle connection settings before a vehicle test." }
         return when (draft.transport) {
-            "tcp" -> ObdTcpConnector(draft.host, draft.port.toInt())
-            "usb" -> ObdUsb.connector(context, requireNotNull(selectedUsb).identity, draft.baud)
-            else -> ObdBluetoothConnector(context, draft.address, draft.transport == "ble")
+            "tcp" -> ObdDrivers.connector(context, ObdDriverTarget("elm_tcp", host = draft.host, port = draft.port.toInt()))
+            "usb" -> ObdDrivers.connector(context, ObdDriverTarget("elm_ftdi", usb = requireNotNull(selectedUsb).identity, baud = draft.baud))
+            else -> ObdDrivers.connector(context, ObdDriverTarget(if (draft.transport == "ble") ObdCxProfile.ID else "elm_spp", address = draft.address))
         }
     }
     /** Expose the same foreground page and identities that the person sees. */

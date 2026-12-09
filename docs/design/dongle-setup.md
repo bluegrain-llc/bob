@@ -189,6 +189,17 @@ server does not enable those tools. No backend deployment was performed here.
 
 ## Supported profiles and defaults
 
+The owner's subsequent installed-scanner investigation adds a shared driver
+factory, versioned data profiles and an assistant basic-read shortcut. An
+explicit read can use one recognized, already-paired Classic candidate when no
+endpoint is saved; ambiguity and Android access still require local setup.
+Standard live readings and emissions fault replies need no vehicle registration.
+The illustrated configuration/registered-capture workspace remains the path for
+manual selection and labeled captures. Remote profile activation and broader
+BLE/USB engine support remain delivery work. See
+[the investigation and validation record](../obd-driver-investigation.md) for
+the inspected apps, implementation, source boundaries and physical-test limits.
+
 - ELM-compatible Bluetooth Classic SPP; a name or bond alone establishes no support.
 - OBDLink CX BLE FFF0 service, FFF1 notifications and FFF2 writes. Other BLE layouts
   and J1850 remain unsupported.

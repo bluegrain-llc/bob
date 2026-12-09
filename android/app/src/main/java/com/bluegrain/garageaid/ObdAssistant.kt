@@ -36,6 +36,10 @@ internal object ObdAssistant {
             .put("paired_devices", paired?.let { devices -> JSONArray(devices.map { JSONObject().put("address", it.address).put("name", it.name).put("paired", true) }) } ?: JSONObject.NULL)
             .put("usb_devices", JSONArray(usb.map { JSONObject().put("name", it.label).put("supported", it.profile != null).put("permission", it.permitted) }))
             .put("wifi_host", prefs.obdHost).put("wifi_port", prefs.obdPort)
+            .put("automatic_classic_candidate", paired?.let { ObdDrivers.automaticClassic(it, ObdDrivers.catalog(context)) }?.let {
+                JSONObject().put("address", it.address).put("name", it.name).put("source", "android_paired_inventory")
+                    .put("vehicle_verified", false).put("used_only_on_explicit_read_without_saved_endpoint", true)
+            } ?: JSONObject.NULL)
             .put("vehicle_connection", "not_checked")
             .put("supported_profiles", "ELM Bluetooth Classic SPP; OBDLink CX BLE FFF0/FFF1/FFF2; ELM Wi-Fi TCP; FTDI USB 0403:6001 or 0403:6015. Names and pairing do not establish vehicle compatibility.")
     }

@@ -40,7 +40,9 @@ internal class ObdMonitoringService : Service() {
         catch(e: Exception) { store.state(id,"interrupted"); active.value=null; stopSelf(); return START_NOT_STICKY }
         wake = getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK,"GarageAid:OBD").apply { acquire(10*60*1000L) }
         once=intent.getBooleanExtra("once",false)
-        val transport=prefs.obdTransport; val host=prefs.obdHost; val port=prefs.obdPort; val address=prefs.obdBluetoothAddress; val baud=prefs.obdUsbBaud
+        val automaticAddress = intent.getStringExtra("automatic_classic_address")
+        val transport=if (automaticAddress != null) "classic" else prefs.obdTransport
+        val host=prefs.obdHost; val port=prefs.obdPort; val address=automaticAddress ?: prefs.obdBluetoothAddress; val baud=prefs.obdUsbBaud
         ObdSyncWorker.schedule(this,account)
         work = scope.launch {
             val decoder = runCatching { ObdDecoder.load(this@ObdMonitoringService) }.getOrElse { store.state(id,"decoder_unavailable"); active.value=null; store.close(); stopSelf(); return@launch }
@@ -53,15 +55,15 @@ internal class ObdMonitoringService : Service() {
                     check(prefs.accountKey == account) { "Account changed" }
                     try {
                         val connector = when(transport) {
-                            "tcp" -> ObdTcpConnector(host,port)
-                            "classic", "ble" -> ObdBluetoothConnector(this@ObdMonitoringService,address,transport=="ble")
+                            "tcp" -> ObdDrivers.connector(this@ObdMonitoringService,ObdDriverTarget("elm_tcp",host=host,port=port))
+                            "classic", "ble" -> ObdDrivers.connector(this@ObdMonitoringService,ObdDriverTarget(if(transport=="ble") ObdCxProfile.ID else "elm_spp",address=address,automaticCandidate=automaticAddress!=null))
                             "usb" -> {
                                 val rows = ObdUsb.inventory(this@ObdMonitoringService).filter { it.profile!=null && it.permitted }
                                 check(rows.size==1) { "Select and grant access to one supported USB adapter" }
                                 val chosen=rows.single()
                                 if(usbIdentity==null) usbIdentity=chosen.identity.toString()
                                 check(usbIdentity==chosen.identity.toString()) { "The selected USB attachment changed. Stop monitoring and select it again" }
-                                ObdUsb.connector(this@ObdMonitoringService,chosen.identity,baud)
+                                ObdDrivers.connector(this@ObdMonitoringService,ObdDriverTarget("elm_ftdi",usb=chosen.identity,baud=baud))
                             }
                             else -> error("Choose an OBD adapter")
                         }
@@ -74,9 +76,10 @@ internal class ObdMonitoringService : Service() {
                                 val reply = ObdPlan.replies(event.text,event.protocol,event.request).singleOrNull { it.ecu==ecu.address }
                                 if(reply!=null) sample.put("reading",decoder.decode(event.request,reply.payload))
                             }
+                            if(ecu!=null && event.request in ObdBasicFaults.requests) sample.put("faults",ObdBasicFaults.decode(event,ecu))
                             store.append(id,sample); store.state(id,"monitoring"); revision.value++; backoff=1000
                             if(wake?.isHeld!=true) wake?.acquire(10*60*1000L)
-                        }, continueReading={ !once })
+                        }, continueReading={ !once }, includeFaults=true)
                         if(once) { completed=true; break }
                     } catch(e: Exception) {
                         currentCoroutineContext().ensureActive()
@@ -84,6 +87,7 @@ internal class ObdMonitoringService : Service() {
                         if(prefs.accountKey!=account) break
                         store.state(id,"reconnecting"); revision.value++
                         store.append(id,JSONObject().put("observed_at",java.time.Instant.now().toString()).put("status","connection_gap").put("reason",e.message?.take(240) ?: "Connection unavailable").put("segment",segment))
+                        if(once) throw e // A finite read never replays an uncertain request by reconnecting.
                         delay(backoff); backoff=(backoff*2).coerceAtMost(30000)
                     }
                 }
@@ -100,7 +104,7 @@ internal class ObdMonitoringService : Service() {
         val revision = MutableStateFlow(0L)
         val defaultMetrics = ObdPlan.metrics.filter { it.request in setOf("010C","0105","0104","0142") }
         val selectedMetrics = MutableStateFlow(defaultMetrics)
-        fun start(context: Context, dialog: String, session: String, once: Boolean=false) { androidx.core.content.ContextCompat.startForegroundService(context,Intent(context,ObdMonitoringService::class.java).putExtra("dialog",dialog).putExtra("session",session).putExtra("once",once)) }
+        fun start(context: Context, dialog: String, session: String, once: Boolean=false, automaticClassicAddress: String? = null) { androidx.core.content.ContextCompat.startForegroundService(context,Intent(context,ObdMonitoringService::class.java).putExtra("dialog",dialog).putExtra("session",session).putExtra("once",once).putExtra("automatic_classic_address",automaticClassicAddress)) }
         fun stop(context: Context) { context.startService(Intent(context,ObdMonitoringService::class.java).setAction("stop")) }
     }
 }

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "version": 1,
+  "profiles": [
+    {"id":"elm_tcp","engine":"tcp_elm","label":"ELM-compatible Wi-Fi TCP","protocol_min":1,"protocol_max":9,"name_hints":[]},
+    {"id":"elm_spp","engine":"classic_spp_elm","label":"ELM-compatible Bluetooth SPP","protocol_min":1,"protocol_max":9,"name_hints":["VEEPEAK","OBDLINK","VGATE","VLINKER","CARISTA","OBDII","OBD2","OBD-II","ELM327"]},
+    {"id":"elm_ftdi","engine":"ftdi_elm","label":"ELM-compatible FTDI USB","protocol_min":1,"protocol_max":9,"name_hints":[]},
+    {"id":"obdlink_cx_fff0","engine":"ble_uart_elm","label":"OBDLink CX BLE","protocol_min":3,"protocol_max":9,"name_hints":["OBDLINK CX"],"service":"0000fff0-0000-1000-8000-00805f9b34fb","notify":"0000fff1-0000-1000-8000-00805f9b34fb","write":"0000fff2-0000-1000-8000-00805f9b34fb"}
+  ]
+}
