@@ -24,9 +24,19 @@ class CarKnowledgeTest {
             .put("license", File("../../diagnostics/public-standard-v1/sources/SAEJ1979/LICENSE").readText()))
         private val engine = component("engine", "engine-shared", JSONObject().put("records", JSONArray().put(JSONObject().put("id","shared-engine"))).put("provenance",JSONObject().put("source","Synthetic reviewed manual")))
             .put("requires",JSONObject().put("engine","EXACT_ENGINE").put("ecu","EXACT_CONTROLLER"))
-        fun catalog(car: ObdVehicle, revision: String = "first", sequence: Int = 1, alternatives: Boolean = false): ByteArray {
+        fun catalog(car: ObdVehicle, revision: String = "first", sequence: Int = 1, alternatives: Boolean = false, coolantMultiplier: Double? = null): ByteArray {
             val vehicle = component("vehicle", "${car.dataset}:${car.year}", JSONObject().put("revision",revision))
-            val components = JSONArray().put(core).put(engine).put(vehicle)
+            val selectedCore = if (coolantMultiplier == null) core else {
+                val data = JSONObject(objects.getValue(core.getString("sha256")).toString(Charsets.UTF_8)).getJSONObject("data")
+                val review = JSONObject(data.getString("review_json")); val source = JSONObject(data.getString("source_json"))
+                val rows = review.getJSONArray("metrics")
+                val pointer = (0 until rows.length()).map { rows.getJSONObject(it) }.single { it.getString("id") == "0105" }.getString("pointer").split('/')
+                source.getJSONArray("commands").getJSONObject(pointer[2].toInt()).getJSONArray("signals").getJSONObject(pointer[4].toInt()).getJSONObject("fmt").put("mul",coolantMultiplier)
+                val sourceText = source.toString()
+                review.getJSONObject("sources").getJSONObject("obdb").getJSONObject("hashes").put("default.json",CarKnowledgeStore.sha(sourceText.toByteArray()))
+                component("standard_core","SAEJ1979",data.put("review_json",review.toString()).put("source_json",sourceText))
+            }
+            val components = JSONArray().put(selectedCore).put(engine).put(vehicle)
             if (alternatives) components.put(JSONObject(engine.toString()).put("requires",JSONObject().put("engine","EXACT_ENGINE").put("ecu","ALTERNATE_CONTROLLER")))
             val descriptor = put(JSONObject().put("schema_version",1).put("kind","car_manifest").put("reader_version",1)
                 .put("dataset",car.dataset).put("year",car.year).put("components",components))
@@ -35,6 +45,21 @@ class CarKnowledgeTest {
         }
     }
     private fun car() = ObdVehicle(UUID.randomUUID().toString(), "Customer car", "Brand-Model", 2026)
+
+    @Test fun conversionUpdatesWorkButOverflowingUpdatesRetainThePreviousDecoder() = runBlocking<Unit> {
+        val directory = Files.createTempDirectory("knowledge-arithmetic").toFile()
+        try {
+            val car = car(); val published = Published(); val store = CarKnowledgeStore(directory)
+            val initial = store.install(car,store.catalog(published.catalog(car)),0) { hash,_ -> published.objects.getValue(hash) }
+            val updated = store.install(car,store.catalog(published.catalog(car,sequence=2,coolantMultiplier=2.0)),0) { hash,_ -> published.objects.getValue(hash) }
+            assertNotEquals(initial.digest,updated.digest)
+            assertEquals(220.0,ObdDecoder.fromKnowledge(updated).decode("0105",listOf(0x41,5,130)).getDouble("value"),0.0)
+            val broken = store.catalog(published.catalog(car,sequence=3,coolantMultiplier=1e308))
+            try { store.install(car,broken,0) { hash,_ -> published.objects.getValue(hash) }; fail("Accepted overflowing arithmetic") } catch (_: IllegalArgumentException) { }
+            assertEquals(updated.digest,store.installed(car)!!.digest)
+            assertEquals(220.0,ObdDecoder.fromKnowledge(store.installed(car)!!).decode("0105",listOf(0x41,5,130)).getDouble("value"),0.0)
+        } finally { directory.deleteRecursively() }
+    }
 
     @Test fun alternativeBindingsReuseOneObjectAndQueriesRetainEnvelopeAttribution() = runBlocking<Unit> {
         val directory = Files.createTempDirectory("knowledge-bindings").toFile()

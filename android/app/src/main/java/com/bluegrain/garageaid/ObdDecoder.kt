@@ -52,6 +52,12 @@ internal class ObdDecoder @JvmOverloads constructor(private val review: JSONObje
                 require(fmt.getInt("len") == metric.width * 8 && fmt.optInt("bix", 0) == 0 && fmt.getString("unit") == row.getString("expected_source_unit"))
                 for (field in listOf("mul", "div", "add", "min", "max", "nullmin", "nullmax")) if (fmt.has(field)) require(fmt.getDouble(field).isFinite())
                 require(fmt.optDouble("div", 1.0) != 0.0)
+                // Supported unsigned scalars use affine arithmetic. Its two
+                // raw endpoints bound every value the reader can supply.
+                val maxRaw = ((1L shl (metric.width * 8)) - 1).toDouble()
+                require(listOf(0.0, maxRaw).all { raw ->
+                    (raw * fmt.optDouble("mul", 1.0) / fmt.optDouble("div", 1.0) + fmt.optDouble("add", 0.0)).isFinite()
+                }) { "Car knowledge arithmetic exceeds the supported numeric range" }
                 row.getJSONArray("source_issue_ids")
             }
             return ObdDecoder(review, source, CarKnowledgeStore.sha(reviewText.toByteArray()))
