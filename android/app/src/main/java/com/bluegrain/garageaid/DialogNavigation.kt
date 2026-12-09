@@ -30,6 +30,7 @@ internal val navigationDestinations = listOf(
     NavigationDestination("dialog", "Conversation", R.drawable.ui_chat),
     NavigationDestination("sessions", "Dialogs", R.drawable.ui_history),
     NavigationDestination("media", "Media", R.drawable.ui_media),
+    NavigationDestination("vehicles", "Vehicles", R.drawable.ui_devices),
     NavigationDestination("devices", "Devices", R.drawable.ui_devices),
     NavigationDestination("configuration", "Settings", R.drawable.ui_settings),
 )

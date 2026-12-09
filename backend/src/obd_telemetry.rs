@@ -48,6 +48,7 @@ fn database(s: &AppState) -> Result<std::sync::MutexGuard<'_, rusqlite::Connecti
     db.execute_batch("CREATE TABLE IF NOT EXISTS obd_streams(owner TEXT NOT NULL,id TEXT NOT NULL,dialog TEXT NOT NULL,state TEXT NOT NULL,PRIMARY KEY(owner,id)); CREATE TABLE IF NOT EXISTS obd_samples(owner TEXT NOT NULL,session TEXT NOT NULL,seq INTEGER NOT NULL,document TEXT NOT NULL,PRIMARY KEY(owner,session,seq));").map_err(|_|ApiError::invalid())?;
     db.execute_batch("CREATE TABLE IF NOT EXISTS obd_views(owner TEXT NOT NULL,id TEXT NOT NULL,session TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(owner,id));").map_err(|_|ApiError::invalid())?;
     db.execute_batch("CREATE TABLE IF NOT EXISTS obd_checks(owner TEXT NOT NULL,session TEXT NOT NULL,seq INTEGER NOT NULL,version TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(owner,session,seq,version));").map_err(|_|ApiError::invalid())?;
+    db.execute_batch("CREATE TABLE IF NOT EXISTS obd_stream_vehicles(owner TEXT NOT NULL,session TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(owner,session));").map_err(|_|ApiError::invalid())?;
     Ok(db)
 }
 
@@ -138,10 +139,10 @@ async fn list(
     let db = database(&s)?;
     let mut stmt = db
         .prepare(
-            "SELECT id,dialog,state FROM obd_streams WHERE owner=?1 ORDER BY rowid DESC LIMIT 50",
+            "SELECT s.id,s.dialog,s.state,v.document FROM obd_streams s LEFT JOIN obd_stream_vehicles v ON s.owner=v.owner AND s.id=v.session WHERE s.owner=?1 ORDER BY s.rowid DESC LIMIT 50",
         )
         .map_err(|_| ApiError::invalid())?;
-    let rows=stmt.query_map([owner.0],|r|Ok(json!({"id":r.get::<_,String>(0)?,"dialog":r.get::<_,String>(1)?,"state":r.get::<_,String>(2)?}))).map_err(|_|ApiError::invalid())?.collect::<Result<Vec<_>,_>>().map_err(|_|ApiError::invalid())?;
+    let rows=stmt.query_map([owner.0],|r|Ok(json!({"id":r.get::<_,String>(0)?,"dialog":r.get::<_,String>(1)?,"state":r.get::<_,String>(2)?,"vehicle":r.get::<_,Option<String>>(3)?.and_then(|v|serde_json::from_str::<Value>(&v).ok())}))).map_err(|_|ApiError::invalid())?.collect::<Result<Vec<_>,_>>().map_err(|_|ApiError::invalid())?;
     Ok(Json(json!({"schema_version":1,"sessions":rows})))
 }
 #[derive(Deserialize)]
@@ -153,6 +154,30 @@ struct Batch {
     samples: Vec<Value>,
     #[serde(default)]
     views: Vec<Value>,
+    #[serde(default)]
+    vehicle: Option<StreamVehicle>,
+}
+#[derive(Deserialize, Serialize, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+struct StreamVehicle {
+    id: Uuid,
+    name: String,
+    dataset: String,
+    year: u16,
+}
+impl StreamVehicle {
+    fn valid(&self) -> bool {
+        !self.name.trim().is_empty()
+            && self.name.len() <= 128
+            && !self.name.chars().any(char::is_control)
+            && !self.dataset.is_empty()
+            && self.dataset.len() <= 128
+            && self
+                .dataset
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"_.-".contains(&c))
+            && (2000..=2099).contains(&self.year)
+    }
 }
 async fn append(
     State(s): State<AppState>,
@@ -160,7 +185,8 @@ async fn append(
     Path(id): Path<Uuid>,
     Json(batch): Json<Batch>,
 ) -> Result<Json<Value>, ApiError> {
-    if batch.schema_version != 1
+    if batch.vehicle.as_ref().is_some_and(|v| !v.valid())
+        || batch.schema_version != 1
         || batch.samples.len() > 100
         || batch.state.len() > 64
         || batch.samples.iter().any(|v| {
@@ -225,6 +251,39 @@ async fn append(
         .map_err(|_| ApiError::invalid())?;
     if !exists {
         return Err(ApiError::invalid());
+    }
+    let existing: bool = tx
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM obd_streams WHERE owner=?1 AND id=?2)",
+            params![owner.0, id.to_string()],
+            |r| r.get(0),
+        )
+        .map_err(|_| ApiError::invalid())?;
+    let stored: Option<String> = tx
+        .query_row(
+            "SELECT document FROM obd_stream_vehicles WHERE owner=?1 AND session=?2",
+            params![owner.0, id.to_string()],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|_| ApiError::invalid())?;
+    let original: Option<StreamVehicle> = stored
+        .map(|v| serde_json::from_str(&v).map_err(|_| ApiError::invalid()))
+        .transpose()?;
+    // Identity is immutable. Old unbound streams cannot acquire the current car later.
+    if existing && original != batch.vehicle {
+        return Err(ApiError::invalid());
+    }
+    if !existing && let Some(vehicle) = &batch.vehicle {
+        tx.execute(
+            "INSERT INTO obd_stream_vehicles VALUES(?1,?2,?3)",
+            params![
+                owner.0,
+                id.to_string(),
+                serde_json::to_string(vehicle).map_err(|_| ApiError::invalid())?
+            ],
+        )
+        .map_err(|_| ApiError::invalid())?;
     }
     tx.execute(
         "INSERT OR IGNORE INTO obd_streams VALUES(?1,?2,?3,?4)",
@@ -342,6 +401,17 @@ async fn read(
     let Some((dialog, state)) = stream else {
         return Err(ApiError::invalid());
     };
+    let vehicle: Option<String> = db
+        .query_row(
+            "SELECT document FROM obd_stream_vehicles WHERE owner=?1 AND session=?2",
+            params![owner.0, id.to_string()],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|_| ApiError::invalid())?;
+    let vehicle = vehicle
+        .map(|v| serde_json::from_str::<Value>(&v).map_err(|_| ApiError::invalid()))
+        .transpose()?;
     let mut stmt=db.prepare("SELECT document FROM obd_samples WHERE owner=?1 AND session=?2 AND seq<?3 ORDER BY seq DESC LIMIT 600").map_err(|_|ApiError::invalid())?;
     let rows = stmt
         .query_map(
@@ -382,7 +452,7 @@ async fn read(
         })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Json(
-        json!({"views":views,"schema_version":1,"session_id":id,"dialog":dialog,"state":state,"samples":samples,"checks":checks,"phone_values_verified":false}),
+        json!({"views":views,"schema_version":1,"session_id":id,"dialog":dialog,"state":state,"vehicle":vehicle,"samples":samples,"checks":checks,"phone_values_verified":false}),
     ))
 }
 

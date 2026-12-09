@@ -92,6 +92,8 @@ class ObdSetupDeviceTest {
             prefs.finishSetup(); prefs.helperName = "Sam"; prefs.setConfiguredCamera("camera:0")
             prefs.saveServer(server.url("/").toString().trimEnd('/'), "dongle-fixture-${java.util.UUID.randomUUID()}")
             fixtureAccount = prefs.accountKey
+            val car = ObdVehicle(java.util.UUID.randomUUID().toString(), "Workshop fixture", "Toyota-Camry", 2020)
+            ObdCaptureStore(context, prefs.accountKey).saveVehicles(listOf(car)); prefs.workingVehicleId = car.id
             GarageAidRuntime.state.value = GarageAidState(needsResume = true)
             val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("obd"))
@@ -160,7 +162,7 @@ class ObdSetupDeviceTest {
         assertEquals(35001, prefs.obdPort)
         assertEquals(0, server.requestCount)
         // A new connect request opens configuration even from the vehicle workspace.
-        tap("Vehicle & readings"); find("Choose a vehicle")
+        tap("Vehicle & readings"); find("Check the vehicle before reading")
         assertNull(kotlinx.coroutines.runBlocking { ObdGuide.snapshot(prefs) })
         GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("obd-guide"))
         find("Your adapter is configured")
@@ -361,7 +363,7 @@ class ObdSetupDeviceTest {
         prefs.saveObdConnection(draft)
         val car = ObdVehicle(java.util.UUID.randomUUID().toString(), "Montero fixture", "Mitsubishi-Montero", 2002)
         val store = ObdCaptureStore(context, prefs.accountKey)
-        store.saveVehicles(listOf(car))
+        store.saveVehicles(listOf(car)); prefs.workingVehicleId = car.id
         val saved = store.save(car, ObdRead(emptyList(), true, ObdEcu(3, "486B00"),
             ObdPlan.metrics.map { ObdResult(it.request, "not_attempted") }, listOf(
                 ObdSetupEvent("2026-12-08T00:00:00Z", "ATD", "OK\r", true),
@@ -417,19 +419,10 @@ class ObdSetupDeviceTest {
                 wifiAcknowledged = true, receipt = receipt))
             recreate()
             find("Your adapter is configured"); tap("Vehicle & readings")
-            find("Which vehicle are you working on?"); shot("vehicles-empty")
+            find("Check the vehicle before reading"); shot("vehicle-test")
             assertTrue(commands.isEmpty()); assertEquals(0, backend.requestCount)
-            tap("Add a vehicle"); find("Label this vehicle")
-            control("Vehicle name").text = "Workshop fixture"
-            control("Make and model").text = "Toyota-Camry"
-            control("Model year (2000–2099)").text = "2020"
-            device.pressBack()
-            if (freshSetupNode(device, By.text("Label this vehicle"), 300) == null) tap("Add a vehicle")
-            shot("add-vehicle"); tap("Save vehicle on phone")
-            find("Which vehicle are you working on?"); find("Workshop fixture"); shot("vehicles")
-            assertEquals(0, backend.requestCount)
-            tap("Continue with this vehicle"); find("Check the vehicle before reading"); shot("vehicle-test")
-            assertTrue(commands.isEmpty())
+            assertNull(freshSetupNode(device, By.text("Choose a vehicle"), 300))
+            assertNull(freshSetupNode(device, By.text("Add a vehicle"), 300))
             tap("Test vehicle connection"); find("Cancel waiting; keep evidence"); releaseDiscovery.countDown(); find("Choose an ECU"); find("ECU 7E8"); shot("ecu-results")
             assertEquals(10, commands.size)
             tap("ECU 7E8"); tap("Review read plan"); find("A bounded diagnostic snapshot"); shot("read-plan")
@@ -453,7 +446,7 @@ class ObdSetupDeviceTest {
             recreate()
             find("Adapter could not connect to the vehicle"); find("Retry snapshot"); shot("snapshot-restored")
             assertEquals(20, commands.size); assertEquals(original, store.load()!!.toString())
-            tap("Return to vehicles"); tap("Latest saved capture")
+            tap("Return to vehicle test"); tap("Latest saved capture")
             find("Adapter could not connect to the vehicle"); find("Retry snapshot")
             assertEquals(20, commands.size)
             tap("Retry snapshot"); find("Capture saved on your phone"); shot("capture")

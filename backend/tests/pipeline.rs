@@ -7132,6 +7132,60 @@ async fn continuous_obd_batches_are_idempotent_and_session_scoped() {
     );
 }
 
+#[tokio::test]
+async fn continuous_obd_vehicle_snapshot_is_immutable_and_legacy_stays_unbound() {
+    use serde_json::json;
+    let f = Fixture::with_key("", Duration::ZERO, StatusCode::OK, "").await;
+    let dialog = uuid::Uuid::new_v4();
+    f.session(dialog, false).await;
+    let vehicle =
+        json!({"id":uuid::Uuid::new_v4(),"name":"Explorer","dataset":"Ford-Explorer","year":2015});
+    let path = format!("/v1/obd/sessions/{}", uuid::Uuid::new_v4());
+    let body = json!({"schema_version":1,"dialog":dialog,"state":"complete","samples":[],"vehicle":vehicle});
+    assert_eq!(
+        f.post_json(&path, body.clone()).await.status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        f.post_json(&path, body.clone()).await.status(),
+        StatusCode::OK
+    );
+    let saved = reqwest::Client::new()
+        .get(format!("{}{}", f.url, path))
+        .bearer_auth(&f.config.bearer_token)
+        .send()
+        .await
+        .unwrap()
+        .json::<serde_json::Value>()
+        .await
+        .unwrap();
+    assert_eq!(saved["vehicle"], vehicle);
+    for key in ["id", "name", "dataset", "year"] {
+        let mut changed = body.clone();
+        changed["vehicle"][key] = match key {
+            "id" => json!(uuid::Uuid::new_v4()),
+            "year" => json!(2016),
+            _ => json!("Another"),
+        };
+        assert_eq!(
+            f.post_json(&path, changed).await.status(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+    let mut missing = body.clone();
+    missing.as_object_mut().unwrap().remove("vehicle");
+    assert_eq!(
+        f.post_json(&path, missing.clone()).await.status(),
+        StatusCode::BAD_REQUEST
+    );
+    let legacy = format!("/v1/obd/sessions/{}", uuid::Uuid::new_v4());
+    assert_eq!(f.post_json(&legacy, missing).await.status(), StatusCode::OK);
+    assert_eq!(
+        f.post_json(&legacy, body).await.status(),
+        StatusCode::BAD_REQUEST
+    );
+}
+
 const OBD_TELEMETRY_TOOLS: &str = r#"
 import json
 args=sys.argv
