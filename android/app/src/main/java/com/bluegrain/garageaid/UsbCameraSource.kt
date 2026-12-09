@@ -93,12 +93,12 @@ class UsbCameraSource private constructor(override val id: String, private val h
         }
 
         suspend fun open(context: Context, id: String, onFrame: ((Bitmap) -> Unit)? = null, onLost: () -> Unit): UsbCameraSource = withContext(Dispatchers.Main) {
-            val release = CameraAccess.acquire()
+            val release = CameraAccess.acquireWhenReady()
             var ownedHelper: LeasedUsbCameraHelper? = null
             try {
                 val device = device(context, id)
                 UVCUtils.init(context.applicationContext)
-                val helper = LeasedUsbCameraHelper(release)
+                val helper = LeasedUsbCameraHelper(release::beginClosing, release)
                 ownedHelper = helper
                 helper.videoCaptureConfig = helper.videoCaptureConfig.setAudioCaptureEnable(false)
                 val source = UsbCameraSource(id, helper, onLost)

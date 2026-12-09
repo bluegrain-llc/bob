@@ -20,6 +20,8 @@ refreshing a newer explicit choice. A process-wide camera lease prevents scanner
 and assistant captures/recordings from taking over one another's physical camera.
 USB ownership remains held through UVCAndroid's queued native and connection
 release, including cancellation while opening.
+The next source waits up to 10 seconds for closing ownership, so sequential
+inspection can continue safely. A live capture or recording still rejects takeover.
 
 The 16:9 preview uses centered cropping without stretching. Its guide maps to
 the exact bitmap region passed to recognition, including portrait camera frames.
@@ -42,6 +44,8 @@ microphone, a bounded local PCM consumer receives its input and ordinary questio
 recognition is suppressed for that interval. Otherwise dictation owns its own
 microphone. Audio is not saved or transmitted. Unrecognized words remain a
 reported transcription failure; they are not silently deleted or guessed.
+Finish stops accepting audio, closes its input and consumes already-accepted PCM
+before finalizing the transcript. Cancel discards the acquisition.
 
 Car fields and pending VIN review are retained in account-scoped private editor
 preferences, separately from saved profiles. Cancel scanner/review leaves the

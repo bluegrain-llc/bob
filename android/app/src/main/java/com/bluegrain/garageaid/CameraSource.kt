@@ -99,7 +99,7 @@ class CameraSource private constructor(
             }
         }
         suspend fun open(context: Context, owner: LifecycleOwner, id: String, onFrame: (Bitmap) -> Unit, onLost: () -> Unit): CameraSource {
-            val release = CameraAccess.acquire()
+            val release = CameraAccess.acquireWhenReady()
             try {
                 val provider = provider(context)
                 val info = provider.availableCameraInfos.firstOrNull { "camera:${Camera2CameraInfo.from(it).cameraId}" == id }

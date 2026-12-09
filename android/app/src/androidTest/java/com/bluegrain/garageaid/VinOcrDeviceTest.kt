@@ -12,6 +12,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.herohan.uvcapp.LeasedUsbCameraHelper
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -129,28 +130,56 @@ class VinOcrDeviceTest {
         var helper: LeasedUsbCameraHelper? = null
         val entered = java.util.concurrent.CountDownLatch(1)
         val unblock = java.util.concurrent.CountDownLatch(1)
+        val released = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val nextReady = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var handoff: kotlinx.coroutines.Job? = null
         try {
-            helper = LeasedUsbCameraHelper(release)
+            helper = LeasedUsbCameraHelper(release::beginClosing) { release(); released.complete(Unit) }
             // Pin the real helper queue before its asynchronous release operation.
             val field = com.herohan.uvcapp.CameraHelper::class.java.getDeclaredField("mAsyncHandler").apply { isAccessible = true }
             val handler = field.get(helper) as android.os.Handler
             handler.post { entered.countDown(); check(unblock.await(15, TimeUnit.SECONDS)) }
             assertTrue(entered.await(5, TimeUnit.SECONDS))
             helper.release()
+            handoff = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                val next = CameraAccess.acquireWhenReady()
+                try { nextReady.complete(Unit); kotlinx.coroutines.awaitCancellation() } finally { next() }
+            }
+            assertFalse("A sequential opener must wait for native teardown", nextReady.isCompleted)
             try { CameraAccess.acquire().also { it() }; fail("Queued native release must retain ownership") }
             catch (error: IllegalStateException) { assertTrue(error.message!!.contains("camera is in use")) }
             unblock.countDown()
-            kotlinx.coroutines.withTimeout(5000) {
-                while (true) {
-                    val next = runCatching { CameraAccess.acquire() }.getOrNull()
-                    if (next != null) { next(); break }
-                    kotlinx.coroutines.delay(25)
-                }
-            }
+            kotlinx.coroutines.withTimeout(5000) { nextReady.await() }
         } finally {
             unblock.countDown()
-            if (helper == null) release() else helper.release()
+            try {
+                if (helper == null) release() else {
+                    helper.release()
+                    kotlinx.coroutines.withTimeout(5000) { released.await() }
+                }
+            } finally { handoff?.cancel(); handoff?.join() }
         }
+    }
+
+    @Test fun finishConsumesPcmAcceptedBeforeStop() = kotlinx.coroutines.runBlocking {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+        val unblock = java.util.concurrent.CountDownLatch(1)
+        var consumed = 0
+        val input = object : VoiceMicrophone {
+            override fun start() {
+                repeat(3) { assertTrue(VinDictation.offer(ShortArray(1600), 1600)) }
+                stop.set(true)
+            }
+            override fun read(buffer: ShortArray): Int { check(unblock.await(15, TimeUnit.SECONDS)); return -1 }
+            override fun timestamp(): Pair<Long, Long>? = null
+            override fun stop() { unblock.countDown() }
+            override fun close() { unblock.countDown() }
+        }
+        try {
+            kotlinx.coroutines.withTimeout(15_000) { VinDictation.listen(context, stop, microphoneFactory = { input }) { consumed++ } }
+            assertEquals("Finish must recognize all accepted PCM before finalizing", 3, consumed)
+        } finally { input.close() }
     }
 
 }

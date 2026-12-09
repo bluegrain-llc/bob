@@ -78,7 +78,7 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
                     }
                 }
             } else {
-                releaseCamera = CameraAccess.acquire()
+                releaseCamera = CameraAccess.acquireWhenReady()
                 val provider = CameraSource.provider(context)
                 val info = provider.availableCameraInfos.firstOrNull { "camera:${Camera2CameraInfo.from(it).cameraId}" == sourceId }
                     ?: error("The selected camera is unavailable")

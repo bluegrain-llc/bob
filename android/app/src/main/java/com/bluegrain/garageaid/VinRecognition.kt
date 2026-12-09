@@ -1,6 +1,8 @@
 package com.bluegrain.garageaid
 
 import java.util.Locale
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /** Acquisition is text evidence only; it never proves installed vehicle or ECU identity. */
 internal object VinText {
@@ -53,11 +55,32 @@ internal class VinStability {
 
 /** One physical camera owner across foreground scanning and assistant capture/recording. */
 internal object CameraAccess {
-    private var owner: Any? = null
-    @Synchronized fun acquire(): () -> Unit {
-        check(owner == null) { "The camera is in use. Finish the current capture or recording, then try again." }
-        val token = Any(); owner = token
-        return { synchronized(this) { if (owner === token) owner = null } }
+    private const val busy = "The camera is in use. Finish the current capture or recording, then try again."
+    private var owner: Lease? = null
+    class Lease internal constructor() : () -> Unit {
+        internal var closing = false
+        internal val ended = kotlinx.coroutines.CompletableDeferred<Unit>()
+        fun beginClosing() { synchronized(CameraAccess) { if (owner === this) closing = true } }
+        override fun invoke() { synchronized(CameraAccess) { if (owner === this) { owner = null; ended.complete(Unit) } } }
+    }
+    @Synchronized fun acquire(): Lease {
+        check(owner == null) { busy }
+        return Lease().also { owner = it }
+    }
+    /** Wait only for teardown; a live capture still rejects another owner. */
+    suspend fun acquireWhenReady(): Lease {
+        val start = System.nanoTime()
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val previous = synchronized(CameraAccess) {
+                val current = owner ?: return acquire()
+                check(current.closing) { busy }
+                current
+            }
+            val remaining = 10_000 - (System.nanoTime() - start) / 1_000_000
+            check(remaining > 0) { "Camera release did not finish. Reconnect the camera and try again." }
+            kotlinx.coroutines.withTimeout(remaining) { previous.ended.await() }
+        }
     }
 }
 

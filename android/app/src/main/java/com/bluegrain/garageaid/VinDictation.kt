@@ -31,6 +31,15 @@ internal object VinDictation {
         val shared = claim(frames)
         var microphone: VoiceMicrophone? = null
         var reader: Job? = null
+        suspend fun endInput() {
+            synchronized(this@VinDictation) { if (sink === frames) sink = null; frames.close() }
+            withContext(NonCancellable) {
+                val input = microphone; microphone = null
+                val reading = reader; reader = null
+                try { reading?.cancel(); input?.stop(); reading?.join() }
+                finally { input?.close() }
+            }
+        }
         try {
             if (!shared) {
                 microphone = microphoneFactory()
@@ -46,27 +55,25 @@ internal object VinDictation {
                 Model(path).use { model ->
                     Recognizer(model, 16000f, JSONArray(VinText.spokenWords + "[unk]").toString()).use { recognizer ->
                         val phrases = mutableListOf<String>()
+                        fun accept(pcm: ShortArray) {
+                            if (recognizer.acceptWaveForm(pcm, pcm.size)) phrases += JSONObject(recognizer.result).optString("text")
+                            partial((phrases + JSONObject(recognizer.partialResult).optString("partial")).filter(String::isNotBlank).joinToString(" "))
+                        }
                         val start = android.os.SystemClock.elapsedRealtime()
                         while (!stop.get() && android.os.SystemClock.elapsedRealtime() - start < 30_000) {
                             ensureActive()
                             val pcm = withTimeoutOrNull(250) { frames.receive() } ?: continue
-                            if (recognizer.acceptWaveForm(pcm, pcm.size)) phrases += JSONObject(recognizer.result).optString("text")
-                            partial((phrases + JSONObject(recognizer.partialResult).optString("partial")).filter(String::isNotBlank).joinToString(" "))
+                            accept(pcm)
                         }
+                        endInput()
+                        for (pcm in frames) { ensureActive(); accept(pcm) }
                         phrases += JSONObject(recognizer.finalResult).optString("text")
                         phrases.filter(String::isNotBlank).joinToString(" ")
                     }
                 }
             }
         } finally {
-            if (sink === frames) sink = null
-            withContext(NonCancellable) {
-                reader?.cancel()
-                microphone?.stop()
-                reader?.join()
-                microphone?.close()
-                frames.close()
-            }
+            endInput()
         }
     }
 }

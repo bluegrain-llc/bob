@@ -1,5 +1,7 @@
 package com.bluegrain.garageaid
 
+import kotlinx.coroutines.*
+
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -49,11 +51,11 @@ class VinRecognitionTest {
     }
     @Test fun cameraCannotBeTakenOverAndOldReleaseCannotUnlockNewOwner() {
         val first = CameraAccess.acquire()
-        try { CameraAccess.acquire(); fail("Must reject a second owner") } catch (_: IllegalStateException) { }
+        try { CameraAccess.acquire().invoke(); fail("Must reject a second owner") } catch (_: IllegalStateException) { }
         first()
         val second = CameraAccess.acquire()
         first()
-        try { CameraAccess.acquire(); fail("Old release must not unlock a new owner") } catch (_: IllegalStateException) { }
+        try { CameraAccess.acquire().invoke(); fail("Old release must not unlock a new owner") } catch (_: IllegalStateException) { }
         second()
     }
     @Test fun portraitAndLandscapeGuidesMapToTheActualOcrCrop() {
@@ -64,6 +66,32 @@ class VinRecognitionTest {
         assertEquals(1152f, portrait.width, 0.01f); assertEquals(240f, portrait.height, 0.01f)
         val landscape = VinCrop.guide(1280, 720, 1280f, 720f)
         assertEquals(VinGuide(64f, 240f, 1152f, 240f), landscape)
+    }
+
+    @Test fun closingCameraHandsOffWithoutAllowingSimultaneousUse() = runBlocking {
+        val first = CameraAccess.acquire()
+        val acquired = CompletableDeferred<Unit>()
+        first.beginClosing()
+        val next = launch(start = CoroutineStart.UNDISPATCHED) {
+            val lease = CameraAccess.acquireWhenReady()
+            try { acquired.complete(Unit); awaitCancellation() } finally { lease() }
+        }
+        try {
+            assertFalse(acquired.isCompleted)
+            first()
+            withTimeout(1000) { acquired.await() }
+            try { CameraAccess.acquireWhenReady().invoke(); fail("A live owner must still exclude capture") }
+            catch (error: IllegalStateException) { assertTrue(error.message!!.contains("camera is in use")) }
+        } finally { first(); next.cancelAndJoin() }
+        CameraAccess.acquire().invoke()
+    }
+
+    @Test fun cancelledCameraHandoffDoesNotClaimTheNextLease() = runBlocking {
+        val first = CameraAccess.acquire()
+        first.beginClosing()
+        val next = launch(start = CoroutineStart.UNDISPATCHED) { CameraAccess.acquireWhenReady().invoke() }
+        try { next.cancelAndJoin(); first(); CameraAccess.acquire().invoke() }
+        finally { first(); next.cancelAndJoin() }
     }
 
 }

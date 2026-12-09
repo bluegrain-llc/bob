@@ -65,7 +65,9 @@ class VehicleUiDeviceTest {
     private fun shot(name: String) {
         val variant = InstrumentationRegistry.getArguments().getString("vehicleVariant") ?: "phone"
         val out = File(context.getExternalFilesDir(null), "independent-cars").apply { mkdirs() }
+        instrumentation.waitForIdleSync()
         device.waitForIdle()
+        SystemClock.sleep(250)
         assertTrue(device.takeScreenshot(File(out, "$variant-$name.png")))
         device.dumpWindowHierarchy(File(out, "$variant-$name.xml"))
     }
