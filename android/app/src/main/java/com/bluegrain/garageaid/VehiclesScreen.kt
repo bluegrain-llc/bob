@@ -15,14 +15,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 import org.json.JSONObject
@@ -83,7 +87,11 @@ import java.util.UUID
         if (busy || dictating) return
         attempted = true
         val car = try { ObdVehicle.profile(requireNotNull(editorId), make.trim(), model.trim(), year.toIntOrNull() ?: 0, vin.trim(), notes.trim()) }
-        catch (_: IllegalArgumentException) { error = true; status = "Check Make, Model, Year and VIN, then save again."; return }
+        catch (_: IllegalArgumentException) {
+            error = true; status = "Check Make, Model, Year and VIN, then save again."
+            scope.launch { editorScroll.scrollTo(0) }
+            return
+        }
         busy = true
         scope.launch {
             try {
@@ -155,24 +163,39 @@ import java.util.UUID
                 }
             }
         }
-        Column(Modifier.weight(1f).verticalScroll(if (editorId != null) editorScroll else scroll).widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).verticalScroll(if (editorId != null) editorScroll else scroll).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!loaded || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (status.isNotBlank()) Text(status, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+            if (status.isNotBlank()) Text(status, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             if (editorId != null) {
-                Text("Make, model and year are required. VIN and notes are optional; a VIN does not verify the car.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(make, { make = it.take(64) }, label = { Text("Make") }, singleLine = true, enabled = !busy, isError = attempted && make.isBlank(), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Make" })
-                OutlinedTextField(model, { model = it.take(64) }, label = { Text("Model") }, singleLine = true, enabled = !busy, isError = attempted && model.isBlank(), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Model" })
-                OutlinedTextField(year, { year = it.filter(Char::isDigit).take(4) }, label = { Text("Year") }, supportingText = { Text("1886–2099") }, singleLine = true, enabled = !busy, isError = attempted && year.toIntOrNull() !in 1886..2099, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Year" })
+                Text("Make, model and year are required.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(make, { make = it.take(64) }, label = { Text("Make") }, singleLine = true, enabled = !busy, isError = attempted && make.isBlank(), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Make" })
+                val modelField: @Composable (Modifier) -> Unit = { modifier ->
+                    OutlinedTextField(model, { model = it.take(64) }, label = { Text("Model") }, singleLine = true, enabled = !busy, isError = attempted && model.isBlank(), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), modifier = modifier.semantics { contentDescription = "Model" })
+                }
+                val yearField: @Composable (Modifier) -> Unit = { modifier ->
+                    OutlinedTextField(year, { year = it.filter(Char::isDigit).take(4) }, label = { Text("Year") }, supportingText = if (attempted && year.toIntOrNull() !in 1886..2099) ({ Text("1886–2099") }) else null, singleLine = true, enabled = !busy, isError = attempted && year.toIntOrNull() !in 1886..2099, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next), modifier = modifier.semantics { contentDescription = "Year" })
+                }
+                val fontScale = LocalDensity.current.fontScale
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    if (maxWidth >= 340.dp && fontScale <= 1.2f) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        modelField(Modifier.weight(1f)); yearField(Modifier.width(104.dp))
+                    } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        modelField(Modifier.fillMaxWidth()); yearField(Modifier.fillMaxWidth())
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
                 OutlinedTextField(vin, { vin = it.uppercase(Locale.ROOT).filterNot(Char::isWhitespace).take(17) }, label = { Text("VIN (optional)") }, supportingText = { Text("17 letters and digits; I, O and Q are not used.") }, singleLine = true, enabled = !busy, isError = attempted && vin.isNotEmpty() && !Regex("[A-HJ-NPR-Z0-9]{17}").matches(vin), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "VIN" })
                 VinEntryTools(prefs, !busy, { dictating = it }, { text, source -> candidate = text; candidateSource = source }, { scanning = true })
+                Text("A VIN does not verify the car.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(notes, { if (it.toByteArray().size <= 4000) notes = it }, label = { Text("Notes (optional)") }, minLines = 2, enabled = !busy, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Notes" })
-                Button(onClick = ::save, enabled = loaded && !busy && !dictating, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Save car") }
-                TextButton(onClick = ::back, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
             } else {
-                Text("Choose for new readings. Saved sessions stay unchanged.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = selectedId.isBlank(), enabled = loaded && !busy, role = Role.RadioButton, onClick = { select("") }).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("No car", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                    RadioButton(selected = selectedId.isBlank(), onClick = null)
+                Text("For new readings", style = MaterialTheme.typography.titleSmall)
+                Text("Saved sessions keep their original car.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Surface(shape = RoundedCornerShape(16.dp), color = if (selectedId.isBlank()) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).selectable(selected = selectedId.isBlank(), enabled = loaded && !busy, role = Role.RadioButton, onClick = { select("") }).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("No car", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                        RadioButton(selected = selectedId.isBlank(), onClick = null)
+                    }
                 }
                 if (loaded && cars.isEmpty()) EmptyState("No cars saved", "Add a car, or continue without one.")
                 cars.forEach { car ->
@@ -185,33 +208,43 @@ import java.util.UUID
                 }
             }
         }
+        if (editorId != null) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(Modifier.widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = ::back, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
+                Button(onClick = ::save, enabled = loaded && !busy && !dictating, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Save car") }
+            }
+        }
     }
 }
 
 @Composable private fun CarWidget(car: ObdVehicle, selected: Boolean, expanded: Boolean, enabled: Boolean,
     onExpand: () -> Unit, onSelect: () -> Unit, onEdit: () -> Unit, knowledge: @Composable () -> Unit) {
     val title = "${car.make} ${car.model}"
-    OutlinedCard(shape = RoundedCornerShape(16.dp), border = BorderStroke(if (selected) 2.dp else 1.dp,
+    OutlinedCard(shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp,
         if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Row(Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onExpand)
-            .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
-            .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("${car.year}${if (car.vin.isNotBlank()) " · VIN …${car.vin.takeLast(6)}" else ""}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Surface(color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(enabled = enabled, role = Role.Button, onClickLabel = if (expanded) "Hide car details" else "Show car details", onClick = onExpand)
+                .semantics { stateDescription = listOfNotNull(if (selected) "In use" else null, if (expanded) "Expanded" else "Collapsed").joinToString(". ") }
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("${car.year}${if (car.vin.isNotBlank()) " · VIN …${car.vin.takeLast(6)}" else ""}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (selected) Text("In use", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                GarageAidIcon(R.drawable.ui_arrow, "${if (expanded) "Hide" else "Show"} details for $title", Modifier.rotate(if (expanded) 270f else 90f))
             }
-            if (selected) Text("In use", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            GarageAidIcon(R.drawable.ui_arrow, "${if (expanded) "Hide" else "Show"} details for $title", Modifier.rotate(if (expanded) 270f else 90f))
         }
-        if (expanded) Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (car.vin.isNotBlank()) Text("VIN · ${car.vin}", style = MaterialTheme.typography.bodyMedium)
-            if (car.notes.isNotBlank()) Text(car.notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (expanded) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilledTonalButton(onClick = onSelect, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Use $title" }) { Text("Use car") }
+                Spacer(Modifier.weight(1f))
                 TextButton(onClick = onEdit, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Edit $title" }) { GarageAidIcon(R.drawable.ui_edit); Spacer(Modifier.width(8.dp)); Text("Edit") }
             }
+            if (car.vin.isNotBlank()) Text("VIN · ${car.vin}", style = MaterialTheme.typography.bodySmall)
+            if (car.notes.isNotBlank()) Text(car.notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             HorizontalDivider()
             knowledge()
         }

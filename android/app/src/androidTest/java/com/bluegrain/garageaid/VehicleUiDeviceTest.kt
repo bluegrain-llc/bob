@@ -44,12 +44,19 @@ class VehicleUiDeviceTest {
     }
     private fun tap(text: String) {
         repeat(3) {
-            try { find(By.text(text)).click(); device.waitForIdle(); return }
+            try { find(action(text)).click(); device.waitForIdle(); return }
             catch (error: StaleObjectException) { if (it == 2) throw error }
         }
     }
+    private fun action(text: String): BySelector = when (text) {
+        "Scan VIN with camera", "Paste VIN", "Dictate VIN", "Download car knowledge" -> By.desc(text)
+        else -> By.text(text)
+    }
     private fun assertActionDisabled(text: String) {
-        assertFalse(find(By.clickable(true).hasDescendant(By.text(text))).isEnabled)
+        // Compose exposes the descriptive label beneath the actual button node.
+        val label = find(action(text))
+        val button = if (label.isClickable) label else find(By.clickable(true).hasDescendant(action(text)))
+        assertFalse(button.isEnabled)
     }
     private fun field(label: String, value: String) {
         val control = find(By.clazz("android.widget.EditText").hasDescendant(By.desc(label)))
@@ -146,7 +153,7 @@ class VehicleUiDeviceTest {
         shot("compact-cars")
         tap("Toyota Camry")
         assertEquals("Opening a card must not select the car", first.id, prefs.workingVehicleId)
-        find(By.text("Car knowledge")); find(By.text("Download car knowledge"))
+        find(By.text("Car knowledge")); find(By.desc("Download car knowledge"))
         find(By.text("VIN · ${second.vin}"))
         shot("expanded-car")
         find(By.desc("Edit Toyota Camry")).click()
@@ -171,6 +178,48 @@ class VehicleUiDeviceTest {
         navigate("vehicles")
         tap("No car")
         assertEquals("", prefs.workingVehicleId)
+    }
+
+    @Test fun editorKeepsSaveAboveKeyboardAndRetainsInvalidDraft() = fixture { prefs ->
+        navigate("vehicles"); tap("Add car")
+        shot("editor-empty")
+        tap("Save car")
+        find(By.text("Check Make, Model, Year and VIN, then save again."))
+        assertTrue(VehicleStore(context, prefs.accountKey).vehicles().isEmpty())
+        shot("editor-validation")
+        field("Make", "Toyota"); field("Model", "Camry"); field("Year", "2020")
+        top()
+        find(By.clazz("android.widget.EditText").hasDescendant(By.desc("Make"))).click()
+        var imeTop = 0
+        var imeVisible = false
+        val deadline = SystemClock.elapsedRealtime() + 5_000
+        do {
+            instrumentation.runOnMainSync {
+                val activity = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single()
+                val view = activity.window.decorView
+                val insets = androidx.core.view.ViewCompat.getRootWindowInsets(view)!!
+                imeVisible = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
+                imeTop = view.height - insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()).bottom
+            }
+            if (!imeVisible) SystemClock.sleep(100)
+        } while (!imeVisible && SystemClock.elapsedRealtime() < deadline)
+        assertTrue("The native keyboard must be visible", imeVisible)
+        val save = find(By.clickable(true).hasDescendant(By.text("Save car")), scrolling = false)
+        assertTrue("Save remains fully above the keyboard", save.visibleBounds.bottom <= imeTop)
+        assertTrue("Save keeps a 48dp touch target", save.visibleBounds.height() >= (48 * context.resources.displayMetrics.density).toInt())
+        shot("editor-keyboard")
+        device.pressBack()
+        instrumentation.runOnMainSync {
+            androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single().recreate()
+        }
+        find(By.text("Save car"), scrolling = false)
+        assertEquals("Toyota", VinEntryStore(context, prefs.accountKey).load().getString("make"))
+        assertTrue(VehicleStore(context, prefs.accountKey).vehicles().isEmpty())
+        tap("Save car")
+        find(By.desc("Edit Toyota Camry"))
+        assertEquals("Camry", VehicleStore(context, prefs.accountKey).vehicles().single().model)
     }
 
     @Test fun legacyCarsMigrateWithoutRewritingSavedEvidence() = fixture { prefs ->
@@ -241,7 +290,7 @@ class VehicleUiDeviceTest {
         field("Notes", "Synthetic workshop fixture")
         shot("car-notes")
         top()
-        find(By.text("Scan VIN with camera"))
+        find(By.desc("Scan VIN with camera"))
         tap("Scan VIN with camera")
         find(By.text("Frame the VIN")); find(By.text("Start scanning"))
         assertFalse(device.hasObject(By.text("Allow GarageAid to take pictures and record video?")))
@@ -391,10 +440,10 @@ class VehicleUiDeviceTest {
             assertTrue(entered.await(5, TimeUnit.SECONDS))
             tap("Save car")
             top()
+            shot("vin-save-busy")
             assertActionDisabled("Paste VIN")
             assertActionDisabled("Scan VIN with camera")
             assertActionDisabled("Dictate VIN")
-            shot("vin-save-busy")
             VinEntryStore(context, prefs.accountKey).invite("save-in-flight")
             device.waitForIdle()
             assertFalse(device.hasObject(By.text("Frame the VIN")))

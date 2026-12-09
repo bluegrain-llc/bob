@@ -139,6 +139,7 @@ import java.util.concurrent.atomic.AtomicBoolean
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun VinEntryTools(prefs: GarageAidPreferences, enabled: Boolean, dictationChanged: (Boolean) -> Unit, candidate: (String, String) -> Unit, scan: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -156,12 +157,18 @@ import java.util.concurrent.atomic.AtomicBoolean
         lifecycle.lifecycle.addObserver(observer)
         onDispose { lifecycle.lifecycle.removeObserver(observer); job?.cancel(); dictationChanged(false) }
     }
-    OutlinedButton(scan, enabled = enabled && !dictating, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Scan VIN with camera") }
-    OutlinedButton({
-        val text = clipboard.getText()?.text.orEmpty()
-        if (text.isBlank()) message = "The clipboard has no text. Copy a VIN first." else if (text.length > 256) message = "Clipboard text is too long for a VIN. Copy just the 17 characters." else candidate(VinText.normalize(text), "Pasted text")
-    }, enabled = enabled && !dictating, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Paste VIN") }
-    OutlinedButton({ explainSpeech = !explainSpeech }, enabled = enabled && !dictating, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Dictate VIN") }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(scan, enabled = enabled && !dictating, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Scan VIN with camera" }) {
+            GarageAidIcon(R.drawable.ui_photo); Spacer(Modifier.width(8.dp)); Text("Scan")
+        }
+        OutlinedButton({
+            val text = clipboard.getText()?.text.orEmpty()
+            if (text.isBlank()) message = "The clipboard has no text. Copy a VIN first." else if (text.length > 256) message = "Clipboard text is too long for a VIN. Copy just the 17 characters." else candidate(VinText.normalize(text), "Pasted text")
+        }, enabled = enabled && !dictating, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Paste VIN" }) { Text("Paste") }
+        OutlinedButton({ explainSpeech = !explainSpeech }, enabled = enabled && !dictating, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Dictate VIN" }) {
+            GarageAidIcon(R.drawable.ui_mic); Spacer(Modifier.width(8.dp)); Text("Dictate")
+        }
+    }
     if (explainSpeech) {
         Text("Dictation uses bundled Vosk on this phone. Audio is not saved or sent. Say one character at a time; use Alpha, Bravo, Charlie for letters and Zero to Nine for digits. Check every character afterwards.")
         if (dictating) {
