@@ -67,7 +67,7 @@ import java.time.Instant
     var tick by remember { mutableLongStateOf(0) }
     LaunchedEffect(initialView?.optString("id")) { while(true) { delay(1000); tick++ } }
     val view = remember(tick,initialView.toString()) { initialView?.let { store.savedView(it.getString("id")) ?: it } }
-    val vehicle = view?.let { store.vehicle(it.getString("session_id")) } ?: knownVehicle
+    val vehicle = if (view != null) store.vehicle(view.getString("session_id")) else knownVehicle
     var lens by remember(view?.optString("id"), vehicle?.id,view?.optString("lens")) { mutableStateOf(view?.optString("lens")?.let { runCatching { ObdLens.valueOf(it) }.getOrNull() } ?: if(view!=null) ObdLens.SIGNALS else ObdLens.OVERVIEW) }
     var mechanic by remember(view?.optString("id"), vehicle?.id,view?.optString("audience")) { mutableStateOf(view?.optString("audience") == "mechanic") }
     fun focus() {
@@ -75,7 +75,7 @@ import java.time.Instant
         view?.put("lens", lens.name)?.put("audience", if(mechanic) "mechanic" else "owner")
         view?.let(store::focus); tick++
     }
-    Text(vehicle?.let { "${it.name} · ${it.dataset} · ${it.year}" } ?: "Vehicle unrecorded · Legacy evidence", style=MaterialTheme.typography.titleMedium)
+    Text(vehicle?.let { "${it.name} · ${it.dataset} · ${it.year}" } ?: "No car recorded · Unassigned evidence", style=MaterialTheme.typography.titleMedium)
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         FilterChip(!mechanic, { mechanic=false; focus() }, label={Text("Owner")}, modifier=Modifier.heightIn(min=48.dp))
         FilterChip(mechanic, { mechanic=true; focus() }, label={Text("Mechanic")}, modifier=Modifier.heightIn(min=48.dp))

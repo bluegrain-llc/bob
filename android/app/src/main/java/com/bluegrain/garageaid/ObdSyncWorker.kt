@@ -28,7 +28,7 @@ internal class ObdSyncWorker(context: Context, parameters: WorkerParameters) : C
                 val deadline=android.os.SystemClock.elapsedRealtime()+6*60*1000
                 val sessions=store.sessions(all=true)
                 for(i in 0 until sessions.length()) {
-                    val session=sessions.getJSONObject(i); val id=session.getString("id")
+                    val session=obdSessionTransport(sessions.getJSONObject(i)); val id=session.getString("id")
                     // Manual OBD acquisition can create a local dialog before voice is started.
                     val dialog = LocalLibrary(applicationContext,prefs).use { it.index.session(session.getString("dialog")) }
                     if(dialog!=null) client.syncSession(dialog)

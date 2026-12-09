@@ -78,7 +78,7 @@ internal class CarKnowledgeStore(private val directory: File) {
     }
     fun installed(car: ObdVehicle): CarKnowledgeSnapshot? = synchronized(lock) {
         val entry = state().getJSONObject("installed").optJSONObject(car.id) ?: return@synchronized null
-        check(entry.getString("dataset") == car.dataset && entry.getInt("year") == car.year)
+        if (entry.getString("dataset") != car.dataset || entry.getInt("year") != car.year) return@synchronized null
         snapshot(entry.getString("sha256"), ::objectBytes, car)
     }
     fun installedCars(): List<ObdVehicle> = synchronized(lock) {
@@ -91,8 +91,10 @@ internal class CarKnowledgeStore(private val directory: File) {
         if (!current.getJSONObject("installed").has(car.id)) null else current.getJSONObject("epochs").optLong(car.id, 0)
     }
     fun summary(car: ObdVehicle): JSONObject? = synchronized(lock) {
-        state().getJSONObject("installed").optJSONObject(car.id)?.let { entry ->
-            JSONObject(entry.toString()).put("update", updateStatus(car) ?: JSONObject.NULL)
+        state().getJSONObject("installed").optJSONObject(car.id)?.takeIf { entry ->
+            entry.getString("dataset") == car.dataset && entry.getInt("year") == car.year
+        }?.let { entry ->
+            ObdVehicle.from(entry).identityJson().put("sha256", entry.getString("sha256")).put("update", updateStatus(car) ?: JSONObject.NULL)
         }
     }
     fun updateStatus(car: ObdVehicle): JSONObject? = synchronized(lock) {
@@ -148,7 +150,7 @@ internal class CarKnowledgeStore(private val directory: File) {
             check(current.getJSONObject("epochs").optLong(car.id, 0) == expectedEpoch) { "Car knowledge was removed while downloading. Download again if needed." }
             check(current.getLong("sequence") == catalog.getLong("sequence")) { "A newer knowledge catalog was accepted. Retry the update." }
             for ((hash, bytes) in staged) write(File(objects, "$hash.json"), bytes)
-            current.getJSONObject("installed").put(car.id, car.json().put("sha256", digest))
+            current.getJSONObject("installed").put(car.id, car.identityJson().put("sha256", digest))
             write(journal, current.toString().toByteArray())
             runCatching { collect(current) } // Collection failure cannot undo an accepted package.
         }

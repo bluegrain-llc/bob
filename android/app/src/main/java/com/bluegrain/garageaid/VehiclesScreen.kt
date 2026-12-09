@@ -2,126 +2,143 @@ package com.bluegrain.garageaid
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 import org.json.JSONObject
+import java.util.Locale
 import java.util.UUID
 
-/** The working vehicle is established here, before entering any OBD screen. */
-@Composable internal fun VehiclesScreen(prefs: GarageAidPreferences, openObd: () -> Unit) {
+/** Car profiles are independent of adapter configuration and acquisition. */
+@Composable internal fun VehiclesScreen(prefs: GarageAidPreferences, onBack: () -> Unit, onSelected: () -> Unit) {
     val context = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
     val account = prefs.accountKey
-    val store = remember(account) { ObdCaptureStore(context, account) }
+    val store = remember(account) { VehicleStore(context, account) }
+    val scope = rememberCoroutineScope()
     var cars by remember(account) { mutableStateOf(emptyList<ObdVehicle>()) }
     var selectedId by remember(account) { mutableStateOf(prefs.workingVehicleId) }
-    var adding by rememberSaveable(account) { mutableStateOf(false) }
-    var name by rememberSaveable(account) { mutableStateOf("") }
-    var dataset by rememberSaveable(account) { mutableStateOf(prefs.obdDataset) }
-    var year by rememberSaveable(account) { mutableStateOf(prefs.obdYear.toString()) }
-    var models by remember { mutableStateOf(emptyList<String>()) }
-    var modelMenu by remember { mutableStateOf(false) }
-    var loaded by remember { mutableStateOf(false) }
+    var editorId by rememberSaveable(account) { mutableStateOf<String?>(null) }
+    var make by rememberSaveable(account) { mutableStateOf("") }
+    var model by rememberSaveable(account) { mutableStateOf("") }
+    var year by rememberSaveable(account) { mutableStateOf("") }
+    var vin by rememberSaveable(account) { mutableStateOf("") }
+    var notes by rememberSaveable(account) { mutableStateOf("") }
+    var attempted by rememberSaveable(account) { mutableStateOf(false) }
+    var knowledgeId by rememberSaveable(account) { mutableStateOf<String?>(null) }
+    var loaded by remember(account) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var syncing by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
-    var syncStatus by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
-    val active by ObdMonitoringService.active.collectAsState()
-    suspend fun refresh() {
-        syncing = true
-        val client = BackendClient(prefs)
-        suspend fun metadata(path: String, body: JSONObject? = null) = withTimeout(5_000) { client.json(path, body) }
-        try {
-            check(prefs.accountKey == account) { "The account changed. Open OBD-II again." }
-            val rows = JSONObject(metadata("/v1/diagnostics/vehicles")).getJSONArray("vehicles")
-            val remote = (0 until rows.length()).map { ObdVehicle.from(rows.getJSONObject(it)) }
-            check(prefs.accountKey == account) { "The account changed. Open OBD-II again." }
-            cars.filter { local -> remote.none { it.id == local.id } }.forEach { car ->
-                check(prefs.accountKey == account) { "The account changed. Open OBD-II again." }
-                metadata("/v1/diagnostics/vehicles", car.json())
-            }
-            val merged = (remote + cars).distinctBy { it.id }
-            withContext(Dispatchers.IO) { store.saveVehicles(merged) }
-            cars = merged
-
-            val catalog = JSONObject(metadata("/v1/diagnostics/models")).getJSONArray("models")
-            check(prefs.accountKey == account) { "The account changed. Open OBD-II again." }
-            models = (0 until catalog.length()).map { catalog.getJSONObject(it).getString("dataset") }
-            syncStatus = "Vehicle list and model catalog synchronized."
-        } catch (e: Exception) {
-            currentCoroutineContext().ensureActive()
-            syncStatus = e.obdMessage("Could not synchronize. Check internet access and try again. Saved vehicles remain available offline.")
-        } finally { client.close(); syncing = false }
-    }
+    val scroll = rememberScrollState()
+    LaunchedEffect(editorId, knowledgeId) { scroll.scrollTo(0) }
     LaunchedEffect(store) {
-        try {
-            cars = withContext(Dispatchers.IO) { store.vehicles() }
-            loaded = true
-        } catch (e: Exception) { currentCoroutineContext().ensureActive(); error = true; status = e.obdMessage("Could not open saved vehicles. Reopen Vehicles to try again.") }
+        try { cars = withContext(Dispatchers.IO) { store.vehicles() }; loaded = true }
+        catch (e: Exception) { currentCoroutineContext().ensureActive(); error = true; status = e.userMessage("Could not open saved cars. Close Cars and try again.") }
     }
-    fun saveCar() {
-        val car = try { ObdVehicle(UUID.randomUUID().toString(), name.trim(), dataset.trim(), year.toIntOrNull() ?: 0) } catch (_: Exception) {
-            error = true; status = "Enter a name, a hyphenated model identifier using Latin letters, and a year from 2000 to 2099."; return
-        }
+    fun edit(car: ObdVehicle?) {
+        editorId = car?.id ?: UUID.randomUUID().toString()
+        make = car?.make.orEmpty(); model = car?.model.orEmpty(); year = car?.year?.toString().orEmpty()
+        vin = car?.vin.orEmpty(); notes = car?.notes.orEmpty(); attempted = false; status = ""
+    }
+    fun select(id: String) {
+        try { check(prefs.accountKey == account); prefs.workingVehicleId = id; selectedId = id; onSelected() }
+        catch (e: Exception) { error = true; status = e.userMessage("Could not select the car. Try again.") }
+    }
+    fun save() {
+        attempted = true
+        val car = try { ObdVehicle.profile(requireNotNull(editorId), make.trim(), model.trim(), year.toIntOrNull() ?: 0, vin.trim(), notes.trim()) }
+        catch (_: IllegalArgumentException) { error = true; status = "Check Make, Model, Year and VIN, then save again."; return }
         busy = true
         scope.launch {
             try {
                 check(prefs.accountKey == account)
-                val updated = listOf(car) + cars
+                val updated = if (cars.any { it.id == car.id }) cars.map { if (it.id == car.id) car else it } else cars + car
                 withContext(Dispatchers.IO) { store.saveVehicles(updated) }
-                cars = updated; selectedId = car.id; prefs.workingVehicleId = car.id; name = ""
-                prefs.obdDataset = car.dataset; prefs.obdYear = car.year
-                error = false; status = "Vehicle saved on your phone. Synchronization or upload registers it with GarageAid."
-                adding = false
-            } catch (e: Exception) {
-                currentCoroutineContext().ensureActive(); error = true; status = e.obdMessage("Could not save the vehicle. Try again.")
-            } finally { busy = false }
+                check(prefs.accountKey == account)
+                cars = updated; editorId = null; error = false; status = "Car saved on this phone. Existing OBD sessions keep their original details."
+            } catch (e: Exception) { currentCoroutineContext().ensureActive(); error = true; status = e.userMessage("Could not save the car. Your entries are kept; try again.") }
+            finally { busy = false }
         }
     }
-
+    fun sync() {
+        busy = true
+        scope.launch {
+            val client = BackendClient(prefs)
+            try {
+                suspend fun metadata(path: String, body: JSONObject? = null) = withTimeout(5_000) { client.json(path, body) }
+                val pending = withContext(Dispatchers.IO) { store.pendingSyncIds() }
+                val merged = synchronizeCarProfiles(cars, pending) { path, body ->
+                    check(prefs.accountKey == account)
+                    metadata(path, body)
+                }
+                check(prefs.accountKey == account)
+                withContext(Dispatchers.IO) { store.saveSynchronizedVehicles(merged) }
+                cars = merged; error = false; status = "Cars synchronized with your account."
+            } catch (e: Exception) { currentCoroutineContext().ensureActive(); error = true; status = e.userMessage("Could not sync cars. Saved cars and edits remain on this phone; try again when connected.") }
+            finally { client.close(); busy = false }
+        }
+    }
+    fun back() { if (!busy) when { editorId != null -> { editorId = null; status = "" }; knowledgeId != null -> knowledgeId = null; else -> onBack() } }
+    androidx.activity.compose.BackHandler { back() }
     Column(Modifier.fillMaxSize()) {
-        PageBar("Vehicles", subtitle = "Choose the vehicle for your work before opening OBD")
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (status.isNotBlank()) DongleNote(status, error)
-            if (!loaded || busy || syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (adding) {
-
-                    DongleHeading("Label this vehicle", "These details organize saved captures. They do not verify compatibility or vehicle identity.")
-                    OutlinedTextField(name, { name = it.take(64) }, label = { Text("Vehicle name") }, placeholder = { Text("Customer name or order number") }, enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(dataset, { dataset = it.take(128) }, label = { Text("Make and model") }, supportingText = { Text("Catalog identifier, for example Toyota-Camry") }, enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    if (models.isNotEmpty()) Box {
-                        TextButton(onClick = { modelMenu = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Choose from catalog") }
-                        DropdownMenu(modelMenu, { modelMenu = false }) { models.forEach { model -> DropdownMenuItem(text = { Text(model) }, onClick = { dataset = model; modelMenu = false }) } }
-                    }
-                    OutlinedTextField(year, { year = it.take(4) }, label = { Text("Model year (2000–2099)") }, enabled = !busy, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                    Text("Saved locally in this account. You can synchronize later.", style = MaterialTheme.typography.bodySmall)
-
-                Button(onClick = ::saveCar, enabled = loaded && !busy && !syncing, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Save vehicle on phone") }
-                TextButton(onClick = { adding = false }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel adding vehicle") }
+        PageBar(if (editorId != null) if (cars.any { it.id == editorId }) "Edit car" else "Add car" else if (knowledgeId != null) "Car knowledge" else "Cars", ::back)
+        Column(Modifier.weight(1f).verticalScroll(scroll).widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (!loaded || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (status.isNotBlank()) Text(status, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+            val carKnowledge = cars.firstOrNull { it.id == knowledgeId }
+            if (editorId != null) {
+                Text("The details that travel with your work", style = MaterialTheme.typography.headlineSmall)
+                Text("Make, model and year describe the car. VIN and notes are optional. Entering a VIN does not decode or verify the car.", style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(make, { make = it.take(64) }, label = { Text("Make") }, singleLine = true, enabled = !busy, isError = attempted && make.isBlank(), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Make" })
+                OutlinedTextField(model, { model = it.take(64) }, label = { Text("Model") }, singleLine = true, enabled = !busy, isError = attempted && model.isBlank(), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Model" })
+                OutlinedTextField(year, { year = it.filter(Char::isDigit).take(4) }, label = { Text("Year") }, supportingText = { Text("1886–2099") }, singleLine = true, enabled = !busy, isError = attempted && year.toIntOrNull() !in 1886..2099, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Year" })
+                OutlinedTextField(vin, { vin = it.uppercase(Locale.ROOT).filterNot(Char::isWhitespace).take(17) }, label = { Text("VIN (optional)") }, supportingText = { Text("17 letters and digits; I, O and Q are not used.") }, singleLine = true, enabled = !busy, isError = attempted && vin.isNotEmpty() && !Regex("[A-HJ-NPR-Z0-9]{17}").matches(vin), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "VIN" })
+                VinScanTools()
+                OutlinedTextField(notes, { if (it.toByteArray().size <= 4000) notes = it }, label = { Text("Notes (optional)") }, minLines = 3, enabled = !busy, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Notes" })
+                Button(onClick = ::save, enabled = loaded && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Save car") }
+                TextButton(onClick = ::back, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
+            } else if (carKnowledge != null) {
+                Text("${carKnowledge.make} ${carKnowledge.model} · ${carKnowledge.year}", style = MaterialTheme.typography.titleMedium)
+                CarKnowledgePanel(prefs, carKnowledge)
             } else {
-                Text("Which vehicle are you working on?", style = MaterialTheme.typography.headlineSmall)
-                if (loaded && cars.isEmpty()) Text("Add a vehicle to keep readings and saved evidence together.")
-                if (active != null) DongleNote("Monitoring is active. Stop it before changing your working vehicle.")
-                cars.forEach { car -> DeviceChoice(car.name, "${car.dataset} · ${car.year}", selectedId == car.id, active == null && !busy && !syncing) {
-                    prefs.workingVehicleId = car.id; selectedId = car.id
-                } }
-                OutlinedButton(onClick = { adding = true; status = "" }, enabled = loaded && !busy && !syncing && active == null, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Add a vehicle") }
-                Button(onClick = openObd, enabled = loaded && cars.any { it.id == selectedId } && !busy && !syncing, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Open OBD for this vehicle") }
-                cars.firstOrNull { it.id == selectedId }?.let { car -> key(account, car.id) { CarKnowledgePanel(prefs, car) } }
+                Text("Choose a car for your work", style = MaterialTheme.typography.headlineSmall)
+                Text("Recommended for keeping new OBD readings organized. You can work without a car. Changing this choice never changes saved or active sessions.", style = MaterialTheme.typography.bodyMedium)
+                Button(onClick = { edit(null) }, enabled = loaded && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { GarageAidIcon(R.drawable.ui_plus); Spacer(Modifier.width(8.dp)); Text("Add car") }
+                DeviceChoice("No car", "New readings will be unassigned", selectedId.isBlank(), loaded && !busy) { select("") }
+                if (loaded && cars.isEmpty()) Text("No cars saved yet. Add one now, or continue with No car.", style = MaterialTheme.typography.bodyMedium)
+                cars.forEach { car ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { DeviceChoice("${car.make} ${car.model}", "${car.year} · ${car.vin.ifBlank { "VIN not entered" }}", selectedId == car.id, !busy) { select(car.id) } }
+                            GarageAidIconButton(R.drawable.ui_edit, "Edit ${car.make} ${car.model}", { edit(car) }, !busy)
+                        }
+                        if (car.notes.isNotBlank()) Text(car.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { knowledgeId = car.id }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Car knowledge") }
+                    }
+                }
                 HorizontalDivider()
-                Text("Vehicles are saved in this account on your phone. Sync registers local vehicles with GarageAid and downloads your vehicle list and model catalog.", style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { scope.launch { refresh() } }, enabled = loaded && !busy && !syncing && prefs.serverUrl.isNotBlank() && prefs.token.isNotBlank(), modifier = Modifier.heightIn(min = 48.dp)) { Text("Sync vehicles and model catalog") }
-                if (syncStatus.isNotBlank()) Text(syncStatus, style = MaterialTheme.typography.bodySmall)
+                Text("Cars are private to this account on your phone. Sync sends their details, VIN and notes to your account.", style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = ::sync, enabled = loaded && !busy && prefs.serverUrl.isNotBlank() && prefs.token.isNotBlank(), modifier = Modifier.heightIn(min = 48.dp)) { Text("Sync cars") }
             }
         }
+    }
+}
+
+@Composable private fun VinScanTools() {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("VIN scanning is not available yet. Enter the VIN above.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { GarageAidIcon(R.drawable.ui_photo); Spacer(Modifier.width(8.dp)); Text("Scan VIN with camera") }
+        OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { GarageAidIcon(R.drawable.ui_media); Spacer(Modifier.width(8.dp)); Text("Scan VIN from photo") }
     }
 }

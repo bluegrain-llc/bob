@@ -1,0 +1,246 @@
+package com.bluegrain.garageaid
+
+import android.content.Context
+import android.content.Intent
+import android.os.SystemClock
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.*
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+/** Real native controls; all profile and evidence values are isolated test fixtures. */
+@RunWith(AndroidJUnit4::class)
+class VehicleUiDeviceTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context get() = instrumentation.targetContext
+    private val device get() = UiDevice.getInstance(instrumentation)
+
+    private fun scroll(direction: Direction) {
+        repeat(3) {
+            try {
+                device.findObjects(By.scrollable(true)).firstOrNull { it.visibleBounds.height() > device.displayHeight / 3 }
+                    ?.scroll(direction, 0.65f)
+                return
+            } catch (error: StaleObjectException) {
+                if (it == 2) throw error
+                device.waitForIdle()
+            }
+        }
+    }
+    private fun top() { repeat(7) { scroll(Direction.UP) } }
+    private fun find(selector: BySelector, scrolling: Boolean = true): UiObject2 {
+        val deadline = SystemClock.elapsedRealtime() + 12_000
+        do {
+            if (android.os.Build.VERSION.SDK_INT >= 33) instrumentation.uiAutomation.clearCache()
+            device.wait(Until.findObject(selector), 250)?.let { return it }
+            if (scrolling) scroll(Direction.DOWN)
+        } while (SystemClock.elapsedRealtime() < deadline)
+        error("Missing native vehicle control: $selector")
+    }
+    private fun tap(text: String) {
+        repeat(3) {
+            try { find(By.text(text)).click(); device.waitForIdle(); return }
+            catch (error: StaleObjectException) { if (it == 2) throw error }
+        }
+    }
+    private fun field(label: String, value: String) {
+        val control = find(By.clazz("android.widget.EditText").hasDescendant(By.desc(label)))
+        control.click(); control.text = value
+        device.pressBack() // Hide the keyboard without accepting or navigating the form.
+        device.waitForIdle()
+    }
+    private fun shot(name: String) {
+        val variant = InstrumentationRegistry.getArguments().getString("vehicleVariant") ?: "phone"
+        val out = File(context.getExternalFilesDir(null), "independent-cars").apply { mkdirs() }
+        device.waitForIdle()
+        assertTrue(device.takeScreenshot(File(out, "$variant-$name.png")))
+        device.dumpWindowHierarchy(File(out, "$variant-$name.xml"))
+    }
+    private fun navigate(destination: String) {
+        GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest(destination))
+        device.waitForIdle()
+    }
+
+    private fun fixture(block: (GarageAidPreferences) -> Unit) {
+        val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
+        val previous = storage.all.toMap()
+        val runtime = GarageAidRuntime.state.value
+        val config = Configurator.getInstance()
+        val oldIdle = config.waitForIdleTimeout
+        val oldScroll = config.scrollAcknowledgmentTimeout
+        var activity: android.app.Activity? = null
+        var account = ""
+        try {
+            check(ObdMonitoringService.active.value == null) { "Stop existing test monitoring before running vehicle UI tests" }
+            config.waitForIdleTimeout = 300
+            config.scrollAcknowledgmentTimeout = 100
+            storage.edit().clear().commit()
+            val prefs = GarageAidPreferences(context)
+            prefs.saveServer("http://127.0.0.1:19891", "independent-cars-${UUID.randomUUID()}")
+            account = prefs.accountKey
+            prefs.finishSetup(); prefs.helperName = "Sam"; prefs.setConfiguredCamera("camera:0")
+            val receipt = DongleReceipt("tcp", "Saved test adapter", "", "127.0.0.1", "35000", 115200)
+            prefs.saveObdConnection(DongleDraft(transport = "tcp", adapter = receipt.adapter, host = receipt.host,
+                port = receipt.port, wifiAcknowledged = true, receipt = receipt))
+            GarageAidRuntime.state.value = GarageAidState(needsResume = true)
+            activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            block(prefs)
+        } catch (error: Throwable) {
+            shot("failure")
+            throw error
+        } finally {
+            activity?.let { instrumentation.runOnMainSync { it.finish() } }
+            if (account.isNotBlank()) {
+                runCatching { androidx.work.WorkManager.getInstance(context)
+                    .cancelUniqueWork("car-knowledge-${CarKnowledgeStore.sha(account.toByteArray())}").result.get(5, TimeUnit.SECONDS) }
+                val digest = CarKnowledgeStore.sha(account.toByteArray())
+                listOf("vehicles/$digest", "obd/$digest", "car-knowledge/$digest", "library/${account.take(24)}")
+                    .forEach { File(context.filesDir, it).deleteRecursively() }
+                context.deleteDatabase("obd-stream-${account.take(24)}.db")
+                context.deleteDatabase("library-${account.take(24)}.db")
+            }
+            config.waitForIdleTimeout = oldIdle
+            config.scrollAcknowledgmentTimeout = oldScroll
+            val edit = storage.edit().clear()
+            previous.forEach { (key, value) -> when (value) {
+                is String -> edit.putString(key, value)
+                is Boolean -> edit.putBoolean(key, value)
+                is Int -> edit.putInt(key, value)
+                is Long -> edit.putLong(key, value)
+                is Float -> edit.putFloat(key, value)
+                is Set<*> -> edit.putStringSet(key, value.filterIsInstance<String>().toSet())
+            } }
+            edit.commit()
+            GarageAidRuntime.state.value = runtime
+        }
+    }
+
+    @Test fun legacyCarsMigrateWithoutRewritingSavedEvidence() = fixture { prefs ->
+        val original = ObdVehicle(UUID.randomUUID().toString(), "Customer order", "Toyota-Camry", 2020)
+        val digest = CarKnowledgeStore.sha(prefs.accountKey.toByteArray())
+        val legacy = File(context.filesDir, "obd/$digest/vehicles.json")
+        legacy.parentFile!!.mkdirs()
+        legacy.writeText(org.json.JSONArray().put(org.json.JSONObject().put("id", original.id)
+            .put("name", original.name).put("dataset", original.dataset).put("year", original.year)).toString())
+        ObdTelemetry(context, prefs.accountKey).use { telemetry ->
+            val session = telemetry.create(UUID.randomUUID().toString(), original)
+            val snapshot = telemetry.session(session)!!.getJSONObject("vehicle").toString()
+            val store = VehicleStore(context, prefs.accountKey)
+            val migrated = store.vehicles().single()
+            assertEquals(original.id, migrated.id); assertEquals(original.name, migrated.name)
+            assertTrue(store.pendingSyncIds().isEmpty())
+            assertTrue(File(context.filesDir, "vehicles/$digest/vehicles.json").exists())
+            val edited = ObdVehicle.profile(original.id, "Toyota", "Corolla", 2018,
+                "4T1G11AK0LU000001", "Manual VIN retained after migration")
+            store.saveVehicles(listOf(edited))
+            assertEquals(edited, store.vehicles().single())
+            assertEquals(setOf(edited.id), VehicleStore(context, prefs.accountKey).pendingSyncIds())
+            store.saveSynchronizedVehicles(listOf(edited))
+            assertTrue(VehicleStore(context, prefs.accountKey).pendingSyncIds().isEmpty())
+            assertEquals(snapshot, telemetry.session(session)!!.getJSONObject("vehicle").toString())
+        }
+    }
+
+    @Test fun obdSetupOpensWithoutCarAndOffersSeparateOptionalPicker() = fixture { prefs ->
+        navigate("obd")
+        find(By.text("Your adapter is configured"))
+        assertEquals("", prefs.workingVehicleId)
+        assertFalse(device.hasObject(By.text("Make")))
+        shot("obd-without-car")
+        tap("OBD readings")
+        find(By.text("Check the vehicle before reading"))
+        find(By.text("Choose a car (recommended)"))
+        find(By.text("Test vehicle connection"))
+        top(); shot("optional-car-recommendation")
+        tap("Choose a car (recommended)")
+        find(By.text("Add car"))
+        assertEquals("", prefs.workingVehicleId)
+        tap("No car")
+        find(By.text("Check the vehicle before reading"))
+        assertEquals("", prefs.workingVehicleId)
+        assertNull(ObdMonitoringService.active.value)
+    }
+
+    @Test fun bottomCarActionAddsEditsAndSelectsProfilesWithoutRelabelingEvidence() = fixture { prefs ->
+        val strip = find(By.desc("Quick actions. Scroll left or right"), scrolling = false)
+        repeat(5) {
+            if (device.hasObject(By.desc("Cars"))) return@repeat
+            strip.scroll(Direction.RIGHT, 0.65f)
+        }
+        find(By.desc("Cars"), scrolling = false).click()
+        device.waitForIdle()
+        // The first tap focuses a neighboring rail action; only an explicit focused tap opens it.
+        if (!device.hasObject(By.text("Add car"))) {
+            find(By.desc("Cars"), scrolling = false).click()
+        }
+        find(By.text("Add car")); shot("empty-cars")
+        tap("Add car")
+        field("Make", "Toyota")
+        field("Model", "Camry")
+        field("Year", "2020")
+        top(); shot("add-car-details")
+        field("VIN", "4T1G11AK0LU000001")
+        field("Notes", "Synthetic workshop fixture")
+        shot("car-notes")
+        top()
+        find(By.text("Scan VIN with camera"))
+        assertFalse(find(By.text("Scan VIN with camera")).parent.isEnabled)
+        assertFalse(find(By.text("Scan VIN from photo")).parent.isEnabled)
+        find(By.text("Scan VIN with camera")).parent.click()
+        top()
+        assertNotNull(find(By.desc("VIN")))
+        assertFalse(device.hasObject(By.text("Allow GarageAid to take pictures and record video?")))
+        shot("add-car-vin-placeholders")
+        tap("Save car")
+        find(By.desc("Edit Toyota Camry"))
+        val original = VehicleStore(context, prefs.accountKey).vehicles().single()
+        assertEquals("Toyota", original.make); assertEquals("Camry", original.model)
+        assertEquals(2020, original.year); assertEquals("4T1G11AK0LU000001", original.vin)
+        assertEquals("Synthetic workshop fixture", original.notes)
+        ObdTelemetry(context, prefs.accountKey).use { telemetry ->
+            val id = telemetry.create(UUID.randomUUID().toString(), original)
+            val snapshot = telemetry.session(id)!!.getJSONObject("vehicle").toString()
+            find(By.desc("Edit Toyota Camry")).click(); device.waitForIdle()
+            field("Model", "Corolla")
+            field("Year", "2018")
+            field("Notes", "Edited fixture; old evidence must stay unchanged")
+            tap("Save car")
+            find(By.desc("Edit Toyota Corolla"))
+            val edited = VehicleStore(context, prefs.accountKey).vehicles().single()
+            assertEquals(original.id, edited.id); assertEquals("Corolla", edited.model)
+            assertEquals(2018, edited.year)
+            assertEquals(snapshot, telemetry.session(id)!!.getJSONObject("vehicle").toString())
+            top(); shot("edited-car")
+            tap("Toyota Corolla")
+            assertEquals(edited.id, prefs.workingVehicleId)
+            navigate("vehicles")
+            tap("No car")
+            assertEquals("", prefs.workingVehicleId)
+            assertEquals(snapshot, telemetry.session(id)!!.getJSONObject("vehicle").toString())
+        }
+        assertNull(ObdMonitoringService.active.value)
+    }
+
+    @Test fun savedFiniteCaptureLabelRetainsOriginalDetailsAfterEditingCar() = fixture { prefs ->
+        val car = ObdVehicle.profile(UUID.randomUUID().toString(), "Toyota", "Camry", 2020, "", "Original fixture")
+        val store = VehicleStore(context, prefs.accountKey)
+        store.saveVehicles(listOf(car)); prefs.workingVehicleId = car.id
+        val captureStore = ObdCaptureStore(context, prefs.accountKey)
+        val saved = captureStore.save(car, ObdRead(emptyList(), false, adapter = "Synthetic fixture"))
+        store.saveVehicles(listOf(car.copy(name = "Toyota Corolla", dataset = "Toyota-Corolla", year = 2021)))
+        navigate("obd")
+        tap("OBD readings")
+        tap("Latest saved capture")
+        val historical = find(By.textContains("Latest capture:"))
+        assertTrue(historical.text.contains("Toyota-Camry · 2020"))
+        assertFalse(historical.text.contains("Corolla"))
+        assertFalse(device.hasObject(By.textContains("Toyota Corolla")))
+        assertEquals(saved.toString(), captureStore.load().toString())
+        shot("historical-capture-label")
+    }
+}

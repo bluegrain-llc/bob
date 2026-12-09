@@ -11,6 +11,14 @@ pub(super) struct Vehicle {
     name: String,
     dataset: String,
     year: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    make: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    vin: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    notes: Option<String>,
 }
 
 pub(super) fn valid_dataset(dataset: &str) -> bool {
@@ -35,13 +43,17 @@ fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Vehicle> {
         name: r.get(1)?,
         dataset: r.get(2)?,
         year: r.get(3)?,
+        make: r.get(4)?,
+        model: r.get(5)?,
+        vin: r.get(6)?,
+        notes: r.get(7)?,
     })
 }
 
 fn lookup(store: &store::Store, owner: &str, id: &str) -> Result<Option<Vehicle>, ApiError> {
     let db = store.0.lock().map_err(storage)?;
     db.query_row(
-        "SELECT id,name,dataset,year FROM vehicles WHERE owner=?1 AND id=?2",
+        "SELECT id,name,dataset,year,make,model,vin,notes FROM vehicles WHERE owner=?1 AND id=?2",
         params![owner, id],
         row,
     )
@@ -50,37 +62,83 @@ fn lookup(store: &store::Store, owner: &str, id: &str) -> Result<Option<Vehicle>
 }
 
 fn register(store: &store::Store, owner: &str, v: Vehicle) -> Result<Vehicle, ApiError> {
+    let profile = v.make.is_some() || v.model.is_some() || v.vin.is_some() || v.notes.is_some();
+    let valid_label =
+        |s: &str| !s.trim().is_empty() && s.len() <= 128 && !s.chars().any(char::is_control);
     if Uuid::parse_str(&v.id).is_err()
         || Uuid::parse_str(&v.id).unwrap().to_string() != v.id
         || v.name.trim().is_empty()
         || v.name.len() > 128
         || v.name.chars().any(char::is_control)
         || !valid_dataset(&v.dataset)
-        || !(2000..=2099).contains(&v.year)
+        || !(1886..=2099).contains(&v.year)
+        || (profile
+            && (!v.make.as_deref().is_some_and(valid_label)
+                || !v.model.as_deref().is_some_and(valid_label)))
+        || v.vin.as_ref().is_some_and(|vin| {
+            !vin.is_empty()
+                && (vin.len() != 17
+                    || !vin.bytes().all(|c| {
+                        c.is_ascii_digit() || (c.is_ascii_uppercase() && !b"IOQ".contains(&c))
+                    }))
+        })
+        || v.notes.as_ref().is_some_and(|notes| {
+            notes.len() > 4000
+                || notes
+                    .chars()
+                    .any(|c| c.is_control() && c != '\n' && c != '\t')
+        })
     {
         return Err(ApiError::invalid());
     }
-    let db = store.0.lock().map_err(storage)?;
-    db.execute(
-        "INSERT OR IGNORE INTO vehicles VALUES(?1,?2,?3,?4,?5)",
-        params![owner, v.id, v.name, v.dataset, v.year],
-    )
-    .map_err(storage)?;
-    let saved = db
-        .query_row(
-            "SELECT id,name,dataset,year FROM vehicles WHERE owner=?1 AND id=?2",
-            params![owner, v.id],
-            row,
+    let mut db = store.0.lock().map_err(storage)?;
+    let tx = db.transaction().map_err(storage)?;
+    let old = tx.query_row("SELECT id,name,dataset,year,make,model,vin,notes FROM vehicles WHERE owner=?1 AND id=?2", params![owner, v.id], row).optional().map_err(storage)?;
+    if let Some(old) = &old {
+        // An old client registering a historical capture cannot erase an edited profile.
+        if !profile {
+            let known: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM vehicle_versions WHERE owner=?1 AND id=?2 AND dataset=?3 AND year=?4)", params![owner,v.id,v.dataset,v.year], |r| r.get(0)).map_err(storage)?;
+            if known || old.make.is_some() {
+                // Historical local captures may predate the first profile synchronization.
+                tx.execute(
+                    "INSERT OR IGNORE INTO vehicle_versions VALUES(?1,?2,?3,?4)",
+                    params![owner, v.id, v.dataset, v.year],
+                )
+                .map_err(storage)?;
+                tx.commit().map_err(storage)?;
+                return Ok(Vehicle {
+                    id: v.id,
+                    name: v.name,
+                    dataset: v.dataset,
+                    year: v.year,
+                    make: None,
+                    model: None,
+                    vin: None,
+                    notes: None,
+                });
+            }
+            return Err(ApiError::new(
+                StatusCode::CONFLICT,
+                "vehicle_conflict",
+                "This car has changed. Refresh the list before updating it",
+            ));
+        }
+        tx.execute(
+            "INSERT OR IGNORE INTO vehicle_versions VALUES(?1,?2,?3,?4)",
+            params![owner, old.id, old.dataset, old.year],
         )
         .map_err(storage)?;
-    if saved != v {
-        return Err(ApiError::new(
-            StatusCode::CONFLICT,
-            "vehicle_conflict",
-            "This ID is already registered with different car details. Refresh the list",
-        ));
     }
-    Ok(saved)
+    tx.execute("INSERT INTO vehicles(owner,id,name,dataset,year,make,model,vin,notes) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)
+        ON CONFLICT(owner,id) DO UPDATE SET name=excluded.name,dataset=excluded.dataset,year=excluded.year,make=excluded.make,model=excluded.model,vin=excluded.vin,notes=excluded.notes",
+        params![owner,v.id,v.name,v.dataset,v.year,v.make,v.model,v.vin,v.notes]).map_err(storage)?;
+    tx.execute(
+        "INSERT OR IGNORE INTO vehicle_versions VALUES(?1,?2,?3,?4)",
+        params![owner, v.id, v.dataset, v.year],
+    )
+    .map_err(storage)?;
+    tx.commit().map_err(storage)?;
+    Ok(v)
 }
 
 /// Free-text legacy references remain supplied claims; registered references are checked.
@@ -100,7 +158,11 @@ pub(super) fn check_capture(
             )
         })?;
         if car.dataset != dataset || car.year != year {
-            return Err(ApiError::invalid());
+            let db = store.0.lock().map_err(storage)?;
+            let known: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM vehicle_versions WHERE owner=?1 AND id=?2 AND dataset=?3 AND year=?4)", params![owner,id,dataset,year], |r| r.get(0)).map_err(storage)?;
+            if !known {
+                return Err(ApiError::invalid());
+            }
         }
     }
     Ok(())
@@ -120,7 +182,7 @@ pub(super) async fn list(
 ) -> Result<Json<Value>, ApiError> {
     let db = s.store.0.lock().map_err(storage)?;
     let mut stmt = db
-        .prepare("SELECT id,name,dataset,year FROM vehicles WHERE owner=?1 ORDER BY name,id")
+        .prepare("SELECT id,name,dataset,year,make,model,vin,notes FROM vehicles WHERE owner=?1 ORDER BY name,id")
         .map_err(storage)?;
     let cars = stmt
         .query_map([&identity.0], row)
@@ -147,12 +209,12 @@ pub(super) fn query(store: &store::Store, owner: &str, args: &Value) -> Result<V
             && !q
                 .year
                 .parse::<u16>()
-                .is_ok_and(|y| (2000..=2099).contains(&y)))
+                .is_ok_and(|y| (1886..=2099).contains(&y)))
     {
         return Err(ApiError::invalid());
     }
     let db = store.0.lock().map_err(storage)?;
-    let mut stmt = db.prepare("SELECT id,name,dataset,year FROM vehicles WHERE owner=?1 AND (?2='' OR dataset=?2) AND (?3='' OR year=CAST(?3 AS INTEGER)) AND instr(lower(id || ' ' || name),lower(?4))>0 ORDER BY name,id LIMIT 10").map_err(storage)?;
+    let mut stmt = db.prepare("SELECT id,name,dataset,year,make,model,vin,notes FROM vehicles WHERE owner=?1 AND (?2='' OR dataset=?2) AND (?3='' OR year=CAST(?3 AS INTEGER)) AND instr(lower(id || ' ' || name),lower(?4))>0 ORDER BY name,id LIMIT 10").map_err(storage)?;
     let cars = stmt
         .query_map(params![owner, q.dataset, q.year, q.query], row)
         .map_err(storage)?
@@ -270,6 +332,62 @@ mod tests {
             payload
         );
     }
+    #[test]
+    fn profile_edits_keep_history_and_legacy_uploads_do_not_erase_metadata() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = store::Store::open(&temp.path().join("bob.db"), b"token").unwrap();
+        let id = Uuid::new_v4().to_string();
+        let original = json!({"id":id,"name":"Ford Explorer","dataset":"Ford-Explorer","year":1999,"make":"Ford","model":"Explorer","vin":"1FMZU34E8WZA12345","notes":"Customer report"});
+        register(
+            &store,
+            "a",
+            serde_json::from_value(original.clone()).unwrap(),
+        )
+        .unwrap();
+        let mut updated = original.clone();
+        updated["year"] = json!(2000);
+        updated["notes"] = json!("Corrected year");
+        register(
+            &store,
+            "a",
+            serde_json::from_value(updated.clone()).unwrap(),
+        )
+        .unwrap();
+        let reference = format!("vehicle:{id}");
+        check_capture(&store, "a", &reference, "Ford-Explorer", 1999).unwrap();
+        check_capture(&store, "a", &reference, "Ford-Explorer", 2000).unwrap();
+        assert!(check_capture(&store, "b", &reference, "Ford-Explorer", 1999).is_err());
+        // A retained local capture can be registered after a newer profile was synchronized.
+        let old = json!({"id":id,"name":"Old label","dataset":"Ford-Explorer","year":1998});
+        register(&store, "a", serde_json::from_value(old).unwrap()).unwrap();
+        check_capture(&store, "a", &reference, "Ford-Explorer", 1998).unwrap();
+        assert_eq!(json!(lookup(&store, "a", &id).unwrap().unwrap()), updated);
+    }
+
+    #[test]
+    fn old_database_migrates_without_losing_registrations() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("bob.db");
+        let id = Uuid::new_v4().to_string();
+        let db = Connection::open(&path).unwrap();
+        db.execute_batch("CREATE TABLE vehicles(owner TEXT NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL,dataset TEXT NOT NULL,year INTEGER NOT NULL,PRIMARY KEY(owner,id));").unwrap();
+        db.execute(
+            "INSERT INTO vehicles VALUES('a',?1,'Existing label','Brand-Model',2027)",
+            [&id],
+        )
+        .unwrap();
+        drop(db);
+        let store = store::Store::open(&path, b"token").unwrap();
+        assert_eq!(
+            lookup(&store, "a", &id).unwrap().unwrap().name,
+            "Existing label"
+        );
+        check_capture(&store, "a", &format!("vehicle:{id}"), "Brand-Model", 2027).unwrap();
+        drop(store);
+        // Startup migrations can run repeatedly.
+        assert!(store::Store::open(&path, b"token").is_ok());
+    }
+
     #[test]
     fn catalog_updates_are_visible_without_restarting() {
         let root = tempfile::tempdir().unwrap();

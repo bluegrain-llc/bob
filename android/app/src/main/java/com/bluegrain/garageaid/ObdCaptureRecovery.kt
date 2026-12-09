@@ -63,8 +63,8 @@ internal class ObdCaptureRecovery(private val capture: JSONObject) {
 
 /** Local binding authorizes only a new explicit attempt against the same saved target. */
 internal fun obdRetryEcu(capture: JSONObject, savedTarget: String?, currentTarget: String, vehicle: ObdVehicle?): ObdEcu? {
-    if (savedTarget == null || savedTarget != currentTarget || vehicle == null ||
-        capture.optJSONObject("vehicle")?.optString("reference") != vehicle.reference) return null
+    if (savedTarget == null || savedTarget != currentTarget ||
+        capture.optJSONObject("vehicle")?.optString("reference") != (vehicle?.reference ?: "unassigned")) return null
     val recovery = ObdCaptureRecovery(capture)
     if (!recovery.interrupted || recovery.requiresDiscovery) return null
     val acquisition = recovery.acquisition

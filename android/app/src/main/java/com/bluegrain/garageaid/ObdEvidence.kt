@@ -18,21 +18,40 @@ internal enum class ObdLens(val label: String) {
     COMPARE("Repair comparison"), COSTS("Running costs"), COVERAGE("Coverage")
 }
 
-/** Known vehicle is input, never a choice on the OBD surface. */
-@Composable internal fun ObdEvidenceWorkspace(prefs: GarageAidPreferences, vehicle: ObdVehicle, dismiss: () -> Unit) {
+/** A profile supplies optional context for the next session, never adapter access. */
+@Composable internal fun ObdCarRecommendation(vehicle: ObdVehicle?, openVehicles: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(if (vehicle == null) "Keep readings with the right car" else "Car for the next session", style = MaterialTheme.typography.titleMedium)
+        Text(vehicle?.let { "${it.name} · ${it.year}. A new session keeps a snapshot of these details." }
+            ?: "Choosing a car is recommended so you can find this work later. You can read and monitor without one.", style = MaterialTheme.typography.bodyMedium)
+        OutlinedButton(onClick = openVehicles, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text(if (vehicle == null) "Choose a car (recommended)" else "Change car for next session")
+        }
+        Text("Choosing or editing a car never changes an existing session.", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable internal fun ObdEvidenceWorkspace(prefs: GarageAidPreferences, vehicle: ObdVehicle?, openVehicles: () -> Unit, dismiss: () -> Unit) {
     val context = LocalContext.current
     val account = prefs.accountKey
     val store = remember(account) { ObdTelemetry(context, account) }
     val scope = rememberCoroutineScope()
     val active by ObdMonitoringService.active.collectAsState()
     DisposableEffect(store) { onDispose { store.close() } }
-    var view by remember(vehicle.id) { mutableStateOf<JSONObject?>(null) }
+    var view by remember(vehicle?.id) { mutableStateOf<JSONObject?>(null) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
-    LaunchedEffect(vehicle.id) {
+    LaunchedEffect(vehicle?.id, active) {
         while (true) {
-            view = store.focusedVehicleView(vehicle) ?: store.sessionsFor(vehicle).firstOrNull()?.let { session ->
-                store.view(session.getString("dialog"), session.getString("id"), "summary", emptyList()).put("lens",ObdLens.OVERVIEW.name).also(store::focus)
+            val sessions = store.sessions(all = true).let { rows -> (0 until rows.length()).map(rows::getJSONObject) }
+            val focused = if (active == null && vehicle != null) store.focusedVehicleView(vehicle) else null
+            val session = active?.let(store::session) ?: focused?.let { store.session(it.getString("session_id")) } ?: sessions.firstOrNull {
+                if (vehicle == null) it.isNull("vehicle") else it.optJSONObject("vehicle")?.optString("id") == vehicle.id
+            }
+            view = session?.let { saved ->
+                val id = saved.getString("id")
+                focused ?: store.views(saved.getString("dialog")).filter { it.getString("session_id") == id }.maxByOrNull { ObdTelemetry.focusOrder(it) }
+                    ?: store.view(saved.getString("dialog"), id, "summary", emptyList()).put("lens", ObdLens.OVERVIEW.name).also(store::focus)
             }
             delay(1_000)
         }
@@ -42,11 +61,11 @@ internal enum class ObdLens(val label: String) {
         busy = true
         scope.launch {
             try {
-                check(prefs.accountKey == account && ObdCaptureStore(context, account).workingVehicle(prefs) == vehicle) { "Working vehicle changed. Close OBD and reopen it from Vehicles." }
+                check(prefs.accountKey == account) { "Account changed. Reopen OBD to continue." }
                 val dialog = withContext(Dispatchers.IO) {
                     LocalLibrary(context, prefs).use { library ->
                         prefs.selectedDialog?.let { library.index.session(it) }?.takeIf { !it.closed && !it.configuration }?.id
-                            ?: library.newSession("${vehicle.name} · OBD evidence").id
+                            ?: library.newSession("${vehicle?.name ?: "Unassigned"} · OBD evidence").id
                     }
                 }
                 val result = ObdTelemetryActions.execute(context, prefs, dialog, if (once) "obd.read" else "obd.monitor",
@@ -58,21 +77,27 @@ internal enum class ObdLens(val label: String) {
                         GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(selectedDialog = dialog, sessions = library.index.sessions(), history = library.index.messages(dialog))
                     }
                 }
-                status = "Readings are saved for ${vehicle.name}. Leave this page freely; use Stop to end monitoring."
+                val savedCar = store.vehicle(view!!.getString("session_id"))
+                status = "Readings are saved ${savedCar?.let { "for ${it.name}" } ?: "without a car"}. Leave this page freely; use Stop to end monitoring."
             } catch (e: Exception) { currentCoroutineContext().ensureActive(); status = e.obdMessage("Could not start readings. Review adapter access and try again.") }
             finally { busy = false }
         }
     }
     RecoveryPage(dismiss) {
         Column(Modifier.fillMaxSize()) {
-            PageBar("OBD evidence", onBack = dismiss, subtitle = "${vehicle.name} · ${vehicle.year}")
+            PageBar("OBD evidence", onBack = dismiss, subtitle = "Saved readings and ECU evidence")
             if(active!=null) TextButton(onClick={ObdMonitoringService.stop(context)},modifier=Modifier.heightIn(min=48.dp)) { Text("Stop monitoring") }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp).widthIn(max = 840.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodyMedium)
+                if (active == null) ObdCarRecommendation(vehicle, openVehicles)
+                else {
+                    val original = store.vehicle(active!!)
+                    Text("Monitoring ${original?.let { "${it.name} · ${it.year}" } ?: "without a car"}. Stop before starting a new session. The selected car applies to your next session.", style = MaterialTheme.typography.bodyMedium)
+                }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { acquire(true) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Read once") }
-                    OutlinedButton(onClick = { acquire(false) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Monitor readings") }
+                    OutlinedButton(onClick = { acquire(false) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (active == null) "Monitor readings" else "Continue monitoring") }
                 }
                 Text("Standard readings from responding ECUs. Knowing the car does not verify every module or signal.", style = MaterialTheme.typography.bodySmall)
                 key(view?.optString("id")) { ObdDataContent(store, view, compact = false, knownVehicle = vehicle) }
@@ -86,7 +111,10 @@ internal enum class ObdLens(val label: String) {
     val prefs = remember { GarageAidPreferences(context) }
     val captures = remember(prefs.accountKey) { ObdCaptureStore(context, prefs.accountKey) }
     var capture by remember(vehicle?.id) { mutableStateOf<JSONObject?>(null) }
-    LaunchedEffect(vehicle?.id) { capture = vehicle?.let { withContext(Dispatchers.IO) { captures.latest(it) } } }
+    LaunchedEffect(vehicle?.id) {
+        // Unassigned captures may be from different cars; never infer a shared identity.
+        capture = vehicle?.let { withContext(Dispatchers.IO) { captures.latest(it) } }
+    }
     when (lens) {
         ObdLens.OVERVIEW -> {
             Text("What did the car report?", style = MaterialTheme.typography.headlineSmall)
@@ -140,7 +168,7 @@ internal enum class ObdLens(val label: String) {
         }
         ObdLens.COVERAGE -> {
             Text("What can this setup show?", style = MaterialTheme.typography.headlineSmall)
-            Text("${vehicle?.name ?: "Legacy session"} · A saved car profile supplies context. Availability comes from the responding ECU, acquisition path and reviewed decoder.")
+            Text("${vehicle?.name ?: "No car selected"} · A saved car profile supplies context. Availability comes from the responding ECU, acquisition path and reviewed decoder.")
             Text("Standard live measurements", style = MaterialTheme.typography.titleMedium)
             ObdPlan.metrics.forEach { metric ->
                 val matching = rows.filter { it.optString("request") == metric.request }

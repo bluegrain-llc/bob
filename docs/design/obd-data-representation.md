@@ -14,12 +14,14 @@ workbench, emissions readiness, repair comparison, running costs and coverage.
 Keep all of them accessible from a conversation without losing the selected
 session, ECU, sample or question. The expanded view returns to that conversation.
 
-**The car is already known before OBD starts.** This is the owner's clarified
-requirement and supersedes the earlier anonymous-session proposal. Every reading,
-capture, conversation and comparison belongs to that car from the outset.
-Keep its identity visible and use its powertrain, applicable definitions and
-history to shape the views. There is no “No car selected” mode or repeated car
-identification prompt within an active OBD session.
+**A car is optional context for OBD work.** The owner's 2026-12-09 requirement
+supersedes the preceding mandatory-car flow. Recommend selection before new work,
+but allow adapter setup, finite reads and monitoring without a car. The separate
+Cars screen owns selection and editing; its icon lives in the conversation's
+bottom action strip. Profiles contain Make, Model, Year, VIN and Notes. Manual VIN
+entry works; camera and photo VIN scanning are visibly unavailable placeholders.
+Each session retains the car snapshot, or unassigned state, established at start.
+Later selection or editing never relabels historical or active evidence.
 
 The dongle is a communications bridge; the controllers supply most diagnostic
 data. Adapter support, reachable network, ECU support, a reviewed decoder and
@@ -183,7 +185,8 @@ python3 -m http.server 19086 --bind 0.0.0.0 --directory design/obd-data
 ```
 
 Open `http://localhost:19086/`. The review controls switch audience and evidence
-state. The car is supplied before OBD opens and appears read-only. Developer
+state. This older prototype supplies a car before OBD opens and shows it read-only;
+it does not model the current native optional-car flow. Developer
 fixture URLs (`?vehicle=petrol`, `diesel` or `ev`) exercise different known cars;
 there is no car selector on the OBD screen. All profiles and observations are
 illustrative and do not establish live compatibility. Screens use the
@@ -235,11 +238,13 @@ The reviewer scored this car-context correction **resolved**, with disposition
 
 ## Native implementation
 
-Vehicles establishes an account-scoped working car before opening OBD. Every OBD
-entry, including an AI read, uses that context. The OBD surface has no car picker,
-registration form or change-car action. Monitoring must stop before the working
-car can change. SQLite schema 4 and owner-scoped server retention preserve each
-stream’s immutable vehicle snapshot; migrated legacy streams remain unbound.
+Cars manages account-scoped profiles independently of OBD. Adapter setup always
+opens directly. Reading entry recommends a car through a link to the separate
+Cars screen; reads and monitoring also work without one. Selection and profile
+edits affect future sessions; existing monitoring keeps its original snapshot and
+remains stoppable. SQLite and owner-scoped server retention preserve each stream's
+immutable vehicle snapshot; migrated legacy streams remain unbound. A car's
+identity never establishes adapter or ECU compatibility.
 
 Native evidence offers all seven lenses and Owner/Mechanic detail. Signals reuse
 the existing graph/table samples, selection and gap rules. Fault/readiness views

@@ -10,7 +10,7 @@ internal object CarKnowledgeActions {
     fun context(context: Context, prefs: GarageAidPreferences): JSONObject {
         val car = runCatching { ObdCaptureStore(context, prefs.accountKey).workingVehicle(prefs) }.getOrNull()
         val summary = car?.let { runCatching { CarKnowledgeStore(context, prefs.accountKey).summary(it) }.getOrNull() }
-        return JSONObject().put("vehicle", car?.json() ?: JSONObject.NULL).put("installed", summary ?: JSONObject.NULL)
+        return JSONObject().put("vehicle", car?.identityJson() ?: JSONObject.NULL).put("installed", summary ?: JSONObject.NULL)
             .put("active_package_sha256", ObdMonitoringService.knowledgeSnapshot.value?.takeIf { ObdMonitoringService.knowledgeAccount == prefs.accountKey }?.digest ?: JSONObject.NULL)
     }
     suspend fun execute(context: Context, prefs: GarageAidPreferences, name: String, args: JSONObject): JSONObject = withContext(Dispatchers.IO) {

@@ -59,7 +59,7 @@ class ObdVehicleContextDeviceTest {
         context.deleteDatabase(name)
     }
 
-    @Test fun vehicleIsChosenBeforeObdAndEvidenceHasNoCarControls() {
+    @Test fun evidenceRetainsItsVehicleWithoutEmbeddedCarEditor() {
         val storage=context.getSharedPreferences("garageaid",Context.MODE_PRIVATE)
         val previous=storage.all.toMap(); val runtime=GarageAidRuntime.state.value
         val config=Configurator.getInstance(); val oldIdle=config.waitForIdleTimeout
@@ -74,7 +74,8 @@ class ObdVehicleContextDeviceTest {
             account=prefs.accountKey
             prefs.finishSetup(); prefs.helperName="Sam"; prefs.setConfiguredCamera("camera:0")
             val vehicle=car("Workshop Explorer")
-            ObdCaptureStore(context,account).saveVehicles(listOf(vehicle))
+            VehicleStore(context,account).saveVehicles(listOf(vehicle))
+            prefs.workingVehicleId = vehicle.id
             val receipt=DongleReceipt("tcp","Saved test adapter","","127.0.0.1","35000",115200)
             prefs.saveObdConnection(DongleDraft(transport="tcp",adapter=receipt.adapter,host=receipt.host,port=receipt.port,wifiAcknowledged=true,receipt=receipt))
             LocalLibrary(context,prefs).use { library ->
@@ -98,13 +99,9 @@ class ObdVehicleContextDeviceTest {
                     val variant=InstrumentationRegistry.getArguments().getString("obdVariant") ?: "phone"
                     fun shot(name: String) { device.waitForIdle(); Thread.sleep(350); device.takeScreenshot(File(out,"$variant-$name.png")); device.dumpWindowHierarchy(File(out,"$variant-$name.xml")) }
                     GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(navigationRequest=NavigationRequest("obd"))
-                    find("Which vehicle are you working on?")
-                    assertEquals("",prefs.workingVehicleId)
-                    shot("vehicles-before-obd")
-                    tap("Workshop Explorer"); tap("Open OBD for this vehicle")
                     find("Your adapter is configured")
                     assertFalse(device.hasObject(By.text("Choose a vehicle")))
-                    tap("Vehicle & readings"); find("Check the vehicle before reading")
+                    tap("OBD readings"); find("Check the vehicle before reading")
                     assertFalse(device.hasObject(By.text("Add a vehicle")))
                     assertFalse(device.hasObject(By.text("Continue with this vehicle")))
                     top(); shot("known-vehicle-test")
@@ -130,7 +127,9 @@ class ObdVehicleContextDeviceTest {
             GarageAidRuntime.state.value=runtime
             if(account.isNotBlank()) {
                 context.deleteDatabase("obd-stream-${account.take(24)}.db")
-                File(context.filesDir,"obd/"+java.security.MessageDigest.getInstance("SHA-256").digest(account.toByteArray()).joinToString("") { "%02x".format(it) }).deleteRecursively()
+                val digest=java.security.MessageDigest.getInstance("SHA-256").digest(account.toByteArray()).joinToString("") { "%02x".format(it) }
+                File(context.filesDir,"obd/$digest").deleteRecursively()
+                File(context.filesDir,"vehicles/$digest").deleteRecursively()
             }
         }
     }

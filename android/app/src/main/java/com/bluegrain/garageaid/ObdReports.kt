@@ -114,7 +114,7 @@ internal class ObdReportStore(private val directory: File) {
     }
 }
 
-@Composable internal fun ObdReports(prefs: GarageAidPreferences, capture: JSONObject?, cars: List<ObdVehicle>, dismiss: () -> Unit) {
+@Composable internal fun ObdReports(prefs: GarageAidPreferences, capture: JSONObject?, dismiss: () -> Unit) {
     val context = LocalContext.current
     val account = prefs.accountKey
     val store = remember(account) { ObdReportStore(context.applicationContext, account) }
@@ -169,7 +169,7 @@ internal class ObdReportStore(private val directory: File) {
     }
     AlertDialog(onDismissRequest = ::close, title = { Text("OBD problem reports") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("A private report sends the exact saved adapter replies/setup attempts, protocol and ECU claims, car reference/model/year, adapter description, your notes and app/source/reader fingerprints to your GarageAid account. Replies can contain VINs or other identifiers. No report is posted publicly. No adapter command or upload starts until you explicitly choose it.")
+            Text("A private report sends the exact saved adapter replies/setup attempts, protocol and ECU claims, optional car reference/model/year, adapter description, your notes and app/source/reader fingerprints to your GarageAid account. Replies can contain VINs or other identifiers. No report is posted publicly. No adapter command or upload starts until you explicitly choose it.")
             if (capture != null && selected == null) {
                 Text("New report from the latest saved capture. Entries below are your claims; raw replies remain unverified evidence.")
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -210,18 +210,14 @@ internal class ObdReportStore(private val directory: File) {
                 val raw = report.getJSONObject("capture")
                 val claim = report.getJSONObject("claims")
                 Text("Review private report · $id")
-                Text("Car claim: ${raw.getJSONObject("vehicle")}\nAdapter claim: ${raw.getString("adapter")}\nYour claims: $claim\nReader/source at capture: ${raw.optJSONObject("provenance") ?: "Unrecorded for this older capture"}\nReporter version now: ${report.getJSONObject("reporter_version")}")
+                Text("Car claim: ${raw.getJSONObject("vehicle").let { if (it.optString("reference") == "unassigned") "No car selected" else it.toString() }}\nAdapter claim: ${raw.getString("adapter")}\nYour claims: $claim\nReader/source at capture: ${raw.optJSONObject("provenance") ?: "Unrecorded for this older capture"}\nReporter version now: ${report.getJSONObject("reporter_version")}")
                 Text("Raw replies: ${raw.getJSONArray("events").length()}; setup attempts: ${raw.optJSONObject("acquisition")?.optJSONArray("setup_events")?.length() ?: 0}. Interrupted/no-data evidence is valid for reporting. A new report does not establish a successful or healthy vehicle.")
                 OutlinedButton(enabled = !busy, onClick = { fullRaw = !fullRaw }) { Text(if (fullRaw) "Hide full private payload" else "Inspect full private payload") }
                 if (fullRaw) Text(report.toString(2), style = MaterialTheme.typography.bodySmall)
                 Text(if (receipt == null) "Not confirmed submitted. If a previous response was lost, retry uses this same immutable ID." else "Server receipt: ${receipt!!.getString("id")}. The local report remains saved.")
                 Button(enabled = !busy, onClick = { runTask {
                     withContext(Dispatchers.IO) { store.submit(report) { exact -> network { client ->
-                        val reference = raw.getJSONObject("vehicle").getString("reference")
-                        if (reference.startsWith("vehicle:")) {
-                            val car = cars.firstOrNull { it.reference == reference } ?: error("Refresh cars before submitting")
-                            client.json("/v1/diagnostics/vehicles", car.json())
-                        }
+                        registerObdCaptureVehicle(client, raw)
                         check(prefs.accountKey == account) { "Account changed" }
                         JSONObject(client.json("/v1/diagnostics/reports", exact))
                     } } }

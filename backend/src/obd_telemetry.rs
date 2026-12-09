@@ -243,15 +243,52 @@ struct Batch {
     #[serde(default)]
     vehicle: Option<StreamVehicle>,
 }
-#[derive(Deserialize, Serialize, PartialEq, Debug)]
+#[derive(Clone, Deserialize, Serialize, PartialEq, Debug)]
 #[serde(deny_unknown_fields)]
 struct StreamVehicle {
     id: Uuid,
     name: String,
     dataset: String,
     year: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    make: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    vin: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    notes: Option<String>,
 }
 impl StreamVehicle {
+    // Compare older and newer client encodings without rewriting saved documents.
+    fn normalized(mut self) -> Self {
+        let (make, model) = self
+            .dataset
+            .split_once('-')
+            .unwrap_or((&self.dataset, &self.name));
+        self.make.get_or_insert_with(|| make.to_owned());
+        self.model.get_or_insert_with(|| model.to_owned());
+        self.vin.get_or_insert_with(String::new);
+        self.notes.get_or_insert_with(String::new);
+        self
+    }
+    // An older client may omit fields it cannot retain; never replace the saved snapshot.
+    fn accepts_replay(&self, replay: &Self) -> bool {
+        let original = self.clone().normalized();
+        self.id == replay.id
+            && self.name == replay.name
+            && self.dataset == replay.dataset
+            && self.year == replay.year
+            && [&replay.make, &replay.model, &replay.vin, &replay.notes]
+                .into_iter()
+                .zip([
+                    &original.make,
+                    &original.model,
+                    &original.vin,
+                    &original.notes,
+                ])
+                .all(|(incoming, saved)| incoming.is_none() || incoming == saved)
+    }
     fn valid(&self) -> bool {
         !self.name.trim().is_empty()
             && self.name.len() <= 128
@@ -262,7 +299,24 @@ impl StreamVehicle {
                 .dataset
                 .bytes()
                 .all(|c| c.is_ascii_alphanumeric() || b"_.-".contains(&c))
-            && (2000..=2099).contains(&self.year)
+            && (1886..=2099).contains(&self.year)
+            && [&self.make, &self.model].iter().all(|s| {
+                s.as_ref()
+                    .is_none_or(|s| s.len() <= 128 && !s.chars().any(char::is_control))
+            })
+            && self.vin.as_ref().is_none_or(|vin| {
+                vin.is_empty()
+                    || (vin.len() == 17
+                        && vin.bytes().all(|c| {
+                            c.is_ascii_digit() || (c.is_ascii_uppercase() && !b"IOQ".contains(&c))
+                        }))
+            })
+            && self.notes.as_ref().is_none_or(|notes| {
+                notes.len() <= 4000
+                    && !notes
+                        .chars()
+                        .any(|c| c.is_control() && c != '\n' && c != '\t')
+            })
     }
 }
 async fn append(
@@ -386,7 +440,13 @@ async fn append(
         .map(|v| serde_json::from_str(&v).map_err(|_| ApiError::invalid()))
         .transpose()?;
     // Identity is immutable. Old unbound streams cannot acquire the current car later.
-    if existing && original != batch.vehicle {
+    if existing
+        && !match (&original, &batch.vehicle) {
+            (Some(saved), Some(incoming)) => saved.accepts_replay(incoming),
+            (None, None) => true,
+            _ => false,
+        }
+    {
         return Err(ApiError::invalid());
     }
     if !existing && let Some(vehicle) = &batch.vehicle {
@@ -638,5 +698,58 @@ mod tests {
             "ambiguous_or_incomplete_ecu_reply"
         );
         assert_eq!(verify(&sample, None)["status"], "source_unavailable");
+    }
+}
+
+#[cfg(test)]
+mod profile_tests {
+    use super::*;
+    #[test]
+    fn old_stream_profile_normalizes_without_changing_snapshot_identity() {
+        let old = json!({"id":Uuid::new_v4(),"name":"Customer car","dataset":"Ford-Explorer","year":2000});
+        let legacy: StreamVehicle = serde_json::from_value(old.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&legacy).unwrap(), old);
+        let normalized = legacy.normalized();
+        assert!(normalized.valid());
+        let mut upgraded = old.clone();
+        upgraded["make"] = json!("Ford");
+        upgraded["model"] = json!("Explorer");
+        upgraded["vin"] = json!("");
+        upgraded["notes"] = json!("");
+        assert_eq!(
+            normalized,
+            serde_json::from_value::<StreamVehicle>(upgraded.clone())
+                .unwrap()
+                .normalized()
+        );
+        upgraded["notes"] = json!("New profile notes");
+        assert_ne!(
+            normalized,
+            serde_json::from_value::<StreamVehicle>(upgraded)
+                .unwrap()
+                .normalized()
+        );
+    }
+    #[test]
+    fn legacy_replay_can_omit_private_fields_without_replacing_or_mutating_them() {
+        let document = json!({"id":Uuid::new_v4(),"name":"Land-Rover Discovery","dataset":"Land-Rover-Discovery","year":2020,
+            "make":"Land-Rover","model":"Discovery","vin":"1HGCM82633A004352","notes":"Private customer report"});
+        let original: StreamVehicle = serde_json::from_value(document.clone()).unwrap();
+        let mut legacy = document.clone();
+        for key in ["make", "model", "vin", "notes"] {
+            legacy.as_object_mut().unwrap().remove(key);
+        }
+        assert!(original.accepts_replay(&serde_json::from_value(legacy.clone()).unwrap()));
+        assert_eq!(serde_json::to_value(&original).unwrap(), document);
+        let mut mutated = document.clone();
+        mutated["notes"] = json!("Changed notes");
+        assert!(!original.accepts_replay(&serde_json::from_value(mutated).unwrap()));
+        legacy["year"] = json!(2021);
+        assert!(!original.accepts_replay(&serde_json::from_value(legacy).unwrap()));
+        let old: StreamVehicle = serde_json::from_value(
+            json!({"id":original.id,"name":original.name,"dataset":original.dataset,"year":2020}),
+        )
+        .unwrap();
+        assert!(!old.accepts_replay(&original));
     }
 }
