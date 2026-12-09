@@ -136,7 +136,8 @@ status, an explicit Allow action, and a Continue without microphone option. A di
 Android settings link supports recovery when permission prompts are unavailable;
 returning to the guide refreshes permission status without losing choices. The
 final review includes microphone status and a link back to that step. After setup,
-the dialog keeps the focused voice hint visible above the bottom action selector.
+the dialog shows the focused voice hint for five seconds in a popup above the
+bottom action selector, overlaying dialog text without moving the layout.
 The name step starts with an empty editable field on a fresh install. Bob, Sam,
 Max and Jack are optional suggestions. The guide explains that one or two
 syllables are quicker to say and repeat while working; it accepts one or two
