@@ -67,8 +67,8 @@ class CarKnowledgeDeviceTest {
             account = prefs.accountKey; prefs.finishSetup(); prefs.helperName = "Sam"; prefs.setConfiguredCamera("camera:0")
             prefs.workingVehicleId = car.id
             ObdCaptureStore(context,account).saveVehicles(listOf(car))
-            // Keep voice stopped: this fixture exercises package management,
-            // with no microphone, camera, adapter or assistant startup.
+            // Keep voice stopped while exercising package management without
+            // microphone, camera or assistant startup; adapter setup is tested below.
             GarageAidRuntime.state.value = runtime.copy(running=false, needsResume=true, navigationRequest=null)
             activity = instrumentation.startActivitySync(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest=NavigationRequest("vehicles"))
