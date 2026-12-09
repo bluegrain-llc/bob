@@ -25,13 +25,16 @@ object CommandRouter {
         val words = normalized(text)
         val name = normalized(helperName)
         val wake = "$name wake up"
-        if (words == wake || words.startsWith("$wake ")) return RoutedCommand(LocalCommand.WAKE, words.removePrefix(wake).trim())
+        if (words == wake || words.startsWith("$wake ")) return RoutedCommand(LocalCommand.WAKE, stripWake(text, helperName))
         if (!awake) return null
         return phrases[words.removePrefix("$name ")]?.let { RoutedCommand(it) }
     }
-    fun stripWake(text: String, helperName: String = AssistantName.DEFAULT) = text.replace(
-        Regex("(?i)^\\s*" + helperName.split(' ').joinToString("[ ,.!]+") { Regex.escape(it) } + "[ ,.!]+wake[ ,.!]+up[ ,.!]*"), ""
-    ).trim()
+    fun stripWake(text: String, helperName: String = AssistantName.DEFAULT): String {
+        val separator = "[^а-яa-z0-9]+"
+        val name = normalized(helperName).split(' ').joinToString(separator) { Regex.escape(it) }
+        val prefix = Regex("^[^а-яa-z0-9]*$name${separator}wake${separator}up(?![а-яa-z0-9])(?:\\s|[,!]|\\.(?![0-9]))*", RegexOption.IGNORE_CASE)
+        return text.replaceFirst(prefix, "").trim()
+    }
     /** Extract the original diagnostic question after the same conjunction that routing recognizes. */
     fun forwardedQuestion(text: String, helperName: String = AssistantName.DEFAULT): String? {
         val body = serverText(text, helperName)

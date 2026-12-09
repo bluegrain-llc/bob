@@ -52,6 +52,24 @@ class AssistantNameTest {
         assertNull(CommandRouter.forwardedQuestion("send the candy photo"))
         assertEquals(question, CommandRouter.forwardedQuestion("And, send the last photo—and $question", "And"))
     }
+    @Test fun wakeRoutingPreservesRawQuestionAcrossAcceptedNameAndTokenSeparators() {
+        val question = "Explain -0.5 V, pin 1.2: 25%?"
+        for (name in listOf("Garage Aid", "Nova", "Wake Up", "And")) {
+            for (separator in listOf(" ", ",", "—", "_")) {
+                val addressed = name.replace(" ", separator) + separator + "wake" + separator + "up! "
+                val routed = CommandRouter.route(addressed + question, false, name)!!
+                assertEquals(LocalCommand.WAKE, routed.command)
+                assertEquals(question, routed.remainder)
+                assertEquals(question, CommandRouter.stripWake(addressed + question, name))
+                val send = CommandRouter.route(addressed + "send the last photo—and $question", false, name)!!
+                assertEquals(question, CommandRouter.forwardedQuestion(send.remainder, name))
+            }
+            assertEquals(".5 V", CommandRouter.route("$name wake up .5 V", false, name)!!.remainder)
+            assertEquals("-0.5 V", CommandRouter.route("$name wake up -0.5 V", false, name)!!.remainder)
+            assertNull(CommandRouter.route("$name do not wake up $question", false, name))
+            assertNull(CommandRouter.route("if $name wake up $question", false, name))
+        }
+    }
     @Test fun wakeUpCanBeTheAcceptedHelperNameWithoutLosingItsRequestOrQuestion() {
         assertTrue(AssistantName.valid("Wake Up"))
         assertTrue(WakePhrases.confirm("wake up wake up", "wake up wake up", "Wake Up"))

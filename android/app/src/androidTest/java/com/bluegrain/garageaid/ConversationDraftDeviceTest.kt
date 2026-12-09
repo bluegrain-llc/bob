@@ -47,23 +47,24 @@ class ConversationDraftDeviceTest {
         val prefs = preferences()
         val question = "Explain -0.5 V"
         val submitted = java.util.concurrent.atomic.AtomicReference<String?>()
+        val acknowledged = java.util.concurrent.CountDownLatch(1)
         prefs.draft("dialog", question)
         GarageAidRuntime.state.value = GarageAidState(needsResume = true)
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity { activity -> activity.setContent {
-                    MaterialTheme { Composer(GarageAidState(selectedDialog = "dialog"), prefs, {}, { submitted.set(it) }) }
+                    MaterialTheme { Composer(GarageAidState(selectedDialog = "dialog"), prefs, {}, { submitted.set(it); acknowledged.countDown() }) }
                 } }
                 val device = UiDevice.getInstance(instrumentation)
                 val send = device.wait(Until.findObject(By.desc("Send question")), 5000)
                 assertNotNull(send); assertTrue(send.isEnabled); send.click()
-                instrumentation.waitForIdleSync()
+                assertTrue("Composer callback must acknowledge dispatch", acknowledged.await(5, java.util.concurrent.TimeUnit.SECONDS))
                 assertEquals(question, submitted.get())
                 // Only the Composer callback ran; it did not save a service message.
                 assertEquals(question, prefs.draft("dialog"))
                 scenario.recreate()
                 scenario.onActivity { activity -> activity.setContent {
-                    MaterialTheme { Composer(GarageAidState(selectedDialog = "dialog"), prefs, {}, { submitted.set(it) }) }
+                    MaterialTheme { Composer(GarageAidState(selectedDialog = "dialog"), prefs, {}, { submitted.set(it); acknowledged.countDown() }) }
                 } }
                 val restored = device.wait(Until.findObject(By.clazz("android.widget.EditText").text(question)), 5000)
                 assertNotNull("Recreated Composer must restore the unsent question", restored)
@@ -73,17 +74,26 @@ class ConversationDraftDeviceTest {
     }
     @Test fun transformedLocalSendConsumesOnlyItsOriginalDraftAfterMessagePersistence() = kotlinx.coroutines.runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidConversationRecovery") == "true")
-        for (prefix in listOf("", "Garage Aid, ")) for (newerEdit in listOf(false, true)) {
-            typedQuestion("${prefix}send the last photo—and explain -0.5 V", "explain -0.5 V", sendPhoto = true, preserveNewerEdit = newerEdit)
+        val question = "Explain -0.5 V, pin 1.2: 25%?"
+        for (prefix in listOf("", "Garage Aid, ", "Garage Aid, wake up! ", "Garage_Aid—wake_up ")) {
+            for (delimiter in listOf(" and ", "—AND ", "_and ")) for (newerEdit in listOf(false, true)) {
+                typedQuestion("${prefix}send the last photo$delimiter$question", question, sendPhoto = true, preserveNewerEdit = newerEdit)
+            }
         }
     }
     @Test fun wakeQuestionConsumesOnlyItsOriginalDraftAfterMessagePersistence() = kotlinx.coroutines.runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidConversationRecovery") == "true")
-        for (newerEdit in listOf(false, true)) typedQuestion("Garage Aid, wake up explain voltage", "explain voltage", preserveNewerEdit = newerEdit)
+        val question = "Explain -0.5 V, pin 1.2: 25%?"
+        for (prefix in listOf("Garage Aid, wake up! ", "Garage_Aid—wake_up ")) for (newerEdit in listOf(false, true)) {
+            typedQuestion(prefix + question, question, preserveNewerEdit = newerEdit)
+        }
     }
     @Test fun plainQuestionConsumesOnlyItsOriginalDraftAfterMessagePersistence() = kotlinx.coroutines.runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidConversationRecovery") == "true")
-        for (newerEdit in listOf(false, true)) typedQuestion("Explain -0.5 V", "Explain -0.5 V", preserveNewerEdit = newerEdit)
+        val question = "Explain -0.5 V, pin 1.2: 25%?"
+        for (prefix in listOf("", "Garage Aid, ")) for (newerEdit in listOf(false, true)) {
+            typedQuestion(prefix + question, prefix + question, preserveNewerEdit = newerEdit)
+        }
     }
     @Test fun generatedAttachmentQuestionDoesNotConsumeMatchingComposerDraft() = kotlinx.coroutines.runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidConversationRecovery") == "true")
