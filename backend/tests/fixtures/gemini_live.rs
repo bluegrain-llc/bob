@@ -425,6 +425,23 @@ async fn typed_input_gets_native_audio_and_deferred_actions_keep_their_receipts(
         "Создай новый диалог про тормоза"
     );
     assert!(!result["response"]["action"].is_null());
+    assert_eq!(result["response"]["answer"], "Это alternator.");
+    let history = f
+        .get_json(&format!("/v1/sessions/{session}/messages"))
+        .await;
+    assert_eq!(history[1]["text"], result["response"]["answer"]);
+    let found = f.get_json("/v1/sessions?q=alternator").await;
+    assert!(
+        found
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["id"] == session.to_string())
+    );
+    let status = f
+        .get_json(&format!("/v1/turns/{}", body["id"].as_str().unwrap()))
+        .await;
+    assert_eq!(status["response"], result["response"]);
     assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 0);
 }
 

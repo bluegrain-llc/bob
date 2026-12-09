@@ -951,6 +951,7 @@ pub(super) async fn run_turn(
         if answer.trim().is_empty() {
             answer = "Action prepared".into();
         }
+        let mut assistant_search_row = None;
         let mut response = json!({"request_id":b.id,"session_id":b.session_id,"revision":b.revision,"transcript":text,"answer":answer,"action":action,"voice_provider":if live_requested { "GEMINI_LIVE" } else { "LOCAL" }});
         {
             let mut db = s.store.0.lock().unwrap();
@@ -992,6 +993,9 @@ pub(super) async fn run_turn(
                         params![u.0, session, content],
                     )
                     .map_err(storage)?;
+                    if role == "assistant" {
+                        assistant_search_row = Some(tx.last_insert_rowid());
+                    }
                 }
             }
             for reference in references {
@@ -1025,12 +1029,21 @@ pub(super) async fn run_turn(
                 && spoken.tool == "none"
                 && !spoken.answer.trim().is_empty()
             {
-                response["answer"] = json!(spoken.answer);
-                // The durable fallback remains usable if this optional update fails.
-                let _ = s.store.0.lock().unwrap().execute(
-                    "UPDATE turns SET response=?3 WHERE owner=?1 AND id=?2 AND status='complete'",
-                    params![u.0, id, response.to_string()],
-                );
+                let mut narrated = response.clone();
+                narrated["answer"] = json!(spoken.answer);
+                // Publish narration consistently, retaining the durable fallback on failure.
+                if persist_narration(
+                    &s.store,
+                    &u.0,
+                    &id,
+                    &session,
+                    assistant_search_row,
+                    &narrated,
+                )
+                .unwrap_or(false)
+                {
+                    response = narrated;
+                }
             }
         }
         Ok(Json(response))
@@ -1063,6 +1076,49 @@ struct Output {
     answer: String,
     tool: String,
     arguments: String,
+}
+
+fn persist_narration(
+    store: &store::Store,
+    owner: &str,
+    turn_id: &str,
+    session: &str,
+    search_row: Option<i64>,
+    response: &Value,
+) -> Result<bool, ApiError> {
+    let mut db = store.0.lock().unwrap();
+    let tx = db.transaction().map_err(storage)?;
+    if tx
+        .execute(
+            "UPDATE turns SET response=?3 WHERE owner=?1 AND id=?2 AND status='complete'",
+            params![owner, turn_id, response.to_string()],
+        )
+        .map_err(storage)?
+        == 0
+    {
+        return Ok(false);
+    }
+    if let Some(row) = search_row {
+        let updated = tx
+            .execute(
+                "UPDATE messages SET text=?3 WHERE owner=?1 AND id=?2",
+                params![
+                    owner,
+                    format!("{turn_id}:assistant"),
+                    response["answer"].as_str()
+                ],
+            )
+            .map_err(storage)?;
+        if updated == 1 {
+            tx.execute(
+                "UPDATE search SET text=?4 WHERE rowid=?1 AND owner=?2 AND session=?3",
+                params![row, owner, session, response["answer"].as_str()],
+            )
+            .map_err(storage)?;
+        }
+    }
+    tx.commit().map_err(storage)?;
+    Ok(true)
 }
 
 fn valid_device_context(context: &Value) -> bool {
@@ -2210,6 +2266,132 @@ mod helper_name_tests {
 #[cfg(test)]
 mod receipt_tests {
     use super::*;
+
+    #[test]
+    fn narration_updates_receipt_history_and_only_its_search_row_atomically() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = store::Store::open(&dir.path().join("store.sqlite3"), b"token").unwrap();
+        let owner = store.identity(b"token").unwrap();
+        let turn = Uuid::new_v4().to_string();
+        let fallback = json!({"answer":"Action prepared"});
+        let search_row = {
+            let db = store.0.lock().unwrap();
+            db.execute(
+                "INSERT INTO turns VALUES(?1,?2,'device','session',1,'fingerprint','complete',?3)",
+                params![owner, turn, fallback.to_string()],
+            )
+            .unwrap();
+            db.execute(
+                "INSERT INTO messages VALUES(?1,?2,'session','assistant','Action prepared',1)",
+                params![owner, format!("{turn}:assistant")],
+            )
+            .unwrap();
+            db.execute(
+                "INSERT INTO search VALUES(?1,'session','Action prepared')",
+                [&owner],
+            )
+            .unwrap();
+            let row = db.last_insert_rowid();
+            db.execute(
+                "INSERT INTO search VALUES(?1,'session','Action prepared')",
+                [&owner],
+            )
+            .unwrap();
+            row
+        };
+        let narrated = json!({"answer":"The selected dialog is ready"});
+        assert!(
+            persist_narration(
+                &store,
+                &owner,
+                &turn,
+                "session",
+                Some(search_row),
+                &narrated
+            )
+            .unwrap()
+        );
+        {
+            let db = store.0.lock().unwrap();
+            let receipt: String = db
+                .query_row("SELECT response FROM turns", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(serde_json::from_str::<Value>(&receipt).unwrap(), narrated);
+            assert_eq!(
+                db.query_row("SELECT text FROM messages", [], |r| r.get::<_, String>(0))
+                    .unwrap(),
+                narrated["answer"]
+            );
+            assert_eq!(
+                db.query_row(
+                    "SELECT text FROM search WHERE rowid=?1",
+                    [search_row],
+                    |r| r.get::<_, String>(0)
+                )
+                .unwrap(),
+                narrated["answer"]
+            );
+            assert_eq!(
+                db.query_row(
+                    "SELECT count(*) FROM search WHERE text='Action prepared'",
+                    [],
+                    |r| r.get::<_, i64>(0)
+                )
+                .unwrap(),
+                1
+            );
+            db.execute_batch("CREATE TRIGGER block_narration BEFORE UPDATE ON messages BEGIN SELECT RAISE(ABORT, 'fixture storage failure'); END;").unwrap();
+        }
+        // A failed history update rolls the receipt update back as well.
+        assert!(
+            persist_narration(
+                &store,
+                &owner,
+                &turn,
+                "session",
+                Some(search_row),
+                &json!({"answer":"must roll back"})
+            )
+            .is_err()
+        );
+        {
+            let db = store.0.lock().unwrap();
+            let receipt: String = db
+                .query_row("SELECT response FROM turns", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(serde_json::from_str::<Value>(&receipt).unwrap(), narrated);
+            assert_eq!(
+                db.query_row(
+                    "SELECT text FROM search WHERE rowid=?1",
+                    [search_row],
+                    |r| r.get::<_, String>(0)
+                )
+                .unwrap(),
+                narrated["answer"]
+            );
+            db.execute("DELETE FROM turns", []).unwrap();
+        }
+        assert!(
+            !persist_narration(
+                &store,
+                &owner,
+                &turn,
+                "session",
+                Some(search_row),
+                &json!({"answer":"deleted"})
+            )
+            .unwrap()
+        );
+        assert_eq!(
+            store
+                .0
+                .lock()
+                .unwrap()
+                .query_row("SELECT count(*) FROM turns", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+    }
 
     #[test]
     fn tool_receipts_cannot_reappear_after_their_turn_is_deleted_or_cancelled() {
