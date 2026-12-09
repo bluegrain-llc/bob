@@ -100,5 +100,16 @@ internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelpe
         }
     }
     @Synchronized fun savedView(id: String): JSONObject? = readableDatabase.rawQuery("SELECT document FROM views WHERE id=?",arrayOf(id)).use { c -> if(c.moveToFirst()) JSONObject(c.getString(0)) else null }
+    @Synchronized fun focusedVehicleView(vehicle: ObdVehicle): JSONObject? {
+        val sessions = sessionsFor(vehicle).map { it.getString("id") }.toSet()
+        return readableDatabase.rawQuery("SELECT document FROM views",null).use { c ->
+            var focused: JSONObject? = null
+            while (c.moveToNext()) {
+                val candidate = JSONObject(c.getString(0))
+                if (candidate.getString("session_id") in sessions && (focused == null || focusOrder(candidate) > focusOrder(focused))) focused = candidate
+            }
+            focused
+        }
+    }
     @Synchronized fun views(dialog: String): List<JSONObject> = readableDatabase.rawQuery("SELECT document FROM views WHERE dialog=? ORDER BY rowid DESC LIMIT 10",arrayOf(dialog)).use { c -> buildList { while(c.moveToNext()) add(JSONObject(c.getString(0))) }.reversed() }
 }

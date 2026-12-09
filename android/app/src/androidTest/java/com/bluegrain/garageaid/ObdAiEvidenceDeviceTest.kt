@@ -1,8 +1,14 @@
 package com.bluegrain.garageaid
 
 import android.content.Context
+import android.content.Intent
+import androidx.activity.compose.setContent
+import androidx.compose.material3.MaterialTheme
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -13,6 +19,69 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class ObdAiEvidenceDeviceTest {
+    @Test fun openWorkspaceFollowsAssistantToAnotherSessionOfTheSameCar() = runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val settings = context.getSharedPreferences("garageaid",Context.MODE_PRIVATE)
+        val original = settings.all.toMap()
+        val runtime = GarageAidRuntime.state.value
+        val prefs = GarageAidPreferences(context)
+        var activity: MainActivity? = null
+        try {
+            prefs.serverUrl = "http://127.0.0.1:19891"
+            prefs.token = "obd-workspace-fixture-${UUID.randomUUID()}"
+            prefs.finishSetup()
+            val vehicle = ObdVehicle(UUID.randomUUID().toString(),"Workspace fixture","Ford-Explorer",2015)
+            ObdCaptureStore(context,prefs.accountKey).saveVehicles(listOf(vehicle))
+            prefs.workingVehicleId = vehicle.id
+            GarageAidRuntime.state.value = GarageAidState(running=true,mode=ListeningMode.ASLEEP)
+            ObdTelemetry(context,prefs.accountKey).use { store ->
+                val dialog = UUID.randomUUID().toString()
+                fun session(car: ObdVehicle, value: Int): String = store.create(dialog,car).also { id ->
+                    store.append(id,JSONObject().put("request","0105").put("ecu","7E8").put("segment",1)
+                        .put("observed_at","2026-12-08T12:00:00Z").put("status","reply_retained_unverified")
+                        .put("reading",JSONObject().put("value",value).put("unit","celsius").put("status","decoded")))
+                    store.state(id,"complete")
+                }
+                val first = session(vehicle,70)
+                val second = session(vehicle,90)
+                val other = session(vehicle.copy(id=UUID.randomUUID().toString()),99)
+                store.focus(store.view(dialog,first,"summary",listOf("0105")).put("lens","SIGNALS"))
+                val opened = instrumentation.startActivitySync(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+                activity = opened
+                instrumentation.runOnMainSync { opened.setContent { MaterialTheme { ObdEvidenceWorkspace(prefs,vehicle) {} } } }
+                val device = UiDevice.getInstance(instrumentation)
+                assertTrue(device.wait(Until.hasObject(By.text("Read once")),5_000))
+                repeat(8) {
+                    if (!device.hasObject(By.text("70.00 °C"))) runCatching {
+                        device.findObjects(By.scrollable(true)).firstOrNull()?.scroll(androidx.test.uiautomator.Direction.DOWN,0.2f)
+                    }
+                }
+                assertTrue(device.wait(Until.hasObject(By.text("70.00 °C")),5_000))
+                fun args(id: String) = JSONObject().put("session_id",id).put("requests",JSONObject.NULL).put("format","summary")
+                    .put("focus",JSONObject().put("lens","SIGNALS"))
+                ObdTelemetryActions.execute(context,prefs,dialog,"obd.present",args(second))
+                assertTrue(device.wait(Until.hasObject(By.text("90.00 °C")),5_000))
+                assertEquals(second,store.focusedVehicleView(vehicle)!!.getString("session_id"))
+                assertFalse(device.hasObject(By.text("70.00 °C")))
+                ObdTelemetryActions.execute(context,prefs,dialog,"obd.present",args(other))
+                assertEquals(second,store.focusedVehicleView(vehicle)!!.getString("session_id"))
+            }
+        } finally {
+            activity?.let { opened -> instrumentation.runOnMainSync { opened.finish() } }
+            settings.edit().clear().apply {
+                original.forEach { (key,value) -> when(value) {
+                    is String -> putString(key,value)
+                    is Boolean -> putBoolean(key,value)
+                    is Int -> putInt(key,value)
+                    is Long -> putLong(key,value)
+                    is Float -> putFloat(key,value)
+                } }
+            }.commit()
+            GarageAidRuntime.state.value = runtime
+        }
+    }
+
     @Test fun savedQueriesAndFocusShareEvidenceWithoutAcquisitionOrUpload() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val settings = context.getSharedPreferences("garageaid",Context.MODE_PRIVATE)

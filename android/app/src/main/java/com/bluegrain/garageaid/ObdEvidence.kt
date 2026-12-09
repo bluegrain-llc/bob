@@ -30,10 +30,11 @@ internal enum class ObdLens(val label: String) {
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     LaunchedEffect(vehicle.id) {
-        store.sessionsFor(vehicle).firstOrNull()?.let { session ->
-            view = store.allViews(session.getString("id")).let { rows ->
-                (0 until rows.length()).map { rows.getJSONObject(it) }.maxByOrNull { ObdTelemetry.focusOrder(it) }
-            } ?: store.view(session.getString("dialog"), session.getString("id"), "summary", emptyList()).put("lens",ObdLens.OVERVIEW.name).also(store::focus)
+        while (true) {
+            view = store.focusedVehicleView(vehicle) ?: store.sessionsFor(vehicle).firstOrNull()?.let { session ->
+                store.view(session.getString("dialog"), session.getString("id"), "summary", emptyList()).put("lens",ObdLens.OVERVIEW.name).also(store::focus)
+            }
+            delay(1_000)
         }
     }
     fun acquire(once: Boolean) {
@@ -74,7 +75,7 @@ internal enum class ObdLens(val label: String) {
                     OutlinedButton(onClick = { acquire(false) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Monitor readings") }
                 }
                 Text("Standard readings from responding ECUs. Knowing the car does not verify every module or signal.", style = MaterialTheme.typography.bodySmall)
-                ObdDataContent(store, view, compact = false, knownVehicle = vehicle)
+                key(view?.optString("id")) { ObdDataContent(store, view, compact = false, knownVehicle = vehicle) }
             }
         }
     }
