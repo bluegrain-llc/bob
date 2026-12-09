@@ -48,7 +48,19 @@ async fn car_knowledge_publication_updates_and_private_issue_retries_survive_res
     let f = Fixture::new("", Duration::ZERO, StatusCode::OK).await;
     let root = f.config.diagnostics_root.as_ref().unwrap();
     std::fs::create_dir_all(root).unwrap();
-    let script = "from pathlib import Path; import sys; from diagnostics.test_knowledge_pack import fixture; fixture(Path(sys.argv[1]))";
+    // The shared engine occupies about 4 MiB but has eighteen alternative
+    // applicability bindings in one package: reference lengths exceed 64 MiB.
+    let script = r#"from pathlib import Path
+import json, sys
+from diagnostics.test_knowledge_pack import fixture
+from diagnostics.knowledge_pack import build
+r=Path(sys.argv[1]); fixture(r)
+p=r/'bindings.json'; d=json.loads(p.read_bytes())
+d['components'][0]['records'][0]['synthetic_padding']='x'*(4*1024*1024)
+binding=d['bindings'][0]
+d['bindings'] += [dict(binding,requires={'engine':'EXACT_TEST_ENGINE','calibration':str(i)}) for i in range(17)]
+p.write_text(json.dumps(d)); build(r,r/'knowledge',p)
+"#;
     let output = tokio::time::timeout(
         Duration::from_secs(30),
         tokio::process::Command::new("python3")

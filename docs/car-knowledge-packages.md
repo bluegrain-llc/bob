@@ -54,8 +54,9 @@ to AI and do not select installed hardware. No precedence-based merging or
 engine-name inference takes place. Package presence establishes available
 knowledge, not installed sensor support, physical fitment or vehicle health.
 Alternative conditions can attach the same component more than once to one
-manifest. Each binding remains separate while its object is downloaded and
-parsed once.
+manifest. Each binding remains separate while the component uses one download
+and one shared object in the reading snapshot. Snapshot construction validates
+each unique component before activation.
 
 ## Publication and automatic updates
 
@@ -159,5 +160,7 @@ Specialized server diagnostic tools retain their existing reviewed source gates.
 Verification includes Python publication/deduplication tests, JVM persistence,
 shared removal, interrupted updates, catalog rollback, removal-during-download
 and report retry tests; native UI download/offline reuse/report/removal checks;
-and authenticated HTTP publication/restart/history/owner-isolation checks.
+Stop during a pending package download before opening an adapter; background
+adapter-simulator reconnect/Stop; and authenticated HTTP publication, shared-byte
+budget, restart/history/owner-isolation checks.
 These are software and simulator checks, not physical vehicle validation.

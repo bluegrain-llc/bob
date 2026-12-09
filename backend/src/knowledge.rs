@@ -95,6 +95,7 @@ fn publish(config: &Config) -> Result<PathBuf, ApiError> {
         let mut members = vec![entry];
         members.extend(m["components"].as_array().unwrap());
         let mut total = 0u64;
+        let mut measured = std::collections::HashSet::new();
         for member in members {
             let sha = member["sha256"]
                 .as_str()
@@ -104,7 +105,9 @@ fn publish(config: &Config) -> Result<PathBuf, ApiError> {
                 .as_u64()
                 .filter(|n| (1..=OBJECT_LIMIT).contains(n))
                 .ok_or_else(unavailable)?;
-            total += length;
+            if measured.insert(sha) {
+                total += length;
+            }
             if total > 64 * 1024 * 1024 {
                 return Err(unavailable());
             }

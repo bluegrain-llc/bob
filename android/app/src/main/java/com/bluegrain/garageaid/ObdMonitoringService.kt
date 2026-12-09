@@ -16,7 +16,7 @@ import org.json.JSONObject
 internal class ObdMonitoringService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var work: Job? = null
-    private var stopRequested=false
+    @Volatile private var stopRequested=false
     @Volatile private var once=false
     private lateinit var prefs: GarageAidPreferences
     private lateinit var store: ObdTelemetry
@@ -58,8 +58,10 @@ internal class ObdMonitoringService : Service() {
                     ObdDecoder.fromKnowledge(knowledge!!)
                 }
             } catch (e: Exception) {
-                GarageAidRuntime.status(e.message ?: "Car knowledge is unavailable. Download it in Vehicles before reading.")
-                store.state(id,"decoder_unavailable"); active.value=null; store.close(); stopSelf(); return@launch
+                if (e !is CancellationException && !stopRequested) GarageAidRuntime.status(e.message ?: "Car knowledge is unavailable. Download it in Vehicles before reading.")
+                store.state(id,if(stopRequested) "stopped" else if(e is CancellationException) "interrupted" else "decoder_unavailable")
+                active.value=null; revision.value++; ObdSyncWorker.schedule(this@ObdMonitoringService,account)
+                store.close(); stopSelf(); return@launch
             }
             knowledgeSnapshot.value = knowledge
             knowledgeAccount = account

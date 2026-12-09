@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from contextlib import closing
 
-from . import catalog, knowledge_pack
+from diagnostics import catalog, knowledge_pack
 
 
 def fixture(root):

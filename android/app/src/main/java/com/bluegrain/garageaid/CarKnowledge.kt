@@ -131,7 +131,6 @@ internal class CarKnowledgeStore(private val directory: File) {
             val cached = staged[digest] ?: synchronized(lock) { runCatching { objectBytes(digest) }.getOrNull() }
             val bytes = cached ?: fetch(digest, length)
             require(bytes.size == length && sha(bytes) == digest) { "Downloaded car knowledge failed verification" }
-            parse(bytes, OBJECT_LIMIT)
             staged[digest] = bytes
             require(staged.values.sumOf { it.size.toLong() } <= 64 * 1024 * 1024) { "Car knowledge exceeds storage limit" }
             return bytes
@@ -141,7 +140,7 @@ internal class CarKnowledgeStore(private val directory: File) {
         validateManifest(manifest, car)
         val components = manifest.getJSONArray("components")
         for (i in 0 until components.length()) obtain(components.getJSONObject(i))
-        val snapshot = snapshot(digest, { staged.getValue(it) }, car)
+        val snapshot = snapshot(digest, { staged.getValue(it) }, car, manifest)
         // Unsupported decoding must never replace a working package.
         ObdDecoder.fromKnowledge(snapshot)
         synchronized(lock) {
@@ -209,8 +208,8 @@ internal class CarKnowledgeStore(private val directory: File) {
                 require(hashes.add(hash) || shared)
             }
         }
-        private fun snapshot(digest: String, read: (String) -> ByteArray, car: ObdVehicle): CarKnowledgeSnapshot {
-            val manifest = parse(read(digest), OBJECT_LIMIT); validateManifest(manifest, car)
+        private fun snapshot(digest: String, read: (String) -> ByteArray, car: ObdVehicle, parsedManifest: JSONObject? = null): CarKnowledgeSnapshot {
+            val manifest = parsedManifest ?: parse(read(digest), OBJECT_LIMIT); validateManifest(manifest, car)
             val rows = manifest.getJSONArray("components")
             val parsed = mutableMapOf<String, JSONObject>()
             val components = (0 until rows.length()).map { index ->
