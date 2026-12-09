@@ -14,6 +14,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 class EnglishSpeaker(private val context: Context) : AutoCloseable {
+    private val playback = SpeechPlayback()
     private var tts: TextToSpeech? = null
     private val audioManager = context.getSystemService(AudioManager::class.java)
     private var focus: AudioFocusRequest? = null
@@ -36,7 +37,7 @@ class EnglishSpeaker(private val context: Context) : AutoCloseable {
         if (voice.isNotEmpty()) engine.voice = checkNotNull(engine.voices.firstOrNull { it.name == voice && it.locale.language == "en" }) { "The English voice is unavailable" }
         check(engine.setSpeechRate(rate) == TextToSpeech.SUCCESS) { "Could not apply the speech rate" }
     }
-    suspend fun speak(text: String) {
+    suspend fun speak(text: String) = playback.replace {
         val engine = checkNotNull(tts)
         check(audioManager.getStreamVolume(GarageAidSpeechAudio.volumeStream) > 0 && !audioManager.isStreamMute(GarageAidSpeechAudio.volumeStream)) { "Speech volume is muted. Your written answer is kept; turn up the speech volume" }
         try {
@@ -81,7 +82,7 @@ class EnglishSpeaker(private val context: Context) : AutoCloseable {
             error("Speech playback timed out. The answer is on screen. Repeat your question")
         } finally { engine.stop(); focus?.let { audioManager.abandonAudioFocusRequest(it) }; focus = null }
     }
-    override fun close() { tts?.stop(); tts?.shutdown(); tts = null; focus?.let { audioManager.abandonAudioFocusRequest(it) }; focus = null }
+    override fun close() { playback.cancel(); tts?.stop(); tts?.shutdown(); tts = null; focus?.let { audioManager.abandonAudioFocusRequest(it) }; focus = null }
 }
 
 internal object GarageAidSpeechAudio {

@@ -128,6 +128,18 @@ class GarageAidPreferences(context: Context) {
     }
     fun draft(session: String?) = data.getString(draftKey(session), "") ?: ""
     fun draft(session: String?, text: String) { data.edit().putString(draftKey(session), text).apply() }
+    internal fun consumeDraft(session: String?, expected: String) {
+        val key = draftKey(session)
+        if (data.getString(key, "") == expected) check(data.edit().putString(key, "").commit())
+    }
+    internal fun moveNewDraft(session: String, expectedAccount: String = accountKey) {
+        check(accountKey == expectedAccount) { "Account changed. Your question is saved in its original account" }
+        val from = "draft:$expectedAccount:new"; val to = "draft:$expectedAccount:$session"
+        val text = data.getString(from, "").orEmpty()
+        if (text.isNotEmpty() && data.getString(to, "").isNullOrEmpty()) {
+            check(data.edit().putString(to, text).remove(from).commit())
+        }
+    }
     var deviceId: String
         get() = data.getString("device_id", null) ?: java.util.UUID.randomUUID().toString().also { data.edit().putString("device_id", it).commit() }
         set(value) { data.edit().putString("device_id", value).commit() }

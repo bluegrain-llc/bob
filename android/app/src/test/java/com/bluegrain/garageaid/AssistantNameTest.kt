@@ -37,6 +37,21 @@ class AssistantNameTest {
         assertEquals("Sam, apply settings", CommandRouter.serverText("Sam, apply settings", "Nova"))
         assertEquals("Nova is a star", CommandRouter.serverText("Nova is a star", "Nova"))
     }
+    @Test fun forwardingPreservesDiagnosticPunctuationAndCustomAddressing() {
+        val question = "forward this photo and explain -0.5 V, pin 1.2: 25%?"
+        assertEquals(question, CommandRouter.serverText(question, "Nova"))
+        assertEquals(question, CommandRouter.serverText("Nova, $question", "Nova"))
+        assertEquals("send this photo and explain -0.5 V", CommandRouter.serverText("Blue Bird, send this photo and explain -0.5 V", "Blue Bird"))
+        assertEquals("Nova, don't forward this photo", CommandRouter.serverText("Nova, don't forward this photo", "Nova"))
+    }
+    @Test fun wakeUpCanBeTheAcceptedHelperNameWithoutLosingItsRequestOrQuestion() {
+        assertTrue(AssistantName.valid("Wake Up"))
+        assertTrue(WakePhrases.confirm("wake up wake up", "wake up wake up", "Wake Up"))
+        assertTrue(WakePhrases.confirm("wake up wake up what part is this", "wake up wake up", "Wake Up"))
+        assertEquals("what part is this", CommandRouter.route("wake up wake up what part is this", false, "Wake Up")!!.remainder)
+        assertFalse(WakePhrases.confirm("wake up do not wake up", "wake up wake up", "Wake Up"))
+        assertFalse(WakePhrases.confirm("wake up", "wake up wake up", "Wake Up"))
+    }
     @Test fun namedStopKeepsTheOriginalRecordingBoundary() {
         val controls = RecordingControls("Sam")
         assertNull(controls.feed("sam", 100, 200))

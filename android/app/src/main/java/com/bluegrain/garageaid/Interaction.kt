@@ -36,7 +36,12 @@ object CommandRouter {
     fun serverText(text: String, helperName: String): String {
         val words = normalized(text)
         val body = words.removePrefix("${normalized(helperName)} ")
-        return if (body == "apply settings" || body == "confirm deletion" || body.startsWith("send ") || body.startsWith("forward ")) body else text
+        if (body == "apply settings" || body == "confirm deletion") return body
+        if (body.startsWith("send ") || body.startsWith("forward ")) {
+            val name = helperName.split(' ').joinToString("[^\\p{L}\\p{N}]+") { Regex.escape(it) }
+            return text.replaceFirst(Regex("^\\s*$name(?:[^\\p{L}\\p{N}]+|$)", RegexOption.IGNORE_CASE), "").trim()
+        }
+        return text
     }
 }
 

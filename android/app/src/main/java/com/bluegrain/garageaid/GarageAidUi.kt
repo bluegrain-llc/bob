@@ -198,11 +198,12 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
     // Preferences already persist each edit under its account and dialog.
     // Saved Compose state cannot safely restore text without that identity.
     var text by remember(prefs.accountKey, state.selectedDialog) { mutableStateOf(prefs.draft(state.selectedDialog)) }
+    LaunchedEffect(state.activity, state.selectedDialog, state.history) { text = prefs.draft(state.selectedDialog) }
     val keyboard=LocalSoftwareKeyboardController.current
     val focus=remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val canSend = state.activity == InteractionActivity.IDLE && !state.importingAttachments
-    fun send(){if(text.isNotBlank()&&canSend){onSend(text);text="";prefs.draft(state.selectedDialog,"")}}
+    fun send(){if(text.isNotBlank()&&canSend){onSend(text);text=""}}
     Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         Surface(shape=RoundedCornerShape(28.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.weight(1f)) {
             Row(verticalAlignment=Alignment.CenterVertically) {

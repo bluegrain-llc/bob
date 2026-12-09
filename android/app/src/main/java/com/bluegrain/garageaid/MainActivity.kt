@@ -85,7 +85,10 @@ class MainActivity : ComponentActivity() {
                 catch (e: Exception) { GarageAidRuntime.status(e.message ?: "Could not attach files. Try another file.") }
                 finally {
                     if (prefs.accountKey == account) {
-                        if (GarageAidRuntime.state.value.selectedDialog == null && dialog == null && importedSession != null) prefs.selectedDialog = importedSession
+                        if (!GarageAidRuntime.state.value.running && GarageAidRuntime.state.value.selectedDialog == null && dialog == null && importedSession != null) {
+                            prefs.moveNewDraft(importedSession!!, account)
+                            prefs.selectedDialog = importedSession
+                        }
                         refreshFiles(importedSession.takeIf { dialog == null })
                     }
                     GarageAidRuntime.state.update { it.copy(importingAttachments = false) }
