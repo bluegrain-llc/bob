@@ -49,11 +49,39 @@ internal class ObdTcpConnector(private val host: String, private val port: Int) 
             socket.soTimeout = 100
             val input = socket.getInputStream(); val output = socket.getOutputStream()
             object : ObdLink {
-                override fun available() = input.available()
-                override fun pollReceived() = if (input.available() > 0) input.read().takeIf { it >= 0 } else null
-                override suspend fun read() = input.read()
-                override suspend fun write(bytes: ByteArray) { output.write(bytes); output.flush() }
-                override fun close() = socket.close()
+                private val receiveLock = Any()
+                private val retained = ArrayDeque<Int>()
+                private var closed = false
+                override fun available() = synchronized(receiveLock) {
+                    retained.size + if (closed) 0 else input.available()
+                }
+                override fun pollReceived(): Int? = synchronized(receiveLock) {
+                    if (retained.isNotEmpty()) retained.removeFirst()
+                    else if (!closed && input.available() > 0) input.read().takeIf { it >= 0 } else null
+                }
+                override suspend fun read(): Int = synchronized(receiveLock) {
+                    if (retained.isNotEmpty()) retained.removeFirst()
+                    else {
+                        if (closed) throw ObdTransportException("TCP connection is closed")
+                        input.read()
+                    }
+                }
+                override suspend fun write(bytes: ByteArray) {
+                    boundedBluetooth({ close() }, 3000, "TCP write timed out. Reconnect the adapter") { output.write(bytes); output.flush() }
+                }
+                override fun close() = synchronized(receiveLock) {
+                    if (closed) return@synchronized
+                    try {
+                        // Preserve a bounded prefix before socket shutdown unblocks output.
+                        // The broker's maximum wire response is 65536 bytes.
+                        while (retained.size < 65536 && input.available() > 0) {
+                            val byte = input.read()
+                            if (byte < 0) break
+                            retained.addLast(byte)
+                        }
+                    } catch (_: IOException) { /* A disconnected socket can still have a retained prefix. */ }
+                    finally { closed = true; socket.close() }
+                }
             }
         } catch (error: Throwable) { socket.close(); throw error }
     }
@@ -187,7 +215,8 @@ internal class ObdGattLink(private val driver: ObdGattDriver) : ObdConfigurableL
     }
 }
 
-internal suspend fun <T : Any> boundedBluetooth(close: () -> Unit, timeout: Long = 12_000, action: () -> T): T =
+internal suspend fun <T : Any> boundedBluetooth(close: () -> Unit, timeout: Long = 12_000,
+    timeoutMessage: String = "Bluetooth operation timed out. Reconnect the adapter", action: () -> T): T =
     withTimeoutOrNull(timeout) {
         suspendCancellableCoroutine { continuation ->
             continuation.invokeOnCancellation { runCatching(close) }
@@ -195,7 +224,7 @@ internal suspend fun <T : Any> boundedBluetooth(close: () -> Unit, timeout: Long
                 try { continuation.resume(action()) } catch (error: Exception) { continuation.resumeWithException(error) }
             }
         }
-    } ?: throw ObdTransportException("Bluetooth operation timed out. Reconnect the adapter")
+    } ?: throw ObdTransportException(timeoutMessage)
 
 internal class ObdStreamLink(private val input: java.io.InputStream, private val output: java.io.OutputStream,
     private val closeConnection: () -> Unit) : ObdLink {

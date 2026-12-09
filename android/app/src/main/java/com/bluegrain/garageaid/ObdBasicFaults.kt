@@ -16,7 +16,7 @@ internal object ObdBasicFaults {
         if (listOf("ERROR", "STOPPED", "UNABLE", "BUFFER FULL", "?").any { it in event.text.uppercase() }) return status("adapter_error")
         val replies = ObdPlan.replies(event.text, event.protocol, event.request)
         if (replies.any { it.ecu.isEmpty() }) return status("malformed_reply")
-        val matching = replies.filter { it.ecu == ecu.address }
+        val matching = replies.filter { ObdPlan.matchesEcu(ecu.protocol, it.ecu, ecu.address) }
         if (matching.size != 1) return status("missing_or_ambiguous_reply")
         val payload = matching.single().payload
         val service = event.request.toInt(16)

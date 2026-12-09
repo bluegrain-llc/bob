@@ -88,6 +88,62 @@ class ObdScriptDeviceTest {
         assertEquals(1, commands.count { it == "010C" })
         withTimeout(5000) { while (ObdScriptProcesses.alive()) delay(20) }
     }
+    @Test fun failedWriteAcknowledgementRetainsItsAlreadyReceivedReply() = runBlocking(Dispatchers.IO) {
+        withTimeout(5000) { while (ObdScriptProcesses.alive()) delay(20) }
+        val commands = mutableListOf<String>()
+        val base = native(commands) {}
+        val engine = object : ObdConnector {
+            override val description = "Synthetic failed acknowledgement"
+            override suspend fun open(): ObdLink {
+                val wire = base.open()
+                return object : ObdLink by wire {
+                    override suspend fun write(bytes: ByteArray) {
+                        wire.write(bytes)
+                        if (bytes.toString(Charsets.US_ASCII).trim() == "010C")
+                            throw java.io.IOException("Write acknowledgement failed after notification")
+                    }
+                }
+            }
+        }
+        val connector = ObdScriptConnector(context, engine, ObdScriptPackages(context).selectedPayload())
+        try {
+            val read = withTimeout(10000) { ObdReader.snapshot(connector, ObdEcu(6, "7E8")) }
+            assertTrue(read.interrupted)
+            val event = read.events.last()
+            assertEquals("010C", event.request)
+            assertEquals("7E8 04 41 0C 1A F8\r>", event.text)
+            assertEquals(event.text, Base64.getDecoder().decode(event.adapterEvidence["wire_reply_base64"] as String).toString(Charsets.US_ASCII))
+            assertEquals(1, commands.count { it == "010C" })
+        } finally { withTimeout(5000) { while (ObdScriptProcesses.alive()) delay(20) } }
+    }
+    @Test fun closingDuringOpenClosesTheLateTransportWithoutPublishingIt() = runBlocking(Dispatchers.IO) {
+        withTimeout(5000) { while (ObdScriptProcesses.alive()) delay(20) }
+        val opening = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val closes = java.util.concurrent.atomic.AtomicInteger()
+        val base = native(mutableListOf()) { closes.incrementAndGet() }
+        val engine = object : ObdConnector {
+            override val description = "Synthetic late transport"
+            override suspend fun open(): ObdLink {
+                opening.complete(Unit)
+                withTimeout(5000) { release.await() }
+                return base.open()
+            }
+        }
+        val link = ObdScriptConnector(context, engine, ObdScriptPackages(context).selectedPayload()).open() as ObdCommandLink
+        val work = async { runCatching { link.initialize(mutableListOf()) } }
+        try {
+            withTimeout(5000) { opening.await() }
+            link.close()
+            release.complete(Unit)
+            assertTrue(withTimeout(5000) { work.await() }.isFailure)
+            assertEquals(1, closes.get())
+        } finally {
+            release.complete(Unit); link.close()
+            withTimeout(5000) { work.cancelAndJoin() }
+            withTimeout(5000) { while (ObdScriptProcesses.alive()) delay(20) }
+        }
+    }
     @Test fun isolatedHostReadsLiveAndFaultsAndRetainsBrokerWireEvidence() = runBlocking(Dispatchers.IO) {
         withTimeout(5000) { while (ObdScriptProcesses.alive()) delay(20) }
         val commands = mutableListOf<String>(); var closed = false

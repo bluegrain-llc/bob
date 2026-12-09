@@ -100,7 +100,7 @@ internal class ObdMonitoringService : Service() {
                             knowledge?.let { sample.put("knowledge_package_sha256", it.digest) }
                             if (event.adapterEvidence.isNotEmpty()) sample.put("adapter_evidence", JSONObject(event.adapterEvidence))
                             if(ecu!=null && status=="reply_retained_unverified") {
-                                val reply = ObdPlan.replies(event.text,event.protocol,event.request).singleOrNull { it.ecu==ecu.address }
+                                val reply = ObdPlan.replies(event.text,event.protocol,event.request).singleOrNull { ObdPlan.matchesEcu(ecu.protocol,it.ecu,ecu.address) }
                                 if(reply!=null) sample.put("reading",decoder.decode(event.request,reply.payload))
                             }
                             if(ecu!=null && event.request in ObdBasicFaults.requests) sample.put("faults",ObdBasicFaults.decode(event,ecu))

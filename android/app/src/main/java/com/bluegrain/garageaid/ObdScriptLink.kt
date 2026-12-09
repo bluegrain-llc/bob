@@ -44,7 +44,8 @@ internal class ObdScriptLink(private val context: Context, private val connector
     private val connected = CompletableDeferred<IObdScriptRuntime>()
     private var runtime: IObdScriptRuntime? = null
     private var bound = false
-    private var link: ObdLink? = null
+    private val transportLock = Any()
+    @Volatile private var link: ObdLink? = null
     private var rateStarted = SystemClock.elapsedRealtime()
     private var rateBytes = 0
     private var rateWrites = 0
@@ -58,7 +59,10 @@ internal class ObdScriptLink(private val context: Context, private val connector
     private val operations = mutableSetOf<String>()
     private val setupWire = mutableListOf<Pair<ByteArray, StringBuilder>>()
     private var initializing = false
-    override var unfinished = ""; private set
+    private val wire = StringBuilder()
+    override var unfinished: String
+        get() = wire.toString()
+        private set(value) { wire.setLength(0); wire.append(value) }
     private var normalized = false
     private var wireSnapshot = ""
     private var writeStarted = false
@@ -135,8 +139,16 @@ internal class ObdScriptLink(private val context: Context, private val connector
                     ObdScriptPackages(context).checkAllowed(packageDigest, digest)
                     when (method) {
                         "open" -> {
-                            require(args.size == 2 && Json.map(args[1]).isEmpty() && link == null); link = connector.open()
-                            (link as? ObdConfigurableLink)?.let { event["services"] = it.services() }
+                            require(args.size == 2 && Json.map(args[1]).isEmpty() && link == null)
+                            val opened = connector.open()
+                            synchronized(transportLock) {
+                                if (stopped.get()) {
+                                    runCatching { opened.close() }
+                                    throw ObdTransportException("Script connection closed during transport opening")
+                                }
+                                link = opened
+                            }
+                            (opened as? ObdConfigurableLink)?.let { event["services"] = it.services() }
                         }
                         "configure" -> {
                             require(args.size == 2)
@@ -165,17 +177,14 @@ internal class ObdScriptLink(private val context: Context, private val connector
                                     currentCoroutineContext().ensureActive()
                                     val first = try { transport.read() } catch (_: SocketTimeoutException) { continue }
                                     if (first < 0) throw IOException("Adapter disconnected")
-                                    bytes += first.toLong()
+                                    recordWire(first); bytes += first.toLong()
                                 }
                                 while (bytes.size < maximum && transport.available() > 0) {
-                                    val byte = transport.pollReceived() ?: break; bytes += byte.toLong()
+                                    val byte = transport.pollReceived() ?: break
+                                    recordWire(byte); bytes += byte.toLong()
                                 }
                             }
                             charge(bytes.size, false)
-                            // Broker-owned raw bytes survive a script exception and cancellation.
-                            unfinished += bytes.map { it.toInt().toChar() }.joinToString("")
-                            if (initializing) setupWire.lastOrNull()?.second?.append(bytes.map { it.toInt().toChar() }.joinToString(""))
-                            require(unfinished.length <= 65536) { "Wire response limit" }
                             event["bytes"] = bytes
                         }
                         "timer" -> { require(args.size == 2); delay(Json.integer(args[1]).also { require(it in 1..8000) }) }
@@ -190,12 +199,27 @@ internal class ObdScriptLink(private val context: Context, private val connector
             }
         }
     }
+    private fun recordWire(byte: Int) {
+        require(wire.length < 65536) { "Wire response limit" }
+        wire.append(byte.toChar())
+        if (initializing) setupWire.lastOrNull()?.second?.append(byte.toChar())
+    }
+    private fun preservePendingWire() {
+        while (wire.length < 65536) {
+            val byte = runCatching { link?.pollReceived() }.getOrNull() ?: break
+            recordWire(byte)
+        }
+        wireSnapshot = unfinished
+    }
     override suspend fun initialize(trace: MutableList<ObdSetupEvent>): Pair<Int, String> {
         initializing = true
         val result = try { turn("start", mapOf("capabilities" to ObdScriptPackages.capabilities.toList(),
             "transport" to transport,
             "bridge_major" to 1, "bridge_minor" to 0, "limits" to mapOf("chunk_bytes" to 4096, "response_bytes" to 65536)));
-            withTimeout(90000) { pump() } }
+            withTimeout(90000) { pump() }.also {
+                if (it["kind"] != "ready") preservePendingWire()
+            } }
+        catch (error: Throwable) { preservePendingWire(); throw error }
         finally {
             initializing = false
             setupWire.forEach { (commandBytes, raw) ->
@@ -216,24 +240,22 @@ internal class ObdScriptLink(private val context: Context, private val connector
     }
     override suspend fun exchange(command: String, timeoutMillis: Long): String {
         unfinished = ""; wireSnapshot = ""; normalized = false; writeStarted = false; writeCompleted = false; val id = "request-${++request}"
-        turn("submit", mapOf("request_id" to id, "command" to command, "timeout_ms" to timeoutMillis.coerceIn(1,8000)))
-        val result = try { withTimeout(timeoutMillis + 1500) { pump() } }
-        catch (error: Throwable) {
-            // Preserve a prefix that arrived just before cancellation/write acknowledgement.
-            while (unfinished.length < 65536) {
-                val byte = runCatching { link?.pollReceived() }.getOrNull() ?: break
-                unfinished += byte.toChar()
-            }
-            wireSnapshot = unfinished
+        return try {
+            turn("submit", mapOf("request_id" to id, "command" to command, "timeout_ms" to timeoutMillis.coerceIn(1,8000)))
+            val result = withTimeout(timeoutMillis + 1500) { pump() }
+            require(result["request_id"] == id)
+            if (result["kind"] != "complete") throw ObdTransportException(Json.string(result["detail"]))
+            val text = Json.string(result["text"])
+            require(text.length <= 8192 && text.all { it.code in 9..13 || it.code in 32..126 })
+            normalized = unfinished != text + ">"
+            wireSnapshot = unfinished; unfinished = text
+            text
+        } catch (error: Throwable) {
+            // Script-emitted failures and validation failures preserve the same
+            // broker-owned bytes as cancellation or transport exceptions.
+            preservePendingWire()
             throw error
         }
-        require(result["request_id"] == id)
-        if (result["kind"] != "complete") throw ObdTransportException(Json.string(result["detail"]))
-        val text = Json.string(result["text"])
-        require(text.length <= 8192 && text.all { it.code in 9..13 || it.code in 32..126 })
-        normalized = unfinished != text + ">"
-        wireSnapshot = unfinished; unfinished = text
-        return text
     }
     override fun available() = 0
     override fun pollReceived(): Int? = null
@@ -241,7 +263,8 @@ internal class ObdScriptLink(private val context: Context, private val connector
     override suspend fun write(bytes: ByteArray): Unit = error("Use the script command interface")
     override fun close() {
         if (!stopped.compareAndSet(false, true)) return
-        runCatching { link?.close() }; link = null; signals.close()
+        val owned = synchronized(transportLock) { link.also { link = null } }
+        runCatching { owned?.close() }; signals.close()
         runCatching { runtime?.stop(generation) }
         if (bound) runCatching { context.unbindService(connection) }
         runtime = null
