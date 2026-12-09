@@ -70,7 +70,7 @@ class ObdScriptStoreDeviceTest {
                 assertEquals(digest,link.evidence()["package_sha256"])
                 assertEquals(1,commands.count { it == "010C" })
             } finally { link.close(); withTimeout(5000) { while (ObdScriptProcesses.alive()) delay(20) } }
-            // Release B is downloaded while release A still serves an active exchange.
+            // Downloading release B must not block authorization checks for release A.
             val secondPack = pack.toMutableMap().apply {
                 put("version", "0.1.2"); put("release_sequence", 3)
                 put("modules", Json.array(pack["modules"]).map { value -> Json.map(value).toMutableMap().apply {

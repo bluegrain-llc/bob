@@ -7,22 +7,57 @@ import java.io.IOException
 import java.net.ServerSocket
 
 class ObdTcpTest {
-    @Test fun cancellingBackpressuredWriteClosesSocketAndReturnsPromptly() = runBlocking<Unit> {
+    @Test fun cancellingBackpressuredWritePreservesReplyAndReturnsPromptly() = runBlocking<Unit> {
+        backpressuredWrite(cancel = true)
+    }
+    @Test fun timedOutBackpressuredWritePreservesReplyAndReturnsPromptly() = runBlocking<Unit> {
+        backpressuredWrite(cancel = false)
+    }
+    @Test fun closingRetainsOnlyTheBoundedIncomingPrefix() = runBlocking<Unit> {
+        ServerSocket(0).use { server ->
+            server.soTimeout = 2000
+            ObdTcpConnector("127.0.0.1", server.localPort).open().use { link ->
+                server.accept().use { peer ->
+                    val input = ByteArray(65537) { 'A'.code.toByte() }
+                    peer.getOutputStream().apply { write(input); flush() }
+                    withTimeout(2000) { while (link.available() < input.size) delay(1) }
+                    link.close()
+                    val retained = buildString { while (true) append((link.pollReceived() ?: break).toChar()) }
+                    assertEquals("A".repeat(65536), retained)
+                    assertEquals(0, link.available())
+                }
+            }
+        }
+    }
+    private suspend fun backpressuredWrite(cancel: Boolean) {
         ServerSocket(0).use { server ->
             server.receiveBufferSize = 1024
             server.soTimeout = 2000
             ObdTcpConnector("127.0.0.1", server.localPort).open().use { link ->
                 server.accept().use { peer ->
                     peer.receiveBufferSize = 1024
+                    peer.soTimeout = 2000
                     supervisorScope {
                         val writing = async(Dispatchers.IO) { link.write(ByteArray(8 * 1024 * 1024)) }
                         try {
-                            // The peer deliberately never drains its receive window.
-                            delay(100)
+                            // Receiving the first byte proves the worker entered output.write.
+                            assertEquals(0, peer.getInputStream().read())
+                            val prefix = "7E8 04 41 0C 1A"
+                            peer.getOutputStream().apply { write(prefix.toByteArray()); flush() }
+                            withTimeout(2000) { while (link.available() < prefix.length) delay(1) }
+                            // No further outbound bytes are drained: the large write stays pending.
                             assertFalse("Write did not encounter backpressure", writing.isCompleted)
-                            writing.cancel()
-                            withTimeout(2000) { writing.join() }
-                            assertThrows(IOException::class.java) { link.available() }
+                            if (cancel) {
+                                writing.cancel()
+                                withTimeout(2000) { writing.join() }
+                            } else {
+                                try { withTimeout(5000) { writing.await() }; fail("Blocked write did not time out") }
+                                catch (error: ObdTransportException) { assertTrue(error.message!!.contains("TCP write timed out")) }
+                            }
+                            val retained = buildString { while (true) append((link.pollReceived() ?: break).toChar()) }
+                            assertEquals(prefix, retained)
+                            assertEquals(0, link.available())
+                            try { link.read(); fail("Closed connection accepted a read") } catch (_: IOException) { }
                         } finally {
                             link.close()
                             withTimeout(2000) { writing.cancelAndJoin() }
