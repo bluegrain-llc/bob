@@ -77,7 +77,8 @@ class CarKnowledgeDeviceTest {
                 // while retaining a local bound on every failed transition.
                 repeat(60) {
                     if (android.os.Build.VERSION.SDK_INT >= 33) instrumentation.uiAutomation.clearCache()
-                    device.wait(Until.findObject(By.text(text)),500)?.let { return it }
+                    val selector = if (text in setOf("Download car knowledge", "Check for knowledge updates")) By.desc(text) else By.text(text)
+                    device.wait(Until.findObject(selector),500)?.let { return it }
                     device.findObjects(By.scrollable(true)).firstOrNull()?.scroll(Direction.DOWN,0.5f)
                 }
                 error("Missing package control: $text")

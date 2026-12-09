@@ -7,6 +7,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 import org.json.JSONObject
@@ -66,16 +68,8 @@ import java.time.format.FormatStyle
         dismissButton = { TextButton(onClick = { confirmRemoval = false }) { Text("Cancel") } },
     )
     Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Car knowledge", style = MaterialTheme.typography.titleSmall)
-        Text(when { !loaded -> "Checking saved knowledge…"; readFailed -> "Knowledge unavailable"; saved == null -> "Not downloaded · Definitions available offline after download"; else -> "Downloaded · Automatic updates when connected" },
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (!loaded || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodyMedium, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { run {
-                CarKnowledgeDownloads.load(context, prefs, car, update = true)
-                status = "Download complete."
-            } }, enabled = loaded && !busy, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(if (saved == null) "Download car knowledge" else "Check for knowledge updates") }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Car knowledge", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
             Box {
                 GarageAidIconButton(R.drawable.ui_more, "Knowledge actions for ${car.name}", { menu = true }, loaded && !busy)
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -85,6 +79,16 @@ import java.time.format.FormatStyle
                         onClick = { menu = false; confirmRemoval = true })
                 }
             }
+        }
+        Text(when { !loaded -> "Checking saved knowledge…"; readFailed -> "Knowledge unavailable"; saved == null -> "Not downloaded · Download for offline definitions"; else -> "Downloaded · Updates automatically when online" },
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!loaded || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodyMedium, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+        OutlinedButton(onClick = { run {
+            CarKnowledgeDownloads.load(context, prefs, car, update = true)
+            status = "Download complete."
+        } }, enabled = loaded && !busy, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = if (saved == null) "Download car knowledge" else "Check for knowledge updates" }) {
+            Text(if (saved == null) "Download" else "Check updates")
         }
         if (saved != null && active != null) Text("Stop monitoring before removing knowledge.", style = MaterialTheme.typography.bodySmall)
         if (details) {
