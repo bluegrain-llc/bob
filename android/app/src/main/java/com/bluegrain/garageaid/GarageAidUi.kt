@@ -263,9 +263,9 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(24.dp,12.dp),horizontalArrangement=Arrangement.End){FilledTonalButton(onClick={creating=true},enabled=available,shape=RoundedCornerShape(16.dp),modifier=Modifier.heightIn(min=56.dp),colors=ButtonDefaults.filledTonalButtonColors(containerColor=MaterialTheme.colorScheme.primary,contentColor=MaterialTheme.colorScheme.onPrimary)){GarageAidIcon(R.drawable.ui_plus);Spacer(Modifier.width(12.dp));Text("New dialog")}}
+        Row(Modifier.fillMaxWidth().padding(24.dp,12.dp),horizontalArrangement=Arrangement.End){FilledTonalButton(onClick={creating=true},shape=RoundedCornerShape(16.dp),modifier=Modifier.heightIn(min=56.dp),colors=ButtonDefaults.filledTonalButtonColors(containerColor=MaterialTheme.colorScheme.primary,contentColor=MaterialTheme.colorScheme.onPrimary)){GarageAidIcon(R.drawable.ui_plus);Spacer(Modifier.width(12.dp));Text("New dialog")}}
     }
-    if(creating)AlertDialog(onDismissRequest={creating=false},title={Text("New dialog")},text={OutlinedTextField(title,{title=it.take(160)},label={Text("What are we working on?")},singleLine=true)},confirmButton={TextButton(onClick={creating=false;onNew(title.trim());title=""},enabled=title.isNotBlank()&&available){Text("Create")}},dismissButton={TextButton(onClick={creating=false}){Text("Cancel")}})
+    if(creating)AlertDialog(onDismissRequest={creating=false},title={Text("New dialog")},text={OutlinedTextField(title,{title=it.take(160)},label={Text("What are we working on?")},singleLine=true)},confirmButton={TextButton(onClick={creating=false;onNew(title.trim());title=""},enabled=title.isNotBlank()){Text("Create")}},dismissButton={TextButton(onClick={creating=false}){Text("Cancel")}})
 }
 
 

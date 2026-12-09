@@ -321,6 +321,21 @@ class MainActivity : ComponentActivity() {
             command(text)
         }
     }
+    private fun createDialog(title: String) {
+        val id = LocalLibrary(this, prefs).use { library ->
+            library.newSession(title.trim().ifBlank { "New dialog" }).id
+        }
+        if (GarageAidRuntime.state.value.running) {
+            startService(Intent(this, GarageAidService::class.java).setAction(GarageAidService.OPEN_DIALOG).putExtra("session", id))
+        } else {
+            prefs.moveNewDraft(id)
+            prefs.selectedDialog = id
+            prefs.selectionRevision += 1
+            GarageAidRuntime.state.update { it.copy(answer = "", transcript = "", pendingConfirmation = false, recovery = null) }
+            refreshFiles()
+        }
+        navigate("dialog")
+    }
     private fun railAction(action: String) {
         when (action) {
             "voice" -> if (GarageAidRuntime.state.value.textOnly) {
@@ -436,7 +451,7 @@ class MainActivity : ComponentActivity() {
                                 "vehicles" -> VehiclesScreen(prefs, ::goBack, ::goBack,
                                     foreground = setting == null && !showSettings && deleteDialog == null && !navigationOpen)
                                 "devices" -> DevicesScreen(state)
-                                "sessions" -> Dialogs(state, { id -> navigate("dialog"); awakeCommand("@select:$id") }, { title -> navigate("dialog"); awakeCommand("@new:$title") }, { id -> awakeCommand("@close-session:$id") }, { id -> deleteDialog = state.sessions.firstOrNull { it.id == id } }, { query -> awakeCommand("Find a dialog about $query") })
+                                "sessions" -> Dialogs(state, { id -> navigate("dialog"); awakeCommand("@select:$id") }, ::createDialog, { id -> awakeCommand("@close-session:$id") }, { id -> deleteDialog = state.sessions.firstOrNull { it.id == id } }, { query -> awakeCommand("Find a dialog about $query") })
                                 else -> Conversation(state, ::awakeCommand) { request ->
                                     when (request.task) {
                                         RecoveryTask.OBD -> if (prefs.obdTransport in setOf("classic", "ble")) BluetoothAccessCard(prefs) { navigate("obd") }

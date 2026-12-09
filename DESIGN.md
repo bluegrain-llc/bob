@@ -195,6 +195,14 @@ chips state that files are local until the next question is sent.
 
 The conversation action strip uses a center-snapping horizontal `LazyRow`. Photo, video, voice, typing, file attachment and Cars share the ordered strip; navigation belongs to the menu. Scrolling changes focus without executing an action. Tapping a neighboring action scrolls it into focus; tapping the focused action activates it. Focus and the short caption update as the nearest icon crosses the center. Neighbor taps and release snaps use a 140 ms decelerating tween without an inertial approach; the focused circle changes size in 100 ms. Android Remove animations makes these transitions immediate. A moving strip cannot execute an action. A short action label and English voice hint remain visible above the strip in an opaque inverse-surface container, including `«Bob, photo»`. The hint reserves layout space below the conversation so it does not cover messages, and updates when the focused action or its command changes. It is suppressed while navigation is open and returns when navigation closes. Conversation and strip gestures have separate hit regions. Voice action copy changes with stopped, asleep and awake states. After setup, the stopped-state hint explains how to enable the microphone; finishing setup itself never starts listening.
 
+### Dialog creation
+
+Creating a dialog is a local action and stays available while the helper is
+stopped, asleep, answering, recording or saving video. It selects a fresh,
+empty conversation without starting or waking the microphone. Existing history
+and drafts stay in their original dialog. A recording keeps its original dialog
+association, and selecting the new dialog must not interrupt a video save.
+
 ### File attachments and management
 
 Attachment staging and sending remain distinct. Picking files copies them locally

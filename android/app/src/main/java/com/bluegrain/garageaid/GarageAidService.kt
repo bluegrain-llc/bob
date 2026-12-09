@@ -61,6 +61,19 @@ class GarageAidService : LifecycleService() {
         if (intent?.action == STOP && !intent.getBooleanExtra(HANDOFF_STOP, false)) {
             prefs.pendingStopAction = null; prefs.wanted = false
         }
+        if (intent?.action == OPEN_DIALOG) {
+            val id = intent.getStringExtra("session")
+            if (id != null && library.index.session(id) != null) {
+                val finalizing = stopping || interaction.activity == InteractionActivity.FINALIZING
+                // Selecting a dialog must not cancel a video save or its stop handoff.
+                if (!finalizing) cancelWork()
+                prefs.moveNewDraft(id)
+                select(id, synchronize = !stopping)
+                if (finalizing) { interaction.activity(InteractionActivity.FINALIZING); refresh() }
+                else idle()
+            }
+            return START_NOT_STICKY
+        }
         if (stopping) return START_NOT_STICKY
         when (intent?.action) {
             STOP -> { stopGracefully(); return START_NOT_STICKY }
@@ -841,15 +854,16 @@ class GarageAidService : LifecycleService() {
         }
         return (0 until rows.length()).map { rows.getJSONObject(it).getString("id") }
     }
-    private fun select(id: String?) {
+    private fun select(id: String?, synchronize: Boolean = true) {
         val item = id?.let { checkNotNull(library.index.session(it)) { "Dialog not found" } }
         preparation?.cancel(); preparation = null
         historyLookup?.cancel(); historyLookup = null
         voice?.invalidatePending()
         item?.let { it.closed = false; library.index.save(it) }
         interaction.select(id); remoteConfirmation = null; sessionMatches = emptyList(); mediaMatches = emptyList(); refresh()
+        GarageAidRuntime.state.update { it.copy(answer = "", transcript = "", recovery = null) }
         val revision = interaction.revision
-        historyLookup = scope.launch { runCatching {
+        if (synchronize) historyLookup = scope.launch { runCatching {
             syncSelection()
             if (id != null) {
                 mergeDialogHistory(
@@ -859,7 +873,6 @@ class GarageAidService : LifecycleService() {
                 refresh()
             }
         } }
-        report(if (item == null) "Dialog closed. Your next question will start a new one" else "Selected dialog: ${item.title}")
     }
     private fun startConfiguration() {
         if (interaction.selected?.let { library.index.session(it)?.configuration } == true) return
@@ -1009,6 +1022,7 @@ class GarageAidService : LifecycleService() {
 
     companion object {
         const val FILES_CHANGED = "com.bluegrain.garageaid.FILES_CHANGED"
+        const val OPEN_DIALOG = "com.bluegrain.garageaid.OPEN_DIALOG"
         const val STOP = "com.bluegrain.garageaid.STOP"
         internal const val HANDOFF_STOP = "com.bluegrain.garageaid.HANDOFF_STOP"
         const val COMMAND = "com.bluegrain.garageaid.COMMAND"
