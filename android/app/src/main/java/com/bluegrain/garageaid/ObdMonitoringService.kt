@@ -15,7 +15,9 @@ import org.json.JSONObject
 /** Monitoring survives voice shutdown and navigation, but never restarts after process death. */
 internal class ObdMonitoringService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var work: Job? = null
+    private val handoff = ObdMonitorRunQueue<Triple<Intent,Int,Int>>()
+    private val work get() = handoff.work
+    private var latestStartId = 0
     @Volatile private var stopRequested=false
     @Volatile private var once=false
     private lateinit var prefs: GarageAidPreferences
@@ -25,8 +27,14 @@ internal class ObdMonitoringService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onCreate() { super.onCreate(); prefs = GarageAidPreferences(this); account = prefs.accountKey; store = ObdTelemetry(this,account); store.recover() }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStartId = startId
         if (intent?.action == "stop") { stopMonitoring(); return START_NOT_STICKY }
-        if (work?.isActive == true) { if(intent?.getBooleanExtra("once",false)==false) once=false; return START_NOT_STICKY }
+        if (intent != null && handoff.defer(Triple(Intent(intent),flags,startId))) {
+            if (work?.isActive == true && !intent.getBooleanExtra("once",false)) once=false
+            return START_NOT_STICKY
+        }
+        if (work != null) return START_NOT_STICKY
+        stopRequested = false
         val dialog = intent?.getStringExtra("dialog") ?: run { stopSelf(); return START_NOT_STICKY }
         val id = intent.getStringExtra("session") ?: run { stopSelf(); return START_NOT_STICKY }
         val vehicle = store.vehicle(id)
@@ -48,7 +56,7 @@ internal class ObdMonitoringService : Service() {
         val transport=if (automaticAddress != null) "classic" else prefs.obdTransport
         val host=prefs.obdHost; val port=prefs.obdPort; val address=automaticAddress ?: prefs.obdBluetoothAddress; val baud=prefs.obdUsbBaud
         ObdSyncWorker.schedule(this,account)
-        work = scope.launch {
+        val current = scope.launch(start=CoroutineStart.LAZY) {
             var knowledge: CarKnowledgeSnapshot? = null
             val decoder = try {
                 if (vehicle == null) ObdDecoder.load(this@ObdMonitoringService) else {
@@ -67,7 +75,7 @@ internal class ObdMonitoringService : Service() {
                 if (e !is CancellationException && !stopRequested) GarageAidRuntime.status(e.message ?: "Standard OBD definitions are unavailable.")
                 store.state(id,if(stopRequested) "stopped" else if(e is CancellationException) "interrupted" else "decoder_unavailable")
                 active.value=null; revision.value++; ObdSyncWorker.schedule(this@ObdMonitoringService,account)
-                store.close(); stopSelf(); return@launch
+                store.close(); return@launch
             }
             knowledgeSnapshot.value = knowledge
             knowledgeAccount = account
@@ -120,11 +128,24 @@ internal class ObdMonitoringService : Service() {
                 }
             } catch(e: Exception) {
                 runCatching { store.state(id,"interrupted") }
-            } finally { runCatching { store.state(id,if(stopRequested)"stopped" else if(once && completed)"complete" else "interrupted") }; active.value=null; revision.value++; ObdSyncWorker.schedule(this@ObdMonitoringService,account); store.close(); stopSelf() }
+            } finally { runCatching { store.state(id,if(stopRequested)"stopped" else if(once && completed)"complete" else "interrupted") }; active.value=null; revision.value++; ObdSyncWorker.schedule(this@ObdMonitoringService,account); store.close() }
         }
+        handoff.install(current)
+        current.invokeOnCompletion {
+            scope.launch(Dispatchers.Main.immediate) {
+                if (work !== current) return@launch
+                val next = handoff.complete(current)
+                if (wake?.isHeld == true) wake?.release()
+                wake = null
+                knowledgeSnapshot.value = null; knowledgeAccount = ""
+                if (next != null) onStartCommand(next.first,next.second,next.third)
+                else stopSelfResult(latestStartId)
+            }
+        }
+        current.start()
         return START_NOT_STICKY
     }
-    private fun stopMonitoring() { stopRequested=true; work?.cancel(); if(work==null) stopSelf() }
+    private fun stopMonitoring() { handoff.clearPending(); stopRequested=true; work?.cancel(); if(work==null) stopSelfResult(latestStartId) }
     override fun onDestroy() { work?.cancel(); scope.cancel(); if(wake?.isHeld==true)wake?.release(); active.value=null; knowledgeSnapshot.value=null; knowledgeAccount=""; revision.value++; super.onDestroy() }
     companion object {
         val active = MutableStateFlow<String?>(null)

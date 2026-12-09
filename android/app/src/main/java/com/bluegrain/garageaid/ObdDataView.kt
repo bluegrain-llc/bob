@@ -119,7 +119,10 @@ import java.time.Instant
     }
     if(view.has("selected_seq")) store.sample(view.getString("session_id"),view.getLong("selected_seq"))?.let { selected ->
         val name=ObdPlan.metrics.firstOrNull { it.request==selected.optString("request") }?.name ?: selected.optString("request")
-        Text("Selected: $name · ECU ${selected.optString("ecu")} · ${selected.getString("observed_at")} · ${selected.optJSONObject("reading")?.opt("value")}",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
+        val selectedChecks = store.checks(view.getString("session_id"),selected.getLong("seq"),selected.getLong("seq"))
+        val selectedValue = ObdPresentation.selectedValue(selected, mismatch, selectedChecks)
+        if (ObdPresentation.hasMismatch(selectedChecks)) Text("Selected reading held for decoder review.", color=MaterialTheme.colorScheme.error)
+        Text("Selected: $name · ECU ${selected.optString("ecu")} · ${selected.getString("observed_at")} · $selectedValue",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
     }
     if(groups.isEmpty()) Text("No supported measurements in this window. Readings are never substituted with zero.")
     groups.values.take(if(compact || lens==ObdLens.OVERVIEW)3 else 24).forEach { samples ->
@@ -154,7 +157,7 @@ import java.time.Instant
                         val previous=valid[i-1]; val next=valid[i]
                         val missing=rows.any { row -> row.getLong("seq")>previous.getLong("seq") && row.getLong("seq")<next.getLong("seq") &&
                             (row.optString("status")=="connection_gap" || row.optString("request")==next.optString("request") && (row.isNull("ecu") || row.optString("ecu")==next.optString("ecu")) && (row.optJSONObject("reading")==null || row.getJSONObject("reading").isNull("value"))) }
-                        if(!missing && next.getInt("segment")==previous.getInt("segment") && java.time.Duration.between(Instant.parse(previous.getString("observed_at")),Instant.parse(next.getString("observed_at"))).seconds in 0..9) drawLine(color,point(i-1),point(i),3.dp.toPx())
+                        if(!missing && ObdPresentation.connected(previous,next)) drawLine(color,point(i-1),point(i),3.dp.toPx())
                     }
                 }
                 Text("${valid.first().getString("observed_at").substringAfter('T')} → ${valid.last().getString("observed_at").substringAfter('T')}",style=MaterialTheme.typography.bodySmall)

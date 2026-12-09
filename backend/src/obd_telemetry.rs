@@ -231,12 +231,22 @@ async fn list(
     let rows=stmt.query_map([owner.0],|r|Ok(json!({"id":r.get::<_,String>(0)?,"dialog":r.get::<_,String>(1)?,"state":r.get::<_,String>(2)?,"vehicle":r.get::<_,Option<String>>(3)?.and_then(|v|serde_json::from_str::<Value>(&v).ok())}))).map_err(|_|ApiError::invalid())?.collect::<Result<Vec<_>,_>>().map_err(|_|ApiError::invalid())?;
     Ok(Json(json!({"schema_version":1,"sessions":rows})))
 }
+// A retained 64 KiB wire reply can require six JSON bytes per raw byte plus
+// its base64 copy. 512 KiB includes that worst case and bounded provenance.
+const MAX_SAMPLE_BYTES: usize = 512 * 1024;
+const SAMPLE_PAGE_BYTES: usize = 1024 * 1024;
+fn default_update_state() -> bool {
+    true
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Batch {
     schema_version: u8,
     dialog: Uuid,
     state: String,
+    #[serde(default = "default_update_state")]
+    update_state: bool,
     samples: Vec<Value>,
     #[serde(default)]
     views: Vec<Value>,
@@ -330,7 +340,7 @@ async fn append(
         || batch.samples.len() > 100
         || batch.state.len() > 64
         || batch.samples.iter().any(|v| {
-            v.to_string().len() > 20000
+            v.to_string().len() > MAX_SAMPLE_BYTES
                 || v["seq"].as_i64().is_none_or(|n| n <= 0)
                 || v["observed_at"]
                     .as_str()
@@ -500,11 +510,13 @@ async fn append(
         )
         .map_err(|_| ApiError::invalid())?;
     }
-    tx.execute(
-        "UPDATE obd_streams SET state=?1 WHERE owner=?2 AND id=?3",
-        params![batch.state, owner.0, id.to_string()],
-    )
-    .map_err(|_| ApiError::invalid())?;
+    if batch.update_state {
+        tx.execute(
+            "UPDATE obd_streams SET state=?1 WHERE owner=?2 AND id=?3",
+            params![batch.state, owner.0, id.to_string()],
+        )
+        .map_err(|_| ApiError::invalid())?;
+    }
     for view in batch.views {
         let old: Option<(String, String)> = tx
             .query_row(
@@ -594,11 +606,19 @@ async fn read(
         })
         .map_err(|_| ApiError::invalid())?;
     let mut samples = Vec::new();
+    let mut sample_bytes = 0;
+    let mut more = false;
     for row in rows {
-        samples.push(
-            serde_json::from_str::<Value>(&row.map_err(|_| ApiError::invalid())?)
-                .map_err(|_| ApiError::invalid())?,
-        );
+        let row = row.map_err(|_| ApiError::invalid())?;
+        if !samples.is_empty() && sample_bytes + row.len() > SAMPLE_PAGE_BYTES {
+            more = true;
+            break;
+        }
+        sample_bytes += row.len();
+        samples.push(serde_json::from_str::<Value>(&row).map_err(|_| ApiError::invalid())?);
+    }
+    if samples.len() == 600 {
+        more = true;
     }
     samples.reverse();
     let first = samples.first().and_then(|s| s["seq"].as_i64()).unwrap_or(0);
@@ -626,7 +646,7 @@ async fn read(
         })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Json(
-        json!({"views":views,"schema_version":1,"session_id":id,"dialog":dialog,"state":state,"vehicle":vehicle,"samples":samples,"checks":checks,"phone_values_verified":false}),
+        json!({"views":views,"schema_version":1,"session_id":id,"dialog":dialog,"state":state,"vehicle":vehicle,"samples":samples,"checks":checks,"phone_values_verified":false,"next_before_seq":if more { Some(first) } else { None }}),
     ))
 }
 

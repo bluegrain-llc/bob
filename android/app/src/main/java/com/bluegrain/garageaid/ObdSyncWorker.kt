@@ -14,36 +14,66 @@ internal class ObdSyncWorker(context: Context, parameters: WorkerParameters) : C
         if(prefs.accountKey!=account) return Result.success()
         val checkpoints=applicationContext.getSharedPreferences("obd-sync-${account.take(24)}",Context.MODE_PRIVATE)
         val client=BackendClient(prefs)
+        val deadline=android.os.SystemClock.elapsedRealtime()+6*60*1000
         try {
             ObdTelemetry(applicationContext,account).use { store ->
-                val remote=JSONObject(client.json("/v1/obd/sessions")).getJSONArray("sessions")
-                for(r in 0 until remote.length()) {
-                    check(prefs.accountKey==account)
-                    val remoteSession=remote.getJSONObject(r)
-                    val detail=JSONObject(client.json("/v1/obd/sessions/${remoteSession.getString("id")}"))
-                    store.importSession(remoteSession,detail.getJSONArray("samples"),detail.optJSONArray("views") ?: org.json.JSONArray())
-                    store.saveChecks(remoteSession.getString("id"),detail.optJSONArray("checks") ?: org.json.JSONArray())
-                }
-                var remaining=false
-                val deadline=android.os.SystemClock.elapsedRealtime()+6*60*1000
-                val sessions=store.sessions(all=true)
-                for(i in 0 until sessions.length()) {
-                    val session=obdSessionTransport(sessions.getJSONObject(i)); val id=session.getString("id")
-                    // Manual OBD acquisition can create a local dialog before voice is started.
-                    val dialog = LocalLibrary(applicationContext,prefs).use { it.index.session(session.getString("dialog")) }
-                    if(dialog!=null) client.syncSession(dialog)
-                    for(batch in 0 until 2000) {
-                        if(android.os.SystemClock.elapsedRealtime()>deadline) { remaining=true; break }
-                        check(prefs.accountKey==account)
-                        val rows=store.batch(id,checkpoints.getLong(id,0))
-                        val receipt=JSONObject(client.json("/v1/obd/sessions/$id",JSONObject().put("schema_version",1).put("dialog",session.getString("dialog")).put("state",session.getString("state")).put("vehicle",session.optJSONObject("vehicle") ?: JSONObject.NULL).put("samples",rows).put("views",store.allViews(id))))
-                        check(receipt.getBoolean("accepted"))
-                        store.saveChecks(id,receipt.optJSONArray("checks") ?: org.json.JSONArray())
-                        if(rows.length()>0) check(checkpoints.edit().putLong(id,rows.getJSONObject(rows.length()-1).getLong("seq")).commit())
-                        if(rows.length()<50) break
+                val canContinue = { android.os.SystemClock.elapsedRealtime()<=deadline }
+                val uploadFirst=checkpoints.getBoolean("upload-first",false)
+                val complete=syncObdDirections(uploadFirst,checkpoint={ first ->
+                    check(checkpoints.edit().putBoolean("upload-first",first).commit())
+                },download={
+                    if(!canContinue()) return@syncObdDirections false
+                    val remote=JSONObject(client.json("/v1/obd/sessions")).getJSONArray("sessions")
+                    val sessions=(0 until remote.length()).associate { r ->
+                        val session=remote.getJSONObject(r); session.getString("id") to session
                     }
-                }
-                if(remaining) return Result.retry()
+                    syncObdRound(sessions.keys.toList(),checkpoints.getString("history-next-session",null),canContinue,
+                        checkpoint={ id -> check(checkpoints.edit().putString("history-next-session",id).commit()) },sync={ id ->
+                            check(prefs.accountKey==account)
+                            val remoteSession=sessions.getValue(id)
+                            val cursorKey="history-before-$id"
+                            syncObdHistory(checkpoints.getLong(cursorKey,0).takeIf { it>0 },checkpoints.getBoolean("history-complete-$id",false),
+                                load={ before ->
+                                    check(prefs.accountKey==account)
+                                    JSONObject(client.json("/v1/obd/sessions/$id"+(before?.let { "?before=$it" } ?: "")))
+                                }, known={ seq -> store.sample(id,seq)!=null },
+                                retain={ detail ->
+                                    val session=JSONObject(remoteSession.toString()).put("state",detail.getString("state"))
+                                    store.importSession(session,detail.getJSONArray("samples"),detail.optJSONArray("views") ?: org.json.JSONArray())
+                                    store.saveChecks(id,detail.optJSONArray("checks") ?: org.json.JSONArray())
+                                }, checkpoint={ next ->
+                                    val edit=checkpoints.edit()
+                                    if(next==null) edit.remove(cursorKey).putBoolean("history-complete-$id",true) else edit.putLong(cursorKey,next)
+                                    check(edit.commit())
+                                },canLoad=canContinue)
+                        })
+                },upload={
+                    val local=store.sessions(all=true)
+                    val sessions=(0 until local.length()).associate { i ->
+                        val session=obdSessionTransport(local.getJSONObject(i)); session.getString("id") to session
+                    }
+                    syncObdRound(sessions.keys.toList(),checkpoints.getString("upload-next-session",null),canContinue,
+                        checkpoint={ id -> check(checkpoints.edit().putString("upload-next-session",id).commit()) },sync={ id ->
+                            check(prefs.accountKey==account)
+                            val session=sessions.getValue(id)
+                            // Manual OBD acquisition can create a local dialog before voice is started.
+                            val dialog = LocalLibrary(applicationContext,prefs).use { it.index.session(session.getString("dialog")) }
+                            if(dialog!=null) client.syncSession(dialog)
+                            var uploaded=false
+                            for(batch in 0 until 2000) {
+                                if(!canContinue()) break
+                                check(prefs.accountKey==account)
+                                val rows=store.batch(id,checkpoints.getLong(id,0))
+                                val receipt=JSONObject(client.json("/v1/obd/sessions/$id",JSONObject().put("schema_version",1).put("dialog",session.getString("dialog")).put("state",session.getString("state")).put("update_state",store.ownsState(id)).put("vehicle",session.optJSONObject("vehicle") ?: JSONObject.NULL).put("samples",rows).put("views",store.allViews(id))))
+                                check(receipt.getBoolean("accepted"))
+                                store.saveChecks(id,receipt.optJSONArray("checks") ?: org.json.JSONArray())
+                                if(rows.length()>0) check(checkpoints.edit().putLong(id,rows.getJSONObject(rows.length()-1).getLong("seq")).commit())
+                                if(rows.length()==0 || !store.hasSamplesAfter(id,rows.getJSONObject(rows.length()-1).getLong("seq"))) { uploaded=true; break }
+                            }
+                            uploaded
+                        })
+                })
+                if(!complete) return Result.retry()
             }
             return Result.success()
         } catch(e: Exception) { kotlinx.coroutines.currentCoroutineContext().ensureActive(); return Result.retry() }

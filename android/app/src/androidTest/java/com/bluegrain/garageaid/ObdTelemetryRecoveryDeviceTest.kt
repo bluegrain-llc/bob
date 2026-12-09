@@ -1,0 +1,74 @@
+package com.bluegrain.garageaid
+
+import android.content.Context
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class ObdTelemetryRecoveryDeviceTest {
+    private fun withStore(block: (ObdTelemetry)->Unit) {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        val account=UUID.randomUUID().toString().replace("-","")
+        try { ObdTelemetry(context,account).use(block) }
+        finally { context.deleteDatabase("obd-stream-${account.take(24)}.db") }
+    }
+
+    @Test fun importedStatesRefreshWithoutOwningOrOverwritingLocalMonitoringState() = withStore { store ->
+        val remote=JSONObject().put("id",UUID.randomUUID()).put("dialog",UUID.randomUUID()).put("state","monitoring")
+        store.importSession(remote,JSONArray(),JSONArray())
+        val id=remote.getString("id")
+        assertFalse(store.ownsState(id))
+        store.recover()
+        assertEquals("monitoring",store.session(id)!!.getString("state"))
+        store.importSession(remote.put("state","complete"),JSONArray(),JSONArray())
+        assertEquals("complete",store.session(id)!!.getString("state"))
+        val local=store.create(UUID.randomUUID().toString())
+        store.state(local,"stopped")
+        val saved=store.session(local)!!
+        store.importSession(JSONObject(saved.toString()).put("state","monitoring"),JSONArray(),JSONArray())
+        assertTrue(store.ownsState(local))
+        assertEquals("stopped",store.session(local)!!.getString("state"))
+    }
+
+    @Test fun oldSessionViewRemainsSyncableAfter100OtherSessionViews() = withStore { store ->
+        val dialog=UUID.randomUUID().toString()
+        val old=store.create(dialog)
+        val view=store.view(dialog,old,"graph",listOf("0105"))
+        val newer=store.create(dialog)
+        repeat(110) { store.view(dialog,newer,"graph",listOf("0105")) }
+        store.focus(view.put("format","table"))
+        val synced=store.allViews(old)
+        assertEquals(1,synced.length())
+        assertEquals(view.getString("id"),synced.getJSONObject(0).getString("id"))
+        assertEquals("table",synced.getJSONObject(0).getString("format"))
+    }
+
+    @Test fun legacyMigrationNeverClaimsOwnershipOfAnImportedSession() {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        val account=UUID.randomUUID().toString().replace("-","")
+        val name="obd-stream-${account.take(24)}.db"
+        val id=UUID.randomUUID().toString()
+        val dialog=UUID.randomUUID().toString()
+        try {
+            context.openOrCreateDatabase(name,Context.MODE_PRIVATE,null).use { db ->
+                db.execSQL("CREATE TABLE sessions(id TEXT PRIMARY KEY,dialog TEXT NOT NULL,state TEXT NOT NULL,vehicle TEXT)")
+                db.execSQL("CREATE TABLE samples(seq INTEGER NOT NULL,session TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(session,seq))")
+                db.execSQL("CREATE TABLE views(id TEXT PRIMARY KEY,dialog TEXT NOT NULL,document TEXT NOT NULL)")
+                db.execSQL("CREATE TABLE checks(session TEXT NOT NULL,seq INTEGER NOT NULL,version TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(session,seq,version))")
+                db.execSQL("INSERT INTO sessions VALUES(?,?,'monitoring',NULL)",arrayOf(id,dialog))
+                db.version=4
+            }
+            ObdTelemetry(context,account).use { store ->
+                assertFalse(store.ownsState(id))
+                store.importSession(JSONObject().put("id",id).put("dialog",dialog).put("state","complete"),JSONArray(),JSONArray())
+                assertEquals("complete",store.session(id)!!.getString("state"))
+            }
+        } finally { context.deleteDatabase(name) }
+    }
+}
