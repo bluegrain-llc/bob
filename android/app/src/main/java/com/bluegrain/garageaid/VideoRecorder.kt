@@ -93,8 +93,8 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
                         val size = request.resolution
                         check(size.width.toLong() * size.height <= 1280L * 720) { "The camera does not support 720p recording" }
                         val surface = prepareEncoder(size.width, size.height)
-                        request.provideSurface(surface, ContextCompat.getMainExecutor(context)) {
-                            surface.release(); if (inputSurface === surface) inputSurface = null
+                        provideInputSurface(surface) { released ->
+                            request.provideSurface(surface, ContextCompat.getMainExecutor(context)) { released() }
                         }
                         ready.complete(Unit)
                     } catch (e: Exception) { request.willNotProvideSurface(); ready.completeExceptionally(e) }
@@ -121,6 +121,12 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
         encoder.start()
         drain = encodingScope.async { val context = currentCoroutineContext(); drainVideo(encoder) { context.ensureActive() } }
         return surface
+    }
+    internal fun provideInputSurface(surface: android.view.Surface, provide: (() -> Unit) -> Unit) {
+        val released = AtomicBoolean(false)
+        provide { if (released.compareAndSet(false, true)) surface.release() }
+        // CameraX owns release timing after accepting the surface; failed handoff remains ours.
+        if (inputSurface === surface) inputSurface = null
     }
     @Synchronized fun append(samples: ShortArray, length: Int, offset: Long, sampleTimeNanos: Long) {
         if (!accepting) return

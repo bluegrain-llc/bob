@@ -3,6 +3,7 @@ package com.bluegrain.garageaid
 import android.content.ContentValues
 import android.content.Context
 import android.content.ContextWrapper
+import android.graphics.SurfaceTexture
 import android.media.MediaCodec
 import android.media.MediaFormat
 import android.provider.DocumentsContract
@@ -147,6 +148,65 @@ class MediaLifecycleDeviceTest {
                 recorder.abort()
                 assertFalse(surface.isValid)
             } finally { recorder.abort(); scope.cancel() }
+        }
+    } }
+
+    @Test fun handedOffPhoneSurfaceWaitsForItsResultAfterFinishOrAbort() = isolated { context, prefs -> runBlocking {
+        for (finish in listOf(false, true)) {
+            LocalLibrary(context, prefs).use { library ->
+                val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry(this) }
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+                val recorder = VideoRecorder(context, owner, library, "camera:0", null, scope, 15, 32) {}
+                val texture = SurfaceTexture(false)
+                var releases = 0
+                val surface = object : Surface(texture) {
+                    override fun release() { releases++; super.release() }
+                }
+                val directory = VideoRecorder::class.java.getDeclaredField("dir").apply { isAccessible = true }.get(recorder) as File
+                library.beginWrite(directory.name)
+                VideoRecorder::class.java.getDeclaredField("inputSurface").apply { isAccessible = true }.set(recorder, surface)
+                var result: (() -> Unit)? = null
+                try {
+                    recorder.provideInputSurface(surface) { result = it }
+                    assertNotNull(result)
+                    if (finish) assertTrue(runCatching { recorder.finish() }.isFailure) else recorder.abort()
+                    assertEquals(0, releases)
+                    assertTrue(surface.isValid)
+                    result!!()
+                    assertEquals(1, releases)
+                    assertFalse(surface.isValid)
+                    result!!()
+                    recorder.abort()
+                    assertEquals(1, releases)
+                } finally {
+                    try { recorder.abort() }
+                    finally { result?.invoke(); surface.release(); texture.release(); scope.cancel() }
+                }
+            }
+        }
+    } }
+
+    @Test fun rejectedPhoneSurfaceRemainsOwnedUntilFinishOrAbort() = isolated { context, prefs -> runBlocking {
+        for (finish in listOf(false, true)) {
+            LocalLibrary(context, prefs).use { library ->
+                val owner = object : LifecycleOwner { override val lifecycle = LifecycleRegistry(this) }
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+                val recorder = VideoRecorder(context, owner, library, "camera:0", null, scope, 15, 32) {}
+                val texture = SurfaceTexture(false)
+                val surface = Surface(texture)
+                val directory = VideoRecorder::class.java.getDeclaredField("dir").apply { isAccessible = true }.get(recorder) as File
+                library.beginWrite(directory.name)
+                VideoRecorder::class.java.getDeclaredField("inputSurface").apply { isAccessible = true }.set(recorder, surface)
+                try {
+                    assertTrue(runCatching { recorder.provideInputSurface(surface) { throw IOException("handoff rejected") } }.exceptionOrNull() is IOException)
+                    assertTrue(surface.isValid)
+                    if (finish) assertTrue(runCatching { recorder.finish() }.isFailure) else recorder.abort()
+                    assertFalse(surface.isValid)
+                } finally {
+                    try { recorder.abort() }
+                    finally { surface.release(); texture.release(); scope.cancel() }
+                }
+            }
         }
     } }
 
