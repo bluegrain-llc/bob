@@ -9,18 +9,79 @@ use serde_json::{Value, json};
 #[serde(deny_unknown_fields)]
 struct ToolArguments {
     session_id: String,
-    requests: Vec<String>,
+    requests: Option<Vec<String>>,
     format: String,
     operation: Option<String>,
+    focus: Option<ViewFocus>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ViewFocus {
+    lens: Option<String>,
+    audience: Option<String>,
+    before_seq: Option<u64>,
+    selected_seq: Option<u64>,
+    comparison_session: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct QueryArguments {
+    session_id: String,
+    before_seq: Option<u64>,
+    limit: u16,
 }
 pub(super) fn validate_tool(name: &str, args: &Value) -> Result<(), ApiError> {
+    const MAX_SEQUENCE: u64 = 9_007_199_254_740_991;
+    if name == "obd.query" {
+        let args: QueryArguments =
+            serde_json::from_value(args.clone()).map_err(|_| ApiError::invalid())?;
+        if Uuid::parse_str(&args.session_id).is_err()
+            || !(1..=100).contains(&args.limit)
+            || args.before_seq.is_some_and(|seq| seq > MAX_SEQUENCE)
+        {
+            return Err(ApiError::invalid());
+        }
+        return Ok(());
+    }
     let args: ToolArguments =
         serde_json::from_value(args.clone()).map_err(|_| ApiError::invalid())?;
+    if let Some(focus) = &args.focus
+        && (name != "obd.present"
+            || focus.lens.as_deref().is_some_and(|lens| {
+                ![
+                    "OVERVIEW",
+                    "FAULTS",
+                    "SIGNALS",
+                    "READINESS",
+                    "COMPARE",
+                    "COSTS",
+                    "COVERAGE",
+                ]
+                .contains(&lens)
+            })
+            || focus
+                .audience
+                .as_deref()
+                .is_some_and(|audience| !["owner", "mechanic"].contains(&audience))
+            || focus.before_seq.is_some_and(|seq| seq > MAX_SEQUENCE)
+            || focus.selected_seq.is_some_and(|seq| seq > MAX_SEQUENCE)
+            || focus
+                .comparison_session
+                .as_deref()
+                .is_some_and(|id| !id.is_empty() && Uuid::parse_str(id).is_err()))
+    {
+        return Err(ApiError::invalid());
+    }
     if (!args.session_id.is_empty() && Uuid::parse_str(&args.session_id).is_err())
-        || args.requests.len() > 24
+        || (name != "obd.present" && args.requests.is_none())
+        || args
+            .requests
+            .as_ref()
+            .is_some_and(|requests| requests.len() > 24)
         || args
             .requests
             .iter()
+            .flatten()
             .any(|r| !core_readings::Snapshot::selected(r))
         || !["summary", "table", "graph"].contains(&args.format.as_str())
         || if name == "obd.monitor" {
@@ -465,6 +526,45 @@ async fn read(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn saved_evidence_tools_validate_focus_and_paging_without_acquisition_arguments() {
+        let id = Uuid::new_v4().to_string();
+        let query = json!({"session_id":id,"before_seq":null,"limit":40});
+        assert!(validate_tool("obd.query", &query).is_ok());
+        for change in [
+            json!({"limit":0}),
+            json!({"limit":101}),
+            json!({"before_seq":-1}),
+            json!({"before_seq":1.5}),
+            json!({"before_seq":9_007_199_254_740_992u64}),
+            json!({"session_id":""}),
+            json!({"operation":"start"}),
+        ] {
+            let mut invalid = query.clone();
+            invalid
+                .as_object_mut()
+                .unwrap()
+                .extend(change.as_object().unwrap().clone());
+            assert!(validate_tool("obd.query", &invalid).is_err(), "{invalid}");
+        }
+        let legacy = json!({"session_id":id,"requests":["0105"],"format":"graph"});
+        assert!(validate_tool("obd.present", &legacy).is_ok());
+        let mut present = legacy.clone();
+        present["focus"] = json!({"lens":"COMPARE","audience":"mechanic","before_seq":0,"selected_seq":10,"comparison_session":Uuid::new_v4()});
+        assert!(validate_tool("obd.present", &present).is_ok());
+        assert!(validate_tool("obd.read", &present).is_err());
+        for focus in [
+            json!({"lens":"invented"}),
+            json!({"audience":"expert"}),
+            json!({"selected_seq":-1}),
+            json!({"before_seq":true}),
+            json!({"comparison_session":"not-a-session"}),
+            json!({"upload":true}),
+        ] {
+            present["focus"] = focus;
+            assert!(validate_tool("obd.present", &present).is_err(), "{present}");
+        }
+    }
     #[test]
     fn arithmetic_checks_preserve_mismatches_and_exact_ecu_identity() {
         let (_root, source) = core_readings::Snapshot::fixture();

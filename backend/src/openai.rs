@@ -176,6 +176,7 @@ fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
                 Some("obd.guide") => Some("obd_guide"),
                 Some("obd.status" | "obd.setup" | "obd.pair") => Some("obd"),
                 Some("obd.read" | "obd.monitor" | "obd.present") => Some("obd_telemetry"),
+                Some("obd.query") => Some("obd_evidence"),
                 Some("cameras.list" | "cameras.inspect" | "cameras.select") => Some("cameras"),
                 Some("capture.photo") => Some("capture_photo"),
                 Some("media.view_photo") => Some("view_photo"),
@@ -188,7 +189,16 @@ fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
                     && (cap == "obd" || cap == "obd_guide" || data["configuration_dialog"] != true)
             })
         })
-        .map(|entry| entry["function"].clone())
+        .map(|entry| {
+            let mut function = entry["function"].clone();
+            if entry["tool"] == "obd.present" && data["device_context"]["capabilities"]["obd_evidence"] != true {
+                function["parameters"]["properties"].as_object_mut().unwrap().remove("focus");
+                function["parameters"]["required"].as_array_mut().unwrap().retain(|field| field != "focus");
+                function["description"] = json!("Display an existing OBD session as a native graph, table or summary. No new reading or upload.");
+                function["parameters"]["properties"]["requests"]["type"] = json!("array");
+            }
+            function
+        })
         .collect())
 }
 
@@ -231,7 +241,11 @@ fn convert(name: &str, raw: &str) -> Result<String, ApiError> {
     if entry["tool"] == "diagnostics.module_reads" && !module_reads::valid_argument_structure(raw) {
         return Err(failed());
     }
-    let Arguments(arguments) = serde_json::from_str(raw).map_err(|_| failed())?;
+    let Arguments(mut arguments) = serde_json::from_str(raw).map_err(|_| failed())?;
+    // Older phones are deliberately offered the original three-field presentation schema.
+    if entry["tool"] == "obd.present" && !arguments.contains_key("focus") {
+        arguments.insert("focus".to_owned(), Value::Null);
+    }
     let properties = entry["function"]["parameters"]["properties"]
         .as_object()
         .ok_or_else(failed)?;
@@ -291,6 +305,10 @@ fn convert(name: &str, raw: &str) -> Result<String, ApiError> {
                 }
                 items.len()
             }
+            "object" => {
+                validate_object_item(value, spec)?;
+                continue;
+            }
             _ => return Err(failed()),
         };
         for limit in ["minLength", "minItems"] {
@@ -344,7 +362,19 @@ fn validate_object_item(value: &Value, spec: &Value) -> Result<(), ApiError> {
         {
             return Err(failed());
         }
-        match field["type"].as_str() {
+        let kind = if let Some(kind) = field["type"].as_str() {
+            kind
+        } else {
+            let types = field["type"].as_array().ok_or_else(failed)?;
+            if types.len() != 2 || types[1] != "null" {
+                return Err(failed());
+            }
+            if value.is_null() {
+                continue;
+            }
+            types[0].as_str().ok_or_else(failed)?
+        };
+        match Some(kind) {
             Some("string") => {
                 let text = value.as_str().ok_or_else(failed)?;
                 let length = text.chars().count();
@@ -375,6 +405,64 @@ fn validate_object_item(value: &Value, spec: &Value) -> Result<(), ApiError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn evidence_focus_converts_typed_nullable_fields_and_legacy_presentations() {
+        let legacy = json!({"session_id":"","requests":[],"format":"table"});
+        assert!(convert("obd_present", &legacy.to_string()).is_ok());
+        let mut current = legacy.clone();
+        current["requests"] = Value::Null;
+        current["focus"] = json!({"lens":"READINESS","audience":"owner","before_seq":0,"selected_seq":null,"comparison_session":null});
+        let converted: Value =
+            serde_json::from_str(&convert("obd_present", &current.to_string()).unwrap()).unwrap();
+        let args: Value = serde_json::from_str(converted["arguments"].as_str().unwrap()).unwrap();
+        assert_eq!(args, current);
+        for (key, value) in [
+            ("lens", json!("other")),
+            ("audience", json!(true)),
+            ("before_seq", json!(-1)),
+            ("selected_seq", json!(1.5)),
+            ("unknown", json!("field")),
+        ] {
+            let mut invalid = current.clone();
+            invalid["focus"][key] = value;
+            assert!(
+                convert("obd_present", &invalid.to_string()).is_err(),
+                "{invalid}"
+            );
+        }
+    }
+    #[test]
+    fn evidence_tools_require_new_client_capability_and_keep_legacy_presentation() {
+        let mut prompt = json!({"device_context":{"capabilities":{"obd_telemetry":true}}});
+        let legacy = tools(&prompt.to_string()).unwrap();
+        assert!(!legacy.iter().any(|tool| tool["name"] == "obd_query"));
+        let present = legacy
+            .iter()
+            .find(|tool| tool["name"] == "obd_present")
+            .unwrap();
+        assert!(present["parameters"]["properties"].get("focus").is_none());
+        assert_eq!(
+            present["parameters"]["properties"]["requests"]["type"],
+            "array"
+        );
+        prompt["device_context"]["capabilities"]["obd_evidence"] = json!(true);
+        let current = tools(&prompt.to_string()).unwrap();
+        assert!(current.iter().any(|tool| tool["name"] == "obd_query"));
+        assert!(
+            current
+                .iter()
+                .find(|tool| tool["name"] == "obd_present")
+                .unwrap()["parameters"]["properties"]["focus"]
+                .is_object()
+        );
+        prompt["configuration_dialog"] = json!(true);
+        assert!(
+            !tools(&prompt.to_string())
+                .unwrap()
+                .iter()
+                .any(|tool| ["obd_query", "obd_present"].contains(&tool["name"].as_str().unwrap()))
+        );
+    }
     #[test]
     fn native_registry_preserves_every_app_tool_and_validates_parameters() {
         let entries = registry().unwrap();

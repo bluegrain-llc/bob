@@ -7191,8 +7191,12 @@ import json
 args=sys.argv
 payload=json.loads(sys.stdin.read().split('\n')[-1])
 step=len(payload['tool_results'])
-if step<3:
-    output={'answer':'','tool':['obd.read','obd.present','obd.monitor'][step],'arguments':json.dumps({'session_id':'','requests':['0105'],'format':'graph',**({'operation':'stop'} if step==2 else {})})}
+if step<4:
+    tools=['obd.read','obd.present','obd.query','obd.monitor']
+    params={'session_id':'','requests':['0105'],'format':'graph',**({'operation':'stop'} if step==3 else {})}
+    if step==1: params['focus']={'lens':'COMPARE','audience':'mechanic','before_seq':0,'selected_seq':None,'comparison_session':None}
+    if step==2: params={'session_id':'e1fc79f1-e5de-440b-a89d-74ca714fb3a2','before_seq':100,'limit':40}
+    output={'answer':'','tool':tools[step],'arguments':json.dumps(params)}
 else:
     output={'answer':'The graph shows the retained coolant samples. Monitoring is stopped.','tool':'none','arguments':'{}'}
 pathlib.Path(args[args.index('--output-last-message')+1]).write_text(json.dumps(output))
@@ -7211,9 +7215,10 @@ async fn shared_obd_tools_use_authenticated_at_most_once_receipts() {
         "Show coolant as a graph, then stop monitoring",
     );
     body["device_context"]["capabilities"]["obd_telemetry"] = true.into();
+    body["device_context"]["capabilities"]["obd_evidence"] = true.into();
     let operation = f.post_json("/v1/turns", body.clone());
     let deliver = async {
-        for name in ["obd.read", "obd.present", "obd.monitor"] {
+        for name in ["obd.read", "obd.present", "obd.query", "obd.monitor"] {
             let action = tokio::time::timeout(Duration::from_secs(5), async {
                 loop {
                     let action = f

@@ -763,6 +763,7 @@ pub(super) async fn run_turn(
                 "obd.guide" => Some("obd_guide"),
                 "obd.status" | "obd.setup" | "obd.pair" => Some("obd"),
                 "obd.read" | "obd.monitor" | "obd.present" => Some("obd_telemetry"),
+                "obd.query" => Some("obd_evidence"),
                 "cameras.list" | "cameras.inspect" | "cameras.select" => Some("cameras"),
                 "capture.photo" => Some("capture_photo"),
                 "media.view_photo" => Some("view_photo"),
@@ -771,6 +772,9 @@ pub(super) async fn run_turn(
                 _ => None,
             };
             if capture_capability.is_some_and(|cap| b.device_context["capabilities"][cap] != true)
+                || output.tool == "obd.present"
+                    && args["focus"].is_object()
+                    && b.device_context["capabilities"]["obd_evidence"] != true
                 || output.tool == "cameras.inspect"
                     && b.device_context["vision"]["supported"] == false
             {
@@ -1154,7 +1158,12 @@ fn execute_tool(
             }
         }
     }
-    if is_config && matches!(name, "obd.read" | "obd.monitor" | "obd.present") {
+    if is_config
+        && matches!(
+            name,
+            "obd.read" | "obd.monitor" | "obd.present" | "obd.query"
+        )
+    {
         return Err(invalid());
     }
     match name {
@@ -1163,11 +1172,17 @@ fn execute_tool(
             Ok(device_action(name, args, revision))
         }
         "obd.status" | "obd.setup" | "obd.pair" | "obd.read" | "obd.monitor" | "obd.present"
+        | "obd.query"
             if turn_id.is_some()
-                && (matches!(name, "obd.read" | "obd.monitor" | "obd.present")
-                    || args.as_object().is_some_and(|a| a.is_empty())) =>
+                && (matches!(
+                    name,
+                    "obd.read" | "obd.monitor" | "obd.present" | "obd.query"
+                ) || args.as_object().is_some_and(|a| a.is_empty())) =>
         {
-            if matches!(name, "obd.read" | "obd.monitor" | "obd.present") {
+            if matches!(
+                name,
+                "obd.read" | "obd.monitor" | "obd.present" | "obd.query"
+            ) {
                 super::obd_telemetry::validate_tool(name, args)?;
             }
             if name == "obd.pair"
@@ -1829,7 +1844,8 @@ fn record_capture_result(s: &AppState, owner: &str, b: &ToolResult) -> Result<bo
             }
         }
         Some(
-            "obd.status" | "obd.setup" | "obd.pair" | "obd.read" | "obd.monitor" | "obd.present",
+            "obd.status" | "obd.setup" | "obd.pair" | "obd.read" | "obd.monitor" | "obd.present"
+            | "obd.query",
         ) => {
             if !b.result.is_object()
                 || matches!(

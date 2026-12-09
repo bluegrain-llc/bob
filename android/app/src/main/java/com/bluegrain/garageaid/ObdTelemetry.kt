@@ -9,6 +9,9 @@ import java.util.UUID
 
 /** Append-only samples; presentation state belongs to the same private account as its dialog. */
 internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelper(context, "obd-stream-${account.take(24)}.db", null, 4) {
+    companion object {
+        fun focusOrder(view: JSONObject): Long = view.optLong("focused_at",view.optLong("revision"))
+    }
     override fun onCreate(db: SQLiteDatabase) { db.execSQL("CREATE TABLE sessions(id TEXT PRIMARY KEY, dialog TEXT NOT NULL, state TEXT NOT NULL, vehicle TEXT)"); db.execSQL("CREATE TABLE samples(seq INTEGER NOT NULL, session TEXT NOT NULL, document TEXT NOT NULL, PRIMARY KEY(session,seq))"); db.execSQL("CREATE INDEX samples_session ON samples(session,seq)"); db.execSQL("CREATE TABLE views(id TEXT PRIMARY KEY, dialog TEXT NOT NULL, document TEXT NOT NULL)"); createChecks(db) }
     private fun createChecks(db: SQLiteDatabase) { db.execSQL("CREATE TABLE checks(session TEXT NOT NULL,seq INTEGER NOT NULL,version TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(session,seq,version))") }
     override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) {
@@ -68,11 +71,45 @@ internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelpe
     }
     @Synchronized fun checks(id: String, first: Long, last: Long): JSONArray = readableDatabase.rawQuery("SELECT document FROM checks WHERE session=? AND seq>=? AND seq<=? ORDER BY seq",arrayOf(id,first.toString(),last.toString())).use { c -> JSONArray().also { a -> while(c.moveToNext()) a.put(JSONObject(c.getString(0))) } }
     @Synchronized fun page(id: String, before: Long = Long.MAX_VALUE): JSONArray = readableDatabase.rawQuery("SELECT seq,document FROM samples WHERE session=? AND seq<? ORDER BY seq DESC LIMIT 600",arrayOf(id,before.toString())).use { c -> val rows=mutableListOf<JSONObject>(); while(c.moveToNext()) rows+=JSONObject(c.getString(1)).put("seq",c.getLong(0)); JSONArray(rows.reversed()) }
-    @Synchronized fun allViews(stream: String): JSONArray = readableDatabase.rawQuery("SELECT dialog,document FROM views ORDER BY rowid DESC LIMIT 100",null).use { c -> JSONArray().also { a -> while(c.moveToNext()) { val v=JSONObject(c.getString(1)); if(v.getString("session_id")==stream)a.put(v.put("dialog",c.getString(0))) } } }
+    @Synchronized fun allViews(stream: String): JSONArray = readableDatabase.rawQuery("SELECT dialog,document FROM views ORDER BY rowid DESC LIMIT 100",null).use { c -> JSONArray().also { a -> while(c.moveToNext()) { val v=JSONObject(c.getString(1)); if(v.getString("session_id")==stream)a.put(ObdAiEvidence.syncedView(v.put("dialog",c.getString(0)))) } } }
     @Synchronized fun view(dialog: String, stream: String, format: String, requests: List<String>): JSONObject {
         val view = JSONObject().put("id",UUID.randomUUID().toString()).put("session_id",stream).put("format",format).put("requests",JSONArray(requests)).put("revision",System.currentTimeMillis())
         writableDatabase.execSQL("INSERT INTO views VALUES(?,?,?)",arrayOf(view.getString("id"), dialog, view.toString())); return view
     }
-    @Synchronized fun focus(view: JSONObject) { view.put("revision",System.currentTimeMillis()); writableDatabase.execSQL("UPDATE views SET document=? WHERE id=?",arrayOf(view.toString(),view.getString("id"))) }
+    @Synchronized fun focus(view: JSONObject) {
+        val saved = savedView(view.getString("id"))
+        if (saved?.optString("lens") == view.optString("lens") && saved?.has("capture_selection") == true) {
+            view.put("capture_selection",saved.get("capture_selection"))
+        } else view.remove("capture_selection")
+        saveFocused(view,saved?.optLong("revision") ?: 0)
+    }
+    private fun saveFocused(view: JSONObject, previousRevision: Long) {
+        val now=maxOf(System.currentTimeMillis(),previousRevision+1)
+        view.put("revision",now).put("focused_at",now)
+        writableDatabase.execSQL("UPDATE views SET document=? WHERE id=?",arrayOf(view.toString(),view.getString("id")))
+    }
+    @Synchronized fun captureSelection(id: String, lens: ObdLens, selection: JSONObject) {
+        val current = savedView(id)?.takeIf { it.optString("lens") == lens.name } ?: return
+        if (selection.optString("status") == "analysis_requested") {
+            saveFocused(current.put("capture_selection",selection),current.optLong("revision"))
+        } else {
+            val pending = current.optJSONObject("capture_selection") ?: return
+            if (listOf("capture_id","event_index","message_offset","selected_ecu").any { pending.opt(it) != selection.opt(it) }) return
+            current.put("focused_at",focusOrder(current)).put("revision",maxOf(System.currentTimeMillis(),current.optLong("revision")+1)).put("capture_selection",selection)
+            writableDatabase.execSQL("UPDATE views SET document=? WHERE id=?",arrayOf(current.toString(),id))
+        }
+    }
+    @Synchronized fun savedView(id: String): JSONObject? = readableDatabase.rawQuery("SELECT document FROM views WHERE id=?",arrayOf(id)).use { c -> if(c.moveToFirst()) JSONObject(c.getString(0)) else null }
+    @Synchronized fun focusedVehicleView(vehicle: ObdVehicle): JSONObject? {
+        val sessions = sessionsFor(vehicle).map { it.getString("id") }.toSet()
+        return readableDatabase.rawQuery("SELECT document FROM views",null).use { c ->
+            var focused: JSONObject? = null
+            while (c.moveToNext()) {
+                val candidate = JSONObject(c.getString(0))
+                if (candidate.getString("session_id") in sessions && (focused == null || focusOrder(candidate) > focusOrder(focused))) focused = candidate
+            }
+            focused
+        }
+    }
     @Synchronized fun views(dialog: String): List<JSONObject> = readableDatabase.rawQuery("SELECT document FROM views WHERE dialog=? ORDER BY rowid DESC LIMIT 10",arrayOf(dialog)).use { c -> buildList { while(c.moveToNext()) add(JSONObject(c.getString(0))) }.reversed() }
 }

@@ -210,6 +210,7 @@ internal class ObdScriptLink(private val context: Context, private val connector
         }
         if (result["kind"] != "ready") throw ObdTransportException(Json.string(result["detail"]))
         wireSnapshot = setupWire.lastOrNull { it.first.toString(Charsets.US_ASCII) == "0100\r" }?.second?.toString().orEmpty()
+        normalized = wireSnapshot != Json.string(result["discovery"]) + ">"
         unfinished = ""
         return Json.integer(result["protocol"]).toInt().also { require(it in connector.protocols) } to Json.string(result["discovery"])
     }
