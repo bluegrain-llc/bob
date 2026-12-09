@@ -34,7 +34,12 @@ internal data class CarKnowledgeSnapshot(val digest: String, val manifest: JSONO
         for ((index, component) in components.withIndex()) {
             if (component.getString("kind") != section) continue
             val data = component.getJSONObject("data")
-            val records = data.optJSONArray("definitions") ?: data.optJSONArray("records") ?: JSONArray().put(data)
+            val sourceRecords = data.optJSONArray("definitions") ?: data.optJSONArray("records")
+            val records = if (sourceRecords == null) JSONArray().put(data) else JSONArray().apply {
+                val metadata = JSONObject(data.toString()).apply { remove("definitions"); remove("records") }
+                if (metadata.length() > 0) put(JSONObject().put("component_metadata", metadata))
+                for (i in 0 until sourceRecords.length()) put(sourceRecords.get(i))
+            }
             for (i in 0 until records.length()) {
                 val row = records.getJSONObject(i)
                 for (piece in pieces(row, "/$section/$i")) {
@@ -123,7 +128,7 @@ internal class CarKnowledgeStore(private val directory: File) {
         suspend fun obtain(row: JSONObject): ByteArray {
             descriptor(row)
             val digest = row.getString("sha256"); val length = row.getInt("bytes")
-            val cached = synchronized(lock) { runCatching { objectBytes(digest) }.getOrNull() }
+            val cached = staged[digest] ?: synchronized(lock) { runCatching { objectBytes(digest) }.getOrNull() }
             val bytes = cached ?: fetch(digest, length)
             require(bytes.size == length && sha(bytes) == digest) { "Downloaded car knowledge failed verification" }
             parse(bytes, OBJECT_LIMIT)
@@ -188,21 +193,30 @@ internal class CarKnowledgeStore(private val directory: File) {
             require(m.getString("dataset") == car.dataset && m.getInt("year") == car.year)
             val rows = m.getJSONArray("components"); require(rows.length() in 1..256)
             val hashes = mutableSetOf<String>()
+            val bindings = mutableSetOf<Pair<String, Map<String, String>>>()
             for (i in 0 until rows.length()) {
-                val row = rows.getJSONObject(i); descriptor(row); require(hashes.add(row.getString("sha256")))
+                val row = rows.getJSONObject(i); descriptor(row)
                 require(row.getString("kind") in setOf("standard_core", "definitions", "references", "vehicle", "engine", "transmission", "ecu", "manufacturer"))
+                var conditions = emptyMap<String, String>()
                 row.optJSONObject("requires")?.let { predicates ->
                     require(predicates.length() > 0 && predicates.keys().asSequence().all { it in setOf("engine", "transmission", "ecu", "calibration", "market") && predicates.getString(it).isNotBlank() })
+                    conditions = predicates.keys().asSequence().associateWith { predicates.getString(it) }
                 }
+                val shared = row.getString("kind") in setOf("engine", "transmission", "ecu", "manufacturer")
+                require(!shared || conditions.isNotEmpty())
+                val hash = row.getString("sha256")
+                require(bindings.add(hash to conditions))
+                require(hashes.add(hash) || shared)
             }
         }
         private fun snapshot(digest: String, read: (String) -> ByteArray, car: ObdVehicle): CarKnowledgeSnapshot {
             val manifest = parse(read(digest), OBJECT_LIMIT); validateManifest(manifest, car)
             val rows = manifest.getJSONArray("components")
+            val parsed = mutableMapOf<String, JSONObject>()
             val components = (0 until rows.length()).map { index ->
                 val row = rows.getJSONObject(index); val bytes = read(row.getString("sha256"))
                 require(bytes.size == row.getInt("bytes") && sha(bytes) == row.getString("sha256"))
-                parse(bytes, OBJECT_LIMIT).also { require(it.getInt("schema_version") == 1 && it.getString("kind") == row.getString("kind") && it.getString("id") == row.getString("id")) }
+                parsed.getOrPut(row.getString("sha256")) { parse(bytes, OBJECT_LIMIT) }.also { require(it.getInt("schema_version") == 1 && it.getString("kind") == row.getString("kind") && it.getString("id") == row.getString("id")) }
             }
             require(components.count { it.getString("kind") == "standard_core" } == 1 && components.count { it.getString("kind") == "vehicle" } == 1)
             return CarKnowledgeSnapshot(digest, manifest, components)

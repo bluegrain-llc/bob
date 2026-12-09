@@ -4,7 +4,6 @@ import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import org.json.JSONArray
 import org.json.JSONObject
 
 internal object CarKnowledgeActions {
@@ -27,10 +26,7 @@ internal object CarKnowledgeActions {
         }
         require(name == "knowledge.report")
         when (args.getString("operation")) {
-            "list" -> JSONObject().put("reports", JSONArray(reports.list(car).take(20).map { doc ->
-                JSONObject().put("id", doc.getString("id")).put("summary", doc.getString("summary"))
-                    .put("package_sha256", doc.opt("package_sha256")).put("submitted", reports.submitted(doc.getString("id")))
-            }))
+            "list" -> reports.page(car, args.getString("report_id"))
             "draft" -> {
                 val pinned = ObdMonitoringService.knowledgeSnapshot.value?.takeIf { ObdMonitoringService.knowledgeAccount == account }
                 val snapshot = pinned?.takeIf { it.manifest.getString("dataset") == car.dataset && it.manifest.getInt("year") == car.year }

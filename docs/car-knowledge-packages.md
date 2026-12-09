@@ -53,6 +53,9 @@ binding needs nonempty conditions and attribution. Conditions remain visible
 to AI and do not select installed hardware. No precedence-based merging or
 engine-name inference takes place. Package presence establishes available
 knowledge, not installed sensor support, physical fitment or vehicle health.
+Alternative conditions can attach the same component more than once to one
+manifest. Each binding remains separate while its object is downloaded and
+parsed once.
 
 ## Publication and automatic updates
 
@@ -117,7 +120,11 @@ removal. The phone shows the server receipt after submission.
 AI uses `knowledge.query(section,query,offset)` to inspect the working package (or its
 active reading snapshot) and exact component hashes. Conditional component
 predicates remain attached to results. `knowledge.report` supports draft, list
-and submit. A draft has no network effect. AI must explain the exact draft for
+and submit. Component-level provenance and licenses are exposed as searchable
+`component_metadata` records. Issue lists return bounded pages of complete
+drafts: start with an empty `report_id`, then follow `next_report_id` until null.
+The native editor offers older drafts beyond its initial list.
+A draft has no network effect. AI must explain the exact draft for
 review; submission requires its saved ID, `reviewed:true` and the actual current
 user phrase **Submit package issue**. A model's review flag alone is insufficient.
 The existing accepted-action journal prevents provider fallback from replaying

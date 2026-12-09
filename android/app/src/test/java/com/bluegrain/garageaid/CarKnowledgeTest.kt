@@ -22,17 +22,59 @@ class CarKnowledgeTest {
             .put("review_json", File("src/main/assets/obd/review.json").readText())
             .put("source_json", File("src/main/assets/obd/default.json").readText())
             .put("license", File("../../diagnostics/public-standard-v1/sources/SAEJ1979/LICENSE").readText()))
-        private val engine = component("engine", "engine-shared", JSONObject().put("records", JSONArray().put(JSONObject().put("id","shared-engine"))))
+        private val engine = component("engine", "engine-shared", JSONObject().put("records", JSONArray().put(JSONObject().put("id","shared-engine"))).put("provenance",JSONObject().put("source","Synthetic reviewed manual")))
             .put("requires",JSONObject().put("engine","EXACT_ENGINE").put("ecu","EXACT_CONTROLLER"))
-        fun catalog(car: ObdVehicle, revision: String = "first", sequence: Int = 1): ByteArray {
+        fun catalog(car: ObdVehicle, revision: String = "first", sequence: Int = 1, alternatives: Boolean = false): ByteArray {
             val vehicle = component("vehicle", "${car.dataset}:${car.year}", JSONObject().put("revision",revision))
+            val components = JSONArray().put(core).put(engine).put(vehicle)
+            if (alternatives) components.put(JSONObject(engine.toString()).put("requires",JSONObject().put("engine","EXACT_ENGINE").put("ecu","ALTERNATE_CONTROLLER")))
             val descriptor = put(JSONObject().put("schema_version",1).put("kind","car_manifest").put("reader_version",1)
-                .put("dataset",car.dataset).put("year",car.year).put("components",JSONArray().put(core).put(engine).put(vehicle)))
+                .put("dataset",car.dataset).put("year",car.year).put("components",components))
                 .put("dataset",car.dataset).put("year",car.year)
             return JSONObject().put("schema_version",1).put("sequence",sequence).put("packages",JSONArray().put(descriptor)).toString().toByteArray()
         }
     }
     private fun car() = ObdVehicle(UUID.randomUUID().toString(), "Customer car", "Brand-Model", 2026)
+
+    @Test fun alternativeBindingsReuseOneObjectAndQueriesRetainEnvelopeAttribution() = runBlocking<Unit> {
+        val directory = Files.createTempDirectory("knowledge-bindings").toFile()
+        try {
+            val car = car(); val published = Published(); val store = CarKnowledgeStore(directory)
+            val fetched = mutableListOf<String>()
+            val snapshot = store.install(car,store.catalog(published.catalog(car,alternatives=true)),0) { hash,_ -> fetched += hash; published.objects.getValue(hash) }
+            assertEquals(4,fetched.size); assertEquals(fetched.size,fetched.distinct().size)
+            val reopened = store.installed(car)!!
+            val engines = reopened.components.filter { it.getString("kind") == "engine" }
+            assertSame(engines[0],engines[1])
+            val facts = snapshot.query("engine","shared-engine").getJSONArray("results")
+            assertEquals(2,facts.length())
+            assertEquals(setOf("EXACT_CONTROLLER","ALTERNATE_CONTROLLER"),(0 until facts.length()).map { facts.getJSONObject(it).getJSONObject("requires").getString("ecu") }.toSet())
+            val attribution = snapshot.query("engine","Synthetic reviewed manual").getJSONArray("results")
+            assertEquals(2,attribution.length())
+            assertEquals("Synthetic reviewed manual",attribution.getJSONObject(0).getJSONObject("data").getJSONObject("value").getJSONObject("component_metadata").getJSONObject("provenance").getString("source"))
+        } finally { directory.deleteRecursively() }
+    }
+
+    @Test fun issuePagesExposeEverySavedDraftWithBoundedFullReviewPayloads() {
+        val directory = Files.createTempDirectory("knowledge-issue-pages").toFile()
+        try {
+            val car = car(); val reports = CarKnowledgeReports(directory)
+            val expected = (0 until 25).map { reports.draft(car,null,"Issue $it","Synthetic details "+"x".repeat(7000),"manual").getString("id") }.toSet()
+            val actual = mutableSetOf<String>(); var cursor = ""
+            repeat(25) {
+                val page = reports.page(car,cursor)
+                assertTrue(page.toString().toByteArray().size < 66 * 1024)
+                val rows = page.getJSONArray("reports")
+                for (i in 0 until rows.length()) {
+                    val row = rows.getJSONObject(i); assertTrue(actual.add(row.getString("id")))
+                    assertTrue(row.getString("details").startsWith("Synthetic details"))
+                }
+                if (page.isNull("next_report_id")) { assertEquals(expected,actual); return }
+                cursor = page.getString("next_report_id")
+            }
+            fail("Issue pagination did not terminate")
+        } finally { directory.deleteRecursively() }
+    }
 
     @Test fun knowledgeQueriesPageRecordsAndExposeConditionalApplicability() {
         val descriptor = JSONObject().put("sha256","a".repeat(64)).put("requires",JSONObject().put("engine","EXACT_ENGINE"))

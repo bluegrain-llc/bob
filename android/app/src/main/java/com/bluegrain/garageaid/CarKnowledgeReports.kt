@@ -1,6 +1,7 @@
 package com.bluegrain.garageaid
 
 import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.time.Instant
@@ -10,9 +11,23 @@ import java.util.UUID
 internal class CarKnowledgeReports(private val directory: File) {
     constructor(context: Context, account: String) : this(File(context.filesDir, "car-knowledge/${CarKnowledgeStore.sha(account.toByteArray())}/reports"))
     fun list(car: ObdVehicle): List<JSONObject> = directory.listFiles().orEmpty()
-        .filter { it.name.matches(Regex("[a-f0-9-]{36}\\.json")) }.sortedByDescending { it.lastModified() }
+        .filter { it.name.matches(Regex("[a-f0-9-]{36}\\.json")) }.sortedWith(compareByDescending<File> { it.lastModified() }.thenBy { it.name })
         .map { CarKnowledgeStore.parse(CarKnowledgeStore.readBounded(it, 16 * 1024), 16 * 1024) }
         .filter { it.getString("dataset") == car.dataset && it.getInt("year") == car.year }
+    fun page(car: ObdVehicle, afterId: String = ""): JSONObject {
+        val drafts = list(car)
+        val start = if (afterId.isEmpty()) 0 else drafts.indexOfFirst { it.getString("id") == afterId }.also { require(it >= 0) { "Saved issue cursor was not found" } } + 1
+        val rows = JSONArray()
+        var index = start
+        var bytes = 0
+        while (index < drafts.size && rows.length() < 20) {
+            val draft = JSONObject(drafts[index].toString()).put("submitted", submitted(drafts[index].getString("id")))
+            val size = draft.toString().toByteArray().size
+            if (bytes + size > 64 * 1024 && rows.length() > 0) break
+            rows.put(draft); bytes += size; index++
+        }
+        return JSONObject().put("reports", rows).put("next_report_id", if (index < drafts.size) drafts[index - 1].getString("id") else JSONObject.NULL)
+    }
     fun draft(car: ObdVehicle, snapshot: CarKnowledgeSnapshot?, summary: String, details: String, origin: String, component: String = "", packageDigest: String? = snapshot?.digest): JSONObject {
         require(summary.isNotBlank() && summary.toByteArray().size <= 512 && details.toByteArray().size <= 8192)
         require(origin in setOf("manual", "ai_assisted"))

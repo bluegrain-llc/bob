@@ -37,6 +37,19 @@ def fixture(root):
 
 
 class KnowledgePackTests(unittest.TestCase):
+    def test_alternative_conditions_reuse_a_component_without_losing_bindings(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp); fixture(root)
+            path = root / 'bindings.json'; doc = json.loads(path.read_bytes())
+            doc['bindings'].append(dict(doc['bindings'][0], requires={'engine': 'EXACT_TEST_ENGINE', 'ecu': 'ALTERNATE_ECU'}))
+            catalog.save(path, doc)
+            index = knowledge_pack.build(root, root / 'knowledge', path)
+            manifest = json.loads((root / 'knowledge/objects' / (index['packages'][0]['sha256'] + '.json')).read_bytes())
+            engines = [r for r in manifest['components'] if r['kind'] == 'engine']
+            self.assertEqual(len(engines), 2)
+            self.assertEqual(engines[0]['sha256'], engines[1]['sha256'])
+            self.assertNotEqual(engines[0]['requires'], engines[1]['requires'])
+
     def test_shared_engine_and_standard_definitions_are_single_objects(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp); index = fixture(root)

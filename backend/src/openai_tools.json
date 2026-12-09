@@ -25,7 +25,7 @@
     "function": {
       "type": "function",
       "name": "sessions_search",
-      "description": "Search this user’s dialog titles/messages ONLY after an explicit request to find/search dialogs. Never use it for an ordinary question or recall within the selected dialog; use provided history and report missing context honestly. Return numbered matches without switching.",
+      "description": "Search this user\u2019s dialog titles/messages ONLY after an explicit request to find/search dialogs. Never use it for an ordinary question or recall within the selected dialog; use provided history and report missing context honestly. Return numbered matches without switching.",
       "strict": true,
       "parameters": {
         "type": "object",
@@ -535,7 +535,7 @@
     "function": {
       "type": "function",
       "name": "diagnostics_toyota_did",
-      "description": "Search exact local Toyota source DID membership or interpret supplied reassembled Service22 application bytes. Checks compiled source-review hashes on every call. Does not connect to a vehicle. operation search: exact source region/category, optional did/query/limit; definition_id/protocol/application_response null. operation decode: exact did/definition_id/protocol/application_response required; query/limit null. All fields required; use null for irrelevant fields. Protocol is an ELM protocol number; only6–9 are reviewed. Response includes62 and DID echo, without CAN/ISO-TP headers or ELM text. P5 numeric subset only; P6, states, unknown metadata, negative/pending replies and wrong echoes return explicit holds. Membership DID differs from alternate_did. Source region/generation does not establish model year, installed ECU, route/session, native-DLL equivalence or healthy status. Results are source-based candidates, not observed vehicle measurements. No P3/P4 interpretation, automatic polling, writes, coding or flashing.",
+      "description": "Search exact local Toyota source DID membership or interpret supplied reassembled Service22 application bytes. Checks compiled source-review hashes on every call. Does not connect to a vehicle. operation search: exact source region/category, optional did/query/limit; definition_id/protocol/application_response null. operation decode: exact did/definition_id/protocol/application_response required; query/limit null. All fields required; use null for irrelevant fields. Protocol is an ELM protocol number; only6\u20139 are reviewed. Response includes62 and DID echo, without CAN/ISO-TP headers or ELM text. P5 numeric subset only; P6, states, unknown metadata, negative/pending replies and wrong echoes return explicit holds. Membership DID differs from alternate_did. Source region/generation does not establish model year, installed ECU, route/session, native-DLL equivalence or healthy status. Results are source-based candidates, not observed vehicle measurements. No P3/P4 interpretation, automatic polling, writes, coding or flashing.",
       "strict": true,
       "parameters": {
         "type": "object",
@@ -1487,7 +1487,7 @@
     "function": {
       "type": "function",
       "name": "knowledge_query",
-      "description": "Read the working car knowledge package, using the active diagnostic session snapshot when present. Missing packages download from the configured server and persist locally. Sections retain source attribution and explicit engine/transmission/ECU applicability predicates. Never infer fitment or execute requests from source definitions. Results include exact package/component hashes; use them when discussing a package issue.",
+      "description": "Read the working car knowledge package, using the active diagnostic session snapshot when present. Missing packages download from the configured server and persist locally. Sections retain source attribution and explicit engine/transmission/ECU applicability predicates. Never infer fitment or execute requests from source definitions. Results include exact package/component hashes; use them when discussing a package issue. Component-level provenance and licenses appear as searchable component_metadata records; use an empty query and page results to inspect them.",
       "strict": true,
       "parameters": {
         "type": "object",
@@ -1530,7 +1530,7 @@
     "function": {
       "type": "function",
       "name": "knowledge_report",
-      "description": "Prepare or submit a private issue about the current car knowledge package without uploading raw captures. draft saves an immutable local report and returns the full notes/version claims; explain it for review. list shows saved issue IDs. submit sends an existing exact report_id only after the person explicitly says Submit package issue; never set reviewed on their behalf before reviewing the draft. Retry the same saved ID after an uncertain response. Use empty strings for irrelevant fields. component_sha256 is optional (empty for the entire package) and must come from knowledge.query. Reports are claims and do not change definitions or compatibility.",
+      "description": "Prepare or submit a private issue about the current car knowledge package without uploading raw captures. draft saves an immutable local report and returns the full notes/version claims; explain it for review. list returns bounded pages of full saved drafts for review; start with empty report_id, then use next_report_id as the cursor until null. submit sends an existing exact report_id only after the person explicitly says Submit package issue; never set reviewed on their behalf before reviewing the draft. Retry the same saved ID after an uncertain response. Use empty strings for irrelevant fields. component_sha256 is optional (empty for the entire package) and must come from knowledge.query. Reports are claims and do not change definitions or compatibility.",
       "strict": true,
       "parameters": {
         "type": "object",
@@ -1544,7 +1544,8 @@
             ]
           },
           "report_id": {
-            "type": "string"
+            "type": "string",
+            "description": "Saved draft ID for submit; for list, empty initially then the returned next_report_id cursor."
           },
           "component_sha256": {
             "type": "string"
