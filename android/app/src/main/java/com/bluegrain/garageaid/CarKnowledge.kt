@@ -2,6 +2,8 @@ package com.bluegrain.garageaid
 
 import android.content.Context
 import com.bluegrain.obdscript.Json
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
@@ -145,11 +147,15 @@ internal class CarKnowledgeStore(private val directory: File) {
         val snapshot = snapshot(digest, { staged.getValue(it) }, car, manifest)
         // Unsupported decoding must never replace a working package.
         ObdDecoder.fromKnowledge(snapshot)
+        val downloadContext = currentCoroutineContext()
+        downloadContext.ensureActive()
         synchronized(lock) {
+            downloadContext.ensureActive()
             val current = state()
             check(current.getJSONObject("epochs").optLong(car.id, 0) == expectedEpoch) { "Car knowledge was removed while downloading. Download again if needed." }
             check(current.getLong("sequence") == catalog.getLong("sequence")) { "A newer knowledge catalog was accepted. Retry the update." }
             for ((hash, bytes) in staged) write(File(objects, "$hash.json"), bytes)
+            downloadContext.ensureActive()
             current.getJSONObject("installed").put(car.id, car.identityJson().put("sha256", digest))
             write(journal, current.toString().toByteArray())
             runCatching { collect(current) } // Collection failure cannot undo an accepted package.

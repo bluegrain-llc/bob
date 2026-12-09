@@ -1,11 +1,10 @@
 package com.bluegrain.garageaid
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -13,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -50,7 +48,21 @@ import java.util.UUID
     var vin by rememberSaveable(account) { mutableStateOf(draft.optString("vin")) }
     var notes by rememberSaveable(account) { mutableStateOf(draft.optString("notes")) }
     var attempted by rememberSaveable(account) { mutableStateOf(false) }
-    var expandedId by rememberSaveable(account) { mutableStateOf<String?>(null) }
+    var knowledgeId by rememberSaveable(account) { mutableStateOf<String?>(null) }
+    val knowledgeStore = remember(account) { CarKnowledgeStore(context, account) }
+    val knowledgeStates = remember(account) { mutableMapOf<String, CarKnowledgeUiState>() }
+    fun knowledgeState(car: ObdVehicle) = knowledgeStates.getOrPut("${car.id}:${car.dataset}:${car.year}") { CarKnowledgeUiState() }
+    DisposableEffect(account) { onDispose { knowledgeStates.values.forEach { it.job?.cancel() } } }
+    LaunchedEffect(account, cars, foreground) {
+        if (foreground) while (true) {
+            for (car in cars) {
+                val state = knowledgeState(car)
+                try { state.refresh(knowledgeStore, car) }
+                catch (_: Exception) { currentCoroutineContext().ensureActive(); state.loaded = true; state.readFailed = true; state.error = true; state.status = "Saved knowledge could not be opened. Retry the download or update the app." }
+            }
+            delay(2_000)
+        }
+    }
     var carsMenu by remember { mutableStateOf(false) }
     var confirmSync by rememberSaveable(account) { mutableStateOf(false) }
     var loaded by remember(account) { mutableStateOf(false) }
@@ -99,7 +111,7 @@ import java.util.UUID
                 val updated = if (cars.any { it.id == car.id }) cars.map { if (it.id == car.id) car else it } else cars + car
                 withContext(Dispatchers.IO) { store.saveVehicles(updated) }
                 check(prefs.accountKey == account)
-                cars = updated; editorId = null; expandedId = car.id; error = false; status = "Car saved on this phone."
+                cars = updated; editorId = null; error = false; status = "Car saved on this phone."
             } catch (e: Exception) { currentCoroutineContext().ensureActive(); error = true; status = e.userMessage("Could not save the car. Your entries are kept; try again.") }
             finally { busy = false }
         }
@@ -129,7 +141,7 @@ import java.util.UUID
             finally { client.close(); busy = false }
         }
     }
-    fun back() { if (!busy) when { editorId != null -> { editorId = null; status = "" }; expandedId != null -> expandedId = null; else -> onBack() } }
+    fun back() { if (!busy) when { editorId != null -> { editorId = null; status = "" }; knowledgeId != null -> knowledgeId = null; else -> onBack() } }
     // Retain the editor and any save in progress, but dispose acquisition while another screen covers Cars.
     if (!foreground) return
     if (scanning) {
@@ -148,9 +160,10 @@ import java.util.UUID
         confirmButton = { TextButton(onClick = { confirmSync = false; sync() }) { Text("Sync cars") } },
         dismissButton = { TextButton(onClick = { confirmSync = false }) { Text("Cancel") } },
     )
+    val knowledgeCar = cars.firstOrNull { it.id == knowledgeId }
     Column(Modifier.fillMaxSize()) {
-        PageBar(if (editorId != null) if (cars.any { it.id == editorId }) "Edit car" else "Add car" else "Cars", ::back) {
-            if (editorId == null) {
+        PageBar(if (editorId != null) if (cars.any { it.id == editorId }) "Edit car" else "Add car" else if (knowledgeCar != null) "Car knowledge" else "Cars", ::back) {
+            if (editorId == null && knowledgeCar == null) {
                 TextButton(onClick = { edit(null) }, enabled = loaded && !busy, modifier = Modifier.heightIn(min = 48.dp)) {
                     GarageAidIcon(R.drawable.ui_plus); Spacer(Modifier.width(4.dp)); Text("Add car")
                 }
@@ -166,7 +179,9 @@ import java.util.UUID
         Column(Modifier.weight(1f).widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).verticalScroll(if (editorId != null) editorScroll else scroll).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!loaded || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (status.isNotBlank()) Text(status, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            if (editorId != null) {
+            if (knowledgeCar != null && editorId == null) {
+                CarKnowledgePanel(prefs, knowledgeCar, knowledgeState(knowledgeCar), scope)
+            } else if (editorId != null) {
                 Text("Make, model and year are required.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(make, { make = it.take(64) }, label = { Text("Make") }, singleLine = true, enabled = !busy, isError = attempted && make.isBlank(), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Make" })
                 val modelField: @Composable (Modifier) -> Unit = { modifier ->
@@ -189,20 +204,13 @@ import java.util.UUID
                 Text("A VIN does not verify the car.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(notes, { if (it.toByteArray().size <= 4000) notes = it }, label = { Text("Notes (optional)") }, minLines = 2, enabled = !busy, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Notes" })
             } else {
-                Text("For new readings", style = MaterialTheme.typography.titleSmall)
-                Text("Saved sessions keep their original car.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Surface(shape = RoundedCornerShape(16.dp), color = if (selectedId.isBlank()) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).selectable(selected = selectedId.isBlank(), enabled = loaded && !busy, role = Role.RadioButton, onClick = { select("") }).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("No car", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                        RadioButton(selected = selectedId.isBlank(), onClick = null)
-                    }
-                }
                 if (loaded && cars.isEmpty()) EmptyState("No cars saved", "Add a car, or continue without one.")
-                cars.forEach { car ->
+                cars.sortedByDescending { it.id == selectedId }.forEach { car ->
                     key(car.id) {
-                        CarWidget(car, selectedId == car.id, expandedId == car.id, !busy,
-                            { expandedId = if (expandedId == car.id) null else car.id }, { select(car.id) }, { edit(car) }) {
-                            CarKnowledgePanel(prefs, car)
+                        CarWidget(car, selectedId == car.id, !busy,
+                            { select(if (selectedId == car.id) "" else car.id); scope.launch { scroll.scrollTo(0) } },
+                            { edit(car) }) {
+                            CarKnowledgeStatusIcon(car, knowledgeState(car), !busy) { knowledgeId = car.id; scope.launch { scroll.scrollTo(0) } }
                         }
                     }
                 }
@@ -218,34 +226,28 @@ import java.util.UUID
     }
 }
 
-@Composable private fun CarWidget(car: ObdVehicle, selected: Boolean, expanded: Boolean, enabled: Boolean,
-    onExpand: () -> Unit, onSelect: () -> Unit, onEdit: () -> Unit, knowledge: @Composable () -> Unit) {
+/** The car itself is the selection toggle; management controls never select it. */
+@Composable private fun CarWidget(car: ObdVehicle, selected: Boolean, enabled: Boolean,
+    onSelect: () -> Unit, onEdit: () -> Unit, knowledge: @Composable () -> Unit) {
     val title = "${car.make} ${car.model}"
-    OutlinedCard(shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp,
+    val fontScale = LocalDensity.current.fontScale
+    OutlinedCard(shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp,
         if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Surface(color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(enabled = enabled, role = Role.Button, onClickLabel = if (expanded) "Hide car details" else "Show car details", onClick = onExpand)
-                .semantics { stateDescription = listOfNotNull(if (selected) "In use" else null, if (expanded) "Expanded" else "Collapsed").joinToString(". ") }
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text("${car.year}${if (car.vin.isNotBlank()) " · VIN …${car.vin.takeLast(6)}" else ""}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        colors = CardDefaults.outlinedCardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).heightIn(min = 56.dp)
+                .toggleable(value = selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onSelect() })
+                .semantics { contentDescription = "Select $title"; stateDescription = if (selected) "Selected. Tap to clear selection" else "Not selected" }
+                .padding(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.Center) {
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                    maxLines = if (fontScale <= 1.2f) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (selected) GarageAidIcon(R.drawable.ui_check, modifier = Modifier.size(14.dp))
+                    Text("${car.year}${if (car.vin.isNotBlank()) " · ${car.vin}" else ""}", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (selected) Text("In use", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                GarageAidIcon(R.drawable.ui_arrow, "${if (expanded) "Hide" else "Show"} details for $title", Modifier.rotate(if (expanded) 270f else 90f))
             }
-        }
-        if (expanded) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalButton(onClick = onSelect, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Use $title" }) { Text("Use car") }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = onEdit, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Edit $title" }) { GarageAidIcon(R.drawable.ui_edit); Spacer(Modifier.width(8.dp)); Text("Edit") }
-            }
-            if (car.vin.isNotBlank()) Text("VIN · ${car.vin}", style = MaterialTheme.typography.bodySmall)
-            if (car.notes.isNotBlank()) Text(car.notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            HorizontalDivider()
+            GarageAidIconButton(R.drawable.ui_edit, "Edit $title", onEdit, enabled)
             knowledge()
         }
     }

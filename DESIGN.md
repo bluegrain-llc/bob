@@ -251,23 +251,26 @@ See [the shared-view contract](docs/design/obd-shared-views.md).
 ## Independent car profiles
 
 Cars opens from the car icon in the conversation's bottom action strip or the
-navigation menu. Compact outlined car cards show make, model, year and an
-optional VIN suffix. Tapping a header expands that car without selecting it;
-Use car and Edit live inside the expanded widget. In use marks the selected car,
-and No car remains a compact radio row. Add car stays in the page bar. The page
-menu's Sync cars action confirms that details, VINs and notes will be shared.
-The editor contains Make, Model, Year, VIN and Notes, with native outlined fields
-and a Save car action. VIN tools offer live camera scanning, local character
-dictation and clipboard paste, alongside manual entry. Acquisition opens editable
-review with explicit replacement confirmation; Save car remains separate. The
-scanner explains local processing and SDK metrics before Start, uses the shared
-camera, maps its guide to the OCR crop, and keeps Start/Pause visible while its
-content scrolls. Camera and dictated audio are not retained or uploaded by these
-tools. Offline knowledge status, Download and Check for updates live inside each
-expanded car. Its knowledge menu exposes package details, issue reporting and
-removal; removal confirms the car and preserves saved readings and issue drafts.
-The list and editor keep separate scroll positions and use a bounded reading width on
-tablets and scroll with large text and the keyboard.
+navigation menu. Nonexpandable compact outlined rows show make/model, year and
+the full VIN when available. The selected row has a tonal fill, cobalt outline
+and check, and stays first. Tapping its identity selects it; tapping it again
+clears selection. Edit and a single knowledge-status icon remain separate 48dp
+actions. There is no pseudo-car row, selection chip or extra readings heading.
+Main Cars stays open after selection; the OBD picker returns to its caller.
+Add car stays in the page bar, and Sync cars confirms sharing details, VINs and
+notes. The editor contains Make, Model, Year, VIN and Notes, with native outlined
+fields and fixed Cancel/Save controls above the keyboard. Model and Year share
+space when it is sufficient and stack with narrow layouts or larger text.
+VIN tools retain camera scanning, local dictation, paste and reviewed replacement.
+The scanner retains the shared camera, local processing consent and visible
+Start/Pause controls. Camera and dictated audio are not retained or uploaded.
+The knowledge icon distinguishes checking/downloading, missing, downloaded and
+failed states and opens a dedicated package screen with real download/update,
+indeterminate progress, cancellation, package details, issue reporting and
+confirmed removal. Returning to the roster keeps an explicit transfer running;
+cancellation before its atomic commit retains the previous package. Removal
+preserves saved readings and issue drafts and remains unavailable while
+monitoring. Native text scaling can increase row height to retain content.
 
 Adapter configuration opens without a car. Before starting readings, a quiet
 recommendation links to the separate Cars screen. Selection or editing applies

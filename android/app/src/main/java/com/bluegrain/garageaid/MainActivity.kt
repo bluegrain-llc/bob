@@ -448,7 +448,7 @@ class MainActivity : ComponentActivity() {
                         Box(Modifier.weight(1f).fillMaxWidth().navigationSwipe(enabled = page == "dialog", towardsLeft = true, onSwipe = openNavigation)) {
                             when (page) {
                                 "configuration" -> Configuration(prefs, settingsRevision) { key -> if (key == "devices") navigate("devices") else if (key == "voice-config") { navigate("dialog"); awakeCommand("${prefs.helperName}, setup") } else setting = key }
-                                "vehicles" -> VehiclesScreen(prefs, ::goBack, ::goBack,
+                                "vehicles" -> VehiclesScreen(prefs, ::goBack, {},
                                     foreground = setting == null && !showSettings && deleteDialog == null && !navigationOpen)
                                 "devices" -> DevicesScreen(state)
                                 "sessions" -> Dialogs(state, { id -> navigate("dialog"); awakeCommand("@select:$id") }, ::createDialog, { id -> awakeCommand("@close-session:$id") }, { id -> deleteDialog = state.sessions.firstOrNull { it.id == id } }, { query -> awakeCommand("Find a dialog about $query") })
