@@ -438,7 +438,7 @@ class MainActivity : ComponentActivity() {
                                 TextButton(onClick = { command("${prefs.helperName}, stop video") }, enabled = state.activity == InteractionActivity.RECORDING) { Text("Finish") }
                             }
                         }
-                        if (page != "media" && !typing && (state.needsCameraPermission || state.needsScreenConsent || state.needsResume || !state.running && page !in listOf("configuration", "devices") || state.running && state.mode == ListeningMode.ASLEEP && page == "sessions")) {
+                        if (page !in listOf("media", "vehicles") && !typing && (state.needsCameraPermission || state.needsScreenConsent || state.needsResume || !state.running && page !in listOf("configuration", "devices") || state.running && state.mode == ListeningMode.ASLEEP && page == "sessions")) {
                             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(when { state.needsCameraPermission -> "Camera access needed"; state.needsScreenConsent -> "Screen access needed"; !state.running -> if (state.needsResume) state.status else "GarageAid stopped"; else -> "Wake GarageAid to perform actions" }, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                                 TextButton(onClick = { when { state.needsCameraPermission -> requestCameras(); state.needsScreenConsent -> requestScreenConsent(); state.running -> command("${prefs.helperName}, wake up"); else -> requestStart() } }) { Text(if (state.running && state.mode == ListeningMode.ASLEEP) "Wake" else "Continue") }
