@@ -48,7 +48,8 @@ class ObdTelemetryDeviceTest {
             prefs.finishSetup(); prefs.obdTransport = "tcp"; prefs.obdHost = "127.0.0.1"; prefs.obdPort = server.localPort
             ObdMonitoringService.selectedMetrics.value = ObdPlan.metrics.filter { it.request == "0105" }
             ObdTelemetry(context, prefs.accountKey).use { store ->
-                val id = store.create(java.util.UUID.randomUUID().toString(), ObdVehicle(java.util.UUID.randomUUID().toString(), "Fixture vehicle", "Ford-Explorer", 2015))
+                prefs.workingVehicleId = ""
+                val id = store.create(java.util.UUID.randomUUID().toString())
                 ObdMonitoringService.start(context, "fixture", id, once = true)
                 val until = System.currentTimeMillis() + 20000
                 while (store.session(id)?.optString("state") != "complete" && System.currentTimeMillis() < until) Thread.sleep(100)

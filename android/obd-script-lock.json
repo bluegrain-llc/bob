@@ -1,0 +1,11 @@
+{
+  "files": {
+    "android/app/src/main/assets/obd/scripts/standard-elm.payload.json": "a61b49b7374b2d116e0da22b70846023b05d64c50c523d07b5d8442d06837bb3",
+    "android/obd-script-runtime/src/main/java/com/bluegrain/obdscript/Json.java": "55a271c1d425832f732eeff0bf36c41ea12f5f2e617736f687edc1e9b90fefdd",
+    "android/obd-script-runtime/src/main/java/com/bluegrain/obdscript/RhinoHost.java": "3902fa74bb000f99738b2eb14ad89b450941f71dab2d8f402053572291f8d94c",
+    "android/obd-script-runtime/src/main/java/com/bluegrain/obdscript/Trust.java": "170133f91226cb96d5335b88c68ca74973fb9a8e43a120565bdba574c82c8c33"
+  },
+  "schema": 1,
+  "source_repository": "bluegrain-llc/garageaid-obd-bridges",
+  "source_tree_sha256": "15a0b4da50e20dacfb4130c1f900870843e44e7513ff5ed30cdbb0d6e9918d18"
+}

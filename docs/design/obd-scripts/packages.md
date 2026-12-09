@@ -1,110 +1,17 @@
 # Package and trust format
 
-Status: proposed protocol v1; [design index](README.md). The existing JSON catalog
-signature primitive is not an implementation of this protocol.
+Status: implemented protocol v1 in the shared Java `Trust`/`Json` SDK and Python signing tooling. It is a custom protocol, not TUF-compliant or externally audited.
 
-## One downloadable unit
+A `.gaobd` is bounded UTF-8 JSON with exactly `payload` (base64 exact UTF-8 bytes) and `signatures` (key ID/signature pairs). No ZIP extraction, native binaries or external dependency downloads occur. Verification uses original bytes, never reserialization. Duplicate keys/signers, bad UTF-8/base64, unsafe counters, unknown fields and unsupported schemas fail.
 
-A `.gaobd` contains a signed payload with metadata and JavaScript modules.
-Identification settings and behavior travel together, without separate profile
-updates, native binaries or external runtime dependencies.
+Package fields are `schema,id,version,release_sequence,bridge,result_schema,min_app_version_code,rhino,required_capabilities,supported_transports,entry,modules`. Source `manifest.json` additionally has `status:"draft"`, excluded from payloads; qualification is recorded separately. Modules become `{path,source}` records. Current package is `standard-elm` 0.1.0, bridge 1.0, result schema 1, minimum app code 29, Rhino range `[1.9.2,2.0.0)` and capabilities `transport.bytes,timer.monotonic`.
 
-Use bounded UTF-8 JSON envelopes instead of archive extraction. Envelope fields:
-`payload` (base64 of exact signed UTF-8 bytes) and `signatures` (key ID/signature
-pairs). Reject duplicate keys/signers, unknown fields, malformed UTF-8/base64,
-non-integer counters and unsupported schemas before execution.
+IDs are at most 64 lowercase ASCII words/digits separated by hyphens; versions are numeric semver. Paths are manifest-listed relative `.js` names. Maximums: 32 modules, 128 KiB per module, 512 KiB source, 1 MiB envelope, 64 KiB root, 256 KiB catalog, 128 catalog entries and eight signatures.
 
-Illustrative decoded package payload:
+Signing uses RSA-3072/SHA-256 PKCS#1 v1.5, fixed in the native verifier. Key ID is SHA-256 of DER SubjectPublicKeyInfo. Signed message is ASCII `GarageAid/OBD-SCRIPT/<ROLE>/v1` followed by one NUL byte and exact payload bytes. Roles are `ROOT`, `PACKAGE`, `CATALOG`; algorithms cannot be selected by the envelope.
 
-```json
-{
-  "schema": 1,
-  "id": "standard-elm",
-  "version": "1.0.0",
-  "release_sequence": 1,
-  "bridge": {"major": 1, "min_minor": 0},
-  "result_schema": 1,
-  "min_app_version_code": 29,
-  "rhino": {"min": "1.9.2", "max_exclusive": "2.0.0"},
-  "required_capabilities": ["transport.bytes", "timer.monotonic"],
-  "supported_transports": ["classic.spp", "ble.gatt", "wifi.tcp", "usb.serial"],
-  "entry": "main.js",
-  "modules": [{"path": "main.js", "source": "module.exports = {};\n"}]
-}
-```
+Root fields: `schema,version,expires,keys,roles,denied_digests,retained_digests`. `roles` delegates key IDs/thresholds; root requires two of three offline keys. Each sequential rotation must meet both old and new thresholds. Package/catalog keys are separate. Removing a key invalidates old packages unless their exact envelope digest is explicitly retained; explicit denials take precedence. No production root/private key is committed or embedded yet.
 
-This shows a shape, not a runnable driver or a promise about app version 29.
-Separate provenance records source commit, builder identity, dependency/host
-lock hashes and qualification evidence. Only mandatory transport primitives are
-required capabilities; check optional transports before use. The listed
-transports are illustrative and become support claims only after qualification.
-Include bounded declarative identification hints as specified in
-[detection](detection.md); hints never replace a successful device handshake.
+Catalog fields: `schema,channel,bridge_major,sequence,issued_at,expires,operation_id,entries,withdrawals`. Entries bind family/version/envelope hash/length/release sequence, rollout basis points/salt and baseline hash/length/version. Withdrawals bind hash and `normal` or `deny`. Catalogs have a maximum 24-hour validity and monotonic per-channel sequence. Same-sequence different bytes fail. A higher sequence can deliberately select an older qualified immutable package for recovery.
 
-IDs use ASCII lowercase letters/digits/hyphens, at most 64 characters. Modules use
-normalized relative `.js` paths: no aliases, escaping separators, URLs or duplicates.
-At most 32 modules, 128 KiB UTF-8 per module, 512 KiB total source and 1 MiB whole
-envelope. These bound parsing, not running-script heap usage.
-
-## Compatibility and versions
-
-Packages have independent semantic versions and increasing release sequences.
-Bridge/result schema majors are exact; minor capabilities are additive. Every
-advertised host/Rhino range requires qualification. Check app version and actual
-native capabilities; a higher version alone does not prove compatibility.
-
-Reject incompatible packages before device access. Older supported apps retain
-compatible catalog lanes. A newer catalog sequence may deliberately select an
-older qualified package digest for recovery. This authorizes rollback without
-accepting replayed old metadata. An immutable package ID/version never changes
-bytes; fixes get a new version/sequence.
-
-## Signing roles
-
-V1 uses RSA-3072/SHA-256 (`SHA256withRSA`, PKCS#1 v1.5), pinned in the native
-verifier. Key IDs are SHA-256 of DER SubjectPublicKeyInfo. An envelope cannot
-select an arbitrary algorithm. Sign:
-
-```text
-ASCII("GarageAid/OBD-SCRIPT/<ROLE>/v1\0") || decoded_payload_bytes
-```
-
-Roles are exactly `ROOT`, `PACKAGE` or `CATALOG`; the separator is a NUL byte,
-not printable backslash/zero. Verify original bytes before parsing their content;
-re-serialization is never the signature input.
-
-| Role | Authority |
-| --- | --- |
-| Root | App-embedded v1 pins three offline public keys; two distinct signatures authorize changes and delegation scopes/validity |
-| Package | Dedicated non-exportable release key signs immutable package payloads |
-| Catalog | Separate constrained signer selects compatible digests, rollout and withdrawals |
-
-Root updates are sequential and require both old and new thresholds. Persist
-highest accepted root/catalog versions atomically. Removed keys cannot authorize
-later publication. Recheck existing package trust against new revocations before
-the next connection. Revocation explicitly identifies any earlier package digests
-that remain authorized; do not assume every old signature stays acceptable.
-
-Release signing, Android signing, backend tokens and AI credentials are separate.
-No private release key belongs in an APK, package, repository or general CI job.
-Provision offline custody and an OIDC-authorized signer before publishing. Cloud
-provider and key IDs are deployment inputs, not existing infrastructure.
-
-## Freshness and limits
-
-Catalogs expire after 24 hours and have increasing per-channel sequences. Check
-root delegation, signature, expiry, content length/hash, compatibility and
-withdrawal state before staging. Refresh roots before catalogs. Bound roots to
-64 KiB, catalogs to 256 KiB, 128 entries per lane and eight signatures per envelope.
-Enforce limits before allocating unbounded JSON trees.
-
-Clock checks use device UTC, persisted last trusted time and monotonic elapsed
-time within a boot. An inconsistent clock blocks new activation with local
-recovery; it does not erase qualified packages. Reinstallation loses high-water
-marks, leaving the bundled root/expiry as replay protection. Offline clients
-cannot learn new withdrawals. Do not claim complete freeze protection.
-
-[TUF](https://theupdateframework.github.io/specification/latest/) informs the
-rollback/expiry/key-rotation review. This protocol is **not TUF-compliant**.
-Production needs review of parsers, signing roles, time handling and recovery,
-plus executable cross-language signature/rotation test vectors.
+Offline root signing/rotation and cross-language verification are executable tools/tests. Cloud KMS signing is an adapter awaiting provisioning. Signature authenticity does not establish correct adapter behavior; required lab/device/hardware evidence is checked separately before release.

@@ -76,7 +76,9 @@ internal class ObdCaptureStore(private val directory: File) {
         ObdVehicle.from(vehicle.json())
         val events = JSONArray()
         read.events.forEach { event -> events.put(JSONObject().put("observed_at", event.observedAt)
-            .put("protocol", event.protocol).put("request", event.request).put("text", event.text)) }
+            .put("protocol", event.protocol).put("request", event.request).put("text", event.text).also {
+                if (event.adapterEvidence.isNotEmpty()) it.put("adapter_evidence", JSONObject(event.adapterEvidence))
+            }) }
         val capture = JSONObject().put("schema_version", 1).put("origin", "local_reader_unverified")
             .put("vehicle", JSONObject().put("reference", vehicle.reference).put("dataset", vehicle.dataset).put("year", vehicle.year))
             .put("adapter", read.adapter).put("events", events).put("provenance", obdProvenance())
@@ -86,7 +88,9 @@ internal class ObdCaptureStore(private val directory: File) {
                 .put("interrupted", read.interrupted).put("failure", read.failure ?: JSONObject.NULL)
                 .put("setup_events", JSONArray().also { rows -> read.setupEvents.forEach { event ->
                     rows.put(JSONObject().put("observed_at", event.observedAt).put("command", event.command)
-                        .put("text", event.text).put("complete", event.complete))
+                        .put("text", event.text).put("complete", event.complete).also {
+                            if (event.adapterEvidence.isNotEmpty()) it.put("adapter_evidence", JSONObject(event.adapterEvidence))
+                        })
                 } }).put("results", JSONArray().also { rows ->
                     read.results.forEach { row -> rows.put(JSONObject().put("request", row.request)
                         .put("status", row.status).put("event_index", row.eventIndex ?: JSONObject.NULL)) }

@@ -22,7 +22,7 @@ internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelpe
         if(old<3) createChecks(db)
         if(old<4) db.execSQL("ALTER TABLE sessions ADD COLUMN vehicle TEXT")
     }
-    @Synchronized fun create(dialog: String, vehicle: ObdVehicle): String = UUID.randomUUID().toString().also { writableDatabase.execSQL("INSERT INTO sessions(id,dialog,state,vehicle) VALUES(?,?,'starting',?)", arrayOf(it, dialog, vehicle.json().toString())) }
+    @Synchronized fun create(dialog: String, vehicle: ObdVehicle? = null): String = UUID.randomUUID().toString().also { writableDatabase.execSQL("INSERT INTO sessions(id,dialog,state,vehicle) VALUES(?,?,'starting',?)", arrayOf(it, dialog, vehicle?.json()?.toString())) }
     fun vehicle(id: String): ObdVehicle? = session(id)?.optJSONObject("vehicle")?.let { ObdVehicle.from(it) }
     fun sessionsFor(vehicle: ObdVehicle): List<JSONObject> = sessions(all=true).let { rows ->
         (0 until rows.length()).map { rows.getJSONObject(it) }.filter { it.optJSONObject("vehicle")?.optString("id") == vehicle.id }

@@ -17,16 +17,23 @@ internal object ObdDrivers {
         val engine = when (profile.engine) {
             "tcp_elm" -> ObdTcpConnector(target.host, target.port)
             "classic_spp_elm" -> ObdBluetoothConnector(context, target.address, false)
-            "ble_uart_elm" -> ObdBluetoothConnector(context, target.address, true, profile)
+            "ble_uart_elm" -> ObdBluetoothConnector(context, target.address, true, profile, BuildConfig.OBD_SCRIPTS_ENABLED)
             "ftdi_elm" -> ObdUsb.connector(context, requireNotNull(target.usb), target.baud)
             else -> throw ObdTransportException("Unsupported OBD engine")
         }
         return object : ObdConnector {
-            override val description = "${profile.id} · pack ${catalog.version} · " + if (target.automaticCandidate)
+            override val transport = when (profile.engine) { "tcp_elm" -> "wifi.tcp"; "classic_spp_elm" -> "classic.spp"; "ble_uart_elm" -> "ble.gatt"; else -> "usb.serial" }
+            override var description = "${profile.id} · pack ${catalog.version} · " + if (target.automaticCandidate)
                 "Single candidate from Android paired inventory; ELM and vehicle support unverified"
                 else engine.description
             override val protocols = maxOf(profile.protocols.first, engine.protocols.first)..minOf(profile.protocols.last, engine.protocols.last)
-            override suspend fun open() = engine.open()
+            override suspend fun open(): ObdLink {
+                if (!BuildConfig.OBD_SCRIPTS_ENABLED) return engine.open()
+                val payload = ObdScriptPackages(context).selectedPayload()
+                val bridge = ObdScriptConnector(context, engine, payload, transport)
+                description = (profile.id + " · " + bridge.description).take(256)
+                return bridge.open()
+            }
         }
     }
 

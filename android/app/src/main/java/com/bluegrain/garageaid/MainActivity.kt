@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ObdScriptUpdateWorker.schedule(this)
         requestedOrientation = resources.getInteger(R.integer.garageaid_screen_orientation)
         volumeControlStream = GarageAidSpeechAudio.volumeStream
         prefs = GarageAidPreferences(this)

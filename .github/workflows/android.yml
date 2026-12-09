@@ -63,6 +63,8 @@ jobs:
           key: vosk-en-us-${{ hashFiles('scripts/fetch-model.sh') }}
       - name: Verify model availability
         run: scripts/fetch-model.sh
+      - name: Verify pinned OBD SDK snapshot
+        run: python3 scripts/check-obd-sdk.py
       - name: Build APKs, run JVM tests and lint
         run: >-
           android/gradlew -p android

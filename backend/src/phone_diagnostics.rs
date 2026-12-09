@@ -1,6 +1,7 @@
 //! Authenticated retention of unparsed phone replies, separate from compiled observations.
 use super::*;
 use axum::extract::{Extension, Path as AxumPath, Query};
+use base64::Engine;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 use std::{
@@ -25,6 +26,8 @@ pub(super) struct Event {
     protocol: u8,
     request: String,
     text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    adapter_evidence: Option<AdapterEvidence>,
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -67,6 +70,52 @@ struct SetupEvent {
     command: String,
     text: String,
     complete: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    adapter_evidence: Option<AdapterEvidence>,
+}
+// Adapter normalization is retained as a claim, separately from physical bytes.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct AdapterEvidence {
+    package_sha256: String,
+    source_sha256: String,
+    host_sha256: String,
+    bridge_major: u8,
+    rhino: String,
+    normalized: bool,
+    write_may_have_been_accepted: bool,
+    write_completed: bool,
+    wire_reply_base64: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    wire_command_base64: Option<String>,
+}
+impl AdapterEvidence {
+    fn valid(&self) -> bool {
+        fn encoded(value: &str, limit: usize) -> bool {
+            value.len() <= limit.div_ceil(3) * 4
+                && base64::engine::general_purpose::STANDARD
+                    .decode(value)
+                    .is_ok_and(|bytes| {
+                        bytes.len() <= limit
+                            && base64::engine::general_purpose::STANDARD.encode(bytes) == value
+                    })
+        }
+        self.bridge_major == 1
+            && self.rhino == "1.9.2"
+            && [&self.package_sha256, &self.source_sha256, &self.host_sha256]
+                .iter()
+                .all(|s| {
+                    s.len() == 64
+                        && s.bytes()
+                            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+                })
+            && (!self.write_completed || self.write_may_have_been_accepted)
+            && encoded(&self.wire_reply_base64, 65536)
+            && self
+                .wire_command_base64
+                .as_ref()
+                .is_none_or(|s| encoded(s, 4096))
+    }
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -133,7 +182,12 @@ fn validate_with_module_requests(c: &Capture, module_requests: &[String]) -> Res
         return Err(ApiError::invalid());
     }
     if let Some(plan) = &c.acquisition {
-        if plan.setup_events.len() > 10
+        if plan.setup_events.len() > 32
+            || (plan.setup_events.len() > 10
+                && plan
+                    .setup_events
+                    .iter()
+                    .any(|e| e.adapter_evidence.is_none()))
             || plan
                 .failure
                 .as_ref()
@@ -146,11 +200,16 @@ fn validate_with_module_requests(c: &Capture, module_requests: &[String]) -> Res
             let time = chrono::DateTime::parse_from_rfc3339(&event.observed_at)
                 .map_err(|_| ApiError::invalid())?;
             if event.observed_at.len() > 40
-                || ![
-                    "ATD", "ATE0", "ATL0", "ATS1", "ATH1", "ATCAF1", "ATCFC1", "ATSP0", "0100",
-                    "ATDPN",
-                ]
-                .contains(&event.command.as_str())
+                || (event.adapter_evidence.is_none()
+                    && ![
+                        "ATD", "ATE0", "ATL0", "ATS1", "ATH1", "ATCAF1", "ATCFC1", "ATSP0", "0100",
+                        "ATDPN",
+                    ]
+                    .contains(&event.command.as_str()))
+                || event.command.is_empty()
+                || event.command.len() > 64
+                || !event.command.bytes().all(|b| (32..=126).contains(&b))
+                || event.adapter_evidence.as_ref().is_some_and(|e| !e.valid())
                 || event.text.len() > 8192
                 || !event
                     .text
@@ -227,7 +286,9 @@ fn validate_with_module_requests(c: &Capture, module_requests: &[String]) -> Res
     }
     let mut previous = None;
     for event in &c.events {
-        if event.observed_at.len() > 40 {
+        if event.observed_at.len() > 40
+            || event.adapter_evidence.as_ref().is_some_and(|e| !e.valid())
+        {
             return Err(ApiError::invalid());
         }
         let timestamp = chrono::DateTime::parse_from_rfc3339(&event.observed_at)
@@ -578,6 +639,37 @@ mod tests {
     fn payload() -> Value {
         json!({"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"car","dataset":"Ford-F-150","year":2000},"adapter":"ELM TCP, unverified","events":[{"observed_at":"2026-12-07T12:00:00Z","protocol":2,"request":"010C","text":"NO DATA\r"}]})
     }
+    #[test]
+    fn adapter_wire_evidence_is_bounded_and_retained_without_verification_claims() {
+        let mut doc = payload();
+        let evidence = json!({"package_sha256":"a".repeat(64),"source_sha256":"b".repeat(64),
+            "host_sha256":"c".repeat(64),"bridge_major":1,"rhino":"1.9.2","normalized":true,
+            "write_may_have_been_accepted":true,"write_completed":true,"wire_reply_base64":"AAEC"});
+        doc["events"][0]["adapter_evidence"] = evidence;
+        let parsed: Capture = serde_json::from_value(doc.clone()).unwrap();
+        assert!(validate(&parsed).is_ok());
+        assert_eq!(
+            serde_json::to_value(parsed).unwrap()["events"][0]["adapter_evidence"]["wire_reply_base64"],
+            "AAEC"
+        );
+        for (field, value) in [
+            ("wire_reply_base64", json!("!")),
+            ("wire_reply_base64", json!("A".repeat(90000))),
+            ("source_sha256", json!("bad")),
+            ("write_may_have_been_accepted", json!(false)),
+            ("bridge_major", json!(2)),
+        ] {
+            let mut bad = doc.clone();
+            bad["events"][0]["adapter_evidence"][field] = value;
+            assert!(
+                validate(&serde_json::from_value(bad).unwrap()).is_err(),
+                "{field}"
+            );
+        }
+        doc["events"][0]["adapter_evidence"]["vehicle_verified"] = json!(true);
+        assert!(serde_json::from_value::<Capture>(doc).is_err());
+    }
+
     #[test]
     fn retention_is_owner_scoped_idempotent_private_and_hash_checked() {
         let root = tempfile::tempdir().unwrap();

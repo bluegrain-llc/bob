@@ -38,6 +38,7 @@ mod model_output;
 mod module_reads;
 mod obd_observations;
 mod obd_telemetry;
+mod obd_scripts;
 mod openai;
 mod phone_analysis;
 mod phone_diagnostics;
@@ -353,6 +354,7 @@ pub fn app(config: Config) -> anyhow::Result<Router> {
     };
     codex_server::warm(&state);
     Ok(Router::new()
+        .merge(obd_scripts::routes())
         .merge(conversation::routes())
         .route("/v1/diagnostics/models", get(vehicles::models))
         .route(

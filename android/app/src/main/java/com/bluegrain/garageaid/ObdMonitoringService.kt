@@ -30,7 +30,8 @@ internal class ObdMonitoringService : Service() {
         val dialog = intent?.getStringExtra("dialog") ?: run { stopSelf(); return START_NOT_STICKY }
         val id = intent.getStringExtra("session") ?: run { stopSelf(); return START_NOT_STICKY }
         val vehicle = store.vehicle(id)
-        if (vehicle == null || store.session(id)?.optString("dialog") != dialog ||
+        val finite = intent.getBooleanExtra("once",false)
+        if (vehicle == null && !finite || store.session(id)?.optString("dialog") != dialog ||
             runCatching { ObdCaptureStore(this, account).workingVehicle(prefs) }.getOrNull() != vehicle) {
             store.state(id,"interrupted"); stopSelf(); return START_NOT_STICKY
         }
@@ -40,7 +41,7 @@ internal class ObdMonitoringService : Service() {
         val open = PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop = PendingIntent.getService(this,1,Intent(this,ObdMonitoringService::class.java).setAction("stop"),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = NotificationCompat.Builder(this,"obd-monitor").setSmallIcon(R.drawable.ui_obd).setContentTitle("OBD monitoring active")
-            .setContentText("${vehicle.name} · Readings are saved").setContentIntent(open).setOngoing(true).addAction(0,"Stop",stop).build()
+            .setContentText("${vehicle?.name ?: "Unassigned basic read"} · Readings are saved").setContentIntent(open).setOngoing(true).addAction(0,"Stop",stop).build()
         try { ServiceCompat.startForeground(this,41,notification,if(Build.VERSION.SDK_INT>=29)ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0) }
         catch(e: Exception) { store.state(id,"interrupted"); active.value=null; stopSelf(); return START_NOT_STICKY }
         wake = getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK,"GarageAid:OBD").apply { acquire(10*60*1000L) }
@@ -77,6 +78,7 @@ internal class ObdMonitoringService : Service() {
                             check(prefs.accountKey==account)
                             val sample = JSONObject().put("observed_at",event.observedAt).put("protocol",event.protocol).put("request",event.request)
                                 .put("raw_reply",event.text).put("ecu",ecu?.address ?: JSONObject.NULL).put("status",status).put("segment",segment).put("decoder_version",decoder.version)
+                            if (event.adapterEvidence.isNotEmpty()) sample.put("adapter_evidence", JSONObject(event.adapterEvidence))
                             if(ecu!=null && status=="reply_retained_unverified") {
                                 val reply = ObdPlan.replies(event.text,event.protocol,event.request).singleOrNull { it.ecu==ecu.address }
                                 if(reply!=null) sample.put("reading",decoder.decode(event.request,reply.payload))

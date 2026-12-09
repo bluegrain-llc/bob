@@ -214,7 +214,7 @@ The [downloadable OBD script design](docs/design/obd-scripts/README.md) covers
 Rhino, the Android bridge, adapter detection, signed updates and independent
 script CI/CD. Downloadable bridge sources now have a dedicated
 [repository](https://github.com/bluegrain-llc/garageaid-obd-bridges); native Android
-code stays here. The runtime and production publishing pipeline are proposed.
+code stays here. The isolated runtime, updater, hosting and release tooling are implemented behind a development flag. Production activation awaits trust provisioning and ARM64/hardware qualification; script-enabled release builds remain blocked.
 
 The [diagnostic module](diagnostics/README.md) imports attributed vehicle metric definitions and model-year response evidence for common US vehicles from 2000 onward. Its offline MCP tools and GarageAid’s native diagnostics.query expose source lookup, decoding references and vehicle-year read candidates. Set GARAGEAID_DIAGNOSTICS_ROOT to the built artifact directory to enable backend lookup. Source presence and passing upstream examples do not establish all-engine compatibility or real-car validation. Android Devices → OBD-II provides explicit ECU discovery and a bounded, conditional 24-quantity TCP/Classic SPP/CX BLE/FTDI USB read and separate raw-reply upload; `diagnostics.query` with `phone_captures` retrieves authenticated-owner receipts and hash-checked originals. Other USB bridges, additional BLE profiles, continuous polling and ECU programming remain open. See [phone capture scope](diagnostics/README.md#android-wi-fitcp-standard-snapshot).
 

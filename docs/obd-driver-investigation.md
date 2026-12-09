@@ -3,7 +3,7 @@
 The owner has selected Rhino for independently downloadable JavaScript packages.
 See the [implementation design and CI/CD plan](design/obd-scripts/README.md).
 The implemented foundation below still uses bundled JSON; runtime and publishing
-are proposed. The new design supersedes earlier delivery recommendations, not
+are implemented behind a development flag, with production provisioning and physical qualification still gated. The design supersedes earlier delivery recommendations, not
 this report's recorded implementation or evidence.
 
 Date: 2026-12-08. Scope: the owner's USB-connected Android phone and the current

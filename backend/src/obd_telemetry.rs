@@ -62,6 +62,12 @@ fn verify(sample: &Value, source: Option<&core_readings::Snapshot>) -> Value {
         ))
     );
     let mut check = json!({"seq":sample["seq"],"version":version,"arithmetic_verified":false,"vehicle_verified":false,"status":"not_applicable"});
+    check["adapter_translation_verified"] = json!(false);
+    check["reply_basis"] = json!(if sample["adapter_evidence"]["normalized"] == true {
+        "adapter_normalized"
+    } else {
+        "retained_elm"
+    });
     if sample.get("reading").is_none() {
         return check;
     }

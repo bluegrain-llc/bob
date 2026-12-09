@@ -16,7 +16,12 @@ internal object ObdTelemetryActions {
         val requests=view?.optJSONArray("requests")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
         val matching=page.filter { requests.isEmpty() || it.optString("request") in requests || it.has("faults") || !it.has("request") }
         val rows=JSONArray(matching.takeLast(40))
-        for(i in 0 until rows.length()) rows.getJSONObject(i).remove("raw_reply")
+        for(i in 0 until rows.length()) {
+            rows.getJSONObject(i).remove("raw_reply")
+            rows.getJSONObject(i).optJSONObject("adapter_evidence")?.let { evidence ->
+                evidence.remove("wire_reply_base64"); evidence.remove("wire_command_base64")
+            }
+        }
         return JSONObject().put("session_id",id).put("vehicle",store.session(id)?.optJSONObject("vehicle") ?: JSONObject.NULL).put("samples",rows).put("checks",if(rows.length()>0)store.checks(id,rows.getJSONObject(0).getLong("seq"),rows.getJSONObject(rows.length()-1).getLong("seq")) else JSONArray()).put("page_sample_count",matching.size).put("truncated",matching.size>40).put("as_of",java.time.Instant.now().toString())
     }
     fun context(context: Context,prefs: GarageAidPreferences,dialog: String?): JSONObject = ObdTelemetry(context,prefs.accountKey).use { store ->
@@ -40,7 +45,7 @@ internal object ObdTelemetryActions {
             return@use JSONObject().put("session_id",id).put("state","stopping")
         }
         if(name=="obd.read" || name=="obd.monitor") {
-            if(car==null) {
+            if(car==null && name=="obd.monitor") {
                 GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(navigationRequest=NavigationRequest("vehicles"))
                 throw ObdTransportException("Choose your working vehicle in Vehicles before starting OBD. No reading was started.")
             }
@@ -70,7 +75,7 @@ internal object ObdTelemetryActions {
                     GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(navigationRequest=NavigationRequest("obd"))
                     throw ObdTransportException("Select your adapter and allow Android access in OBD setup. Your conversation stays open.")
                 }
-                stream=store.create(dialog,checkNotNull(car))
+                stream=store.create(dialog,car)
                 ObdMonitoringService.start(context,dialog,stream,once=name=="obd.read",automaticClassicAddress=automatic?.address)
                 repeat(15) { if(ObdMonitoringService.active.value==null) delay(100) }
             } else {
