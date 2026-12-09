@@ -756,7 +756,7 @@ class GarageAidService : LifecycleService() {
                 val item = resolveMedia(words); interaction.preview("media", listOf(item.id), System.currentTimeMillis()); report("Delete ${item.label}, ${date(item.created)}? Say Confirm deletion within 30 seconds")
             }
             words.startsWith("send ") && (words.contains("photo") || words.contains("video")) -> {
-                val item = resolveMedia(words); val question = Regex("\\s+and\\s+", RegexOption.IGNORE_CASE).find(text)?.let { text.substring(it.range.last + 1) }
+                val item = resolveMedia(words); val question = CommandRouter.forwardedQuestion(text, prefs.helperName)
                     ?: "What is in this ${if (item.type == "photo") "photo" else "video"}?"
                 queueMessage(question, listOf(item.id))
             }

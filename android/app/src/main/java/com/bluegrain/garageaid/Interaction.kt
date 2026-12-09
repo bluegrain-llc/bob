@@ -32,6 +32,12 @@ object CommandRouter {
     fun stripWake(text: String, helperName: String = AssistantName.DEFAULT) = text.replace(
         Regex("(?i)^\\s*" + helperName.split(' ').joinToString("[ ,.!]+") { Regex.escape(it) } + "[ ,.!]+wake[ ,.!]+up[ ,.!]*"), ""
     ).trim()
+    /** Extract the original diagnostic question after the same conjunction that routing recognizes. */
+    fun forwardedQuestion(text: String, helperName: String = AssistantName.DEFAULT): String? {
+        val body = serverText(text, helperName)
+        return Regex("(?<![\\p{L}\\p{N}])and(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
+            .find(body)?.let { body.substring(it.range.last + 1).trim() }
+    }
     /** Keep explicit consent compatible with servers that know only the original name suggestions. */
     fun serverText(text: String, helperName: String): String {
         val words = normalized(text)

@@ -25,24 +25,38 @@ class ConversationConcurrencyTest {
             val entered = CompletableDeferred<Unit>(); val cleaning = CompletableDeferred<Unit>()
             val release = CompletableDeferred<Unit>(); val latest = CompletableDeferred<Unit>()
             val calls = mutableListOf<String>()
-            val first = launch(start = CoroutineStart.UNDISPATCHED) { playback.replace {
+            val errors = mutableListOf<Throwable>()
+            val first = launch(start = CoroutineStart.UNDISPATCHED) { runCatching { playback.replace {
                 try { calls.add("first"); entered.complete(Unit); awaitCancellation() }
                 finally { withContext(NonCancellable) { cleaning.complete(Unit); release.await(); calls.add("cleaned") } }
-            } }
+            } }.onFailure { errors.add(it) } }
             var second: Job? = null; var third: Job? = null
             try {
                 entered.await()
-                second = launch(start = CoroutineStart.UNDISPATCHED) { playback.replace { calls.add("second") } }
+                second = launch(start = CoroutineStart.UNDISPATCHED) { runCatching { playback.replace { calls.add("second") } }.onFailure { errors.add(it) } }
                 cleaning.await()
                 third = launch(start = CoroutineStart.UNDISPATCHED) { playback.replace { calls.add("third"); latest.complete(Unit) } }
                 yield(); assertFalse(latest.isCompleted)
                 release.complete(Unit); latest.await()
                 listOfNotNull(first, second, third).joinAll()
                 assertEquals(listOf("first", "cleaned", "third"), calls)
+                assertTrue("Replacing setup explanations must not report unavailable speech", errors.isEmpty())
             } finally {
                 release.complete(Unit); playback.cancel()
                 listOfNotNull(first, second, third).forEach { it.cancelAndJoin() }
             }
+        }
+    }
+    @Test fun cancellingTheCallerStillCancelsSpeechInsteadOfReportingSuccessfulReplacement() = runBlocking {
+        withTimeout(5000) {
+            val entered = CompletableDeferred<Unit>()
+            var completed = false
+            val caller = launch(start = CoroutineStart.UNDISPATCHED) {
+                SpeechPlayback().replace { entered.complete(Unit); awaitCancellation() }
+                completed = true
+            }
+            try { entered.await(); caller.cancelAndJoin(); assertFalse(completed); assertTrue(caller.isCancelled) }
+            finally { caller.cancelAndJoin() }
         }
     }
     @Test fun lateHistoryCannotRecreateDeletedOrDeselectedDialogs() = runBlocking {

@@ -59,7 +59,7 @@ class ConversationDraftDeviceTest {
                 assertNotNull(send); assertTrue(send.isEnabled); send.click()
                 instrumentation.waitForIdleSync()
                 assertEquals(question, submitted.get())
-                // The service has only been dispatched: no durable acceptance occurred.
+                // Only the Composer callback ran; it did not save a service message.
                 assertEquals(question, prefs.draft("dialog"))
                 scenario.recreate()
                 assertEquals(question, prefs.draft("dialog"))

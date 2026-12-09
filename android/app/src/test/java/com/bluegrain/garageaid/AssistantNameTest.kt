@@ -44,6 +44,14 @@ class AssistantNameTest {
         assertEquals("send this photo and explain -0.5 V", CommandRouter.serverText("Blue Bird, send this photo and explain -0.5 V", "Blue Bird"))
         assertEquals("Nova, don't forward this photo", CommandRouter.serverText("Nova, don't forward this photo", "Nova"))
     }
+    @Test fun sendQuestionsUseRawConjunctionBoundariesWithoutLosingDiagnosticSymbols() {
+        val question = "explain -0.5 V, pin 1.2: 25%?"
+        listOf("send the last photo and $question", "Send the last photo—and $question", "send the last photo,AND $question",
+            "send the last photo_and $question").forEach { text -> assertEquals(text, question, CommandRouter.forwardedQuestion(text)) }
+        assertEquals("-0.5 V", CommandRouter.forwardedQuestion("send the last photo and -0.5 V"))
+        assertNull(CommandRouter.forwardedQuestion("send the candy photo"))
+        assertEquals(question, CommandRouter.forwardedQuestion("And, send the last photo—and $question", "And"))
+    }
     @Test fun wakeUpCanBeTheAcceptedHelperNameWithoutLosingItsRequestOrQuestion() {
         assertTrue(AssistantName.valid("Wake Up"))
         assertTrue(WakePhrases.confirm("wake up wake up", "wake up wake up", "Wake Up"))
