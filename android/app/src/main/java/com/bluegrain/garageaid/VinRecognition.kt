@@ -60,3 +60,22 @@ internal object CameraAccess {
         return { synchronized(this) { if (owner === token) owner = null } }
     }
 }
+
+/** The preview fills a 16:9 viewport without stretching; OCR uses its central guide. */
+internal data class VinRegion(val left: Int, val top: Int, val width: Int, val height: Int)
+internal data class VinGuide(val left: Float, val top: Float, val width: Float, val height: Float)
+internal object VinCrop {
+    fun region(width: Int, height: Int): VinRegion {
+        require(width >= 20 && height >= 20)
+        val visibleWidth = minOf(width, height * 16 / 9)
+        val visibleHeight = minOf(height, width * 9 / 16)
+        return VinRegion((width - visibleWidth) / 2 + visibleWidth / 20,
+            (height - visibleHeight) / 2 + visibleHeight / 3, visibleWidth * 9 / 10, visibleHeight / 3)
+    }
+    fun guide(width: Int, height: Int, viewWidth: Float, viewHeight: Float): VinGuide {
+        val crop = region(width, height)
+        val scale = maxOf(viewWidth / width, viewHeight / height)
+        return VinGuide((viewWidth - width * scale) / 2 + crop.left * scale,
+            (viewHeight - height * scale) / 2 + crop.top * scale, crop.width * scale, crop.height * scale)
+    }
+}

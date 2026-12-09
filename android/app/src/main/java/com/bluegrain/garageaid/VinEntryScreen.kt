@@ -8,6 +8,7 @@ import android.media.ToneGenerator
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -17,6 +18,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -78,22 +83,38 @@ import java.util.concurrent.atomic.AtomicBoolean
         onDispose { lifecycle.lifecycle.removeObserver(observer); stop() }
     }
     androidx.activity.compose.BackHandler { stop(); cancel() }
+    val scroll = rememberScrollState()
+    LaunchedEffect(running) { scroll.scrollTo(0) }
     val runtime by GarageAidRuntime.state.collectAsState()
     if (sharedCamera) { CameraRecovery(prefs, runtime) { sharedCamera = false }; return }
     Column(Modifier.fillMaxSize()) {
         PageBar("Scan VIN", { stop(); cancel() })
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Frame the VIN", style = MaterialTheme.typography.headlineSmall)
-            Text("Camera text is processed on this phone with bundled ML Kit. Scanner images and video are not saved or uploaded. Google receives SDK performance and usage metrics.")
-            Text("Uses your shared photo/video camera. Change it in Shared camera and access.", style = MaterialTheme.typography.bodySmall)
+        Column(Modifier.weight(1f).verticalScroll(scroll).widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!running) {
+                Text("Frame the VIN", style = MaterialTheme.typography.headlineSmall)
+                Text("ML Kit reads camera text on this phone. Scanner media is not saved or uploaded. Google receives SDK performance and usage metrics.")
+            }
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).border(1.dp, MaterialTheme.colorScheme.outline), contentAlignment = Alignment.Center) {
-                frame?.let { Image(it.asImageBitmap(), "Live camera preview", Modifier.fillMaxSize()) }
-                Box(Modifier.fillMaxWidth(0.9f).fillMaxHeight(1f / 3f).border(2.dp, MaterialTheme.colorScheme.primary))
+                val guideColor = MaterialTheme.colorScheme.primary
+                frame?.let { bitmap ->
+                    Image(bitmap.asImageBitmap(), "Live camera preview", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    Canvas(Modifier.fillMaxSize()) {
+                        val guide = VinCrop.guide(bitmap.width, bitmap.height, size.width, size.height)
+                        drawRect(guideColor, Offset(guide.left, guide.top), Size(guide.width, guide.height), style = Stroke(2.dp.toPx()))
+                    }
+                }
                 if (frame == null) Text("Camera preview", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(message, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            if (running) LinearProgressIndicator(Modifier.fillMaxWidth())
+            Text("Uses your shared photo/video camera.", style = MaterialTheme.typography.bodySmall)
+            TextButton({ stop(); sharedCamera = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Shared camera and access") }
+            TextButton({ openRecoverySettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Android camera permissions") }
+            OutlinedButton({ stop(); manual() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Enter VIN manually") }
+            TextButton({ stop(); cancel() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
+        }
+        Column(Modifier.widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 24.dp, vertical = 8.dp)) {
             if (running) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
                 OutlinedButton({ stop(); message = "Scan paused. Your car draft is kept." }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Pause scanning") }
             } else Button({
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.CAMERA)
@@ -114,10 +135,6 @@ import java.util.concurrent.atomic.AtomicBoolean
                     }
                 }
             }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Start scanning") }
-            TextButton({ stop(); sharedCamera = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Shared camera and access") }
-            TextButton({ openRecoverySettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Android camera permissions") }
-            OutlinedButton({ stop(); manual() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Enter VIN manually") }
-            TextButton({ stop(); cancel() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
         }
     }
 }

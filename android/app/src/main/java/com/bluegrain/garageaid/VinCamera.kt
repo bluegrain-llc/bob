@@ -58,7 +58,8 @@ internal class VinCamera(
             lastSuccessful = now
             preview(image) // Compose owns this preview; never recycle it while rendering.
             if (!processing.compareAndSet(false, true)) return@launch
-            val crop = Bitmap.createBitmap(image, image.width / 20, image.height / 3, image.width * 9 / 10, image.height / 3)
+            val region = VinCrop.region(image.width, image.height)
+            val crop = Bitmap.createBitmap(image, region.left, region.top, region.width, region.height)
             try {
                 val quality = imageQuality(crop)
                 val result = withTimeout(8000) { suspendCancellableCoroutine<com.google.mlkit.vision.text.Text> { continuation ->

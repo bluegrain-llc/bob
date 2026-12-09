@@ -19,6 +19,10 @@ not set its expiry. A source-selection revision prevents an old scan from
 refreshing a newer explicit choice. A process-wide camera lease prevents scanner
 and assistant captures/recordings from taking over one another's physical camera.
 
+The 16:9 preview uses centered cropping without stretching. Its guide maps to
+the exact bitmap region passed to recognition, including portrait camera frames.
+Start/Pause stays outside scrolling content; active scanning brings the preview
+to the top and collapses the already-read processing explanation.
 Recognition processes the framed region with one OCR request in flight. Image
 luminance/detail hints guide lighting and focus; they are not calibrated OCR
 confidence. At least three fresh matching observations over 600 ms are required;

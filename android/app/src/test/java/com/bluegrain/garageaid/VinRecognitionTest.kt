@@ -56,4 +56,14 @@ class VinRecognitionTest {
         try { CameraAccess.acquire(); fail("Old release must not unlock a new owner") } catch (_: IllegalStateException) { }
         second()
     }
+    @Test fun portraitAndLandscapeGuidesMapToTheActualOcrCrop() {
+        assertEquals(VinRegion(36, 572, 648, 135), VinCrop.region(720, 1280))
+        assertEquals(VinRegion(64, 240, 1152, 240), VinCrop.region(1280, 720))
+        val portrait = VinCrop.guide(720, 1280, 1280f, 720f)
+        assertEquals(64f, portrait.left, 0.01f); assertEquals(239.111f, portrait.top, 0.01f)
+        assertEquals(1152f, portrait.width, 0.01f); assertEquals(240f, portrait.height, 0.01f)
+        val landscape = VinCrop.guide(1280, 720, 1280f, 720f)
+        assertEquals(VinGuide(64f, 240f, 1152f, 240f), landscape)
+    }
+
 }

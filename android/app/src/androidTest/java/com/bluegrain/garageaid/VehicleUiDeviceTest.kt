@@ -328,6 +328,9 @@ class VehicleUiDeviceTest {
         while (storage.getLong("camera_last_use", 0) == 0L && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(100)
         assertTrue("Actual preview frames must refresh shared camera use", storage.getLong("camera_last_use", 0) > 0)
         assertTrue("A rendered live image must replace the placeholder", device.wait(Until.gone(By.text("Camera preview")), 5000))
+        val imageBounds = find(By.desc("Live camera preview"), scrolling = false).visibleBounds
+        val pauseBounds = find(By.text("Pause scanning"), scrolling = false).visibleBounds
+        assertTrue("Preview and Pause must remain visible together", imageBounds.height() > 0 && imageBounds.bottom < pauseBounds.top)
         shot("vin-live-preview")
         prefs.selectCamera(cameraId)
         val lastUse = storage.getLong("camera_last_use", 0)

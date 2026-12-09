@@ -26,19 +26,19 @@ internal object VinDictation {
         channel.trySend(pcm.copyOf(length))
         return true
     }
-    suspend fun listen(context: Context, stop: AtomicBoolean, partial: (String) -> Unit): String = coroutineScope {
+    suspend fun listen(context: Context, stop: AtomicBoolean, microphoneFactory: () -> VoiceMicrophone = { AndroidVoiceMicrophone(context) { stop.set(true) } }, partial: (String) -> Unit): String = coroutineScope {
         val frames = Channel<ShortArray>(32)
         val shared = claim(frames)
-        var microphone: AndroidVoiceMicrophone? = null
+        var microphone: VoiceMicrophone? = null
         var reader: Job? = null
         try {
             if (!shared) {
-                microphone = AndroidVoiceMicrophone(context) { stop.set(true) }
+                microphone = microphoneFactory()
                 val input = microphone!!
                 input.start()
                 reader = launch(Dispatchers.IO) {
                     val buffer = ShortArray(1600)
-                    while (isActive) { val length = input.read(buffer); check(length > 0) { "Microphone unavailable" }; frames.trySend(buffer.copyOf(length)) }
+                    while (isActive) { val length = input.read(buffer); ensureActive(); check(length > 0) { "Microphone unavailable" }; frames.trySend(buffer.copyOf(length)) }
                 }
             }
             val path = VoiceEngine.unpackModel(context)
@@ -61,8 +61,9 @@ internal object VinDictation {
         } finally {
             if (sink === frames) sink = null
             withContext(NonCancellable) {
+                reader?.cancel()
                 microphone?.stop()
-                reader?.cancelAndJoin()
+                reader?.join()
                 microphone?.close()
                 frames.close()
             }

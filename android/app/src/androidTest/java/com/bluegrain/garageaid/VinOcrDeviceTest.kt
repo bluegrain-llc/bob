@@ -10,6 +10,7 @@ import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.async
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,6 +68,54 @@ class VinOcrDeviceTest {
                 GarageAidRuntime.state.value = previous
             }
         }
+    }
+
+    @Test fun successfulStandaloneFinishDoesNotTreatStoppedReadAsFailure() = kotlinx.coroutines.runBlocking {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val released = java.util.concurrent.CountDownLatch(1)
+        val exited = java.util.concurrent.CountDownLatch(1)
+        var closed = false
+        val microphone = object : VoiceMicrophone {
+            override fun start() = Unit
+            override fun read(buffer: ShortArray): Int {
+                entered.countDown()
+                try { check(released.await(15, TimeUnit.SECONDS)); return -1 } finally { exited.countDown() }
+            }
+            override fun timestamp(): Pair<Long, Long>? = null
+            override fun stop() { released.countDown(); check(exited.await(5, TimeUnit.SECONDS)) }
+            override fun close() { closed = true; released.countDown() }
+        }
+        try {
+            val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+            val listening = async(kotlinx.coroutines.Dispatchers.Default) {
+                VinDictation.listen(context, stop, microphoneFactory = { microphone }) { }
+            }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { assertTrue(entered.await(5, TimeUnit.SECONDS)) }
+            stop.set(true)
+            val result = kotlinx.coroutines.withTimeout(15_000) { listening.await() }
+            assertEquals("", result)
+            assertTrue(closed)
+        } finally { released.countDown(); microphone.close() }
+    }
+
+    @Test fun recognitionUsesTheGuidedCropForPortraitAndLandscapeFrames() {
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        try {
+            for ((width, height) in listOf(720 to 1280, 1280 to 720)) {
+                val image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                var crop: Bitmap? = null
+                try {
+                    val region = VinCrop.region(width, height)
+                    val canvas = Canvas(image); canvas.drawColor(Color.WHITE)
+                    canvas.drawText("1M8GDM9AXKP042788", region.left + 8f, region.top + 85f,
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 48f; typeface = Typeface.MONOSPACE })
+                    crop = Bitmap.createBitmap(image, region.left, region.top, region.width, region.height)
+                    val result = Tasks.await(recognizer.process(InputImage.fromBitmap(crop, 0)), 15, TimeUnit.SECONDS)
+                    assertTrue(VinText.candidates(result.textBlocks.flatMap { it.lines }.map { it.text }).contains("1M8GDM9AXKP042788"))
+                } finally { crop?.recycle(); image.recycle() }
+            }
+        } finally { recognizer.close() }
     }
 
 }
