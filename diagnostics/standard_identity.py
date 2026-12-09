@@ -244,7 +244,7 @@ def retained(root, owner, capture_id, event_index, source_root):
                   raw_event=events[event_index],
                   decoder_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                   transport_decoder_sha256=hashlib.sha256(Path(elm.__file__).read_bytes()).hexdigest())
-    if events[event_index]['request'] == '0904':
+    if result['request'] == '0904':
         try:
             result['source_candidates'] = calibration_matches(source_root,result['groups'],doc['vehicle'])
         except (OSError,ValueError):

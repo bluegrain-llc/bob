@@ -14,10 +14,10 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from diagnostics import captures, catalog, coverage_cards, plans, references, standard_identity
+from diagnostics import captures, catalog, coverage_cards, mcp, plans, references, standard_identity
 from diagnostics.test_captures import document
 from diagnostics.test_coverage_cards import card_fixture, standard_fixture
-from diagnostics.test_standard_identity import VECTORS
+from diagnostics.test_standard_identity import VECTORS, source_fixture
 
 
 class Scan11RegressionTests(unittest.TestCase):
@@ -46,10 +46,19 @@ class Scan11RegressionTests(unittest.TestCase):
                                                 'text': 'OK\r', 'complete': True, 'adapter_evidence': dict(evidence)}]}
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            capture_id = captures.publish_json(root / 'captures', json.dumps(doc).encode())
-            _, events = captures.load(root, capture_id, doc['owner'])
-            self.assertEqual(events[0]['observation']['adapter_evidence'], evidence)
-            self.assertEqual(json.loads((root / 'captures' / (capture_id + '.json')).read_bytes()), doc)
+            setup = doc['acquisition']['setup_events'][0]
+            for count in (1, 11, 32):
+                with self.subTest(setup_count=count):
+                    doc['acquisition']['setup_events'] = [dict(setup) for _ in range(count)]
+                    capture_id = captures.publish_json(root / 'captures', json.dumps(doc).encode())
+                    summary, events = captures.load(root, capture_id, doc['owner'])
+                    self.assertEqual(summary['acquisition_claim']['setup_event_count'], count)
+                    self.assertEqual(events[0]['observation']['adapter_evidence'], evidence)
+                    self.assertEqual(json.loads((root / 'captures' / (capture_id + '.json')).read_bytes()), doc)
+            doc['acquisition']['setup_events'].append(dict(setup))
+            with self.assertRaises(ValueError):
+                captures.compile_payload(json.dumps(doc).encode())
+            doc['acquisition']['setup_events'].pop()
         for field, value in [('wire_reply_base64', 'not-base64'), ('normalized', 1), ('bridge_major', True),
                              ('source_sha256', 'z' * 64), ('wire_reply_base64', base64.b64encode(b'x' * 65537).decode())]:
             with self.subTest(field=field, value=str(value)[:50]):
@@ -84,10 +93,13 @@ class Scan11RegressionTests(unittest.TestCase):
     def test_malformed_dataset_is_a_fetch_failure_not_a_worker_exception(self):
         commit = type('Remote', (), {'stdout': '0' * 40 + '\trefs/heads/main\n'})()
         with tempfile.TemporaryDirectory() as temporary:
-            for source in [[], {'commands': [None]}, {'commands': [{'signals': None}]},
-                           {'commands': [], 'synthetics': None}]:
-                with self.subTest(source=source), patch.object(catalog.subprocess, 'run', return_value=commit), \
-                     patch.object(catalog, 'download', return_value=json.dumps(source).encode()):
+            inputs = [json.dumps(source).encode() for source in
+                      [[], {'commands': [None]}, {'commands': [{'signals': None}]},
+                       {'commands': [], 'synthetics': None}]]
+            inputs.append(b'{"commands":[{"signals":' + b'[' * 2000 + b'0' + b']' * 2000 + b'}]}')
+            for index, content in enumerate(inputs):
+                with self.subTest(input_index=index), patch.object(catalog.subprocess, 'run', return_value=commit), \
+                     patch.object(catalog, 'download', return_value=content):
                     result = catalog.fetch_one(Path(temporary), 'Generated-Model')
                     self.assertEqual(result['status'], 'fetch_failed')
             self.assertEqual(list(Path(temporary).iterdir()), [])
@@ -161,6 +173,30 @@ class Scan11RegressionTests(unittest.TestCase):
         expected = standard_identity.interpret(case['events'], case['event_index'])
         self.assertEqual(result, expected)
         self.assertEqual(result['groups'][0]['count_evidence']['status'], 'observed_earlier_count')
+
+    def test_spaced_retained_calibration_request_keeps_source_enrichment(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with source_fixture(root):
+                doc = document()
+                event = next(case for case in VECTORS if case['name'] == 'retained_Toyota_exact_CALID')['events'][0]
+                results = []
+                for request in ('0904', '09 04'):
+                    doc['events'] = [dict(event, request=request)]
+                    capture_id = captures.publish_json(root / 'captures', json.dumps(doc).encode())
+                    result = mcp.call('diagnostic_capture_identity', {'capture_id': capture_id, 'event_index': 0},
+                                      root, capture_owner=doc['owner'])
+                    results.append(result)
+                    self.assertEqual(result['raw_event']['request'], request)
+                self.assertEqual(results[0]['groups'], results[1]['groups'])
+                self.assertEqual(results[0]['source_candidates'], results[1]['source_candidates'])
+                self.assertNotEqual(results[1]['source_candidates'].get('status'), 'calibration_reference_unavailable')
+                review = json.loads(standard_identity.CAL_REVIEW.read_bytes())
+                (root / 'manufacturer-references/toyota-calibrations' / review['document']['file']).unlink()
+                result = mcp.call('diagnostic_capture_identity', {'capture_id': capture_id, 'event_index': 0},
+                                  root, capture_owner=doc['owner'])
+                self.assertEqual(result['groups'], results[1]['groups'])
+                self.assertEqual(result['source_candidates']['status'], 'calibration_reference_unavailable')
 
     def concurrent_builds(self, build, root, database):
         gate = threading.Barrier(2)

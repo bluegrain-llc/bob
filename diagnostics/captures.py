@@ -178,7 +178,9 @@ def _adapter_evidence(value):
 def _acquisition(plan, events):
     _keys(plan, ('protocol', 'ecu', 'interrupted', 'results'), ('setup_events', 'failure'))
     setup = plan.get('setup_events', [])
-    if not isinstance(setup, list) or len(setup) > 10:
+    if (not isinstance(setup, list) or len(setup) > 32
+            or (len(setup) > 10 and any(not isinstance(event, dict) or event.get('adapter_evidence') is None
+                                       for event in setup))):
         raise ValueError('Invalid bounded setup trace')
     previous = None
     for event in setup:

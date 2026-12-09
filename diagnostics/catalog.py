@@ -114,7 +114,7 @@ def fetch_one(root, name):
         save(folder / "LICENSE", license_data)
         save(folder / "provenance.json", metadata)
         return metadata
-    except (OSError, ValueError, IndexError, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, IndexError, RecursionError, subprocess.SubprocessError) as error:
         return {"id": f"obdb:{name}", "dataset": name, "status": "fetch_failed", "error": str(error)}
 
 
