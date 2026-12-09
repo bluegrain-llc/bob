@@ -1,6 +1,6 @@
 ---
 name: GarageAid Android
-description: Russian-first native workshop conversation with focused cobalt actions.
+description: English-first native workshop conversation with focused cobalt actions.
 colors:
   primary: "#2458D5"
   on-primary: "#FFFFFF"
@@ -89,16 +89,18 @@ components:
 
 ## Overview
 
-**Creative North Star: "На ходу"**
+**Creative North Star: "On the go"**
 
-GarageAid places Russian conversation on a quiet native Android canvas. Cobalt identifies the action in focus; white space and restrained tonal containers keep answers readable while capture, device and management operations remain available through focused controls.
+The owner selected this direction as «На ходу» in the original Russian-language prototype on 2026-12-06. That name records historical provenance; the owner changed the product to English-first on 2026-12-07.
+
+GarageAid places English conversation on a quiet native Android canvas. Cobalt identifies the action in focus; white space and restrained tonal containers keep answers readable while capture, device and management operations remain available through focused controls.
 
 This system records the Compose implementation in `android/app/src/main/java/com/bluegrain/garageaid/GarageAidUi.kt` and `MainActivity.kt`. Approved browser prototypes establish the direction; native source establishes these tokens. Dimensions use Android dp and type uses sp through Material 3, not browser pixels.
 
 **Key Characteristics:**
 - Conversation before management controls.
 - Cobalt focus with pale tonal selection.
-- Center-focused circular actions with short Russian voice hints.
+- Center-focused circular actions with short English voice hints.
 - Native app bars, dialogs, menus and form controls.
 - Real local media with explicit attachment and sending actions.
 
@@ -134,7 +136,7 @@ The application calls `MaterialTheme` without a custom `Typography`, inheriting 
 - **Body medium / small:** Previews, explanatory text and compact recovery messages.
 - **Label large / medium / small:** Section titles, filters through native defaults, status, timestamps and attachment information.
 
-**The Native Type Rule.** Extend the inherited Material 3 roles; retain sp-based scaling and Russian text rather than adding a decorative type hierarchy.
+**The Native Type Rule.** Extend the inherited Material 3 roles; retain sp-based scaling and English-first text rather than adding a decorative type hierarchy.
 
 ## Layout
 
@@ -160,7 +162,7 @@ Icons are authored vector drawables in `android/app/src/main/res/drawable/ui_*.x
 
 ### Buttons
 
-Primary capture and new-dialog controls pair a native vector icon and short Russian label. Their explicitly shaped variants use the primary-button tokens and a minimum `56dp` height. Text buttons reveal secondary actions. Other buttons retain their Material default shape unless the source explicitly overrides it. Enabled state reflects the operation's runtime availability; retain the native disabled treatment.
+Primary capture and new-dialog controls pair a native vector icon and short English label. Their explicitly shaped variants use the primary-button tokens and a minimum `56dp` height. Text buttons reveal secondary actions. Other buttons retain their Material default shape unless the source explicitly overrides it. Enabled state reflects the operation's runtime availability; retain the native disabled treatment.
 
 ### Chips
 
@@ -193,7 +195,7 @@ chips state that files are local until the next question is sent.
 
 ### Focused action strip
 
-The conversation action strip uses a center-snapping horizontal `LazyRow`. Photo, video, voice, typing, file attachment and Cars share the ordered strip; navigation belongs to the menu. Scrolling changes focus without executing an action. Tapping a neighboring action scrolls it into focus; tapping the focused action activates it. Focus and the short caption update as the nearest icon crosses the center. Neighbor taps and release snaps use a 140 ms decelerating tween without an inertial approach; the focused circle changes size in 100 ms. Android Remove animations makes these transitions immediate. A moving strip cannot execute an action. A short action label and English voice hint remain visible above the strip in an opaque inverse-surface container, including `«Bob, photo»`. The hint reserves layout space below the conversation so it does not cover messages, and updates when the focused action or its command changes. It is suppressed while navigation is open and returns when navigation closes. Conversation and strip gestures have separate hit regions. Voice action copy changes with stopped, asleep and awake states. After setup, the stopped-state hint explains how to enable the microphone; finishing setup itself never starts listening.
+The conversation action strip uses a center-snapping horizontal `LazyRow`. Photo, video, voice, typing, file attachment and Cars share the ordered strip; navigation belongs to the menu. Scrolling changes focus without executing an action. Tapping a neighboring action scrolls it into focus; tapping the focused action activates it. Focus and the short caption update as the nearest icon crosses the center. Neighbor taps and release snaps use a 140 ms decelerating tween without an inertial approach; the focused circle changes size in 100 ms. Android Remove animations makes these transitions immediate. A moving strip cannot execute an action. A short action label and English voice hint remain visible above the strip in an opaque inverse-surface container, including `«Garage Aid, photo»` with the default helper name. The hint reserves layout space below the conversation so it does not cover messages, and updates when the focused action or its command changes. It is suppressed while navigation is open and returns when navigation closes. Conversation and strip gestures have separate hit regions. Voice action copy changes with stopped, asleep and awake states. After setup, the stopped-state hint explains how to enable the microphone; finishing setup itself never starts listening.
 
 ### Dialog creation
 
@@ -249,7 +251,11 @@ See [the shared-view contract](docs/design/obd-shared-views.md).
 ## Independent car profiles
 
 Cars opens from the car icon in the conversation's bottom action strip or the
-navigation menu. Flat car rows separate selection from an explicit edit icon.
+navigation menu. Compact outlined car cards show make, model, year and an
+optional VIN suffix. Tapping a header expands that car without selecting it;
+Use car and Edit live inside the expanded widget. In use marks the selected car,
+and No car remains a compact radio row. Add car stays in the page bar. The page
+menu's Sync cars action confirms that details, VINs and notes will be shared.
 The editor contains Make, Model, Year, VIN and Notes, with native outlined fields
 and a Save car action. VIN tools offer live camera scanning, local character
 dictation and clipboard paste, alongside manual entry. Acquisition opens editable
@@ -257,8 +263,10 @@ review with explicit replacement confirmation; Save car remains separate. The
 scanner explains local processing and SDK metrics before Start, uses the shared
 camera, maps its guide to the OCR crop, and keeps Start/Pause visible while its
 content scrolls. Camera and dictated audio are not retained or uploaded by these
-tools. Car knowledge opens separately
-from each saved profile. The list and editor use a bounded reading width on
+tools. Offline knowledge status, Download and Check for updates live inside each
+expanded car. Its knowledge menu exposes package details, issue reporting and
+removal; removal confirms the car and preserves saved readings and issue drafts.
+The list and editor keep separate scroll positions and use a bounded reading width on
 tablets and scroll with large text and the keyboard.
 
 Adapter configuration opens without a car. Before starting readings, a quiet

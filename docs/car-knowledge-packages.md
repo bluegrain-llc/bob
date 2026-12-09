@@ -1,8 +1,9 @@
 # Downloadable car knowledge
 
-Vehicles shows one **Car knowledge** package for the selected car. Download,
-check for updates, remove downloaded knowledge, and package issue reporting are
-available there. Opening OBD attempts to load saved knowledge or download missing
+Cars keeps each **Car knowledge** package inside its expanded car card. Opening
+a card does not select that car. Download and update controls stay in the card;
+its knowledge menu contains package details, issue reporting and confirmed
+download removal. Opening OBD attempts to load saved knowledge or download missing
 knowledge without blocking access to saved evidence. Vehicle-bound continuous
 readings require a verified package before the adapter is opened. An unassigned
 basic read retains the existing bundled standard decoder.

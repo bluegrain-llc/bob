@@ -438,3 +438,20 @@ no questions and does not edit drafts. The release build, 226 JVM tests and
 Android lint pass. The signed update is installed on the phone; before/after
 screenshots and logs remain private under ignored `artifacts/keyboard-mode/`.
 The temporary instrumentation helper is removed after verification.
+
+### Compact car cards — 2026-12-09
+
+Cars uses expandable native cards with profile and knowledge controls inside the
+car. Opening a card does not change selection. Sync discloses the profile data
+before sending, and download removal confirms the exact car.
+
+The 0.10.3 debug/test and release builds, 226 JVM tests, debug lint and 11 release
+tool tests pass. Five API 36 emulator scenarios pass in 128.88 s: profile editing
+and selection without relabeling evidence, optional-car OBD setup, VIN review and
+cancellation, card recreation and sync cancellation, and offline knowledge reuse,
+reviewed package reports and confirmed removal. The card scenario also passes
+at 130% text in dark mode (26.678 s) and a 1600×2560 tablet viewport (14.01 s).
+Native screenshots of the list, expanded card, editor, empty state, sync consent
+and package report were visually inspected. Cars and package data in these
+captures are isolated synthetic fixtures, removed after the tests; these checks
+do not establish physical dongle or acoustic recognition coverage.

@@ -134,6 +134,45 @@ class VehicleUiDeviceTest {
         }
     }
 
+    @Test fun carCardsKeepSelectionAndManagementSeparate() = fixture { prefs ->
+        val first = ObdVehicle.profile(UUID.randomUUID().toString(), "Mitsubishi", "Montero", 2002, "", "")
+        val second = ObdVehicle.profile(UUID.randomUUID().toString(), "Toyota", "Camry", 2020, "4T1G11AK0LU000001", "Check the service history before starting work.")
+        val third = ObdVehicle.profile(UUID.randomUUID().toString(), "Mercedes-Benz", "Sprinter passenger van with long wheelbase", 2024, "", "")
+        VehicleStore(context, prefs.accountKey).saveVehicles(listOf(first, second, third))
+        prefs.workingVehicleId = first.id
+        navigate("vehicles")
+        find(By.text("Mitsubishi Montero")); find(By.text("Toyota Camry"))
+        assertFalse("Collapsed cars keep asset controls out of the list", device.hasObject(By.text("Car knowledge")))
+        shot("compact-cars")
+        tap("Toyota Camry")
+        assertEquals("Opening a card must not select the car", first.id, prefs.workingVehicleId)
+        find(By.text("Car knowledge")); find(By.text("Download car knowledge"))
+        find(By.text("VIN · ${second.vin}"))
+        shot("expanded-car")
+        find(By.desc("Edit Toyota Camry")).click()
+        find(By.text("Edit car"))
+        device.pressBack()
+        find(By.desc("Use Toyota Camry"))
+        assertEquals(first.id, prefs.workingVehicleId)
+        instrumentation.runOnMainSync {
+            androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).filterIsInstance<MainActivity>().single().recreate()
+        }
+        find(By.desc("Use Toyota Camry"))
+        assertEquals("Recreation preserves the expanded card without selecting it", first.id, prefs.workingVehicleId)
+        top()
+        find(By.desc("Car actions")).click()
+        tap("Sync cars")
+        find(By.text("Sync cars?"))
+        shot("sync-consent")
+        tap("Cancel")
+        find(By.desc("Use Toyota Camry")).click()
+        assertEquals(second.id, prefs.workingVehicleId)
+        navigate("vehicles")
+        tap("No car")
+        assertEquals("", prefs.workingVehicleId)
+    }
+
     @Test fun legacyCarsMigrateWithoutRewritingSavedEvidence() = fixture { prefs ->
         val original = ObdVehicle(UUID.randomUUID().toString(), "Customer order", "Toyota-Camry", 2020)
         val digest = CarKnowledgeStore.sha(prefs.accountKey.toByteArray())
@@ -229,7 +268,7 @@ class VehicleUiDeviceTest {
             assertEquals(2018, edited.year)
             assertEquals(snapshot, telemetry.session(id)!!.getJSONObject("vehicle").toString())
             top(); shot("edited-car")
-            tap("Toyota Corolla")
+            find(By.desc("Use Toyota Corolla")).click()
             assertEquals(edited.id, prefs.workingVehicleId)
             navigate("vehicles")
             tap("No car")

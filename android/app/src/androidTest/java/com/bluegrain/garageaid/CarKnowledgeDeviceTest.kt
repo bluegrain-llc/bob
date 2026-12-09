@@ -86,7 +86,7 @@ class CarKnowledgeDeviceTest {
             val variant = InstrumentationRegistry.getArguments().getString("knowledgeVariant") ?: "phone"
             val out = File(context.getExternalFilesDir(null),"car-knowledge").apply { mkdirs() }
             fun shot(name: String) { device.waitForIdle(); device.takeScreenshot(File(out,"$variant-$name.png")) }
-            tap("Car knowledge")
+            tap("${car.make} ${car.model}")
             find("Download car knowledge"); shot("missing")
             tap("Download car knowledge")
             find("Check for knowledge updates"); shot("downloaded")
@@ -94,6 +94,8 @@ class CarKnowledgeDeviceTest {
             assertNotNull(CarKnowledgeDownloads.load(context,prefs,car)); assertEquals(count,server.requestCount)
             val draft = CarKnowledgeActions.execute(context,prefs,"knowledge.report",JSONObject().put("operation","draft").put("report_id","").put("component_sha256","")
                 .put("summary","Transmission definition missing").put("details","Synthetic fixture: review these notes before submission.").put("reviewed",false)).getJSONObject("draft")
+            find("Car knowledge")
+            checkNotNull(device.findObject(By.desc("Knowledge actions for ${car.name}"))).click()
             tap("Report a package issue"); tap("Transmission definition missing")
             find("Submit private package issue"); shot("issue-review")
             tap("Submit private package issue")
@@ -101,7 +103,13 @@ class CarKnowledgeDeviceTest {
             assertTrue(CarKnowledgeReports(context,account).submitted(draft.getString("id")))
             // Return to the upper package actions without losing the saved issue.
             repeat(8) { device.findObjects(By.scrollable(true)).firstOrNull()?.scroll(Direction.UP,1f) }
+            checkNotNull(device.findObject(By.desc("Knowledge actions for ${car.name}"))).click()
             tap("Remove downloaded knowledge")
+            tap("Cancel")
+            assertNotNull("Cancelling removal retains this car's knowledge", CarKnowledgeStore(context, account).installed(car))
+            checkNotNull(device.findObject(By.desc("Knowledge actions for ${car.name}"))).click()
+            tap("Remove downloaded knowledge")
+            tap("Remove download")
             find("Download car knowledge"); shot("removed")
             assertNull(CarKnowledgeStore(context,account).installed(car))
             assertEquals(car,ObdCaptureStore(context,account).workingVehicle(prefs))

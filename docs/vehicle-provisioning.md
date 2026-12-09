@@ -68,9 +68,11 @@ is introduced.
 
 Open **Cars** from the conversation's bottom action strip or navigation menu.
 Choose **Add car**, enter Make, Model and Year, optionally enter VIN and Notes,
-then save locally. Use the row's edit icon to update a car. The camera/photo VIN
-scan controls are disabled placeholders; manual VIN entry is available. Use
-**Sync cars** to send the account's profiles, including VIN and Notes, to GarageAid.
+then save locally. Open a car card to edit its profile or manage downloaded
+knowledge. Opening a card does not select it; **Use car** selects it for new work.
+VIN entry supports manual input, reviewed camera scans, paste and dictation.
+Choose **Sync cars** from the Cars page menu and confirm to send the account's
+profiles, including VIN and Notes, to GarageAid.
 Ordinary AI context and telemetry synchronization send only the retained car ID,
 name, dataset and year. Full profile details remain in local profiles and local
 session snapshots; these transports never include their VIN or Notes.
