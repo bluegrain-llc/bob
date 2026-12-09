@@ -48,6 +48,9 @@ class VehicleUiDeviceTest {
             catch (error: StaleObjectException) { if (it == 2) throw error }
         }
     }
+    private fun assertActionDisabled(text: String) {
+        assertFalse(find(By.clickable(true).hasDescendant(By.text(text))).isEnabled)
+    }
     private fun field(label: String, value: String) {
         val control = find(By.clazz("android.widget.EditText").hasDescendant(By.desc(label)))
         control.click(); control.text = value
@@ -289,7 +292,7 @@ class VehicleUiDeviceTest {
             navigate("vehicles"); tap("Add car"); field("Make", "Toyota"); field("Model", "Camry"); field("Year", "2020")
             tap("Dictate VIN"); tap("Start dictation")
             find(By.text("Finish dictation")); shot("vin-local-dictation")
-            assertFalse(find(By.text("Save car")).isEnabled)
+            assertActionDisabled("Save car")
             top()
             tap("Cancel dictation")
             assertEquals("", VinEntryStore(context, prefs.accountKey).load().getString("vin"))
@@ -338,17 +341,18 @@ class VehicleUiDeviceTest {
         field("Make", "Toyota"); field("Model", "Camry"); field("Year", "2020")
         val entered = java.util.concurrent.CountDownLatch(1)
         val unblock = java.util.concurrent.CountDownLatch(1)
-        val lock = VehicleStore::class.java.getDeclaredField("lock").apply { isAccessible = true }.get(null)
+        val lock = requireNotNull(VehicleStore::class.java.getDeclaredField("lock").apply { isAccessible = true }.get(null))
         val blocker = Thread {
-            synchronized(lock) { entered.countDown(); check(unblock.await(30, TimeUnit.SECONDS)) }
+            synchronized(lock) { entered.countDown(); check(unblock.await(45, TimeUnit.SECONDS)) }
         }
         blocker.start()
         try {
             assertTrue(entered.await(5, TimeUnit.SECONDS))
             tap("Save car")
-            assertFalse(find(By.text("Paste VIN")).isEnabled)
-            assertFalse(find(By.text("Scan VIN with camera")).isEnabled)
-            assertFalse(find(By.text("Dictate VIN")).isEnabled)
+            top()
+            assertActionDisabled("Paste VIN")
+            assertActionDisabled("Scan VIN with camera")
+            assertActionDisabled("Dictate VIN")
             shot("vin-save-busy")
             VinEntryStore(context, prefs.accountKey).invite("save-in-flight")
             device.waitForIdle()
