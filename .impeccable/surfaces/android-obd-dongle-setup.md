@@ -145,3 +145,16 @@ STORY: Choose connection, prepare, allow contextual Android access, select an ex
 FIRST VIEWPORT: Quiet OBD app bar with Help, thin progress, short question, four connection rows and one Continue footer. Footer joins scrolling content at enlarged text. A Help sheet explains the current underlying page without changing its AI authority.
 FORM: seed: none (pinned); owner: “perfect implement it create pr and merge it when done”, approving the lightweight browser draft. Native code-led build adapts the approved composition to Android dp/sp and live observations.
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.
+
+
+Lightweight delivery: the approved composition is implemented in native Compose
+and documented in docs/design/obd-lightweight-setup.md. Existing DESIGN.md and
+design tokens are preserved and were compared against 14 phone, dark, tablet
+and 320dp/font-2 captures. The fresh independent finish reviewer returned
+`disposition: ship` for the captured native surface and bounded OBD source, with
+no material fixes; a default reviewer substituted for the unavailable specialized
+role. Eight phone regressions and the dark/tablet profile cases pass, as do the
+228 JVM tests, debug/release lint and app/instrumentation builds. Evidence is in
+.impeccable/review/obd-light-native/ and artifacts/obd-light-isolated-*.log.
+Physical adapters, live Gemini, motion and TalkBack remain outside the verdict.
+No native detector applies and no raster assets ship.

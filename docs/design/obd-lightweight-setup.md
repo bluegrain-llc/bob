@@ -134,3 +134,31 @@ USB attachments, source-labeled paired/scan inventories, unknown-outcome checks,
 stale-token rejection and durable action reservations. Saving stays separate
 from vehicle testing, diagnostic reads and uploads. Voice and camera behavior,
 provider preferences and backend configuration are unchanged.
+
+## Native verification and review
+
+Debug, release and instrumentation APK builds, all 228 Android JVM tests,
+debug/release lint, the pinned OBD SDK check and 11 release-tool tests pass.
+The combined build also passes after incorporating main's dialog-composer fix.
+Eight Android 36 phone emulator cases cover permission denial, all four profiles,
+Back/recreation, exact-target recovery, explicit vehicle testing/read/upload
+separation, bounded AI commands, stale/duplicate rejection, confirmation,
+foreground ownership and lost WebSocket replies. The all-four-profile case also
+passes with dark theme at 130% text and tablet dimensions. The first tablet run
+missed a Help tap after changing display dimensions; its unchanged rerun passes.
+
+The independent Impeccable finish review opened 14 native captures: phone entry,
+physical preparation, local Help, review, denied access, uncertain pairing and
+empty USB; dark and tablet entry/Help/review; and a 320dp-wide entry at 200% text.
+It returned `disposition: ship` with no material fixes, scoped to that captured
+native surface and its sampled source. A fresh default reviewer substituted for
+the unavailable specialized finish-review role. Report and capture evidence are
+under `.impeccable/review/obd-light-native/`; execution logs are retained in
+`artifacts/obd-light-isolated-*.log`.
+
+Comparison with root `DESIGN.md` and `.impeccable/design.json` confirms the
+existing cobalt/slate roles, Android system type, native controls, 24dp insets,
+48dp minimum targets, 640dp content bound and enlarged-text scrolling footer.
+The incumbent design authorities are preserved. Native Compose has no applicable
+HTML/CSS detector. No raster assets ship. This review does not certify physical
+adapters, live Gemini, motion or TalkBack.
