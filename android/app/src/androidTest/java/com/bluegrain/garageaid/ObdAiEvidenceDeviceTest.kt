@@ -104,6 +104,31 @@ class ObdAiEvidenceDeviceTest {
                     .put("analysis",ObdAiEvidence.captureAnalysis(JSONObject().put("request","03").put("results",JSONArray()))))
                 store.focus(savedFocus)
                 assertEquals("03",ObdTelemetryActions.context(context,prefs,dialog).getJSONObject("focused_view").getJSONObject("capture_selection").getJSONObject("analysis").getString("request"))
+
+                ObdTelemetryActions.execute(context,prefs,dialog,"obd.present",JSONObject()
+                    .put("session_id",current).put("requests",JSONObject.NULL).put("format","table")
+                    .put("focus",JSONObject().put("lens","FAULTS")))
+                val pending = JSONObject().put("capture_id","a".repeat(64)).put("event_index",4)
+                    .put("message_offset",0).put("selected_ecu","7E8").put("status","analysis_requested")
+                store.captureSelection(view.getString("id"),ObdLens.FAULTS,pending)
+                val started = store.savedView(view.getString("id"))!!
+                val otherView = store.view(dialog,earlier,"graph",emptyList())
+                    .put("revision",ObdTelemetry.focusOrder(started)+1)
+                store.writableDatabase.execSQL("UPDATE views SET document=? WHERE id=?",arrayOf(otherView.toString(),otherView.getString("id")))
+                assertEquals(otherView.getString("id"),ObdTelemetryActions.context(context,prefs,dialog).getJSONObject("focused_view").getString("id"))
+                val completed = JSONObject(pending.toString()).put("status","analyzed_saved_reply")
+                    .put("analysis",ObdAiEvidence.captureAnalysis(JSONObject().put("request","03").put("results",JSONArray())))
+                store.captureSelection(view.getString("id"),ObdLens.FAULTS,completed)
+                val retained = store.savedView(view.getString("id"))!!
+                assertEquals("analyzed_saved_reply",retained.getJSONObject("capture_selection").getString("status"))
+                assertTrue(retained.getLong("revision") > started.getLong("revision"))
+                assertEquals(ObdTelemetry.focusOrder(started),ObdTelemetry.focusOrder(retained))
+                assertEquals(otherView.getString("id"),ObdTelemetryActions.context(context,prefs,dialog).getJSONObject("focused_view").getString("id"))
+                val unchanged = retained.toString()
+                store.captureSelection(view.getString("id"),ObdLens.FAULTS,JSONObject(completed.toString()).put("event_index",9))
+                assertEquals(unchanged,store.savedView(view.getString("id"))!!.toString())
+                store.captureSelection(view.getString("id"),ObdLens.READINESS,completed)
+                assertEquals(unchanged,store.savedView(view.getString("id"))!!.toString())
                 prefs.token = "another-account-${UUID.randomUUID()}"
                 try {
                     ObdTelemetryActions.execute(context,prefs,dialog,"obd.query",query)

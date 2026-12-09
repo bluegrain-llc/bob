@@ -32,7 +32,7 @@ internal enum class ObdLens(val label: String) {
     LaunchedEffect(vehicle.id) {
         store.sessionsFor(vehicle).firstOrNull()?.let { session ->
             view = store.allViews(session.getString("id")).let { rows ->
-                (0 until rows.length()).map { rows.getJSONObject(it) }.maxByOrNull { it.optLong("revision") }
+                (0 until rows.length()).map { rows.getJSONObject(it) }.maxByOrNull { ObdTelemetry.focusOrder(it) }
             } ?: store.view(session.getString("dialog"), session.getString("id"), "summary", emptyList()).put("lens",ObdLens.OVERVIEW.name).also(store::focus)
         }
     }
@@ -102,10 +102,7 @@ internal enum class ObdLens(val label: String) {
             Text(if (lens == ObdLens.FAULTS) "Stored, pending and permanent codes are different evidence. A code does not identify a failed part. Freeze frames are historical." else "Unsupported, incomplete and unknown remain separate. Monitor completion does not establish inspection eligibility.")
             if (capture == null) Text("No saved snapshot for this car. Return to the vehicle test to acquire fault, readiness and freeze-frame replies. Continuous signals do not include these requests.")
             else ObdCapturedEvidence(prefs, captures, capture!!, lens == ObdLens.READINESS, mechanic) { selection ->
-                // A reply arriving after navigation must not restore an older lens or window.
-                view?.let { original -> store.savedView(original.getString("id")) }?.let { current ->
-                    if (current.optString("lens") == lens.name) store.focus(current.put("capture_selection",selection))
-                }
+                view?.let { store.captureSelection(it.getString("id"),lens,selection) }
             }
         }
         ObdLens.COMPARE -> {

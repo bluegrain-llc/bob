@@ -55,7 +55,7 @@ internal object ObdTelemetryActions {
         return data
     }
     fun context(context: Context,prefs: GarageAidPreferences,dialog: String?): JSONObject = ObdTelemetry(context,prefs.accountKey).use { store ->
-        val view=dialog?.let { store.views(it).maxByOrNull { v -> v.optLong("revision") } }
+        val view=dialog?.let { store.views(it).maxByOrNull { v -> ObdTelemetry.focusOrder(v) } }
         JSONObject().put("working_vehicle", runCatching { ObdCaptureStore(context,prefs.accountKey).workingVehicle(prefs)?.json() }.getOrNull() ?: JSONObject.NULL).put("active_session",ObdMonitoringService.active.value ?: JSONObject.NULL).put("sessions",store.sessions())
             .put("focused_view",view ?: JSONObject.NULL).put("visible_data",view?.let { shared(store,it) } ?: JSONObject.NULL)
     }
@@ -80,7 +80,7 @@ internal object ObdTelemetryActions {
         val metrics=(0 until requested.length()).map { id -> ObdPlan.metrics.single { it.request==requested.getString(id) } }.distinct()
         val supplied=args.optString("session_id").takeIf { it.isNotBlank() }
         val car = ObdCaptureStore(context,prefs.accountKey).workingVehicle(prefs)
-        val focusedSession = if (name == "obd.present") store.views(dialog).maxByOrNull { it.optLong("revision") }?.getString("session_id") else null
+        val focusedSession = if (name == "obd.present") store.views(dialog).maxByOrNull { ObdTelemetry.focusOrder(it) }?.getString("session_id") else null
         val id=supplied ?: focusedSession ?: ObdMonitoringService.active.value ?: car?.let { store.sessionsFor(it).firstOrNull()?.getString("id") }
         if(name=="obd.monitor" && args.getString("operation")=="stop") {
             check(id!=null) { "No OBD session is selected" }
@@ -126,7 +126,7 @@ internal object ObdTelemetryActions {
         check(stream!=null && store.session(stream)!=null) { "No saved OBD session. Request a reading first" }
         val format=args.optString("format","summary")
         require(format in setOf("graph","table","summary"))
-        val previous = if (name == "obd.present") store.views(dialog).filter { it.getString("session_id") == stream }.maxByOrNull { it.optLong("revision") } else null
+        val previous = if (name == "obd.present") store.views(dialog).filter { it.getString("session_id") == stream }.maxByOrNull { ObdTelemetry.focusOrder(it) } else null
         val view = previous?.let { JSONObject(it.toString()) } ?: JSONObject().put("session_id",stream)
         view.put("format",format)
         if (name != "obd.present" || !args.isNull("requests") || previous == null) {

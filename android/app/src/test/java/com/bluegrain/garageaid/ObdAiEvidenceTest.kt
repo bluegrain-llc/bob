@@ -65,4 +65,27 @@ class ObdAiEvidenceTest {
         assertEquals(1,summary.getInt("result_count"))
         assertEquals(0,summary.getJSONArray("results").length())
     }
+
+    @Test fun syncedAnalysisFitsTheWholeViewWithoutChangingLocalEvidence() {
+        val rows = JSONArray().put(JSONObject().put("interpretation",JSONObject().put("notes","x".repeat(100))))
+            .put(JSONObject().put("interpretation",JSONObject().put("notes","x".repeat(7_700))))
+        val analysis = ObdAiEvidence.captureAnalysis(JSONObject().put("request","03").put("observed_at","2026-12-08T12:00:00Z").put("results",rows))
+        assertEquals(2,analysis.getJSONArray("results").length())
+        val selection = JSONObject().put("capture_id","a".repeat(64)).put("event_index",4).put("message_offset",0)
+            .put("selected_ecu","7E8").put("status","analyzed_saved_reply").put("analysis",analysis)
+        val view = JSONObject().put("id",java.util.UUID.randomUUID().toString()).put("session_id",java.util.UUID.randomUUID().toString())
+            .put("dialog",java.util.UUID.randomUUID().toString()).put("revision",1_800_000_000_000L).put("format","graph")
+            .put("requests",JSONArray(List(24) { "0105" })).put("lens","FAULTS").put("audience","mechanic").put("capture_selection",selection)
+        val original = view.toString()
+        assertTrue(original.toByteArray().size > 8_192)
+        val synced = ObdAiEvidence.syncedView(view)
+        assertTrue(synced.toString().toByteArray().size <= 8_192)
+        val retained = synced.getJSONObject("capture_selection")
+        assertEquals(selection.getString("capture_id"),retained.getString("capture_id"))
+        assertEquals(4,retained.getInt("event_index"))
+        assertTrue(retained.getJSONObject("analysis").getBoolean("truncated"))
+        assertEquals(2,retained.getJSONObject("analysis").getInt("result_count"))
+        assertEquals(1,retained.getJSONObject("analysis").getJSONArray("results").length())
+        assertEquals(original,view.toString())
+    }
 }

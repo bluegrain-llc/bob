@@ -7,6 +7,15 @@ import org.json.JSONObject
 internal object ObdAiEvidence {
     fun sample(row: JSONObject): JSONObject = JSONObject(row.toString()).apply { remove("raw_reply") }
 
+    fun syncedView(view: JSONObject): JSONObject = JSONObject(view.toString()).apply {
+        val analysis = optJSONObject("capture_selection")?.optJSONObject("analysis") ?: return@apply
+        val results = analysis.optJSONArray("results") ?: return@apply
+        while (toString().toByteArray().size > 8_192 && results.length() > 0) {
+            results.remove(results.length() - 1)
+            analysis.put("truncated",true)
+        }
+    }
+
     fun window(rows: List<JSONObject>, checks: JSONArray, limit: Int = 40): JSONObject {
         require(limit in 1..100)
         val retained = rows.takeLast(limit).map(::sample).toMutableList()
