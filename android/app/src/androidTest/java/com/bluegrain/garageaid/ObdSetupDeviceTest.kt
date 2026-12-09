@@ -22,7 +22,7 @@ class ObdSetupDeviceTest {
     private fun scrollPage(direction: Direction) {
         val x = device.displayWidth / 2
         val upper = device.displayHeight * 2 / 5
-        val lower = device.displayHeight * 3 / 4
+        val lower = device.displayHeight * 2 / 3 // Stay above the three-action recovery footer.
         device.swipe(x, if (direction == Direction.DOWN) lower else upper,
             x, if (direction == Direction.DOWN) upper else lower, 18)
         android.os.SystemClock.sleep(80)
@@ -354,13 +354,39 @@ class ObdSetupDeviceTest {
         assertEquals(0, backend.requestCount)
     }
 
-    @Test fun explicitVehicleTestReadAndSavedEvidenceUseSeparatePagesWithoutAutomaticEffects() = fixture { prefs, activity, backend ->
+    @Test fun restoredSnapshotRecoveryUsesLocalHelpAndRejectsChangedAdapter() = fixture { prefs, _, backend ->
+        val receipt = DongleReceipt("tcp", "Recovery fixture", "", "127.0.0.1", "35000", 115200)
+        val draft = DongleDraft(transport = "tcp", adapter = receipt.adapter, host = receipt.host, port = receipt.port,
+            wifiAcknowledged = true, receipt = receipt)
+        prefs.saveObdConnection(draft)
+        val car = ObdVehicle(java.util.UUID.randomUUID().toString(), "Montero fixture", "Mitsubishi-Montero", 2002)
+        val store = ObdCaptureStore(context, prefs.accountKey)
+        store.saveVehicles(listOf(car))
+        val saved = store.save(car, ObdRead(emptyList(), true, ObdEcu(3, "486B00"),
+            ObdPlan.metrics.map { ObdResult(it.request, "not_attempted") }, listOf(
+                ObdSetupEvent("2026-12-08T00:00:00Z", "ATD", "OK\r", true),
+                ObdSetupEvent("2026-12-08T00:00:01Z", "0100", "SEARCHING...\rUNABLE TO CONNECT\r", true),
+                ObdSetupEvent("2026-12-08T00:00:02Z", "ATDPN", "A0\r", true)),
+            "Vehicle protocol could not be identified"), draft.target + "|")
+        recreate(); find("Your adapter is configured"); tap("Vehicle & readings"); tap("Latest saved capture")
+        find("Adapter could not connect to the vehicle"); find("Retry snapshot"); shot("saved-failure")
+        assertEquals(saved.toString(), store.load()!!.toString()); assertEquals(0, backend.requestCount)
+        tap("Help"); find("Help with vehicle setup"); find("Ask AI for setup help"); shot("saved-help")
+        assertEquals(0, backend.requestCount)
+        tap("Return to vehicle setup")
+        prefs.saveObdConnection(draft.copy(port = "35001", receipt = receipt.copy(port = "35001")))
+        recreate(); find("Test vehicle connection again")
+        assertNull(freshSetupNode(device, By.text("Retry snapshot"), 300)); shot("changed-adapter-scrolled")
+        assertEquals(saved.toString(), store.load()!!.toString()); assertEquals(0, backend.requestCount)
+    }
+
+    @Test fun explicitVehicleTestFailedSnapshotRecoveryAndUploadRemainSeparateAndExplicit() = fixture { prefs, _, backend ->
         val socket = ServerSocket(0)
         val commands = Collections.synchronizedList(mutableListOf<String>())
         val executor = Executors.newSingleThreadExecutor()
         val releaseDiscovery = java.util.concurrent.CountDownLatch(1)
         val serving = executor.submit {
-            repeat(2) {
+            repeat(3) { attempt ->
                 socket.accept().use { client ->
                     val input = client.getInputStream(); val output = client.getOutputStream()
                     while (true) {
@@ -375,9 +401,9 @@ class ObdSetupDeviceTest {
                         val cmd = command.toString(); commands += cmd
                         if (commands.size == 1) releaseDiscovery.await(20, java.util.concurrent.TimeUnit.SECONDS)
                         val response = when {
-                            cmd == "ATDPN" -> "A6\r"
+                            cmd == "ATDPN" -> if (attempt == 1) "A0\r" else "A6\r"
                             cmd.startsWith("AT") -> "OK\r"
-                            cmd == "0100" -> "7E8 06 41 00 00 00 00 00\r"
+                            cmd == "0100" -> if (attempt == 1) "SEARCHING...\rUNABLE TO CONNECT\r\r" else "7E8 06 41 00 00 00 00 00\r"
                             else -> "NO DATA\r"
                         }
                         output.write((response + ">").toByteArray(Charsets.US_ASCII)); output.flush()
@@ -408,14 +434,39 @@ class ObdSetupDeviceTest {
             assertEquals(10, commands.size)
             tap("ECU 7E8"); tap("Review read plan"); find("A bounded diagnostic snapshot"); shot("read-plan")
             assertEquals(10, commands.size)
-            tap("Read and save on phone"); find("Evidence stays on your phone"); shot("capture")
+            tap("Read and save on phone"); find("Adapter could not connect to the vehicle")
+            find("No parameters were read."); shot("snapshot-failed")
+            assertEquals(20, commands.size); assertEquals(0, backend.requestCount)
+            val store = ObdCaptureStore(context, prefs.accountKey)
+            val failed = checkNotNull(store.load())
+            val original = failed.toString()
+            assertNotNull(store.retryTarget(failed))
+            assertNull(ObdCaptureStore(context, prefs.accountKey + "-other").retryTarget(failed))
+            assertEquals(24, failed.getJSONObject("acquisition").getJSONArray("results").length())
+            assertNull(freshSetupNode(device, By.textContains(": not attempted"), 300))
+            tap("Show capture details"); find("SEARCHING...\nUNABLE TO CONNECT"); shot("snapshot-details-scrolled")
+            tap("Hide capture details")
+            tap("Help")
+            find("Help with vehicle setup"); find("Ask AI for setup help"); shot("snapshot-help")
+            assertEquals(0, backend.requestCount)
+            tap("Return to vehicle setup")
+            recreate()
+            find("Adapter could not connect to the vehicle"); find("Retry snapshot"); shot("snapshot-restored")
+            assertEquals(20, commands.size); assertEquals(original, store.load()!!.toString())
+            tap("Return to vehicles"); tap("Latest saved capture")
+            find("Adapter could not connect to the vehicle"); find("Retry snapshot")
+            assertEquals(20, commands.size)
+            tap("Retry snapshot"); find("Capture saved on your phone"); shot("capture")
+            assertEquals("7E8", store.load()!!.getJSONObject("acquisition").getString("ecu"))
+            assertFalse(store.load()!!.getJSONObject("acquisition").getBoolean("interrupted"))
+            assertNotEquals(original, store.load()!!.toString())
+            assertTrue(File(context.filesDir, "obd").walkTopDown().any { it.isFile && it.name.matches(Regex("[a-f0-9]{64}\\.json")) && it.readText() == original })
             assertTrue(commands.contains("0902")); assertTrue(commands.contains("0A"))
             assertFalse(commands.any { it in setOf("04", "08") })
             val completeCount = commands.size
             recreate()
             find("Saved capture"); find("Send capture to GarageAid")
             assertEquals(completeCount, commands.size); assertEquals(0, backend.requestCount)
-            val store = ObdCaptureStore(context, prefs.accountKey)
             val prior = store.beginUpload(checkNotNull(store.load()))
             recreate(); find("Check upload status"); shot("upload-unknown-scrolled")
             assertEquals(0, backend.requestCount)

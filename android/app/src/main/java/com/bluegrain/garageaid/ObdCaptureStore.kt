@@ -21,8 +21,8 @@ internal data class ObdVehicle(val id: String, val name: String, val dataset: St
 }
 
 /** Pending upload is scoped to the configured backend account. */
-internal class ObdCaptureStore(context: Context, account: String) {
-    private val directory = File(context.filesDir, "obd/${digest(account.toByteArray())}")
+internal class ObdCaptureStore(private val directory: File) {
+    constructor(context: Context, account: String) : this(File(context.filesDir, "obd/${digest(account.toByteArray())}"))
     private val pending get() = AtomicFile(File(directory, "pending.json"))
     private val garage get() = AtomicFile(File(directory, "vehicles.json"))
     fun vehicles(): List<ObdVehicle> {
@@ -60,7 +60,13 @@ internal class ObdCaptureStore(context: Context, account: String) {
         val accepted = JSONObject(state.toString()).put("status", "complete").put("receipt", receipt)
         write(uploadFile(capture), accepted.toString().toByteArray(Charsets.UTF_8))
     }
-    fun save(vehicle: ObdVehicle, read: ObdRead): JSONObject {
+    private fun retryFile(capture: JSONObject) = AtomicFile(File(directory, "retry-${digest(capture.toString().toByteArray(Charsets.UTF_8))}.json"))
+    fun retryTarget(capture: JSONObject): String? = retryFile(capture).let { file ->
+        if (!file.baseFile.exists()) null else try {
+            JSONObject(file.openRead().use { it.readBytes().toString(Charsets.UTF_8) }).getString("target")
+        } catch (_: Exception) { null } // Unreadable context requires an explicit new discovery.
+    }
+    fun save(vehicle: ObdVehicle, read: ObdRead, retryTarget: String? = null): JSONObject {
         ObdVehicle.from(vehicle.json())
         val events = JSONArray()
         read.events.forEach { event -> events.put(JSONObject().put("observed_at", event.observedAt)
@@ -85,6 +91,9 @@ internal class ObdCaptureStore(context: Context, account: String) {
         require(bytes.size <= 256 * 1024)
         // Previous captures survive failed upload and later captures in private app storage.
         write(AtomicFile(File(directory, "${digest(bytes)}.json")), bytes)
+        // Keep connection identity private and outside the immutable upload schema.
+        if (retryTarget != null && read.selectedEcu != null)
+            write(retryFile(capture), JSONObject().put("target", retryTarget).toString().toByteArray(Charsets.UTF_8))
         write(pending, bytes)
         return capture
     }

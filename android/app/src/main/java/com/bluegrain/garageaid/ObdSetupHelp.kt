@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /** Contextual questions are read-only. Pairing, permissions and reads use their own controls. */
-@Composable internal fun ObdSetupHelp(prefs: GarageAidPreferences, snapshot: () -> JSONObject) {
+@Composable internal fun ObdSetupHelp(prefs: GarageAidPreferences, localRecovery: String? = null, snapshot: () -> JSONObject) {
     val context = LocalContext.current
     val client = remember(prefs.accountKey) { SetupGuideClient(context, prefs, "OBD connection guide") }
     val scope = rememberCoroutineScope()
@@ -30,7 +30,7 @@ import org.json.JSONObject
     if (!expanded) return
     OutlinedTextField(question, { question = it.take(2000) }, enabled = !busy,
         label = { Text("Ask AI about dongle setup") }, modifier = Modifier.fillMaxWidth(),
-        supportingText = { Text("Sends your question and adapter setup status to AI. Use the connection controls to pair or grant access.") })
+        supportingText = { Text("Sends your question, adapter setup status and a saved failure summary when available to AI. Raw vehicle replies and VIN are excluded from that summary. AI cannot start reads or uploads here.") })
     TextButton(enabled = question.isNotBlank() && !busy, modifier = Modifier.heightIn(min = 48.dp), onClick = {
         val asked = question
         val state = snapshot()
@@ -38,11 +38,11 @@ import org.json.JSONObject
         scope.launch {
             try {
                 reply = client.askContext(asked, client.available(), JSONObject()
-                    .put("step_title", "Connect and pair an OBD dongle").put("obd", state)
+                    .put("step_title", if (state.has("saved_capture")) "Understand a saved vehicle snapshot" else "Connect and pair an OBD dongle").put("obd", state)
                     .put("explanation", "Choose an adapter profile. Classic Bluetooth: allow access, find the adapter, select it, then Pair selected adapter and respond in Android using the documented PIN if required. OBDLink CX BLE has no physical Pair button: choose the CX in app and Connect selected CX; Android may ask to pair when its service is opened. Wi-Fi: Open Android Wi-Fi settings, join the adapter network and enter its documented IPv4 address and TCP port. USB: select a supported FTDI device, allow Android USB access and explicitly confirm the documented serial rate. Pairing/access does not establish a vehicle connection. After connection setup, save/select a vehicle, explicitly Test vehicle connection, select an ECU, review the read plan, then Read and save on phone. Sending a capture is separate. Never guess a PIN or unsupported profile. Explain the actual operation_status and a specific recovery step. You cannot apply settings or invoke actions in this read-only guide."))
             } catch (_: Exception) {
                 currentCoroutineContext().ensureActive()
-                reply = "AI help is unavailable. Classic Bluetooth: allow access, scan, select your dongle, then pair in Android. CX BLE has no Pair button: select it in the app and connect its service. For Wi-Fi, join the dongle’s network and use its documented address/port. For USB, choose a supported FTDI adapter and grant access. Your choices are kept; nothing was retried."
+                reply = "AI help is unavailable. ${localRecovery ?: "Use the local vehicle setup instructions and adapter connection controls."} Your choices and saved evidence are kept; nothing was retried."
             } finally { busy = false }
         }
     }) { Text(if (busy) "Asking AI…" else "Ask AI") }

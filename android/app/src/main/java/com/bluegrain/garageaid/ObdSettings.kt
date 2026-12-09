@@ -76,6 +76,8 @@ private enum class ReadingPage(val title: String) {
     var loaded by remember { mutableStateOf(false) }
     var reportsOpen by rememberSaveable { mutableStateOf(false) }
     var pending by remember(account) { mutableStateOf<JSONObject?>(null) }
+    var retryContext by remember(account) { mutableStateOf<Pair<String, String?>?>(null) }
+    var detailsExpanded by rememberSaveable(account, pending?.toString()) { mutableStateOf(false) }
     var uploadState by remember(account) { mutableStateOf<JSONObject?>(null) }
     var uploadLoaded by remember(account) { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
@@ -84,9 +86,14 @@ private enum class ReadingPage(val title: String) {
     var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val selected = cars.firstOrNull { it.id == selectedId }
     val adapterReady = connection.ready && connection.savedCurrent
+    val recovery = pending?.let { ObdCaptureRecovery(it) }
+    val retryTarget = retryContext?.takeIf { it.first == pending?.toString() }?.second
+    val retryEcu = pending?.let { obdRetryEcu(it, retryTarget, connection.retryIdentity, selected) }
     fun connector(): ObdConnector = connection.connector()
     LaunchedEffect(pending) {
+        retryContext = null
         uploadLoaded = false
+        retryContext = pending?.let { capture -> withContext(Dispatchers.IO) { capture.toString() to store.retryTarget(capture) } }
         uploadState = pending?.let { withContext(Dispatchers.IO) { store.uploadState(it) } }
         uploadLoaded = true
     }
@@ -171,22 +178,28 @@ private enum class ReadingPage(val title: String) {
             } finally { busy = false }
         }
     }
-    fun read() {
+    fun read(retry: Boolean) {
         val car = selected ?: return
-        val selectedEcu = ecu ?: return
-        if (!connection.ready || busy) return
+        connection.refresh()
+        val selectedEcu = (if (retry) pending?.let { obdRetryEcu(it, retryTarget, connection.retryIdentity, car) } else ecu) ?: return
+        if (!connection.ready || !connection.savedCurrent || busy || prefs.accountKey != account) return
+        val target = connection.fingerprint
+        val retryIdentity = connection.retryIdentity
         busy = true; error = false; status = "Connecting to the adapter…"
         job = scope.launch {
             try {
-                val read = ObdReader.snapshot(connector(), selectedEcu,
+                ObdReader.snapshot(connector(), selectedEcu,
                     progress = { message -> scope.launch { status = message } },
                     onRetained = { partial ->
-                        pending = withContext(Dispatchers.IO) { store.save(car, partial) }
-                        if (partial.interrupted) status = "Partial capture saved, including any unfinished reply."
+                        val saved = withContext(Dispatchers.IO) { store.save(car, partial, retryIdentity) }
+                        if (prefs.accountKey == account) {
+                            pending = saved
+                            page = ReadingPage.CAPTURE
+                        }
                     })
-                error = read.interrupted
-                status = if (read.interrupted) "${read.failure ?: "Read interrupted"}. Received replies and setup attempts are saved on your phone."
-                    else "Capture saved on your phone. Sending it to GarageAid is a separate action."
+                check(connection.fingerprint == target && prefs.accountKey == account) { "The adapter changed. Run a new vehicle test." }
+                error = false
+                status = ""
                 page = ReadingPage.CAPTURE
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive(); error = true
@@ -220,9 +233,20 @@ private enum class ReadingPage(val title: String) {
                         else DongleAction("Review adapter connection", onClick = dismiss)
                     ReadingPage.RESULTS -> if (discovered != null && discovered!!.ecus.isNotEmpty()) DongleAction("Review read plan", ecu != null) { status = ""; page = ReadingPage.PLAN }
                         else DongleAction("Return to vehicle test") { page = ReadingPage.PREPARE }
-                    ReadingPage.PLAN -> if (ecu != null && adapterReady) DongleAction("Read and save on phone", loaded, ::read)
+                    ReadingPage.PLAN -> if (ecu != null && adapterReady) DongleAction("Read and save on phone", loaded) { read(false) }
                         else DongleAction("Return to vehicle test") { page = ReadingPage.PREPARE }
-                    ReadingPage.CAPTURE -> OutlinedButton(onClick = { page = ReadingPage.VEHICLE }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Return to vehicles") }
+                    ReadingPage.CAPTURE -> {
+                        if (recovery?.interrupted == true) {
+                            if (retryEcu != null && adapterReady) {
+                                DongleAction("Retry snapshot", loaded) { read(true) }
+                                TextButton(onClick = { status = ""; page = ReadingPage.PREPARE }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Test vehicle connection again") }
+                            }
+                            else DongleAction(if (adapterReady) "Test vehicle connection again" else "Review adapter connection", loaded) {
+                                if (adapterReady) { status = ""; page = ReadingPage.PREPARE } else dismiss()
+                            }
+                        }
+                        OutlinedButton(onClick = { status = ""; page = ReadingPage.VEHICLE }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Return to vehicles") }
+                    }
                     ReadingPage.HELP -> OutlinedButton(onClick = ::back, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Return to vehicle setup") }
                 }
             }) {
@@ -279,74 +303,94 @@ private enum class ReadingPage(val title: String) {
                     Text("This action does not clear fault codes or upload data. Sending the saved capture requires another action.", style = MaterialTheme.typography.bodySmall)
                 }
                 ReadingPage.CAPTURE -> {
-                    DongleHeading("Evidence stays on your phone", "Inspect the latest capture below. An interrupted capture keeps the replies and setup attempts already received.")
                     if (pending == null) DongleNote("No local capture is available.")
-            if (pending != null) {
-                pending!!.optJSONObject("acquisition")?.let { acquisition ->
-                    val hasSelection = !acquisition.isNull("ecu")
-                    val selection = if (hasSelection) "ECU ${acquisition.getString("ecu")}" else "Discovery · no ECU selected"
-                    val protocol = if (acquisition.isNull("protocol")) "protocol not confirmed" else "protocol ${acquisition.getInt("protocol")}"
-                    Text("$selection · $protocol · " + if (acquisition.getBoolean("interrupted")) "Interrupted capture"
-                        else if (hasSelection) "Read plan finished" else "Discovery complete")
-                    acquisition.optString("failure").takeIf { it.isNotEmpty() && it != "null" }?.let { Text(it) }
-                    acquisition.optJSONArray("setup_events")?.let { Text("Setup command attempts retained: ${it.length()}", style = MaterialTheme.typography.bodySmall) }
-                    val rows = acquisition.getJSONArray("results")
-                    for (index in 0 until if (hasSelection) rows.length() else 0) {
-                        val row = rows.getJSONObject(index)
-                        val label = ObdPlan.metrics.firstOrNull { it.request == row.getString("request") }?.name ?: row.getString("request")
-                        Text("$label: ${row.getString("status").replace('_', ' ')}", style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                Text(pending!!.getJSONObject("vehicle").let { v ->
-                    val carName = cars.firstOrNull { it.reference == v.getString("reference") }?.name
-                    "Latest capture: ${carName ?: v.getString("reference")} · ${v.getString("dataset")} · ${v.getInt("year")} · ${pending!!.getJSONArray("events").length()} replies"
-                }, style = MaterialTheme.typography.bodySmall)
-                if (!uploadLoaded) Text("Checking locally saved upload status…")
-                else if (uploadState?.optString("status") == "complete") Text("Upload confirmed. The local copy is retained. No second upload was sent.")
-                else OutlinedButton(enabled = loaded && uploadLoaded && !busy && !syncing && prefs.serverUrl.isNotBlank() && prefs.token.isNotBlank(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
-                    val capture = pending ?: return@OutlinedButton
-                    val prior = uploadState
-                    busy = true; error = false; status = if (prior != null) "Checking the existing upload…" else "Sending the saved capture…"
-                    job = scope.launch {
-                        val client = BackendClient(prefs)
-                        try {
-                            check(prefs.accountKey == account) { "The account changed. Open OBD-II again." }
-                            if (prior != null && prior.optString("status") != "not_found") {
-                                val checked = JSONObject(withTimeout(5000) { client.json("/v1/diagnostics/capture-uploads/${prior.getString("id")}") })
-                                if (checked.optString("status") == "complete") {
-                                    withContext(Dispatchers.IO) { store.uploadAccepted(capture, prior, checked.getJSONObject("receipt")) }
-                                    uploadState = withContext(Dispatchers.IO) { store.uploadState(capture) }
-                                    status = "Original upload confirmed. No second upload was sent."
-                                } else if (checked.optString("status") == "not_found") {
-                                    withContext(Dispatchers.IO) { store.uploadMissing(capture, prior) }
-                                    uploadState = withContext(Dispatchers.IO) { store.uploadState(capture) }
-                                    status = "The server has no accepted upload for this request. You can explicitly retry the saved capture; its original request ID is kept."
-                                } else status = "Upload outcome is not confirmed. The capture is saved locally; no upload was repeated."
-                                return@launch
+                    if (pending != null) {
+                        recovery?.let { saved ->
+                            DongleHeading(saved.title, saved.explanation)
+                            if (saved.interrupted) {
+                                DongleNote(saved.recovery, true)
+                                if (retryEcu != null && adapterReady) Text("Retry uses the same vehicle and previously selected ECU. It opens a fresh connection and checks protocol and ECU support again.", style = MaterialTheme.typography.bodySmall)
+                                else Text("Test again to select a current ECU. Adapter changes or missing retry context require a new test.", style = MaterialTheme.typography.bodySmall)
                             }
-                            val reference = capture.getJSONObject("vehicle").getString("reference")
-                            if (reference.startsWith("vehicle:")) {
-                                val car = cars.firstOrNull { it.reference == reference } ?: throw IllegalStateException("The capture car was not found. Refresh the list.")
-                                client.json("/v1/diagnostics/vehicles", car.json())
+                            Text(saved.parameterSummary, style = MaterialTheme.typography.titleMedium)
+                            Text(saved.protocolSummary, style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { detailsExpanded = !detailsExpanded }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(if (detailsExpanded) "Hide capture details" else "Show capture details")
                             }
-                            check(prefs.accountKey == account) { "The account changed. Open OBD-II again." }
-                            val operation = withContext(Dispatchers.IO) { if (prior != null) store.resumeUpload(capture, prior) else store.beginUpload(capture) }
-                            uploadState = operation
-                            val receipt = JSONObject(client.json("/v1/diagnostics/captures?upload_id=${operation.getString("id")}", capture))
-                            withContext(Dispatchers.IO) { store.uploadAccepted(capture, operation, receipt) }
-                            uploadState = withContext(Dispatchers.IO) { store.uploadState(capture) }
-                            status = "The capture is available to GarageAid for analysis. ID: ${receipt.getString("capture_id")}. The local copy is retained."
-                        } catch (e: Exception) {
-                            currentCoroutineContext().ensureActive(); error = true; status = e.obdMessage("The result is not confirmed. Check upload status before another attempt. The local capture is safe.")
-                        } finally { client.close(); busy = false }
+                            if (detailsExpanded) {
+                                saved.failure.takeIf { it.isNotBlank() }?.let { Text("Reader: $it", style = MaterialTheme.typography.bodySmall) }
+                                Text("Setup command attempts retained: ${saved.setup.length()}", style = MaterialTheme.typography.titleSmall)
+                                for (index in 0 until saved.setup.length()) {
+                                    val attempt = saved.setup.getJSONObject(index)
+                                    Text("${attempt.optString("command")} · ${if (attempt.optBoolean("complete")) "complete reply" else "unfinished reply"}", style = MaterialTheme.typography.titleSmall)
+                                    Text(attempt.optString("text").trim().replace('\r', '\n').ifBlank { "No response received" }, style = MaterialTheme.typography.bodySmall)
+                                }
+                                val rows = saved.acquisition.optJSONArray("results")
+                                for (index in 0 until (rows?.length() ?: 0)) {
+                                    val row = rows!!.getJSONObject(index)
+                                    val label = ObdPlan.metrics.firstOrNull { it.request == row.optString("request") }?.name ?: row.optString("request")
+                                    Text("$label: ${row.optString("status").replace('_', ' ')}", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                        Text(pending!!.getJSONObject("vehicle").let { v ->
+                            val carName = cars.firstOrNull { it.reference == v.getString("reference") }?.name
+                            "Latest capture: ${carName ?: v.getString("reference")} · ${v.getString("dataset")} · ${v.getInt("year")} · ${pending!!.getJSONArray("events").length()} replies"
+                        }, style = MaterialTheme.typography.bodySmall)
+                        if (!uploadLoaded) Text("Checking locally saved upload status…")
+                        else if (uploadState?.optString("status") == "complete") Text("Upload confirmed. The local copy is retained. No second upload was sent.")
+                        else OutlinedButton(enabled = loaded && uploadLoaded && !busy && !syncing && prefs.serverUrl.isNotBlank() && prefs.token.isNotBlank(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+                            val capture = pending ?: return@OutlinedButton
+                            val prior = uploadState
+                            busy = true; error = false; status = if (prior != null) "Checking the existing upload…" else "Sending the saved capture…"
+                            job = scope.launch {
+                                val client = BackendClient(prefs)
+                                try {
+                                    check(prefs.accountKey == account) { "The account changed. Open OBD-II again." }
+                                    if (prior != null && prior.optString("status") != "not_found") {
+                                        val checked = JSONObject(withTimeout(5000) { client.json("/v1/diagnostics/capture-uploads/${prior.getString("id")}") })
+                                        if (checked.optString("status") == "complete") {
+                                            withContext(Dispatchers.IO) { store.uploadAccepted(capture, prior, checked.getJSONObject("receipt")) }
+                                            uploadState = withContext(Dispatchers.IO) { store.uploadState(capture) }
+                                            status = "Original upload confirmed. No second upload was sent."
+                                        } else if (checked.optString("status") == "not_found") {
+                                            withContext(Dispatchers.IO) { store.uploadMissing(capture, prior) }
+                                            uploadState = withContext(Dispatchers.IO) { store.uploadState(capture) }
+                                            status = "The server has no accepted upload for this request. You can explicitly retry the saved capture; its original request ID is kept."
+                                        } else status = "Upload outcome is not confirmed. The capture is saved locally; no upload was repeated."
+                                        return@launch
+                                    }
+                                    val reference = capture.getJSONObject("vehicle").getString("reference")
+                                    if (reference.startsWith("vehicle:")) {
+                                        val car = cars.firstOrNull { it.reference == reference } ?: throw IllegalStateException("The capture car was not found. Refresh the list.")
+                                        client.json("/v1/diagnostics/vehicles", car.json())
+                                    }
+                                    check(prefs.accountKey == account) { "The account changed. Open OBD-II again." }
+                                    val operation = withContext(Dispatchers.IO) { if (prior != null) store.resumeUpload(capture, prior) else store.beginUpload(capture) }
+                                    uploadState = operation
+                                    val receipt = JSONObject(client.json("/v1/diagnostics/captures?upload_id=${operation.getString("id")}", capture))
+                                    withContext(Dispatchers.IO) { store.uploadAccepted(capture, operation, receipt) }
+                                    uploadState = withContext(Dispatchers.IO) { store.uploadState(capture) }
+                                    status = "The capture is available to GarageAid for analysis. ID: ${receipt.getString("capture_id")}. The local copy is retained."
+                                } catch (e: Exception) {
+                                    currentCoroutineContext().ensureActive(); error = true; status = e.obdMessage("The result is not confirmed. Check upload status before another attempt. The local capture is safe.")
+                                } finally { client.close(); busy = false }
+                            }
+                        }) { Text(when (uploadState?.optString("status")) { null -> "Send capture to GarageAid"; "not_found" -> "Retry saved capture upload"; else -> "Check upload status" }) }
                     }
-                }) { Text(when (uploadState?.optString("status")) { null -> "Send capture to GarageAid"; "not_found" -> "Retry saved capture upload"; else -> "Check upload status" }) }
-            }
 
                 }
                 ReadingPage.HELP -> {
                     DongleHeading("Help with vehicle setup", "Use the local steps to select a vehicle, test ECU support, review the read plan and save evidence. AI explanations cannot start a read or upload.")
-                    ObdSetupHelp(prefs) { connection.snapshot().put("operation_status", status).put("vehicle_page", helpReturn.name) }
+                    val saved = recovery.takeIf { helpReturn == ReadingPage.CAPTURE }
+                    if (saved?.interrupted == true) {
+                        DongleNote("${saved.title}. ${saved.explanation}", true)
+                        Text(saved.recovery)
+                    } else Text("Check vehicle power, test ECU support, select an ECU and review the read plan before reading. Pairing alone does not confirm vehicle communication.")
+                    ObdSetupHelp(prefs, saved?.recovery) {
+                        connection.snapshot().put("operation_status", status.ifBlank { saved?.title.orEmpty() })
+                            .put("vehicle_page", helpReturn.name).also { state -> saved?.let { state.put("saved_capture", it.helpSnapshot()) } }
+                    }
                 }
             }
         }
