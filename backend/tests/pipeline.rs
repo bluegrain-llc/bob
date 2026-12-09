@@ -7873,3 +7873,112 @@ async fn invalid_document_payloads_are_rejected_before_model_execution() {
     }
     f.assert_clean();
 }
+
+#[tokio::test]
+async fn malformed_mutable_device_context_is_rejected_before_actions() {
+    use serde_json::json;
+    let f = Fixture::with_key(
+        "raise Exception('model must not run')",
+        Duration::ZERO,
+        StatusCode::OK,
+        "",
+    )
+    .await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    for context in [
+        json!([]),
+        json!({"settings":false}),
+        json!({"settings":[]}),
+        json!({"capabilities":"invalid"}),
+    ] {
+        let mut body = f.turn_body(device, session, 1, "Select the front camera");
+        body["device_context"] = context;
+        assert_eq!(
+            f.post_json("/v1/turns", body).await.status(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+    let db = rusqlite::Connection::open(f.config.work_root.with_extension("sqlite3")).unwrap();
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM turns", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM tools", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+}
+
+#[tokio::test]
+async fn maximum_obd_sequence_is_visible_without_an_explicit_cursor() {
+    use serde_json::{Value, json};
+    let f = Fixture::with_key("", Duration::ZERO, StatusCode::OK, "").await;
+    let dialog = uuid::Uuid::new_v4();
+    f.session(dialog, false).await;
+    let path = format!("/v1/obd/sessions/{}", uuid::Uuid::new_v4());
+    let sample = json!({"seq":i64::MAX,"observed_at":"2026-12-08T12:00:00Z","request":"0105","raw_reply":"NO DATA","status":"no_data"});
+    let body = json!({"schema_version":1,"dialog":dialog,"state":"complete","samples":[sample]});
+    assert_eq!(f.post_json(&path, body).await.status(), StatusCode::OK);
+    let client = reqwest::Client::new();
+    let read = |suffix: &str| {
+        client
+            .get(format!("{}{path}{suffix}", f.url))
+            .bearer_auth(&f.config.bearer_token)
+            .send()
+    };
+    let page: Value = read("")
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(page["samples"], json!([sample]));
+    assert_eq!(page["checks"][0]["seq"], i64::MAX);
+    let previous: Value = read(&format!("?before={}", i64::MAX))
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(previous["samples"], json!([]));
+    assert_eq!(previous["checks"], json!([]));
+}
+
+#[tokio::test]
+async fn failed_capture_retention_releases_only_the_retryable_reservation() {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        use serde_json::{Value, json};
+        let f = Fixture::new("", Duration::ZERO, StatusCode::OK).await;
+        let root = f.config.diagnostics_data_root.as_ref().unwrap();
+        std::fs::create_dir_all(root).unwrap();
+        let body = json!({"schema_version":1,"origin":"local_reader_unverified","vehicle":{"reference":"car","dataset":"Ford-F-150","year":2000},"adapter":"ELM TCP, unverified","events":[{"observed_at":"2026-12-07T12:00:00Z","protocol":6,"request":"010C","text":"NO DATA\r"}]});
+        for obstruction in ["captures", "phone-captures.sqlite3"] {
+            let blocked = root.join(obstruction);
+            if blocked.exists() { std::fs::remove_file(&blocked).unwrap(); }
+            if obstruction == "captures" {
+                std::fs::write(&blocked, "not a directory").unwrap();
+            } else {
+                std::fs::create_dir(&blocked).unwrap();
+            }
+            let id = uuid::Uuid::new_v4();
+            let path = format!("/v1/diagnostics/captures?upload_id={id}");
+            assert_eq!(f.post_json(&path, body.clone()).await.status(), StatusCode::SERVICE_UNAVAILABLE);
+            let status: Value = reqwest::Client::new().get(format!("{}/v1/diagnostics/capture-uploads/{id}", f.url))
+                .bearer_auth(&f.config.bearer_token).send().await.unwrap().json().await.unwrap();
+            assert_eq!(status["status"], "not_found");
+            if obstruction == "captures" { std::fs::remove_file(blocked).unwrap(); } else { std::fs::remove_dir(blocked).unwrap(); }
+            let receipt: Value = f.post_json(&path, body.clone()).await.error_for_status().unwrap().json().await.unwrap();
+            let repeat: Value = f.post_json(&path, body.clone()).await.error_for_status().unwrap().json().await.unwrap();
+            assert_eq!(repeat, receipt);
+        }
+    }).await.expect("capture retry exceeded its local deadline");
+}

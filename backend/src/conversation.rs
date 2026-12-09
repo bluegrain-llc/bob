@@ -384,6 +384,7 @@ pub(super) async fn run_turn(
         || b.text.is_some() == b.audio.is_some()
         || b.attachments.len() > 4
         || b.device_context.to_string().len() > 100_000
+        || !valid_device_context(&b.device_context)
     {
         return Err(invalid());
     }
@@ -713,13 +714,6 @@ pub(super) async fn run_turn(
                     }
                 }
             };
-            #[derive(Deserialize)]
-            #[serde(deny_unknown_fields)]
-            struct Output {
-                answer: String,
-                tool: String,
-                arguments: String,
-            }
             let output: Output = serde_json::from_str(&raw).map_err(storage)?;
             answer = output.answer;
             if output.tool == "none" {
@@ -837,23 +831,14 @@ pub(super) async fn run_turn(
                     &args,
                 )?
             };
-            let tool_id = Uuid::new_v4().to_string();
-            s.store
-                .0
-                .lock()
-                .unwrap()
-                .execute(
-                    "INSERT INTO tools VALUES(?1,?2,?3,?4,?5,?6)",
-                    params![
-                        u.0,
-                        tool_id,
-                        id,
-                        output.tool,
-                        output.arguments,
-                        result.to_string()
-                    ],
-                )
-                .map_err(storage)?;
+            let tool_id = record_tool_result(
+                &s.store,
+                &u.0,
+                &id,
+                &output.tool,
+                &output.arguments,
+                &result,
+            )?;
             if capture_capability.is_some() {
                 let mut action = result["device_action"].clone();
                 if output.tool == "obd.pair" {
@@ -959,16 +944,6 @@ pub(super) async fn run_turn(
             }
             if result.get("device_action").is_some() {
                 action = result["device_action"].clone();
-                if let Some(live) = live.as_mut() {
-                    let context = json!({"tool_result":result,"status":"The action is prepared but has not yet been applied on the device. Say this briefly. Do not call more tools in this turn."}).to_string();
-                    let spoken: Output =
-                        serde_json::from_str(&live.step(&context, &images, None, false).await?)
-                            .map_err(storage)?;
-                    if spoken.tool != "none" {
-                        return Err(invalid());
-                    }
-                    answer = spoken.answer;
-                }
                 break;
             }
             results.push(json!({"tool":output.tool,"result":result}));
@@ -976,67 +951,88 @@ pub(super) async fn run_turn(
         if answer.trim().is_empty() {
             answer = "Action prepared".into();
         }
-        let response = json!({"request_id":b.id,"session_id":b.session_id,"revision":b.revision,"transcript":text,"answer":answer,"action":action,"voice_provider":if live_requested { "GEMINI_LIVE" } else { "LOCAL" }});
-        let mut db = s.store.0.lock().unwrap();
-        let tx = db.transaction().map_err(storage)?;
-        let valid:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM turns t JOIN devices d ON t.owner=d.owner AND t.device=d.id WHERE t.owner=?1 AND t.id=?2 AND t.status='running' AND d.revision=t.revision AND d.selected=t.session)",params![u.0,id],|r|r.get(0)).map_err(storage)?;
-        if !valid {
-            return Err(storage("cancelled"));
-        }
-        let session_exists: bool = tx
-            .query_row(
-                "SELECT EXISTS(SELECT 1 FROM sessions WHERE owner=?1 AND id=?2)",
-                params![u.0, session],
-                |r| r.get(0),
-            )
-            .map_err(storage)?;
-        if session_exists {
-            for (role, content, suffix) in [
-                ("user", text.as_str(), "user"),
-                ("assistant", answer.as_str(), "assistant"),
-            ] {
+        let mut response = json!({"request_id":b.id,"session_id":b.session_id,"revision":b.revision,"transcript":text,"answer":answer,"action":action,"voice_provider":if live_requested { "GEMINI_LIVE" } else { "LOCAL" }});
+        {
+            let mut db = s.store.0.lock().unwrap();
+            let tx = db.transaction().map_err(storage)?;
+            let valid:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM turns t JOIN devices d ON t.owner=d.owner AND t.device=d.id WHERE t.owner=?1 AND t.id=?2 AND t.status='running' AND d.revision=t.revision AND d.selected=t.session)",params![u.0,id],|r|r.get(0)).map_err(storage)?;
+            if !valid {
+                return Err(storage("cancelled"));
+            }
+            let session_exists: bool = tx
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM sessions WHERE owner=?1 AND id=?2)",
+                    params![u.0, session],
+                    |r| r.get(0),
+                )
+                .map_err(storage)?;
+            if session_exists {
+                for (role, content, suffix) in [
+                    ("user", text.as_str(), "user"),
+                    ("assistant", answer.as_str(), "assistant"),
+                ] {
+                    tx.execute(
+                        "INSERT INTO messages VALUES(?1,?2,?3,?4,?5,?6)",
+                        params![
+                            u.0,
+                            if suffix == "user" {
+                                id.clone()
+                            } else {
+                                format!("{id}:{suffix}")
+                            },
+                            session,
+                            role,
+                            content,
+                            now()
+                        ],
+                    )
+                    .map_err(storage)?;
+                    tx.execute(
+                        "INSERT INTO search VALUES(?1,?2,?3)",
+                        params![u.0, session, content],
+                    )
+                    .map_err(storage)?;
+                }
+            }
+            for reference in references {
                 tx.execute(
-                    "INSERT INTO messages VALUES(?1,?2,?3,?4,?5,?6)",
+                    "INSERT INTO attachments VALUES(?1,?2,?3,?4,?5)",
                     params![
                         u.0,
-                        if suffix == "user" {
-                            id.clone()
-                        } else {
-                            format!("{id}:{suffix}")
-                        },
+                        reference["id"].as_str(),
                         session,
-                        role,
-                        content,
-                        now()
+                        id,
+                        reference.to_string()
                     ],
                 )
                 .map_err(storage)?;
-                tx.execute(
-                    "INSERT INTO search VALUES(?1,?2,?3)",
-                    params![u.0, session, content],
-                )
-                .map_err(storage)?;
             }
-        }
-        for reference in references {
             tx.execute(
-                "INSERT INTO attachments VALUES(?1,?2,?3,?4,?5)",
-                params![
-                    u.0,
-                    reference["id"].as_str(),
-                    session,
-                    id,
-                    reference.to_string()
-                ],
+                "UPDATE turns SET status='complete',response=?3 WHERE owner=?1 AND id=?2",
+                params![u.0, id, response.to_string()],
             )
             .map_err(storage)?;
+            tx.commit().map_err(storage)?;
         }
-        tx.execute(
-            "UPDATE turns SET status='complete',response=?3 WHERE owner=?1 AND id=?2",
-            params![u.0, id, response.to_string()],
-        )
-        .map_err(storage)?;
-        tx.commit().map_err(storage)?;
+        // Save the action receipt before asking Live for optional narration. A
+        // provider disconnect or cancellation must not hide committed effects.
+        if !action.is_null()
+            && let Some(live) = live.as_mut()
+        {
+            let context = json!({"tool_result":{"device_action":action},"status":"The action is prepared but has not yet been applied on the device. Say this briefly. Do not call more tools in this turn."}).to_string();
+            if let Ok(raw) = live.step(&context, &images, None, false).await
+                && let Ok(spoken) = serde_json::from_str::<Output>(&raw)
+                && spoken.tool == "none"
+                && !spoken.answer.trim().is_empty()
+            {
+                response["answer"] = json!(spoken.answer);
+                // The durable fallback remains usable if this optional update fails.
+                let _ = s.store.0.lock().unwrap().execute(
+                    "UPDATE turns SET response=?3 WHERE owner=?1 AND id=?2 AND status='complete'",
+                    params![u.0, id, response.to_string()],
+                );
+            }
+        }
         Ok(Json(response))
     };
     tokio::select! {result=timeout(Duration::from_secs(150),operation)=>result.map_err(|_|ApiError::new(StatusCode::GATEWAY_TIMEOUT,"turn_timeout","Dialog timed out"))?, _=receiver.changed()=>Err(storage("cancelled"))}
@@ -1061,6 +1057,46 @@ pub(super) async fn cancel(
         .map_err(storage)?;
     Ok(Json(json!({"cancelled":id})))
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Output {
+    answer: String,
+    tool: String,
+    arguments: String,
+}
+
+fn valid_device_context(context: &Value) -> bool {
+    context.is_null()
+        || context.as_object().is_some_and(|object| {
+            ["settings", "capabilities"].iter().all(|key| {
+                object
+                    .get(*key)
+                    .is_none_or(|value| value.is_null() || value.is_object())
+            })
+        })
+}
+
+fn record_tool_result(
+    store: &store::Store,
+    owner: &str,
+    turn_id: &str,
+    name: &str,
+    arguments: &str,
+    result: &Value,
+) -> Result<String, ApiError> {
+    let tool_id = Uuid::new_v4().to_string();
+    // This statement and session deletion serialize on the database lock. If
+    // deletion won after execution, never recreate its private tool receipt.
+    let inserted = store.0.lock().unwrap().execute(
+        "INSERT INTO tools SELECT ?1,?2,?3,?4,?5,?6 WHERE EXISTS(SELECT 1 FROM turns WHERE owner=?1 AND id=?3 AND status='running')",
+        params![owner, tool_id, turn_id, name, arguments, result.to_string()],
+    ).map_err(storage)?;
+    if inserted != 1 {
+        return Err(storage("cancelled tool"));
+    }
+    Ok(tool_id)
+}
+
 fn observe_recording(context: &mut Value, recording: bool) {
     context["recording"] = json!(recording);
     if let Some(capabilities) = context
@@ -2168,5 +2204,78 @@ mod helper_name_tests {
             assert_ne!(without_helper_name(text, Some(name)), "apply settings");
             assert_ne!(without_helper_name(text, Some(name)), "confirm deletion");
         }
+    }
+}
+
+#[cfg(test)]
+mod receipt_tests {
+    use super::*;
+
+    #[test]
+    fn tool_receipts_cannot_reappear_after_their_turn_is_deleted_or_cancelled() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = store::Store::open(&dir.path().join("store.sqlite3"), b"token").unwrap();
+        let owner = store.identity(b"token").unwrap();
+        let turn = Uuid::new_v4().to_string();
+        store
+            .0
+            .lock()
+            .unwrap()
+            .execute(
+                "INSERT INTO turns VALUES(?1,?2,'device','session',1,'fingerprint','running',NULL)",
+                params![owner, turn],
+            )
+            .unwrap();
+        assert!(
+            record_tool_result(
+                &store,
+                &owner,
+                &turn,
+                "sessions.search",
+                "{}",
+                &json!({"private":"result"})
+            )
+            .is_ok()
+        );
+        {
+            let mut db = store.0.lock().unwrap();
+            let tx = db.transaction().unwrap();
+            tx.execute(
+                "DELETE FROM tools WHERE owner=?1 AND turn_id=?2",
+                params![owner, turn],
+            )
+            .unwrap();
+            tx.execute(
+                "DELETE FROM turns WHERE owner=?1 AND id=?2",
+                params![owner, turn],
+            )
+            .unwrap();
+            tx.commit().unwrap();
+        }
+        // Execution may have finished before deletion, but its delayed receipt must not survive it.
+        assert!(
+            record_tool_result(
+                &store,
+                &owner,
+                &turn,
+                "sessions.search",
+                "{}",
+                &json!({"private":"delayed"})
+            )
+            .is_err()
+        );
+        assert_eq!(
+            store
+                .0
+                .lock()
+                .unwrap()
+                .query_row("SELECT count(*) FROM tools", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+        store.0.lock().unwrap().execute("INSERT INTO turns VALUES(?1,?2,'device','session',1,'fingerprint','cancelled',NULL)",params![owner,turn]).unwrap();
+        assert!(
+            record_tool_result(&store, &owner, &turn, "sessions.search", "{}", &json!({})).is_err()
+        );
     }
 }
