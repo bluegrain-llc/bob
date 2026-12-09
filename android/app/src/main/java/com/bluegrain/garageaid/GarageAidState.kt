@@ -199,6 +199,9 @@ class GarageAidPreferences(context: Context) {
             else if (data.getBoolean("local_transcription", true)) TranscriptionEngine.VOSK else TranscriptionEngine.OPENAI
         }
         set(value) { data.edit().putString("transcription_engine", value.name).apply() }
+    internal var workingVehicleId: String
+        get() = data.getString("working_vehicle:$accountKey", "").orEmpty()
+        set(value) { check(data.edit().putString("working_vehicle:$accountKey", value).commit()) }
     internal var obdGuideActions: String
         get() = data.getString("obd_guide_actions:$accountKey", "[]").orEmpty()
         set(value) { check(data.edit().putString("obd_guide_actions:$accountKey", value).commit()) }

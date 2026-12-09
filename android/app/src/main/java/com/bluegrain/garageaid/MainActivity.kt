@@ -178,11 +178,28 @@ class MainActivity : ComponentActivity() {
     private fun navigate(destination: String) {
         viewing = null
         if (destination in setOf("voice-check", "camera-recovery", "storage", "connections")) { setting = destination; return }
-        if (destination == "obd") { navigate("devices"); setting = "obd"; return }
+        if (destination.startsWith("obd-ask:")) {
+            val id = destination.substringAfter(':')
+            setting = null; navigate("typing")
+            if (GarageAidRuntime.state.value.running) awakeCommand("@select:$id")
+            else LocalLibrary(this, prefs).use { library ->
+                if (library.index.session(id) != null) {
+                    prefs.selectedDialog = id
+                    GarageAidRuntime.state.update { it.copy(selectedDialog=id,history=library.index.messages(id),sessions=library.index.sessions()) }
+                }
+            }
+            return
+        }
+        if (destination == "obd") {
+            val car = runCatching { ObdCaptureStore(this, prefs.accountKey).workingVehicle(prefs) }.getOrNull()
+            if (car == null) { setting = null; navigate("vehicles") }
+            else { navigate("devices"); setting = "obd" }
+            return
+        }
         val target = if (destination == "typing") "dialog" else destination
         if (target == "dialog") pageHistory = emptyList()
         else if (target != page) pageHistory = pageHistory + page
-        if (destination == "typing") { page = "dialog"; typing = true } else { page = destination; typing = false }
+        if (destination == "typing") { setting = null; page = "dialog"; typing = true } else { page = destination; typing = false }
         if (destination == "devices") { listCameras(); listHeadsets() }
     }
     private fun goBack() {
@@ -313,6 +330,7 @@ class MainActivity : ComponentActivity() {
                             val item = viewing?.let { saved -> state.media.firstOrNull { it.id == saved.id } }
                             if (viewing != null && item != null) MediaDetails(item, state) else when (page) {
                                 "configuration" -> Configuration(prefs, settingsRevision) { key -> if (key == "devices") navigate("devices") else if (key == "voice-config") { navigate("dialog"); awakeCommand("${prefs.helperName}, setup") } else setting = key }
+                                "vehicles" -> VehiclesScreen(prefs) { navigate("obd") }
                                 "devices" -> DevicesScreen(state)
                                 "sessions" -> Dialogs(state, { id -> navigate("dialog"); awakeCommand("@select:$id") }, { title -> navigate("dialog"); awakeCommand("@new:$title") }, { id -> awakeCommand("@close-session:$id") }, { id -> deleteDialog = state.sessions.firstOrNull { it.id == id } }, { query -> awakeCommand("Find a dialog about $query") })
                                 "media" -> MediaLibrary(state, { viewing = it })
@@ -389,7 +407,7 @@ class MainActivity : ComponentActivity() {
             if (selected.startsWith("usb:")) TextButton(onClick = { if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestCameras() else runCatching { UsbCameraSource.requestPermission(this@MainActivity, selected) } }) { Text("USB camera access") }
             Text("Phone and USB cameras are supported. Wireless/IP cameras and parked headset integrations are not currently connected.", style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(32.dp)); SectionTitle("OBD")
-            SettingRow(R.drawable.ui_obd, "Connect OBD dongle", "Bluetooth, Wi-Fi or USB · Pairing help", { setting = "obd" })
+            SettingRow(R.drawable.ui_obd, "Connect OBD dongle", "Bluetooth, Wi-Fi or USB · Pairing help", { navigate("obd") })
         }
         if (picking) {
             var chosen by remember { mutableStateOf(prefs.configuredCamera) }
@@ -473,7 +491,12 @@ class MainActivity : ComponentActivity() {
     }
     @Composable private fun FocusedSettings(kind: String) { SettingsDialog(kind) }
     @Composable private fun SettingSheet(key: String, state: GarageAidState) {
-        if (key == "obd") { ObdSettings(prefs) { setting = null }; return }
+        if (key == "obd") {
+            val car = remember(prefs.accountKey) { runCatching { ObdCaptureStore(this, prefs.accountKey).workingVehicle(prefs) }.getOrNull() }
+            if (car != null) ObdSettings(prefs, car) { setting = null }
+            else LaunchedEffect(Unit) { setting = null; navigate("vehicles") }
+            return
+        }
         if (key in setOf("voice-check", "camera-recovery", "storage", "connections")) {
             fun finishRecovery() { setting = null }
             RecoveryPage(::finishRecovery) {
@@ -539,7 +562,7 @@ class MainActivity : ComponentActivity() {
                     }
                     else -> {
                         SettingRow(R.drawable.ui_video,"Connect camera","USB or phone camera",{setting=null;requestCameras()})
-                        SettingRow(R.drawable.ui_obd,"Connect OBD dongle","Bluetooth, Wi-Fi or USB · Pairing help",{setting="obd"})
+                        SettingRow(R.drawable.ui_obd,"Connect OBD dongle","Bluetooth, Wi-Fi or USB · Pairing help",{navigate("obd")})
                     }
                 }
             }
