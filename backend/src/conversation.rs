@@ -222,6 +222,8 @@ struct Attachment {
     frames: Vec<Frame>,
     #[serde(default)]
     transcript: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    name: String,
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -505,10 +507,21 @@ pub(super) async fn run_turn(
         let mut images = Vec::new();
         let mut references = Vec::new();
         for a in &b.attachments {
-            if !["photo", "video"].contains(&a.kind.as_str())
-                || a.frames.is_empty()
+            if !["photo", "video", "document"].contains(&a.kind.as_str())
+                || (a.frames.is_empty() && a.kind != "document")
                 || a.frames.len() > 12
                 || a.transcript.len() > 100_000
+                || a.name.len() > 640
+                || a.name.chars().any(char::is_control)
+            {
+                return Err(invalid());
+            }
+            if a.kind == "document"
+                && (a.source.source_id != "file:picker"
+                    || a.transcript.trim().is_empty()
+                    || !(20..=40).contains(&a.source.captured_at.len())
+                    || chrono::DateTime::parse_from_rfc3339(&a.source.captured_at).is_err()
+                    || (a.frames.is_empty() && (a.source.width != 0 || a.source.height != 0)))
             {
                 return Err(invalid());
             }
@@ -534,7 +547,7 @@ pub(super) async fn run_turn(
                 validate_image(&jpeg, &a.source)?;
                 images.push(jpeg);
             }
-            references.push(json!({"id":a.id,"kind":a.kind,"source":a.source,"timestamps_ms":a.frames.iter().map(|f|f.timestamp_ms).collect::<Vec<_>>(),"transcript":a.transcript}));
+            references.push(json!({"id":a.id,"kind":a.kind,"source":a.source,"timestamps_ms":a.frames.iter().map(|f|f.timestamp_ms).collect::<Vec<_>>(),"transcript":a.transcript,"name":a.name}));
         }
         let settings = read_settings(&s, &u.0)?;
         let budget = settings["settings"]["context_budget"]

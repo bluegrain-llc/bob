@@ -18,17 +18,23 @@ import java.time.Instant
 object MediaAttachments {
     suspend fun prepare(context: Context, item: LibraryDatabase.Media, prefs: GarageAidPreferences, backend: BackendClient, frameLimit: Int = 12): JSONObject = withContext(Dispatchers.IO) {
         check(item.status == "ready") { "The file has not been cleaned yet and cannot be sent" }
+        if (item.type == "document") return@withContext FileAttachments.prepare(item, frameLimit)
         val frames = JSONArray(); var width = item.width; var height = item.height
         if (item.type == "photo") {
             var jpeg = File(item.path).readBytes()
             // Keep the original in the library. Only the model-bound camera
             // copy is smaller; screen captures retain text/detail resolution.
-            if (supportsVideo(item.source) || item.source.startsWith("headset:")) {
-                val bitmap = checkNotNull(BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)) { "Could not read the photo" }
+            if (supportsVideo(item.source) || item.source.startsWith("headset:") || item.source == "file:picker") {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, bounds)
+                var sample = 1
+                while (bounds.outWidth / sample > 1920 || bounds.outHeight / sample > 1920) sample *= 2
+                val decoded = checkNotNull(BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, BitmapFactory.Options().apply { inSampleSize = sample })) { "Could not read the photo" }
+                val bitmap = if (item.source == "file:picker") orientImage(decoded, item.path) else decoded
                 val scaled = bitmap.fit(960)
                 try {
                     val compressed = ByteArrayOutputStream().use { out -> scaled.compress(Bitmap.CompressFormat.JPEG, 75, out); out.toByteArray() }
-                    if (compressed.size < jpeg.size) {
+                    if (compressed.size < jpeg.size || item.source == "file:picker") {
                         jpeg = compressed; width = scaled.width; height = scaled.height
                     }
                 } finally { if (scaled !== bitmap) scaled.recycle(); bitmap.recycle() }
@@ -54,7 +60,7 @@ object MediaAttachments {
                 }
             } finally { retriever.release() }
         }
-        val transcript = if (item.type == "video") {
+        val transcript = if (item.type == "video" && item.source == "file:picker") "Imported video: audio has not been transcribed." else if (item.type == "video") {
             val pcm = decodeAudio(item.path)
             val chunks = (pcm.indices step (20 * 32000)).map { offset -> pcm.copyOfRange(offset, minOf(offset + 20 * 32000, pcm.size)).let { if (it.size < 3200) it.copyOf(3200) else it } }
             when (prefs.transcriptionEngine) {
@@ -64,6 +70,23 @@ object MediaAttachments {
             }
         } else ""
         JSONObject().put("id", item.id).put("kind", item.type).put("source", JSONObject().put("source_id", item.source).put("captured_at", Instant.ofEpochMilli(item.created).toString()).put("width", width).put("height", height)).put("frames", frames).put("transcript", transcript)
+    }
+    private fun orientImage(bitmap: Bitmap, path: String): Bitmap {
+        val orientation = runCatching { android.media.ExifInterface(path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1) }.getOrDefault(1)
+        val matrix = android.graphics.Matrix().apply {
+            when (orientation) {
+                2 -> setScale(-1f, 1f)
+                3 -> setRotate(180f)
+                4 -> setScale(1f, -1f)
+                5 -> { setRotate(90f); postScale(-1f, 1f) }
+                6 -> setRotate(90f)
+                7 -> { setRotate(270f); postScale(-1f, 1f) }
+                8 -> setRotate(270f)
+            }
+        }
+        if (matrix.isIdentity) return bitmap
+        return try { Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true) }
+        finally { bitmap.recycle() }
     }
     private fun videoSampleTimes(path: String): List<Long> {
         val extractor = MediaExtractor()

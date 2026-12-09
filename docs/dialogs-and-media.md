@@ -29,7 +29,7 @@ The model has `capture.photo()`, `media.view_photo(id)`, `capture.video_start()`
 
 Video start/stop tools return status and saved-media metadata. They do not upload or analyze the video. Send a saved video explicitly for analysis. While awake, Vosk continues recognizing complete utterances during replies, photo capture and video recording. A completed ask enters the ordinary AI pipeline immediately and replaces an active reply/model request. Cancellation waits for camera cleanup before starting replacement work. During video, the same microphone PCM continues into the recording and completed asks also reach AI; replies appear on screen while filming. Local spoken stop/sleep/cancel controls remain available offline. Video finalization completes safely before replacement work proceeds. Camera permissions and screen-sharing consent still apply.
 
-Say **«Подтверждаю удаление»** within 30 seconds after the exact deletion preview. Cancellation, sleep and dialog switching invalidate it. Session deletion leaves local media intact. Ambiguous targets need clarification. The session/library tabs expose selection, capture, attachment staging and deletion through the same coordinator. Drafts need an explicit send; recovered responses never replay device actions.
+Say **«Подтверждаю удаление»** within 30 seconds after the exact deletion preview. Cancellation, sleep and dialog switching invalidate it. Session deletion leaves local media intact. Ambiguous targets need clarification. Dialog controls and voice tools retain selection, capture and confirmed deletion; Android Files manages the saved files. Drafts need an explicit send; recovered responses never replay device actions.
 
 ## Audio and video lifecycle
 
@@ -154,13 +154,13 @@ An empty emulator can use the silent test-only `FixtureSpeechService`: install t
 
 ## Native navigation (0.5.1)
 
-The approved conversation layout is implemented in Compose without a conversation title bar or overflow button. A left swipe across messages opens the right-side navigation menu for dialogs, media, devices and configuration. A compact-screen edge handle provides the same action by tap or accessibility. A right swipe, outside tap, close button or Android Back closes the menu. Stop/Start and activity state live in the menu; expanded screens retain their navigation rail.
+The approved conversation layout is implemented in Compose without a conversation title bar or overflow button. A left swipe across messages opens the right-side navigation menu for dialogs, Files, devices and configuration. A compact-screen edge handle provides the same action by tap or accessibility. A right swipe, outside tap, close button or Android Back closes the menu. Stop/Start and activity state live in the menu; expanded screens retain their navigation rail.
 
 The horizontally snapping action strip contains only photo, video, microphone and keyboard tools. It enlarges the centered icon and shows its short voice phrase in an overlay above the strip for three seconds; the first tap on a neighboring action only focuses it. A second tap activates it. Text mode uses the persistent per-dialog draft and Android keyboard. Back returns to voice actions; management and file-detail screens honor system Back.
 
 Exact awake-only voice shortcuts navigate to text, devices, dialogs, media and configuration without uploading a question. The recognition grammar retains whole-utterance and negation checks. The short video-stop form shares the sample-boundary cleanup used by the longer form. Full Stop still releases the microphone; only an explicit tap restarts it.
 
-Dialogs show last-message previews, open/completed filters and title filtering. Explicit search also finds matches in cached and server messages. Close and delete actions identify the row's actual dialog; deletion uses the existing expiring server preview/confirmation. Media details retain the actual staged dialog, and explicit sends are bound to the conversation named in confirmation. Actual local images/video are loaded for viewing; generated design samples exist only in browser and instrumentation fixtures.
+Dialogs show last-message previews, open/completed filters and title filtering. Explicit search also finds matches in cached and server messages. Close and delete actions identify the row's actual dialog; deletion uses the existing expiring server preview/confirmation. The custom media grid and media-detail attachment button have been removed. Android Files opens the GarageAid folder for selection, sharing, renaming and deletion. The conversation stages selected files locally and shows removable filename chips. Sending the next question authorizes uploading those attachments; canceling the picker sends nothing.
 
 Source changes continue through the existing atomic service operation. Speech/server changes explicitly stop GarageAid after save; applying them is blocked during video recording/finalization. Configuration shows errors and Android speech availability/download states rather than substituting a paid provider.
 
@@ -198,3 +198,43 @@ persisted until 120 seconds after its last successful use. Explicit user/AI
 selection takes immediate precedence until first use. Successful use refreshes
 the timestamp; active recording refreshes it through stop. Dialog and wake
 lifecycle do not control expiry. Inspection of another view does not select it.
+
+
+## System Files and document attachments
+
+The conversation's Attach files quick action and composer paperclip open Android's
+multi-file picker. Up to four files are copied into the current account's local
+library and staged for the dialog that opened the picker. Existing GarageAid
+files are reused by ID. Picking never starts listening or sends a request.
+The staged filenames can be removed before sending the next question.
+Sending is available after selected files finish importing;
+the typed draft remains editable, and voice asks receive a local wait message.
+The busy state survives activity recreation. Startup recovery removes unfinished
+indexed copies and preserves ready files, including videos named `video.mp4`.
+
+The Files navigation entry opens Android Files at the GarageAid folder. Its native
+selection controls provide bulk sharing, copying and deletion, plus file renaming.
+A DocumentsProvider exposes only indexed ready files from the current account;
+recording intermediates, credentials, databases and request drafts remain private.
+The actual directory remains app-private, with no storage migration or broad storage
+permission. This is a system Files location, not a public gallery album. Gallery
+apps that only scan MediaStore do not list it. Files survive dialog deletion but,
+as before, are removed on app uninstall; use Files to copy important captures out.
+Renaming preserves file identity and historical dialog references; deleting removes
+the saved file while retaining conversation text. Android document access stays
+subject to picker grants and current-account checks.
+
+Imports support Android-decodable images, videos up to two minutes, PDFs with
+1–12 pages, and UTF-8 text including TXT, Markdown, CSV, JSON, XML and logs. Each
+import is limited to 20 MB; text is limited to 100 KB. Unsupported binary formats
+get an actionable message; export Office documents as PDF. Original selected
+files are never modified. The local import batch rolls back if a file fails.
+PDF pages become ordered images and text documents become labeled document
+content for the model. A message can contain at most 12 images/pages/video frames;
+a selection exceeding that budget stays local with an instruction to send fewer
+files. Imported video supplies sampled frames with an explicit notice that its
+audio is not transcribed. App-recorded video keeps its existing cleaned-audio path.
+
+Opt-in native coverage: `SystemFilesDeviceTest` with `garageaidFilesE2E=true`
+checks local imports, PDF/image preparation, rollback, account isolation,
+rename/read/delete, the system picker and folder, and picker cancellation.

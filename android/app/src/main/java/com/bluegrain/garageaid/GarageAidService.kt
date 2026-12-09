@@ -57,6 +57,13 @@ class GarageAidService : LifecycleService() {
         super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             STOP -> { prefs.wanted = false; GarageAidRuntime.status("GarageAid stopped"); stopSelf(); return START_NOT_STICKY }
+            FILES_CHANGED -> {
+                if (interaction.selected == null) intent.getStringExtra("session")?.let { id ->
+                    library.index.session(id)?.takeIf { !it.closed && !it.configuration }?.let { interaction.select(id) }
+                }
+                refresh()
+                return START_NOT_STICKY
+            }
             COMMAND -> { if (GarageAidRuntime.state.value.running) acceptText(intent.getStringExtra(TEXT).orEmpty()); return START_NOT_STICKY }
             CAPTURE_SOURCES -> {
                 if (!GarageAidRuntime.state.value.running || interaction.activity != InteractionActivity.IDLE || recording != null || turn?.isActive == true) {
@@ -165,7 +172,7 @@ class GarageAidService : LifecycleService() {
                         check(response.getString("request_id") == message.id && response.getString("session_id") == session) { "The server returned an answer for a different request" }
                         message.status = "sent"; message.text = response.getString("transcript"); library.index.save(message)
                         library.index.save(LibraryDatabase.Message().apply { this.id = message.id + ":assistant"; this.session = session; role = "assistant"; text = response.getString("answer"); created = System.currentTimeMillis(); status = "sent" })
-                        JSONArray(message.attachments).strings().forEach { mediaId -> library.index.media(mediaId)?.let { it.staged = false; library.index.save(it) } }
+                        JSONArray(message.attachments).strings().forEach { mediaId -> library.index.clearStaged(mediaId, message.session) }
                         java.io.File(library.root, "drafts/${message.id}.json").delete()
                         idle("Original answer restored. No device action or question was repeated")
                     }
@@ -426,6 +433,10 @@ class GarageAidService : LifecycleService() {
         idle("The server dialog was deleted. Local history and drafts are saved. Your next question will start a new dialog")
     }
     private fun submit(local: String, clip: VoiceClip? = null, waking: Boolean = false, explicitIds: List<String>? = null, retry: LibraryDatabase.Message? = null) {
+        if (GarageAidRuntime.state.value.importingAttachments) {
+            GarageAidRuntime.status("Files are still being added. Wait before sending your question.")
+            return
+        }
         if (interaction.activity !in setOf(InteractionActivity.IDLE, InteractionActivity.RECORDING) || interaction.mode != ListeningMode.AWAKE) return
         interaction.activity(InteractionActivity.THINKING); refresh()
         turn = scope.launch {
@@ -454,7 +465,7 @@ class GarageAidService : LifecycleService() {
                             val response = saved.getJSONObject("response")
                             retry.status = "sent"; retry.text = response.getString("transcript"); library.index.save(retry)
                             library.index.save(LibraryDatabase.Message().apply { id = retry.id + ":assistant"; this.session = retry.session; role = "assistant"; text = response.getString("answer"); created = System.currentTimeMillis(); status = "sent" })
-                            JSONArray(retry.attachments).strings().forEach { id -> library.index.media(id)?.let { it.staged = false; library.index.save(it) } }
+                            JSONArray(retry.attachments).strings().forEach { id -> library.index.clearStaged(id, retry.session) }
                             java.io.File(library.root, "drafts/${retry.id}.json").delete()
                             idle("Answer recovered. Device actions were not repeated"); return@launch
                         }
@@ -468,9 +479,17 @@ class GarageAidService : LifecycleService() {
                 val payloadFile = java.io.File(library.root, "drafts/${message.id}.json")
                 val savedPayload = if (retry != null && payloadFile.exists()) JSONObject(withContext(Dispatchers.IO) { payloadFile.readText() }) else null
                 val attachments = savedPayload?.getJSONArray("attachments") ?: JSONArray()
-                val videos = selected.count { it.type == "video" }
-                val frameLimit = if (videos == 0) 12 else (12 - selected.count { it.type == "photo" }) / videos
-                if (savedPayload == null) for (item in selected) attachments.put(MediaAttachments.prepare(this@GarageAidService, item, prefs, backend!!, frameLimit))
+                if (savedPayload == null) try {
+                    val videos = selected.count { it.type == "video" }
+                    val documentPages = withContext(Dispatchers.IO) { selected.sumOf { FileAttachments.pageCount(it) } }
+                    val videoFrameLimit = videoAttachmentFrameLimit(selected.count { it.type == "photo" }, documentPages, videos)
+                    for (item in selected) attachments.put(MediaAttachments.prepare(this@GarageAidService, item, prefs, backend!!,
+                        if (item.type == "video") videoFrameLimit else 12))
+                } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    if (e is AttachmentPreparationException) throw e
+                    throw AttachmentPreparationException(e.userMessage("Could not prepare the selected files. Remove missing or unsupported files and try again."), e)
+                }
                 syncSelection()
                 if (!interaction.accepts(session, revision)) return@launch
                 requestId = message.id
@@ -507,7 +526,7 @@ class GarageAidService : LifecycleService() {
                 requestId = null; payloadFile.delete()
                 message.text = response.getString("transcript"); message.status = "sent"; library.index.save(message)
                 library.index.save(LibraryDatabase.Message().apply { id = message.id + ":assistant"; this.session = session; role = "assistant"; text = response.getString("answer"); created = System.currentTimeMillis(); status = "sent" })
-                selected.forEach { it.staged = false; library.index.save(it) }
+                selected.forEach { library.index.clearStaged(it.id, session) }
                 val action = response.optJSONObject("action")
                 val actionResult = if (action != null) executeAction(action, response.getString("transcript")) else null
                 if (action != null && actionResult != null) runCatching { backend!!.json("/v1/tool-results", JSONObject().put("id", action.getString("id")).put("turn_id", message.id).put("revision", revision).put("result", actionResult).put("expires_at", action.getLong("expires_at"))) }
@@ -525,9 +544,9 @@ class GarageAidService : LifecycleService() {
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
                 syncedRevision = null
-                if (liveVoice) { requestRecovery(RecoveryTask.NETWORK); voiceAvailability.failed(android.os.SystemClock.elapsedRealtime()); GarageAidRuntime.state.update { it.copy(voiceFallback = true) }; ensureLocalSpeaker() }
+                if (liveVoice && e !is AttachmentPreparationException) { requestRecovery(RecoveryTask.NETWORK); voiceAvailability.failed(android.os.SystemClock.elapsedRealtime()); GarageAidRuntime.state.update { it.copy(voiceFallback = true) }; ensureLocalSpeaker() }
                 if (e is BackendException && e.code == "session_not_found" && interaction.revision == requestRevision) recoverMissingSession()
-                idle(if (liveVoice) "Gemini is unavailable. Vosk is active for your next question. Your draft is saved; no action was repeated" else e.userMessage("Could not answer. Your files and draft are saved"))
+                idle(if (e is AttachmentPreparationException) e.message else if (liveVoice) "Gemini is unavailable. Vosk is active for your next question. Your draft is saved; no action was repeated" else e.userMessage("Could not answer. Your files and draft are saved"))
             } finally {
                 liveSpeaker?.close()
                 if (liveVoice) voice?.playback(null)
@@ -934,6 +953,7 @@ class GarageAidService : LifecycleService() {
     }
 
     companion object {
+        const val FILES_CHANGED = "com.bluegrain.garageaid.FILES_CHANGED"
         const val STOP = "com.bluegrain.garageaid.STOP"
         const val COMMAND = "com.bluegrain.garageaid.COMMAND"
         const val SCREEN_CONSENT = "com.bluegrain.garageaid.SCREEN_CONSENT"

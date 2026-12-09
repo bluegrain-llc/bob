@@ -142,7 +142,7 @@ The app fills the available window inside system-bar and IME insets. Main conten
 
 Phones request fixed portrait orientation in `MainActivity.onCreate` through the default orientation resource. The `sw600dp` resource restores unspecified orientation for larger screens; see [Android’s orientation guidance](https://developer.android.com/develop/adaptive-apps/cookbook/orientation-restriction). Turning a phone does not switch its app layout. At widths of at least `840dp`, `MainActivity` adds a Material `NavigationRail`. Smaller widths use the right-side navigation menu and the conversation's tools-only scrolling action strip. Management pages and asset detail provide Back in the page bar. The edge handle remains available on expanded screens for activity and Stop/Start access.
 
-The conversation uses a lazy vertical list with automatic scrolling to recent content. User bubbles cap their width at `320dp`; assistant answers use the content width. Media uses an adaptive grid with `150dp` minimum cells, control-sized horizontal gaps and page-sized vertical gaps. Thumbnails are square. Asset detail uses a flexible media region above metadata in a scrollable viewport capped at `280dp` and the attachment action.
+The conversation uses a lazy vertical list with automatic scrolling to recent content. User bubbles cap their width at `320dp`; assistant answers use the content width. File management uses Android Files. The conversation shows staged filenames as removable Material InputChips above its composer or action strip.
 
 The app bar is at least `72dp` tall, icon-button targets are `48dp`, and settings rows are at least `80dp` tall. Primary capture/new-dialog controls request a minimum `56dp` height. These are source dimensions, not a statement of complete accessibility validation.
 
@@ -160,15 +160,15 @@ Icons are authored vector drawables in `android/app/src/main/res/drawable/ui_*.x
 
 ### Buttons
 
-Primary capture and new-dialog controls pair a native vector icon and short Russian label. Their explicitly shaped variants use the primary-button tokens and a minimum `56dp` height. Text buttons reveal secondary actions. Other buttons, including the full-width asset attachment button, retain their Material default shape unless the source explicitly overrides it. Enabled state reflects the operation's runtime availability; retain the native disabled treatment.
+Primary capture and new-dialog controls pair a native vector icon and short Russian label. Their explicitly shaped variants use the primary-button tokens and a minimum `56dp` height. Text buttons reveal secondary actions. Other buttons retain their Material default shape unless the source explicitly overrides it. Enabled state reflects the operation's runtime availability; retain the native disabled treatment.
 
 ### Chips
 
-Material `FilterChip` controls provide dialog open/completed and media type filters. They inherit theme colors, shape and selection treatment. Filters affect the local list and do not initiate capture or sending.
+Material `FilterChip` controls provide dialog open/completed filters. They inherit theme colors, shape and selection treatment. Filters affect the local list and do not initiate capture or sending.
 
 ### Cards / Containers
 
-Assistant messages sit directly on the surface. User text receives a pale accent bubble with content-sized padding. Current dialogs receive a tonal rounded background; other dialog rows remain on the surface. Media tiles use the actual locally saved file or extracted video frame, with an unavailable-image vector fallback. Video thumbnails crop to the tile and show a duration overlay; full previews fit the image against the dark `media-viewer` surface in either theme.
+Assistant messages sit directly on the surface. User text receives a pale accent bubble with content-sized padding. Current dialogs receive a tonal rounded background; other dialog rows remain on the surface. File rows and previews belong to Android Files and the selected viewer app.
 
 ### Inputs / Fields
 
@@ -176,7 +176,7 @@ The composer is a tonal pill holding Back and a multiline `BasicTextField`, foll
 
 ### Navigation
 
-The conversation fills the screen without a title bar or overflow button. Swiping left across its message area opens a right-side modal navigation menu; a 48×64dp edge target with a quiet handle provides a tap and accessibility alternative on compact screens. The menu contains conversation, dialogs, media, devices and configuration, followed by current activity and Stop/Start. A right swipe, outside tap, close button or Android Back dismisses it. Menu selection preserves the current dialog. Management pages keep their title and Back; Devices keeps its add action. Expanded screens retain the navigation rail. Configuration groups use flat icon/title/value rows and focused native dialogs.
+The conversation fills the screen without a title bar or overflow button. Swiping left across its message area opens a right-side modal navigation menu; a 48×64dp edge target with a quiet handle provides a tap and accessibility alternative on compact screens. The menu contains conversation, dialogs, Files, vehicles, devices and configuration, followed by current activity and Stop/Start. A right swipe, outside tap, close button or Android Back dismisses it. Menu selection preserves the current dialog. Management pages keep their title and Back; Devices keeps its add action. Expanded screens retain the navigation rail. Configuration groups use flat icon/title/value rows and focused native dialogs.
 
 Devices and Settings have separate Camera and OBD sections. The OBD entry says
 “Connect OBD dongle” and names Bluetooth, Wi-Fi and USB. Connection and pairing
@@ -185,17 +185,24 @@ on request. The camera picker offers physical cameras; Screen remains an AI-only
 photo source with Android consent. Toolbar and system Back return to the page
 that opened a child screen, including after activity recreation.
 
-The Media library contains filters and saved files, with an empty state when
-needed. It has no wake banner, Capture footer or storage explanation. Capture
-stays in the conversation; file detail keeps explicit attachment/send actions.
+Files opens the system file manager at the GarageAid folder. The custom gallery
+and media detail screen have been removed; Android supplies file selection and
+bulk operations. Capture stays in the conversation. The paperclip in the composer
+and Attach files quick action open the system multi-file picker. Staged filename
+chips state that files are local until the next question is sent.
 
 ### Focused action strip
 
-The conversation action strip uses a center-snapping horizontal `LazyRow`. Only photo, video, voice and typing share the ordered strip; navigation belongs to the menu. Scrolling changes focus without executing an action. Tapping a neighboring action scrolls it into focus; tapping the focused action activates it. Focus and the short caption update as the nearest icon crosses the center. Neighbor taps and release snaps use a 140 ms decelerating tween without an inertial approach; the focused circle changes size in 100 ms. Android Remove animations makes these transitions immediate. A moving strip cannot execute an action. A short action label and English voice hint remain visible above the strip in an opaque inverse-surface container, including `«Bob, photo»`. The hint reserves layout space below the conversation so it does not cover messages, and updates when the focused action or its command changes. It is suppressed while navigation is open and returns when navigation closes. Conversation and strip gestures have separate hit regions. Voice action copy changes with stopped, asleep and awake states. After setup, the stopped-state hint explains how to enable the microphone; finishing setup itself never starts listening.
+The conversation action strip uses a center-snapping horizontal `LazyRow`. Photo, video, voice, typing and file attachment share the ordered strip; navigation belongs to the menu. Scrolling changes focus without executing an action. Tapping a neighboring action scrolls it into focus; tapping the focused action activates it. Focus and the short caption update as the nearest icon crosses the center. Neighbor taps and release snaps use a 140 ms decelerating tween without an inertial approach; the focused circle changes size in 100 ms. Android Remove animations makes these transitions immediate. A moving strip cannot execute an action. A short action label and English voice hint remain visible above the strip in an opaque inverse-surface container, including `«Bob, photo»`. The hint reserves layout space below the conversation so it does not cover messages, and updates when the focused action or its command changes. It is suppressed while navigation is open and returns when navigation closes. Conversation and strip gestures have separate hit regions. Voice action copy changes with stopped, asleep and awake states. After setup, the stopped-state hint explains how to enable the microphone; finishing setup itself never starts listening.
 
-### Media detail and confirmations
+### File attachments and management
 
-Attachment staging, sending for analysis, renaming and deletion are distinct actions. Secondary operations live in a native menu. Deletion and upload show an explicit native confirmation with item context. Production media comes from local files; the generated sample is limited to preview and instrumentation-test assets.
+Attachment staging and sending remain distinct. Picking files copies them locally
+and shows removable chips; sending a question shares those files with GarageAid.
+Android Files owns selection, bulk actions, sharing, renaming and deletion. Voice
+deletion still requires its existing explicit confirmation. Only ready files are
+exposed by the document provider; no raw recording intermediates are visible.
+See [file support and limits](docs/dialogs-and-media.md#system-files-and-document-attachments).
 
 ## Do's and Don'ts
 
