@@ -223,18 +223,19 @@ class MainActivity : ComponentActivity() {
             ContextCompat.startForegroundService(this, intent)
         } catch (_: Exception) { GarageAidRuntime.status("Open GarageAid and tap Continue to allow recording") }
     }
-    private fun stop() {
+    private fun stop() { stopFor(null) }
+    private fun stopFor(action: PendingStopAction?) {
         afterStop?.cancel(); afterStop = null
-        prefs.pendingStopAction = null
+        prefs.pendingStopAction = action
         queuedCommand = null
         prefs.wanted = false
         if (GarageAidRuntime.state.value.running) {
-            startService(Intent(this, GarageAidService::class.java).setAction(GarageAidService.STOP))
+            startService(Intent(this, GarageAidService::class.java).setAction(GarageAidService.STOP)
+                .putExtra(GarageAidService.HANDOFF_STOP, action != null))
         } else GarageAidRuntime.state.update { it.copy(needsResume = true, status = "GarageAid stopped") }
     }
     private fun stopThen(action: PendingStopAction) {
-        stop()
-        prefs.pendingStopAction = action
+        stopFor(action)
         resumeAfterStop()
     }
     private fun resumeAfterStop() {

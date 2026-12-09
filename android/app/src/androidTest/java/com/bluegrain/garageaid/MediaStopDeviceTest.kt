@@ -125,7 +125,7 @@ class MediaStopDeviceTest {
         activity!!.recreate()
         assertEquals(oldAccount, prefs.accountKey)
         assertEquals(action.id, GarageAidPreferences(context).pendingStopAction?.id)
-        context.startService(Intent(context, GarageAidService::class.java).setAction(GarageAidService.STOP))
+        context.startService(Intent(context, GarageAidService::class.java).setAction(GarageAidService.STOP).putExtra(GarageAidService.HANDOFF_STOP, true))
         withTimeout(5000) { while (prefs.accountKey == oldAccount || GarageAidRuntime.state.value.running) delay(20) }
         owners += prefs.accountKey.take(24)
         assertNull(prefs.pendingStopAction)
@@ -138,7 +138,7 @@ class MediaStopDeviceTest {
         invokeActivity("resumeAfterStop", emptyArray())
         activity!!.recreate()
         assertTrue(GarageAidRuntime.state.value.textOnly)
-        context.startService(Intent(context, GarageAidService::class.java).setAction(GarageAidService.STOP))
+        context.startService(Intent(context, GarageAidService::class.java).setAction(GarageAidService.STOP).putExtra(GarageAidService.HANDOFF_STOP, true))
         withTimeout(10_000) { while (!GarageAidRuntime.state.value.running || GarageAidRuntime.state.value.textOnly) delay(20) }
         assertTrue(prefs.wanted)
         assertNull(prefs.pendingStopAction)
@@ -183,6 +183,45 @@ class MediaStopDeviceTest {
     }
     private fun GarageAidService.job(name: String, value: Job) {
         GarageAidService::class.java.getDeclaredField(name).apply { isAccessible = true }.set(this, value)
+    }
+
+    @Test fun notificationStopCancelsPendingActionsWhileAcceptedCleanupWaits() = fixture {
+        for (kind in listOf("voice", "recognition")) {
+            val cleanup = CompletableDeferred<Unit>(); val entered = CompletableDeferred<Unit>(); val stopped = CompletableDeferred<Unit>()
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+            var service: GarageAidService? = null
+            var stopCount = 0
+            val recognition = prefs.transcriptionEngine
+            val action = PendingStopAction(prefs.accountKey, kind, recognition = TranscriptionEngine.OPENAI)
+            try {
+                withContext(Dispatchers.Main) {
+                    val current = newService(); service = current
+                    val previous = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                        try { awaitCancellation() }
+                        finally { withContext(NonCancellable) { entered.complete(Unit); cleanup.await() } }
+                    }
+                    current.job("turn", previous)
+                    prefs.pendingStopAction = action
+                    current.stopGracefully { stopCount++; stopped.complete(Unit) }
+                    current.onStartCommand(Intent(context, GarageAidService::class.java).setAction(GarageAidService.STOP)
+                        .putExtra(GarageAidService.HANDOFF_STOP, true), 0, 1)
+                    assertEquals(action.id, prefs.pendingStopAction?.id)
+                    current.onStartCommand(Intent(context, GarageAidService::class.java).setAction(GarageAidService.STOP), 0, 2)
+                    assertNull(prefs.pendingStopAction)
+                    assertFalse(prefs.wanted)
+                    assertFalse(prefs.completeStopAction(action))
+                    assertEquals(recognition, prefs.transcriptionEngine)
+                }
+                withTimeout(5000) { entered.await() }
+                assertFalse(stopped.isCompleted)
+                cleanup.complete(Unit)
+                withTimeout(5000) { stopped.await() }
+                assertEquals(1, stopCount)
+            } finally {
+                cleanup.complete(Unit)
+                try { service?.dispose() } finally { scope.cancel() }
+            }
+        }
     }
 
     @Test fun stoppingCancelsPendingStartupWhileAcceptedMediaCleanupStillWaits() = fixture {

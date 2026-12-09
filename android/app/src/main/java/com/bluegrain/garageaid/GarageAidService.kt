@@ -58,6 +58,9 @@ class GarageAidService : LifecycleService() {
     @android.annotation.SuppressLint("WakelockTimeout")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        if (intent?.action == STOP && !intent.getBooleanExtra(HANDOFF_STOP, false)) {
+            prefs.pendingStopAction = null; prefs.wanted = false
+        }
         if (stopping) return START_NOT_STICKY
         when (intent?.action) {
             STOP -> { stopGracefully(); return START_NOT_STICKY }
@@ -1007,6 +1010,7 @@ class GarageAidService : LifecycleService() {
     companion object {
         const val FILES_CHANGED = "com.bluegrain.garageaid.FILES_CHANGED"
         const val STOP = "com.bluegrain.garageaid.STOP"
+        internal const val HANDOFF_STOP = "com.bluegrain.garageaid.HANDOFF_STOP"
         const val COMMAND = "com.bluegrain.garageaid.COMMAND"
         const val SCREEN_CONSENT = "com.bluegrain.garageaid.SCREEN_CONSENT"
         const val CAPTURE_SOURCES = "com.bluegrain.garageaid.CAPTURE_SOURCES"
