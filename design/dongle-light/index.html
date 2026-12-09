@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>GarageAid · Lightweight OBD setup</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="workspace">
+    <aside class="review">
+      <a class="brand" href="./">GarageAid</a>
+      <h1>A little help.<br>One step at a time.</h1>
+      <p>A lighter OBD setup guide. One question, one next action, and a hand when you need it.</p>
+      <p class="prototype">Clickable design draft. Devices, Android prompts and assistant replies are simulated. No hardware is accessed or data sent.</p>
+      <details class="review-tools">
+        <summary>Preview controls</summary>
+        <label for="preview-screen">Jump to a screen</label>
+        <select id="preview-screen"><option value="type">Connection choice</option><option value="plug">Plug in adapter</option><option value="access">Phone access</option><option value="devices">Choose adapter</option><option value="pair">Pair / connect</option><option value="network">Wi-Fi network</option><option value="endpoint">Wi-Fi address</option><option value="serial">USB speed</option><option value="review">Review settings</option><option value="done">Saved settings</option></select>
+        <label for="scenario">Recovery example</label>
+        <select id="scenario"><option value="normal">Normal flow</option><option value="empty">No devices found</option><option value="unknown">Pairing outcome unknown</option></select>
+        <label class="toggle"><input id="offline" type="checkbox"> AI unavailable</label>
+        <label class="toggle"><input id="dark" type="checkbox"> Dark theme</label>
+        <label class="toggle"><input id="large" type="checkbox"> Double app text</label>
+        <button class="text-button" id="reset">Restart draft</button>
+        <a href="../dongle/">Previous design</a>
+      </details>
+    </aside>
+    <section class="phone" aria-label="OBD setup app preview">
+      <div class="status-bar" aria-hidden="true"><span>9:41</span><span>Android preview</span></div>
+      <header class="app-bar">
+        <button id="back" class="icon-button" aria-label="Back"></button>
+        <span>OBD setup</span>
+        <button id="help" class="text-button">Help</button>
+      </header>
+      <div id="progress" class="progress" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+      <div id="screen" class="screen" tabindex="-1"></div>
+      <footer class="footer"><p id="step-label"></p><button id="next" class="primary">Continue</button></footer>
+      <div class="system-bar" aria-hidden="true"><span></span></div>
+    </section>
+  </main>
+  <dialog id="help-sheet" aria-labelledby="help-title">
+    <header class="sheet-bar"><h2 id="help-title">A hand with this step</h2><button class="icon-button" data-close="help-sheet" aria-label="Close help"></button></header>
+    <div id="local-help"></div>
+    <details id="ask-assistant"><summary>Ask the assistant</summary>
+      <p id="ai-mode"></p>
+      <form id="question-form"><label for="question">Your question</label><textarea id="question" rows="2" maxlength="2000" required placeholder="What should I look for?"></textarea><p class="small">In the app, asking shares your question and adapter settings with AI. This draft uses local example replies.</p><button class="primary" id="ask">Ask about this step</button></form>
+      <p id="answer" role="status"></p>
+    </details>
+  </dialog>
+  <dialog id="os-prompt" aria-labelledby="os-title">
+    <h2 id="os-title"></h2><p class="small">Simulated Android prompt</p><p id="os-copy"></p><div class="dialog-actions"><button class="text-button" id="deny">Not now</button><button class="primary" id="allow">Allow in preview</button></div>
+  </dialog>
+  <div id="announcement" class="sr-only" aria-live="polite"></div>
+</body>
+</html>

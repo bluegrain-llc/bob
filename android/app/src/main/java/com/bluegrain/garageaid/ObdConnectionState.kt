@@ -35,7 +35,7 @@ import org.json.JSONObject
         "tcp" -> "Wi-Fi OBD adapter"
         else -> prefs.obdBluetoothAddress
     }
-    private val legacy = DongleDraft(transport = prefs.obdTransport, address = prefs.obdBluetoothAddress,
+    private val legacy = DongleDraft(transport = if (legacyConfigured) prefs.obdTransport else "classic", address = prefs.obdBluetoothAddress,
         adapter = legacyAdapter, host = prefs.obdHost, port = prefs.obdPort.toString(), baud = prefs.obdUsbBaud,
         receipt = if (legacyConfigured) DongleReceipt(prefs.obdTransport, legacyAdapter,
             prefs.obdBluetoothAddress, prefs.obdHost, prefs.obdPort.toString(), prefs.obdUsbBaud) else null)
@@ -76,14 +76,19 @@ import org.json.JSONObject
         if (draft.page == DonglePage.OVERVIEW) return false
         change { it.back() }; return true
     }
-    fun chooseTransport(id: String) {
+    fun selectTransport(id: String) {
         if (busy.isNotBlank()) return
         if (id != draft.transport) {
             selectedUsb = null; found = emptyList(); pairedDevices = emptyList(); scanStatus = ""; cxChecked = null; revision++
             change { it.copy(transport = id, address = "", adapter = "", rateConfirmed = false,
                 wifiAcknowledged = false, status = "", error = false) }
         }
-        navigate(DonglePage.PHYSICAL); refresh()
+        refresh()
+    }
+    fun chooseTransport(id: String) {
+        if (busy.isNotBlank()) return
+        selectTransport(id)
+        navigate(DonglePage.PHYSICAL)
     }
     /** Observation only, including on OS return. Never resumes an interrupted action. */
     fun refresh() {
@@ -108,17 +113,17 @@ import org.json.JSONObject
             }
         }
     }
-    fun selectUsb(row: ObdUsbRow) {
+    fun selectUsb(row: ObdUsbRow, advance: Boolean = true) {
         if (busy.isNotBlank() || row.profile == null) return
         selectedUsb = row; revision++
         change { it.copy(adapter = row.label, rateConfirmed = false, status = "", error = false) }
-        navigate(DonglePage.USB_ACCESS)
+        if (advance) navigate(DonglePage.USB_ACCESS)
     }
-    fun selectBluetooth(row: ObdBluetoothDevice) {
+    fun selectBluetooth(row: ObdBluetoothDevice, advance: Boolean = true) {
         if (busy.isNotBlank()) return
         cxChecked = null; revision++
         change { it.copy(address = row.address, adapter = row.name, status = "", error = false) }
-        refresh(); navigate(DonglePage.PAIR)
+        refresh(); if (advance) navigate(DonglePage.PAIR)
     }
     private fun operate(kind: String, block: suspend () -> Unit) {
         if (busy.isNotBlank()) return
@@ -328,7 +333,6 @@ import org.json.JSONObject
             }
             else -> error("Unknown guide operation")
         }
-        guideExpanded = true
         return guideSnapshot().put("message", if (guideProposal == null) "Guide updated. Explain this page and wait for the person’s next instruction." else "A control is proposed on this page. It has NOT run. Ask the person to review and confirm it here.")
     }
     fun unfinishedPage(): DonglePage = when {
