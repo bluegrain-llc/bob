@@ -15,23 +15,73 @@ internal object ObdTelemetryActions {
         val page=view?.let { page(store,it) } ?: store.page(id).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
         val requests=view?.optJSONArray("requests")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
         val matching=page.filter { requests.isEmpty() || it.optString("request") in requests || !it.has("request") }
-        val rows=JSONArray(matching.takeLast(40))
-        for(i in 0 until rows.length()) rows.getJSONObject(i).remove("raw_reply")
-        return JSONObject().put("session_id",id).put("vehicle",store.session(id)?.optJSONObject("vehicle") ?: JSONObject.NULL).put("samples",rows).put("checks",if(rows.length()>0)store.checks(id,rows.getJSONObject(0).getLong("seq"),rows.getJSONObject(rows.length()-1).getLong("seq")) else JSONArray()).put("page_sample_count",matching.size).put("truncated",matching.size>40).put("as_of",java.time.Instant.now().toString())
+        // The UI holds the whole window on any mismatch, including one outside the compact tail.
+        val checks = windowChecks(store, id, page)
+        return ObdAiEvidence.window(matching, checks).put("session_id",id)
+            .put("vehicle",store.session(id)?.optJSONObject("vehicle") ?: JSONObject.NULL)
+            .put("as_of",java.time.Instant.now().toString())
+    }
+    private fun windowChecks(store: ObdTelemetry, id: String, rows: List<JSONObject>): JSONArray =
+        if (rows.isEmpty()) JSONArray() else store.checks(id,rows.first().getLong("seq"),rows.last().getLong("seq"))
+
+    private fun shared(store: ObdTelemetry, view: JSONObject): JSONObject {
+        val id = view.getString("session_id")
+        val selected = if (view.has("selected_seq")) store.sample(id,view.getLong("selected_seq")) else null
+        val data = compact(store,id,view)
+            .put("selected_sample", selected?.let(ObdAiEvidence::sample) ?: JSONObject.NULL)
+            .put("selected_sample_checks", selected?.let { store.checks(id,it.getLong("seq"),it.getLong("seq")) } ?: JSONArray())
+        view.optString("comparison_session").takeIf { it.isNotBlank() }?.let { previous ->
+            val vehicle = store.vehicle(id)
+            if (vehicle != null && previous != id && store.vehicle(previous)?.id == vehicle.id) {
+                val before = store.samples(previous).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+                val requests = view.optJSONArray("requests")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
+                val after = page(store,view).filter { requests.isEmpty() || it.optString("request") in requests }
+                val blocked = data.getBoolean("window_has_decoder_mismatch") ||
+                    store.checks(previous,0,Long.MAX_VALUE).let { a -> (0 until a.length()).any { a.getJSONObject(it).optString("status") == "decoder_mismatch" } }
+                val comparison = ObdAiEvidence.comparison(before,after,blocked).put("session_id",previous).put("vehicle",vehicle.json())
+                val pairs = comparison.getJSONArray("pairs")
+                for ((side,session) in listOf("before" to previous,"after" to id)) {
+                    val checks = JSONArray()
+                    for (i in 0 until pairs.length()) {
+                        val seq = pairs.getJSONObject(i).getJSONObject(side).getLong("seq")
+                        val sampleChecks = store.checks(session,seq,seq)
+                        for (j in 0 until sampleChecks.length()) checks.put(sampleChecks.getJSONObject(j))
+                    }
+                    comparison.put("${side}_checks",checks)
+                }
+                data.put("comparison",comparison)
+            } else data.put("comparison",JSONObject().put("status","unavailable_or_different_vehicle"))
+        }
+        return data
     }
     fun context(context: Context,prefs: GarageAidPreferences,dialog: String?): JSONObject = ObdTelemetry(context,prefs.accountKey).use { store ->
-        val view=dialog?.let { store.views(it).maxByOrNull { v -> v.optLong("revision") } }
+        val view=dialog?.let { store.views(it).maxByOrNull { v -> ObdTelemetry.focusOrder(v) } }
         JSONObject().put("working_vehicle", runCatching { ObdCaptureStore(context,prefs.accountKey).workingVehicle(prefs)?.json() }.getOrNull() ?: JSONObject.NULL).put("active_session",ObdMonitoringService.active.value ?: JSONObject.NULL).put("sessions",store.sessions())
-            .put("focused_view",view ?: JSONObject.NULL).put("visible_data",view?.let { compact(store,it.getString("session_id"),it).put("selected_sample",if(it.has("selected_seq")) store.sample(it.getString("session_id"),it.getLong("selected_seq")) else JSONObject.NULL) } ?: JSONObject.NULL)
+            .put("focused_view",view ?: JSONObject.NULL).put("visible_data",view?.let { shared(store,it) } ?: JSONObject.NULL)
     }
     suspend fun execute(context: Context,prefs: GarageAidPreferences,dialog: String,name: String,args: JSONObject): JSONObject = ObdTelemetry(context,prefs.accountKey).use { store ->
+        if (name == "obd.query") {
+            val id = args.getString("session_id")
+            check(store.session(id) != null) { "No saved OBD session with this ID" }
+            val before = if (args.isNull("before_seq") || args.getLong("before_seq") == 0L) Long.MAX_VALUE else args.getLong("before_seq")
+            require(before > 0)
+            val limit = args.getInt("limit").also { require(it in 1..100) }
+            val rows = store.page(id,before).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+            val result = ObdAiEvidence.window(rows,windowChecks(store,id,rows),limit)
+            val samples = result.getJSONArray("samples")
+            val next = if (samples.length() > 0) samples.getJSONObject(0).getLong("seq") else rows.firstOrNull()?.getLong("seq")
+            return@use result.put("session_id",id).put("vehicle",store.session(id)?.opt("vehicle") ?: JSONObject.NULL)
+                .put("next_before_seq", if (next != null && store.page(id,next).length() > 0) next else JSONObject.NULL)
+                .put("state","saved_evidence_only")
+        }
         val requested=args.optJSONArray("requests") ?: JSONArray()
         require(requested.length()<=24)
         if(name=="obd.monitor") require(args.getString("operation") in setOf("start","update","stop"))
         val metrics=(0 until requested.length()).map { id -> ObdPlan.metrics.single { it.request==requested.getString(id) } }.distinct()
         val supplied=args.optString("session_id").takeIf { it.isNotBlank() }
         val car = ObdCaptureStore(context,prefs.accountKey).workingVehicle(prefs)
-        val id=supplied ?: ObdMonitoringService.active.value ?: car?.let { store.sessionsFor(it).firstOrNull()?.getString("id") }
+        val focusedSession = if (name == "obd.present") store.views(dialog).maxByOrNull { ObdTelemetry.focusOrder(it) }?.getString("session_id") else null
+        val id=supplied ?: focusedSession ?: ObdMonitoringService.active.value ?: car?.let { store.sessionsFor(it).firstOrNull()?.getString("id") }
         if(name=="obd.monitor" && args.getString("operation")=="stop") {
             check(id!=null) { "No OBD session is selected" }
             if(ObdMonitoringService.active.value==null) return@use JSONObject().put("session_id",id).put("state","not_monitoring")
@@ -76,7 +126,55 @@ internal object ObdTelemetryActions {
         check(stream!=null && store.session(stream)!=null) { "No saved OBD session. Request a reading first" }
         val format=args.optString("format","summary")
         require(format in setOf("graph","table","summary"))
-        val view=store.view(dialog,stream,format,metrics.map { it.request })
-        JSONObject().put("view",view).put("data",compact(store,stream,view)).put("state",if(ObdMonitoringService.active.value==stream)"monitoring_requested" else "saved")
+        val previous = if (name == "obd.present") store.views(dialog).filter { it.getString("session_id") == stream }.maxByOrNull { ObdTelemetry.focusOrder(it) } else null
+        val view = previous?.let { JSONObject(it.toString()) } ?: JSONObject().put("session_id",stream)
+        view.put("format",format)
+        if (name != "obd.present" || !args.isNull("requests") || previous == null) {
+            view.put("requests",JSONArray(metrics.map { it.request })).remove("signal_group")
+        }
+        args.optJSONObject("focus")?.let { applyFocus(store,view,it) }
+        if (previous == null) {
+            val saved = store.view(dialog,stream,format,metrics.map { it.request })
+            view.put("id",saved.getString("id"))
+        }
+        store.focus(view)
+        JSONObject().put("view",view).put("data",shared(store,view)).put("state",if(name=="obd.present")"saved_evidence_only" else if(ObdMonitoringService.active.value==stream)"monitoring_requested" else "saved")
+    }
+
+    private fun applyFocus(store: ObdTelemetry, view: JSONObject, focus: JSONObject) {
+        val allowed = setOf("lens","audience","before_seq","selected_seq","comparison_session")
+        require(focus.keys().asSequence().all { it in allowed })
+        if (!focus.isNull("lens")) {
+            val lens = ObdLens.valueOf(focus.getString("lens")).name
+            if (view.optString("lens") != lens) view.remove("capture_selection")
+            view.put("lens",lens)
+        }
+        if (!focus.isNull("audience")) view.put("audience",focus.getString("audience").also { require(it in setOf("owner","mechanic")) })
+        if (!focus.isNull("before_seq")) {
+            val before = focus.getLong("before_seq").also { require(it >= 0) }
+            view.remove("cutoff_seq"); view.remove("selected_seq")
+            if (before == 0L) view.remove("before_seq") else view.put("before_seq",before)
+        }
+        if (!focus.isNull("selected_seq")) {
+            val seq = focus.getLong("selected_seq").also { require(it >= 0) }
+            if (seq == 0L) { view.remove("selected_seq"); view.remove("cutoff_seq") }
+            else {
+                check(store.sample(view.getString("session_id"),seq) != null) { "No sample at this sequence in this session" }
+                val rows = page(store,view)
+                if (rows.none { it.getLong("seq") == seq }) {
+                    view.remove("cutoff_seq")
+                    view.put("before_seq",seq+1)
+                }
+                view.put("selected_seq",seq).put("cutoff_seq",page(store,view).last().getLong("seq"))
+            }
+        }
+        if (!focus.isNull("comparison_session")) {
+            val id = focus.getString("comparison_session")
+            if (id.isEmpty()) view.remove("comparison_session") else {
+                val vehicle = store.vehicle(view.getString("session_id"))
+                check(vehicle != null && id != view.getString("session_id") && store.vehicle(id)?.id == vehicle.id) { "Comparison requires another saved session for the same car" }
+                view.put("comparison_session",id)
+            }
+        }
     }
 }

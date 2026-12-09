@@ -30,10 +30,11 @@ internal enum class ObdLens(val label: String) {
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     LaunchedEffect(vehicle.id) {
-        store.sessionsFor(vehicle).firstOrNull()?.let { session ->
-            view = store.allViews(session.getString("id")).let { rows ->
-                (0 until rows.length()).map { rows.getJSONObject(it) }.maxByOrNull { it.optLong("revision") }
-            } ?: store.view(session.getString("dialog"), session.getString("id"), "summary", emptyList()).put("lens",ObdLens.OVERVIEW.name).also(store::focus)
+        while (true) {
+            view = store.focusedVehicleView(vehicle) ?: store.sessionsFor(vehicle).firstOrNull()?.let { session ->
+                store.view(session.getString("dialog"), session.getString("id"), "summary", emptyList()).put("lens",ObdLens.OVERVIEW.name).also(store::focus)
+            }
+            delay(1_000)
         }
     }
     fun acquire(once: Boolean) {
@@ -74,7 +75,7 @@ internal enum class ObdLens(val label: String) {
                     OutlinedButton(onClick = { acquire(false) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Monitor readings") }
                 }
                 Text("Standard readings from responding ECUs. Knowing the car does not verify every module or signal.", style = MaterialTheme.typography.bodySmall)
-                ObdDataContent(store, view, compact = false, knownVehicle = vehicle)
+                key(view?.optString("id")) { ObdDataContent(store, view, compact = false, knownVehicle = vehicle) }
             }
         }
     }
@@ -102,14 +103,14 @@ internal enum class ObdLens(val label: String) {
             Text(if (lens == ObdLens.FAULTS) "Stored, pending and permanent codes are different evidence. A code does not identify a failed part. Freeze frames are historical." else "Unsupported, incomplete and unknown remain separate. Monitor completion does not establish inspection eligibility.")
             if (capture == null) Text("No saved snapshot for this car. Return to the vehicle test to acquire fault, readiness and freeze-frame replies. Continuous signals do not include these requests.")
             else ObdCapturedEvidence(prefs, captures, capture!!, lens == ObdLens.READINESS, mechanic) { selection ->
-                view?.put("capture_selection",selection); view?.let(store::focus)
+                view?.let { store.captureSelection(it.getString("id"),lens,selection) }
             }
         }
         ObdLens.COMPARE -> {
             Text("What changed after the work?", style = MaterialTheme.typography.headlineSmall)
             Text("Compare this car’s visits using the same signal, ECU, protocol and decoder. RPM and temperature still need to match before interpreting a difference.")
             val visits = vehicle?.let { store.sessionsFor(it) }.orEmpty().filter { it.getString("id") != view?.optString("session_id") }
-            var before by remember(view?.optString("session_id")) { mutableStateOf(view?.optString("comparison_session")?.takeIf { id -> visits.any { it.getString("id") == id } }) }
+            var before by remember(view?.optString("session_id"),view?.optString("comparison_session")) { mutableStateOf(view?.optString("comparison_session")?.takeIf { id -> visits.any { it.getString("id") == id } }) }
             if (visits.isEmpty()) Text("No second visit saved for this car. Readings from another car are never used as a substitute.")
             else {
                 Text("Earlier visits", style = MaterialTheme.typography.titleMedium)
@@ -194,16 +195,25 @@ internal object ObdEvidenceComparison {
             busy = true; analysis = null
             scope.launch {
                 val client = BackendClient(prefs)
+                var selectedReference: JSONObject? = null
                 try {
                     check(prefs.accountKey == account)
                     val captureId = uploaded!!.getJSONObject("receipt").getString("capture_id")
                     val selectedEcu = capture.optJSONObject("acquisition")?.optString("ecu")?.takeIf { it.isNotBlank() && it != "null" }
+                    val selection = JSONObject().put("capture_id",captureId).put("event_index",index).put("message_offset",0).put("selected_ecu", selectedEcu ?: JSONObject.NULL)
+                    selectedReference = selection
+                    focus(selection.put("status","analysis_requested"))
                     val result = withTimeout(20_000) { JSONObject(client.json("/v1/diagnostics/observations/review", JSONObject().put("capture_id", captureId).put("event_index", index).put("message_offset", 0).put("selected_ecu", selectedEcu ?: JSONObject.NULL))) }
                     check(prefs.accountKey == account)
-                    focus(JSONObject().put("capture_id",captureId).put("event_index",index).put("message_offset",0).put("selected_ecu", selectedEcu ?: JSONObject.NULL))
-                    analysis = result.getJSONObject("review").getJSONObject("analysis").toString()
+                    val decoded = result.getJSONObject("review").getJSONObject("analysis")
+                    focus(selection.put("status","analyzed_saved_reply").put("analysis",ObdAiEvidence.captureAnalysis(decoded)))
+                    analysis = decoded.toString()
                     status = "Analysis of the saved reply. No observation revision was saved and no vehicle command was sent."
-                } catch (e: Exception) { currentCoroutineContext().ensureActive(); status = e.userMessage("Analysis is unavailable. Check connectivity and reviewed source availability. The original snapshot is retained.") }
+                } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    if (prefs.accountKey == account) selectedReference?.let { focus(it.put("status","analysis_unavailable")) }
+                    status = e.userMessage("Analysis is unavailable. Check connectivity and reviewed source availability. The original snapshot is retained.")
+                }
                 finally { client.close(); busy = false }
             }
         }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Interpret $title") }

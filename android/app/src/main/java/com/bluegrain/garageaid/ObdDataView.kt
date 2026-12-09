@@ -61,15 +61,20 @@ import java.time.Instant
     }
 }
 
-@Composable private fun ObdDataBody(store: ObdTelemetry, view: JSONObject?, compact: Boolean, knownVehicle: ObdVehicle?) {
+@Composable private fun ObdDataBody(store: ObdTelemetry, initialView: JSONObject?, compact: Boolean, knownVehicle: ObdVehicle?) {
     val context=LocalContext.current
     val active by ObdMonitoringService.active.collectAsState()
     var tick by remember { mutableLongStateOf(0) }
-    LaunchedEffect(view?.optString("id")) { while(true) { delay(1000); tick++ } }
+    LaunchedEffect(initialView?.optString("id")) { while(true) { delay(1000); tick++ } }
+    val view = remember(tick,initialView.toString()) { initialView?.let { store.savedView(it.getString("id")) ?: it } }
     val vehicle = view?.let { store.vehicle(it.getString("session_id")) } ?: knownVehicle
-    var lens by remember(view?.optString("id"), vehicle?.id) { mutableStateOf(view?.optString("lens")?.let { runCatching { ObdLens.valueOf(it) }.getOrNull() } ?: if(view!=null) ObdLens.SIGNALS else ObdLens.OVERVIEW) }
-    var mechanic by remember(view?.optString("id"), vehicle?.id) { mutableStateOf(view?.optString("audience") == "mechanic") }
-    fun focus() { view?.put("lens", lens.name)?.put("audience", if(mechanic) "mechanic" else "owner"); view?.let(store::focus); tick++ }
+    var lens by remember(view?.optString("id"), vehicle?.id,view?.optString("lens")) { mutableStateOf(view?.optString("lens")?.let { runCatching { ObdLens.valueOf(it) }.getOrNull() } ?: if(view!=null) ObdLens.SIGNALS else ObdLens.OVERVIEW) }
+    var mechanic by remember(view?.optString("id"), vehicle?.id,view?.optString("audience")) { mutableStateOf(view?.optString("audience") == "mechanic") }
+    fun focus() {
+        if (view?.optString("lens") != lens.name) view?.remove("capture_selection")
+        view?.put("lens", lens.name)?.put("audience", if(mechanic) "mechanic" else "owner")
+        view?.let(store::focus); tick++
+    }
     Text(vehicle?.let { "${it.name} · ${it.dataset} · ${it.year}" } ?: "Vehicle unrecorded · Legacy evidence", style=MaterialTheme.typography.titleMedium)
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         FilterChip(!mechanic, { mechanic=false; focus() }, label={Text("Owner")}, modifier=Modifier.heightIn(min=48.dp))
@@ -141,7 +146,7 @@ import java.time.Instant
                 val min=values.min(); val max=values.max(); val span=(max-min).coerceAtLeast(0.01)
                 Text("${"%.2f".format(min)}–${"%.2f".format(max)} $unit · ${times.size} samples",style=MaterialTheme.typography.bodySmall)
                 Canvas(Modifier.fillMaxWidth().height(if(compact)100.dp else 180.dp).semantics { contentDescription="$label over time; use Table for exact values" }
-                    .pointerInput(valid.map { it.getLong("seq") }) { detectTapGestures { point -> val target=firstTime+(point.x/size.width)*(lastTime-firstTime); val index=times.indices.minBy { kotlin.math.abs(times[it]-target) }; view.put("selected_seq",valid[index].getLong("seq")); view.put("cutoff_seq",valid.last().getLong("seq")); store.focus(view); tick++ } }) {
+                    .pointerInput(view.toString(),valid.map { it.getLong("seq") }) { detectTapGestures { point -> val target=firstTime+(point.x/size.width)*(lastTime-firstTime); val index=times.indices.minBy { kotlin.math.abs(times[it]-target) }; view.put("selected_seq",valid[index].getLong("seq")); view.put("cutoff_seq",valid.last().getLong("seq")); store.focus(view); tick++ } }) {
                     fun point(i:Int)=Offset(((times[i]-firstTime).toDouble()/(lastTime-firstTime).coerceAtLeast(1)*size.width).toFloat(),(size.height-(values[i]-min)/span*size.height).toFloat())
                     selected?.let { selected -> val index=valid.indexOf(selected); if(index>=0) drawCircle(color,6.dp.toPx(),point(index)) }
                     valid.indices.forEach { drawCircle(color,2.dp.toPx(),point(it)) }

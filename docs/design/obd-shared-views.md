@@ -60,3 +60,39 @@ hardware validation. Backend and Android checks are recorded with the change.
 The current native view is the standard-metric surface. Existing fault, identity,
 readiness and freeze-frame workflows retain their separate finite capture/review
 controls. This is not a claim of complete vehicle diagnostics.
+
+## Shared AI evidence access
+
+The compact conversation window retains up to 40 samples, with explicit truncation
+and the full displayed window's decoder-mismatch state. The selected sample has
+its own checks even when outside that tail. Raw adapter replies are excluded from
+both the compact samples and selected-sample context; original captures retain
+their separate reviewed upload path.
+
+`obd.query` pages an exact account-scoped local session without changing the UI,
+reading the vehicle or uploading. Its `next_before_seq` cursor remains stable as
+new samples arrive. Each response identifies its inspected sequence window,
+omitted samples, source checks and vehicle. The assistant must fetch missing
+pages before making claims about a longer trend.
+
+Repair comparison context includes both exact observations for the same pairs
+shown in the native view, bounded to 12 pairs with explicit truncation. Decoder
+disagreements hold comparisons; matching definitions do not establish matching
+operating conditions or a repair improvement. The assistant can query both saved
+sessions for additional evidence. A comparison across individual cars is rejected.
+
+After an explicitly uploaded capture is interpreted, the focused capture/event
+also retains a bounded projection of the displayed fault/readiness analysis,
+including source, support and completeness gates. Pending or truncated analysis
+must not become an invented result; existing diagnostic tools retrieve the exact
+uploaded capture/event when more information is needed. Opening or asking about
+a lens starts no upload.
+
+`obd.present` reuses a saved view and can set any evidence lens, Owner/Mechanic
+detail, history window, selected sequence and same-car comparison visit. Null
+focus fields preserve existing choices; null requests preserve the signal filter.
+Zero `before_seq` returns to latest, zero `selected_seq` clears selection, and an
+empty comparison ID clears the earlier visit. Invalid focus changes leave the
+saved view intact. Open native views reload retained focus so assistant changes
+appear without leaving the workspace. The new query and extended presentation
+are gated by `capabilities.obd_evidence`; older clients keep their original tools.

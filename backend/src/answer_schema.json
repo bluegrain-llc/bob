@@ -47,7 +47,8 @@
         "diagnostics.module_reads",
         "obd.read",
         "obd.monitor",
-        "obd.present"
+        "obd.present",
+        "obd.query"
       ]
     },
     "arguments": {

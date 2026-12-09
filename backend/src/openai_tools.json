@@ -25,7 +25,7 @@
     "function": {
       "type": "function",
       "name": "sessions_search",
-      "description": "Search this user’s dialog titles/messages ONLY after an explicit request to find/search dialogs. Never use it for an ordinary question or recall within the selected dialog; use provided history and report missing context honestly. Return numbered matches without switching.",
+      "description": "Search this user\u2019s dialog titles/messages ONLY after an explicit request to find/search dialogs. Never use it for an ordinary question or recall within the selected dialog; use provided history and report missing context honestly. Return numbered matches without switching.",
       "strict": true,
       "parameters": {
         "type": "object",
@@ -535,7 +535,7 @@
     "function": {
       "type": "function",
       "name": "diagnostics_toyota_did",
-      "description": "Search exact local Toyota source DID membership or interpret supplied reassembled Service22 application bytes. Checks compiled source-review hashes on every call. Does not connect to a vehicle. operation search: exact source region/category, optional did/query/limit; definition_id/protocol/application_response null. operation decode: exact did/definition_id/protocol/application_response required; query/limit null. All fields required; use null for irrelevant fields. Protocol is an ELM protocol number; only6–9 are reviewed. Response includes62 and DID echo, without CAN/ISO-TP headers or ELM text. P5 numeric subset only; P6, states, unknown metadata, negative/pending replies and wrong echoes return explicit holds. Membership DID differs from alternate_did. Source region/generation does not establish model year, installed ECU, route/session, native-DLL equivalence or healthy status. Results are source-based candidates, not observed vehicle measurements. No P3/P4 interpretation, automatic polling, writes, coding or flashing.",
+      "description": "Search exact local Toyota source DID membership or interpret supplied reassembled Service22 application bytes. Checks compiled source-review hashes on every call. Does not connect to a vehicle. operation search: exact source region/category, optional did/query/limit; definition_id/protocol/application_response null. operation decode: exact did/definition_id/protocol/application_response required; query/limit null. All fields required; use null for irrelevant fields. Protocol is an ELM protocol number; only6\u20139 are reviewed. Response includes62 and DID echo, without CAN/ISO-TP headers or ELM text. P5 numeric subset only; P6, states, unknown metadata, negative/pending replies and wrong echoes return explicit holds. Membership DID differs from alternate_did. Source region/generation does not establish model year, installed ECU, route/session, native-DLL equivalence or healthy status. Results are source-based candidates, not observed vehicle measurements. No P3/P4 interpretation, automatic polling, writes, coding or flashing.",
       "strict": true,
       "parameters": {
         "type": "object",
@@ -1337,21 +1337,24 @@
     "function": {
       "type": "function",
       "name": "obd_present",
-      "description": "Display an existing OBD session as an inline native graph, table or summary. Never invent numerical samples.",
+      "description": "Display or navigate saved native OBD evidence: seven lenses, Owner/Mechanic detail, graph/table/summary, history, exact sample and same-car comparison. Preserve current focus unless explicitly changed. No read, monitoring start or upload.",
       "strict": true,
       "parameters": {
         "type": "object",
         "properties": {
           "session_id": {
             "type": "string",
-            "description": "Exact saved session ID, or empty for active/latest"
+            "description": "Exact saved session ID, or empty to reuse the focused view, then active/latest for the working car."
           },
           "requests": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             },
-            "description": "Standard Service01 request IDs from the supported 24 metrics; empty uses defaults"
+            "description": "Null preserves the focused signal filter; empty shows all saved signals; otherwise exact supported standard request IDs."
           },
           "format": {
             "type": "string",
@@ -1360,12 +1363,120 @@
               "table",
               "graph"
             ]
+          },
+          "focus": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "lens": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "OVERVIEW",
+                  "FAULTS",
+                  "SIGNALS",
+                  "READINESS",
+                  "COMPARE",
+                  "COSTS",
+                  "COVERAGE",
+                  null
+                ]
+              },
+              "audience": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "owner",
+                  "mechanic",
+                  null
+                ]
+              },
+              "before_seq": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Null preserves the window; 0 returns to latest; positive shows records before this sequence and clears sample selection."
+              },
+              "selected_seq": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Null preserves selection; 0 clears it; positive selects this exact saved sample and opens its window."
+              },
+              "comparison_session": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Null preserves the earlier visit; empty clears it; otherwise exact different session ID for the same individual car."
+              }
+            },
+            "required": [
+              "lens",
+              "audience",
+              "before_seq",
+              "selected_seq",
+              "comparison_session"
+            ],
+            "additionalProperties": false,
+            "description": "Navigate the existing evidence view without reads or uploads. Null preserves existing lens, audience, window and selection."
           }
         },
         "required": [
           "session_id",
           "requests",
-          "format"
+          "format",
+          "focus"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "obd.query",
+    "function": {
+      "type": "function",
+      "name": "obd_query",
+      "description": "Read an exact saved phone OBD session page without changing the UI, reading the car or uploading. Use for compact-context truncation and both comparison sessions. Values retain ECU, time, unit and decoder checks. Follow next_before_seq for older evidence. Window mismatch flags cover the inspected window, including omitted records; do not describe held values as verified. Never claim a full trend from a truncated page.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "description": "Exact saved OBD session ID from device context."
+          },
+          "before_seq": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Null or 0 starts at latest. Otherwise use the previous next_before_seq."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "session_id",
+          "before_seq",
+          "limit"
         ],
         "additionalProperties": false
       }
