@@ -165,6 +165,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent { GarageAidTheme { GarageAidScreen() } }
         listCameras()
+        resumeAfterStop()
     }
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("file-account", pendingFileAccount)
@@ -224,30 +225,37 @@ class MainActivity : ComponentActivity() {
     }
     private fun stop() {
         afterStop?.cancel(); afterStop = null
+        prefs.pendingStopAction = null
         queuedCommand = null
         prefs.wanted = false
         if (GarageAidRuntime.state.value.running) {
             startService(Intent(this, GarageAidService::class.java).setAction(GarageAidService.STOP))
         } else GarageAidRuntime.state.update { it.copy(needsResume = true, status = "GarageAid stopped") }
     }
-    private fun stopThen(action: () -> Unit) {
+    private fun stopThen(action: PendingStopAction) {
         stop()
+        prefs.pendingStopAction = action
+        resumeAfterStop()
+    }
+    private fun resumeAfterStop() {
+        val action = prefs.pendingStopAction ?: return
+        afterStop?.cancel()
         afterStop = lifecycleScope.launch {
             GarageAidRuntime.state.first { !it.running }
-            action()
+            if (!prefs.completeStopAction(action)) return@launch
+            if (action.kind == "voice") requestStart()
+            else {
+                settingsRevision++
+                if (action.kind == "server" || action.kind == "all") {
+                    refreshFiles()
+                    GarageAidRuntime.state.update { it.copy(answer = "", transcript = "") }
+                }
+            }
         }
     }
     private fun saveSettings(kind: String?, server: String?, token: String, recognition: TranscriptionEngine) {
         showSettings = false; setting = null
-        stopThen {
-            if (kind != "recognition") prefs.saveServer(requireNotNull(server), token)
-            if (kind != "server") prefs.transcriptionEngine = recognition
-            settingsRevision++
-            if (kind == "server" || kind == null) {
-                refreshFiles()
-                GarageAidRuntime.state.update { it.copy(answer = "", transcript = "") }
-            }
-        }
+        stopThen(PendingStopAction(prefs.accountKey, kind ?: "all", server.orEmpty(), token, recognition))
     }
     private fun headsetPermissions(): List<String> = buildList {
         if (BuildConfig.HEADSET_ENABLED && Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)
@@ -316,7 +324,7 @@ class MainActivity : ComponentActivity() {
         when (action) {
             "voice" -> if (GarageAidRuntime.state.value.textOnly) {
                 if (GarageAidRuntime.state.value.activity != InteractionActivity.IDLE) { GarageAidRuntime.status("Wait for the current action before enabling voice"); return }
-                stopThen { requestStart() }
+                stopThen(PendingStopAction(prefs.accountKey, "voice"))
             } else if (!GarageAidRuntime.state.value.running) requestStart() else command(if (GarageAidRuntime.state.value.mode == ListeningMode.ASLEEP) "${prefs.helperName}, wake up" else "${prefs.helperName}, sleep")
             "attach" -> pickFiles()
             "photo" -> awakeCommand("${prefs.helperName}, photo")

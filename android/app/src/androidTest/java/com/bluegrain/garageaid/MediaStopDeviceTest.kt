@@ -116,6 +116,56 @@ class MediaStopDeviceTest {
         assertNull(GarageAidRuntime.state.value.selectedDialog)
     }
 
+    @Test fun pendingSettingsResumeAfterActivityRecreationAndOnlyAfterServiceShutdown() = fixture {
+        launch(); startTyped()
+        val oldAccount = prefs.accountKey
+        val action = PendingStopAction(oldAccount, "server", server.url("/").toString(), "recreated-${UUID.randomUUID()}")
+        prefs.pendingStopAction = action
+        invokeActivity("resumeAfterStop", emptyArray())
+        activity!!.recreate()
+        assertEquals(oldAccount, prefs.accountKey)
+        assertEquals(action.id, GarageAidPreferences(context).pendingStopAction?.id)
+        context.startService(Intent(context, GarageAidService::class.java).setAction(GarageAidService.STOP))
+        withTimeout(5000) { while (prefs.accountKey == oldAccount || GarageAidRuntime.state.value.running) delay(20) }
+        owners += prefs.accountKey.take(24)
+        assertNull(prefs.pendingStopAction)
+        assertFalse(prefs.completeStopAction(action))
+    }
+
+    @Test fun pendingVoiceRestartResumesAfterActivityRecreation() = fixture {
+        launch(); startTyped()
+        prefs.pendingStopAction = PendingStopAction(prefs.accountKey, "voice")
+        invokeActivity("resumeAfterStop", emptyArray())
+        activity!!.recreate()
+        assertTrue(GarageAidRuntime.state.value.textOnly)
+        context.startService(Intent(context, GarageAidService::class.java).setAction(GarageAidService.STOP))
+        withTimeout(10_000) { while (!GarageAidRuntime.state.value.running || GarageAidRuntime.state.value.textOnly) delay(20) }
+        assertTrue(prefs.wanted)
+        assertNull(prefs.pendingStopAction)
+    }
+
+    @Test fun pendingStopActionsApplyOnceAndRejectCancelledOrStaleAccounts() = fixture {
+        prefs.transcriptionEngine = TranscriptionEngine.OPENAI
+        val recognition = PendingStopAction(prefs.accountKey, "recognition", recognition = TranscriptionEngine.VOSK)
+        prefs.pendingStopAction = recognition
+        val restored = GarageAidPreferences(context)
+        assertEquals(recognition.id, restored.pendingStopAction?.id)
+        assertTrue(restored.completeStopAction(restored.pendingStopAction!!))
+        assertEquals(TranscriptionEngine.VOSK, prefs.transcriptionEngine)
+        assertFalse(prefs.completeStopAction(recognition))
+        val cancelled = PendingStopAction(prefs.accountKey, "voice")
+        prefs.pendingStopAction = cancelled; restored.pendingStopAction = null
+        assertFalse(prefs.completeStopAction(cancelled))
+        val stale = PendingStopAction(prefs.accountKey, "server", server.url("/").toString(), "stale-token")
+        prefs.pendingStopAction = stale
+        prefs.saveServer(server.url("/").toString(), "current-${UUID.randomUUID()}")
+        owners += prefs.accountKey.take(24)
+        val current = prefs.accountKey
+        assertFalse(restored.completeStopAction(stale))
+        assertEquals(current, prefs.accountKey)
+        assertNull(prefs.pendingStopAction)
+    }
+
     private fun Fixture.newService(): GarageAidService = GarageAidService().also { service ->
         ContextWrapper::class.java.getDeclaredMethod("attachBaseContext", Context::class.java).apply { isAccessible = true }.invoke(service, context)
         service.onCreate()
