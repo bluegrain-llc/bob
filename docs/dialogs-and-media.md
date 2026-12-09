@@ -31,6 +31,15 @@ Video start/stop tools return status and saved-media metadata. They do not uploa
 
 Say **«Подтверждаю удаление»** within 30 seconds after the exact deletion preview. Cancellation, sleep and dialog switching invalidate it. Session deletion leaves local media intact. Ambiguous targets need clarification. Dialog controls and voice tools retain selection, capture and confirmed deletion; Android Files manages the saved files. Drafts need an explicit send; recovered responses never replay device actions.
 
+### Conversation display
+
+Messages appear only when they contain text or attachments, regardless of request
+status. Blank audio attempts are hidden entirely, including existing retained
+history; there are no placeholder bubbles, draft warnings, request-status buttons
+or voice-request review controls. Attachment-only messages retain their attachment
+label. Stored history and request payloads remain intact, and display never
+resends a question or repeats an accepted action.
+
 ## Audio and video lifecycle
 
 One AudioRecord owner supplies PCM to Vosk, conversational recording and the camera recorder. Local capture commands are routed before Android/OpenAI transcription. Complete phrases and rejection alternatives avoid capture on negated or unrelated speech. While filming, ordinary speech goes only to the recording; local stop, sleep and cancellation remain available. GarageAid does not speak while recording. Recognition is suspended during TTS to avoid self-activation; the UI and notification remain available for interruption.

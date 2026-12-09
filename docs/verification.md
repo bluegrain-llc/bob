@@ -455,3 +455,21 @@ Native screenshots of the list, expanded card, editor, empty state, sync consent
 and package report were visually inspected. Cars and package data in these
 captures are isolated synthetic fixtures, removed after the tests; these checks
 do not establish physical dongle or acoustic recognition coverage.
+
+## Dialog transcript cleanup — 2026-12-09
+
+Conversation entries now require text or attachments. Blank and whitespace-only
+requests, including retained draft, interrupted, retryable, sending and sent rows,
+do not produce bubbles or associated request recovery cards. Text remains visible
+regardless of request status; attachment-only entries keep their attachment label.
+Draft-completion warnings, request-status/retry buttons and voice-request review
+controls are absent. Stored requests and payloads are retained without replay.
+
+All 226 JVM tests, debug/release and instrumentation APK builds, and Android lint
+pass. The three opt-in `ConversationHistoryDeviceTest` scenarios pass on API 36
+at a phone viewport, dark phone with 130% text, and tablet viewport (nine native
+checks). They cover old blank history, empty in-flight audio, ordinary unfinished
+text, attachment-only messages, transcript arrival and selection changes. Native
+screenshots were inspected. A production-signed update is installed on the Xiaomi;
+its existing conversation shows text without blank bubbles or request controls.
+These checks exercise display, not workshop-noise recognition or live AI answers.

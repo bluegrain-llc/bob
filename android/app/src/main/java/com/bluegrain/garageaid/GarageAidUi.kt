@@ -100,22 +100,20 @@ private val GarageAidDark = darkColorScheme(primary=Color(0xFFAFC6FF), onPrimary
 internal fun dateLabel(time:Long,pattern:String="dd.MM · HH:mm")=SimpleDateFormat(pattern,Locale.forLanguageTag("en")).format(Date(time))
 internal fun durationLabel(ms:Long)="%02d:%02d".format(ms/60000,ms/1000%60)
 
-@Composable internal fun Conversation(state:GarageAidState,onCommand:(String)->Unit,recovery:@Composable (RecoveryRequest)->Unit = {}) {
+@Composable internal fun Conversation(state:GarageAidState,recovery:@Composable (RecoveryRequest)->Unit = {}) {
     val list=rememberLazyListState()
-    LaunchedEffect(state.selectedDialog,state.history.size,state.answer,state.recovery) { if(list.layoutInfo.totalItemsCount>0)list.animateScrollToItem(list.layoutInfo.totalItemsCount-1) }
+    // Keep requests durable, but never render an empty audio attempt as a message.
+    val history = state.history.filter { it.text.isNotBlank() || org.json.JSONArray(it.attachments).length() > 0 }
+    LaunchedEffect(state.selectedDialog,history.size,state.answer,state.recovery) { if(list.layoutInfo.totalItemsCount>0)list.animateScrollToItem(list.layoutInfo.totalItemsCount-1) }
     LazyColumn(state=list,modifier=Modifier.fillMaxSize(),contentPadding=PaddingValues(24.dp),verticalArrangement=Arrangement.spacedBy(24.dp)) {
-        if(state.history.isEmpty())item { EmptyState(if(state.mode==ListeningMode.AWAKE)"What are we working on?" else "GarageAid nearby",if(state.running)if(state.mode==ListeningMode.AWAKE)"Ask a question or show a part." else "Say: ${state.helperName}, wake up" else "Tap the microphone to start GarageAid.") }
+        if(history.isEmpty() && state.answer.isBlank())item { EmptyState(if(state.mode==ListeningMode.AWAKE)"What are we working on?" else "GarageAid nearby",if(state.running)if(state.mode==ListeningMode.AWAKE)"Ask a question or show a part." else "Say: ${state.helperName}, wake up" else "Tap the microphone to start GarageAid.") }
         val requests = state.recoveryHistory.filter { it.session == state.selectedDialog }
-        items(state.history,key={it.id}) { message ->
+        items(history,key={it.id}) { message ->
             val user=message.role=="user"
             Column(Modifier.fillMaxWidth(),horizontalAlignment=if(user)Alignment.End else Alignment.Start) {
                 if(!user)Text("GarageAid",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary,modifier=Modifier.padding(bottom=10.dp))
-                Text(message.text,style=MaterialTheme.typography.bodyLarge,modifier=if(user)Modifier.widthIn(max=320.dp).clip(RoundedCornerShape(16.dp,16.dp,4.dp,16.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(16.dp) else Modifier.fillMaxWidth())
-                if(message.attachments!="[]")Row(Modifier.padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) { GarageAidIcon(R.drawable.ui_attach,modifier=Modifier.size(16.dp));Text("Dialog attachments",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
-                if(message.status in listOf("draft","interrupted","retryable")) {
-                    Text(if(message.status=="retryable")"Request not accepted. Your draft is saved." else "Draft saved · Completion not confirmed",style=MaterialTheme.typography.labelSmall)
-                    TextButton(enabled=state.activity==InteractionActivity.IDLE,onClick={onCommand("${if(message.status=="retryable")"@retry" else "@check"}:${message.id}")},modifier=Modifier.heightIn(min=48.dp)){Text(if(message.status=="retryable")"Retry question" else "Check request status")}
-                }
+                if(message.text.isNotBlank()) Text(message.text,style=MaterialTheme.typography.bodyLarge,modifier=if(user)Modifier.widthIn(max=320.dp).clip(RoundedCornerShape(16.dp,16.dp,4.dp,16.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(16.dp) else Modifier.fillMaxWidth())
+                if(org.json.JSONArray(message.attachments).length() > 0)Row(Modifier.padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) { GarageAidIcon(R.drawable.ui_attach,modifier=Modifier.size(16.dp));Text("Dialog attachments",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
                 requests.filter { it.message == message.id }.forEach { request ->
                     Spacer(Modifier.height(12.dp))
                     if (request.reviewed) Text("Recovery reviewed · ${dateLabel(request.checkedAt)} · Request the task again when ready", style=MaterialTheme.typography.bodySmall)
@@ -127,7 +125,7 @@ internal fun durationLabel(ms:Long)="%02d:%02d".format(ms/60000,ms/1000%60)
             item(key=request.id) { if (request.reviewed) Text("Recovery reviewed · ${dateLabel(request.checkedAt)}", style=MaterialTheme.typography.bodySmall) else recovery(request) }
         }
         state.selectedDialog?.let { dialog -> item(key="obd-views") { ObdConversationViews(dialog,GarageAidPreferences(LocalContext.current)) } }
-        if(state.answer.isNotBlank()&&state.history.lastOrNull()?.text!=state.answer)item { Text(state.answer,style=MaterialTheme.typography.bodyLarge) }
+        if(state.answer.isNotBlank()&&history.lastOrNull()?.text!=state.answer)item { Text(state.answer,style=MaterialTheme.typography.bodyLarge) }
     }
 }
 
