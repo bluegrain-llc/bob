@@ -55,9 +55,10 @@ object FileAttachments {
                         id = UUID.randomUUID().toString(); this.type = type; label = name; source = "file:picker"
                         created = System.currentTimeMillis(); this.session = session
                     }
-                    val dir = File(library.root, item.id).apply { mkdirs() }
+                    val dir = library.beginWrite(item.id)
                     val file = File(dir, if (type == "document" && (extension == "pdf" || mime == "application/pdf")) "file.pdf" else name)
                     item.path = file.absolutePath; added += item
+                    library.index.save(item)
                     context.contentResolver.openInputStream(uri)?.use { input ->
                         file.outputStream().use { output ->
                             val buffer = ByteArray(8192); var total = 0
@@ -91,8 +92,17 @@ object FileAttachments {
             LibraryDocumentsProvider.notify(context)
             files
         } catch (error: Throwable) {
-            added.forEach { library.deleteMedia(it.id); File(library.root, it.id).deleteRecursively() }
+            added.forEach {
+                if (it.status == "ready") library.deleteMedia(it.id)
+                else {
+                    val directory = File(library.root, it.id)
+                    check(!directory.exists() || directory.deleteRecursively()) { "Could not remove the interrupted file" }
+                    library.index.deleteMedia(it.id)
+                }
+            }
             throw error
+        } finally {
+            added.forEach { library.endWrite(it.id) }
         }
     }
 

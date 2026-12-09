@@ -27,7 +27,12 @@ class LibraryDocumentsProvider : DocumentsProvider() {
                 android.graphics.BitmapFactory.decodeFile(item.path, bounds)
                 bounds.outMimeType ?: "image/jpeg"
             } else "image/jpeg"
-            "video" -> "video/mp4"
+            "video" -> if (item.source == "file:picker") {
+                runCatching { android.media.MediaMetadataRetriever().use {
+                    it.setDataSource(item.path)
+                    it.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_MIMETYPE)
+                } }.getOrNull() ?: "application/octet-stream"
+            } else "video/mp4"
             else -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(File(item.path).extension.lowercase()) ?: "text/plain"
         }
         fun notify(context: android.content.Context) {

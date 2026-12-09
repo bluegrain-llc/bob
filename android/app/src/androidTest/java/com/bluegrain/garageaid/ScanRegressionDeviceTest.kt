@@ -31,7 +31,7 @@ class ScanRegressionDeviceTest {
     @Test fun recoveryPreservesLiveFinalizationAndCleansReadyIntermediates() = isolated { context, prefs ->
         LocalLibrary(context, prefs).use { library ->
             val id = UUID.randomUUID().toString()
-            val dir = library.beginRecording(id)
+            val dir = library.beginWrite(id)
             val item = LibraryDatabase.Media().apply { this.id = id; type = "video"; path = File(dir, "clean.mp4").absolutePath }
             library.index.save(item)
             File(dir, "microphone.pcm").writeText("unmuted intermediate")
@@ -41,7 +41,7 @@ class ScanRegressionDeviceTest {
                 assertTrue(File(item.path).isFile)
                 assertTrue(File(dir, "microphone.pcm").isFile)
                 item.status = "ready"; library.index.save(item)
-            } finally { library.endRecording(id) }
+            } finally { library.endWrite(id) }
             library.recover()
             assertFalse(File(dir, "microphone.pcm").exists())
             assertTrue(File(item.path).isFile)

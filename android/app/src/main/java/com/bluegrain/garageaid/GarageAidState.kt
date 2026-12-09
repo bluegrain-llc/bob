@@ -24,6 +24,7 @@ data class GarageAidState(
     val history: List<LibraryDatabase.Message> = emptyList(),
     val media: List<LibraryDatabase.Media> = emptyList(),
     val attachments: List<String> = emptyList(),
+    val importingAttachments: Boolean = false,
     val needsScreenConsent: Boolean = false,
     val needsCameraPermission: Boolean = false,
     val pendingConfirmation: Boolean = false,

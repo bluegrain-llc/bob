@@ -59,38 +59,43 @@ class MainActivity : ComponentActivity() {
     private var pageHistory by mutableStateOf<List<String>>(emptyList())
     private var pendingFileAccount: String? = null
     private var pendingFileDialog: String? = null
-    private var importingFiles by mutableStateOf(false)
     private val filePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         val account = pendingFileAccount
         val dialog = pendingFileDialog
         pendingFileAccount = null; pendingFileDialog = null
         if (uris.isNotEmpty() && account != null) {
-            importingFiles = true
+            GarageAidRuntime.state.update { it.copy(importingAttachments = true) }
             lifecycleScope.launch {
+                var importedSession: String? = null
                 try {
-                    val session = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         check(prefs.accountKey == account) { "Account changed. Select your files again." }
                         LocalLibrary(this@MainActivity, prefs).use { library ->
                             val target = dialog?.let { library.index.session(it) } ?: if (dialog == null) library.newSession() else error("Dialog unavailable")
                             check(!target.closed && !target.configuration) { "Choose an open conversation before attaching files" }
+                            importedSession = target.id
                             FileAttachments.import(this@MainActivity, library, uris, target.id)
                             target.id
                         }
                     }
                     if (prefs.accountKey == account) {
-                        if (GarageAidRuntime.state.value.selectedDialog == null && dialog == null) prefs.selectedDialog = session
-                        refreshFiles(session.takeIf { dialog == null })
                         GarageAidRuntime.status("Files attached locally. Send a question to share them with GarageAid.")
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (e: Exception) { GarageAidRuntime.status(e.message ?: "Could not attach files. Try another file.") }
-                finally { importingFiles = false }
+                finally {
+                    if (prefs.accountKey == account) {
+                        if (GarageAidRuntime.state.value.selectedDialog == null && dialog == null && importedSession != null) prefs.selectedDialog = importedSession
+                        refreshFiles(importedSession.takeIf { dialog == null })
+                    }
+                    GarageAidRuntime.state.update { it.copy(importingAttachments = false) }
+                }
             }
         }
     }
     private fun pickFiles() {
         val state = GarageAidRuntime.state.value
-        if (importingFiles || state.activity != InteractionActivity.IDLE) return
+        if (state.importingAttachments || state.activity != InteractionActivity.IDLE) return
         pendingFileAccount = prefs.accountKey; pendingFileDialog = state.selectedDialog
         try { filePicker.launch(arrayOf("*/*")) }
         catch (_: android.content.ActivityNotFoundException) { pendingFileAccount = null; pendingFileDialog = null; GarageAidRuntime.status("Install or enable an Android file picker to attach files") }
@@ -410,8 +415,8 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         if (page == "dialog") {
-                            AttachmentTray(state, importingFiles, ::detachFile)
-                            if (typing) Composer(state, prefs, { typing = false }, ::awakeCommand, ::pickFiles, !importingFiles)
+                            AttachmentTray(state, state.importingAttachments, ::detachFile)
+                            if (typing) Composer(state, prefs, { typing = false }, ::awakeCommand, ::pickFiles, !state.importingAttachments)
                             else ActionRail(state, ::railAction, hintsEnabled = !navigationOpen)
                         }
                     }

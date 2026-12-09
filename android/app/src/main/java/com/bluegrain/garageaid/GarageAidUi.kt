@@ -200,7 +200,7 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
     val keyboard=LocalSoftwareKeyboardController.current
     val focus=remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val canSend = state.activity == InteractionActivity.IDLE
+    val canSend = state.activity == InteractionActivity.IDLE && !state.importingAttachments
     fun send(){if(text.isNotBlank()&&canSend){onSend(text);text="";prefs.draft(state.selectedDialog,"")}}
     Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         Surface(shape=RoundedCornerShape(28.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.weight(1f)) {

@@ -63,8 +63,16 @@ class SystemFilesDeviceTest {
                 local.index.save(item); item
             }
             local.stage(documents.map { it.id }, session.id, true)
+            GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(importingAttachments = true)
             androidx.core.content.ContextCompat.startForegroundService(context, Intent(context, GarageAidService::class.java)
                 .putExtra(GarageAidService.TYPED_ONLY, true).putExtra(GarageAidService.TEXT, "Summarize these documents"))
+            kotlinx.coroutines.withTimeout(15_000) {
+                while (!GarageAidRuntime.state.value.status.contains("Files are still being added")) kotlinx.coroutines.delay(50)
+            }
+            assertTrue(local.index.messages(session.id).isEmpty())
+            GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(importingAttachments = false)
+            context.startService(Intent(context, GarageAidService::class.java).setAction(GarageAidService.COMMAND)
+                .putExtra(GarageAidService.TEXT, "Summarize these documents"))
             kotlinx.coroutines.withTimeout(15_000) {
                 while (!GarageAidRuntime.state.value.status.contains("Send fewer files")) kotlinx.coroutines.delay(50)
                 while (local.index.messages(session.id).none { it.status == "draft" }) kotlinx.coroutines.delay(50)
@@ -147,18 +155,32 @@ class SystemFilesDeviceTest {
             }
             val image = download("garageaid-test-image.png", "image/png", imageBytes)
             val imported = FileAttachments.import(context, local, listOf(text, pdf, image), session.id)
-            val video = LibraryDatabase.Media().apply {
-                id = UUID.randomUUID().toString(); type = "video"; status = "ready"; source = "file:picker"
-                label = "video.mp4"; path = File(local.root, "$id/video.mp4").absolutePath
-            }
-            val savedVideo = File(video.path).apply { parentFile!!.mkdirs(); writeText("ready payload") }
+            val videoBytes = instrumentation.context.assets.open("attachment-test.webm").use { it.readBytes() }
+            val videoUri = download("video.mp4", "video/webm", videoBytes)
+            val video = FileAttachments.import(context, local, listOf(videoUri), session.id).single()
+            val savedVideo = File(video.path)
             val intermediate = File(savedVideo.parentFile, "microphone.pcm").apply { writeText("raw intermediate") }
-            local.index.save(video)
             local.recover()
-            assertEquals("ready payload", savedVideo.readText())
+            assertArrayEquals(videoBytes, savedVideo.readBytes())
             assertFalse(intermediate.exists())
             assertNotNull(local.index.media(video.id))
+            val videoDocument = DocumentsContract.buildDocumentUri(LibraryDocumentsProvider.AUTHORITY, "${LibraryDocumentsProvider.owner(prefs)}:${video.id}")
+            assertEquals("video/webm", resolver.getType(videoDocument))
             local.deleteMedia(video.id)
+            val interrupted = LibraryDatabase.Media().apply {
+                id = UUID.randomUUID().toString(); type = "document"; source = "file:picker"
+                path = File(local.root, "$id/notes.txt").absolutePath
+            }
+            local.beginWrite(interrupted.id)
+            try {
+                local.index.save(interrupted)
+                File(interrupted.path).writeText("partial import")
+                LocalLibrary(context, prefs).use { it.recover() }
+                assertTrue(File(interrupted.path).exists())
+            } finally { local.endWrite(interrupted.id) }
+            local.recover()
+            assertFalse(File(interrupted.path).exists())
+            assertEquals("failed", local.index.unfinished().first { it.id == interrupted.id }.status)
             assertEquals(3, local.staged().size)
             assertTrue(local.index.messages(session.id).isEmpty())
             assertArrayEquals(imageBytes, File(imported[2].path).readBytes())
@@ -199,6 +221,14 @@ class SystemFilesDeviceTest {
             instrumentation.runOnMainSync { GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("typing")) }
             assertNotNull(device.wait(Until.findObject(By.desc("Attach files")), 5000))
             assertNotNull(device.wait(Until.findObject(By.text("Attached locally · sent with your next question")), 5000))
+            device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5000).text = "Explain the attached files"
+            assertTrue(device.wait(Until.findObject(By.desc("Send question")), 5000).isEnabled)
+            instrumentation.runOnMainSync { GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(importingAttachments = true) }
+            scenario.recreate()
+            assertNotNull(device.wait(Until.findObject(By.text("Adding files…")), 5000))
+            assertFalse(device.wait(Until.findObject(By.desc("Send question")), 5000).isEnabled)
+            assertEquals("Explain the attached files", prefs.draft(session.id))
+            instrumentation.runOnMainSync { GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(importingAttachments = false) }
             val captures = File(context.filesDir, "design-review").apply { mkdirs() }
             assertTrue(device.takeScreenshot(File(captures, "files-conversation.png")))
             device.findObject(By.desc("Attach files")).click()

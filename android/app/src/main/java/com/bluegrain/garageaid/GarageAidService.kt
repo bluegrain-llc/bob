@@ -433,6 +433,10 @@ class GarageAidService : LifecycleService() {
         idle("The server dialog was deleted. Local history and drafts are saved. Your next question will start a new dialog")
     }
     private fun submit(local: String, clip: VoiceClip? = null, waking: Boolean = false, explicitIds: List<String>? = null, retry: LibraryDatabase.Message? = null) {
+        if (GarageAidRuntime.state.value.importingAttachments) {
+            GarageAidRuntime.status("Files are still being added. Wait before sending your question.")
+            return
+        }
         if (interaction.activity !in setOf(InteractionActivity.IDLE, InteractionActivity.RECORDING) || interaction.mode != ListeningMode.AWAKE) return
         interaction.activity(InteractionActivity.THINKING); refresh()
         turn = scope.launch {

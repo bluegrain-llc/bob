@@ -207,6 +207,10 @@ multi-file picker. Up to four files are copied into the current account's local
 library and staged for the dialog that opened the picker. Existing GarageAid
 files are reused by ID. Picking never starts listening or sends a request.
 The staged filenames can be removed before sending the next question.
+Sending is available after selected files finish importing;
+the typed draft remains editable, and voice asks receive a local wait message.
+The busy state survives activity recreation. Startup recovery removes unfinished
+indexed copies and preserves ready files, including videos named `video.mp4`.
 
 The Files navigation entry opens Android Files at the GarageAid folder. Its native
 selection controls provide bulk sharing, copying and deletion, plus file renaming.
