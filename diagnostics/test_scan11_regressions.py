@@ -3,6 +3,7 @@ import base64
 from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -97,14 +98,21 @@ class Scan11RegressionTests(unittest.TestCase):
                       [[], {'commands': [None]}, {'commands': [{'signals': None}]},
                        {'commands': [{'signals': [{'id': 'x', 'fmt': []}]}]},
                        {'commands': [{'signals': [{'id': ['x'], 'fmt': {}}]}]},
+                       {'commands': [{'signals': [{'id': 'x', 'name': [], 'fmt': {'len': 8}}]}]},
+                       {'commands': [{'signals': [{'id': 'x', 'name': {}, 'fmt': {'len': 8}}]}]},
+                       {'commands': [{'signals': [{'id': 'x', 'name': '\ud800', 'fmt': {'len': 8}}]}]},
+                       {'commands': [{'signals': [{'id': '\ud800', 'fmt': {'len': 8}}]}]},
+                       {'commands': [{'signals': [{'id': 'x', 'fmt': {'len': 8}}]}], 'ecu': [None]},
+                       {'commands': [], 'ecu': None},
                        {'commands': [{'signals': [None]}]},
                        {'commands': [], 'synthetics': None}]]
             inputs.append(b'{"commands":[{"signals":' + b'[' * 2000 + b'0' + b']' * 2000 + b'}]}')
             for index, content in enumerate(inputs):
                 with self.subTest(input_index=index), patch.object(catalog.subprocess, 'run', return_value=commit), \
-                     patch.object(catalog, 'download', return_value=content):
+                     patch.object(catalog, 'download', side_effect=[content, b'Generated Attribution-ShareAlike 4.0 license']) as fetch:
                     result = catalog.fetch_one(Path(temporary), 'Generated-Model')
                     self.assertEqual(result['status'], 'fetch_failed')
+                    self.assertEqual(fetch.call_count, 1)
             self.assertEqual(list(Path(temporary).iterdir()), [])
 
     def test_hash_valid_malformed_cached_source_is_refetched(self):
@@ -127,6 +135,40 @@ class Scan11RegressionTests(unittest.TestCase):
             self.assertEqual(fetch.call_count, 2)
             self.assertEqual((folder / 'default.json').read_bytes(), valid)
             self.assertEqual(catalog.build(root)['definition_records'], 1)
+
+    def test_failed_malformed_cache_replacement_preserves_other_sources_and_reports_failure(self):
+        commit = type('Remote', (), {'stdout': '0' * 40 + '\trefs/heads/main\n'})()
+        valid = json.dumps({'commands': [{'signals': [{'id': 'x', 'name': 'Generated', 'fmt': {'len': 8}}]}]}).encode()
+        license_data = b'Generated Attribution-ShareAlike 4.0 license fixture'
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for name in ('Generated-Good', 'Generated-Bad'):
+                with patch.object(catalog.subprocess, 'run', return_value=commit), \
+                     patch.object(catalog, 'download', side_effect=[valid, license_data]):
+                    self.assertEqual(catalog.fetch_one(root, name)['status'], 'snapshot_imported')
+            malformed = json.dumps({'commands': [{'signals': [{'id': 'x', 'fmt': []}]}]}).encode()
+            folder = root / 'sources/Generated-Bad'
+            catalog.save(folder / 'default.json', malformed)
+            metadata = json.loads((folder / 'provenance.json').read_bytes())
+            metadata['hashes']['default.json'] = hashlib.sha256(malformed).hexdigest()
+            catalog.save(folder / 'provenance.json', metadata)
+            output = io.StringIO()
+            with patch.object(sys, 'argv', ['catalog', '--root', str(root), 'fetch', 'Generated-Bad']), \
+                 patch.object(catalog.subprocess, 'run', return_value=commit), \
+                 patch.object(catalog, 'download', side_effect=OSError('replacement unavailable')), \
+                 patch.object(sys, 'stdout', output):
+                catalog.main()
+            result = json.loads(output.getvalue())
+            self.assertEqual([(failure['dataset'], failure['status']) for failure in result['failures']],
+                             [('Generated-Bad', 'fetch_failed')])
+            self.assertIn('replacement unavailable', result['failures'][0]['error'])
+            coverage = result['coverage']
+            self.assertEqual(coverage['snapshots'], 1)
+            self.assertEqual(coverage['definition_records'], 1)
+            self.assertEqual([source['dataset'] for source in coverage['rejected_sources']], ['Generated-Bad'])
+            self.assertIn('format objects', coverage['rejected_sources'][0]['error'])
+            self.assertEqual((folder / 'default.json').read_bytes(), malformed)
+            self.assertEqual([item['dataset'] for item in catalog.search(root, 'Generated')], ['Generated-Good'])
 
     def test_reference_refresh_preserves_old_snapshot_on_download_or_publish_failure(self):
         source = {'id': 'generated', 'url': 'https://github.com/test/repo', 'inspected_commit': '1' * 40,

@@ -76,8 +76,14 @@ def _source_document(content):
         for signal in command.get("signals", []):
             if (not isinstance(signal, dict)
                     or ("id" in signal and not isinstance(signal["id"], str))
+                    or ("name" in signal and not isinstance(signal["name"], str))
                     or ("fmt" in signal and not isinstance(signal["fmt"], dict))):
-                raise ValueError("Expected signal objects with string IDs and format objects")
+                raise ValueError("Expected signal objects with string IDs/names and format objects")
+            for field in ("id", "name"):
+                if field in signal:
+                    signal[field].encode("utf-8")
+    if not isinstance(parsed.get("ecu", []), list) or any(not isinstance(ecu, dict) for ecu in parsed.get("ecu", [])):
+        raise ValueError("Expected an ECU object list")
     if not isinstance(parsed.get("synthetics", []), list):
         raise ValueError("Expected a synthetic list")
     return parsed
@@ -145,7 +151,7 @@ def definition_record(meta, source, command_index, signal_index):
 def build(root):
     root.mkdir(parents=True, exist_ok=True)
     database = root / "catalog.sqlite3"
-    rejected, datasets = [], []
+    rejected, rejected_sources, datasets = [], [], []
     with database_build(database) as db:
         db.executescript("""CREATE TABLE definitions(id INTEGER PRIMARY KEY, dataset TEXT, signal_id TEXT,
           name TEXT, search_text TEXT, definition TEXT);
@@ -157,7 +163,11 @@ def build(root):
             for filename, digest in meta["hashes"].items():
                 if hashlib.sha256((path.parent / filename).read_bytes()).hexdigest() != digest:
                     raise ValueError(f"Snapshot integrity failure: {meta['dataset']}/{filename}")
-            source = json.loads((path.parent / "default.json").read_text())
+            try:
+                source = _source_document((path.parent / "default.json").read_bytes())
+            except (ValueError, RecursionError) as error:
+                rejected_sources.append({"dataset": meta["dataset"], "error": str(error)})
+                continue
             db.execute("INSERT INTO sources VALUES(?,?)", (meta["id"], json.dumps(meta)))
             datasets.append(meta)
             for ci, command in enumerate(source["commands"]):
@@ -187,7 +197,8 @@ def build(root):
                                 "status": "not_audited",
                                 "reason": "Run diagnostics.readiness build to inspect evidence gates; nameplate-wide configuration readiness remains unestablished"},
               "vehicle_verified": 0, "missing_or_empty": [n for n in targets if n not in present],
-              "datasets": [{"dataset": k, "signals": v} for k, v in sorted(counts.items())], "rejected_signals": rejected}
+              "datasets": [{"dataset": k, "signals": v} for k, v in sorted(counts.items())],
+              "rejected_signals": rejected, "rejected_sources": rejected_sources}
     save(root / "coverage.json", report)
     return {k: v for k, v in report.items() if k not in ("scope", "datasets")}
 
