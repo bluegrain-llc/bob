@@ -105,8 +105,10 @@ class ObdReaderTest {
         }
         simulate(reply = { "7E8 06 41 00 00 00 00 00\r" }) { port, commands ->
             val gone = runBlocking { ObdReader.snapshot("127.0.0.1", port, ObdEcu(6, "7E9")) }
-            assertTrue(gone.results.all { it.status == "support_unknown" })
-            assertFalse("010C" in commands)
+            assertTrue(gone.interrupted)
+            assertTrue(gone.failure!!.startsWith("Selected ECU"))
+            assertTrue(gone.results.all { it.status == "not_attempted" })
+            assertEquals(10, commands.size) // Setup only; never read a different ECU after reconnect.
         }
     }
     @Test fun discoveryPreservesComplete29BitAndLegacyHeaders() {
@@ -266,8 +268,9 @@ class ObdReaderTest {
         for (bad in listOf("7E8", "7E8 06 41 00 00 10 ZZ", "garbage")) {
             simulate(reply = { if (it == "0100") "7E8 06 41 00 00 10 00 00\r$bad\r" else "NO DATA\r" }) { port, commands ->
                 val read = runBlocking { ObdReader.snapshot("127.0.0.1", port, ecu) }
-                assertTrue(read.results.all { it.status == "support_unknown" })
-                assertFalse("010C" in commands)
+                assertTrue(read.interrupted)
+                assertTrue(read.results.all { it.status == "not_attempted" })
+                assertEquals(10, commands.size)
             }
         }
     }

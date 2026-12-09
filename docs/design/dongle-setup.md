@@ -6,7 +6,7 @@ owner approved the Bluetooth-first browser design, requested native delivery, th
 open the configuration guide and accompany the user page by page. `design/dongle/`
 remains a simulated reference; its dialogs, adapters and ECU replies are not
 native or physical-hardware evidence. This flow preserves [the binding setup
-rules](onboarding.md). No physical dongle was supplied or tested.
+rules](onboarding.md). The initial guide delivery did not include physical dongle testing.
 
 The dedicated guide replaces the former combined connection-and-diagnostics
 form with a page for each physical or Android action. Settings, Devices and
@@ -356,6 +356,49 @@ Physical adapters, workshop conditions, real Gemini and TalkBack certification
 remain unverified. The narrow network-confirmation PNG/XML scroll-position
 mismatch reflects capture timing; the PNG and passing touch test show the
 reachable Confirm control.
+
+## Saved snapshot failure recovery
+
+An owner-phone check of main `b81a189` used a Bluetooth Classic VEEPEAK with a
+2002 Mitsubishi Montero Limited. ECU discovery returned protocol 3 and address
+486B00. A following snapshot retained successful adapter setup replies, then
+`0100` returned `SEARCHING... / UNABLE TO CONNECT` and `ATDPN` returned `A0`.
+The former UI reduced this to an unidentified-protocol error and displayed the
+previously selected protocol beside it. This evidence does not establish the
+cause of the vehicle connection failure or general adapter compatibility.
+
+The saved-capture screen derives its explanation and local recovery from retained
+setup evidence, including after reopening or recreation. It distinguishes the
+previously selected ECU/protocol from protocol confirmation during that attempt.
+A summary replaces the initial list of unattempted parameters; explicit capture
+details retain every setup reply, reader error and parameter outcome.
+
+**Retry snapshot** is explicit. A private, account-scoped sidecar binds the exact
+capture to the saved adapter endpoint and USB attachment identity when applicable.
+The vehicle and selected ECU must still match, current adapter access/settings
+must be valid, and the reader rechecks protocol and a complete support reply from
+that ECU before continuing. A changed protocol, missing ECU, changed target or
+older capture without a retry binding requires a new explicit vehicle test.
+The retained selection is historical context, never restored live ECU support.
+Opening, restoring and requesting help do not start reads or uploads. Prior raw
+captures and upload identities are preserved; the upload schema is unchanged.
+
+Local help shows the actual failure and recovery without AI. An explicitly sent
+AI question includes bounded diagnostic facts about the saved attempt, including
+its adapter response status and prior selection. This summary excludes raw vehicle
+replies, raw setup text and VIN. The prompt remains read-only; AI cannot retry,
+change configuration or upload a capture from this help page.
+
+Recovery verification: debug/instrumentation APK builds, 139 JVM tests and lint
+passed (0 errors, 93 existing warnings). A native TCP fixture reproduced the
+failure after successful discovery, verified raw details and contextual local
+help, restored the saved error without effects, completed a manual retry with
+the same ECU, retained the original failed capture and checked the original
+upload request ID. Separate recovery executions passed at 320dp width with dark
+200% text and in tablet landscape, including local help and rejection of a
+changed adapter target. Rendered captures are retained under
+`artifacts/obd-snapshot-recovery/`. The changed UI was not installed or retested
+against the physical vehicle; the vehicle communication failure remains unresolved.
 
 ## Browser reference and historical review
 

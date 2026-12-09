@@ -184,6 +184,8 @@ internal object ObdReader {
             events += ObdEvent(Instant.now().toString(), protocol, "0100", discovery)
             if (protocol !in connector.protocols) throw ObdTransportException("This adapter profile does not support vehicle protocol $protocol")
             if (protocol != ecu.protocol) throw IOException("Vehicle protocol changed. Discover ECUs again")
+            if (ObdPlan.bitmap(discovery, ecu, 0) == null)
+                throw IOException("Selected ECU did not provide a complete support reply. Test vehicle connection again")
             suspend fun read(request: String): String {
                 progress("ECU ${ecu.address} · $request · ${events.size} replies retained")
                 val text = try { session.exchange(request) } catch (e: Exception) {

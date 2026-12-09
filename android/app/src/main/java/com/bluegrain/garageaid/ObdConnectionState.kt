@@ -60,6 +60,7 @@ import org.json.JSONObject
     val savedCurrent get() = draft.receipt == DongleReceipt(draft.transport,
         draft.adapter.ifBlank { DongleTransport.from(draft.transport).title }, draft.address, draft.host, draft.port, draft.baud)
     val fingerprint get() = "${draft.target}|${selectedUsb?.identity}|$revision"
+    val retryIdentity get() = "${draft.target}|${selectedUsb?.identity?.toString().orEmpty()}"
     fun change(update: (DongleDraft) -> DongleDraft) {
         check(prefs.accountKey == account) { "The account changed. Reopen dongle setup." }
         val next = update(draft)
