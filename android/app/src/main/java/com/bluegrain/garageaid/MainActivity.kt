@@ -470,7 +470,7 @@ class MainActivity : ComponentActivity() {
                         }
                         if (page == "dialog") {
                             AttachmentTray(state, state.importingAttachments, ::detachFile)
-                            if (typing) Composer(state, prefs, { typing = false }, ::awakeCommand, ::pickFiles, !state.importingAttachments)
+                            if (typing) Composer(state, prefs, ::awakeCommand)
                             else ActionRail(state, ::railAction, hintsEnabled = !navigationOpen)
                         }
                     }

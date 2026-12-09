@@ -174,7 +174,7 @@ Assistant messages sit directly on the surface. User text receives a pale accent
 
 ### Inputs / Fields
 
-The composer is a tonal pill holding Back and a multiline `BasicTextField`, followed by a separate circular send button. It persists the current dialog draft and sends only when the app is awake and the text is nonblank. Dialog search uses a rounded `OutlinedTextField`, a tonal resting fill, a transparent resting border and cobalt focused border. Setting and naming dialogs use native outlined fields. No custom focus-ring, hover or error geometry is defined.
+The composer is a tonal pill holding a multiline `BasicTextField`, followed by a separate circular send button. The cursor is white in dark mode and uses on-surface in light mode. Android Back hides the keyboard, then returns to voice actions. It persists the current dialog draft and sends only when the app is awake and the text is nonblank. Dialog search uses a rounded `OutlinedTextField`, a tonal resting fill, a transparent resting border and cobalt focused border. Setting and naming dialogs use native outlined fields. No custom focus-ring, hover or error geometry is defined.
 
 ### Navigation
 
@@ -189,8 +189,8 @@ that opened a child screen, including after activity recreation.
 
 Files opens the system file manager at the GarageAid folder. The custom gallery
 and media detail screen have been removed; Android supplies file selection and
-bulk operations. Capture stays in the conversation. The paperclip in the composer
-and Attach files quick action open the system multi-file picker. Staged filename
+bulk operations. Capture stays in the conversation. The Attach files quick action
+opens the system multi-file picker. Staged filename
 chips state that files are local until the next question is sent.
 
 ### Focused action strip

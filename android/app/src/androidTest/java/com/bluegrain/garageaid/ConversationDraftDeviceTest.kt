@@ -3,7 +3,12 @@ package com.bluegrain.garageaid
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.setContent
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -68,7 +73,11 @@ class ConversationDraftDeviceTest {
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity { activity -> activity.setContent {
-                    MaterialTheme { Composer(GarageAidState(selectedDialog = "dialog"), prefs, {}, { submitted.set(it); acknowledged.countDown() }) }
+                    GarageAidTheme {
+                        Box(Modifier.fillMaxSize().systemBarsPadding().imePadding(), contentAlignment = Alignment.BottomCenter) {
+                            Composer(GarageAidState(selectedDialog = "dialog"), prefs, { submitted.set(it); acknowledged.countDown() })
+                        }
+                    }
                 } }
                 val device = UiDevice.getInstance(instrumentation)
                 val send = device.wait(Until.findObject(By.desc("Send question")), 5000)
@@ -79,7 +88,11 @@ class ConversationDraftDeviceTest {
                 assertEquals(question, prefs.draft("dialog"))
                 scenario.recreate()
                 scenario.onActivity { activity -> activity.setContent {
-                    MaterialTheme { Composer(GarageAidState(selectedDialog = "dialog"), prefs, {}, { submitted.set(it); acknowledged.countDown() }) }
+                    GarageAidTheme {
+                        Box(Modifier.fillMaxSize().systemBarsPadding().imePadding(), contentAlignment = Alignment.BottomCenter) {
+                            Composer(GarageAidState(selectedDialog = "dialog"), prefs, { submitted.set(it); acknowledged.countDown() })
+                        }
+                    }
                 } }
                 val restored = device.wait(Until.findObject(By.clazz("android.widget.EditText").text(question)), 5000)
                 assertNotNull("Recreated Composer must restore the unsent question", restored)
