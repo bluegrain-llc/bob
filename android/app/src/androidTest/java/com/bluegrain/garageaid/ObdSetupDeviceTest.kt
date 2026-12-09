@@ -48,7 +48,7 @@ class ObdSetupDeviceTest {
             device.findObjects(By.text(text)).forEach { node ->
                 var current: UiObject2? = node
                 while (current != null) {
-                    if (current.isClickable || current.className == "android.widget.Button") return current
+                    if (current.isClickable || current.isCheckable || current.className == "android.widget.Button") return current
                     current = current.parent
                 }
             }
@@ -66,7 +66,9 @@ class ObdSetupDeviceTest {
     private fun shot(name: String) {
         val variant = InstrumentationRegistry.getArguments().getString("dongleVariant") ?: "phone"
         device.waitForIdle()
-        repeat(20) { scrollPage(if (name.endsWith("-scrolled")) Direction.DOWN else Direction.UP) }
+        val helpVisible = freshSetupNode(device, By.text("A hand with this step"), 200) != null
+        val scrolls = if (context.resources.configuration.fontScale >= 1.4f || name.endsWith("-scrolled")) 10 else 2
+        if (!helpVisible || name.endsWith("-scrolled")) repeat(scrolls) { scrollPage(if (name.endsWith("-scrolled")) Direction.DOWN else Direction.UP) }
         android.os.SystemClock.sleep(400) // Let rendered frames catch up with the accessibility tree.
         device.waitForIdle()
         device.takeScreenshot(File(context.getExternalFilesDir(null), "dongle-$variant-$name.png"))
@@ -97,7 +99,7 @@ class ObdSetupDeviceTest {
             GarageAidRuntime.state.value = GarageAidState(needsResume = true)
             val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("obd"))
-            find("OBD dongle")
+            find("OBD setup")
             try { test(prefs, activity, server) } catch (e: Throwable) { shot("failure"); throw e }
             assertFalse("Setup must not start voice or camera", GarageAidRuntime.state.value.running)
             assertEquals("camera:0", prefs.configuredCamera)
@@ -121,7 +123,7 @@ class ObdSetupDeviceTest {
         kotlinx.coroutines.runBlocking { ObdGuide.execute(prefs, id, org.json.JSONObject().put("token", token).put("operation", operation).put("value", value).put("detail", detail)) }
 
     @Test fun aiGuidesAllProfilesAndCannotReplayStaleStepsOrSaveWithoutConfirmation() = fixture { prefs, _, server ->
-        for ((transport, heading) in listOf("classic" to "Use its own pairing instructions", "ble" to "Plug the CX into the OBD port", "usb" to "Follow the cable", "tcp" to "Find its network name")) {
+        for ((transport, heading) in listOf("classic" to "Plug in your adapter", "ble" to "Plug in your adapter", "usb" to "Plug in your adapter", "tcp" to "Plug in your adapter")) {
             guideCommand(prefs, "choose_transport", transport)
             find(heading)
             assertEquals("PHYSICAL", guideStatus(prefs).getJSONObject("guide").getString("page"))
@@ -147,25 +149,26 @@ class ObdSetupDeviceTest {
         assertTrue(runCatching { guideCommand(prefs, "next", token = beforeRecreation) }.isFailure)
         guideCommand(prefs, "request_action", "confirm_network")
         tap("Confirm: I’ve selected the adapter network")
-        find("Use the adapter’s address")
+        find("Add its network address")
         guideCommand(prefs, "set_endpoint", "192.168.0.10", "35001")
         assertEquals("", prefs.obdHost)
         guideCommand(prefs, "next")
-        find("Here’s what is set")
+        find("Everything look right?")
         guideCommand(prefs, "next")
         assertEquals("", prefs.obdHost)
         shot("ai-confirm-save")
         find("Dismiss suggestion"); shot("ai-confirm-save-scrolled")
         tap("Confirm: Save connection settings")
-        find("Your adapter is configured")
+        find("Adapter settings saved")
         assertEquals("192.168.0.10", prefs.obdHost)
         assertEquals(35001, prefs.obdPort)
         assertEquals(0, server.requestCount)
         // A new connect request opens configuration even from the vehicle workspace.
-        tap("OBD readings"); find("Check the vehicle before reading")
+        tap("Continue to vehicle test"); find("Check the vehicle before reading")
         assertNull(kotlinx.coroutines.runBlocking { ObdGuide.snapshot(prefs) })
         GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("obd-guide"))
-        find("Your adapter is configured")
+        find("A hand with this step"); device.pressBack()
+        find("Adapter settings saved")
         assertNotNull(kotlinx.coroutines.runBlocking { ObdGuide.snapshot(prefs) })
         assertEquals("192.168.0.10", prefs.obdHost)
         // Leaving the guide revokes AI control; it cannot edit a hidden page.
@@ -208,6 +211,7 @@ class ObdSetupDeviceTest {
             }
         }
         GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("obd-guide"))
+        tap("Ask the assistant")
         find("Your setup assistant")
         control("Ask about this step").text = "Use Wi-Fi"
         tap("Ask AI to help me continue")
@@ -219,7 +223,7 @@ class ObdSetupDeviceTest {
         tap("Ask AI to help me continue")
         val second = checkNotNull(receipts.poll(10, java.util.concurrent.TimeUnit.SECONDS))
         assertEquals("NETWORK", second.getJSONObject("guide").getString("page"))
-        find("Join the adapter’s Wi-Fi")
+        find("Adapter Wi-Fi")
         find("AI is unavailable. Your choices are kept; nothing was retried. Use this page’s local instructions and controls.")
         shot("ai-unavailable-scrolled")
         recreate(); find("Join the adapter’s Wi-Fi")
@@ -265,61 +269,67 @@ class ObdSetupDeviceTest {
         assertEquals(0, backend.requestCount)
     }
 
-    @Test fun allFourConnectionsAreVisibleAndDraftsAndUnknownPromptsSurviveRecreation() = fixture { prefs, activity, server ->
+    @Test fun allFourConnectionsAreVisibleAndDraftsAndUnknownPromptsSurviveRecreation() = fixture { prefs, _, server ->
+        assertEquals("classic", DongleDraft.from(prefs.obdSetupDraft).transport)
         shot("entry")
         val positions = listOf("Bluetooth", "Bluetooth LE", "Wi-Fi", "USB cable").map { find(it).visibleBounds.top }
         if (context.resources.configuration.fontScale <= 1.3f) assertTrue(positions.zipWithNext().all { (a,b) -> a < b })
-        repeat(4) { runCatching { device.findObject(By.scrollable(true))?.scroll(Direction.UP, 1f) } }
-        tap("Bluetooth"); find("Use its own pairing instructions"); shot("classic-physical")
-        tap("Check phone access"); find("Get the phone ready"); shot("phone-access")
-        device.pressBack(); device.pressBack(); find("OBD dongle")
-        tap("Bluetooth LE"); find("Plug the CX into the OBD port"); shot("ble-physical")
-        device.pressBack(); tap("USB cable"); find("Follow the cable"); shot("usb-physical")
-        tap("Find attached USB devices"); find("Which USB device is yours?"); shot("usb-empty")
-        device.pressBack(); device.pressBack(); tap("Wi-Fi"); find("Find its network name"); shot("wifi-physical")
-        tap("Connect to adapter Wi-Fi"); find("Join the adapter’s Wi-Fi"); shot("wifi-network")
-        tap("I’ve selected the adapter network"); find("Use the adapter’s address")
+        repeat(4) { scrollPage(Direction.UP) }
+        tap("Bluetooth")
+        assertEquals(DonglePage.OVERVIEW, DongleDraft.from(prefs.obdSetupDraft).page)
+        tap("Continue"); find("Plug in your adapter"); shot("classic-physical")
+        tap("Adapter is plugged in"); find("Get the phone ready"); shot("phone-access")
+        // Help is an overlay on the actual guide step, with no backend call or side effect.
+        val beforeHelp = DongleDraft.from(prefs.obdSetupDraft)
+        tap("Help"); find("A hand with this step"); tap("What do I do here?"); shot("local-help")
+        assertEquals(beforeHelp, DongleDraft.from(prefs.obdSetupDraft))
+        assertEquals("ACCESS", guideStatus(prefs).getJSONObject("guide").getString("page"))
+        device.pressBack(); find("Get the phone ready")
+        device.pressBack(); device.pressBack(); find("How does it connect?")
+        tap("Bluetooth LE"); tap("Continue"); find("Plug in your adapter"); shot("ble-physical")
+        device.pressBack(); tap("USB cable"); tap("Continue"); find("Plug in your adapter"); shot("usb-physical")
+        tap("Adapter is plugged in"); find("Choose your adapter"); shot("usb-empty")
+        device.pressBack(); device.pressBack(); tap("Wi-Fi"); tap("Continue"); find("Plug in your adapter"); shot("wifi-physical")
+        tap("Adapter is plugged in"); find("Join the adapter’s Wi-Fi"); shot("wifi-network")
+        tap("Already joined the network?"); tap("I’ve selected the adapter network"); find("Add its network address")
         control("Adapter IPv4 address").text = "192.168.0.10"
         control("TCP port").text = "35001"
-        device.pressBack() // dismiss IME if present
-        if (freshSetupNode(device, By.text("Use the adapter’s address"), 300) == null) tap("I’ve selected the adapter network")
-        assertEquals("", prefs.obdHost) // Editing is a draft, not active configuration.
-        recreate()
-        find("Use the adapter’s address")
+        device.pressBack() // Dismiss IME if present.
+        if (freshSetupNode(device, By.text("Add its network address"), 300) == null) {
+            tap("Already joined the network?"); tap("I’ve selected the adapter network")
+        }
+        assertEquals("", prefs.obdHost)
+        recreate(); find("Add its network address")
         assertNotNull(freshSetupNode(device, By.text("192.168.0.10")))
         assertNotNull(freshSetupNode(device, By.text("35001")))
         shot("wifi-endpoint")
-        tap("Review connection"); find("Here’s what is set"); shot("review")
-        tap("Save connection settings"); find("Your adapter is configured")
+        tap("Review settings"); find("Everything look right?"); shot("review")
+        tap("Save connection settings"); find("Adapter settings saved")
         assertEquals("192.168.0.10", prefs.obdHost); assertEquals(35001, prefs.obdPort)
         shot("configured")
-        // Restoring an uncertain intent never requests Android pairing or USB permission again.
         prefs.obdPairingPending = "AA:BB:CC:DD:EE:FF"
         prefs.obdSetupDraft = DongleDraft(transport = "ble", address = "11:22:33:44:55:66", adapter = "Selected CX", page = DonglePage.PAIR).json().toString()
-        recreate()
-        find("Check pairing status"); shot("pairing-unknown")
+        recreate(); find("Check pairing status"); shot("pairing-unknown")
         assertEquals("AA:BB:CC:DD:EE:FF", prefs.obdPairingPending)
         assertNull(freshSetupNode(device, By.text("Connect selected CX"), 300))
         prefs.obdSetupDraft = DongleDraft(transport = "usb", page = DonglePage.USB_ACCESS,
             usbPending = ObdUsbIdentity("/dev/bus/usb/001/002", 2, 0x0403, 0x6001)).json().toString()
-        recreate()
-        find("Check USB access"); shot("usb-unknown")
+        recreate(); find("Check USB access"); shot("usb-unknown")
         assertNull(freshSetupNode(device, By.text("Open Android USB prompt"), 300))
         tap("Check USB access"); find("Choose USB device")
         assertNull(DongleDraft.from(prefs.obdSetupDraft).usbPending)
         prefs.obdSetupDraft = DongleDraft(transport = "usb", page = DonglePage.SERIAL).json().toString()
-        recreate()
-        find("Match the serial speed"); shot("usb-speed")
-        tap("38400 baud"); tap("Use 38400 baud"); find("Save connection settings")
-        assertFalse(control("Save connection settings").isEnabled) // No restored attachment/access.
+        recreate(); find("Check the serial speed"); shot("usb-speed")
+        tap("115200 baud"); tap("38400 baud"); tap("Use 38400 baud"); find("Continue unfinished setup")
+        assertNull(freshSetupNode(device, By.text("Save connection settings"), 300))
         prefs.obdPairingPending = ""
         for ((page, label) in listOf(DonglePage.TYPE to "connection-type", DonglePage.ADDRESS to "manual-address",
             DonglePage.DETAILS to "details", DonglePage.HELP to "help", DonglePage.PAIR to "classic-pair")) {
             prefs.obdSetupDraft = DongleDraft(transport = "classic", page = page, address = "AA:BB:CC:DD:EE:FF", adapter = "Manual adapter").json().toString()
-            recreate(); find(page.title); shot(label)
+            recreate(); find("OBD setup"); shot(label)
         }
         prefs.obdSetupDraft = DongleDraft(transport = "ble", page = DonglePage.PAIR, address = "AA:BB:CC:DD:EE:FF", adapter = "Selected CX").json().toString()
-        recreate(); find("Connect OBDLink CX"); shot("cx-connect")
+        recreate(); find("Connect your CX"); shot("cx-connect")
         assertEquals(0, server.requestCount)
     }
 
@@ -340,7 +350,7 @@ class ObdSetupDeviceTest {
     }
 
     @Test fun deniedNearbyAccessKeepsTheGuideAndOffersAndroidRecoveryWithoutScanning() = fixture { prefs, _, backend ->
-        tap("Bluetooth"); tap("Check phone access")
+        tap("Bluetooth"); tap("Continue"); tap("Adapter is plugged in")
         val snapshot = TaskReadiness.bluetooth(context, "")
         if (snapshot.power == BluetoothPower.PERMISSION_REQUIRED || !snapshot.scanPermission) {
             tap(if (android.os.Build.VERSION.SDK_INT == 30) "Allow discovery access" else "Allow Nearby devices")
@@ -370,7 +380,7 @@ class ObdSetupDeviceTest {
                 ObdSetupEvent("2026-12-08T00:00:01Z", "0100", "SEARCHING...\rUNABLE TO CONNECT\r", true),
                 ObdSetupEvent("2026-12-08T00:00:02Z", "ATDPN", "A0\r", true)),
             "Vehicle protocol could not be identified"), draft.target + "|")
-        recreate(); find("Your adapter is configured"); tap("OBD readings"); tap("Latest saved capture")
+        recreate(); find("Adapter settings saved"); tap("Connection details"); tap("OBD readings"); tap("Latest saved capture")
         find("Adapter could not connect to the vehicle"); find("Retry snapshot"); shot("saved-failure")
         assertEquals(saved.toString(), store.load()!!.toString()); assertEquals(0, backend.requestCount)
         tap("Help"); find("Help with vehicle setup"); find("Ask AI for setup help"); shot("saved-help")
@@ -418,7 +428,7 @@ class ObdSetupDeviceTest {
             prefs.saveObdConnection(DongleDraft(transport = "tcp", adapter = receipt.adapter, host = receipt.host, port = receipt.port,
                 wifiAcknowledged = true, receipt = receipt))
             recreate()
-            find("Your adapter is configured"); tap("OBD readings")
+            find("Adapter settings saved"); tap("Connection details"); tap("OBD readings")
             find("Check the vehicle before reading"); shot("vehicle-test")
             assertTrue(commands.isEmpty()); assertEquals(0, backend.requestCount)
             assertNull(freshSetupNode(device, By.text("Choose a vehicle"), 300))

@@ -134,3 +134,14 @@ layout or paint changed, so no recapture was required. It is not whole-app,
 physical-hardware or deployment approval. The report is
 `.impeccable/review/dongle/ai-guide/finish-review.md`. No physical adapter, real
 Gemini or TalkBack certification is established by these fixtures.
+
+## Approved lightweight implementation
+
+Mode: Operate. The owner approved design/dongle-light/ and requested native implementation and PR merge.
+
+THESIS: One task and one primary action per setup page; details and assistant help open on demand.
+OWN-WORLD: Preserve native Material 3 cobalt/slate colors, system type, 24dp insets and 48dp targets. Use flat tonal radio rows and the approved geometric connection diagram.
+STORY: Choose connection, prepare, allow contextual Android access, select an exact adapter, pair/check, review, save, then deliberately enter vehicle testing. Local help and existing recovery remain available without AI.
+FIRST VIEWPORT: Quiet OBD app bar with Help, thin progress, short question, four connection rows and one Continue footer. Footer joins scrolling content at enlarged text. A Help sheet explains the current underlying page without changing its AI authority.
+FORM: seed: none (pinned); owner: “perfect implement it create pr and merge it when done”, approving the lightweight browser draft. Native code-led build adapts the approved composition to Android dp/sp and live observations.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.
