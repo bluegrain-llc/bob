@@ -99,10 +99,10 @@ class ObdAiEvidenceDeviceTest {
                 assertTrue(checked.getBoolean("window_has_decoder_mismatch"))
                 assertEquals("source_unavailable",checked.getJSONArray("selected_sample_checks").getJSONObject(0).getString("status"))
                 assertEquals(0,checked.getJSONObject("comparison").getJSONArray("pairs").length())
-                val savedFocus = store.savedView(view.getString("id"))!!
-                savedFocus.put("capture_selection",JSONObject().put("capture_id","a".repeat(64)).put("event_index",4)
+                val comparisonSelection = JSONObject().put("capture_id","a".repeat(64)).put("event_index",4).put("status","analysis_requested")
+                store.captureSelection(view.getString("id"),ObdLens.COMPARE,comparisonSelection)
+                store.captureSelection(view.getString("id"),ObdLens.COMPARE,JSONObject(comparisonSelection.toString()).put("status","analyzed_saved_reply")
                     .put("analysis",ObdAiEvidence.captureAnalysis(JSONObject().put("request","03").put("results",JSONArray()))))
-                store.focus(savedFocus)
                 assertEquals("03",ObdTelemetryActions.context(context,prefs,dialog).getJSONObject("focused_view").getJSONObject("capture_selection").getJSONObject("analysis").getString("request"))
 
                 ObdTelemetryActions.execute(context,prefs,dialog,"obd.present",JSONObject()
@@ -110,8 +110,11 @@ class ObdAiEvidenceDeviceTest {
                     .put("focus",JSONObject().put("lens","FAULTS")))
                 val pending = JSONObject().put("capture_id","a".repeat(64)).put("event_index",4)
                     .put("message_offset",0).put("selected_ecu","7E8").put("status","analysis_requested")
+                val beforeRequest = store.savedView(view.getString("id"))!!
                 store.captureSelection(view.getString("id"),ObdLens.FAULTS,pending)
+                store.focus(beforeRequest.put("audience","owner"))
                 val started = store.savedView(view.getString("id"))!!
+                assertEquals("analysis_requested",started.getJSONObject("capture_selection").getString("status"))
                 val otherView = store.view(dialog,earlier,"graph",emptyList())
                     .put("revision",ObdTelemetry.focusOrder(started)+1)
                 store.writableDatabase.execSQL("UPDATE views SET document=? WHERE id=?",arrayOf(otherView.toString(),otherView.getString("id")))
@@ -124,7 +127,11 @@ class ObdAiEvidenceDeviceTest {
                 assertTrue(retained.getLong("revision") > started.getLong("revision"))
                 assertEquals(ObdTelemetry.focusOrder(started),ObdTelemetry.focusOrder(retained))
                 assertEquals(otherView.getString("id"),ObdTelemetryActions.context(context,prefs,dialog).getJSONObject("focused_view").getString("id"))
-                val unchanged = retained.toString()
+                store.focus(started.put("audience","mechanic"))
+                val afterToggle = ObdTelemetryActions.context(context,prefs,dialog).getJSONObject("focused_view")
+                assertEquals("mechanic",afterToggle.getString("audience"))
+                assertEquals("analyzed_saved_reply",afterToggle.getJSONObject("capture_selection").getString("status"))
+                val unchanged = store.savedView(view.getString("id"))!!.toString()
                 store.captureSelection(view.getString("id"),ObdLens.FAULTS,JSONObject(completed.toString()).put("event_index",9))
                 assertEquals(unchanged,store.savedView(view.getString("id"))!!.toString())
                 store.captureSelection(view.getString("id"),ObdLens.READINESS,completed)

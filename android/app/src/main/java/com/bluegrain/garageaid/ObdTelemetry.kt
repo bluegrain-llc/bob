@@ -76,11 +76,22 @@ internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelpe
         val view = JSONObject().put("id",UUID.randomUUID().toString()).put("session_id",stream).put("format",format).put("requests",JSONArray(requests)).put("revision",System.currentTimeMillis())
         writableDatabase.execSQL("INSERT INTO views VALUES(?,?,?)",arrayOf(view.getString("id"), dialog, view.toString())); return view
     }
-    @Synchronized fun focus(view: JSONObject) { val now=maxOf(System.currentTimeMillis(),(savedView(view.getString("id"))?.optLong("revision") ?: 0)+1); view.put("revision",now).put("focused_at",now); writableDatabase.execSQL("UPDATE views SET document=? WHERE id=?",arrayOf(view.toString(),view.getString("id"))) }
+    @Synchronized fun focus(view: JSONObject) {
+        val saved = savedView(view.getString("id"))
+        if (saved?.optString("lens") == view.optString("lens") && saved?.has("capture_selection") == true) {
+            view.put("capture_selection",saved.get("capture_selection"))
+        } else view.remove("capture_selection")
+        saveFocused(view,saved?.optLong("revision") ?: 0)
+    }
+    private fun saveFocused(view: JSONObject, previousRevision: Long) {
+        val now=maxOf(System.currentTimeMillis(),previousRevision+1)
+        view.put("revision",now).put("focused_at",now)
+        writableDatabase.execSQL("UPDATE views SET document=? WHERE id=?",arrayOf(view.toString(),view.getString("id")))
+    }
     @Synchronized fun captureSelection(id: String, lens: ObdLens, selection: JSONObject) {
         val current = savedView(id)?.takeIf { it.optString("lens") == lens.name } ?: return
         if (selection.optString("status") == "analysis_requested") {
-            focus(current.put("capture_selection",selection))
+            saveFocused(current.put("capture_selection",selection),current.optLong("revision"))
         } else {
             val pending = current.optJSONObject("capture_selection") ?: return
             if (listOf("capture_id","event_index","message_offset","selected_ecu").any { pending.opt(it) != selection.opt(it) }) return
