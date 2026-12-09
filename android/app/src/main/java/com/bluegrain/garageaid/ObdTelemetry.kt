@@ -74,5 +74,6 @@ internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelpe
         writableDatabase.execSQL("INSERT INTO views VALUES(?,?,?)",arrayOf(view.getString("id"), dialog, view.toString())); return view
     }
     @Synchronized fun focus(view: JSONObject) { view.put("revision",System.currentTimeMillis()); writableDatabase.execSQL("UPDATE views SET document=? WHERE id=?",arrayOf(view.toString(),view.getString("id"))) }
+    @Synchronized fun savedView(id: String): JSONObject? = readableDatabase.rawQuery("SELECT document FROM views WHERE id=?",arrayOf(id)).use { c -> if(c.moveToFirst()) JSONObject(c.getString(0)) else null }
     @Synchronized fun views(dialog: String): List<JSONObject> = readableDatabase.rawQuery("SELECT document FROM views WHERE dialog=? ORDER BY rowid DESC LIMIT 10",arrayOf(dialog)).use { c -> buildList { while(c.moveToNext()) add(JSONObject(c.getString(0))) }.reversed() }
 }

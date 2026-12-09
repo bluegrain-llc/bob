@@ -161,6 +161,19 @@ class ObdTelemetryDeviceTest {
                     assertEquals("decoder_mismatch",ObdTelemetryActions.context(context,prefs,dialog.id).getJSONObject("visible_data").getJSONArray("checks").getJSONObject(0).getString("status"))
                     assertEquals(91,store.sample(stream,622)!!.getJSONObject("reading").getInt("value"))
                     device.takeScreenshot(File(out,"mismatch.png"))
+                    // Assistant navigation must update an already mounted native view.
+                    kotlinx.coroutines.runBlocking {
+                        ObdTelemetryActions.execute(context,prefs,dialog.id,"obd.present",JSONObject()
+                            .put("session_id",stream).put("requests",JSONObject.NULL).put("format","table")
+                            .put("focus",JSONObject().put("lens","COVERAGE").put("audience","mechanic")))
+                    }
+                    repeat(10) { if(!device.hasObject(By.text("View: Coverage"))) { scrollVertical(device,androidx.test.uiautomator.Direction.UP,0.5f); Thread.sleep(200) } }
+                    assertTrue(device.wait(Until.hasObject(By.text("View: Coverage")),5000))
+                    assertTrue(device.wait(Until.hasObject(By.text("What can this setup show?")),5000))
+                    val focused = ObdTelemetryActions.context(context,prefs,dialog.id).getJSONObject("focused_view")
+                    assertEquals("COVERAGE",focused.getString("lens"))
+                    assertEquals("mechanic",focused.getString("audience"))
+                    device.takeScreenshot(File(out,"ai-coverage-focus.png"))
                     instrumentation.runOnMainSync { activity.finish() }
                 }
                 library.deleteSession(dialog.id)
