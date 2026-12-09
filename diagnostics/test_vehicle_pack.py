@@ -29,18 +29,25 @@ class VehiclePackTests(unittest.TestCase):
                     db.execute('CREATE TABLE cards(dataset, year, card)')
                     db.execute('INSERT INTO cards VALUES(?,?,?)', ('Mitsubishi-Montero', 2000, json.dumps(card)))
                 catalog.save(target / 'coverage.json', {'definition_records': 0})
+                # Compiled knowledge adds immutable files beyond the source
+                # allowlist's independent two-thousand-file bound.
+                for i in range(2001):
+                    catalog.save(target / 'knowledge/objects' / f'{i:064x}.json', b'{}')
 
             with patch.object(vehicle_pack, 'LOCK_PATH', lock_path), patch.object(vehicle_pack, 'compile_catalog', compile_fixture):
                 result = vehicle_pack.build(source, output)
                 self.assertEqual(result['vehicles']['Mitsubishi-Montero']['configuration_rows'], 1)
                 self.assertFalse((output / 'owner').exists())
                 self.assertFalse((output / '.env').exists())
-                self.assertEqual(vehicle_pack.verify(output)['status'], 'verified')
+                verification = vehicle_pack.verify(output)
+                self.assertEqual(verification['status'], 'verified')
+                self.assertGreater(verification['files'], 2000)
+                self.assertEqual(len(list((output / 'knowledge/objects').glob('*.json'))), 2001)
                 before = (output / vehicle_pack.MANIFEST).read_bytes()
                 with self.assertRaisesRegex(ValueError, 'already exists'):
                     vehicle_pack.build(source, output)
                 self.assertEqual((output / vehicle_pack.MANIFEST).read_bytes(), before)
-                (output / 'coverage.json').write_text('{}')
+                (output / 'knowledge/objects' / f'{2000:064x}.json').write_text('{"modified":true}')
                 with self.assertRaisesRegex(ValueError, 'integrity failure'):
                     vehicle_pack.verify(output)
 

@@ -70,6 +70,10 @@ python3 -m diagnostics.knowledge_pack build --root /srv/garageaid/catalog \
   --bindings /srv/garageaid/knowledge-components.json
 ```
 
+The redistributable vehicle-pack verifier permits up to 20,000 generated files,
+including immutable knowledge objects, and checks every listed file's length
+and SHA-256. Its separate pinned source-input allowlist remains capped at 2,000.
+
 This reads the compiled indexes and attributed source inputs. It does not fetch
 upstream sources, run an AI researcher, execute source programs or connect to a
 vehicle. Prepare/review new source evidence through the existing source pipeline;
