@@ -94,7 +94,11 @@ class VehicleUiDeviceTest {
             shot("failure")
             throw error
         } finally {
-            activity?.let { instrumentation.runOnMainSync { it.finish() } }
+            activity?.let { instrumentation.runOnMainSync {
+                androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).toList().forEach { current -> if (current is MainActivity) current.finish() }
+                it.finish()
+            } }
             if (account.isNotBlank()) {
                 runCatching { androidx.work.WorkManager.getInstance(context)
                     .cancelUniqueWork("car-knowledge-${CarKnowledgeStore.sha(account.toByteArray())}").result.get(5, TimeUnit.SECONDS) }
@@ -189,13 +193,12 @@ class VehicleUiDeviceTest {
         shot("car-notes")
         top()
         find(By.text("Scan VIN with camera"))
-        assertFalse(find(By.text("Scan VIN with camera")).parent.isEnabled)
-        assertFalse(find(By.text("Scan VIN from photo")).parent.isEnabled)
-        find(By.text("Scan VIN with camera")).parent.click()
-        top()
-        assertNotNull(find(By.desc("VIN")))
+        tap("Scan VIN with camera")
+        find(By.text("Frame the VIN")); find(By.text("Start scanning"))
         assertFalse(device.hasObject(By.text("Allow GarageAid to take pictures and record video?")))
-        shot("add-car-vin-placeholders")
+        shot("vin-scanner-consent")
+        tap("Cancel")
+        assertNotNull(find(By.desc("VIN")))
         tap("Save car")
         find(By.desc("Edit Toyota Camry"))
         val original = VehicleStore(context, prefs.accountKey).vehicles().single()
@@ -243,4 +246,92 @@ class VehicleUiDeviceTest {
         assertEquals(saved.toString(), captureStore.load().toString())
         shot("historical-capture-label")
     }
+    @Test fun vinInvitationPasteReviewAndCancellationKeepTheCarDraft() = fixture { prefs ->
+        navigate("vehicles"); tap("Add car")
+        field("Make", "Toyota"); field("Model", "Camry"); field("Year", "2020")
+        field("VIN", "4T1G11AK0LU000001")
+        VinEntryStore(context, prefs.accountKey).invite("native-fixture-invitation")
+        GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("vin-scanner"))
+        find(By.text("Frame the VIN")); shot("vin-invited-consent")
+        tap("Cancel")
+        val retained = VinEntryStore(context, prefs.accountKey).load()
+        assertEquals("Toyota", retained.getString("make")); assertEquals("2020", retained.getString("year"))
+        assertEquals("4T1G11AK0LU000001", retained.getString("vin"))
+        instrumentation.runOnMainSync {
+            val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Synthetic VIN", "1M8GDM9AXKP042788"))
+        }
+        device.wait(Until.findObject(By.res("com.android.systemui", "dismiss_button")), 2000)?.click()
+        tap("Paste VIN")
+        find(By.text("Check every character")); shot("vin-paste-review")
+        assertTrue(VehicleStore(context, prefs.accountKey).vehicles().isEmpty())
+        tap("Cancel")
+        assertEquals("4T1G11AK0LU000001", VinEntryStore(context, prefs.accountKey).load().getString("vin"))
+        tap("Paste VIN"); tap("Replace VIN in draft")
+        assertTrue(VehicleStore(context, prefs.accountKey).vehicles().isEmpty())
+        tap("Save car")
+        assertEquals("1M8GDM9AXKP042788", VehicleStore(context, prefs.accountKey).vehicles().single().vin)
+    }
+
+    @Test fun vinDictationCancellationAndCameraDenialKeepTheDraft() = fixture { prefs ->
+        val cameraPermission = android.Manifest.permission.CAMERA
+        val audioPermission = android.Manifest.permission.RECORD_AUDIO
+        val hadCamera = context.checkSelfPermission(cameraPermission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val hadAudio = context.checkSelfPermission(audioPermission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        org.junit.Assume.assumeFalse("Run with camera denied", hadCamera)
+        org.junit.Assume.assumeTrue("Run with microphone granted", hadAudio)
+        run {
+            navigate("vehicles"); tap("Add car"); field("Make", "Toyota"); field("Model", "Camry"); field("Year", "2020")
+            tap("Dictate VIN"); tap("Start dictation")
+            find(By.text("Finish dictation")); shot("vin-local-dictation")
+            tap("Cancel dictation")
+            assertEquals("", VinEntryStore(context, prefs.accountKey).load().getString("vin"))
+            top(); tap("Scan VIN with camera"); tap("Start scanning")
+            device.wait(Until.findObject(By.res("com.android.permissioncontroller", "permission_deny_button")), 5000)?.click()
+            find(By.textContains("Camera access denied")); shot("vin-camera-denied")
+            tap("Enter VIN manually")
+            assertEquals("Toyota", VinEntryStore(context, prefs.accountKey).load().getString("make"))
+        }
+    }
+
+    @Test fun vinInvitationDoesNotRestartAfterActivityRecreation() = fixture { prefs ->
+        navigate("vehicles"); tap("Add car")
+        field("Make", "Toyota"); field("Model", "Camry"); field("Year", "2020")
+        VinEntryStore(context, prefs.accountKey).invite("recreation-fixture")
+        find(By.text("Frame the VIN")); shot("vin-before-recreation")
+        instrumentation.runOnMainSync {
+            val activity = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single()
+            activity.recreate()
+        }
+        find(By.text("Save car"))
+        assertFalse(device.hasObject(By.text("Start scanning")))
+        assertEquals("Toyota", VinEntryStore(context, prefs.accountKey).load().getString("make"))
+        assertNull(VinEntryStore(context, prefs.accountKey).takeInvitation())
+        shot("vin-recovered-draft")
+    }
+
+    @Test fun vinLivePreviewHonorsExplicitSelectionAndReleasesCamera() = fixture { prefs ->
+        org.junit.Assume.assumeTrue(context.checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+        val cameraId = kotlinx.coroutines.runBlocking { CameraSource.cameras(context).first().first }
+        prefs.setConfiguredCamera(cameraId)
+        navigate("vehicles"); tap("Add car")
+        tap("Scan VIN with camera"); tap("Start scanning")
+        find(By.text("Pause scanning"))
+        val deadline = SystemClock.elapsedRealtime() + 15_000
+        val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
+        while (storage.getLong("camera_last_use", 0) == 0L && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(100)
+        assertTrue("Actual preview frames must refresh shared camera use", storage.getLong("camera_last_use", 0) > 0)
+        shot("vin-live-preview")
+        prefs.selectCamera(cameraId)
+        val lastUse = storage.getLong("camera_last_use", 0)
+        find(By.textContains("Camera or account changed"))
+        assertEquals(cameraId, prefs.source)
+        assertTrue(storage.getBoolean("camera_pending", false))
+        assertEquals(lastUse, storage.getLong("camera_last_use", 0))
+        tap("Cancel")
+        val release = CameraAccess.acquire(); release()
+        assertEquals(cameraId, prefs.source)
+    }
+
 }

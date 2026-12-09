@@ -141,6 +141,7 @@ internal class VoiceEngine(
                         var seenGeneration = generation.get()
                         var noise = 100.0
                         var zeroReads = 0
+                        var vinMode = false
                         try { while (isActive && !closed.get()) {
                             val read = input.read(buffer)
                             check(read >= 0) { "The microphone is unavailable. Check permissions and tap Continue" }
@@ -151,6 +152,9 @@ internal class VoiceEngine(
                             input.timestamp()?.let { (frame, nanos) -> audioEpoch = nanos - frame * 1_000_000_000L / 16000 }
                             sampleTimeNanos = audioEpoch + offset * 1_000_000_000L / 16000
                             onPcm(buffer, read, offset)
+                            val dictating = VinDictation.offer(buffer, read)
+                            if (dictating != vinMode) { generation.incrementAndGet(); vinMode = dictating }
+                            if (dictating) { ring.clear(); clip = null; continue }
                             val energy = rms(buffer, read)
                             onAudioLevel(if (listening.get()) (energy / 5000.0).coerceIn(0.0, 1.0).toFloat() else 0f)
                             if (!listening.get()) { ring.clear(); clip = null; continue }

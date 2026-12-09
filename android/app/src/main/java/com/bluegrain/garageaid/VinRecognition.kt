@@ -1,0 +1,62 @@
+package com.bluegrain.garageaid
+
+import java.util.Locale
+
+/** Acquisition is text evidence only; it never proves installed vehicle or ECU identity. */
+internal object VinText {
+    private val syntax = Regex("[A-HJ-NPR-Z0-9]{17}")
+    fun normalize(value: String): String = value.uppercase(Locale.ROOT).filterNot(Char::isWhitespace)
+    fun valid(value: String) = syntax.matches(value)
+    fun warning(value: String): String? {
+        if (!valid(value)) return "Use 17 letters and digits. I, O and Q are not used. Review uncertain characters."
+        val alphabet = "ABCDEFGHJKLMNPRSTUVWXYZ"
+        val values = intArrayOf(1,2,3,4,5,6,7,8,1,2,3,4,5,7,9,2,3,4,5,6,7,8,9)
+        val weights = intArrayOf(8,7,6,5,4,3,2,10,0,9,8,7,6,5,4,3,2)
+        val sum = value.indices.sumOf { i -> (value[i].digitToIntOrNull() ?: values[alphabet.indexOf(value[i])]) * weights[i] }
+        val expected = if (sum % 11 == 10) 'X' else ('0'.code + sum % 11).toChar()
+        return if (value[8] != expected) "Check digit does not match the US calculation. Market applicability is unknown; review the VIN before using it." else null
+    }
+    // Delimiters may surround a VIN, but never take an arbitrary 17-character slice of longer text.
+    fun candidates(lines: List<String>): Set<String> = lines.map(::normalize)
+        .filter { it.length == 17 && it.all(Char::isLetterOrDigit) }.toSet()
+    private val words = ("alpha bravo charlie delta echo foxtrot golf hotel india juliett kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu")
+        .split(' ').mapIndexed { index, word -> word to ('A'.code + index).toChar() }.toMap() +
+        ("zero one two three four five six seven eight nine").split(' ').mapIndexed { index, word -> word to ('0'.code + index).toChar() }.toMap() +
+        mapOf("juliet" to 'J', "whisky" to 'W')
+    val spokenWords: List<String> get() = words.keys.toList() + ('a'..'z').map(Char::toString)
+    fun dictated(text: String): String? {
+        val tokens = text.lowercase(Locale.ROOT).trim().split(Regex("\\s+")).filter(String::isNotEmpty)
+        if (tokens.isEmpty()) return null
+        return tokens.map { word -> words[word] ?: word.singleOrNull()?.takeIf { it.isLetterOrDigit() }?.uppercaseChar() ?: return null }.joinToString("")
+    }
+}
+
+/** Distinct fresh frames must agree; a repeated callback is not another observation. */
+internal class VinStability {
+    private var candidate: String? = null
+    private var first = 0L
+    private var last = -1L
+    private var count = 0
+    private var delivered = false
+    fun observe(lines: List<String>, quality: Boolean, time: Long): String? {
+        if (delivered || time <= last) return null
+        val gap = last >= 0 && time - last > 1200
+        last = time
+        val options = VinText.candidates(lines)
+        val next = options.singleOrNull()?.takeIf(VinText::valid)
+        if (!quality || next == null) { candidate = null; count = 0; return null }
+        if (next != candidate || gap) { candidate = next; first = time; count = 1 } else count++
+        if (count >= 3 && time - first >= 600) { delivered = true; return next }
+        return null
+    }
+}
+
+/** One physical camera owner across foreground scanning and assistant capture/recording. */
+internal object CameraAccess {
+    private var owner: Any? = null
+    @Synchronized fun acquire(): () -> Unit {
+        check(owner == null) { "The camera is in use. Finish the current capture or recording, then try again." }
+        val token = Any(); owner = token
+        return { synchronized(this) { if (owner === token) owner = null } }
+    }
+}

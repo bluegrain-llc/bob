@@ -1571,5 +1571,20 @@
         "additionalProperties": false
       }
     }
+  },
+  {
+    "tool": "vehicles.scan_vin",
+    "function": {
+      "type": "function",
+      "name": "vehicles_scan_vin",
+      "description": "Open the native Cars VIN scanner consent screen on explicit user request. Uses the current car draft or selected car, otherwise an unsaved new car. This only opens the screen: the user grants camera access, starts scanning and reviews/confirms the VIN. No camera/video upload, vehicle save, verified identity or ECU fitment.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
   }
 ]

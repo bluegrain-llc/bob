@@ -766,9 +766,18 @@ pub(super) async fn run_turn(
                 results.push(json!({"tool":"obd.pair","result":{"error":"Pairing was already attempted in this turn. Check obd.status; do not repeat pairing automatically."}}));
                 continue;
             }
+            if output.tool == "vehicles.scan_vin"
+                && results
+                    .iter()
+                    .any(|result| result["tool"] == "vehicles.scan_vin")
+            {
+                results.push(json!({"tool":"vehicles.scan_vin","result":{"error":"VIN scanner was already requested in this turn. Wait for the user to review the screen."}}));
+                continue;
+            }
             let capture_capability = match output.tool.as_str() {
                 "knowledge.query" | "knowledge.report" => Some("car_knowledge"),
                 "obd.guide" => Some("obd_guide"),
+                "vehicles.scan_vin" => Some("vin_scanner"),
                 "obd.status" | "obd.setup" | "obd.pair" => Some("obd"),
                 "obd.read" | "obd.monitor" | "obd.present" => Some("obd_telemetry"),
                 "obd.query" => Some("obd_evidence"),
@@ -1291,6 +1300,13 @@ fn execute_tool(
                     "Review the saved draft, then say: Submit package issue",
                 ));
             }
+            Ok(device_action(name, args, revision))
+        }
+        "vehicles.scan_vin"
+            if turn_id.is_some()
+                && !is_config
+                && args.as_object().is_some_and(|a| a.is_empty()) =>
+        {
             Ok(device_action(name, args, revision))
         }
         "obd.guide" if turn_id.is_some() => {
@@ -1960,6 +1976,13 @@ fn record_capture_result(s: &AppState, owner: &str, b: &ToolResult) -> Result<bo
         return Err(storage("cancelled photo"));
     }
     match pending.action["name"].as_str() {
+        Some("vehicles.scan_vin") => {
+            if !b.result.is_object()
+                || b.result.get("error").is_none() && b.result["opened"] != true
+            {
+                return Err(invalid());
+            }
+        }
         Some("obd.guide") => {
             if !b.result.is_object()
                 || b.result.get("error").is_none()

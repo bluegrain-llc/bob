@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 /** Direct UVC capture for phones that do not expose USB cameras through Camera2. */
 class UsbCameraSource private constructor(override val id: String, private val helper: CameraHelper,
-    private val onLost: () -> Unit) : VisualSource {
+    private val onLost: () -> Unit, private val releaseCamera: () -> Unit) : VisualSource {
     private val ready = CompletableDeferred<Unit>()
     private val pending = AtomicReference<CompletableDeferred<VisualFrame>?>(null)
     @Volatile private var closed = false
@@ -65,7 +65,7 @@ class UsbCameraSource private constructor(override val id: String, private val h
         pending.getAndSet(null)?.cancel()
         ready.cancel()
         // The helper serializes stop, native camera destruction and USB release.
-        helper.release()
+        try { helper.release() } finally { releaseCamera() }
     }
 
     companion object {
@@ -91,54 +91,62 @@ class UsbCameraSource private constructor(override val id: String, private val h
                 Intent("com.bluegrain.garageaid.USB_PERMISSION").setPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
 
-        suspend fun open(context: Context, id: String, onLost: () -> Unit): UsbCameraSource = withContext(Dispatchers.Main) {
-            val device = device(context, id)
-            UVCUtils.init(context.applicationContext)
-            val helper = CameraHelper()
-            helper.videoCaptureConfig = helper.videoCaptureConfig.setAudioCaptureEnable(false)
-            val source = UsbCameraSource(id, helper, onLost)
-            helper.setStateCallback(object : ICameraHelper.StateCallback {
-                override fun onAttach(device: UsbDevice) = Unit
-                override fun onDeviceOpen(device: UsbDevice, isFirstOpen: Boolean) {
-                    if (!source.closed) helper.openCamera()
-                }
-                override fun onCameraOpen(device: UsbDevice) {
-                    if (source.closed) return
-                    try {
-                        val size = helper.supportedSizeList.orEmpty()
-                            .filter { it.width > 0 && it.height > 0 && it.width <= 1280 && it.height <= 720 }
-                            .sortedWith(compareByDescending<com.serenegiant.usb.Size> { it.width * it.height }.thenByDescending { it.type == UVCCamera.UVC_VS_FRAME_MJPEG })
-                            .firstOrNull() ?: error("The USB camera does not support resolutions up to 1280×720")
-                        source.width = size.width; source.height = size.height
-                        helper.setPreviewSize(size)
-                        helper.setFrameCallback({ buffer ->
-                            if (!source.closed) {
-                                source.ready.complete(Unit)
-                                source.pending.getAndSet(null)?.let { request ->
-                                    var bitmap: Bitmap? = null
-                                    try {
-                                        bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
-                                        bitmap.copyPixelsFromBuffer(buffer.duplicate().apply { rewind() })
-                                        request.complete(PreviewFrame(bitmap).jpeg(id))
-                                    } catch (e: Exception) { request.completeExceptionally(e) }
-                                    finally { bitmap?.recycle() }
-                                }
-                            }
-                        }, UVCCamera.PIXEL_FORMAT_RGBX)
-                        helper.startPreview()
-                    } catch (e: Exception) { source.lost(e.message ?: "Could not open the USB camera") }
-                }
-                override fun onCameraClose(device: UsbDevice) { source.lost("The USB camera is closed. Repeat the command") }
-                override fun onDeviceClose(device: UsbDevice) { source.lost("The USB camera disconnected. Connect it and repeat the command") }
-                override fun onDetach(device: UsbDevice) { if (sourceId(device) == id) source.lost("The USB camera disconnected. Connect it and repeat the command") }
-                override fun onCancel(device: UsbDevice) { source.lost("Allow USB camera access in settings, then repeat the command") }
-                override fun onError(device: UsbDevice, e: CameraException) { source.lost("Could not open the USB camera. Reconnect it and repeat the command") }
-            })
+        suspend fun open(context: Context, id: String, onFrame: ((Bitmap) -> Unit)? = null, onLost: () -> Unit): UsbCameraSource = withContext(Dispatchers.Main) {
+            val release = CameraAccess.acquire()
             try {
-                helper.selectDevice(device)
-                withTimeout(30_000) { source.ready.await() }
-                source
-            } catch (e: Exception) { source.close(); throw e }
+                val device = device(context, id)
+                UVCUtils.init(context.applicationContext)
+                val helper = CameraHelper()
+                helper.videoCaptureConfig = helper.videoCaptureConfig.setAudioCaptureEnable(false)
+                val source = UsbCameraSource(id, helper, onLost, release)
+                helper.setStateCallback(object : ICameraHelper.StateCallback {
+                    override fun onAttach(device: UsbDevice) = Unit
+                    override fun onDeviceOpen(device: UsbDevice, isFirstOpen: Boolean) {
+                        if (!source.closed) helper.openCamera()
+                    }
+                    override fun onCameraOpen(device: UsbDevice) {
+                        if (source.closed) return
+                        try {
+                            val size = helper.supportedSizeList.orEmpty()
+                                .filter { it.width > 0 && it.height > 0 && it.width <= 1280 && it.height <= 720 }
+                                .sortedWith(compareByDescending<com.serenegiant.usb.Size> { it.width * it.height }.thenByDescending { it.type == UVCCamera.UVC_VS_FRAME_MJPEG })
+                                .firstOrNull() ?: error("The USB camera does not support resolutions up to 1280×720")
+                            source.width = size.width; source.height = size.height
+                            helper.setPreviewSize(size)
+                            helper.setFrameCallback({ buffer ->
+                                if (!source.closed) {
+                                    source.ready.complete(Unit)
+                                    if (onFrame != null) {
+                                        val frame = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+                                        try { frame.copyPixelsFromBuffer(buffer.duplicate().apply { rewind() }); onFrame(frame) }
+                                        finally { frame.recycle() }
+                                    }
+                                    source.pending.getAndSet(null)?.let { request ->
+                                        var bitmap: Bitmap? = null
+                                        try {
+                                            bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+                                            bitmap.copyPixelsFromBuffer(buffer.duplicate().apply { rewind() })
+                                            request.complete(PreviewFrame(bitmap).jpeg(id))
+                                        } catch (e: Exception) { request.completeExceptionally(e) }
+                                        finally { bitmap?.recycle() }
+                                    }
+                                }
+                            }, UVCCamera.PIXEL_FORMAT_RGBX)
+                            helper.startPreview()
+                        } catch (e: Exception) { source.lost(e.message ?: "Could not open the USB camera") }
+                    }
+                    override fun onCameraClose(device: UsbDevice) { source.lost("The USB camera is closed. Repeat the command") }
+                    override fun onDeviceClose(device: UsbDevice) { source.lost("The USB camera disconnected. Connect it and repeat the command") }
+                    override fun onDetach(device: UsbDevice) { if (sourceId(device) == id) source.lost("The USB camera disconnected. Connect it and repeat the command") }
+                    override fun onCancel(device: UsbDevice) { source.lost("Allow USB camera access in settings, then repeat the command") }
+                    override fun onError(device: UsbDevice, e: CameraException) { source.lost("Could not open the USB camera. Reconnect it and repeat the command") }
+                })
+                try {
+                    helper.selectDevice(device)
+                    withTimeout(30_000) { source.ready.await() }
+                    source
+                } catch (e: Exception) { source.close(); throw e }
+            } catch (e: Throwable) { release(); throw e }
         }
     }
 }

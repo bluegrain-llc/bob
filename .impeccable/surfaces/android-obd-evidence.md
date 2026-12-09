@@ -91,3 +91,18 @@ separate UI”. Native navigation is the signature interaction: return to the ex
 entry surface without launching any acquisition. Native focus and progress
 feedback respect Remove animations and preserve drafts through recreation.
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.
+
+## Direction contract: VIN entry
+
+THESIS: acquire VIN text beside the Cars VIN field, then review it before changing
+an existing draft. Camera, local dictation and paste share this confirmation.
+OWN-WORLD: preserve native Material 3 cobalt/slate roles, 24dp page insets,
+48dp actions and bounded tablet reading width. No new imagery or identity.
+STORY: choose an input, understand processing/permissions, acquire text, correct
+uncertain characters, explicitly use it in the draft, then Save car separately.
+FIRST VIEWPORT: Scan VIN title/back, local-processing explanation, shared camera
+label, framed live preview, image guidance and deliberate Start scanning action.
+FORM: seed: none (pinned), “ability for AI to call that scanner” and “dictate VIN
+number or paste it on the screen”. Detection advances once to editable review;
+no decorative motion. Cancel and interruption preserve the car draft.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.

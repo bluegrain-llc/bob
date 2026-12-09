@@ -21,6 +21,7 @@
         "configuration.finish",
         "obd.status",
         "obd.setup",
+        "vehicles.scan_vin",
         "obd.guide",
         "obd.pair",
         "cameras.list",
