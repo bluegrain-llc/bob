@@ -272,6 +272,23 @@ impl StreamVehicle {
         self.notes.get_or_insert_with(String::new);
         self
     }
+    // An older client may omit fields it cannot retain; never replace the saved snapshot.
+    fn accepts_replay(&self, replay: &Self) -> bool {
+        let original = self.clone().normalized();
+        self.id == replay.id
+            && self.name == replay.name
+            && self.dataset == replay.dataset
+            && self.year == replay.year
+            && [&replay.make, &replay.model, &replay.vin, &replay.notes]
+                .into_iter()
+                .zip([
+                    &original.make,
+                    &original.model,
+                    &original.vin,
+                    &original.notes,
+                ])
+                .all(|(incoming, saved)| incoming.is_none() || incoming == saved)
+    }
     fn valid(&self) -> bool {
         !self.name.trim().is_empty()
             && self.name.len() <= 128
@@ -424,8 +441,11 @@ async fn append(
         .transpose()?;
     // Identity is immutable. Old unbound streams cannot acquire the current car later.
     if existing
-        && original.map(StreamVehicle::normalized)
-            != batch.vehicle.clone().map(StreamVehicle::normalized)
+        && !match (&original, &batch.vehicle) {
+            (Some(saved), Some(incoming)) => saved.accepts_replay(incoming),
+            (None, None) => true,
+            _ => false,
+        }
     {
         return Err(ApiError::invalid());
     }
@@ -709,5 +729,27 @@ mod profile_tests {
                 .unwrap()
                 .normalized()
         );
+    }
+    #[test]
+    fn legacy_replay_can_omit_private_fields_without_replacing_or_mutating_them() {
+        let document = json!({"id":Uuid::new_v4(),"name":"Land-Rover Discovery","dataset":"Land-Rover-Discovery","year":2020,
+            "make":"Land-Rover","model":"Discovery","vin":"1HGCM82633A004352","notes":"Private customer report"});
+        let original: StreamVehicle = serde_json::from_value(document.clone()).unwrap();
+        let mut legacy = document.clone();
+        for key in ["make", "model", "vin", "notes"] {
+            legacy.as_object_mut().unwrap().remove(key);
+        }
+        assert!(original.accepts_replay(&serde_json::from_value(legacy.clone()).unwrap()));
+        assert_eq!(serde_json::to_value(&original).unwrap(), document);
+        let mut mutated = document.clone();
+        mutated["notes"] = json!("Changed notes");
+        assert!(!original.accepts_replay(&serde_json::from_value(mutated).unwrap()));
+        legacy["year"] = json!(2021);
+        assert!(!original.accepts_replay(&serde_json::from_value(legacy).unwrap()));
+        let old: StreamVehicle = serde_json::from_value(
+            json!({"id":original.id,"name":original.name,"dataset":original.dataset,"year":2020}),
+        )
+        .unwrap();
+        assert!(!old.accepts_replay(&original));
     }
 }

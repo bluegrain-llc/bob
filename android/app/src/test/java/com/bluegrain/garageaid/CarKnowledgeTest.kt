@@ -46,6 +46,29 @@ class CarKnowledgeTest {
     }
     private fun car() = ObdVehicle(UUID.randomUUID().toString(), "Customer car", "Brand-Model", 2026)
 
+    @Test fun editedProfilesDoNotClaimOldKnowledgeAndSummariesExcludePrivateFields() = runBlocking<Unit> {
+        val directory = Files.createTempDirectory("knowledge-edited-profile").toFile()
+        try {
+            val car = car().copy(vin = "1HGCM82633A004352", notes = "Private customer notes")
+            val published = Published(); val store = CarKnowledgeStore(directory)
+            val installed = store.install(car, store.catalog(published.catalog(car)), 0) { hash, _ -> published.objects.getValue(hash) }
+            val summary = store.summary(car)!!
+            assertEquals(installed.digest, summary.getString("sha256"))
+            assertFalse(summary.has("vin")); assertFalse(summary.has("notes"))
+            for (edited in listOf(car.copy(dataset = "Brand-Other", model = "Other"), car.copy(year = 2027))) {
+                assertNull(store.summary(edited))
+                assertNull(store.installed(edited))
+            }
+            assertEquals(installed.digest, store.installed(car)!!.digest)
+            assertEquals(installed.digest, store.summary(car)!!.getString("sha256"))
+            val journal = File(directory, "journal.json")
+            val legacy = JSONObject(journal.readText())
+            legacy.getJSONObject("installed").getJSONObject(car.id).put("vin", car.vin).put("notes", car.notes)
+            journal.writeText(legacy.toString())
+            assertFalse(store.summary(car)!!.has("vin")); assertFalse(store.summary(car)!!.has("notes"))
+        } finally { directory.deleteRecursively() }
+    }
+
     @Test fun conversionUpdatesWorkButOverflowingUpdatesRetainThePreviousDecoder() = runBlocking<Unit> {
         val directory = Files.createTempDirectory("knowledge-arithmetic").toFile()
         try {

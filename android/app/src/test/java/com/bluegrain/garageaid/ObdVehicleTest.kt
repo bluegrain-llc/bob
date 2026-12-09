@@ -5,6 +5,27 @@ import org.junit.Test
 import java.util.UUID
 
 class ObdVehicleTest {
+    @Test fun diagnosticTransportExcludesPrivateProfileFieldsWithoutChangingTheSavedSnapshot() {
+        val car = ObdVehicle.profile(UUID.randomUUID().toString(), "Land-Rover", "Discovery", 2020, "1HGCM82633A004352", "Private customer notes")
+        val session = org.json.JSONObject().put("id", "session").put("vehicle", car.json())
+        val original = session.toString()
+        val outgoing = obdSessionTransport(session)
+        assertEquals(setOf("id", "name", "dataset", "year"), outgoing.getJSONObject("vehicle").keySet())
+        assertFalse(outgoing.toString().contains(car.vin))
+        assertFalse(outgoing.toString().contains(car.notes))
+        assertEquals(original, session.toString())
+        assertEquals(car, ObdVehicle.from(session.getJSONObject("vehicle")))
+        assertTrue(obdVehicleSnapshotsMatch(car.json(), outgoing.getJSONObject("vehicle")))
+        assertTrue(obdVehicleSnapshotsMatch(outgoing.getJSONObject("vehicle"), car.json()))
+        assertFalse(obdVehicleSnapshotsMatch(car.json(), car.copy(notes = "Changed").json()))
+        assertFalse(obdVehicleSnapshotsMatch(car.json(), car.copy(year = 2021).identityJson()))
+    }
+
+    @Test fun noCarTransportKeepsExplicitUnassignedState() {
+        val session = org.json.JSONObject().put("id", "session").put("vehicle", org.json.JSONObject.NULL)
+        assertTrue(obdSessionTransport(session).isNull("vehicle"))
+    }
+
     @Test fun newModelsAndFutureYearsNeedNoBundledModelEntry() {
         val car = ObdVehicle(UUID.randomUUID().toString(), "Order 42", "NewBrand-NewModel", 2027)
         assertEquals("vehicle:${car.id}", car.reference)

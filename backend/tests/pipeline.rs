@@ -7376,6 +7376,43 @@ async fn continuous_obd_vehicle_snapshot_is_immutable_and_legacy_stays_unbound()
     );
 }
 
+#[tokio::test]
+async fn legacy_obd_replay_preserves_the_complete_original_profile_snapshot() {
+    use serde_json::{Value, json};
+    let f = Fixture::with_key("", Duration::ZERO, StatusCode::OK, "").await;
+    let dialog = uuid::Uuid::new_v4();
+    f.session(dialog, false).await;
+    let vehicle = json!({"id":uuid::Uuid::new_v4(),"name":"Land-Rover Discovery","dataset":"Land-Rover-Discovery","year":2020,
+        "make":"Land-Rover","model":"Discovery","vin":"1HGCM82633A004352","notes":"Private customer report"});
+    let path = format!("/v1/obd/sessions/{}", uuid::Uuid::new_v4());
+    let body = json!({"schema_version":1,"dialog":dialog,"state":"complete","samples":[],"vehicle":vehicle});
+    assert_eq!(
+        f.post_json(&path, body.clone()).await.status(),
+        StatusCode::OK
+    );
+    let mut legacy = body.clone();
+    for key in ["make", "model", "vin", "notes"] {
+        legacy["vehicle"].as_object_mut().unwrap().remove(key);
+    }
+    assert_eq!(f.post_json(&path, legacy).await.status(), StatusCode::OK);
+    let saved: Value = reqwest::Client::new()
+        .get(format!("{}{}", f.url, path))
+        .bearer_auth(&f.config.bearer_token)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(saved["vehicle"], vehicle);
+    let mut changed = body;
+    changed["vehicle"]["notes"] = json!("Changed after the session");
+    assert_eq!(
+        f.post_json(&path, changed).await.status(),
+        StatusCode::BAD_REQUEST
+    );
+}
+
 const OBD_TELEMETRY_TOOLS: &str = r#"
 import json
 args=sys.argv

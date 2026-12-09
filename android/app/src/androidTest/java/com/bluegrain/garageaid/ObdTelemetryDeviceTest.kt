@@ -153,7 +153,20 @@ class ObdTelemetryDeviceTest {
             val edit = settings.edit().clear()
             previous.forEach { (key, value) -> when (value) { is String -> edit.putString(key,value); is Boolean -> edit.putBoolean(key,value); is Int -> edit.putInt(key,value); is Long -> edit.putLong(key,value); is Float -> edit.putFloat(key,value) } }; edit.commit()
             GarageAidRuntime.state.value = runtime
-            if (account.isNotBlank()) context.deleteDatabase("obd-stream-${account.take(24)}.db")
+            if (account.isNotBlank()) {
+                val manager = androidx.work.WorkManager.getInstance(context)
+                try {
+                    for (work in listOf("obd-upload-$account", "obd-periodic-$account")) {
+                        manager.cancelUniqueWork(work).result.get(5, java.util.concurrent.TimeUnit.SECONDS)
+                        assertTrue(manager.getWorkInfosForUniqueWork(work).get(5, java.util.concurrent.TimeUnit.SECONDS).all { it.state.isFinished })
+                    }
+                } finally {
+                    context.deleteDatabase("obd-stream-${account.take(24)}.db")
+                    val hash = CarKnowledgeStore.sha(account.toByteArray())
+                    java.io.File(context.filesDir, "vehicles/$hash").deleteRecursively()
+                    context.getSharedPreferences("obd-sync-${account.take(24)}", Context.MODE_PRIVATE).edit().clear().commit()
+                }
+            }
         }
     }
 

@@ -71,6 +71,9 @@ Choose **Add car**, enter Make, Model and Year, optionally enter VIN and Notes,
 then save locally. Use the row's edit icon to update a car. The camera/photo VIN
 scan controls are disabled placeholders; manual VIN entry is available. Use
 **Sync cars** to send the account's profiles, including VIN and Notes, to GarageAid.
+Ordinary AI context and telemetry synchronization send only the retained car ID,
+name, dataset and year. Full profile details remain in local profiles and local
+session snapshots; these transports never include their VIN or Notes.
 A failed synchronization preserves local profiles and captures. Uploading a bound
 capture also registers its car identity. A second phone can sync the registered
 cars from the backend.
@@ -87,6 +90,8 @@ All endpoints require GarageAid's existing bearer authentication:
   `{"id":"<canonical UUID>","name":"Toyota Camry","dataset":"Toyota-Camry","year":2015,"make":"Toyota","model":"Camry","vin":"","notes":""}`.
   Retries are idempotent. Older four-field payloads remain compatible and cannot
   erase the newer profile fields. Historical dataset/year bindings remain retained.
+  Telemetry retries from older clients may omit optional profile fields; the server
+  keeps the original snapshot and rejects changes to any supplied identity fields.
 * `POST /v1/diagnostics/captures` retains the existing schema with
   `vehicle.reference="vehicle:<UUID>"`, or the exact tuple
   `{"reference":"unassigned","dataset":"unassigned","year":0}` for no car;

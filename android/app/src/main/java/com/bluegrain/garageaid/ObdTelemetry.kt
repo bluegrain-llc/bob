@@ -45,11 +45,17 @@ internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelpe
         val id=session.getString("id")
         writableDatabase.beginTransaction()
         try {
-            val vehicle = session.optJSONObject("vehicle")?.let { ObdVehicle.from(it).json() }
+            val incomingVehicle = session.optJSONObject("vehicle")
+            val vehicle = incomingVehicle?.let { ObdVehicle.from(it).json() }
             val old = session(id)
+            val savedVehicle = old?.optJSONObject("vehicle")
+            val sameVehicle = when {
+                savedVehicle == null -> incomingVehicle == null
+                incomingVehicle == null -> false
+                else -> obdVehicleSnapshotsMatch(savedVehicle, incomingVehicle)
+            }
             // Remote data must never relabel local evidence, including legacy unbound sessions.
-            check(old == null || old.getString("dialog") == session.getString("dialog") &&
-                old.optJSONObject("vehicle")?.let { ObdVehicle.from(it) } == vehicle?.let { ObdVehicle.from(it) }) { "OBD session identity conflicts with saved evidence" }
+            check(old == null || old.getString("dialog") == session.getString("dialog") && sameVehicle) { "OBD session identity conflicts with saved evidence" }
             writableDatabase.execSQL("INSERT OR IGNORE INTO sessions(id,dialog,state,vehicle) VALUES(?,?,?,?)",arrayOf(id,session.getString("dialog"),session.getString("state"),vehicle?.toString()))
             for(i in 0 until samples.length()) {
                 val row=JSONObject(samples.getJSONObject(i).toString()); val seq=row.getLong("seq"); row.remove("seq")

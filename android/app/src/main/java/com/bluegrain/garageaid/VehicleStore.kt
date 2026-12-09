@@ -24,7 +24,9 @@ internal data class ObdVehicle(
         require(notes.toByteArray().size <= 4000 && notes.none { it.isISOControl() && it != '\n' && it != '\t' })
     }
     val reference get() = "vehicle:$id"
-    fun json() = JSONObject().put("id", id).put("name", name).put("dataset", dataset).put("year", year).also {
+    /** Diagnostic context carries identity; private profile fields require Sync cars. */
+    fun identityJson() = JSONObject().put("id", id).put("name", name).put("dataset", dataset).put("year", year)
+    fun json() = identityJson().also {
         // A legacy catalog identifier may not contain separable make/model labels.
         if (make.isNotBlank() && model.isNotBlank()) it.put("make", make).put("model", model).put("vin", vin).put("notes", notes)
     }
@@ -57,12 +59,12 @@ internal class VehicleStore(private val directory: File, private val legacyDirec
         if (source.baseFile != garage.baseFile) write(saved)
         return saved
     }
-    fun vehicles(): List<ObdVehicle> = state().vehicles
-    fun pendingSyncIds(): Set<String> = state().pendingSyncIds
-    fun saveVehicles(vehicles: List<ObdVehicle>) {
+    fun vehicles(): List<ObdVehicle> = synchronized(lock) { state().vehicles }
+    fun pendingSyncIds(): Set<String> = synchronized(lock) { state().pendingSyncIds }
+    fun saveVehicles(vehicles: List<ObdVehicle>) = synchronized(lock) {
         write(state().afterLocalSave(vehicles))
     }
-    fun saveSynchronizedVehicles(vehicles: List<ObdVehicle>) = write(VehicleSyncState(vehicles))
+    fun saveSynchronizedVehicles(vehicles: List<ObdVehicle>) = synchronized(lock) { write(VehicleSyncState(vehicles)) }
     private fun write(state: VehicleSyncState) {
         val vehicles = state.vehicles
         require(vehicles.map { it.id }.distinct().size == vehicles.size)
@@ -74,8 +76,25 @@ internal class VehicleStore(private val directory: File, private val legacyDirec
     }
     fun workingVehicle(prefs: GarageAidPreferences): ObdVehicle? = vehicles().firstOrNull { it.id == prefs.workingVehicleId }
     companion object {
+        // Migration and later writes must share a lock across independent store instances.
+        private val lock = Any()
         private fun digest(account: String) = MessageDigest.getInstance("SHA-256").digest(account.toByteArray()).joinToString("") { "%02x".format(it) }
     }
+}
+
+/** Strip optional profile data from a copy, preserving the complete local session snapshot. */
+internal fun obdSessionTransport(session: JSONObject): JSONObject = JSONObject(session.toString()).also { copy ->
+    copy.optJSONObject("vehicle")?.let { copy.put("vehicle", ObdVehicle.from(it).identityJson()) }
+}
+
+/** Missing legacy fields are unknown; matching imports never replace the retained document. */
+internal fun obdVehicleSnapshotsMatch(saved: JSONObject, incoming: JSONObject): Boolean {
+    val original = ObdVehicle.from(saved)
+    val replay = ObdVehicle.from(incoming)
+    return original.id == replay.id && original.name == replay.name && original.dataset == replay.dataset && original.year == replay.year &&
+        listOf("make", "model", "vin", "notes").all { key ->
+            !saved.has(key) || !incoming.has(key) || saved.getString(key) == incoming.getString(key)
+        }
 }
 
 /** Only an explicit local edit is republished; an unchanged cache follows the account. */
