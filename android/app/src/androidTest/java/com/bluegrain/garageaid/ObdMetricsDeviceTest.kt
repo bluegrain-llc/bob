@@ -1,0 +1,212 @@
+package com.bluegrain.garageaid
+
+import android.content.Context
+import android.content.Intent
+import android.os.SystemClock
+import android.view.MotionEvent
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.time.Instant
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+
+@RunWith(AndroidJUnit4::class)
+class ObdMetricsDeviceTest {
+    @Test fun compactMetricViewsReorderHistoryAndRecordingControl() {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidMetricsE2E") == "true")
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val device = UiDevice.getInstance(instrumentation)
+        val settings = context.getSharedPreferences("garageaid",Context.MODE_PRIVATE)
+        val original = settings.all.toMap()
+        val runtime = GarageAidRuntime.state.value
+        val oldMetrics = ObdMonitoringService.selectedMetrics.value
+        val prefs = GarageAidPreferences(context)
+        val variant = InstrumentationRegistry.getArguments().getString("metricsVariant") ?: "phone"
+        val fake = MetricAdapter()
+        var account = ""
+        var activity: android.app.Activity? = null
+        fun await(predicate: () -> Boolean) {
+            val until = SystemClock.uptimeMillis()+20000
+            while(!predicate() && SystemClock.uptimeMillis()<until) Thread.sleep(100)
+            assertTrue("Timed out waiting for metrics UI/state",predicate())
+        }
+        fun find(selector: androidx.test.uiautomator.BySelector): androidx.test.uiautomator.UiObject2 {
+            repeat(8) {
+                device.wait(Until.findObject(selector),1000)?.takeIf { !it.visibleBounds.isEmpty }?.let { return it }
+                runCatching { device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }?.scroll(androidx.test.uiautomator.Direction.DOWN,.55f) }
+                Thread.sleep(200)
+            }
+            throw AssertionError("Missing $selector")
+        }
+        fun click(selector: androidx.test.uiautomator.BySelector) {
+            find(selector).click(); Thread.sleep(250)
+        }
+        fun capture(name: String) {
+            val root = context.getExternalFilesDir(null)!!
+            device.takeScreenshot(File(root,"metrics-$variant-$name.png"))
+            device.dumpWindowHierarchy(File(root,"metrics-$variant-$name.xml"))
+        }
+        try {
+            device.wakeUp(); device.executeShellCommand("wm dismiss-keyguard")
+            prefs.saveServer("http://127.0.0.1:19891","metrics-fixture-${java.util.UUID.randomUUID()}")
+            account = prefs.accountKey
+            prefs.finishSetup(); prefs.workingVehicleId = ""
+            prefs.obdTransport = "tcp"; prefs.obdHost = "127.0.0.1"; prefs.obdPort = fake.port
+            val dialog = LocalLibrary(context,prefs,account).use { it.newSession("Metrics fixture").id }
+            prefs.selectedDialog = dialog
+            val selected = listOf("010C","0105","0104","0142","0106","010D")
+            val choices = ObdMetricPreferences(context,account)
+            choices.saveSelection(selected); choices.saveGraphs(setOf("0105"))
+            val id = ObdTelemetry(context,account).use { store ->
+                val previous = store.create(dialog)
+                store.append(previous,metricSample("0105",42.0,Instant.now().minusSeconds(7200),1))
+                store.state(previous,"complete")
+                val session = store.create(dialog)
+                val base = Instant.now().minusSeconds(100)
+                for(request in listOf("0100","0120","0140")) store.append(session,JSONObject().put("request",request).put("status","support_evidence")
+                    .put("observed_at",base.toString()).put("protocol",6).put("segment",1).put("raw_reply",fake.reply(request)).put("origin","simulator"))
+                repeat(24) { cycle -> selected.forEachIndexed { index, request ->
+                    val value = when(request) { "010C" -> 1200.0-cycle*15; "0105" -> if(cycle == 8) null else 42.0+cycle*2
+                        "0104" -> 19.0+Math.sin(cycle.toDouble()); "0142" -> 14.1; "0106" -> 2.0+Math.sin(cycle*.8); else -> 0.0 }
+                    store.append(session,metricSample(request,value,base.plusMillis(cycle*3000L+index*100),1))
+                } }
+                store.state(session,"complete")
+                session
+            }
+            choices.saveSession(id)
+            GarageAidRuntime.state.value = GarageAidState(needsResume = true)
+            activity = instrumentation.startActivitySync(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            instrumentation.runOnMainSync { GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("obd-metrics")) }
+            await { device.hasObject(By.desc("Show Engine speed as current value")) }
+            assertNull(ObdMonitoringService.active.value)
+            assertEquals("Opening the UI must not contact an adapter",0,fake.commands.get())
+            capture("selected")
+            click(By.desc("Show Engine speed as time graph"))
+            assertTrue(choices.graphs().contains("010C"))
+            click(By.descStartsWith("Arrange Engine speed"))
+            click(By.text("Move down"))
+            await { choices.selection().first() == "0105" }
+            // Long-press drag is separate from the accessible move menu.
+            if(variant == "phone") {
+                val start = device.findObject(By.descStartsWith("Arrange Engine speed")).visibleCenter
+                val target = device.findObject(By.descStartsWith("Arrange Calculated load")).visibleCenter
+                val down = SystemClock.uptimeMillis()
+                fun pointer(action: Int, x: Float, y: Float) {
+                    val event = MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,x,y,0)
+                    event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                    instrumentation.sendPointerSync(event); event.recycle()
+                }
+                pointer(MotionEvent.ACTION_DOWN,start.x.toFloat(),start.y.toFloat()); Thread.sleep(700)
+                repeat(18) { i -> pointer(MotionEvent.ACTION_MOVE,start.x.toFloat(),start.y+(target.y-start.y)*(i+1)/18f);Thread.sleep(24) }
+                pointer(MotionEvent.ACTION_UP,start.x.toFloat(),target.y.toFloat())
+                await { choices.selection().indexOf("010C") > choices.selection().indexOf("0104") }
+            }
+            click(By.desc("Choose metrics"))
+            val search = find(By.clazz("android.widget.EditText"))
+            search.text = "Intake air"
+            click(By.desc("Select Intake air temperature"))
+            click(By.textStartsWith("Apply"))
+            await { choices.selection().contains("010F") }
+            assertEquals(0,fake.commands.get())
+            click(By.text("History"))
+            val slider = find(By.desc("Shared metric time cursor"))
+            assertNotNull(slider)
+            val bounds = slider.visibleBounds
+            device.click(bounds.left+bounds.width()/3,bounds.centerY())
+            await { ObdTelemetry(context,account).use { store -> store.views(dialog).any { it.optLong("selected_seq") > 0 } } }
+            capture("history")
+            for((label,name) in listOf("Warm-up" to "warmup","Fuel & air" to "fuel","Electrical" to "electrical")) {
+                val current = when(name) { "warmup" -> "Selected metrics"; "fuel" -> "Warm-up"; else -> "Fuel & air" }
+                click(By.text(current)); click(By.text(label)); capture(name)
+            }
+            click(By.desc("Inspect Control module voltage ECU 7E8"))
+            assertTrue(device.wait(Until.hasObject(By.desc("Shared metric time cursor")),5000))
+            capture("detail")
+            device.pressBack()
+            instrumentation.runOnMainSync { activity!!.recreate() }
+            await { device.hasObject(By.desc("Start OBD recording")) && device.hasObject(By.text("Electrical")) }
+            assertTrue(choices.graphs().contains("010C"))
+            assertTrue(choices.selection().contains("010F"))
+            assertEquals(0,fake.commands.get())
+            // A single explicit button starts the real foreground service through TCP fixture.
+            click(By.desc("Start OBD recording"))
+            await { ObdMonitoringService.active.value != null && fake.commands.get() > 6 }
+            assertTrue(device.hasObject(By.textContains("Viewing saved data")))
+            click(By.desc("Stop OBD recording"))
+            await { ObdMonitoringService.active.value == null }
+            Thread.sleep(300)
+            val stopped = fake.commands.get(); Thread.sleep(1200)
+            assertEquals("Stop must end acquisition",stopped,fake.commands.get())
+            assertNull(fake.failure)
+        } catch(error: Throwable) {
+            runCatching { capture("failure") }
+            throw error
+        } finally {
+            if(ObdMonitoringService.active.value != null) {
+                ObdMonitoringService.stop(context)
+                val until = SystemClock.uptimeMillis()+5000
+                while(ObdMonitoringService.active.value != null && SystemClock.uptimeMillis()<until) Thread.sleep(50)
+            }
+            fake.close()
+            activity?.let { runCatching { instrumentation.runOnMainSync { it.finish() } } }
+            ObdMonitoringService.selectedMetrics.value = oldMetrics
+            if(account.isNotBlank()) {
+                val manager = androidx.work.WorkManager.getInstance(context)
+                for(name in listOf("obd-upload-$account","obd-periodic-$account")) runCatching { manager.cancelUniqueWork(name).result.get(5,java.util.concurrent.TimeUnit.SECONDS) }
+                context.deleteDatabase("obd-stream-${account.take(24)}.db")
+                context.deleteSharedPreferences("obd-metrics-${account.take(24)}")
+            }
+            val edit = settings.edit().clear()
+            original.forEach { (key,value) -> when(value) { is String -> edit.putString(key,value); is Boolean -> edit.putBoolean(key,value); is Int -> edit.putInt(key,value); is Long -> edit.putLong(key,value); is Float -> edit.putFloat(key,value) } }
+            edit.commit(); GarageAidRuntime.state.value = runtime
+        }
+    }
+    private fun metricSample(request: String,value: Double?, at: Instant, segment: Int) = JSONObject().put("request",request).put("ecu","7E8")
+        .put("observed_at",at.toString()).put("segment",segment).put("protocol",6).put("origin","simulator").put("status","reply_retained_unverified")
+        .put("reading",JSONObject().put("value",value ?: JSONObject.NULL).put("unit",ObdMetricsModel.unit(request)).put("status",if(value == null) "source_null" else "decoded"))
+
+    private class MetricAdapter : AutoCloseable {
+        val commands = AtomicInteger()
+        private val running = AtomicBoolean(true)
+        private val server = java.net.ServerSocket(0).apply { soTimeout = 1000 }
+        val port get() = server.localPort
+        @Volatile var failure: Exception? = null
+        @Volatile private var socket: java.net.Socket? = null
+        private val thread = kotlin.concurrent.thread {
+            while(running.get()) try { server.accept().use { client ->
+                socket = client; client.soTimeout = 4000
+                while(running.get()) {
+                    val command = StringBuilder()
+                    while(true) { val byte = client.getInputStream().read(); if(byte < 0) return@use; if(byte == 13) break; command.append(byte.toChar()) }
+                    commands.incrementAndGet()
+                    client.getOutputStream().write((reply(command.toString())+"\r>").toByteArray());client.getOutputStream().flush()
+                }
+            } } catch(_: java.net.SocketTimeoutException) { } catch(error: java.io.IOException) { if(running.get() && error !is java.net.SocketException) failure = error }
+        }
+        fun reply(command: String): String = when(command) {
+            "ATDPN" -> "A6"; "03","07","0A" -> "NO DATA"
+            "0100","0120","0140" -> {
+                val base = command.drop(2).toInt(16)
+                var bitmap = 0L
+                ObdPlan.metrics.forEach { val pid = it.request.drop(2).toInt(16); if(pid > base && pid <= base+32) bitmap = bitmap or (1L shl (32-(pid-base))) }
+                if(base < 64) bitmap = bitmap or 1L
+                "7E8 06 41 ${command.drop(2)} "+(3 downTo 0).joinToString(" ") { "%02X".format((bitmap shr (it*8)) and 255) }
+            }
+            "010C" -> "7E8 04 41 0C 0F A0"; "0105" -> "7E8 03 41 05 82"; "0142" -> "7E8 04 41 42 37 14"
+            else -> if(command.startsWith("01")) {
+                val width = ObdPlan.metrics.firstOrNull { it.request == command }?.width ?: 1
+                "7E8 %02X 41 ${command.drop(2)} ".format(width+2)+(1..width).joinToString(" ") { "20" }
+            } else "OK"
+        }
+        override fun close() { running.set(false);socket?.close();server.close();thread.join(3000) }
+    }
+}

@@ -26,7 +26,7 @@ internal object ObdReader {
         "020200", "020500", "020C00", "020D00")
 
     private val access = kotlinx.coroutines.sync.Mutex()
-    private class Session(val link: ObdLink, val active: () -> Unit, val commandMillis: Long) {
+    private class Session(val link: ObdLink, val active: () -> Unit, val commandMillis: Long, val protocols: IntRange) {
         fun event(protocol: Int, request: String, text: String) = ObdEvent(Instant.now().toString(), protocol, request, text,
             if (text.isEmpty()) emptyMap() else (link as? ObdCommandLink)?.evidence().orEmpty())
         var deadline = System.nanoTime() + 90_000_000_000L
@@ -97,11 +97,39 @@ internal object ObdReader {
                 try { return exchange(command).also { complete = true } }
                 finally { trace += ObdSetupEvent(Instant.now().toString(), command, unfinished, complete) }
             }
-            for (command in listOf("ATD", "ATE0", "ATL0", "ATS1", "ATH1", "ATCAF1", "ATCFC1", "ATSP0")) {
+            // ATD only restores defaults. On physical ELM-compatible adapters it can
+            // leave the vehicle interface unable to initialize (notably ISO 9141).
+            // Reset the adapter before configuring each fresh, explicitly requested read.
+            val reset = setupExchange("ATZ").split('\r', '\n').map { it.trim() }
+                .filter { it.isNotEmpty() && it != "ATZ" }
+            if (reset.isEmpty() || reset.any { line -> line == "?" ||
+                    line.contains("ERROR", ignoreCase = true) || line.contains("UNABLE", ignoreCase = true) })
+                throw IOException("The adapter did not complete its reset")
+            for (command in listOf("ATE0", "ATL0", "ATS1", "ATH1", "ATCAF1", "ATCFC1", "ATSP0")) {
                 val lines = setupExchange(command).split('\r', '\n').map { it.trim() }.filter { it.isNotEmpty() && it != command }
                 if (lines != listOf("OK")) throw IOException("The adapter does not support setting $command")
             }
             val discovery = setupExchange("0100")
+            if (discovery.contains("UNABLE TO CONNECT", ignoreCase = true)) {
+                // Some adapters fail their automatic search despite a working
+                // standard protocol. Only a definitive failed support probe may
+                // enter this bounded search; timeouts never replay a command.
+                for (candidate in listOf(3, 4, 5, 6, 7, 8, 9, 1, 2).filter { it in protocols }) {
+                    if (trace.size + 3 > 32) break // Reserve one complete bounded attempt.
+                    val command = "ATSP${candidate.toString(16).uppercase()}"
+                    val acknowledgement = setupExchange(command).split('\r', '\n').map { it.trim() }
+                        .filter { it.isNotEmpty() && it != command }
+                    if (acknowledgement != listOf("OK")) continue
+                    val reply = setupExchange("0100")
+                    if (reply.contains("UNABLE TO CONNECT", ignoreCase = true)) continue
+                    val reported = setupExchange("ATDPN").trim().uppercase().removePrefix("A").toIntOrNull(16)
+                    if (reported != candidate) continue
+                    if (ObdPlan.replies(reply, candidate, "0100").any { row ->
+                            ObdPlan.bitmap(reply, ObdEcu(candidate, row.ecu), 0) != null })
+                        return candidate to reply
+                }
+                throw ObdTransportException("The dongle responded, but could not connect to the vehicle. Check ignition and close other diagnostic apps, then retry.")
+            }
             val protocol = setupExchange("ATDPN").trim().uppercase().removePrefix("A").toIntOrNull(16)
                 ?.takeIf { it in 1..9 } ?: throw IOException("Vehicle protocol could not be identified")
             return protocol to discovery
@@ -110,14 +138,14 @@ internal object ObdReader {
     private suspend fun <T> connection(connector: ObdConnector, commandMillis: Long, block: suspend (Session) -> T): T = withContext(Dispatchers.IO) {
         val context = currentCoroutineContext()
         check(access.tryLock()) { "The OBD adapter is already in use" }
-        try { connector.open().use { link -> block(Session(link, { context.ensureActive() }, commandMillis)) } } finally { access.unlock() }
+        try { connector.open().use { link -> block(Session(link, { context.ensureActive() }, commandMillis, connector.protocols)) } } finally { access.unlock() }
     }
     /** One command in flight; support remains separate for every complete response address. */
     suspend fun monitor(connector: ObdConnector, metrics: () -> List<ObdMetric>,
         sample: suspend (ObdEvent, ObdEcu?, String) -> Unit, cycles: Int = Int.MAX_VALUE,
         continueReading: () -> Boolean = { true }, includeFaults: Boolean = false) = connection(connector, 8000) { session ->
-        session.deadline = Long.MAX_VALUE
         val (protocol, initial) = session.setup()
+        session.deadline = Long.MAX_VALUE
         require(protocol in connector.protocols)
         val ecus = ObdPlan.replies(initial, protocol, "0100").map { ObdEcu(protocol, it.ecu) }.distinct()
             .filter { ObdPlan.bitmap(initial, it, 0) != null }

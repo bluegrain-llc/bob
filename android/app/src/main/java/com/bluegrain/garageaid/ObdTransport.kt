@@ -245,6 +245,12 @@ internal class ObdStreamLink(private val input: java.io.InputStream, private val
     override fun available() = pipe.available()
     override fun pollReceived() = pipe.poll()
     override suspend fun read() = pipe.read()
-    override suspend fun write(bytes: ByteArray) { boundedBluetooth(closeConnection, 3000) { output.write(bytes); output.flush() } }
+    override suspend fun write(bytes: ByteArray) {
+        // Some SPP adapters acknowledge a command before their vehicle interface
+        // is ready for the next one. A short gap also applies after the reset
+        // banner; issuing the setup back-to-back can make ISO discovery fail.
+        kotlinx.coroutines.delay(100)
+        boundedBluetooth(closeConnection, 3000) { output.write(bytes); output.flush() }
+    }
     override fun close() { pipe.fail(); runCatching(closeConnection) }
 }

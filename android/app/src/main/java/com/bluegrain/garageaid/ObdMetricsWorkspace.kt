@@ -1,0 +1,484 @@
+package com.bluegrain.garageaid
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlin.math.abs
+
+private data class MetricWindow(
+    val loaded: Boolean = false, val session: JSONObject? = null, val rows: List<JSONObject> = emptyList(),
+    val support: Map<String, Map<String, Boolean?>> = emptyMap(), val held: Boolean = false,
+    val activeState: String = "", val viewId: String? = null, val supportEvidence: List<JSONObject> = emptyList()
+)
+private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.let(ObdMetricsModel::time)?.let {
+    DateTimeFormatter.ofPattern(if(date) "MMM d · HH:mm:ss" else "HH:mm:ss").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(it))
+} ?: "No timestamp"
+
+/** Real local telemetry only. Presentation and navigation never authorize acquisition. */
+@Composable internal fun ObdMetricsWorkspace(prefs: GarageAidPreferences, initialSession: String? = null,
+    dismiss: () -> Unit, openConnection: () -> Unit) {
+    val context = LocalContext.current
+    val account = prefs.accountKey
+    val store = remember(account) { ObdTelemetry(context, account) }
+    val choices = remember(account) { ObdMetricPreferences(context, account) }
+    DisposableEffect(store) { onDispose { store.close() } }
+    val scope = rememberCoroutineScope()
+    val active by ObdMonitoringService.active.collectAsState()
+    var selected by remember(account) { mutableStateOf(choices.selection()) }
+    var graphs by remember(account) { mutableStateOf(choices.graphs()) }
+    var page by rememberSaveable(account) { mutableStateOf(ObdMetricPage.SELECTED) }
+    var history by rememberSaveable(account) { mutableStateOf(initialSession != null && initialSession != active) }
+    var liveSession by rememberSaveable(account) { mutableStateOf(initialSession ?: choices.lastSession()) }
+    var savedSession by rememberSaveable(account) { mutableStateOf(initialSession ?: choices.lastSession()) }
+    val sessionId = if(history) savedSession else active ?: liveSession
+    var before by rememberSaveable(account, sessionId) { mutableLongStateOf(Long.MAX_VALUE) }
+    var cursorSeq by rememberSaveable(account, sessionId) { mutableLongStateOf(0L) }
+    var sessions by remember(account) { mutableStateOf(emptyList<JSONObject>()) }
+    var window by remember(account, sessionId) { mutableStateOf(MetricWindow()) }
+    val support = remember(window.support,window.supportEvidence,cursorSeq) {
+        if(cursorSeq > 0) ObdMetricsModel.support(window.supportEvidence.filter { it.optLong("seq") <= cursorSeq }) else window.support
+    }
+    var message by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var stopping by remember { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var draft by remember { mutableStateOf(selected) }
+    var search by rememberSaveable { mutableStateOf("") }
+    var availableOnly by rememberSaveable { mutableStateOf(false) }
+    var detailKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val grid = rememberLazyGridState()
+    LaunchedEffect(choosing,page,detailKey,sessionId,history) { grid.scrollToItem(0) }
+    var dragged by remember { mutableStateOf<String?>(null) }
+    var dragY by remember { mutableFloatStateOf(0f) }
+    var originalOrder by remember { mutableStateOf(selected) }
+    val requested = if(detailKey != null) listOf(detailKey!!.substringBefore(':')) else if(page == ObdMetricPage.SELECTED) selected else page.requests
+    val traces = remember(requested, window.rows, support) { ObdMetricsModel.traces(requested, window.rows, support) }
+    val timeline = remember(window.rows) { window.rows.filter { it.optString("request") in ObdPlan.metrics.map(ObdMetric::request) && ObdMetricsModel.time(it) != null } }
+    val cursor = timeline.lastOrNull { it.optLong("seq") == cursorSeq } ?: if(history) timeline.lastOrNull() else null
+    val historical = history || cursor != null || before != Long.MAX_VALUE
+    val showing = if(detailKey == null) traces else traces.filter { it.key == detailKey }
+
+    LaunchedEffect(account, sessionId, before, active) {
+        while(isActive) {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    check(prefs.accountKey == account) { "Account changed. Reopen metrics." }
+                    val all = store.sessions(all = true).let { a -> (0 until a.length()).map(a::getJSONObject) }
+                    val session = all.firstOrNull { it.getString("id") == sessionId }
+                    val rows = session?.let { store.page(sessionId, before).let { a -> (0 until a.length()).map(a::getJSONObject) } }.orEmpty()
+                    val view = session?.let {
+                        store.views(it.getString("dialog")).lastOrNull { v -> v.getString("session_id") == sessionId && v.optString("signal_group").startsWith("Metrics") }
+                            ?: store.view(it.getString("dialog"), sessionId, "summary", selected).put("lens", ObdLens.SIGNALS.name).put("signal_group", "Metrics").also(store::focus)
+                    }
+                    val labeled = all.map { saved -> JSONObject(saved.toString()).also { label ->
+                        label.put("metrics_time",store.samples(saved.getString("id"),limit = 1).optJSONObject(0)?.let { metricTime(it,true) } ?: "No samples")
+                    } }
+                    val supportRows = session?.let { store.supportSamples(sessionId,rows.lastOrNull()?.optLong("seq") ?: Long.MAX_VALUE) }.orEmpty()
+                    labeled to MetricWindow(true,session,rows,ObdMetricsModel.support(supportRows),
+                        rows.isNotEmpty() && ObdPresentation.hasMismatch(store.checks(sessionId,rows.first().getLong("seq"),rows.last().getLong("seq"))),
+                        active?.let(store::session)?.optString("state").orEmpty(), view?.getString("id"),supportRows)
+                }
+                sessions = result.first
+                window = result.second
+                if(sessionId.isBlank() || sessions.none { it.getString("id") == sessionId }) {
+                    val id = active?.takeIf { candidate -> sessions.any { it.getString("id") == candidate } } ?: sessions.firstOrNull()?.getString("id").orEmpty()
+                    if(history) savedSession = id else liveSession = id
+                }
+                if(active == null) stopping = false
+            } catch(e: Exception) { currentCoroutineContext().ensureActive(); message = e.obdMessage("Saved metrics could not be opened. Reopen this screen to try again.") }
+            delay(1000)
+        }
+    }
+    LaunchedEffect(window.viewId, page, requested, cursorSeq, before) {
+        delay(100)
+        window.viewId?.let { id -> withContext(Dispatchers.IO) {
+            store.savedView(id)?.let { view ->
+                view.put("requests", JSONArray(requested)).put("lens", ObdLens.SIGNALS.name).put("signal_group", "Metrics · ${page.label}")
+                if(cursorSeq > 0) view.put("selected_seq", cursorSeq) else view.remove("selected_seq")
+                view.remove("cutoff_seq")
+                if(before == Long.MAX_VALUE) view.remove("before_seq") else view.put("before_seq", before)
+                store.focus(view)
+            }
+        } }
+    }
+    fun saveSelection(ids: List<String>, updateRecording: Boolean) {
+        val normalized = ObdMetricsModel.selection(ids)
+        selected = normalized; choices.saveSelection(normalized)
+        if(updateRecording && active != null && normalized.isNotEmpty()) {
+            check(prefs.accountKey == account)
+            ObdMonitoringService.selectedMetrics.value = ObdPlan.metrics.filter { it.request in normalized }
+        }
+    }
+    fun inspect(seq: Long) {
+        cursorSeq = seq
+        // Keep the inspected page stable while recording continues appending elsewhere.
+        if(before == Long.MAX_VALUE) window.rows.lastOrNull()?.optLong("seq")?.let { before = it+1 }
+    }
+    fun move(request: String, target: Int) { saveSelection(ObdMetricsModel.move(selected,request,target), false) }
+    fun hover(y: Float) {
+        val request = dragged ?: return
+        val target = grid.layoutInfo.visibleItemsInfo.firstOrNull { item -> item.key.toString().startsWith("metric:") && y >= item.offset.y && y <= item.offset.y + item.size.height }
+            ?.key?.toString()?.removePrefix("metric:")?.substringBefore(':') ?: return
+        if(target != request && target in selected) selected = ObdMetricsModel.move(selected,request,selected.indexOf(target))
+    }
+    LaunchedEffect(dragged, dragY) {
+        if(dragged == null) return@LaunchedEffect
+        while(isActive) {
+            val layout = grid.layoutInfo
+            val delta = when { dragY < layout.viewportStartOffset + 64 -> -16f; dragY > layout.viewportEndOffset - 64 -> 16f; else -> 0f }
+            if(delta == 0f) break
+            grid.scrollBy(delta); hover(dragY); delay(24)
+        }
+    }
+    fun toggleRecording() {
+        if(busy || stopping) return
+        if(active != null) { stopping = true; ObdMonitoringService.stop(context); return }
+        if(selected.isEmpty()) { choosing = true; draft = selected; return }
+        busy = true; message = ""
+        scope.launch {
+            try {
+                check(prefs.accountKey == account) { "Account changed. Reopen metrics." }
+                val dialog = withContext(Dispatchers.IO) { LocalLibrary(context,prefs,account).use { library ->
+                    prefs.selectedDialog?.let { library.index.session(it) }?.takeIf { !it.closed && !it.configuration }?.id
+                        ?: library.newSession("OBD recording").id
+                } }
+                val result = ObdTelemetryActions.execute(context,prefs,dialog,"obd.monitor",JSONObject().put("operation","start")
+                    .put("session_id", "").put("requests",JSONArray(selected)).put("format","summary"))
+                val id = result.getJSONObject("view").getString("session_id")
+                liveSession = id; choices.saveSession(id)
+                if(!history) { cursorSeq = 0; before = Long.MAX_VALUE }
+                check(prefs.accountKey == account) { "Account changed. Reopen metrics." }
+                prefs.selectedDialog = dialog
+                if(!GarageAidRuntime.state.value.running) {
+                    val libraryState = withContext(Dispatchers.IO) { LocalLibrary(context,prefs,account).use { it.index.sessions() to it.index.messages(dialog) } }
+                    GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(selectedDialog = dialog,sessions = libraryState.first,history = libraryState.second)
+                }
+            } catch(e: Exception) { currentCoroutineContext().ensureActive(); message = e.obdMessage("Could not start OBD recording. Check the adapter and try again.") }
+            finally { busy = false }
+        }
+    }
+    val recordingLabel = when { stopping -> "Stopping"; busy -> "Starting"; active == null -> "Stopped"
+        window.activeState == "reconnecting" -> "Reconnecting"; window.activeState in setOf("starting", "connecting") -> "Connecting"; else -> "Recording" }
+    fun back() { when { detailKey != null -> detailKey = null; choosing -> choosing = false; else -> dismiss() } }
+    RecoveryPage(dismiss = ::back, maxWidth = 1200.dp) {
+        Column(Modifier.fillMaxSize()) {
+            PageBar(if(choosing) "Choose metrics" else "OBD metrics", onBack = ::back) {
+                if(choosing) TextButton(onClick = { saveSelection(draft,true); choosing = false }, enabled = active == null || draft.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp)) { Text("Apply (${draft.size})") }
+                FilledIconToggleButton(checked = active != null, onCheckedChange = { toggleRecording() }, enabled = !busy && !stopping,
+                    modifier = Modifier.size(48.dp).semantics {
+                        contentDescription = if(active != null) "Stop OBD recording" else "Start OBD recording"
+                        stateDescription = "OBD recording: $recordingLabel"
+                    }, colors = IconButtonDefaults.filledIconToggleButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer,contentColor = MaterialTheme.colorScheme.primary,checkedContainerColor = MaterialTheme.colorScheme.errorContainer,checkedContentColor = MaterialTheme.colorScheme.onErrorContainer)) {
+                    GarageAidIcon(if(active != null) R.drawable.ui_stop else R.drawable.ui_metrics_record)
+                }
+            }
+            if(!choosing) {
+                MetricNavigation(if(detailKey != null) "Metric details" else page.label,history,
+                    changePage = { page = it; detailKey = null },changeHistory = { toHistory ->
+                        if(toHistory && !history) savedSession = sessionId
+                        history = toHistory; cursorSeq = 0; before = Long.MAX_VALUE
+                    },choose = if(page == ObdMetricPage.SELECTED && detailKey == null) { {draft = selected; choosing = true} } else null)
+            }
+            val sourceControls: @Composable () -> Unit = {
+            Column(Modifier.fillMaxWidth()) {
+            if(history && !choosing) {
+                var sessionMenu by remember { mutableStateOf(false) }
+                Box(Modifier.padding(horizontal = 12.dp)) {
+                    TextButton(onClick = { sessionMenu = true }, enabled = sessions.isNotEmpty(), shape = RectangleShape, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(window.rows.firstOrNull()?.let { "${metricTime(it,true)} · ${window.session?.optJSONObject("vehicle")?.optString("name")?.takeIf(String::isNotBlank) ?: "Unassigned"} · ${sessionId.take(8)}" } ?: "Choose a saved session", style = MaterialTheme.typography.labelLarge)
+                    }
+                    DropdownMenu(sessionMenu,{sessionMenu = false}) { sessions.forEach { session ->
+                        val id = session.getString("id")
+                        DropdownMenuItem(text = { Text("${session.optString("metrics_time")} · ${session.optJSONObject("vehicle")?.optString("name")?.takeIf(String::isNotBlank) ?: "Unassigned"} · ${id.take(8)} · ${session.getString("state")}") },onClick = { savedSession = id; choices.saveSession(id); before = Long.MAX_VALUE; cursorSeq = 0; sessionMenu = false })
+                    } }
+                }
+            }
+            Text(buildString {
+                append("OBD $recordingLabel")
+                if(active != null) append(" · ${ObdMonitoringService.selectedMetrics.value.size} live metrics")
+                if(history) append(" · Viewing saved data")
+                else if(window.session != null) append(" · ${window.session!!.getString("state").replace('_',' ')}")
+                if(window.rows.any { it.optString("origin") == "simulator" }) append(" · Simulator data")
+            },modifier = Modifier.padding(horizontal = 16.dp,vertical = 2.dp).semantics { liveRegion = LiveRegionMode.Polite },style = MaterialTheme.typography.labelSmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if((history || detailKey != null || cursor != null) && !choosing && timeline.isNotEmpty()) {
+                MetricTimeCursor(timeline,cursorSeq,onSelect = ::inspect,earlier = window.rows.firstOrNull()?.optLong("seq")?.takeIf { it > 1 }?.let { first -> { before = first; cursorSeq = 0 } },latest = { before = Long.MAX_VALUE; cursorSeq = 0 })
+            }
+            }
+            }
+            val fontScale = LocalDensity.current.fontScale
+            LazyVerticalGrid(columns = GridCells.Adaptive(if(fontScale > 1.3f) 440.dp else 320.dp), state = grid,
+                modifier = Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 12.dp,vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                item(key = "source",span = { GridItemSpan(maxLineSpan) }) { sourceControls() }
+                if(message.isNotBlank()) item(span = { GridItemSpan(maxLineSpan) }) { Text(message,color = MaterialTheme.colorScheme.error,style = MaterialTheme.typography.bodyMedium,modifier = Modifier.padding(vertical = 8.dp)) }
+                if(window.held) item(span = { GridItemSpan(maxLineSpan) }) { Text("Readings held for decoder review. Original samples remain saved.",color = MaterialTheme.colorScheme.error,style = MaterialTheme.typography.bodyMedium,modifier = Modifier.padding(vertical = 8.dp)) }
+                if(choosing) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Column(Modifier.fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedTextField(search,{search = it},label = { Text("Find a metric or PID") },singleLine = true,modifier = Modifier.fillMaxWidth())
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            FilterChip(availableOnly,{availableOnly = !availableOnly},label = { Text("Available") },modifier = Modifier.heightIn(min = 48.dp))
+                            TextButton(onClick = { draft = selected.filter { id -> support[id]?.values?.any { it == true } == true } + ObdPlan.metrics.map { it.request }.filter { id -> id !in selected && support[id]?.values?.any { it == true } == true } }, enabled = support.values.any { responders -> responders.values.any { it == true } },modifier = Modifier.heightIn(min = 48.dp)) { Text("Select available") }
+                        }
+                        Text("${draft.size} selected · Availability is from this saved session, not a new vehicle check.",style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if(active != null && draft.isEmpty()) Text("Keep a metric selected while recording, or stop first.",style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    val matches = ObdPlan.metrics.filter { (!availableOnly || support[it.request]?.values?.any { supported -> supported == true } == true) && (it.name + it.request).contains(search,true) }
+                    if(matches.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Text("No matching metrics. Change the search or availability filter.",Modifier.padding(vertical = 16.dp)) }
+                    items(matches,key = { "choice:${it.request}" }) { metric ->
+                        Column {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp),verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(metric.request in draft,{checked -> draft = if(checked) draft + metric.request else draft - metric.request},modifier = Modifier.semantics { contentDescription = "Select ${metric.name}" })
+                            Column(Modifier.weight(1f)) { Text(metric.name,style = MaterialTheme.typography.bodyMedium); Text("${metric.request} · ${ObdMetricsModel.unit(metric.request)} · ${ObdMetricsModel.availability(metric.request,support,window.rows)}",style = MaterialTheme.typography.labelSmall,color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                    }
+                } else {
+                    if(!window.loaded) item(span = { GridItemSpan(maxLineSpan) }) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                    if(detailKey == null && page != ObdMetricPage.SELECTED) item(span = { GridItemSpan(maxLineSpan) }) {
+                        Column(Modifier.fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FocusedMetricIntro(page,traces,window.rows,cursor,window.held,support,onSelect = ::inspect)
+                        if(page.requests.any { it !in selected }) TextButton(onClick = { saveSelection(selected + page.requests.filter { it !in selected },true) },modifier = Modifier.heightIn(min = 48.dp)) { Text("Add focused metrics to recording") }
+                        }
+                    }
+                    if(showing.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text("Choose metrics, then use the Record icon above. Opening a view does not start recording.",style = MaterialTheme.typography.bodyMedium,modifier = Modifier.padding(vertical = 12.dp))
+                    }
+                    items(showing,key = { "metric:${it.key}" }) { trace ->
+                        val arrange = page == ObdMetricPage.SELECTED && detailKey == null
+                        val index = selected.indexOf(trace.request)
+                        Column(Modifier.fillMaxWidth().background(if(dragged == trace.request) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)) {
+                            MetricWidget(trace,window.rows,support,cursor,window.held,historical,trace.request in graphs,
+                                setGraph = { graph -> graphs = if(graph) graphs + trace.request else graphs - trace.request; choices.saveGraphs(graphs) },
+                                open = { detailKey = trace.key },onSelect = ::inspect,
+                                arrangement = if(!arrange) null else { {
+                                    MetricArrangeHandle(trace.name,index,selected.size,move = { position -> move(trace.request,position) },modifier = Modifier.pointerInput(trace.key) {
+                                        detectDragGesturesAfterLongPress(onDragStart = { point ->
+                                            originalOrder = selected; dragged = trace.request
+                                            dragY = (grid.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "metric:${trace.key}" }?.offset?.y ?: 0) + point.y
+                                        },onDrag = { change, amount -> change.consume(); dragY += amount.y; hover(dragY) },
+                                            onDragEnd = { saveSelection(selected,false); dragged = null },onDragCancel = { selected = originalOrder; dragged = null })
+                                    })
+                                } })
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                    }
+                    if(detailKey != null) {
+                        val trace = showing.firstOrNull()
+                        if(trace != null) {
+                            item(span = { GridItemSpan(maxLineSpan) }) { Text("${trace.name} · PID ${trace.request} · ECU ${trace.ecu.ifBlank { "not reported" }}",style = MaterialTheme.typography.bodyMedium,modifier = Modifier.padding(vertical = 12.dp)) }
+                            val observations = ObdMetricsModel.observations(window.rows,trace)
+                            items(observations.asReversed(),key = { "sample:${it.getLong("seq")}" },span = { GridItemSpan(maxLineSpan) }) { row ->
+                                TextButton(onClick = { inspect(row.getLong("seq")) },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                    Text("${metricTime(row,true)} · ${if(window.held) "Held for review" else ObdMetricsModel.number(row)?.let { ObdMetricsModel.formatted(trace.request,it) + " " + ObdMetricsModel.unit(trace.request) } ?: "No sample"}",style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Column {
+                        Text("Standard OBD · Original timestamps and ECU sources retained. Availability and values do not establish vehicle health.",style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant,modifier = Modifier.padding(top = 8.dp))
+                        TextButton(onClick = openConnection,modifier = Modifier.heightIn(min = 48.dp)) { Text("OBD connection settings") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun MetricNavigation(label: String, history: Boolean, changePage: (ObdMetricPage) -> Unit,
+    changeHistory: (Boolean) -> Unit, choose: (() -> Unit)?) {
+    var menu by remember { mutableStateOf(false) }
+    val picker: @Composable RowScope.() -> Unit = {
+        Box(Modifier.weight(1f)) {
+            TextButton(onClick = {menu = true},modifier = Modifier.heightIn(min = 48.dp)) { Text(label); GarageAidIcon(R.drawable.ui_arrow,modifier = Modifier.size(16.dp)) }
+            DropdownMenu(menu,{menu = false}) { ObdMetricPage.entries.forEach { page -> DropdownMenuItem(text = {Text(page.label)},onClick = {changePage(page); menu = false}) } }
+        }
+    }
+    val sources: @Composable RowScope.() -> Unit = {
+        FilterChip(!history,{changeHistory(false)},label = {Text("Live")},modifier = Modifier.heightIn(min = 48.dp))
+        FilterChip(history,{changeHistory(true)},label = {Text("History")},modifier = Modifier.heightIn(min = 48.dp))
+    }
+    if(LocalDensity.current.fontScale > 1.3f) Column(Modifier.padding(horizontal = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(8.dp)) { picker(); choose?.let { GarageAidIconButton(R.drawable.ui_plus,"Choose metrics",it) } }
+        Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(8.dp)) {sources()}
+    } else Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        picker(); sources(); choose?.let {GarageAidIconButton(R.drawable.ui_plus,"Choose metrics",it)}
+    }
+}
+
+@Composable private fun MetricArrangeHandle(name: String, index: Int, count: Int, move: (Int) -> Unit, modifier: Modifier) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { menu = true },modifier = modifier.size(48.dp).semantics {
+            contentDescription = "Arrange $name. Hold and drag, or tap for move actions"
+            customActions = buildList {
+                if(index > 0) add(CustomAccessibilityAction("Move up") { move(index-1); true })
+                if(index < count-1) add(CustomAccessibilityAction("Move down") { move(index+1); true })
+            }
+        }) { GarageAidIcon(R.drawable.ui_metrics_drag) }
+        DropdownMenu(menu,{menu = false}) {
+            DropdownMenuItem(text = { Text("Move up") },enabled = index > 0,onClick = { move(index-1); menu = false })
+            DropdownMenuItem(text = { Text("Move down") },enabled = index < count-1,onClick = { move(index+1); menu = false })
+        }
+    }
+}
+
+@Composable private fun MetricTimeCursor(rows: List<JSONObject>, selected: Long, onSelect: (Long) -> Unit, earlier: (() -> Unit)?, latest: () -> Unit) {
+    val index = rows.indexOfFirst { it.optLong("seq") == selected }.takeIf { it >= 0 } ?: rows.lastIndex
+    val largeText = LocalDensity.current.fontScale > 1.3f
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        if(largeText) Text("At ${metricTime(rows[index])}",style = MaterialTheme.typography.labelMedium)
+        Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if(!largeText) Text("At ${metricTime(rows[index])}",Modifier.weight(1f),style = MaterialTheme.typography.labelMedium)
+            TextButton(onClick = { earlier?.invoke() },enabled = earlier != null) { Text("Earlier") }
+            TextButton(onClick = latest) { Text("Latest") }
+        }
+        if(rows.size > 1) Slider(value = index.toFloat(),onValueChange = { onSelect(rows[it.toInt().coerceIn(0,rows.lastIndex)].getLong("seq")) },valueRange = 0f..rows.lastIndex.toFloat(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = "Shared metric time cursor"; stateDescription = metricTime(rows[index]) })
+    }
+}
+
+@Composable private fun MetricWidget(trace: ObdMetricTrace, rows: List<JSONObject>, support: Map<String, Map<String, Boolean?>>, cursor: JSONObject?, held: Boolean,
+    historical: Boolean, graph: Boolean, setGraph: (Boolean) -> Unit, open: () -> Unit, onSelect: (Long) -> Unit, arrangement: (@Composable () -> Unit)?) {
+    val value = ObdMetricsModel.current(trace,rows,cursor,held,support)
+    val age = value.row?.let(ObdMetricsModel::time)?.let { ((System.currentTimeMillis()-it)/1000).coerceAtLeast(0) }
+    val largeText = LocalDensity.current.fontScale > 1.3f
+    val toggles: @Composable RowScope.() -> Unit = {
+        IconToggleButton(!graph,{setGraph(false)},modifier = Modifier.size(48.dp).semantics { contentDescription = "Show ${trace.name} as current value" }) {
+            GarageAidIcon(R.drawable.ui_metrics_current,modifier = Modifier.background(if(!graph) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface))
+        }
+        IconToggleButton(graph,{setGraph(true)},modifier = Modifier.size(48.dp).semantics { contentDescription = "Show ${trace.name} as time graph" }) {
+            GarageAidIcon(R.drawable.ui_metrics_graph,modifier = Modifier.background(if(graph) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface))
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            arrangement?.invoke()
+            TextButton(onClick = open,shape = RectangleShape,modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = "Inspect ${trace.name} ECU ${trace.ecu.ifBlank { "not reported" }}" },contentPadding = PaddingValues(4.dp)) { Text(trace.name,modifier = Modifier.fillMaxWidth(),style = MaterialTheme.typography.bodyMedium,fontWeight = FontWeight.Medium) }
+            if(!largeText) toggles()
+        }
+        if(largeText) Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(8.dp,Alignment.End),verticalAlignment = Alignment.CenterVertically) { toggles() }
+        if(graph && !held) {
+            MetricPlot(listOf(trace),rows,cursor,onSelect)
+            Text(value.value?.let { "${ObdMetricsModel.formatted(trace.request,it)} ${ObdMetricsModel.unit(trace.request)} · Sample ${metricTime(value.row)}" } ?: value.label,
+                style = MaterialTheme.typography.labelMedium,color = MaterialTheme.colorScheme.onSurfaceVariant,modifier = Modifier.padding(horizontal = 4.dp))
+        }
+        else Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(value.value?.let { ObdMetricsModel.formatted(trace.request,it) } ?: "—",style = MaterialTheme.typography.headlineMedium)
+            if(value.value != null) Text(ObdMetricsModel.unit(trace.request),style = MaterialTheme.typography.bodyMedium,color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if(value.value == null) value.label else if(historical) "Sample ${metricTime(value.row)}" else "${metricTime(value.row)}${if(age != null && age > 10) " · ${age}s old" else ""}",modifier = Modifier.weight(1f),style = MaterialTheme.typography.labelSmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text("${if(graph) "Graph" else "Current"} · PID ${trace.request} · ECU ${trace.ecu.ifBlank { "not reported" }}${if(historical) " · Historical" else ""}",style = MaterialTheme.typography.labelSmall,color = MaterialTheme.colorScheme.onSurfaceVariant,modifier = Modifier.padding(horizontal = 4.dp,vertical = 2.dp))
+        if(value.row?.optJSONObject("reading")?.optBoolean("source_review_required") == true) Text("Source policies differ; bundled definition used.",style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+        value.row?.optJSONObject("reading")?.optString("status")?.takeIf { value.value != null && it != "decoded" }?.let {
+            Text(it.replace('_',' '),style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable private fun MetricPlot(traces: List<ObdMetricTrace>, rows: List<JSONObject>, cursor: JSONObject?, onSelect: (Long) -> Unit) {
+    val series = remember(traces,rows) { traces.map { trace -> ObdMetricsModel.observations(rows,trace).filter { ObdMetricsModel.number(it) != null && ObdMetricsModel.time(it) != null } } }
+    val points = series.flatten()
+    if(points.isEmpty()) { Text("No samples to graph. Missing readings are never zero.",style = MaterialTheme.typography.bodySmall,modifier = Modifier.padding(4.dp)); return }
+    val values = points.map { ObdMetricsModel.number(it)!! }
+    val first = points.minOf { ObdMetricsModel.time(it)!! }; val last = points.maxOf { ObdMetricsModel.time(it)!! }
+    val low = values.min(); val high = values.max(); val span = (high-low).coerceAtLeast(1.0)
+    val colors = listOf(MaterialTheme.colorScheme.primary,MaterialTheme.colorScheme.onSurfaceVariant)
+    val gridColor = MaterialTheme.colorScheme.outlineVariant
+    val cursorColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val firstTrace = traces.first()
+    Text("${ObdMetricsModel.formatted(firstTrace.request,low)}–${ObdMetricsModel.formatted(firstTrace.request,high)} ${ObdMetricsModel.unit(firstTrace.request)} · ${points.size} samples",style = MaterialTheme.typography.labelSmall,color = MaterialTheme.colorScheme.onSurfaceVariant,modifier = Modifier.padding(horizontal = 4.dp))
+    Canvas(Modifier.fillMaxWidth().height(136.dp).semantics {
+        contentDescription = traces.joinToString { it.name + " ECU " + it.ecu } + ". Time graph. Tap a sample or open metric details for exact values. Gaps are not interpolated."
+    }.pointerInput(points.map { it.optLong("seq") }) { detectTapGestures { tap ->
+        val target = first + (tap.x/size.width).coerceIn(0f,1f)*(last-first)
+        points.minByOrNull { abs(ObdMetricsModel.time(it)!!-target) }?.let { onSelect(it.getLong("seq")) }
+    } }) {
+        val inset = 5.dp.toPx()
+        fun point(row: JSONObject) = Offset(inset+((ObdMetricsModel.time(row)!!-first).toDouble()/(last-first).coerceAtLeast(1)*(size.width-2*inset)).toFloat(),
+            size.height-inset-((ObdMetricsModel.number(row)!!-low)/span*(size.height-2*inset)).toFloat())
+        for(f in listOf(0f,.5f,1f)) drawLine(gridColor,Offset(inset,inset+(size.height-2*inset)*f),Offset(size.width-inset,inset+(size.height-2*inset)*f),1.dp.toPx())
+        series.forEachIndexed { index, samples ->
+            val color = colors[index%colors.size]
+            samples.forEach { drawCircle(color,2.dp.toPx(),point(it)) }
+            samples.zipWithNext().forEach { (a,b) -> if(ObdMetricsModel.connected(a,b,rows)) drawLine(color,point(a),point(b),2.dp.toPx(),pathEffect = if(index == 0) null else PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(),5.dp.toPx()))) }
+        }
+        cursor?.let(ObdMetricsModel::time)?.takeIf { it in first..last }?.let { t ->
+            val x = inset+((t-first).toDouble()/(last-first).coerceAtLeast(1)*(size.width-2*inset)).toFloat()
+            drawLine(cursorColor,Offset(x,inset),Offset(x,size.height-inset),1.dp.toPx(),pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(),4.dp.toPx())))
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp),horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(metricTime(points.minBy { ObdMetricsModel.time(it)!! }),style = MaterialTheme.typography.labelSmall)
+        Text(metricTime(points.maxBy { ObdMetricsModel.time(it)!! }),style = MaterialTheme.typography.labelSmall)
+    }
+    if(points.size == 1) Text("One captured sample; a trend needs more readings.",style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable private fun FocusedMetricIntro(page: ObdMetricPage, traces: List<ObdMetricTrace>, rows: List<JSONObject>, cursor: JSONObject?, held: Boolean,
+    support: Map<String,Map<String,Boolean?>>, onSelect: (Long) -> Unit) {
+    when(page) {
+        ObdMetricPage.WARMUP -> {
+            Text("Temperatures together · °C",style = MaterialTheme.typography.titleSmall)
+            if(!held) traces.filter { it.request in setOf("0105","010F") }.groupBy { it.ecu }.forEach { (ecu,temperatures) ->
+                Text("ECU ${ecu.ifBlank { "not reported" }} · " + temperatures.mapIndexed { index, trace -> "${trace.name}: ${if(index == 0) "solid" else "dashed"}" }.joinToString(" · "),style = MaterialTheme.typography.labelSmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+                MetricPlot(temperatures,rows,cursor,onSelect)
+            }
+            Text("Temperature change alone does not verify the thermostat, fan or cooling system.",style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        ObdMetricPage.FUEL -> {
+            Text("Fuel trim by bank",style = MaterialTheme.typography.titleSmall)
+            val trims = traces.filter { it.request in setOf("0106","0107","0108","0109") }
+            val extent = trims.mapNotNull { ObdMetricsModel.current(it,rows,cursor,held,support).value?.let(::abs) }.maxOrNull()?.coerceAtLeast(10.0) ?: 10.0
+            val barColor = MaterialTheme.colorScheme.primary
+            val referenceColor = MaterialTheme.colorScheme.outline
+            trims.forEach { trace ->
+                val reading = ObdMetricsModel.current(trace,rows,cursor,held,support)
+                Text("${trace.name} · ECU ${trace.ecu.ifBlank { "not reported" }}: ${reading.value?.let { ObdMetricsModel.formatted(trace.request,it) + "%" } ?: reading.label}",style = MaterialTheme.typography.bodySmall,modifier = Modifier.padding(vertical = 2.dp))
+                Canvas(Modifier.fillMaxWidth().height(12.dp).padding(horizontal = 4.dp).semantics { contentDescription = "${trace.name}; zero reference, ${reading.value?.toString() ?: "no value"} percent" }) {
+                    val center = size.width/2
+                    drawLine(referenceColor,Offset(center,0f),Offset(center,size.height),1.dp.toPx())
+                    reading.value?.let { value ->
+                        val width = (abs(value)/extent*center).toFloat()
+                        drawRect(barColor,Offset(if(value < 0) center-width else center,2.dp.toPx()),androidx.compose.ui.geometry.Size(width,(size.height-4.dp.toPx()).coerceAtLeast(1f)))
+                    }
+                }
+            }
+            Text("Scale −${ObdMetricsModel.formatted("0106",extent)}% to +${ObdMetricsModel.formatted("0106",extent)}% · center 0",style = MaterialTheme.typography.labelSmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Positive trim means fuel added relative to the ECU baseline. Read with air flow, pressure and load; no pass/fail band is inferred.",style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        ObdMetricPage.ELECTRICAL -> {
+            Text("Control module voltage",style = MaterialTheme.typography.titleSmall)
+            Text("ECU-reported voltage, not a battery-terminal measurement. Battery health and current are not measured.",style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if(!held) traces.filter { it.request == "0142" }.forEach { trace -> MetricPlot(listOf(trace),rows,cursor,onSelect) }
+        }
+        else -> Unit
+    }
+}

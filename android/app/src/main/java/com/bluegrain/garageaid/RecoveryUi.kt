@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 
-@Composable internal fun RecoveryPage(dismiss: () -> Unit, content: @Composable () -> Unit) {
+@Composable internal fun RecoveryPage(dismiss: () -> Unit, maxWidth: androidx.compose.ui.unit.Dp = 640.dp, content: @Composable () -> Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest = dismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = true, decorFitsSystemWindows = false)) {
         // Compose 1.7 measures against display dimensions when its default-width
         // policy is disabled. Keep window measurement, then expand the window itself.
@@ -53,7 +53,7 @@ import org.json.JSONObject
         }
         Surface(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
-                Box(Modifier.widthIn(max = 640.dp).fillMaxHeight()) { content() }
+                Box(Modifier.widthIn(max = maxWidth).fillMaxHeight()) { content() }
             }
         }
     }

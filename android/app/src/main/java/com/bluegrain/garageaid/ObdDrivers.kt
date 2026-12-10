@@ -24,7 +24,7 @@ internal object ObdDrivers {
         return object : ObdConnector {
             override val transport = when (profile.engine) { "tcp_elm" -> "wifi.tcp"; "classic_spp_elm" -> "classic.spp"; "ble_uart_elm" -> "ble.gatt"; else -> "usb.serial" }
             override var description = "${profile.id} · pack ${catalog.version} · " + if (target.automaticCandidate)
-                "Single candidate from Android paired inventory; ELM and vehicle support unverified"
+                "Paired adapter matched a Classic profile; ELM and vehicle support unverified"
                 else engine.description
             override val protocols = maxOf(profile.protocols.first, engine.protocols.first)..minOf(profile.protocols.last, engine.protocols.last)
             override suspend fun open(): ObdLink {
@@ -46,6 +46,23 @@ internal object ObdDrivers {
             row.paired && row.type != 2 && classic.any { it.matchesName(row.name) }
         }
         return candidates.singleOrNull()
+    }
+
+    /** Resolve an explicit read without changing the selected device or saved settings. */
+    fun classicReadCandidate(transport: String, address: String, host: String, pairingPending: Boolean,
+        devices: List<ObdBluetoothDevice>, catalog: ObdDriverCatalog): ObdBluetoothDevice? {
+        if (pairingPending) return null
+        if (transport in setOf("classic", "ble") && address.isNotBlank()) {
+            val selected = devices.singleOrNull { it.address == address && it.paired } ?: return null
+            if (selected.type == 2) return null
+            if (transport == "classic") return selected
+            // The compiled BLE path is CX-specific. A known Classic/dual-mode
+            // dongle selected under that profile can use SPP on the SAME address.
+            if (selected.type !in setOf(1, 3) || catalog.profiles.any { it.engine == "ble_uart_elm" && it.matchesName(selected.name) }) return null
+            return selected.takeIf { row -> catalog.profiles.any { it.engine == "classic_spp_elm" && it.matchesName(row.name) } }
+        }
+        if (address.isNotBlank() || host.isNotBlank() || transport == "usb") return null
+        return automaticClassic(devices, catalog)
     }
 }
 

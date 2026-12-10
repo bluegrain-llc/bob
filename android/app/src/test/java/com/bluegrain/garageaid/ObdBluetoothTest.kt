@@ -97,7 +97,7 @@ class ObdBluetoothTest {
         var retained: ObdRead? = null
         try { ObdReader.discover(connector(fixture), onRetained = { retained = it }, commandMillis = 30); fail("Missing acknowledgement accepted") }
         catch (_: IOException) { /* bounded command failure */ }
-        assertEquals(listOf("ATD"), fixture.commands)
+        assertEquals(listOf("ATZ"), fixture.commands)
         assertEquals("OK\r", retained!!.setupEvents.single().text)
         assertFalse(retained!!.setupEvents.single().complete)
         assertTrue(retained!!.interrupted)
@@ -135,7 +135,7 @@ class ObdBluetoothTest {
         assertTrue(broken.closed)
         val fresh = GattFixture()
         assertEquals(listOf(ObdEcu(6, "7E8")), ObdReader.discover(connector(fresh)).ecus)
-        assertEquals("ATD", fresh.commands.first())
+        assertEquals("ATZ", fresh.commands.first())
         assertTrue(fresh.closed)
     }
     @Test fun namedCxProfileRejectsJ1850WithoutInventingSupport() = runBlocking {
@@ -242,13 +242,13 @@ class ObdBluetoothTest {
         } finally { read.cancelAndJoin() }
     }
     @Test fun invalidWireByteNeverJoinsItsPrintableSuffixIntoRawEvidence() = runBlocking {
-        for (badCommand in listOf("ATD", "010C")) {
+        for (badCommand in listOf("ATZ", "010C")) {
             val fixture = GattFixture().apply {
                 val original = response
                 response = { command -> if (command == badCommand) "7E8 04 41 0C \u00001A F8\r>" else original(command) }
             }
             var retained: ObdRead? = null
-            if (badCommand == "ATD") {
+            if (badCommand == "ATZ") {
                 try { ObdReader.discover(connector(fixture), onRetained = { retained = it }); fail("Invalid byte accepted") }
                 catch (_: IOException) { }
                 assertEquals("7E8 04 41 0C ", retained!!.setupEvents.last().text)
