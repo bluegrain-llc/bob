@@ -202,29 +202,12 @@ internal class SetupGuideClient(private val androidContext: Context, private val
                     } }
                     if (cameras.isEmpty()) Text("No camera is available yet. Connect a camera or allow camera access. You can continue with text.")
                     Text("Setup choice: ${cameras.firstOrNull { it.first == camera }?.second ?: camera.ifBlank { "Not selected" }}. Finish setup applies this default and starts no capture.", style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = { launcher.launch(arrayOf(Manifest.permission.CAMERA)) }) { Text("Find and allow cameras") }
-                    TextButton(onClick = ::openAccessSettings) { Text("Manage camera access in Android settings") }
+                    CameraAccessRow(camera)
                     Text("One selection is used for photos and video. You can ask to switch cameras later; AI can inspect available views when needed.", style = MaterialTheme.typography.bodySmall)
                 }
                 3 -> {
-                    Text(if (microphoneAllowed) "Microphone: Allowed" else "Microphone: Not allowed", style = MaterialTheme.typography.titleMedium)
-                    Button(onClick = { launcher.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) }, enabled = !microphoneAllowed, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text(if (microphoneAllowed) "Microphone allowed" else "Allow microphone")
-                    }
-                    if (!microphoneAllowed) {
-                        Text("You can continue with text. If Android no longer asks for access, open Android settings, then choose Permissions → Microphone.", style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = ::openAccessSettings) { Text("Open Android settings") }
-                    }
-                    Text("Camera and notifications", style = MaterialTheme.typography.titleMedium)
-                    Text("Camera access lets you take photos and video when you ask. Notifications show when listening is active. You can allow these later.", style = MaterialTheme.typography.bodyMedium)
-                    val permissions = buildList { add(Manifest.permission.CAMERA to "Camera"); if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS to "Notifications") }
-                    permissions.forEach { (permission, label) ->
-                        val granted = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(label, Modifier.weight(1f)); OutlinedButton(onClick = { launcher.launch(arrayOf(permission)) }, enabled = !granted) { Text(if (granted) "Allowed" else "Allow $label") }
-                        }
-                    }
-                    TextButton(onClick = ::openAccessSettings) { Text("Manage app permissions") }
+                    PermissionAccessRow("Microphone", "Wake detection, voice questions and narrated video.", Manifest.permission.RECORD_AUDIO, R.drawable.ui_mic)
+                    Text("Continue with touch controls if you prefer. You can change access later in Android settings.")
                     Text("Typed questions send text; spoken questions sent to Gemini include their audio. Wake recognition stays local. Only media you attach or explicitly ask AI to inspect is sent. Vosk recognizes speech on your phone; it does not answer AI questions offline. Change access later in Android settings.", style = MaterialTheme.typography.bodySmall)
                 }
                 4 -> {

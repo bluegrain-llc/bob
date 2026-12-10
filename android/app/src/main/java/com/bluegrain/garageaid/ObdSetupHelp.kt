@@ -25,14 +25,12 @@ import org.json.JSONObject
     var expanded by rememberSaveable(prefs.accountKey) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     DisposableEffect(client) { onDispose { client.close() } }
-    TextButton(onClick = { expanded = !expanded }, modifier = Modifier.heightIn(min = 48.dp)) {
-        Text(if (expanded) "Hide AI setup help" else "Ask AI for setup help")
-    }
+    TaskAction(onClick = { expanded = !expanded }, modifier = Modifier.heightIn(min = 48.dp), label = if (expanded) "Hide AI setup help" else "Ask AI for setup help", primary = false)
     if (!expanded) return
     OutlinedTextField(question, { question = it.take(2000) }, enabled = !busy,
         label = { Text("Ask AI about dongle setup") }, modifier = Modifier.fillMaxWidth(),
         supportingText = { Text("Sends your question, adapter setup status and a saved failure summary when available to AI. Raw vehicle replies and VIN are excluded from that summary. AI cannot start reads or uploads here.") })
-    TextButton(enabled = question.isNotBlank() && !busy, modifier = Modifier.heightIn(min = 48.dp), onClick = {
+    TaskAction(enabled = question.isNotBlank() && !busy, modifier = Modifier.heightIn(min = 48.dp), onClick = {
         val asked = question
         val state = snapshot()
         busy = true
@@ -46,7 +44,7 @@ import org.json.JSONObject
                 reply = "AI help is unavailable. ${localRecovery ?: "Use the local vehicle setup instructions and adapter connection controls."} Your choices and saved evidence are kept; nothing was retried."
             } finally { busy = false }
         }
-    }) { Text(if (busy) "Asking AI…" else "Ask AI") }
+    }, label = if (busy) "Asking AI…" else "Ask AI", primary = false)
     if (reply.isNotBlank()) Text(reply, style = MaterialTheme.typography.bodyMedium)
 }
 
@@ -98,9 +96,7 @@ import org.json.JSONObject
             if (connection.draft.status.isNotBlank()) DongleDisclosure("Last action") {
                 Text(connection.draft.status, style = MaterialTheme.typography.bodyMedium)
             }
-            TextButton(onClick = { askExpanded = !askExpanded }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(if (askExpanded) "Hide assistant" else "Ask the assistant")
-            }
+            TaskAction(onClick = { askExpanded = !askExpanded }, modifier = Modifier.heightIn(min = 48.dp), label = if (askExpanded) "Hide assistant" else "Ask the assistant", primary = false)
             if (askExpanded) {
                 Text("Your setup assistant", style = MaterialTheme.typography.titleSmall)
                 Text("Sends your question and adapter settings to AI. You confirm device actions and saving; Android asks for its own permissions.", style = MaterialTheme.typography.bodyMedium)
@@ -119,13 +115,13 @@ import org.json.JSONObject
                         } finally { busy = false }
                     }
                 }
-                if (busy) TextButton(onClick = { questionJob?.cancel(); connection.guideReply = "Stopped asking AI. Your choices are kept; accepted actions are not retried." }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Stop asking; keep progress") }
+                if (busy) TaskAction(onClick = { questionJob?.cancel(); connection.guideReply = "Stopped asking AI. Your choices are kept; accepted actions are not retried." }, modifier = Modifier.heightIn(min = 48.dp), label = "Stop asking; keep progress", primary = false)
                 if (connection.guideReply.isNotBlank()) Text(connection.guideReply, style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
             }
             if (connection.guideProposal != null) {
                 Text("A suggestion is ready. Review it on the setup page before confirming.", style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = ::close, modifier = Modifier.heightIn(min = 48.dp)) { Text("Review suggestion") }
+                TaskAction(onClick = ::close, modifier = Modifier.heightIn(min = 48.dp), label = "Review suggestion", primary = false)
             }
         }
     }

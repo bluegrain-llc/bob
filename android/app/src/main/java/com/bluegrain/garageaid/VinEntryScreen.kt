@@ -53,9 +53,9 @@ import kotlinx.coroutines.*
             }
             if (current.isNotBlank() && current != value) Text("Current VIN: $current. Confirming replaces it in your draft.")
             Text("Save car applies the draft to your saved profile. Existing OBD sessions keep their original identity.", style = MaterialTheme.typography.bodySmall)
-            Button(apply, enabled = VinText.valid(value) && (warning == null || acknowledged), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (current.isNotBlank() && current != value) "Replace VIN in draft" else "Use VIN in draft") }
-            OutlinedButton(rescan, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Rescan") }
-            TextButton(cancel, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Cancel") }
+            TaskAction(apply, enabled = VinText.valid(value) && (warning == null || acknowledged), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = if (current.isNotBlank() && current != value) "Replace VIN in draft" else "Use VIN in draft", primary = true)
+            TaskAction(rescan, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Rescan", primary = false)
+            TaskAction(cancel, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Cancel", primary = false)
         }
     }
 }
@@ -166,29 +166,21 @@ import kotlinx.coroutines.*
             if (readingPhoto) LinearProgressIndicator(Modifier.fillMaxWidth())
             Text("VIN text is read on this phone. Scanner photos are not saved or uploaded. Google receives SDK usage metrics.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (cameraError) {
-                TextButton({ stop(); sharedCamera = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Shared camera and access") }
-                TextButton({ openRecoverySettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Android camera permissions") }
+                TaskAction({ stop(); sharedCamera = true }, modifier = Modifier.heightIn(min = 48.dp), label = "Shared camera and access", primary = false)
+                CameraAccessRow(prefs.source)
             }
         }
         Column(Modifier.widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!photoOnly && !running && !readingPhoto) Button(::requestScan, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Start scanning") }
-            OutlinedButton({
-                resumeAfterPicker = running
-                stop()
-                photo.launch(arrayOf("image/*"))
-            }, enabled = !readingPhoto, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                GarageAidIcon(R.drawable.ui_photo); Spacer(Modifier.width(8.dp)); Text("Choose photo")
-            }
-            TextButton({ stop(); manual() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Enter VIN manually") }
+            if (!photoOnly && !running && !readingPhoto) TaskAction(::requestScan, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Start scanning", primary = true)
+            TaskAction({ resumeAfterPicker = running; stop(); photo.launch(arrayOf("image/*")) }, enabled = !readingPhoto, label = "Choose photo", icon = R.drawable.ui_photo)
+            TaskAction({ stop(); manual() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Enter VIN manually", primary = false)
         }
     }
 }
 
 @Composable internal fun VinEntryTools(enabled: Boolean, photo: (() -> Unit)? = null, scan: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    OutlinedButton(scan, enabled = enabled, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Scan VIN with camera" }) {
-        GarageAidIcon(R.drawable.ui_photo); Spacer(Modifier.width(8.dp)); Text("Scan VIN")
-    }
-    if(photo != null) OutlinedButton(photo, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) { GarageAidIcon(R.drawable.ui_photo); Spacer(Modifier.width(8.dp)); Text("Read VIN from image") }
+    TaskAction(scan, enabled = enabled, label = "Scan VIN with camera", icon = R.drawable.ui_photo)
+    if(photo != null) TaskAction(photo, enabled = enabled, label = "Read VIN from image", icon = R.drawable.ui_media)
     }
 }

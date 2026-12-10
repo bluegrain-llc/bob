@@ -85,6 +85,10 @@ class UsbCameraSource private constructor(override val id: String, private val h
             check(matching.size <= 1) { "Multiple identical USB cameras are connected. Keep only one connected" }
             return matching.singleOrNull() ?: error("The USB camera disconnected. Connect it and repeat the command")
         }
+        fun accessAllowed(context: Context, id: String): Boolean? = runCatching {
+            context.getSystemService(UsbManager::class.java).hasPermission(device(context, id))
+        }.getOrNull()
+
         fun requestPermission(context: Context, id: String) {
             val manager = context.getSystemService(UsbManager::class.java)
             val device = device(context, id)

@@ -1,11 +1,14 @@
 # Assistant-led setup and camera contract
 
-Status: implemented in the native Android app for 0.9.0. The public browser
-preview remains a simulated design reference; native verification is recorded below.
+Status: the original assistant-led setup and camera contract was implemented in
+the native Android app for 0.9.0; native verification is recorded below. Binding
+rules 14–15, added on 2026-12-10, describe access controls and flow separation;
+this design update does not implement native changes. The public browser preview remains simulated.
 
 ## Binding product rules
 
-These requirements come from the owner's 2026-12-07 instructions and take priority
+These requirements come from the owner's 2026-12-07 instructions and subsequent
+2026-12-10 access-button directive, and take priority
 over older statements that local voice is the default or provider fallback is forbidden.
 
 1. **Gemini first.** A fresh installation prefers Gemini AI voice automatically.
@@ -58,6 +61,21 @@ over older statements that local voice is the default or provider fallback is fo
     and configured default. Allow explicit front/rear/named selection and
     sequential source-labeled inspection of up to four views per tool request.
     Never invent views or claim unsupported hardware is connected.
+
+14. **One access button per capability.** Microphone, camera, selected USB device
+    and Bluetooth access use one stateful button. Read status passively where
+    Android permits it, show Configured / Access needed / Cannot verify access,
+    and open the relevant Android settings or system consent screen from that
+    same button. Never split checking, allowing and settings into separate app
+    buttons. USB consent is per selected attachment; Bluetooth permission does
+    not prove pairing or vehicle communication. Preserve drafts after denial
+    and return, and never prompt or start a task merely to read access status.
+    See [the binding design rule](../../DESIGN.md#device-access--binding-owner-rule).
+
+15. **Onboarding stays separate.** Keep its illustrated assistant-led steps,
+    consent, progress, review and recovery in the onboarding flow. Regular
+    settings and recovery use their own page hierarchy. Reusing the one access
+    button does not justify merging or removing an onboarding consent step.
 
 ## Scope and visitor mode
 
@@ -131,13 +149,19 @@ The six-step Compose guide persists progress, explains preconfigured server
 access and Gemini/Vosk, offers contextual AI questions through a separate
 read-only setup context, requests permissions explicitly, reviews choices and
 finishes without starting listening or capture. Explanations can be read aloud.
-The access step foregrounds microphone consent with its current Android permission
-status, an explicit Allow action, and a Continue without microphone option. A direct
+The current native implementation foregrounds microphone consent with its
+Android permission status, an explicit Allow action, and a Continue without
+microphone option. A direct
 Android settings link supports recovery when permission prompts are unavailable;
 returning to the guide refreshes permission status without losing choices. The
 final review includes microphone status and a link back to that step. After setup,
 the dialog shows the focused voice hint for five seconds in a popup above the
 bottom action selector, overlaying dialog text without moving the layout.
+The separate Allow and Android settings actions above describe the current
+native implementation, not compliance with the newly added rule 14. Future native
+adoption must replace them with the single stateful access button; the browser
+review demonstrates that target with simulated access states.
+
 The name step starts with an empty editable field on a fresh install. Bob, Sam,
 Max and Jack are optional suggestions. The guide explains that one or two
 syllables are quicker to say and repeat while working; it accepts one or two

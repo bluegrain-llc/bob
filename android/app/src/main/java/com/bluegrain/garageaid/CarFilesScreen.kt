@@ -111,7 +111,7 @@ import kotlinx.coroutines.*
                 if (error) Text(status, color = MaterialTheme.colorScheme.error)
             }
         },
-        confirmButton = { TextButton({
+        confirmButton = { TaskAction({
             busy = true
             scope.launch {
                 try {
@@ -121,8 +121,8 @@ import kotlinx.coroutines.*
                 } catch (e: Exception) { currentCoroutineContext().ensureActive(); error = true; status = "Could not save the note. Your text is kept; try again." }
                 finally { busy = false; revision++ }
             }
-        }, enabled = !busy) { Text("Save note") } },
-        dismissButton = { TextButton({ noteId = null }, enabled = !busy) { Text("Cancel") } },
+        }, enabled = !busy, label = "Save note", primary = false) },
+        dismissButton = { TaskAction({ noteId = null }, enabled = !busy, label = "Cancel", primary = false) },
     )
     Column(Modifier.fillMaxSize()) {
         PageBar("Car files", back)
@@ -132,10 +132,10 @@ import kotlinx.coroutines.*
             Text("Files and notes stay on this phone. Manage the car’s folder in Android Files.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val add: @Composable (Modifier) -> Unit = { modifier ->
-                    Button({ picker.launch(arrayOf("*/*")) }, enabled = !busy, modifier = modifier.heightIn(min = 48.dp)) { Text("Add files") }
+                    TaskAction({ picker.launch(arrayOf("*/*")) }, enabled = !busy, modifier = modifier.heightIn(min = 48.dp), label = "Add files", primary = true)
                 }
                 val manage: @Composable (Modifier) -> Unit = { modifier ->
-                    OutlinedButton(::browse, enabled = !busy, modifier = modifier.heightIn(min = 48.dp)) { Text("Browse files") }
+                    TaskAction(::browse, enabled = !busy, modifier = modifier.heightIn(min = 48.dp), label = "Browse files", primary = false)
                 }
                 if (maxWidth < (300 * LocalDensity.current.fontScale).dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

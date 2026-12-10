@@ -168,6 +168,50 @@ Icons are authored vector drawables in `android/app/src/main/res/drawable/ui_*.x
 
 Primary capture and new-dialog controls pair a native vector icon and short English label. Their explicitly shaped variants use the primary-button tokens and a minimum `56dp` height. Text buttons reveal secondary actions. Other buttons retain their Material default shape unless the source explicitly overrides it. Enabled state reflects the operation's runtime availability; retain the native disabled treatment.
 
+### Onboarding is a separate flow — binding owner rule
+
+Keep the initial illustrated assistant-led guide separate from regular UI.
+Onboarding owns its explanations, explicit consent steps, progress, review and
+resumable choices. Regular Configuration, Voice, Camera, Permissions and recovery
+own daily configuration and repair. Shared component sizes and access-button
+behavior do not merge these contexts. Do not remove an onboarding step solely
+because a regular settings page exposes the same capability. Entering the guide
+from Help is an explicit transition into onboarding, with its own header and
+navigation. Design reviews must list onboarding separately from regular UI.
+
+### Device access — binding owner rule
+
+The owner established this interaction rule on 2026-12-10. Apply it to every
+microphone, camera, selected USB device and Bluetooth access surface, including
+setup, settings, device pickers and recovery:
+
+- Use **one stateful access button per capability or selected device**. It both
+  communicates access state and opens the relevant Android settings or system
+  consent screen. Do not add separate Check permissions, Allow access and Open
+  settings buttons for the same access requirement.
+- Inspect access passively on entry and on return from the system screen when
+  Android exposes a reliable query. Show **Configured**, **Access needed** or
+  **Cannot verify access**. Never infer configured access from a saved choice,
+  a device name, a previous request, an uncertain result or unsupported queries.
+- Keep the button at the shared 48dp target / 24dp icon size. Use a check for
+  verified configured access, a settings icon when action is needed and an
+  information icon when access cannot be verified. Keep the capability and
+  status readable beside it; provide an accessible action name and matching
+  focus/hover/long-press hint. Long press explains without activating.
+- Use that same button after denial or revocation; preserve the current draft
+  and return to the same task. Android retains permission and device consent.
+  For USB, use the selected device's Android consent prompt where app settings
+  cannot grant access; a grant is per attachment and must be rechecked after
+  disconnect/reconnect. Bluetooth permission, radio availability, pairing and
+  vehicle communication are distinct states, not one "connected" claim.
+- Reading status or opening the page never prompts, starts listening/capture,
+  pairs, reads a vehicle or uploads. OS consent controls and separate deliberate
+  task actions are not additional app access buttons. Preserve the current top
+  bar and the existing shared-camera, recording-lock and fallback contracts.
+
+This is the binding design target. The browser review demonstrates it with
+explicitly simulated states; this entry does not claim a native rollout.
+
 ### Chips
 
 Material `FilterChip` controls provide dialog open/completed filters. They inherit theme colors, shape and selection treatment. Filters affect the local list and do not initiate capture or sending.

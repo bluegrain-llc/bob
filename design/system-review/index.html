@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex,nofollow">
+  <title>GarageAid · UI design review</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="pages.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="review-header">
+    <a class="brand" href="?page=principles">GarageAid <span>Design review</span></a>
+    <div class="review-tools">
+      <a id="flow-link" href="?page=home&mode=app" target="_blank" rel="noopener">Open proposed flow</a>
+      <button class="review-icon" id="text-size" aria-label="Preview larger text" aria-pressed="false" title="Preview larger text">Aa</button>
+      <button class="review-icon" id="theme" aria-label="Preview dark theme" aria-pressed="false" title="Preview dark theme"></button>
+    </div>
+  </header>
+  <div class="review-scope"><label>Review<select id="review-scope" aria-label="Choose UI review"><option value="regular">Regular UI</option><option value="onboarding">Onboarding</option></select></label><span id="scope-description"></span></div>
+  <div class="review-layout">
+    <aside class="index">
+      <label class="index-search"><span id="search-icon"></span><input id="page-search" type="search" placeholder="Find a page" aria-label="Find a page"></label>
+      <nav id="page-index" aria-label="Pages in this review"></nav>
+      <p class="index-foot">Android design proposal<br><span id="page-count"></span> · December 10, 2026</p>
+    </aside>
+    <main id="review-main"></main>
+  </div>
+  <div id="hint" role="tooltip" hidden></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

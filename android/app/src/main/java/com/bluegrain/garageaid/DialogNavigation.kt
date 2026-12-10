@@ -117,9 +117,7 @@ internal fun DialogNavigation(
                                 state.mode == ListeningMode.AWAKE -> "GarageAid listening"
                                 else -> "GarageAid is asleep"
                             }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            TextButton(onClick = { onDismiss(); onStartStop() }, colors = ButtonDefaults.textButtonColors(contentColor = if (state.running) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)) {
-                                Text(if (state.running) "Stop GarageAid" else "Start GarageAid")
-                            }
+                            TaskAction(onClick = { onDismiss(); onStartStop() }, colors = ButtonDefaults.textButtonColors(contentColor = if (state.running) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary), label = if (state.running) "Stop GarageAid" else "Start GarageAid", primary = false)
                         }
                     }
                 }

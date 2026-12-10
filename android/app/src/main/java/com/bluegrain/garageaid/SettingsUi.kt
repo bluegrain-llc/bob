@@ -39,7 +39,8 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
     "Storage & app" to listOf(
         PreferenceItem("storage", R.drawable.ui_media, "Storage & saved work", "Recording space and saved media", "files downloads library"),
         PreferenceItem("advanced", R.drawable.ui_settings, "Advanced", "Speech recognition and server access", "transcription provider token https"),
-        PreferenceItem("settings-help", R.drawable.ui_chat, "Help & about", "Setup guide, recovery and app information", "version help guide")
+        PreferenceItem("settings-help", R.drawable.ui_chat, "Help", "Onboarding guide and recovery", "help guide"),
+        PreferenceItem("about", R.drawable.ui_chat, "About GarageAid", "App version and Android compatibility", "version")
     )
 )
 
@@ -52,7 +53,7 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
     Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp)) {
         Text("Set up GarageAid for the way you work.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(20.dp))
-        OutlinedTextField(query, { query = it }, label = { Text("Search settings") }, singleLine = true, modifier = Modifier.fillMaxWidth(), trailingIcon = { if(query.isNotEmpty()) TextButton({query = ""}) { Text("Clear") } })
+        OutlinedTextField(query, { query = it }, label = { Text("Search settings") }, singleLine = true, modifier = Modifier.fillMaxWidth(), trailingIcon = { if(query.isNotEmpty()) TaskAction({query = ""}, label = "Clear", primary = false) })
         Spacer(Modifier.height(20.dp))
         Surface(onClick = { onSetting("voice-settings") }, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -70,7 +71,7 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
         }
         if(groups.isEmpty()) {
             EmptyState("No settings found", "Try camera, voice or permissions.")
-            TextButton({ query = "" }) { Text("Clear search") }
+            TaskAction({ query = "" }, label = "Clear search", primary = false)
         }
         Spacer(Modifier.height(28.dp))
         Text("You can change these settings any time. Saved work stays with you.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -93,15 +94,14 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
         PageBar(title, onBack)
         Column(Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             text()
-            HorizontalDivider(Modifier.padding(top = 8.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { confirmButton(); dismissButton() }
-            Spacer(Modifier.height(12.dp))
         }
+        HorizontalDivider()
+        Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 24.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) { dismissButton(); confirmButton() }
     }
 }
 
 @Composable internal fun PreferenceChoice(title: String, detail: String, selected: Boolean, enabled: Boolean = true, choose: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).selectable(selected, enabled, Role.RadioButton, choose).padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 80.dp).selectable(selected, enabled, Role.RadioButton, choose).padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         RadioButton(selected, null, enabled = enabled)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = if(selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
@@ -112,7 +112,7 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
 
 @Composable internal fun SettingsWorkspacePage(prefs: GarageAidPreferences, onBack: () -> Unit, onSaved: () -> Unit) {
     var chosen by rememberSaveable { mutableStateOf(prefs.appView?.name ?: AppView.PERSONAL.name) }
-    PreferenceEditor("App view", onBack, { Button({ prefs.appView = AppView.valueOf(chosen); onSaved() }) { Text("Save changes") } }, { TextButton(onBack) { Text("Cancel") } }) {
+    PreferenceEditor("App view", onBack, { TaskAction({ prefs.appView = AppView.valueOf(chosen); onSaved() }, label = "Save changes", primary = true) }, { TaskAction(onBack, label = "Cancel", primary = false) }) {
         Text("Choose the tools you see first. Both views keep your cars, saved work and conversations.")
         AppView.entries.forEach { view -> PreferenceChoice(view.label, if(view == AppView.PERSONAL) "Your cars, diagnostics and maintenance history." else "Clients, linked cars, jobs and a detailed worklog.", chosen == view.name) { chosen = view.name } }
         Text("Your app view and AI access are separate. Switching views does not move or delete data.", style = MaterialTheme.typography.bodySmall)
@@ -122,7 +122,7 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
 @Composable internal fun SettingsAppearancePage(prefs: GarageAidPreferences, onBack: () -> Unit, onSaved: () -> Unit) {
     val context = LocalContext.current
     var chosen by rememberSaveable { mutableStateOf(prefs.appearance) }
-    PreferenceEditor("Appearance", onBack, { Button({ prefs.appearance = chosen; onSaved() }) { Text("Save changes") } }, { TextButton(onBack) { Text("Cancel") } }) {
+    PreferenceEditor("Appearance", onBack, { TaskAction({ prefs.appearance = chosen; onSaved() }, label = "Save changes", primary = true) }, { TaskAction(onBack, label = "Cancel", primary = false) }) {
         Text("Keep controls easy to read, in the workshop or on the road.")
         PreferenceSection("Theme")
         listOf("system" to "Use device theme", "light" to "Light", "dark" to "Dark").forEach { (key, title) ->
@@ -130,41 +130,24 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
         }
         PreferenceSection("Text size")
         Text("GarageAid follows Android’s font size and display size, including accessibility settings.")
-        OutlinedButton({ openRecoverySettings(context, Settings.ACTION_DISPLAY_SETTINGS) }) { Text("Text size in Android settings") }
+        TaskAction({ openRecoverySettings(context, Settings.ACTION_DISPLAY_SETTINGS) }, label = "Text size in Android settings", primary = false)
     }
 }
 
-@Composable internal fun SettingsPermissionsPage(onBack: () -> Unit) {
-    val context = LocalContext.current
-    val revision = readinessRevision()
-    var result by rememberSaveable { mutableStateOf("") }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants -> result = if(grants.values.all { it }) "Access allowed. Return to your task when ready." else "Access was not granted. Touch controls and saved work remain available. You can review access in Android settings." }
-    val items = buildList {
-        add(Triple("Microphone", "For wake detection, voice questions and narrated video.", listOf(Manifest.permission.RECORD_AUDIO)))
-        add(Triple("Camera", "For photos, video and VIN scanning.", listOf(Manifest.permission.CAMERA)))
-        add(Triple("Nearby devices", "For discovery and access to supported Bluetooth adapters.", ObdBluetoothPolicy.permissions(Build.VERSION.SDK_INT, true).toList()))
-        if(Build.VERSION.SDK_INT >= 33) add(Triple("Notifications", "For ongoing activity and recording status.", listOf(Manifest.permission.POST_NOTIFICATIONS)))
-    }
+@Composable internal fun SettingsPermissionsPage(onBack: () -> Unit, openUsb: () -> Unit) {
     WorkspacePage("Permissions", onBack) {
-        Text("Access is requested when a task needs it. You can continue with touch controls when voice access is declined.")
-        items.forEach { (title, detail, permissions) ->
-            val allowed = remember(revision, result) { permissions.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED } }
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(if(allowed) "Allowed" else "Not allowed", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                OutlinedButton({ if(allowed) openRecoverySettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS) else launcher.launch(permissions.toTypedArray()) }) { Text(if(allowed) "Manage in Android settings" else "Allow $title") }
-            }
-            HorizontalDivider()
-        }
-        if(result.isNotBlank()) Text(result)
-        Text("If Android no longer shows a permission prompt, review this app’s permissions directly. Returning preserves your progress.", style = MaterialTheme.typography.bodySmall)
-        TextButton({ openRecoverySettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }) { Text("Open Android app permissions") }
+        Text("Review access without starting listening, capture, pairing or vehicle reads.")
+        PermissionAccessRow("Microphone", "Voice questions and narrated video.", Manifest.permission.RECORD_AUDIO, R.drawable.ui_mic)
+        CameraAccessRow("")
+        // USB grants are per selected attachment; there is no app-wide USB grant.
+        DeviceAccessRow("USB", "Choose an adapter in device setup to inspect that attachment's access.", AccessStatus.UNKNOWN, R.drawable.ui_devices, onAccess = openUsb)
+        BluetoothAccessRow()
+        if(Build.VERSION.SDK_INT >= 33) PermissionAccessRow("Notifications", "Ongoing activity and recording status.", Manifest.permission.POST_NOTIFICATIONS, R.drawable.ui_chat)
     }
 }
 
 @Composable internal fun SettingsLinksPage(page: String, prefs: GarageAidPreferences, onBack: () -> Unit, open: (String) -> Unit) {
-    WorkspacePage(when(page) { "voice-settings" -> "Voice & helper"; "advanced" -> "Advanced"; else -> "Help & about" }, onBack) {
+    WorkspacePage(when(page) { "voice-settings" -> "Voice & helper"; "advanced" -> "Advanced"; "about" -> "About GarageAid"; else -> "Help" }, onBack) {
         when(page) {
             "voice-settings" -> {
                 Text("Choose how your helper speaks and see what works when you are offline.")
@@ -173,8 +156,7 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
                 Text("Gemini is preferred automatically. When unavailable, Vosk keeps local commands useful; it cannot answer AI questions offline. Accepted work is never replayed.", style = MaterialTheme.typography.bodySmall)
                 PreferenceSection("Troubleshooting")
                 SettingRow(R.drawable.ui_mic, "Check voice", "Microphone, speech volume and local fallback", { open("voice-check") })
-                SettingRow(R.drawable.ui_settings, "Speech recognition", prefs.transcriptionEngine.label, { open("recognition") })
-                TextButton({ open("local-voice") }) { Text("Enable local voice commands") }
+                SettingRow(R.drawable.ui_play, "Local playback", "Voice and speech speed on this phone", { open("playback") })
             }
             "advanced" -> {
                 Text("Additional controls for speech and managed installations. Most people can leave these as they are.")
@@ -184,26 +166,28 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
                 SettingRow(R.drawable.ui_settings, "Server access", "Preconfigured app connection", { open("server") })
                 Text("Normal installs are ready without entering an address or AI key. Provider keys stay on the backend.", style = MaterialTheme.typography.bodySmall)
             }
+            "about" -> {
+                Text("GarageAid ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
+                Text("Android 11 and later. Your saved work remains available without AI.")
+            }
             else -> {
                 Text("A little guidance, whenever you need it.")
                 SettingRow(R.drawable.ui_mic, "Check voice", "Recover microphone access and local commands", { open("voice-check") })
                 SettingRow(R.drawable.ui_photo, "Recover camera", "Check access and available sources", { open("camera-recovery") })
-                SettingRow(R.drawable.ui_chat, "Revisit setup guide", "Illustrated explanations and local controls", { open("voice-config") })
-                PreferenceSection("About GarageAid")
-                Text("GarageAid ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
-                Text("Android 11 and later. Your saved work remains available without AI.")
+                SettingRow(R.drawable.ui_chat, "Open onboarding guide", "Separate first-run guide · Retained choices", { open("voice-config") })
+
             }
         }
     }
 }
 
 @Composable internal fun SettingsAdaptivePane(prefs: GarageAidPreferences, page: String, editor: String?, open: (String) -> Unit, overview: () -> Unit, content: @Composable () -> Unit) {
-    val settingsPage = editor != null || page in setOf("app-view", "appearance", "permissions", "voice-settings", "advanced", "settings-help", "devices", "connections", "storage", "voice-check", "camera-recovery", "obd-connection")
+    val settingsPage = editor != null || page in setOf("app-view", "appearance", "permissions", "voice-settings", "advanced", "settings-help", "about", "devices", "connections", "storage", "voice-check", "camera-recovery", "obd-connection")
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if(maxWidth >= 840.dp && settingsPage) {
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.width(216.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                    TextButton(overview, modifier = Modifier.heightIn(min = 48.dp)) { Text("All settings") }
+                    TaskAction(overview, modifier = Modifier.heightIn(min = 48.dp), label = "All settings", primary = false)
                     preferenceGroups(prefs).forEach { (title, items) ->
                         Spacer(Modifier.height(20.dp)); PreferenceSection(title)
                         items.forEach { item ->

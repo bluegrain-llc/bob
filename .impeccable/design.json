@@ -144,7 +144,37 @@
         "name": "expanded-navigation",
         "value": "840dp"
       }
-    ]
+    ],
+    "interactionRules": {
+      "deviceAccess": {
+        "authority": "Owner instruction, 2026-12-10; DESIGN.md#device-access--binding-owner-rule",
+        "scope": [
+          "microphone",
+          "camera",
+          "selected USB attachment",
+          "Bluetooth"
+        ],
+        "buttonsPerAccessRequirement": 1,
+        "states": [
+          "configured",
+          "access-needed",
+          "cannot-verify"
+        ],
+        "statusRead": "Passive query on entry and return when supported; unknown never means configured.",
+        "activation": "Open relevant Android settings or selected-device system consent; never auto-grant.",
+        "constraints": [
+          "No separate Check/Allow/Settings access buttons",
+          "USB grant belongs to the selected attachment",
+          "Bluetooth access, pairing and vehicle communication stay distinct",
+          "Preserve drafts, shared camera, recording locks and top bar"
+        ]
+      },
+      "onboardingSeparation": {
+        "authority": "Owner instruction, 2026-12-10; DESIGN.md#onboarding-is-a-separate-flow--binding-owner-rule",
+        "rule": "Keep onboarding steps, header, progress and consent separate from regular configuration and recovery. Shared components do not merge their page hierarchies.",
+        "review": "Separate regular UI inventory and onboarding inventory; explicit transitions only."
+      }
+    }
   },
   "components": [
     {
