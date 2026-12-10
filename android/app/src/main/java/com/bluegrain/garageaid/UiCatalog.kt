@@ -12,7 +12,7 @@ internal object UiCatalog {
         UiPage("/diagnostics/metrics", "OBD metrics", "Select measurements, inspect live graphs and retained history, and manage recording.", "metrics"),
         UiPage("/diagnostics/saved-readings", "Saved readings", "Inspect retained signals, faults, freeze frames and readiness without a fresh read.", "saved-scans"),
         UiPage("/diagnostics/adapter", "Adapter setup", "Configure Bluetooth, Wi-Fi or USB dongles; pairing, connection tests and reads stay separate.", "obd-connection"),
-        UiPage("/capture", "Capture media", "Take photos and record narrated video with one shared camera. Opening starts no capture.", "capture"),
+        UiPage("/capture", "Capture media", "Open a local photo or video viewfinder with one shared camera. Capture and recording require explicit touch; files stay on this phone.", "capture"),
         UiPage("/library", "Library", "Open saved scans, files and conversations.", "library"),
         UiPage("/library/conversations", "Conversations", "Find and open saved conversations without sending a question.", "sessions"),
         UiPage("/library/conversation", "Conversation", "Read the selected conversation and continue by voice or text.", "dialog"),

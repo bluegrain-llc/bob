@@ -44,7 +44,12 @@
     {
       "source": "MainActivity.kt",
       "page": "/shared",
-      "widgets": 84
+      "widgets": 82
+    },
+    {
+      "source": "MediaCaptureUi.kt",
+      "page": "/capture",
+      "widgets": 11
     },
     {
       "source": "ObdDataView.kt",
@@ -1933,7 +1938,7 @@
       "definition_id": "cb3c600388fc"
     },
     {
-      "path": "/home/definitions/garageaidscreen/finish-type-a-question-attach-files~3a85fb0809d6",
+      "path": "/home/definitions/garageaidscreen/finish-type-a-question-attach-files~2a36b297733e",
       "name": "Finish / Type a question / Attach files",
       "type": "definition",
       "widget_type": "container",
@@ -1941,10 +1946,10 @@
       "open_path": "/home",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "3a85fb0809d6"
+      "definition_id": "2a36b297733e"
     },
     {
-      "path": "/home/definitions/garageaidscreen/stop-talk~7a973361ab98",
+      "path": "/home/definitions/garageaidscreen/stop-talk~160934561e7d",
       "name": "Stop / Talk",
       "type": "definition",
       "widget_type": "button",
@@ -1952,7 +1957,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "7a973361ab98"
+      "definition_id": "160934561e7d"
     },
     {
       "path": "/home/definitions/garageaidscreen/settings-configuration~2ff360be9d88",
@@ -2175,18 +2180,29 @@
       "definition_id": "55c54fde04cf"
     },
     {
-      "path": "/capture/definitions/captureworkspace/captures-stay-on-your-phone-sending-is-a-separate-action~1261687e84f4",
-      "name": "Captures stay on your phone. Sending is a separate action.",
+      "path": "/capture/definitions/captureworkspace/frame-your-shot-in-the-live-preview-captures-stay-on-your-phone-sendin~32614bdecf85",
+      "name": "Frame your shot in the live preview. Captures stay on your phone; sending is a separate action.",
       "type": "definition",
       "widget_type": "text",
-      "description": "Captures stay on your phone. Sending is a separate action.. Native text in CaptureWorkspace; inspect the mounted page for its current state and exact instance.",
+      "description": "Frame your shot in the live preview. Captures stay on your phone; sending is a separate action.. Native text in CaptureWorkspace; inspect the mounted page for its current state and exact instance.",
       "open_path": "/capture",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "1261687e84f4"
+      "definition_id": "32614bdecf85"
     },
     {
-      "path": "/capture/definitions/captureworkspace/take-photo~30139bb891be",
+      "path": "/capture/definitions/captureworkspace/voice-pauses-while-the-camera-is-open~441512ce1225",
+      "name": "Voice pauses while the camera is open.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Voice pauses while the camera is open.. Native text in CaptureWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "441512ce1225"
+    },
+    {
+      "path": "/capture/definitions/captureworkspace/take-photo~288ba6c635cd",
       "name": "Take photo",
       "type": "definition",
       "widget_type": "button",
@@ -2194,51 +2210,18 @@
       "open_path": "/capture",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "30139bb891be"
+      "definition_id": "288ba6c635cd"
     },
     {
-      "path": "/capture/definitions/captureworkspace/video-finish-video~c047a8cbbc2b",
-      "name": "video / Finish video",
+      "path": "/capture/definitions/captureworkspace/record-video~a35b41b21e4d",
+      "name": "Record video",
       "type": "definition",
       "widget_type": "button",
-      "description": "video / Finish video. Native button in CaptureWorkspace; inspect the mounted page for its current state and exact instance.",
+      "description": "Record video. Native button in CaptureWorkspace; inspect the mounted page for its current state and exact instance.",
       "open_path": "/capture",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "c047a8cbbc2b"
-    },
-    {
-      "path": "/capture/definitions/captureworkspace/camera-access-row~19a3fd797b08",
-      "name": "Camera Access Row",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Camera Access Row. Native button in CaptureWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/capture",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "19a3fd797b08"
-    },
-    {
-      "path": "/capture/definitions/captureworkspace/allow-screen-capture~a0b3dda8baad",
-      "name": "Allow screen capture",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Allow screen capture. Native button in CaptureWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/capture",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "a0b3dda8baad"
-    },
-    {
-      "path": "/capture/definitions/captureworkspace/review-capture-access-your-saved-work-is-kept-check-permissions-and-tr~165f90ed50cf",
-      "name": "Review capture access / Your saved work is kept. Check permissions and try the capture again.",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Review capture access / Your saved work is kept. Check permissions and try the capture again.. Native button in CaptureWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/capture",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "165f90ed50cf"
+      "definition_id": "a35b41b21e4d"
     },
     {
       "path": "/settings/helper-name/definitions/helpernamedialog/stop-and-save-the-video-before-changing-the-helper-name~65bd8fce6faa",
@@ -2833,6 +2816,127 @@
       "mounted": false,
       "source": "MainActivity.kt",
       "definition_id": "f168e4fe83d6"
+    },
+    {
+      "path": "/capture/definitions/mediacapturescreen/text~6b50d392cd59",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in MediaCaptureScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "6b50d392cd59"
+    },
+    {
+      "path": "/capture/definitions/mediacapturescreen/camera-access-required-camera-unavailable~e282a996a0cf",
+      "name": "Camera access required / Camera unavailable",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Camera access required / Camera unavailable. Native text in MediaCaptureScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "e282a996a0cf"
+    },
+    {
+      "path": "/capture/definitions/mediacapturescreen/text~4ea3f5ba2975",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in MediaCaptureScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "4ea3f5ba2975"
+    },
+    {
+      "path": "/capture/definitions/mediacapturescreen/camera-access-row~b261b3e47686",
+      "name": "Camera Access Row",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Camera Access Row. Native button in MediaCaptureScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "b261b3e47686"
+    },
+    {
+      "path": "/capture/definitions/mediacapturescreen/microphone-audio-is-included-only-after-you-start-recording~d5ec7deace21",
+      "name": "Microphone / Audio is included only after you start recording.",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Microphone / Audio is included only after you start recording.. Native button in MediaCaptureScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "d5ec7deace21"
+    },
+    {
+      "path": "/capture/definitions/mediacapturescreen/recording-dynamic-dynamic-limit-dynamic-s~925865814fa3",
+      "name": "Recording · {dynamic}:{dynamic} · Limit {dynamic}s",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Recording · {dynamic}:{dynamic} · Limit {dynamic}s. Native text in MediaCaptureScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "925865814fa3"
+    },
+    {
+      "path": "/capture/definitions/mediacapturescreen/stop-recording-start-recording~3b99fbaa6949",
+      "name": "Stop recording / Start recording",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Stop recording / Start recording. Native button in MediaCaptureScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "3b99fbaa6949"
+    },
+    {
+      "path": "/capture/definitions/mediacapturescreen/video-includes-microphone-audio-leaving-this-screen-stops-and-saves-th~4eecb1af1805",
+      "name": "Video includes microphone audio. Leaving this screen stops and saves the recording.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Video includes microphone audio. Leaving this screen stops and saves the recording.. Native text in MediaCaptureScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "4eecb1af1805"
+    },
+    {
+      "path": "/capture/definitions/mediacapturescreen/capture-photo~293728b9acd1",
+      "name": "Capture photo",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Capture photo. Native button in MediaCaptureScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "293728b9acd1"
+    },
+    {
+      "path": "/capture/definitions/mediacapturescreen/reopen-camera~7ac4200263f4",
+      "name": "Reopen camera",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Reopen camera. Native button in MediaCaptureScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "7ac4200263f4"
+    },
+    {
+      "path": "/capture/definitions/mediacapturescreen/shared-camera~9ea130d0f1e1",
+      "name": "Shared camera",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Shared camera. Native button in MediaCaptureScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "9ea130d0f1e1"
     },
     {
       "path": "/diagnostics/definitions/obddataview/obd-readings-stop-monitoring~994189a4764d",
@@ -10370,15 +10474,15 @@
       "definition_id": "9dd7efee2c0a"
     },
     {
-      "path": "/worklog/definitions/workbenchscreen/capture-media-photos-and-narrated-video~d5b763a4cb13",
-      "name": "Capture media / Photos and narrated video",
+      "path": "/worklog/definitions/workbenchscreen/capture-media-photos-and-video~5a0356f902c5",
+      "name": "Capture media / Photos and video",
       "type": "definition",
       "widget_type": "button",
-      "description": "Capture media / Photos and narrated video. Native button in WorkbenchScreen; inspect the mounted page for its current state and exact instance.",
+      "description": "Capture media / Photos and video. Native button in WorkbenchScreen; inspect the mounted page for its current state and exact instance.",
       "open_path": "/worklog",
       "mounted": false,
       "source": "WorkbenchUi.kt",
-      "definition_id": "d5b763a4cb13"
+      "definition_id": "5a0356f902c5"
     },
     {
       "path": "/worklog/definitions/workbenchscreen/worklog-maintenance-history~c723ca9f1166",

@@ -22,7 +22,7 @@ PAGES = {
     'ObdSettings.kt': '/diagnostics/adapter', 'ObdSetupHelp.kt': '/diagnostics/adapter',
     'RecoveryUi.kt': '/shared', 'SettingsUi.kt': '/settings', 'SetupGuide.kt': '/setup', 'UiFilesystem.kt': None,
     'VehiclesScreen.kt': '/cars', 'VinEntryScreen.kt': '/cars', 'VoiceCheck.kt': '/settings/check-voice',
-    'WorkbenchUi.kt': '/worklog',
+    'WorkbenchUi.kt': '/worklog', 'MediaCaptureUi.kt': '/capture',
 }
 TYPES = {
     'TaskAction': 'button', 'DeviceAccessRow': 'button', 'PermissionAccessRow': 'button', 'CameraAccessRow': 'button', 'BluetoothAccessRow': 'button',

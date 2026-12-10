@@ -237,7 +237,10 @@ that opened a child screen, including after activity recreation.
 
 Files opens the system file manager at the GarageAid folder. The custom gallery
 and media detail screen have been removed; Android supplies file selection and
-bulk operations. Capture stays in the conversation. The Attach files quick action
+bulk operations. Capture media opens dedicated local photo and video viewfinders
+with the shared camera. Explicit capture and recording controls save on this phone
+without an assistant turn; voice pauses while the camera UI owns these resources.
+Browse saved files is a full-width native button. The Attach files quick action
 opens the system multi-file picker. Staged filename
 chips state that files are local until the next question is sent.
 

@@ -162,7 +162,7 @@ import java.util.UUID
                         }
                         WorkbenchRow("Cars", cars.firstOrNull { it.id == prefs.workingVehicleId }?.name ?: "Choose a car, or work without one") { navigate("vehicles") }
                         WorkbenchRow("Diagnostics", "Connect an adapter, read and review") { navigate("diagnostics") }
-                        WorkbenchRow("Capture media", "Photos and narrated video") { navigate("capture") }
+                        WorkbenchRow("Capture media", "Photos and video") { navigate("capture") }
                         WorkbenchRow(if(workshop) "Worklog" else "Maintenance history", "Record findings, completed work and parts") { navigate("worklog") }
                         WorkbenchRow("Library", "Saved scans, files and conversations") { navigate("library") }
                     }

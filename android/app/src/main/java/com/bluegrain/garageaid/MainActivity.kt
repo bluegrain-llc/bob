@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
     private var cameraPermissionPending = false
     private var initialLaunch = true
     private var page by mutableStateOf("home")
+    private var captureMode by mutableStateOf("")
     private var pageHistory by mutableStateOf<List<String>>(emptyList())
     private var pendingFileAccount: String? = null
     private var pendingFileDialog: String? = null
@@ -160,6 +161,7 @@ class MainActivity : ComponentActivity() {
         selected = prefs.source
         selectedVideo = prefs.videoSource
         page = savedInstanceState?.getString("garageaid-page")?.takeUnless { it == "media" } ?: "home"
+        captureMode = savedInstanceState?.getString("capture-mode").orEmpty()
         pageHistory = savedInstanceState?.getStringArrayList("garageaid-page-history")?.toList().orEmpty()
         typing = savedInstanceState?.getBoolean("garageaid-typing") ?: false
         preferenceEditorRevision = savedInstanceState?.getInt("preference-editor-revision") ?: 0
@@ -179,6 +181,7 @@ class MainActivity : ComponentActivity() {
         outState.putString("garageaid-setting", setting)
         outState.putInt("preference-editor-revision", preferenceEditorRevision)
         outState.putString("garageaid-metric-session", metricSession)
+        outState.putString("capture-mode", captureMode)
         outState.putString("garageaid-page", page); outState.putBoolean("garageaid-typing", typing)
         outState.putStringArrayList("garageaid-page-history", ArrayList(pageHistory))
         super.onSaveInstanceState(outState)
@@ -322,6 +325,7 @@ class MainActivity : ComponentActivity() {
         if (destination == "obd") {
             navigate("obd-connection"); return
         }
+        if (destination != "capture") captureMode = ""
         val target = when (destination) { "typing" -> "dialog"; "tools", "settings" -> "configuration"; else -> destination }
         setting = null
         if (target == "dialog") pageHistory = emptyList()
@@ -343,6 +347,7 @@ class MainActivity : ComponentActivity() {
         navigate(key)
     }
     private fun goBack() {
+        if (page == "capture" && captureMode.isNotEmpty()) { captureMode = ""; return }
         if(page in setOf("app-view", "appearance", "devices")) preferenceEditorRevision++
         if (typing) { typing = false; return }
         page = pageHistory.lastOrNull() ?: "home"
@@ -381,8 +386,8 @@ class MainActivity : ComponentActivity() {
                 stopThen(PendingStopAction(prefs.accountKey, "voice"))
             } else if (!GarageAidRuntime.state.value.running) requestStart() else command(if (GarageAidRuntime.state.value.mode == ListeningMode.ASLEEP) "${prefs.helperName}, wake up" else "${prefs.helperName}, sleep")
             "attach" -> pickFiles()
-            "photo" -> awakeCommand("${prefs.helperName}, photo")
-            "video" -> if (!GarageAidRuntime.state.value.running || GarageAidRuntime.state.value.textOnly) { queuedCommand = "${prefs.helperName}, video"; if (GarageAidRuntime.state.value.textOnly) stopThen(PendingStopAction(prefs.accountKey, "voice")) else requestStart() } else awakeCommand(if (GarageAidRuntime.state.value.activity == InteractionActivity.RECORDING) "${prefs.helperName}, stop video" else "${prefs.helperName}, video")
+            "photo" -> { navigate("capture"); captureMode = "photo" }
+            "video" -> { navigate("capture"); captureMode = "video" }
             else -> navigate(action)
         }
     }
@@ -426,7 +431,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(state.running, state.status) { if(state.running && (state.status.startsWith("Asleep") || state.status.startsWith("Listening"))) queuedCommand?.let { queuedCommand = null; awakeCommand(it) } }
         var pinned by rememberSaveable(page) { mutableStateOf(false) }
         var workbenchTask by remember(prefs.accountKey, page) { mutableStateOf("") }
-        val protected = page == "configuration" || page.startsWith("settings-") || workbenchTask.isNotBlank() || pinned || setting != null || showSettings || page in setOf("app-view", "appearance", "permissions", "voice-settings", "advanced", "devices", "vehicles", "diagnostics", "saved-scans", "metrics", "obd-connection", "voice-check", "camera-recovery", "storage", "connections", "clients", "worklog")
+        val protected = page == "configuration" || page.startsWith("settings-") || workbenchTask.isNotBlank() || pinned || setting != null || showSettings || page in setOf("capture", "app-view", "appearance", "permissions", "voice-settings", "advanced", "devices", "vehicles", "diagnostics", "saved-scans", "metrics", "obd-connection", "voice-check", "camera-recovery", "storage", "connections", "clients", "worklog")
         val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
         DisposableEffect(page, protected, workbenchTask, lifecycle, prefs.accountKey) {
             val owner = prefs.accountKey
@@ -463,7 +468,7 @@ class MainActivity : ComponentActivity() {
                     pinned = pinned, onPin = { pinned = it },
                     title = workspaceTitles.title,
                 ) {
-                    if(aiEnabled) GarageAidIconButton(R.drawable.ui_mic, if(state.running && !state.textOnly && state.mode == ListeningMode.AWAKE) "Stop" else "Talk", { if(state.running && !state.textOnly && state.mode == ListeningMode.AWAKE) command("${prefs.helperName}, sleep") else if(state.running && !state.textOnly) command("${prefs.helperName}, wake up") else { queuedCommand = "${prefs.helperName}, wake up"; if(state.textOnly) stopThen(PendingStopAction(prefs.accountKey, "voice")) else requestStart() } })
+                    if(aiEnabled) GarageAidIconButton(R.drawable.ui_mic, if(state.running && !state.textOnly && state.mode == ListeningMode.AWAKE) "Stop" else "Talk", { if(state.running && !state.textOnly && state.mode == ListeningMode.AWAKE) command("${prefs.helperName}, sleep") else if(state.running && !state.textOnly) command("${prefs.helperName}, wake up") else { queuedCommand = "${prefs.helperName}, wake up"; if(state.textOnly) stopThen(PendingStopAction(prefs.accountKey, "voice")) else requestStart() } }, enabled = captureMode.isBlank())
                     if(page != "configuration") GarageAidIconButton(R.drawable.ui_settings, "Settings", { navigate("configuration") })
                 }
                 if(state.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -496,7 +501,7 @@ class MainActivity : ComponentActivity() {
                             "voice-settings", "advanced", "settings-help", "about" -> SettingsLinksPage(page, prefs, ::goBack, ::openPreference)
                             "library" -> LibraryWorkspace(state) { destination -> navigate(destination) }
                             "sessions" -> Dialogs(state, { id -> openSavedDialog(id); navigate("dialog") }, ::createDialog, { id -> LocalLibrary(this@MainActivity,prefs).use { lib -> lib.index.session(id)?.let { it.closed = true; lib.index.save(it) } }; refreshFiles() }, { id -> deleteDialog = state.sessions.firstOrNull { it.id == id } }, ::searchSavedDialogs, ::goBack)
-                            "capture" -> CaptureWorkspace(state)
+                            "capture" -> CaptureWorkspace()
                             "dialog" -> Column {
                                 PageBar("Conversation", ::goBack)
                                 Box(Modifier.weight(1f)) { Conversation(state) { request -> RecoveryCard("Review access", "Your accepted work and conversation are kept.", "Open recovery", onAction = { navigate(when(request.task) { RecoveryTask.CAMERA -> "camera-recovery"; RecoveryTask.STORAGE -> "storage"; RecoveryTask.VOICE -> "voice-check"; else -> "connections" }) }) } }
@@ -540,16 +545,20 @@ class MainActivity : ComponentActivity() {
             WorkbenchRow("Conversations", "${state.sessions.count { !it.configuration }} saved conversations") { open("sessions") }
         }
     }
-    @Composable private fun CaptureWorkspace(state: GarageAidState) {
+    @Composable private fun CaptureWorkspace() {
+        if(captureMode.isNotEmpty()) {
+            MediaCaptureScreen(prefs, captureMode == "video", sourceLabel(prefs.source), ::goBack,
+                { captureMode = ""; navigate("devices") }, ::openFiles, { refreshFiles() })
+            return
+        }
         WorkspacePage("Capture media", ::goBack) {
             Text("Photo and video camera: ${sourceLabel(prefs.source)}")
             SettingRow(R.drawable.ui_photo, "Camera", sourceLabel(prefs.configuredCamera), { navigate("devices") })
-            Text("Captures stay on your phone. Sending is a separate action.")
-            TaskAction({ railAction("photo") }, Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Take photo", primary = true)
-            TaskAction({ railAction("video") }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = state.activity != InteractionActivity.FINALIZING, label = if(state.activity == InteractionActivity.RECORDING) "Finish video" else "Record narrated video", primary = false)
-            CameraAccessRow(prefs.source, state.activity == InteractionActivity.IDLE)
-            if(state.needsScreenConsent) TaskAction(::requestScreenConsent, label = "Allow screen capture", primary = false)
-            state.recovery?.let { recovery -> WorkbenchRow("Review capture access", "Your saved work is kept. Check permissions and try the capture again.") { navigate(when(recovery.task) { RecoveryTask.CAMERA -> "camera-recovery"; RecoveryTask.STORAGE -> "storage"; RecoveryTask.VOICE -> "voice-check"; else -> "connections" }) } }
+            Text("Frame your shot in the live preview. Captures stay on your phone; sending is a separate action.")
+            Text("Voice pauses while the camera is open.", style = MaterialTheme.typography.bodyMedium)
+            TaskAction({ railAction("photo") }, label = "Take photo", primary = true, icon = R.drawable.ui_photo)
+            TaskAction({ railAction("video") }, label = "Record video", icon = R.drawable.ui_video)
+
         }
     }
 

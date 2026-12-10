@@ -221,8 +221,8 @@ class GarageAidPreferences(context: Context) {
         require(value.isNotBlank())
         check(data.edit().putLong("camera_revision", cameraRevision + 1).putString("active_camera", value).putBoolean("camera_pending", true).commit())
     }
-    fun cameraUsedIfCurrent(value: String, revision: Long): Boolean = synchronized(cameraLock) {
-        if (cameraRevision != revision) false else { cameraUsed(value); true }
+    fun cameraUsedIfCurrent(value: String, revision: Long, now: Long = System.currentTimeMillis()): Boolean = synchronized(cameraLock) {
+        if (cameraRevision != revision) false else { cameraUsed(value, now); true }
     }
     fun cameraUsed(value: String, now: Long = System.currentTimeMillis()) = synchronized(cameraLock) {
         check(data.edit().putString("active_camera", value).putLong("camera_last_use", now).putBoolean("camera_pending", false).commit())

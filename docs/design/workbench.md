@@ -277,3 +277,34 @@ VIN view, guide or recovery step’s own navigation and preserve unfinished draf
 guide and standalone recovery windows use the same shared toolbar component.
 Configuration opens recovery checks inside the task shell so the shared Back
 control remains available. No extra page-level Back icon is rendered.
+
+### Direct native media capture
+
+Capture media provides Take photo, Record video and a full-width Browse saved
+files button. Photo and video open local, source-labeled camera viewfinders;
+explicit Capture photo and Start/Stop recording controls save to the existing
+private Library. Touch capture does not route through assistant commands, AI
+turns, transcription or uploads. Video includes local microphone audio, elapsed
+time and the configured limits; leaving, backgrounding or recreating the screen
+stops and saves a started recording once. Returning only opens a preview.
+
+Camera access is requested in the viewfinder, and microphone access only when
+starting video. Denial provides local retry and Android settings access. An idle
+voice session pauses to free the camera and microphone; an ongoing assistant
+action must finish first. Shared camera configuration, explicit selection
+precedence and the 120-second retention from successful use remain in force.
+The recording camera stays pinned through finalization. Screen capture remains
+an assistant capability with its separate Android consent, outside this camera UI.
+
+Local capture verification uses an isolated emulator account and an access-only
+fixture server. It checks permission denial/recovery without automatic capture,
+real JPEG saving, MP4 audio/video tracks, local Stop, duration limits, save on
+Back, one save across activity recreation, opening Android Files, and absence of
+assistant requests. Render checks cover a 411dp phone, dark mode at 130% text,
+and a 1280×800dp tablet. The emulator camera scene is synthetic; physical USB
+camera qualification is outside these checks.
+
+The opt-in device suite uses `garageaidLocalCaptureE2E=true`. Run its camera
+permission-denial case after revoking CAMERA and clearing its permission flags
+before starting instrumentation; the remaining fixtures grant their required
+permissions. Use an isolated emulator for these permission checks.
