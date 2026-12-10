@@ -173,6 +173,7 @@ fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
                 return false;
             }
             let capability = match entry["tool"].as_str() {
+                Some("app.ui") => Some("ui_filesystem"),
                 Some("app.navigate" | "vehicles.list" | "vehicles.draft" | "vehicles.save" | "vehicles.select" | "workshop.query") => Some("workbench"),
                 Some("knowledge.query" | "knowledge.report") => Some("car_knowledge"),
                 Some("obd.guide") => Some("obd_guide"),
@@ -847,5 +848,31 @@ mod tests {
             "\"status\":\"failed\",\"status\":\"completed\"",
         );
         assert!(parse(duplicate.as_bytes()).is_err());
+    }
+    #[test]
+    fn ui_filesystem_is_exposed_only_to_capable_normal_clients_with_a_small_schema() {
+        for context in [
+            json!({}),
+            json!({"configuration_dialog":true,"device_context":{"capabilities":{"ui_filesystem":true}}}),
+            json!({"device_context":{"setup_guide":true,"capabilities":{"ui_filesystem":true}}}),
+            json!({"device_context":{"obd_guide_only":true,"capabilities":{"ui_filesystem":true}}}),
+        ] {
+            assert!(
+                tools(&context.to_string())
+                    .unwrap()
+                    .iter()
+                    .all(|tool| tool["name"] != "app_ui")
+            );
+        }
+        let enabled =
+            tools(&json!({"device_context":{"capabilities":{"ui_filesystem":true}}}).to_string())
+                .unwrap();
+        let tool = enabled
+            .iter()
+            .find(|tool| tool["name"] == "app_ui")
+            .unwrap();
+        assert!(tool.to_string().len() < 3000);
+        assert!(!tool.to_string().contains("Save car"));
+        assert!(instructions().unwrap().contains("app_ui"));
     }
 }

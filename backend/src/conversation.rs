@@ -33,6 +33,7 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .merge(super::obd_telemetry::routes())
         .route("/v1/access", get(account_access))
+        .route("/v1/ui", get(ui_access))
         .route("/v1/voice", get(voice_configuration))
         .route("/v1/transcribe", post(transcription))
         .route("/v1/tools", post(direct_tool))
@@ -45,6 +46,11 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/v1/turns/{id}/cancel", post(cancel))
         .route("/v1/tool-results", post(tool_result))
         .route("/v1/configuration", get(configuration))
+}
+async fn ui_access(State(s): State<AppState>, Extension(u): Extension<Identity>) -> Json<Value> {
+    Json(
+        json!({"protocol":1,"tool":"app.ui","operations":["list","read","search","open","point","act"],"enabled":s.store.ai_enabled(&u.0),"catalog":"native_on_demand"}),
+    )
 }
 async fn account_access(
     State(s): State<AppState>,
@@ -794,6 +800,7 @@ pub(super) async fn run_turn(
                 continue;
             }
             let capture_capability = match output.tool.as_str() {
+                "app.ui" => Some("ui_filesystem"),
                 "app.navigate" | "vehicles.list" | "vehicles.draft" | "vehicles.save"
                 | "vehicles.select" | "workshop.query" => Some("workbench"),
                 "knowledge.query" | "knowledge.report" => Some("car_knowledge"),
@@ -1367,7 +1374,8 @@ fn execute_tool(
     if is_config
         && matches!(
             name,
-            "app.navigate"
+            "app.ui"
+                | "app.navigate"
                 | "vehicles.list"
                 | "vehicles.draft"
                 | "vehicles.save"
@@ -1384,11 +1392,15 @@ fn execute_tool(
         return Err(invalid());
     }
     match name {
-        "app.navigate" | "vehicles.list" | "vehicles.draft" | "vehicles.save"
+        "app.ui" | "app.navigate" | "vehicles.list" | "vehicles.draft" | "vehicles.save"
         | "vehicles.select" | "workshop.query"
             if turn_id.is_some() && !is_config =>
         {
-            validate_workbench_tool(name, args)?;
+            if name == "app.ui" {
+                super::ui_filesystem::validate(args)?;
+            } else {
+                validate_workbench_tool(name, args)?;
+            }
             let mut result = device_action(name, args, revision);
             result["device_action"]["confirmed_user_text"] = json!(user_text);
             Ok(result)
@@ -2082,7 +2094,7 @@ fn record_capture_result(s: &AppState, owner: &str, b: &ToolResult) -> Result<bo
     }
     match pending.action["name"].as_str() {
         Some(
-            "app.navigate" | "vehicles.list" | "vehicles.draft" | "vehicles.save"
+            "app.ui" | "app.navigate" | "vehicles.list" | "vehicles.draft" | "vehicles.save"
             | "vehicles.select" | "workshop.query",
         ) => {
             if !b.result.is_object() {

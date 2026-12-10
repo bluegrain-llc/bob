@@ -1,0 +1,68 @@
+import json
+from pathlib import Path
+import re
+import tempfile
+import unittest
+import ui_catalog
+
+
+class UiCatalogTest(unittest.TestCase):
+    def test_committed_catalog_covers_current_native_sources(self):
+        self.assertEqual(json.loads((ui_catalog.ROOT/ui_catalog.ASSET).read_text()), ui_catalog.catalog())
+
+    def test_new_native_widgets_are_indexed_without_a_manual_widget_list(self):
+        source = '''@Composable fun Page() {
+            // Button({ explode() }) { Text("Not a widget") }
+            /* nested /* Button({}) */ comment */
+            Button({open()}) { Text("Open readings") }
+            OutlinedTextField(value,{change(it)}, label={Text("Time limit")})
+            Text("A string with a fake Button( and } brace")
+        }'''
+        before = ui_catalog.definitions(source,'/diagnostics','NewPage.kt')
+        self.assertEqual([r['widget_type'] for r in before].count('button'),1)
+        self.assertTrue(any(r['widget_type']=='field' and r['name']=='Time limit' for r in before))
+        after = ui_catalog.definitions(source+'\nButton({}) { Text("New control") }','/diagnostics','NewPage.kt')
+        self.assertGreater(len(after),len(before))
+        self.assertTrue(any(r['name']=='New control' for r in after))
+        self.assertTrue(all(r['path'].startswith('/diagnostics/') and r['description'] for r in after))
+        self.assertFalse(any('Not a widget' in r['name'] for r in after))
+
+    def test_new_ui_file_requires_page_classification(self):
+        with tempfile.TemporaryDirectory() as root:
+            source = Path(root)/ui_catalog.SOURCE
+            source.mkdir(parents=True)
+            (source/'UnknownNativePage.kt').write_text('@Composable fun NewPage() { Button({}) { Text("New") } }')
+            with self.assertRaisesRegex(ValueError,'Unclassified native UI file'):
+                ui_catalog.catalog(Path(root))
+
+    def test_nested_helpers_do_not_steal_the_enclosing_page_identity(self):
+        source = '''@Composable fun Configuration() {
+            fun localHelper() { }
+            Button({}) { Text("Native setting") }
+        }'''
+        rows = ui_catalog.definitions(source,'/shared','GarageAidUi.kt')
+        self.assertTrue(all(r['open_path']=='/settings' and '/configuration/' in r['path'] for r in rows))
+        catalog = ui_catalog.catalog()['definitions']
+        self.assertTrue(any(r['name']=='Add client' and r['open_path']=='/clients' for r in catalog))
+
+    def test_page_and_setting_routes_cannot_silently_escape_discovery(self):
+        source = ui_catalog.ROOT/ui_catalog.SOURCE
+        catalog = (source/'UiCatalog.kt').read_text()
+        routes = set(re.findall(r'UiPage\("[^"\n]+", "[^"\n]+", "[^"\n]+", "([^"\n]+)"',catalog))
+        settings = set(re.findall(r'setting = "([^"]+)"',catalog))
+        aliases = {'typing','obd','obd-metrics','media','voice-config','local-voice','tools'}
+        for filename in ui_catalog.PAGES:
+            path = source/filename
+            if not path.exists(): continue
+            text = path.read_text()
+            for route in re.findall(r'\b(?:navigate|onSetting)\("([a-z][a-z-]+)"\)',text):
+                self.assertIn(route,routes|settings|aliases,f'{filename}: {route} needs a UI directory')
+
+    def test_only_top_level_catalog_metadata_enters_initial_context(self):
+        source = (ui_catalog.ROOT/ui_catalog.SOURCE/'UiFilesystem.kt').read_text()
+        summary = source.split('fun summary(',1)[1].split('private data class',1)[0]
+        self.assertNotIn('definitions(',summary)
+        self.assertNotIn('snapshot(',summary)
+        self.assertIn('count { c -> c ==',summary)
+
+if __name__ == '__main__': unittest.main()

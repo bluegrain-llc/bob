@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.*
 
 @Composable internal fun CarFilesScreen(prefs: GarageAidPreferences, car: ObdVehicle, back: () -> Unit) {
+    UiLocation("${UiFilesystem.basePath()}/files", "Browse and edit files for the selected car. Upload and deletion require their own confirmation.")
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current
     val account = prefs.accountKey
@@ -42,6 +43,7 @@ import kotlinx.coroutines.*
     var error by remember { mutableStateOf(false) }
     var noteId by rememberSaveable(account, car.id) { mutableStateOf<String?>(null) }
     var note by rememberSaveable(account, car.id) { mutableStateOf("") }
+    if(noteId != null) UiLocation("${UiFilesystem.basePath()}/files/note", "Edit a note for this car. Saving keeps it locally; sending is separate.")
     val authority = CarFilesDocumentsProvider.AUTHORITY
     LaunchedEffect(store, revision) {
         try { items = withContext(Dispatchers.IO) { store.all() }; loaded = true }

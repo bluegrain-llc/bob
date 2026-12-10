@@ -8,6 +8,12 @@ on:
       - 'scripts/build-apk.sh'
       - 'scripts/build-distribution-apk.sh'
       - '.github/workflows/android.yml'
+      - 'scripts/ui_catalog.py'
+      - 'scripts/test_ui_catalog.py'
+      - 'scripts/check_ui_service.py'
+      - 'scripts/test_ui_service.py'
+      - 'backend/src/ui_filesystem.rs'
+      - 'backend/src/openai_tools.json'
   push:
     branches: [main]
     paths:
@@ -16,6 +22,12 @@ on:
       - 'scripts/build-apk.sh'
       - 'scripts/build-distribution-apk.sh'
       - '.github/workflows/android.yml'
+      - 'scripts/ui_catalog.py'
+      - 'scripts/test_ui_catalog.py'
+      - 'scripts/check_ui_service.py'
+      - 'scripts/test_ui_service.py'
+      - 'backend/src/ui_filesystem.rs'
+      - 'backend/src/openai_tools.json'
   workflow_dispatch:
   workflow_call:
 
@@ -29,7 +41,7 @@ concurrency:
 jobs:
   android:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -63,6 +75,10 @@ jobs:
           key: vosk-en-us-${{ hashFiles('scripts/fetch-model.sh') }}
       - name: Verify model availability
         run: scripts/fetch-model.sh
+      - name: Verify complete native UI discovery coverage
+        run: |
+          python3 scripts/ui_catalog.py --check
+          python3 -m unittest discover -s scripts -p 'test_ui*.py' -v
       - name: Verify pinned OBD SDK snapshot
         run: python3 scripts/check-obd-sdk.py
       - name: Build APKs, run JVM tests and lint
@@ -70,12 +86,26 @@ jobs:
           android/gradlew -p android
           assembleDebug assembleDebugAndroidTest testDebugUnitTest lintDebug
           -PgarageaidDistribution=true --max-workers=2 --console=plain
+      - name: Enable emulator acceleration
+        run: |
+          if [[ -e /dev/kvm ]]; then sudo chmod a+rw /dev/kvm; fi
+      - name: Verify actual assistant navigation and widget interaction
+        uses: ReactiveCircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: android/gradlew -p android connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.bluegrain.garageaid.UiFilesystemDeviceTest --max-workers=2 --console=plain
       - name: Retain failure reports
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: android-failure-reports
           path: |
+            android/app/build/reports/androidTests/
+            android/app/build/outputs/androidTest-results/
             android/app/build/reports/tests/
             android/app/build/test-results/
             android/app/build/reports/lint-results-debug.*

@@ -101,6 +101,21 @@ impl LiveProvider {
                 json!({"serverContent":{"inputTranscription":{"text":"Что это за part?"}}}),
             )
             .await;
+            if mode == "ui-filesystem" {
+                assert!(setup.to_string().contains("app.ui"));
+                assert!(setup.to_string().contains("description or both"));
+                assert!(!setup.to_string().contains("ui-catalog.json"));
+                for operation in ["search", "open", "point", "act"] {
+                    let arguments = json!({"operation":operation,"path":if operation=="search" {"/"} else if operation=="open" {"/cars"} else {"/cars/editor/make"},"query":if operation=="search" {"Cars"} else {""},"search_by":"both","cursor":"","limit":20,"revision":if ["point","act"].contains(&operation) {"native-current"} else {""},"action":if operation=="act" {"set_text"} else {""},"value":if operation=="act" {"Honda"} else {""}});
+                    ws_send(&mut socket,json!({"toolCall":{"functionCalls":[{"id":operation,"name":"garageaid_action","args":{"tool":"app.ui","arguments":arguments.to_string()}}]}})).await;
+                    let receipt = ws_event(&mut socket).await;
+                    assert_eq!(
+                        receipt["toolResponse"]["functionResponses"][0]["id"],
+                        operation
+                    );
+                    assert!(receipt.to_string().contains("ui_receipt"));
+                }
+            }
             if ["photo", "denied"].contains(&mode) {
                 ws_send(&mut socket, json!({"toolCall":{"functionCalls":[{"id":"capture-one","name":"garageaid_action","args":{"tool":"capture.photo","arguments":"{}"}}]}})).await;
                 if mode == "photo" {
@@ -513,4 +528,42 @@ async fn committed_settings_survive_live_disconnect_during_narration() {
     })
     .await
     .expect("Live action recovery exceeded its local deadline");
+}
+
+#[tokio::test]
+async fn ui_filesystem_live_voice_discovers_opens_points_and_edits_through_authenticated_receipts()
+{
+    let provider = LiveProvider::new("ui-filesystem").await;
+    let f = provider.fixture().await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let contract = f.get_json("/v1/ui").await;
+    assert_eq!(contract["protocol"], 1);
+    assert_eq!(contract["tool"], "app.ui");
+    let mut body = voice_body(&f, device, session, false);
+    body["text"] = json!("Open Cars, point to Make and enter Honda");
+    body["device_context"]["capabilities"]["ui_filesystem"] = json!(true);
+    body["device_context"]["app_ui"]["filesystem"] =
+        json!({"current_path":"/home","roots":["/home","/cars","/settings"]});
+    let mut socket = f.socket().await;
+    ws_send(&mut socket, json!({"type":"turn","request":body})).await;
+    for operation in ["search", "open", "point", "act"] {
+        let action = ws_event(&mut socket).await;
+        assert_eq!(action["type"], "action", "{action}");
+        assert_eq!(action["action"]["name"], "app.ui");
+        assert_eq!(action["action"]["arguments"]["operation"], operation);
+        assert_eq!(action["action"]["confirmed_user_text"], body["text"]);
+        let receipt = json!({"ui_receipt":operation,"path":"/cars/editor/make","revision":"native-current","opened":operation=="open","highlighted":operation=="point","accepted":operation=="act"});
+        ws_send(&mut socket, json!({"type":"tool_result","request":capture_result_body(&body,&action["action"],receipt)})).await;
+    }
+    loop {
+        let result = ws_event(&mut socket).await;
+        if result["type"] == "result" {
+            break;
+        }
+        assert_ne!(result["type"], "error", "{result}");
+    }
+    assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 0);
 }

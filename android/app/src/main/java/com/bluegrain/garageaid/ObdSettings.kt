@@ -82,6 +82,7 @@ private enum class ReadingPage(val title: String) {
     val store = remember(account) { ObdCaptureStore(context, account) }
     var page by rememberSaveable(account) { mutableStateOf(ReadingPage.PREPARE) }
     var helpReturn by rememberSaveable(account) { mutableStateOf(ReadingPage.PREPARE) }
+    UiLocation("${UiFilesystem.basePath()}/readings/${page.name.lowercase()}", "Read plan: ${page.title}. Reading or sending requires its own explicit action.")
     var busy by remember { mutableStateOf(false) }
     // Live support is deliberately not restored across activity/process recreation.
     var discovered by remember { mutableStateOf<ObdDiscovery?>(null) }

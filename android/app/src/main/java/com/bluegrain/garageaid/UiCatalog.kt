@@ -1,0 +1,48 @@
+package com.bluegrain.garageaid
+
+/** Page addresses, not a second copy of the widgets. Widgets come from native semantics. */
+internal data class UiPage(val path: String, val name: String, val description: String,
+    val route: String = "", val setting: String = "", val workshop: Boolean = false)
+
+internal object UiCatalog {
+    val pages = listOf(
+        UiPage("/home", "Home", "Resume work and open cars, diagnostics, capture and saved work.", "home"),
+        UiPage("/cars", "Cars", "Choose a car, add or edit its profile, review VIN, files and knowledge.", "vehicles"),
+        UiPage("/diagnostics", "Diagnostics", "Read, monitor and review vehicle evidence. Opening starts no vehicle read.", "diagnostics"),
+        UiPage("/diagnostics/metrics", "OBD metrics", "Select measurements, inspect live graphs and retained history, and manage recording.", "metrics"),
+        UiPage("/diagnostics/saved-readings", "Saved readings", "Inspect retained signals, faults, freeze frames and readiness without a fresh read.", "saved-scans"),
+        UiPage("/diagnostics/adapter", "Adapter setup", "Configure Bluetooth, Wi-Fi or USB dongles; pairing, connection tests and reads stay separate.", "obd-connection"),
+        UiPage("/capture", "Capture media", "Take photos and record narrated video with one shared camera. Opening starts no capture.", "capture"),
+        UiPage("/library", "Library", "Open saved scans, files and conversations.", "library"),
+        UiPage("/library/conversations", "Conversations", "Find and open saved conversations without sending a question.", "sessions"),
+        UiPage("/library/conversation", "Conversation", "Read the selected conversation and continue by voice or text.", "dialog"),
+        UiPage("/clients", "Clients", "Contact information, linked cars and work history.", "clients", workshop = true),
+        UiPage("/worklog", "Worklog", "Create jobs or maintenance records and record work, parts and time.", "worklog"),
+        UiPage("/devices", "Devices", "Inspect cameras and OBD adapters and configure their access.", "devices"),
+        UiPage("/settings", "Settings", "App view, helper, speech, shared camera, recording, recovery and server settings.", "configuration"),
+        UiPage("/settings/app-view", "App view", "Switch Personal or Workshop while keeping records and unfinished drafts.", "app-view"),
+        UiPage("/settings/helper-name", "Helper name", "Change the name used in the wake phrase.", setting = "helper-name"),
+        UiPage("/settings/speech-recognition", "Speech recognition", "Configure recognition for local voice input.", setting = "recognition"),
+        UiPage("/settings/voice", "GarageAid voice", "Review automatic Gemini voice, local fallback and spoken answer speed.", setting = "tts"),
+        UiPage("/settings/check-voice", "Check voice", "Inspect microphone permission, audio input, speech volume and local fallback.", "voice-check"),
+        UiPage("/settings/video-limits", "Video limits", "Set the maximum recording duration in seconds and file size in megabytes.", setting = "limits"),
+        UiPage("/settings/recover-camera", "Recover camera", "Review camera access and choose an available shared photo and video camera.", "camera-recovery"),
+        UiPage("/settings/recording-space", "Recording space", "Review free storage and saved recordings.", "storage"),
+        UiPage("/settings/connections", "Check connections", "Review adapter access and AI service availability independently.", "connections"),
+        UiPage("/settings/server", "Server", "Review the preconfigured server. Access tokens remain private and require local editing.", setting = "server"),
+        UiPage("/settings/add-device", "Add device", "Connect supported cameras and OBD adapters.", setting = "add-device"),
+        UiPage("/shared", "Shared controls", "Definitions of native controls reused across pages. Open the relevant ordinary page to resolve a widget."),
+        UiPage("/setup", "Setup guide", "Illustrated, resumable first-run guide. Local permission and setup consent remain required."),
+    )
+    fun available(workshop: Boolean) = pages.filter { workshop || !it.workshop }
+    fun forRoute(route: String, setting: String? = null): UiPage? = if (setting != null)
+        pages.firstOrNull { it.setting == setting && it.setting.isNotEmpty() }
+        else pages.firstOrNull { it.route == route && it.route.isNotEmpty() }
+    fun validPath(path: String) = path.startsWith('/') && path.length <= 512 &&
+        !path.contains("//") && path.split('/').none { it == "." || it == ".." } &&
+        path.none { it.isISOControl() || it == '\\' }
+    fun matches(name: String, description: String, query: String, by: String): Boolean {
+        val text = when (by) { "name" -> name; "description" -> description; else -> "$name $description" }
+        return query.trim().split(Regex("\\s+")).all { text.contains(it, ignoreCase = true) }
+    }
+}

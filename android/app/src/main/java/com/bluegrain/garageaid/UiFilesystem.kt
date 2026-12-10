@@ -1,0 +1,341 @@
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+
+package com.bluegrain.garageaid
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.RectF
+import android.view.View
+import android.view.ViewGroup
+import android.view.inspector.WindowInspector
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.AnnotatedString
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.lang.ref.WeakReference
+import java.util.Locale
+import java.util.UUID
+
+private val UiExplanation = SemanticsPropertyKey<String>("GarageAidUiExplanation")
+private val UiIdentity = SemanticsPropertyKey<String>("GarageAidUiIdentity")
+private val UiLocalConsent = SemanticsPropertyKey<Boolean>("GarageAidUiLocalConsent")
+private val UiNavigation = SemanticsPropertyKey<Boolean>("GarageAidUiNavigation")
+internal fun Modifier.uiLink(name: String, explanation: String) = semantics {
+    this[UiExplanation] = explanation; this[UiNavigation] = true
+    contentDescription = name
+}
+internal fun Modifier.uiHelp(explanation: String, identity: String = "", localConsent: Boolean = false, name: String = "") = semantics {
+    this[UiExplanation] = explanation
+    if (name.isNotBlank()) contentDescription = name
+    if (identity.isNotBlank()) this[UiIdentity] = identity
+    if (localConsent) this[UiLocalConsent] = true
+}
+
+/** Identifies nested native pages without adding layout or assistant chrome. */
+@Composable internal fun UiLocation(path: String, description: String) {
+    val token = remember { Any() }
+    DisposableEffect(path, description) {
+        UiFilesystem.locations[token] = path to description
+        onDispose { UiFilesystem.locations.remove(token) }
+    }
+}
+
+internal data class UiDynamicEntry(val id: String, val name: String, val description: String,
+    val state: JSONObject = JSONObject(), val open: (() -> Unit)? = null)
+
+/** Same collection and handlers used by the visible native page, never model-created rows. */
+@Composable internal fun UiDynamicDirectory(path: String, description: String, entries: List<UiDynamicEntry>) {
+    val token = remember { Any() }
+    val latest = rememberUpdatedState(entries)
+    DisposableEffect(path, description) {
+        UiFilesystem.collections[token] = UiFilesystem.Collection(path, description) { latest.value }
+        onDispose { UiFilesystem.collections.remove(token) }
+    }
+}
+
+/** Native semantic actions are the single widget inventory, including lazy and popup content. */
+internal object UiFilesystem {
+    internal val locations = linkedMapOf<Any, Pair<String, String>>()
+    internal data class Collection(val path: String, val description: String, val entries: () -> List<UiDynamicEntry>)
+    internal val collections = linkedMapOf<Any, Collection>()
+    private var activity = WeakReference<Activity>(null)
+    private var owner = ""
+    private var current: (() -> String)? = null
+    private var open: ((UiPage) -> Unit)? = null
+    private var epoch = UUID.randomUUID().toString()
+    private var spotlight: UiSpotlight? = null
+    var highlightColor = 0
+    var highlightSurface = 0
+    private val remembered = mutableMapOf<String, Map<String, JSONObject>>()
+    private var definitions: List<JSONObject>? = null
+    private fun definitions(host: Activity): List<JSONObject> = definitions ?: host.assets.open("ui-catalog.json").bufferedReader().use { input ->
+        val array = JSONObject(input.readText()).getJSONArray("definitions")
+        (0 until array.length()).map(array::getJSONObject).also { definitions = it }
+    }
+
+    fun attach(host: Activity, account: String, path: () -> String, navigate: (UiPage) -> Unit) {
+        if (activity.get() !== host || owner != account) epoch = UUID.randomUUID().toString()
+        activity = WeakReference(host); owner = account; current = path; open = navigate
+    }
+    fun detach(host: Activity) {
+        if (activity.get() !== host) return
+        spotlight?.close(); spotlight = null
+        activity.clear(); current = null; open = null; epoch = UUID.randomUUID().toString()
+    }
+    private fun path(): String {
+        val base = current?.invoke() ?: return "/background"
+        return locations.values.filter { it.first.startsWith("$base/") }.maxByOrNull { it.first.length }?.first ?: base
+    }
+    fun basePath() = current?.invoke() ?: "/background"
+    fun summary(prefs: GarageAidPreferences): JSONObject = JSONObject().put("tool", "app.ui")
+        .put("current_path", if (owner == prefs.accountKey) path() else "/background")
+        .put("roots", JSONArray(UiCatalog.available(prefs.appView == AppView.WORKSHOP).filter { it.path.count { c -> c == '/' } == 1 }.map { it.path }))
+        .put("discovery", "list/read/search by name or description; open directories; point highlights; act clicks, edits or scrolls. Inspect before acting.")
+
+    private data class Widget(val view: View, val node: SemanticsNode, val json: JSONObject, val secret: Boolean, val consent: Boolean)
+    private data class Snapshot(val path: String, val revision: String, val widgets: List<Widget>)
+    private fun Activity.owns(view: View): Boolean {
+        var context: Context? = view.context
+        val seen = mutableSetOf<Context>()
+        while (context != null && seen.add(context)) {
+            if (context === this) return true
+            context = (context as? ContextWrapper)?.baseContext
+        }
+        return view.applicationWindowToken == window.decorView.applicationWindowToken
+    }
+    private fun roots(host: Activity): List<ViewRootForTest> {
+        val result = mutableListOf<ViewRootForTest>()
+        fun visit(view: View) {
+            if (!view.isShown) return
+            if (view is ViewRootForTest) { result += view; return }
+            if (view is ViewGroup) for (i in 0 until view.childCount) visit(view.getChildAt(i))
+        }
+        WindowInspector.getGlobalWindowViews().filter { host.owns(it) }.forEach(::visit)
+        return result
+    }
+    private fun slug(value: String) = value.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}_-]+"), "-").trim('-').take(80).ifBlank { "widget" }
+    private fun label(node: SemanticsNode): String {
+        val c = node.config
+        c.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" · ")?.takeIf(String::isNotBlank)?.let { return it }
+        // Do not include the current editable value in the name or any ancestor label.
+        if (c.contains(SemanticsProperties.Password)) return "Private field"
+        c.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }?.takeIf(String::isNotBlank)?.let { return it }
+        return node.children.filterNot { it.config.contains(SemanticsProperties.EditableText) || it.config.contains(SemanticsProperties.Password) }
+            .map(::label).filter(String::isNotBlank).take(4).joinToString(" · ").take(240)
+    }
+    private fun snapshot(prefs: GarageAidPreferences): Snapshot {
+        check(owner == prefs.accountKey) { "The app account changed. Open GarageAid and rediscover its UI." }
+        val host = checkNotNull(activity.get()) { "Open GarageAid on your phone to inspect or use its UI." }
+        val path = path()
+        val widgets = mutableListOf<Widget>()
+        // The topmost native window owns input. Covered controls are never actionable.
+        val root = roots(host).lastOrNull()
+        fun walk(node: SemanticsNode, hidden: Boolean = false, parentConsent: Boolean = false) {
+            val c = node.config
+            val secret = hidden || c.contains(SemanticsProperties.Password)
+            val consent = parentConsent || c.getOrNull(UiLocalConsent) == true
+            val type = when {
+                c.contains(SemanticsActions.SetText) -> "field"
+                c.contains(SemanticsProperties.ToggleableState) -> "switch"
+                c.contains(SemanticsActions.SetProgress) -> "slider"
+                c.contains(SemanticsActions.OnClick) -> if(c.contains(SemanticsProperties.Selected)) "choice" else "button"
+                c.contains(SemanticsActions.ScrollBy) -> "scroll"
+                c.contains(SemanticsActions.CustomActions) -> "control"
+                c.contains(SemanticsProperties.Text) || c.contains(SemanticsProperties.ContentDescription) -> "text"
+                else -> ""
+            }
+            if (type.isNotEmpty() && !hidden && !c.contains(SemanticsProperties.InvisibleToUser)) {
+                val name = label(node).ifBlank { if(type == "scroll") "Scroll page" else "$type ${node.id}" }
+                val identity = c.getOrNull(UiIdentity)?.let(::slug) ?: "${slug(name)}~${node.id}"
+                val actions = mutableListOf<String>()
+                if(c.contains(SemanticsActions.OnClick)) actions += "click"
+                if(c.contains(SemanticsActions.SetText)) actions += "set_text"
+                if(c.contains(SemanticsActions.SetProgress)) actions += "set_value"
+                if(c.contains(SemanticsActions.ScrollBy)) actions += "scroll"
+                if(c.contains(SemanticsActions.OnLongClick)) actions += "long_click"
+                if(c.contains(SemanticsActions.CustomActions)) actions += "custom"
+                val private = secret || path.startsWith("/settings/server") && type == "field"
+                val navigation = c.getOrNull(UiNavigation) == true || name in setOf("Back", "Close", "Cancel")
+                val local = consent || private || (!navigation && (path.startsWith("/setup") || path.startsWith("/settings/server") || path.contains("/vin-") || path.startsWith("/diagnostics/adapter") || Regex("\\b(confirm|delete|remove|reset|erase|grant|allow|permission|pair|send|upload|sync|record|capture|scan|take photo|start camera|start listening)\\b", RegexOption.IGNORE_CASE).containsMatchIn(name)))
+                val explanation = c.getOrNull(UiExplanation) ?: when(type) {
+                    "field" -> "Enter ${name.lowercase(Locale.ROOT)} in the current native form; this alone does not submit it."
+                    "switch", "choice" -> "Choose ${name.lowercase(Locale.ROOT)} in the current native page."
+                    "slider" -> "Adjust ${name.lowercase(Locale.ROOT)} within the native control's range."
+                    "scroll" -> "Scroll this native page to discover additional controls and rows."
+                    "button" -> "Use the native ‘$name’ action on this page."
+                    else -> "Read the displayed $name."
+                }
+                val row = JSONObject().put("path", "$path/$identity").put("name", name.take(240)).put("type", type)
+                    .put("description", explanation).put("enabled", !c.contains(SemanticsProperties.Disabled))
+                    .put("visible", !node.boundsInWindow.isEmpty)
+                    .put("actions", JSONArray(actions)).put("requires_local_confirmation", local).put("private", private)
+                c.getOrNull(SemanticsActions.CustomActions)?.let { custom -> row.put("custom_actions",JSONArray(custom.map { it.label })) }
+                c.getOrNull(SemanticsProperties.StateDescription)?.let { if(!private) row.put("state", it.take(300)) }
+                c.getOrNull(SemanticsProperties.Selected)?.let { row.put("selected", it) }
+                c.getOrNull(SemanticsProperties.ToggleableState)?.let { row.put("state", it.toString()) }
+                c.getOrNull(SemanticsProperties.EditableText)?.let { if(!private) row.put("value", it.text.take(4000)) }
+                c.getOrNull(SemanticsProperties.ProgressBarRangeInfo)?.let {
+                    row.put("value",it.current).put("minimum",it.range.start).put("maximum",it.range.endInclusive).put("steps",it.steps)
+                }
+                if (root != null) widgets += Widget(root.view, node, row, private, local)
+            }
+            if (!secret) node.children.forEach { walk(it, secret, consent) }
+        }
+        root?.semanticsOwner?.rootSemanticsNode?.let { walk(it) }
+        // Read-only changing telemetry does not invalidate a button. Identity, state and editable values do.
+        val structure = widgets.filter { it.json.getString("type") != "text" }.map { it.json.toString() }.joinToString()
+        val collectionIdentity = collections.values.joinToString { collection -> collection.path + collection.entries().joinToString { it.id } }
+        val revision = CarKnowledgeStore.sha("$owner|$epoch|$path|$structure|$collectionIdentity".toByteArray())
+        remembered.getOrPut(owner) { emptyMap() }.let { old ->
+            remembered[owner] = (old + widgets.associate { w ->
+                val metadata = JSONObject(w.json.toString()).apply { remove("value"); remove("state"); put("mounted", false) }
+                w.json.getString("path") to metadata
+            }).entries.toList().takeLast(2000).associate { it.toPair() }
+        }
+        return Snapshot(path, revision, widgets)
+    }
+    private fun pageJson(p: UiPage, mounted: Boolean) = JSONObject().put("path", p.path).put("name", p.name)
+        .put("type", "directory").put("description", p.description).put("mounted", mounted).put("can_open", p.route.isNotEmpty() || p.setting.isNotEmpty())
+    private fun highlight(widget: Widget) {
+        spotlight?.close()
+        val id = widget.node.id
+        val root = widget.node.root
+        spotlight = UiSpotlight(widget.view, {
+            fun find(n: SemanticsNode): SemanticsNode? = if(n.id == id) n else n.children.firstNotNullOfOrNull(::find)
+            root?.semanticsOwner?.rootSemanticsNode?.let(::find)?.boundsInWindow?.takeUnless { it.isEmpty }?.let {
+                val position = IntArray(2); widget.view.getLocationInWindow(position)
+                RectF(it.left-position[0],it.top-position[1],it.right-position[0],it.bottom-position[1])
+            }
+        }, highlightColor, highlightSurface).also { it.show(widget.json.getString("name")) }
+    }
+
+    suspend fun execute(prefs: GarageAidPreferences, args: JSONObject, userText: String): JSONObject = withContext(Dispatchers.Main.immediate) {
+        check(prefs.aiAccess) { "AI assistance is not enabled for this account" }
+        val operation = args.getString("operation")
+        val target = args.getString("path").trimEnd('/').ifEmpty { "/" }
+        require(UiCatalog.validPath(target)) { "Use a full UI path without traversal or empty segments." }
+        val pages = UiCatalog.available(prefs.appView == AppView.WORKSHOP)
+        if (operation == "open") {
+            val page = pages.firstOrNull { it.path == target }
+            val dynamic = collections.values.flatMap { collection -> collection.entries().map { "${collection.path}/${it.id}" to it } }.firstOrNull { it.first == target }?.second
+            require(page != null && (page.route.isNotEmpty() || page.setting.isNotEmpty()) || dynamic?.open != null) { "List or search the UI to find an openable page." }
+            val focus = WorkbenchFocus.context(prefs.accountKey)
+            check(WorkbenchIntent.explicitNavigation(userText) || !focus.optBoolean("protected",true)) { "Current screen is protected. Ask before leaving it." }
+            check(owner == prefs.accountKey && activity.get() != null) { "Open GarageAid on the phone first." }
+            if(page != null) open?.invoke(page) ?: error("UI navigation is unavailable")
+            else { check(args.getString("revision") == snapshot(prefs).revision) { "The dynamic UI changed. Rediscover it before opening this entry." }; dynamic!!.open!!.invoke() }
+            epoch = UUID.randomUUID().toString()
+            repeat(20) { if (path() != target) delay(25) }
+            delay(80)
+            val now = snapshot(prefs)
+            return@withContext JSONObject().put("path", target).put("opened", now.path == target || now.path.startsWith("$target/"))
+                .put("current_path", now.path).put("revision", now.revision).put("description", page?.description ?: dynamic!!.description)
+        }
+        val now = snapshot(prefs)
+        val result = JSONObject().put("path", target).put("current_path", now.path).put("revision", now.revision)
+        val static = definitions(checkNotNull(activity.get())).filter { entry ->
+            val openPath = entry.getString("open_path")
+            prefs.appView == AppView.WORKSHOP || !openPath.startsWith("/clients")
+        }
+        val directories = pages.map { pageJson(it, it.path == now.path) } + locations.values.filter { it.first.startsWith(now.path.substringBeforeLast('/', "")) }
+            .map { (p,d) -> JSONObject().put("path",p).put("name",p.substringAfterLast('/')).put("type","directory").put("description",d).put("mounted",p == now.path).put("can_open",false) }
+        val dynamic = collections.values.flatMap { collection ->
+            listOf(JSONObject().put("path",collection.path).put("name",collection.path.substringAfterLast('/')).put("type","directory").put("description",collection.description).put("dynamic",true)) + collection.entries().map { entry ->
+                JSONObject().put("path","${collection.path}/${entry.id}").put("name",entry.name).put("description",entry.description).put("type","directory").put("dynamic",true).put("can_open",entry.open != null).put("context",entry.state)
+            }
+        }
+        // Cold search can find a metric before its page is mounted. This is a definition,
+        // never a claim that an ECU supports it or that a reading has been acquired.
+        val metricDefinitions = listOf(JSONObject().put("path","/diagnostics/metrics/signals").put("name","Metric definitions")
+            .put("type","directory").put("description","Search candidate metrics by name or PID. Inspect a session for support and exact ECU traces.")) + ObdPlan.metrics.map { metric ->
+            JSONObject().put("path","/diagnostics/metrics/signals/${metric.request}").put("name",metric.name)
+                .put("type","metric_definition").put("description","${metric.name}, PID ${metric.request}, in ${ObdMetricsModel.unit(metric.request)}. Open metrics and inspect the selected session for ECU-specific support and readings.")
+                .put("request",metric.request).put("mounted",false).put("open_path","/diagnostics/metrics").put("availability","unknown_until_session_inspected")
+        }
+        val definitionDirectories = linkedMapOf<String, JSONObject>()
+        static.forEach { entry ->
+            var parent = entry.getString("path").substringBeforeLast('/')
+            while(parent.isNotEmpty()) {
+                if(pages.none { it.path == parent }) definitionDirectories[parent] = JSONObject().put("path",parent)
+                    .put("name",parent.substringAfterLast('/')).put("type","directory").put("description","Native widget definitions. Open the ordinary page and inspect it to resolve current widget instances.").put("can_open",false)
+                parent = parent.substringBeforeLast('/')
+            }
+        }
+        when(operation) {
+            "list", "search" -> {
+                val query = args.getString("query")
+                val by = args.getString("search_by")
+                require(by in setOf("name","description","both"))
+                val live = now.widgets.map { JSONObject(it.json.toString()).put("mounted",true) }
+                val all = (directories + dynamic + live + metricDefinitions + definitionDirectories.values + static + if(operation == "search") remembered[owner].orEmpty().values else emptyList()).distinctBy { it.getString("path") }
+                val prefix = if(target == "/") "/" else "$target/"
+                val matches = all.filter { entry -> val p = entry.getString("path")
+                    p.startsWith(prefix) && (operation == "search" || !p.removePrefix(prefix).contains('/')) &&
+                        (operation != "search" || UiCatalog.matches(entry.getString("name"),entry.getString("description"),query,by)) }
+                val offset = args.getString("cursor").ifEmpty { "0" }.toIntOrNull() ?: error("Invalid page cursor")
+                require(offset >= 0)
+                val limit = args.getInt("limit"); require(limit in 1..50)
+                result.put("entries",JSONArray(matches.drop(offset).take(limit))).put("total",matches.size)
+                    .put("next_cursor",if(offset + limit < matches.size) (offset + limit).toString() else JSONObject.NULL)
+                    .put("scope","complete source definition index plus mounted UI, discovered widgets and live collections. Definitions are references; open their ordinary page and inspect it before acting. Scroll to mount lazy controls.")
+            }
+            "read" -> {
+                val entry = (if(target == "/") JSONObject().put("path","/").put("name","GarageAid UI").put("type","directory").put("description","Discover native pages, settings and widgets on demand.") else null)
+                    ?: now.widgets.firstOrNull { it.json.getString("path") == target }?.json?.let { JSONObject(it.toString()).put("mounted",true) }
+                    ?: directories.firstOrNull { it.getString("path") == target }
+                    ?: dynamic.firstOrNull { it.getString("path") == target }
+                    ?: metricDefinitions.firstOrNull { it.getString("path") == target }
+                    ?: static.firstOrNull { it.getString("path") == target }
+                    ?: definitionDirectories[target]
+                    ?: remembered[owner]?.get(target)
+                result.put("entry", entry ?: error("UI path not found. Search or refresh its parent directory."))
+            }
+            "point", "act" -> {
+                check(args.getString("revision") == now.revision) { "The UI changed. List or read it again before pointing or acting." }
+                val widget = requireNotNull(now.widgets.firstOrNull { it.json.getString("path") == target }) { "That widget is not on the current screen. Open its page and rediscover it." }
+                check(widget.json.getBoolean("visible")) { "Scroll this page to bring the widget into view before pointing or acting." }
+                highlight(widget)
+                if(operation == "point") return@withContext result.put("highlighted",true).put("changed",false).put("description",widget.json.getString("description"))
+                check(widget.json.getBoolean("enabled")) { "This native control is disabled. Read its page for the reason." }
+                if(widget.secret || widget.consent) return@withContext result.put("accepted",false).put("highlighted",true)
+                    .put("requires_local_confirmation",true).put("message","Review and tap this control on the phone. No action or value change occurred.")
+                val c = widget.node.config
+                if(c.getOrNull(UiNavigation) == true || widget.json.getString("name") == "Configuration") {
+                    check(WorkbenchIntent.explicitNavigation(userText) || !WorkbenchFocus.context(prefs.accountKey).optBoolean("protected",true)) {
+                        "Current screen is protected. Ask before leaving it."
+                    }
+                }
+                val value = args.getString("value")
+                // Consume the UI revision before invoking a handler, including uncertain failures.
+                epoch = UUID.randomUUID().toString()
+                val accepted = when(args.getString("action")) {
+                    "click" -> c.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+                    "long_click" -> c.getOrNull(SemanticsActions.OnLongClick)?.action?.invoke()
+                    "custom" -> c.getOrNull(SemanticsActions.CustomActions)?.singleOrNull { it.label == value }?.action?.invoke()
+                    "set_text" -> { require(value.length <= 4000); c.getOrNull(SemanticsActions.SetText)?.action?.invoke(AnnotatedString(value)) }
+                    "set_value" -> { val number = value.toFloat(); require(number.isFinite()); val range = requireNotNull(c.getOrNull(SemanticsProperties.ProgressBarRangeInfo)); require(number in range.range); c.getOrNull(SemanticsActions.SetProgress)?.action?.invoke(number) }
+                    "scroll" -> { val direction = value; require(direction in setOf("up","down","left","right")); val distance = widget.view.height * .6f; c.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(if(direction == "left") -distance else if(direction == "right") distance else 0f,if(direction == "up") -distance else if(direction == "down") distance else 0f) }
+                    else -> error("Unknown UI action")
+                }
+                check(accepted == true) { "The widget did not accept that action. Refresh its page." }
+                delay(80)
+                val after = if(activity.get() != null && owner == prefs.accountKey) snapshot(prefs) else null
+                result.put("accepted",true).put("highlighted",true).put("current_path",after?.path ?: "/background")
+                    .put("revision",after?.revision ?: JSONObject.NULL)
+                    .put("message",if(after == null) "The native action handed control to another screen. Wait for the user and rediscover the UI on return; do not repeat it." else "Native action accepted once. Inspect the resulting UI before claiming the task completed.")
+            }
+            else -> error("Unknown UI filesystem operation")
+        }
+        result
+    }
+}

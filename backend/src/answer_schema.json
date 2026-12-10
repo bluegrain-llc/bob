@@ -57,7 +57,8 @@
         "vehicles.draft",
         "vehicles.save",
         "vehicles.select",
-        "workshop.query"
+        "workshop.query",
+        "app.ui"
       ]
     },
     "arguments": {

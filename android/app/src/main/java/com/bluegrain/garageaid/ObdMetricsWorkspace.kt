@@ -184,6 +184,25 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
     val recordingLabel = when { stopping -> "Stopping"; busy -> "Starting"; active == null -> "Stopped"
         window.activeState == "reconnecting" -> "Reconnecting"; window.activeState in setOf("starting", "connecting") -> "Connecting"; else -> "Recording" }
     fun back() { when { detailKey != null -> detailKey = null; choosing -> choosing = false; else -> dismiss() } }
+    val uiBase = UiFilesystem.basePath()
+    val uiSession = "$uiBase/sessions/${sessionId.ifBlank { "unassigned" }}"
+    val uiPath = when { choosing -> "$uiBase/choose"; detailKey != null -> "$uiSession/signals/${detailKey!!.replace(':', '-') }"; history -> uiSession; else -> uiBase }
+    UiLocation(uiPath, "OBD metrics for session ${sessionId.ifBlank { "none" }}; exact ECU traces, retained support and missing values stay separate.")
+    UiDynamicDirectory("$uiBase/sessions", "Saved OBD recording sessions; opening inspects history without acquisition.", sessions.map { saved ->
+        val id = saved.getString("id")
+        UiDynamicEntry(id, saved.optString("metrics_time", id), "Open retained metric history for recording $id.",
+            JSONObject().put("session_id",id).put("state",saved.optString("state"))) { savedSession = id; history = true; detailKey = null; choosing = false; cursorSeq = 0; before = Long.MAX_VALUE }
+    })
+    UiDynamicDirectory("$uiSession/signals", "Metric definitions and ECU-specific traces in the selected session. Support unknown is not supported or a zero reading.",
+        ObdMetricsModel.traces(ObdPlan.metrics.map { it.request }, window.rows, support).map { trace ->
+            UiDynamicEntry(trace.key.replace(':','-'), trace.name + if(trace.ecu.isEmpty()) "" else " · ECU ${trace.ecu}",
+                "Inspect ${trace.name}, PID ${trace.request}, ECU ${trace.ecu.ifBlank { "unknown" }} in session ${sessionId.ifBlank { "none" }}; opening performs no vehicle read.",
+                JSONObject().put("session_id",sessionId).put("request",trace.request).put("ecu",trace.ecu.ifBlank { "unknown" })
+                    .put("availability",ObdMetricsModel.availability(trace.request,
+                        support.mapValues { (_,ecus) -> ecus.filterKeys { it == trace.ecu } },
+                        window.rows.filter { it.optString("ecu") == trace.ecu }))) { detailKey = trace.key; choosing = false }
+        })
+
     RecoveryPage(dismiss = ::back, maxWidth = 1200.dp) {
         Column(Modifier.fillMaxSize()) {
             PageBar(if(choosing) "Choose metrics" else "OBD metrics", onBack = ::back) {
@@ -252,7 +271,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
                     items(matches,key = { "choice:${it.request}" }) { metric ->
                         Column {
                         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp),verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(metric.request in draft,{checked -> draft = if(checked) draft + metric.request else draft - metric.request},modifier = Modifier.semantics { contentDescription = "Select ${metric.name}" })
+                            Checkbox(metric.request in draft,{checked -> draft = if(checked) draft + metric.request else draft - metric.request},modifier = Modifier.uiHelp("Include ${metric.name}, PID ${metric.request}, in the draft metric selection. Apply saves the selection; support is from the current session.", "metric-${metric.request}").semantics { contentDescription = "Select ${metric.name}" })
                             Column(Modifier.weight(1f)) { Text(metric.name,style = MaterialTheme.typography.bodyMedium); Text("${metric.request} · ${ObdMetricsModel.unit(metric.request)} · ${ObdMetricsModel.availability(metric.request,support,window.rows)}",style = MaterialTheme.typography.labelSmall,color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -417,6 +436,10 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
     Text("${ObdMetricsModel.formatted(firstTrace.request,low)}–${ObdMetricsModel.formatted(firstTrace.request,high)} ${ObdMetricsModel.unit(firstTrace.request)} · ${points.size} samples",style = MaterialTheme.typography.labelSmall,color = MaterialTheme.colorScheme.onSurfaceVariant,modifier = Modifier.padding(horizontal = 4.dp))
     Canvas(Modifier.fillMaxWidth().height(136.dp).semantics {
         contentDescription = traces.joinToString { it.name + " ECU " + it.ecu } + ". Time graph. Tap a sample or open metric details for exact values. Gaps are not interpolated."
+        customActions = listOf(
+            CustomAccessibilityAction("Inspect earliest sample") { onSelect(points.minBy { it.getLong("seq") }.getLong("seq")); true },
+            CustomAccessibilityAction("Inspect latest sample") { onSelect(points.maxBy { it.getLong("seq") }.getLong("seq")); true },
+        )
     }.pointerInput(points.map { it.optLong("seq") }) { detectTapGestures { tap ->
         val target = first + (tap.x/size.width).coerceIn(0f,1f)*(last-first)
         points.minByOrNull { abs(ObdMetricsModel.time(it)!!-target) }?.let { onSelect(it.getLong("seq")) }

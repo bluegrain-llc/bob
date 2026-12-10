@@ -65,6 +65,7 @@ import java.time.format.FormatStyle
 
 /** One package in the user's vocabulary; source components appear only in issue details. */
 @Composable internal fun CarKnowledgePanel(prefs: GarageAidPreferences, car: ObdVehicle, state: CarKnowledgeUiState, scope: CoroutineScope) {
+    UiLocation("${UiFilesystem.basePath()}/knowledge", "Inspect source-labeled knowledge and coverage for the selected car.")
     val context = LocalContext.current.applicationContext
     val account = prefs.accountKey
     val store = remember(account) { CarKnowledgeStore(context, account) }

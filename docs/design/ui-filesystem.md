@@ -1,0 +1,93 @@
+# Assistant UI discovery
+
+The assistant uses `app.ui` to discover and operate the native Android interface.
+Its initial context contains only the current path, top-level directories and a
+short discovery hint. The tool schema contains operations, not a copy of the UI.
+
+Pages are directories. Widgets have extensionless full paths and separate type,
+name, description, enabled state and supported actions. For example, opening
+`/cars` and choosing Add car reveals `/cars/editor`. Listing that directory
+reveals the current fields and Save car button. Instance paths must be obtained
+from discovery; the assistant must not construct them from labels.
+
+## Operations
+
+All calls use the same fields: `operation`, `path`, `query`, `search_by`, `cursor`,
+`limit`, `revision`, `action`, and `value`. Unused strings are empty. `limit` is
+1–50. Every response identifies the full target and current paths.
+
+| Operation | Purpose |
+| --- | --- |
+| `list` | List direct children of a directory, with bounded pagination. |
+| `read` | Inspect one directory, definition or current widget. |
+| `search` | Find descendants by name, description, or both, using all query words. |
+| `open` | Navigate to an ordinary page or an available dynamic entry. |
+| `point` | Highlight a visible widget without changing or activating it. |
+| `act` | Invoke a current native click, long click, text edit, slider change, scroll or named custom action. |
+
+`point` and `act` require the revision returned by discovery. Opening dynamic
+entries also requires that revision. Navigation, account changes, editable
+values, control state and collection identity invalidate it. A handler consumes
+the revision before execution, including uncertain failures. The existing durable
+device-action receipt also prevents accepted work from being replayed during
+provider fallback. Rediscover after an action and inspect its result before
+claiming that a task completed.
+
+Native merged Compose semantics provide the current widgets and their original
+handlers, including dialogs and popup windows. Only the topmost owned native
+window accepts tool actions. Disabled and offscreen controls cannot be activated;
+scrolling discovers lazy content. Password values are omitted. Private server
+fields, setup consent, permissions, uploads, destructive actions and other
+locally reviewed actions are pointed out for the user to review on the phone.
+The bridge does not accept these confirmations on their behalf. Explicit native
+navigation links remain navigable. Existing camera and diagnostic tools retain
+their domain-specific consent and execution rules.
+
+The generated source definition index makes controls searchable before a page
+has been visited. These entries have `type: definition`, `mounted: false` and an
+`open_path`. They are references, not executable widget instances: open the
+ordinary page and inspect it. Shared components have a shared definitions
+directory. Newly introduced Compose source files must be classified by the index
+generator. Custom interactions also need native semantics or explicit custom
+actions to become operable; a source reference alone does not implement one.
+
+## Dynamic OBD content
+
+Cold search exposes candidate metric definitions with unknown availability.
+Mounted metrics pages expose actual session and signal directories using the
+same collections and callbacks as the visible screen. Signal identity includes
+session, request and ECU; two ECUs responding to the same PID remain separate.
+Context includes support and retained reading state. Inspecting or opening an
+entry does not start acquisition. A changing read-only telemetry label does not
+invalidate unrelated buttons, while changes to collection identity do.
+
+## Visible feedback
+
+Pointing and accepted UI actions draw a Material-color outline around the actual
+widget. Two 1.1-second pulses expand and soften the outline while resolving the
+widget bounds on each frame. The overlay does not intercept input and disappears
+when the activity leaves the foreground. Android's disabled-animation setting
+uses a static outline for the same duration. An accessibility announcement names
+the target. Pointing does not click, focus an editable field or submit its form.
+
+## Build and release checks
+
+Run `python3 scripts/ui_catalog.py` after changing native UI source. Every APK
+build verifies that the checked-in index matches the source. Python tests check
+index regeneration, new-control discovery, source classification, route and
+setting coverage, bounded initial context and the release service probe.
+
+Android CI builds and runs JVM tests and lint, then exercises the real bridge in
+an emulator: native navigation and form validation, field edits, pointing without
+submission, new controls, stale revisions, disabled and private controls, local
+review, name/description search, separate ECU traces, and every openable page and
+setting in both app views. The backend suite verifies tool availability gates and
+the Gemini live device-action round trip.
+
+Before publishing Android artifacts, the release workflow requires the configured
+authenticated backend to advertise protocol 1, `app.ui` and all six operations
+at `/v1/ui`. Deploy the compatible backend first. Native runtime readiness is
+verified for the active account; a failed probe gives a visible recovery message
+instead of advertising an unavailable tool. These checks prevent the covered
+regressions; they do not establish that every future custom gesture or external
+Android screen is automatically operable.
