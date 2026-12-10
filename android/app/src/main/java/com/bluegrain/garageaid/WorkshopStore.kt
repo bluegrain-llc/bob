@@ -48,7 +48,7 @@ internal data class WorkshopDocument(val clients: List<WorkshopClient> = emptyLi
 internal class WorkshopStore(context: Context, account: String) {
     private val file = AtomicFile(File(context.filesDir, "workshop/${MessageDigest.getInstance("SHA-256").digest(account.toByteArray()).joinToString("") { "%02x".format(it) }}.json"))
     fun load(): WorkshopDocument = synchronized(lock) { read() }
-    private fun read() = if (file.baseFile.exists()) WorkshopDocument.from(JSONObject(file.openRead().use { it.readBytes().toString(Charsets.UTF_8) })) else WorkshopDocument()
+    private fun read() = if (file.baseFile.exists() || File(file.baseFile.path + ".bak").exists()) WorkshopDocument.from(JSONObject(file.openRead().use { it.readBytes().toString(Charsets.UTF_8) })) else WorkshopDocument()
     fun update(change: (WorkshopDocument) -> WorkshopDocument): WorkshopDocument = synchronized(lock) {
         val next = change(read()); check(file.baseFile.parentFile!!.mkdirs() || file.baseFile.parentFile!!.isDirectory)
         val output = file.startWrite()

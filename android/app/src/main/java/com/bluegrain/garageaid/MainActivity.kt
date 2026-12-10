@@ -376,11 +376,12 @@ class MainActivity : ComponentActivity() {
         val state by GarageAidRuntime.state.collectAsStateWithLifecycle()
         LaunchedEffect(state.running, state.status) { if(state.running && (state.status.startsWith("Asleep") || state.status.startsWith("Listening"))) queuedCommand?.let { queuedCommand = null; awakeCommand(it) } }
         var pinned by rememberSaveable(page) { mutableStateOf(false) }
-        val protected = pinned || setting != null || showSettings || page in setOf("vehicles", "diagnostics", "saved-scans", "metrics", "obd-connection", "voice-check", "camera-recovery", "storage", "connections", "clients", "worklog")
+        var workbenchTask by remember(prefs.accountKey, page) { mutableStateOf("") }
+        val protected = workbenchTask.isNotBlank() || pinned || setting != null || showSettings || page in setOf("vehicles", "diagnostics", "saved-scans", "metrics", "obd-connection", "voice-check", "camera-recovery", "storage", "connections", "clients", "worklog")
         val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-        DisposableEffect(page, protected, lifecycle, prefs.accountKey) {
+        DisposableEffect(page, protected, workbenchTask, lifecycle, prefs.accountKey) {
             val owner = prefs.accountKey
-            fun sync() { if(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) WorkbenchFocus.set(page, protected, owner) else WorkbenchFocus.clear(owner) }
+            fun sync() { if(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) WorkbenchFocus.set(page, protected, owner, workbenchTask) else WorkbenchFocus.clear(owner) }
             val observer = androidx.lifecycle.LifecycleEventObserver { _, _ -> sync() }
             lifecycle.addObserver(observer); sync()
             onDispose { lifecycle.removeObserver(observer); WorkbenchFocus.clear(owner) }
@@ -417,6 +418,10 @@ class MainActivity : ComponentActivity() {
         Surface(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             val expanded = maxWidth >= 840.dp
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val navigationHeight = 80.dp * density.fontScale.coerceAtLeast(1f)
+            val imeVisible = WindowInsets.ime.getBottom(density) > 0
+            val navigationLabelWidth = (maxWidth / destinations.size - 12.dp).coerceAtLeast(48.dp)
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     if(page !in setOf("home", "vehicles", "metrics", "obd-connection", "saved-scans")) GarageAidIconButton(R.drawable.ui_back, "Back", ::goBack)
@@ -439,7 +444,7 @@ class MainActivity : ComponentActivity() {
                             CompositionLocalProvider(LocalTaskWorkspace provides true) {
                             savedPages.SaveableStateProvider("${prefs.accountKey}:$page") {
                                 when(page) {
-                                    "home", "clients", "worklog", "tools" -> WorkbenchScreen(prefs, page, ::navigate)
+                                    "home", "clients", "worklog", "tools" -> WorkbenchScreen(prefs, page, ::navigate) { workbenchTask = it }
                                     "vehicles" -> VehiclesScreen(prefs, ::goBack, {}, foreground = setting == null && !showSettings)
                                     "diagnostics", "saved-scans" -> DiagnosticsWorkspace(prefs, page == "saved-scans", ::navigate)
                                     "metrics" -> ObdMetricsWorkspace(prefs, initialSession = metricSession, dismiss = ::goBack, openConnection = { navigate("obd-connection") })
@@ -455,16 +460,20 @@ class MainActivity : ComponentActivity() {
                                         AttachmentTray(state, state.importingAttachments, ::detachFile)
                                         if(aiEnabled) { if(typing) Composer(state,prefs,::awakeCommand) else Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { OutlinedButton({ typing = true }) { Text("Type a question") }; TextButton(::pickFiles) { Text("Attach files") } } }
                                     }
-                                    else -> WorkbenchScreen(prefs,"home",::navigate)
+                                    else -> WorkbenchScreen(prefs,"home",::navigate) { workbenchTask = it }
                                 }
                             }
                             }
                         }
                     }
                 }
-                if(!expanded && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0) NavigationBar { destinations.forEach { d -> NavigationBarItem(selectedDestination == d.id, { navigate(d.id) }, icon = { GarageAidIcon(d.icon,d.label) }, label = { Text(d.label) }) } }
+                if(!expanded && !imeVisible) NavigationBar(Modifier.heightIn(min = navigationHeight)) { destinations.forEach { d ->
+                    NavigationBarItem(selectedDestination == d.id, { navigate(d.id) }, icon = { GarageAidIcon(d.icon,d.label) }, label = {
+                        Text(d.label, modifier = Modifier.widthIn(max = navigationLabelWidth), style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    })
+                } }
             }
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if(expanded) 8.dp else 88.dp))
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if(expanded || imeVisible) 8.dp else navigationHeight + 8.dp))
         }
         }
         if(state.pendingConfirmation) AlertDialog(onDismissRequest = { command("cancel") }, title = { Text("Confirm deletion") }, text = { Text(state.status) }, confirmButton = { TextButton({ awakeCommand("Confirm deletion") }) { Text("Delete") } }, dismissButton = { TextButton({ awakeCommand("cancel") }) { Text("Cancel") } })

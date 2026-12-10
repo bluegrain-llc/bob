@@ -115,7 +115,9 @@ class WorkbenchDeviceTest {
         assertEquals(1,WorkbenchActions.execute(context,prefs,"vehicles.list",JSONObject(),"List my cars").getLong("draft_revision") - initial)
         assertThrows(IllegalStateException::class.java) { WorkbenchActions.execute(context,prefs,"vehicles.save",JSONObject().put("draft_revision",initial),"Save car") }
         WorkbenchActions.execute(context,prefs,"app.navigate",JSONObject().put("destination","vehicles"),"Open Cars")
-        node(By.text("Add car")); node(By.text("Toyota")); shot("assisted-car-form")
+        node(By.text("Add car"))
+        repeat(4) { device.findObjects(By.scrollable(true)).firstOrNull()?.scroll(Direction.UP,.8f) }
+        node(By.text("Toyota")); shot("assisted-car-form")
         assertFalse(device.hasObject(By.text("Assistant"))); assertFalse(device.hasObject(By.text("Paste")))
         val revision = draftStore.revision
         assertEquals(result.getLong("draft_revision"), revision)
@@ -147,7 +149,25 @@ class WorkbenchDeviceTest {
         navigate("sessions"); tap("Earlier inspection"); node(By.text("Retained inspection evidence."))
         assertFalse(GarageAidRuntime.state.value.running); assertFalse(device.hasObject(By.text("Talk"))); assertFalse(device.hasObject(By.text("Type a question")))
         shot("free-conversation")
+        val store = WorkshopStore(context,prefs.accountKey)
+        val client = WorkshopClient(UUID.randomUUID().toString(), "Retained client")
+        store.update { it.copy(clients = listOf(client)) }
+        val file = File(context.filesDir,"workshop/${CarKnowledgeStore.sha(prefs.accountKey.toByteArray())}.json")
+        assertTrue(file.renameTo(File(file.path + ".bak")))
+        assertEquals(listOf(client),store.load().clients)
         assertTrue(WorkshopStore(context,"different-account-${UUID.randomUUID()}").load().clients.isEmpty())
+    }
+
+    @Test fun nestedHomeJobFormProtectsFocusAndPreservesItsDraft() = fixture(true) { prefs ->
+        tap("Workshop"); tap("New job")
+        field("Title / concern", "Protected home draft")
+        val focus = WorkbenchFocus.context(prefs.accountKey)
+        assertEquals("home",focus.getString("page")); assertEquals("job-form",focus.getString("task")); assertTrue(focus.getBoolean("protected"))
+        val kept = WorkbenchActions.execute(context,prefs,"app.navigate",JSONObject().put("destination","vehicles"),"List my cars in the background")
+        assertFalse(kept.getBoolean("opened")); node(By.text("Protected home draft"))
+        WorkbenchActions.execute(context,prefs,"app.navigate",JSONObject().put("destination","vehicles"),"Open Cars")
+        node(By.text("Add car"))
+        assertEquals("Protected home draft",WorkshopStore(context,prefs.accountKey).load().draft("job:new").getString("title"))
     }
 
 }

@@ -185,3 +185,30 @@ other identities default to free. Operators manage `account_access(owner, ai)` i
 the existing private SQLite database. Explicit zero values survive restarts.
 There is no client-side subscription switch, checkout or billing integration.
 Never expose provider keys or the private database through the preview server.
+
+### Native verification for 0.11.0
+
+The native workbench device checks pass on a 411dp phone, the same phone in dark
+mode at 130% text, and a 1280×800dp tablet with navigation rail. They exercise real
+Personal/Workshop switching, retained car drafts, client/job/work-entry saves,
+protected background car actions, explicit navigation, stale and repeated save
+rejection, free readable history and paid continuation. A synthetic interrupted
+atomic-file write restores the workshop backup, and another account sees no
+records. The direct image-picker/OCR/review/cancellation check and latest compact
+metrics interaction check pass on the phone. These are isolated emulator fixtures,
+not physical vehicle or camera qualification.
+
+Debug app and instrumentation builds, all 247 Android JVM tests, Android lint,
+the pinned OBD SDK check, backend formatting and Clippy pass. Backend tests report
+137 unit and 107 integration passes; 21 existing optional tests remain ignored.
+Browser no-popup checks pass at 390px and 1440px. Release metadata checks pass for
+0.11.0 with Android version code 34. Live paid speech, physical OCR accuracy and
+TalkBack have not been qualified by this change’s emulator checks.
+
+The native finish review identified three corrections: nested job editors opened
+from Home now publish their task/protection state to the shared focus context;
+compact navigation bounds each label, allows two lines and grows with system text
+size; empty client Cars and Work history sections explain the next action. The
+new nested-editor device check verifies blocked unsolicited navigation, explicit
+navigation override and retained job draft. Native colors, typography roles,
+ordinary task forms and fixed car-save controls remain unchanged.

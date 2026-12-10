@@ -32,7 +32,7 @@ import java.util.UUID
     }
 }
 
-@Composable internal fun WorkbenchScreen(prefs: GarageAidPreferences, root: String, navigate: (String) -> Unit) {
+@Composable internal fun WorkbenchScreen(prefs: GarageAidPreferences, root: String, navigate: (String) -> Unit, onTaskChanged: (String) -> Unit = {}) {
     val context = LocalContext.current.applicationContext
     val account = prefs.accountKey
     val store = remember(account) { WorkshopStore(context, account) }
@@ -44,6 +44,7 @@ import java.util.UUID
     var selected by rememberSaveable(account, root) { mutableStateOf("") }
     var search by rememberSaveable(account, root) { mutableStateOf("") }
     var filter by rememberSaveable(account, root) { mutableStateOf("All") }
+    DisposableEffect(account, root, route) { onTaskChanged(route); onDispose { onTaskChanged("") } }
     val workshop = prefs.appView == AppView.WORKSHOP
     fun reload() { try { doc = store.load(); cars = VehicleStore(context, account).vehicles(); error = "" } catch (_: Exception) { error = "Could not open saved work. Your data is kept. Try again." } }
     LaunchedEffect(account, change) { reload() }
@@ -73,10 +74,14 @@ import java.util.UUID
                     OutlinedButton({ route = "client-form" }) { Text("Edit client") }
                     Button({ store.saveDraft("job:new", JSONObject().put("client_id", client.id).put("status", "Open")); selected = ""; route = "job-form" }) { Text("New job") }
                     Text("Cars", style = MaterialTheme.typography.titleMedium)
-                    cars.filter { doc.carClients[it.id] == client.id }.forEach { c -> WorkbenchRow(c.name, c.year.toString()) { prefs.workingVehicleId = c.id; navigate("vehicles") } }
+                    val linkedCars = cars.filter { doc.carClients[it.id] == client.id }
+                    if(linkedCars.isEmpty()) Text("No linked cars. Add a car or assign a saved car to this client.")
+                    linkedCars.forEach { c -> WorkbenchRow(c.name, c.year.toString()) { prefs.workingVehicleId = c.id; navigate("vehicles") } }
                     OutlinedButton({ store.saveDraft("new_car_client", JSONObject().put("client", client.id)); navigate("vehicles") }) { Text("Add or link a car") }
                     Text("Work history", style = MaterialTheme.typography.titleMedium)
-                    doc.jobs.filter { it.clientId == client.id }.forEach { JobRow(it) }
+                    val clientJobs = doc.jobs.filter { it.clientId == client.id }
+                    if(clientJobs.isEmpty()) Text("No work recorded. Create a job to start this client’s work history.")
+                    clientJobs.forEach { JobRow(it) }
                 }
                 "job-form" -> WorkshopForm(store, "job:${selected.ifBlank { "new" }}", job?.json() ?: JSONObject().put("status", "Open"), listOf("title" to "Title / concern", "notes" to "Notes (optional)"), buildMap {
                     if (workshop) put("client_id", "Client (optional)" to (listOf("" to "No client assigned") + doc.clients.map { it.id to it.name }))
