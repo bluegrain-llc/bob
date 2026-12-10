@@ -20,5 +20,8 @@ voice/local playback are focused destinations. Onboarding retains its own
 illustrated guide header/progress and readable continuation controls. Browser
 proposal tables remain historical rather than exact native parity claims.
 Native software/emulator checks are recorded in docs/design/ui-unification.md;
-independent native finish review remains pending. No physical hardware or full
+the independent native finish review found one system-bar contrast issue. The
+selected app theme now determines system icon contrast; same-path phone and
+tablet recaptures scored resolved with `disposition: ship`, limited to that fix.
+The specialized reviewer was unavailable; a fresh general reviewer substituted. No physical hardware or full
 accessibility qualification is inferred from these checks.

@@ -340,6 +340,19 @@ flow, all four local-media device checks (photo, narrated video, explicit start/
 permission recovery, Back finalization, limits and recreation), JVM unit tests,
 Android build and lint. These are software/emulator checks;
 no physical USB/OBD qualification, full TalkBack conformance or exhaustive native
-large-font/dark-theme coverage is claimed. The independent native finish review
-is pending; earlier browser `ship` dispositions cover only their scored browser
-corrections and do not substitute for that verdict.
+large-font/dark-theme coverage is claimed. The independent native finish review found one contrast issue: the app's Dark
+appearance left Android status-bar icons dark when the system appearance was
+Light. MainActivity now derives system-bar icon appearance from the selected app
+theme. The original phone and tablet captures were replaced and rescored:
+`disposition: ship`, no correction-batch regressions. This final verdict covers
+that scored status-bar fix, not a new whole-app review. A general fresh-context
+reviewer substituted for the unavailable specialized Impeccable reviewer.
+
+Final local results: 247 JVM tests, eight UI tooling tests, Android debug and
+instrumentation builds, lint, native catalog (952 definitions) and pinned OBD SDK
+checks passed. Integrated phone unification and four UI filesystem checks passed;
+the final phone/tablet unification recaptures and the separate settings
+recreation/cancel/theme check passed. All four local photo/video device scenarios
+passed with the emulator's virtual camera and audio. Native captures are retained
+locally under `.impeccable/review/native-unification/`. Browser review dispositions
+above remain separate from this native evidence.

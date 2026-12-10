@@ -26,7 +26,12 @@ class SettingsPagesDeviceTest {
         fun idle() { instrumentation.waitForIdleSync(); device.waitForIdle(600); Thread.sleep(200) }
         fun tap(label: String) {
             repeat(5) {
-                val node = device.findObject(By.text(label)) ?: device.wait(Until.findObject(By.desc(label)), 5000)
+                val deadline = android.os.SystemClock.uptimeMillis() + 5000
+                var node = device.findObject(By.text(label)) ?: device.findObject(By.desc(label))
+                while (node == null && android.os.SystemClock.uptimeMillis() < deadline) {
+                    Thread.sleep(100)
+                    node = device.findObject(By.text(label)) ?: device.findObject(By.desc(label))
+                }
                 assertNotNull("Missing $label", node)
                 try {
                     val bounds = node!!.visibleBounds
