@@ -73,8 +73,8 @@ private val GarageAidDark = darkColorScheme(primary=Color(0xFFAFC6FF), onPrimary
     background=Color(0xFF111821), surface=Color(0xFF111821), onSurface=Color(0xFFE2E8F3),
     onSurfaceVariant=Color(0xFFB7C3D7), surfaceContainer=Color(0xFF202A38),
     surfaceContainerLow=Color(0xFF18212E), outlineVariant=Color(0xFF3D495C), error=Color(0xFFFFB3BC))
-@Composable fun GarageAidTheme(content:@Composable ()->Unit) {
-    MaterialTheme(colorScheme=if(isSystemInDarkTheme()) GarageAidDark else GarageAidLight, content=content)
+@Composable fun GarageAidTheme(appearance: String = "system", content:@Composable ()->Unit) {
+    MaterialTheme(colorScheme=if(appearance == "dark" || appearance == "system" && isSystemInDarkTheme()) GarageAidDark else GarageAidLight, content=content)
 }
 @Composable internal fun GarageAidIcon(@DrawableRes icon:Int, label:String?=null, modifier:Modifier=Modifier) {
     Icon(painterResource(icon),label,modifier.size(24.dp))
@@ -82,14 +82,25 @@ private val GarageAidDark = darkColorScheme(primary=Color(0xFFAFC6FF), onPrimary
 @Composable internal fun GarageAidIconButton(@DrawableRes icon:Int,label:String,onClick:()->Unit,enabled:Boolean=true) {
     IconButton(onClick,enabled=enabled,modifier=Modifier.size(48.dp)) { GarageAidIcon(icon,label) }
 }
-/** Navigation stays in one shared row; task content supplies its own title and actions. */
+internal class WorkspaceTitles {
+    private val entries = mutableStateListOf<Pair<Any, String>>()
+    val title: String get() = entries.lastOrNull()?.second ?: "GarageAid"
+    fun add(key: Any, title: String) { entries.add(key to title) }
+    fun remove(key: Any) { entries.removeAll { it.first === key } }
+}
+internal val LocalWorkspaceTitles = staticCompositionLocalOf<WorkspaceTitles?> { null }
+
+/** Navigation and the current task title share one toolbar. */
 @Composable internal fun WorkspaceTopBar(
     onBack: (() -> Unit)? = null, pinned: Boolean? = null, onPin: (Boolean) -> Unit = {},
+    title: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         if(onBack != null) GarageAidIconButton(R.drawable.ui_back, "Back", onBack)
-        Spacer(Modifier.weight(1f))
+        if(title != null) Text(title, Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() },
+            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        else Spacer(Modifier.weight(1f))
         actions()
         if(pinned != null) IconToggleButton(checked = pinned, onCheckedChange = onPin, modifier = Modifier.size(48.dp),
             colors = IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = MaterialTheme.colorScheme.primaryContainer, checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer)) {
@@ -99,15 +110,21 @@ private val GarageAidDark = darkColorScheme(primary=Color(0xFFAFC6FF), onPrimary
     HorizontalDivider()
 }
 
-@Composable internal fun PageBar(title:String,onBack:(()->Unit)?=null,subtitle:String?=null,actions:@Composable RowScope.()->Unit={}) {
+@Composable internal fun PageBar(title:String,onBack:(()->Unit)?=null,subtitle:String?=null,actions:(@Composable RowScope.()->Unit)?=null) {
     // The shared toolbar dispatches Android Back, including the innermost visible task.
     androidx.activity.compose.BackHandler(onBack != null) { onBack?.invoke() }
-    Row(Modifier.fillMaxWidth().heightIn(min=72.dp).padding(start=24.dp,end=12.dp),verticalAlignment=Alignment.CenterVertically) {
+    val workspaceTitles = LocalWorkspaceTitles.current
+    if (workspaceTitles != null) DisposableEffect(workspaceTitles, title) {
+        val key = Any()
+        workspaceTitles.add(key, title)
+        onDispose { workspaceTitles.remove(key) }
+    }
+    if (workspaceTitles == null || subtitle != null || actions != null) Row(Modifier.fillMaxWidth().heightIn(min=if(workspaceTitles == null) 72.dp else 48.dp).padding(start=24.dp,end=12.dp),verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical=12.dp)) {
-            Text(title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis)
+            if(workspaceTitles == null) Text(title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis)
             if(subtitle!=null)Text(subtitle,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=4.dp))
         }
-        actions()
+        actions?.invoke(this)
     }
 }
 /** A single task heading with bounded, scrollable content on phones and tablets. */
@@ -254,36 +271,15 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
     Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         Surface(shape=RoundedCornerShape(28.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.weight(1f)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
-                androidx.compose.foundation.text.BasicTextField(text,{text=it;prefs.draft(state.selectedDialog,it)},modifier=Modifier.weight(1f).focusRequester(focus).padding(horizontal=16.dp,vertical=14.dp).heightIn(max=140.dp),textStyle=MaterialTheme.typography.bodyLarge.copy(color=MaterialTheme.colorScheme.onSurface),cursorBrush=SolidColor(if(isSystemInDarkTheme()) Color.White else MaterialTheme.colorScheme.onSurface),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={send()}),decorationBox={inner->if(text.isEmpty())Text("Ask GarageAid…",color=MaterialTheme.colorScheme.onSurfaceVariant);inner()})
+                androidx.compose.foundation.text.BasicTextField(text,{text=it;prefs.draft(state.selectedDialog,it)},modifier=Modifier.weight(1f).focusRequester(focus).padding(horizontal=16.dp,vertical=14.dp).heightIn(max=140.dp),textStyle=MaterialTheme.typography.bodyLarge.copy(color=MaterialTheme.colorScheme.onSurface),cursorBrush=SolidColor(MaterialTheme.colorScheme.onSurface),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={send()}),decorationBox={inner->if(text.isEmpty())Text("Ask GarageAid…",color=MaterialTheme.colorScheme.onSurfaceVariant);inner()})
             }
         }
         FilledIconButton(onClick={send()},enabled=canSend&&text.isNotBlank(),modifier=Modifier.size(56.dp)){GarageAidIcon(R.drawable.ui_send,"Send question")}
     }
 }
 
-@Composable internal fun Configuration(prefs:GarageAidPreferences,revision:Int,onSetting:(String)->Unit) {
-    @Suppress("UNUSED_VARIABLE") val refresh=revision
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=24.dp,vertical=12.dp)) {
-        SectionTitle("App")
-        SettingRow(R.drawable.ui_settings,"App view",prefs.appView?.label ?: "Choose a view",{onSetting("app-view")})
-        Spacer(Modifier.height(32.dp));SectionTitle("Voice")
-        SettingRow(R.drawable.ui_mic,"Helper name",prefs.helperName,{onSetting("helper-name")})
-        if (prefs.voiceProvider == VoiceProvider.LOCAL) SettingRow(R.drawable.ui_mic,"Speech recognition",prefs.transcriptionEngine.label,{onSetting("recognition")})
-        SettingRow(R.drawable.ui_chat,"GarageAid voice",if (prefs.voiceProvider == VoiceProvider.GEMINI_LIVE) "AI service · Paid" else "Local · English · ${prefs.ttsRate}×",{onSetting("tts")})
-        SettingRow(R.drawable.ui_mic,"Check voice","Microphone, speech volume and local fallback",{onSetting("voice-check")})
-        TextButton(onClick={onSetting("local-voice")}) { Text("Enable local voice commands") }
-        Spacer(Modifier.height(32.dp));SectionTitle("Camera")
-        SettingRow(R.drawable.ui_devices,"Cameras and devices","Photo and video sources",{onSetting("devices")})
-        SettingRow(R.drawable.ui_video,"Video limits","${prefs.recordingSeconds} seconds · ${prefs.recordingMiB} MB",{onSetting("limits")})
-        SettingRow(R.drawable.ui_photo,"Recover camera","Check access or select an available view",{onSetting("camera-recovery")})
-        SettingRow(R.drawable.ui_media,"Recording space","Review working space and saved media",{onSetting("storage")})
-        Spacer(Modifier.height(32.dp));SectionTitle("OBD")
-        SettingRow(R.drawable.ui_obd,"Connect OBD dongle","Bluetooth, Wi-Fi or USB · Pairing help",{onSetting("obd")})
-        Spacer(Modifier.height(32.dp));SectionTitle("Connection")
-        SettingRow(R.drawable.ui_devices,"Check connections","Dongle access and AI availability are separate",{onSetting("connections")})
-        SettingRow(R.drawable.ui_settings,"Server","Address and access token",{onSetting("server")})
-        TextButton(onClick={onSetting("voice-config")},modifier=Modifier.padding(top=24.dp)){GarageAidIcon(R.drawable.ui_mic);Spacer(Modifier.width(12.dp));Text("Configure by voice")}
-    }
+@Composable internal fun Configuration(prefs:GarageAidPreferences,revision:Int,cameraLabel:String,onSetting:(String)->Unit) {
+    SettingsOverview(prefs, revision, cameraLabel, onSetting)
 }
 
 @Composable internal fun Dialogs(state:GarageAidState,onSelect:(String)->Unit,onNew:(String)->Unit,onClose:(String)->Unit,onDelete:(String)->Unit,onSearch:(String)->Unit,onBack:()->Unit) {

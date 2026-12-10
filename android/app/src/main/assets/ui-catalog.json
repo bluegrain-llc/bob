@@ -34,12 +34,12 @@
     {
       "source": "GarageAidUi.kt",
       "page": "/shared",
-      "widgets": 79
+      "widgets": 63
     },
     {
       "source": "MainActivity.kt",
       "page": "/shared",
-      "widgets": 127
+      "widgets": 112
     },
     {
       "source": "ObdDataView.kt",
@@ -85,6 +85,11 @@
       "source": "RecoveryUi.kt",
       "page": "/shared",
       "widgets": 27
+    },
+    {
+      "source": "SettingsUi.kt",
+      "page": "/settings",
+      "widgets": 70
     },
     {
       "source": "SetupGuide.kt",
@@ -1423,6 +1428,17 @@
       "definition_id": "f45a95cd9281"
     },
     {
+      "path": "/home/definitions/workspacetopbar/text~0313461a4f61",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in WorkspaceTopBar; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/home",
+      "mounted": false,
+      "source": "GarageAidUi.kt",
+      "definition_id": "0313461a4f61"
+    },
+    {
       "path": "/home/definitions/workspacetopbar/unpin-ui-pin-ui~85d89bce763d",
       "name": "Unpin UI / Pin UI",
       "type": "definition",
@@ -1654,7 +1670,7 @@
       "definition_id": "ba84f20b3efd"
     },
     {
-      "path": "/library/conversation/definitions/composer/ask-garageaid~45a6010acf37",
+      "path": "/library/conversation/definitions/composer/ask-garageaid~aa7431ff13b1",
       "name": "Ask GarageAid…",
       "type": "definition",
       "widget_type": "container",
@@ -1662,10 +1678,10 @@
       "open_path": "/library/conversation",
       "mounted": false,
       "source": "GarageAidUi.kt",
-      "definition_id": "45a6010acf37"
+      "definition_id": "aa7431ff13b1"
     },
     {
-      "path": "/library/conversation/definitions/composer/ask-garageaid~c80cad0e00f8",
+      "path": "/library/conversation/definitions/composer/ask-garageaid~bce4f258e274",
       "name": "Ask GarageAid…",
       "type": "definition",
       "widget_type": "field",
@@ -1673,7 +1689,7 @@
       "open_path": "/library/conversation",
       "mounted": false,
       "source": "GarageAidUi.kt",
-      "definition_id": "c80cad0e00f8"
+      "definition_id": "bce4f258e274"
     },
     {
       "path": "/library/conversation/definitions/composer/ask-garageaid~770be07b32fe",
@@ -1696,193 +1712,6 @@
       "mounted": false,
       "source": "GarageAidUi.kt",
       "definition_id": "45ee3bcc90ec"
-    },
-    {
-      "path": "/settings/definitions/configuration/vertical-scroll~8b94f7ccded0",
-      "name": "vertical Scroll",
-      "type": "definition",
-      "widget_type": "scroll",
-      "description": "vertical Scroll. Native scroll in Configuration; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "GarageAidUi.kt",
-      "definition_id": "8b94f7ccded0"
-    },
-    {
-      "path": "/settings/definitions/configuration/choose-a-view~9616b25b510b",
-      "name": "Choose a view",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Choose a view. Native button in Configuration; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "GarageAidUi.kt",
-      "definition_id": "9616b25b510b"
-    },
-    {
-      "path": "/settings/definitions/configuration/helper-name-helper-name~e81daf2e610a",
-      "name": "Helper name / helper-name",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Helper name / helper-name. Native button in Configuration; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "GarageAidUi.kt",
-      "definition_id": "e81daf2e610a"
-    },
-    {
-      "path": "/settings/definitions/configuration/recognition~eb4a66a419b9",
-      "name": "recognition",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "recognition. Native button in Configuration; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "GarageAidUi.kt",
-      "definition_id": "eb4a66a419b9"
-    },
-    {
-      "path": "/settings/definitions/configuration/garageaid-voice-ai-service-paid~26d6bbf90024",
-      "name": "GarageAid voice / AI service · Paid",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "GarageAid voice / AI service · Paid. Native button in Configuration; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "GarageAidUi.kt",
-      "definition_id": "26d6bbf90024"
-    },
-    {
-      "path": "/settings/definitions/configuration/check-voice-microphone-speech-volume-and-local-fallback~71abd20ede1a",
-      "name": "Check voice / Microphone, speech volume and local fallback",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Check voice / Microphone, speech volume and local fallback. Native button in Configuration; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "GarageAidUi.kt",
-      "definition_id": "71abd20ede1a"
-    },
-    {
-      "path": "/settings/definitions/configuration/enable-local-voice-commands~7a312d92f053",
-      "name": "Enable local voice commands",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Enable local voice commands. Native button in Configuration; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "GarageAidUi.kt",
-      "definition_id": "7a312d92f053"
-    },
-    {
-      "path": "/settings/definitions/configuration/enable-local-voice-commands~fb707dfde01f",
-      "name": "Enable local voice commands",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Enable local voice commands. Native text in Configuration; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "GarageAidUi.kt",
-      "definition_id": "fb707dfde01f"
-    },
-    {
-      "path": "/settings/definitions/configuration/cameras-and-devices-photo-and-video-sources~4cb3607c2bfa",
-      "name": "Cameras and devices / Photo and video sources",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Cameras and devices / Photo and video sources. Native button in Configuration; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "GarageAidUi.kt",
-      "definition_id": "4cb3607c2bfa"
-    },
-    {
-      "path": "/settings/definitions/configuration/video-limits-dynamic-seconds-dynamic-mb~0e1609f85ed2",
-      "name": "Video limits / {dynamic} seconds · {dynamic} MB",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Video limits / {dynamic} seconds · {dynamic} MB. Native button in Configuration; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "GarageAidUi.kt",
-      "definition_id": "0e1609f85ed2"
-    },
-    {
-      "path": "/settings/definitions/configuration/recover-camera-check-access-or-select-an-available-view~5b78c75f6bd0",
-      "name": "Recover camera / Check access or select an available view",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Recover camera / Check access or select an available view. Native button in Configuration; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "GarageAidUi.kt",
-      "definition_id": "5b78c75f6bd0"
-    },
-    {
-      "path": "/settings/definitions/configuration/recording-space-review-working-space-and-saved-media~755278b745cb",
-      "name": "Recording space / Review working space and saved media",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Recording space / Review working space and saved media. Native button in Configuration; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "GarageAidUi.kt",
-      "definition_id": "755278b745cb"
-    },
-    {
-      "path": "/settings/definitions/configuration/connect-obd-dongle-bluetooth-wi-fi-or-usb-pairing-help~dcc8d0dec1a2",
-      "name": "Connect OBD dongle / Bluetooth, Wi-Fi or USB · Pairing help",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Connect OBD dongle / Bluetooth, Wi-Fi or USB · Pairing help. Native button in Configuration; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "GarageAidUi.kt",
-      "definition_id": "dcc8d0dec1a2"
-    },
-    {
-      "path": "/settings/definitions/configuration/check-connections-dongle-access-and-ai-availability-are-separate~b24a9b49fa27",
-      "name": "Check connections / Dongle access and AI availability are separate",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Check connections / Dongle access and AI availability are separate. Native button in Configuration; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "GarageAidUi.kt",
-      "definition_id": "b24a9b49fa27"
-    },
-    {
-      "path": "/settings/definitions/configuration/server-address-and-access-token~c5d330ce8ff3",
-      "name": "Server / Address and access token",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Server / Address and access token. Native button in Configuration; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "GarageAidUi.kt",
-      "definition_id": "c5d330ce8ff3"
-    },
-    {
-      "path": "/settings/definitions/configuration/configure-by-voice~5d870434c080",
-      "name": "Configure by voice",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Configure by voice. Native button in Configuration; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "GarageAidUi.kt",
-      "definition_id": "5d870434c080"
-    },
-    {
-      "path": "/settings/definitions/configuration/configure-by-voice~e78c5afa3e9b",
-      "name": "Configure by voice",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Configure by voice. Native text in Configuration; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "GarageAidUi.kt",
-      "definition_id": "e78c5afa3e9b"
     },
     {
       "path": "/library/conversations/definitions/dialogs/find-dialog~e534524a82e3",
@@ -2292,7 +2121,7 @@
       "definition_id": "cb3c600388fc"
     },
     {
-      "path": "/home/definitions/garageaidscreen/finish-type-a-question-attach-files~719f65562373",
+      "path": "/home/definitions/garageaidscreen/finish-type-a-question-attach-files~cb619a37f2f0",
       "name": "Finish / Type a question / Attach files",
       "type": "definition",
       "widget_type": "container",
@@ -2300,40 +2129,29 @@
       "open_path": "/home",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "719f65562373"
+      "definition_id": "cb619a37f2f0"
     },
     {
-      "path": "/home/definitions/garageaidscreen/dynamic-sleep-dynamic-wake-up~4fede4bae424",
-      "name": "{dynamic}, sleep / {dynamic}, wake up",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "{dynamic}, sleep / {dynamic}, wake up. Native button in GarageAidScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/home",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "4fede4bae424"
-    },
-    {
-      "path": "/home/definitions/garageaidscreen/stop-talk~239abd8c1b70",
+      "path": "/home/definitions/garageaidscreen/stop-talk~7a973361ab98",
       "name": "Stop / Talk",
       "type": "definition",
-      "widget_type": "text",
-      "description": "Stop / Talk. Native text in GarageAidScreen; inspect the mounted page for its current state and exact instance.",
+      "widget_type": "button",
+      "description": "Stop / Talk. Native button in GarageAidScreen; inspect the mounted page for its current state and exact instance.",
       "open_path": "/home",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "239abd8c1b70"
+      "definition_id": "7a973361ab98"
     },
     {
-      "path": "/home/definitions/garageaidscreen/configuration-configuration~2e2f1d869c80",
-      "name": "Configuration / configuration",
+      "path": "/home/definitions/garageaidscreen/settings-configuration~2ff360be9d88",
+      "name": "Settings / configuration",
       "type": "definition",
       "widget_type": "button",
-      "description": "Configuration / configuration. Native button in GarageAidScreen; inspect the mounted page for its current state and exact instance.",
+      "description": "Settings / configuration. Native button in GarageAidScreen; inspect the mounted page for its current state and exact instance.",
       "open_path": "/home",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "2e2f1d869c80"
+      "definition_id": "2ff360be9d88"
     },
     {
       "path": "/home/definitions/garageaidscreen/recording-video-with-audio-saving-video~050c169f498e",
@@ -2765,39 +2583,6 @@
       "definition_id": "165f90ed50cf"
     },
     {
-      "path": "/settings/helper-name/definitions/helpernamedialog/welcome-to-garageaid-stop-and-save-the-video-before-changing-the-helpe~1c5fcc915a42",
-      "name": "Welcome to GarageAid / Stop and save the video before changing the helper name. / Listening will stop when you save the new name.",
-      "type": "definition",
-      "widget_type": "page",
-      "description": "Welcome to GarageAid / Stop and save the video before changing the helper name. / Listening will stop when you save the new name.. Native page in HelperNameDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/helper-name",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "1c5fcc915a42"
-    },
-    {
-      "path": "/settings/helper-name/definitions/helpernamedialog/welcome-to-garageaid-helper-name~1d3ab6cbd2b6",
-      "name": "Welcome to GarageAid / Helper name",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Welcome to GarageAid / Helper name. Native text in HelperNameDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/helper-name",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "1d3ab6cbd2b6"
-    },
-    {
-      "path": "/settings/helper-name/definitions/helpernamedialog/vertical-scroll~11f160f6e375",
-      "name": "vertical Scroll",
-      "type": "definition",
-      "widget_type": "scroll",
-      "description": "vertical Scroll. Native scroll in HelperNameDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/helper-name",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "11f160f6e375"
-    },
-    {
       "path": "/settings/helper-name/definitions/helpernamedialog/stop-and-save-the-video-before-changing-the-helper-name~65bd8fce6faa",
       "name": "Stop and save the video before changing the helper name.",
       "type": "definition",
@@ -2820,7 +2605,7 @@
       "definition_id": "1c66857f483b"
     },
     {
-      "path": "/settings/helper-name/definitions/helpernamedialog/continue~bfbeacdd812b",
+      "path": "/settings/helper-name/definitions/helpernamedialog/continue~b41f2637e578",
       "name": "Continue",
       "type": "definition",
       "widget_type": "button",
@@ -2828,7 +2613,7 @@
       "open_path": "/settings/helper-name",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "bfbeacdd812b"
+      "definition_id": "b41f2637e578"
     },
     {
       "path": "/settings/helper-name/definitions/helpernamedialog/continue-save~70295c26c454",
@@ -2842,7 +2627,7 @@
       "definition_id": "70295c26c454"
     },
     {
-      "path": "/settings/helper-name/definitions/helpernamedialog/cancel~6fd489e18f9c",
+      "path": "/settings/helper-name/definitions/helpernamedialog/cancel~572afe92be87",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -2850,7 +2635,7 @@
       "open_path": "/settings/helper-name",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "6fd489e18f9c"
+      "definition_id": "572afe92be87"
     },
     {
       "path": "/settings/helper-name/definitions/helpernamedialog/cancel~f2f6db2618c0",
@@ -2864,172 +2649,7 @@
       "definition_id": "f2f6db2618c0"
     },
     {
-      "path": "/devices/definitions/devicesscreen/photo-and-video-camera~423479365eb7",
-      "name": "Photo and video camera",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Photo and video camera. Native button in DevicesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/devices",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "423479365eb7"
-    },
-    {
-      "path": "/devices/definitions/devicesscreen/active-camera-dynamic~b39f40d24156",
-      "name": "Active camera: {dynamic}",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Active camera: {dynamic}. Native text in DevicesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/devices",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "b39f40d24156"
-    },
-    {
-      "path": "/devices/definitions/devicesscreen/one-configured-default-for-photos-and-video-ask-to-switch-to-the-front~b7b17a554e78",
-      "name": "One configured default for photos and video. Ask to switch to the front, rear or a connected camera. A used camera is remembered for two minutes after its last use.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "One configured default for photos and video. Ask to switch to the front, rear or a connected camera. A used camera is remembered for two minutes after its last use.. Native text in DevicesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/devices",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "b7b17a554e78"
-    },
-    {
-      "path": "/devices/definitions/devicesscreen/find-cameras~8493a90aa006",
-      "name": "Find cameras",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Find cameras. Native button in DevicesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/devices",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "8493a90aa006"
-    },
-    {
-      "path": "/devices/definitions/devicesscreen/find-cameras~fae985ef09b5",
-      "name": "Find cameras",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Find cameras. Native text in DevicesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/devices",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "fae985ef09b5"
-    },
-    {
-      "path": "/devices/definitions/devicesscreen/usb-camera-access~d34cb686801b",
-      "name": "USB camera access",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "USB camera access. Native button in DevicesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/devices",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "d34cb686801b"
-    },
-    {
-      "path": "/devices/definitions/devicesscreen/usb-camera-access~2fd1e616cc2f",
-      "name": "USB camera access",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "USB camera access. Native text in DevicesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/devices",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "2fd1e616cc2f"
-    },
-    {
-      "path": "/devices/definitions/devicesscreen/phone-and-usb-cameras-are-supported-wireless-ip-cameras-and-parked-hea~233e5beb3fe6",
-      "name": "Phone and USB cameras are supported. Wireless/IP cameras and parked headset integrations are not currently connected.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Phone and USB cameras are supported. Wireless/IP cameras and parked headset integrations are not currently connected.. Native text in DevicesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/devices",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "233e5beb3fe6"
-    },
-    {
-      "path": "/devices/definitions/devicesscreen/connect-obd-dongle-bluetooth-wi-fi-or-usb-pairing-help~e19fae33f8aa",
-      "name": "Connect OBD dongle / Bluetooth, Wi-Fi or USB · Pairing help",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Connect OBD dongle / Bluetooth, Wi-Fi or USB · Pairing help. Native button in DevicesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/devices",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "e19fae33f8aa"
-    },
-    {
-      "path": "/devices/definitions/devicesscreen/photo-and-video-camera-save-camera-cancel~94d5695a8b6c",
-      "name": "Photo and video camera / Save camera / Cancel",
-      "type": "definition",
-      "widget_type": "page",
-      "description": "Photo and video camera / Save camera / Cancel. Native page in DevicesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/devices",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "94d5695a8b6c"
-    },
-    {
-      "path": "/devices/definitions/devicesscreen/photo-and-video-camera~8229af59fb53",
-      "name": "Photo and video camera",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Photo and video camera. Native text in DevicesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/devices",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "8229af59fb53"
-    },
-    {
-      "path": "/devices/definitions/devicesscreen/vertical-scroll~1ef5cf609a1b",
-      "name": "vertical Scroll",
-      "type": "definition",
-      "widget_type": "scroll",
-      "description": "vertical Scroll. Native scroll in DevicesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/devices",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "1ef5cf609a1b"
-    },
-    {
-      "path": "/devices/definitions/devicesscreen/selectable~b3b8034cba20",
-      "name": "selectable",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "selectable. Native choice in DevicesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/devices",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "b3b8034cba20"
-    },
-    {
-      "path": "/devices/definitions/devicesscreen/radio-button~b3ccbfa61632",
-      "name": "Radio Button",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "Radio Button. Native choice in DevicesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/devices",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "b3ccbfa61632"
-    },
-    {
-      "path": "/devices/definitions/devicesscreen/text~6bc000e20b05",
-      "name": "Text",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Text. Native text in DevicesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/devices",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "6bc000e20b05"
-    },
-    {
-      "path": "/devices/definitions/devicesscreen/save-camera~3e060f5b250a",
+      "path": "/devices/definitions/devicesscreen/save-camera~600a2de25b63",
       "name": "Save camera",
       "type": "definition",
       "widget_type": "button",
@@ -3037,7 +2657,7 @@
       "open_path": "/devices",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "3e060f5b250a"
+      "definition_id": "600a2de25b63"
     },
     {
       "path": "/devices/definitions/devicesscreen/save-camera~2ab999c7fdc8",
@@ -3051,7 +2671,7 @@
       "definition_id": "2ab999c7fdc8"
     },
     {
-      "path": "/devices/definitions/devicesscreen/cancel~4f2cde9eb002",
+      "path": "/devices/definitions/devicesscreen/cancel~9f22042b7927",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -3059,7 +2679,7 @@
       "open_path": "/devices",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "4f2cde9eb002"
+      "definition_id": "9f22042b7927"
     },
     {
       "path": "/devices/definitions/devicesscreen/cancel~2b9abed94ca9",
@@ -3073,6 +2693,138 @@
       "definition_id": "2b9abed94ca9"
     },
     {
+      "path": "/devices/definitions/devicesscreen/one-default-camera-for-photos-and-video~58a8cd03e246",
+      "name": "One default camera for photos and video.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "One default camera for photos and video.. Native text in DevicesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/devices",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "58a8cd03e246"
+    },
+    {
+      "path": "/devices/definitions/devicesscreen/if-supportsvideo-id~5489931642ed",
+      "name": "${if(supportsVideo(id)) ",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "${if(supportsVideo(id)) . Native choice in DevicesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/devices",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "5489931642ed"
+    },
+    {
+      "path": "/devices/definitions/devicesscreen/no-available-cameras-found-check-access-or-connect-a-supported-usb-cam~93e0ecb7924b",
+      "name": "No available cameras found. Check access or connect a supported USB camera.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No available cameras found. Check access or connect a supported USB camera.. Native text in DevicesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/devices",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "93e0ecb7924b"
+    },
+    {
+      "path": "/devices/definitions/devicesscreen/configured-camera-dynamic-not-currently-available~e576dd9ec432",
+      "name": "Configured camera: {dynamic} · Not currently available",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Configured camera: {dynamic} · Not currently available. Native text in DevicesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/devices",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "e576dd9ec432"
+    },
+    {
+      "path": "/devices/definitions/devicesscreen/active-camera-dynamic~b39f40d24156",
+      "name": "Active camera: {dynamic}",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Active camera: {dynamic}. Native text in DevicesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/devices",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "b39f40d24156"
+    },
+    {
+      "path": "/devices/definitions/devicesscreen/an-explicit-selection-by-you-or-the-assistant-takes-priority-until-fir~3b05950a4b65",
+      "name": "An explicit selection by you or the assistant takes priority until first use, then for 120 seconds after the last successful use. Recording keeps its camera until it stops. Opening or closing a page never resets the timer.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "An explicit selection by you or the assistant takes priority until first use, then for 120 seconds after the last successful use. Recording keeps its camera until it stops. Opening or closing a page never resets the timer.. Native text in DevicesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/devices",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "3b05950a4b65"
+    },
+    {
+      "path": "/devices/definitions/devicesscreen/finish-the-current-action-before-changing-the-camera~fe8dc2bf1d39",
+      "name": "Finish the current action before changing the camera.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Finish the current action before changing the camera.. Native text in DevicesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/devices",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "fe8dc2bf1d39"
+    },
+    {
+      "path": "/devices/definitions/devicesscreen/check-cameras-and-access~3428377b390b",
+      "name": "Check cameras and access",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Check cameras and access. Native button in DevicesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/devices",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "3428377b390b"
+    },
+    {
+      "path": "/devices/definitions/devicesscreen/check-cameras-and-access~9109995e2fe0",
+      "name": "Check cameras and access",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Check cameras and access. Native text in DevicesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/devices",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "9109995e2fe0"
+    },
+    {
+      "path": "/devices/definitions/devicesscreen/allow-selected-usb-camera~d84c1f473a82",
+      "name": "Allow selected USB camera",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Allow selected USB camera. Native button in DevicesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/devices",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "d84c1f473a82"
+    },
+    {
+      "path": "/devices/definitions/devicesscreen/allow-selected-usb-camera~fa92891c8065",
+      "name": "Allow selected USB camera",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Allow selected USB camera. Native text in DevicesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/devices",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "fa92891c8065"
+    },
+    {
+      "path": "/devices/definitions/devicesscreen/recover-camera-check-permissions-and-available-sources~93d6445700df",
+      "name": "Recover camera / Check permissions and available sources",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Recover camera / Check permissions and available sources. Native button in DevicesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/devices",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "93d6445700df"
+    },
+    {
       "path": "/settings/definitions/settingsheet/vertical-scroll~54529a0f0026",
       "name": "vertical Scroll",
       "type": "definition",
@@ -3084,70 +2836,26 @@
       "definition_id": "54529a0f0026"
     },
     {
-      "path": "/settings/voice/definitions/settingsheet/the-ai-service-transcribes-speech-prepares-an-answer-and-speaks-audio-~794032b04a8c",
-      "name": "The AI service transcribes speech, prepares an answer, and speaks. Audio goes through the server. Usage is paid and requires internet. / Wake detection and device commands run on your phone. / English · Android system voice",
+      "path": "/settings/voice/definitions/settingsheet/automatic-recommended-gemini-ai-when-available-bundled-vosk-local-comm~1b04109544d6",
+      "name": "Automatic · Recommended / Gemini AI when available. Bundled Vosk local commands take over automatically if AI is unavailable.",
       "type": "definition",
-      "widget_type": "page",
-      "description": "Set maximum video recording size from 5 to 200 megabytes. Apply keeps the change.",
+      "widget_type": "choice",
+      "description": "Automatic · Recommended / Gemini AI when available. Bundled Vosk local commands take over automatically if AI is unavailable.. Native choice in SettingSheet; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/voice",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "794032b04a8c"
+      "definition_id": "1b04109544d6"
     },
     {
-      "path": "/settings/definitions/settingsheet/text~8108f5a86a1d",
-      "name": "Text",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Text. Native text in SettingSheet; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "8108f5a86a1d"
-    },
-    {
-      "path": "/settings/definitions/settingsheet/vertical-scroll~54529a0f0026-1",
-      "name": "vertical Scroll",
-      "type": "definition",
-      "widget_type": "scroll",
-      "description": "vertical Scroll. Native scroll in SettingSheet; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "54529a0f0026"
-    },
-    {
-      "path": "/settings/definitions/settingsheet/selectable~1d5e3966449a",
-      "name": "selectable",
+      "path": "/settings/voice/definitions/settingsheet/local-commands-only-fixed-english-commands-and-android-speech-playback~3250f62c282c",
+      "name": "Local commands only / Fixed English commands and Android speech playback. No offline AI answers.",
       "type": "definition",
       "widget_type": "choice",
-      "description": "selectable. Native choice in SettingSheet; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
+      "description": "Local commands only / Fixed English commands and Android speech playback. No offline AI answers.. Native choice in SettingSheet; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/voice",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "1d5e3966449a"
-    },
-    {
-      "path": "/settings/definitions/settingsheet/radio-button~18c60ddc80a6",
-      "name": "Radio Button",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "Radio Button. Native choice in SettingSheet; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "18c60ddc80a6"
-    },
-    {
-      "path": "/settings/definitions/settingsheet/text~626d5a086bb2",
-      "name": "Text",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Text. Native text in SettingSheet; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "626d5a086bb2"
+      "definition_id": "3250f62c282c"
     },
     {
       "path": "/settings/voice/definitions/settingsheet/the-ai-service-transcribes-speech-prepares-an-answer-and-speaks-audio-~f43f8eabeec3",
@@ -3205,15 +2913,15 @@
       "definition_id": "3e8727a63db1"
     },
     {
-      "path": "/settings/voice/definitions/settingsheet/speech-rate~007619328e07",
+      "path": "/settings/voice/definitions/settingsheet/speech-rate~f5b21df7fc94",
       "name": "Speech rate",
       "type": "definition",
       "widget_type": "slider",
-      "description": "Set local spoken answer speed from 0.5 to 2 times normal. Apply keeps the change.",
+      "description": "Set local spoken answer speed from 0.5 to 2 times normal. Save changes keeps the change.",
       "open_path": "/settings/voice",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "007619328e07"
+      "definition_id": "f5b21df7fc94"
     },
     {
       "path": "/settings/voice/definitions/settingsheet/voice-in-android-settings~a89c477598bf",
@@ -3271,15 +2979,15 @@
       "definition_id": "37560f51ba3a"
     },
     {
-      "path": "/settings/video-limits/definitions/settingsheet/duration~602c44345fce",
+      "path": "/settings/video-limits/definitions/settingsheet/duration~39cae062aed9",
       "name": "Duration",
       "type": "definition",
       "widget_type": "slider",
-      "description": "Set maximum video recording duration from 5 to 120 seconds. Apply keeps the change.",
+      "description": "Set maximum video recording duration from 5 to 120 seconds. Save changes keeps the change.",
       "open_path": "/settings/video-limits",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "602c44345fce"
+      "definition_id": "39cae062aed9"
     },
     {
       "path": "/settings/video-limits/definitions/settingsheet/file-size-dynamic-mb~ea9b8819b8b5",
@@ -3293,15 +3001,15 @@
       "definition_id": "ea9b8819b8b5"
     },
     {
-      "path": "/settings/video-limits/definitions/settingsheet/file-size~56b32079962f",
+      "path": "/settings/video-limits/definitions/settingsheet/file-size~f85eeb5f9339",
       "name": "File size",
       "type": "definition",
       "widget_type": "slider",
-      "description": "Set maximum video recording size from 5 to 200 megabytes. Apply keeps the change.",
+      "description": "Set maximum video recording size from 5 to 200 megabytes. Save changes keeps the change.",
       "open_path": "/settings/video-limits",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "56b32079962f"
+      "definition_id": "f85eeb5f9339"
     },
     {
       "path": "/settings/definitions/settingsheet/wait-for-the-current-action-to-finish~a55ad7d6cd04",
@@ -3337,7 +3045,7 @@
       "definition_id": "bd66f6325e8b"
     },
     {
-      "path": "/settings/definitions/settingsheet/tts~e5d56f787cad",
+      "path": "/settings/definitions/settingsheet/tts~239b705e80ec",
       "name": "tts",
       "type": "definition",
       "widget_type": "button",
@@ -3345,10 +3053,10 @@
       "open_path": "/settings",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "e5d56f787cad"
+      "definition_id": "239b705e80ec"
     },
     {
-      "path": "/settings/definitions/settingsheet/tts-limits~a4a0f9b7a786",
+      "path": "/settings/definitions/settingsheet/tts-limits~658801166902",
       "name": "tts / limits",
       "type": "definition",
       "widget_type": "text",
@@ -3356,10 +3064,10 @@
       "open_path": "/settings",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "a4a0f9b7a786"
+      "definition_id": "658801166902"
     },
     {
-      "path": "/settings/definitions/settingsheet/cancel~9b6622675ff4",
+      "path": "/settings/definitions/settingsheet/cancel~ae697b1ffbf4",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -3367,7 +3075,7 @@
       "open_path": "/settings",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "9b6622675ff4"
+      "definition_id": "ae697b1ffbf4"
     },
     {
       "path": "/settings/definitions/settingsheet/cancel~1afd950dba32",
@@ -3381,81 +3089,26 @@
       "definition_id": "1afd950dba32"
     },
     {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/server-speech-recognition-checking-android-availability~dc7535a6b451",
-      "name": "server / Speech recognition / Checking Android availability…",
-      "type": "definition",
-      "widget_type": "page",
-      "description": "server / Speech recognition / Checking Android availability…. Native page in SettingsDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/speech-recognition",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "dc7535a6b451"
-    },
-    {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/server-server~3082a2012d11",
-      "name": "server / Server",
+      "path": "/settings/speech-recognition/definitions/settingsdialog/these-choices-apply-to-local-commands-only-automatic-assistance-sends-~b9fc6a74176f",
+      "name": "These choices apply to Local commands only. Automatic assistance sends audio through the server to Gemini and uses bundled Vosk when AI is unavailable, regardless of this choice.",
       "type": "definition",
       "widget_type": "text",
-      "description": "server / Server. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
+      "description": "These choices apply to Local commands only. Automatic assistance sends audio through the server to Gemini and uses bundled Vosk when AI is unavailable, regardless of this choice.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "3082a2012d11"
+      "definition_id": "b9fc6a74176f"
     },
     {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/vertical-scroll~b77fb3e81a43",
-      "name": "vertical Scroll",
-      "type": "definition",
-      "widget_type": "scroll",
-      "description": "vertical Scroll. Native scroll in SettingsDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/speech-recognition",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "b77fb3e81a43"
-    },
-    {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/speech-recognition~617db2468038",
-      "name": "Speech recognition",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Speech recognition. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/speech-recognition",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "617db2468038"
-    },
-    {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/selectable~f9b8b311f0fc",
-      "name": "selectable",
+      "path": "/settings/speech-recognition/definitions/settingsdialog/bundled-english-recognition-on-this-phone-android-s-on-device-english-~2e54bbf3a431",
+      "name": "Bundled English recognition on this phone. / Android’s on-device English recognition.",
       "type": "definition",
       "widget_type": "choice",
-      "description": "selectable. Native choice in SettingsDialog; inspect the mounted page for its current state and exact instance.",
+      "description": "Bundled English recognition on this phone. / Android’s on-device English recognition.. Native choice in SettingsDialog; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "f9b8b311f0fc"
-    },
-    {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/radio-button~d93026b47adc",
-      "name": "Radio Button",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "Radio Button. Native choice in SettingsDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/speech-recognition",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "d93026b47adc"
-    },
-    {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/text~7711e8e32531",
-      "name": "Text",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Text. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/speech-recognition",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "7711e8e32531"
+      "definition_id": "2e54bbf3a431"
     },
     {
       "path": "/settings/speech-recognition/definitions/settingsdialog/checking-android-availability~1e0237b11c6b",
@@ -3524,26 +3177,37 @@
       "definition_id": "f790ef8041c7"
     },
     {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/audio-stays-on-your-phone-your-question-and-photo-are-sent-to-the-serv~361d0eda8b95",
-      "name": "Audio stays on your phone. Your question and photo are sent to the server for an answer. Part names may be transcribed incorrectly. / Android on-device speech recognition. Audio stays on your phone; your question and photo go to the server ",
+      "path": "/settings/speech-recognition/definitions/settingsdialog/in-local-commands-mode-android-keeps-audio-on-your-phone-your-question~cfb76286ff8a",
+      "name": "In Local commands mode, Android keeps audio on your phone; your question and photo go to the server for an answer. / In Local commands mode, your audio question goes to OpenAI through the server. Transcription is paid; the API key stays on ",
       "type": "definition",
       "widget_type": "text",
-      "description": "Audio stays on your phone. Your question and photo are sent to the server for an answer. Part names may be transcribed incorrectly. / Android on-device speech recognition. Audio stays on your phone; your question and photo go to the server . Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
+      "description": "In Local commands mode, Android keeps audio on your phone; your question and photo go to the server for an answer. / In Local commands mode, your audio question goes to OpenAI through the server. Transcription is paid; the API key stays on . Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "361d0eda8b95"
+      "definition_id": "cfb76286ff8a"
     },
     {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/enter-the-server-https-address-and-access-token-public-https-addresses~d71c6d7b05fb",
-      "name": "Enter the server HTTPS address and access token. Public HTTPS addresses need no Tailscale app. For a private 100.x.x.x HTTP address, connect Tailscale. AI keys stay on the server.",
+      "path": "/settings/speech-recognition/definitions/settingsdialog/normal-installations-use-the-preconfigured-garageaid-service-you-do-no~ccbfcfda0dd0",
+      "name": "Normal installations use the preconfigured GarageAid service. You do not need to enter an AI key. These optional controls are for an installation managed by your administrator.",
       "type": "definition",
       "widget_type": "text",
-      "description": "Enter the server HTTPS address and access token. Public HTTPS addresses need no Tailscale app. For a private 100.x.x.x HTTP address, connect Tailscale. AI keys stay on the server.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
+      "description": "Normal installations use the preconfigured GarageAid service. You do not need to enter an AI key. These optional controls are for an installation managed by your administrator.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "d71c6d7b05fb"
+      "definition_id": "ccbfcfda0dd0"
+    },
+    {
+      "path": "/settings/speech-recognition/definitions/settingsdialog/changing-servers-can-switch-the-account-and-library-saved-work-remains~515a7ccb1f4a",
+      "name": "Changing servers can switch the account and library. Saved work remains with the original account. Use HTTPS, or a private Tailscale HTTP address. Provider keys stay on the backend.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Changing servers can switch the account and library. Saved work remains with the original account. Use HTTPS, or a private Tailscale HTTP address. Provider keys stay on the backend.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/speech-recognition",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "515a7ccb1f4a"
     },
     {
       "path": "/settings/speech-recognition/definitions/settingsdialog/server-address-https~b443104356b0",
@@ -3645,7 +3309,7 @@
       "definition_id": "0b02edd68b09"
     },
     {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/cancel~b7e53fd13ffb",
+      "path": "/settings/speech-recognition/definitions/settingsdialog/cancel~1478905e4ff9",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -3653,7 +3317,7 @@
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "b7e53fd13ffb"
+      "definition_id": "1478905e4ff9"
     },
     {
       "path": "/settings/speech-recognition/definitions/settingsdialog/cancel~97cd429b6cf5",
@@ -3667,26 +3331,26 @@
       "definition_id": "97cd429b6cf5"
     },
     {
-      "path": "/diagnostics/definitions/obddataview/stop-monitoring~19bf8aed9e0b",
-      "name": "Stop monitoring",
+      "path": "/diagnostics/definitions/obddataview/obd-readings-stop-monitoring~f73a682cdb8d",
+      "name": "OBD readings / Stop monitoring",
       "type": "definition",
       "widget_type": "page",
-      "description": "Stop monitoring. Native page in ObdDataView; inspect the mounted page for its current state and exact instance.",
+      "description": "OBD readings / Stop monitoring. Native page in ObdDataView; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics",
       "mounted": false,
       "source": "ObdDataView.kt",
-      "definition_id": "19bf8aed9e0b"
+      "definition_id": "f73a682cdb8d"
     },
     {
-      "path": "/diagnostics/definitions/obddataview/stop-monitoring~ffe6985ea76b",
-      "name": "Stop monitoring",
+      "path": "/diagnostics/definitions/obddataview/obd-readings-stop-monitoring~9647d2476476",
+      "name": "OBD readings / Stop monitoring",
       "type": "definition",
       "widget_type": "container",
-      "description": "Stop monitoring. Native container in ObdDataView; inspect the mounted page for its current state and exact instance.",
+      "description": "OBD readings / Stop monitoring. Native container in ObdDataView; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics",
       "mounted": false,
       "source": "ObdDataView.kt",
-      "definition_id": "ffe6985ea76b"
+      "definition_id": "9647d2476476"
     },
     {
       "path": "/diagnostics/definitions/obddataview/stop-monitoring~7c9af588a177",
@@ -9759,6 +9423,776 @@
       "mounted": false,
       "source": "RecoveryUi.kt",
       "definition_id": "a4d633253d76"
+    },
+    {
+      "path": "/settings/definitions/settingsoverview/vertical-scroll~b3c645d102f4",
+      "name": "vertical Scroll",
+      "type": "definition",
+      "widget_type": "scroll",
+      "description": "vertical Scroll. Native scroll in SettingsOverview; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "b3c645d102f4"
+    },
+    {
+      "path": "/settings/definitions/settingsoverview/set-up-garageaid-for-the-way-you-work~f53adc9e2ef4",
+      "name": "Set up GarageAid for the way you work.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Set up GarageAid for the way you work.. Native text in SettingsOverview; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "f53adc9e2ef4"
+    },
+    {
+      "path": "/settings/definitions/settingsoverview/search-settings-clear~5ebd606a5111",
+      "name": "Search settings / Clear",
+      "type": "definition",
+      "widget_type": "field",
+      "description": "Search settings / Clear. Native field in SettingsOverview; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "5ebd606a5111"
+    },
+    {
+      "path": "/settings/definitions/settingsoverview/search-settings~5663d36dac97",
+      "name": "Search settings",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Search settings. Native text in SettingsOverview; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "5663d36dac97"
+    },
+    {
+      "path": "/settings/definitions/settingsoverview/clear~431dd2bc69e8",
+      "name": "Clear",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Clear. Native button in SettingsOverview; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "431dd2bc69e8"
+    },
+    {
+      "path": "/settings/definitions/settingsoverview/clear~bafa3d6d8793",
+      "name": "Clear",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Clear. Native text in SettingsOverview; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "bafa3d6d8793"
+    },
+    {
+      "path": "/settings/definitions/settingsoverview/working-with-local-commands-ai-unavailable-your-work-stays-saved~5e559a162093",
+      "name": "Working with local commands / AI unavailable. Your work stays saved.",
+      "type": "definition",
+      "widget_type": "container",
+      "description": "Working with local commands / AI unavailable. Your work stays saved.. Native container in SettingsOverview; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "5e559a162093"
+    },
+    {
+      "path": "/settings/definitions/settingsoverview/working-with-local-commands-automatic-voice-assistance~536fbba8a37d",
+      "name": "Working with local commands / Automatic voice assistance",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Working with local commands / Automatic voice assistance. Native text in SettingsOverview; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "536fbba8a37d"
+    },
+    {
+      "path": "/settings/definitions/settingsoverview/ai-unavailable-your-work-stays-saved-gemini-with-automatic-vosk-fallba~7f583e4c04db",
+      "name": "AI unavailable. Your work stays saved. / Gemini with automatic Vosk fallback",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "AI unavailable. Your work stays saved. / Gemini with automatic Vosk fallback. Native text in SettingsOverview; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "7f583e4c04db"
+    },
+    {
+      "path": "/settings/definitions/settingsoverview/devices-dynamic-photos-and-video~8c6bf3fbc899",
+      "name": "devices / {dynamic} · Photos and video",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "devices / {dynamic} · Photos and video. Native button in SettingsOverview; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "8c6bf3fbc899"
+    },
+    {
+      "path": "/settings/definitions/settingsoverview/clear-search~443ec3be8054",
+      "name": "Clear search",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Clear search. Native button in SettingsOverview; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "443ec3be8054"
+    },
+    {
+      "path": "/settings/definitions/settingsoverview/clear-search~ed75b5de4f02",
+      "name": "Clear search",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Clear search. Native text in SettingsOverview; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "ed75b5de4f02"
+    },
+    {
+      "path": "/settings/definitions/settingsoverview/you-can-change-these-settings-any-time-saved-work-stays-with-you~dcf3ff6d1642",
+      "name": "You can change these settings any time. Saved work stays with you.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "You can change these settings any time. Saved work stays with you.. Native text in SettingsOverview; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "dcf3ff6d1642"
+    },
+    {
+      "path": "/settings/definitions/preferencesection/text~5398ed37d719",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in PreferenceSection; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "5398ed37d719"
+    },
+    {
+      "path": "/settings/definitions/preferenceeditor/vertical-scroll~5fb23c3dd864",
+      "name": "vertical Scroll",
+      "type": "definition",
+      "widget_type": "scroll",
+      "description": "vertical Scroll. Native scroll in PreferenceEditor; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "5fb23c3dd864"
+    },
+    {
+      "path": "/settings/definitions/preferenceeditor/confirm-button~dc5f40cfecf5",
+      "name": "confirm Button",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "confirm Button. Native button in PreferenceEditor; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "dc5f40cfecf5"
+    },
+    {
+      "path": "/settings/definitions/preferenceeditor/dismiss-button~eb5adc679460",
+      "name": "dismiss Button",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "dismiss Button. Native button in PreferenceEditor; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "eb5adc679460"
+    },
+    {
+      "path": "/settings/definitions/preferencechoice/selectable~e479098d6550",
+      "name": "selectable",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "selectable. Native choice in PreferenceChoice; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "e479098d6550"
+    },
+    {
+      "path": "/settings/definitions/preferencechoice/radio-button~1f0147977476",
+      "name": "Radio Button",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "Radio Button. Native choice in PreferenceChoice; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "1f0147977476"
+    },
+    {
+      "path": "/settings/definitions/preferencechoice/text~e28876fd9287",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in PreferenceChoice; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "e28876fd9287"
+    },
+    {
+      "path": "/settings/definitions/preferencechoice/text~20629175801c",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in PreferenceChoice; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "20629175801c"
+    },
+    {
+      "path": "/settings/app-view/definitions/settingsworkspacepage/save-changes~21dc9eb7f9bb",
+      "name": "Save changes",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Save changes. Native button in SettingsWorkspacePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-view",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "21dc9eb7f9bb"
+    },
+    {
+      "path": "/settings/app-view/definitions/settingsworkspacepage/save-changes~a9091c30b6ad",
+      "name": "Save changes",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Save changes. Native text in SettingsWorkspacePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-view",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "a9091c30b6ad"
+    },
+    {
+      "path": "/settings/app-view/definitions/settingsworkspacepage/cancel~bec7cc9e195e",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in SettingsWorkspacePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-view",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "bec7cc9e195e"
+    },
+    {
+      "path": "/settings/app-view/definitions/settingsworkspacepage/cancel~22dfefe6492f",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Cancel. Native text in SettingsWorkspacePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-view",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "22dfefe6492f"
+    },
+    {
+      "path": "/settings/app-view/definitions/settingsworkspacepage/choose-the-tools-you-see-first-both-views-keep-your-cars-saved-work-an~cecd3297c28d",
+      "name": "Choose the tools you see first. Both views keep your cars, saved work and conversations.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Choose the tools you see first. Both views keep your cars, saved work and conversations.. Native text in SettingsWorkspacePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-view",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "cecd3297c28d"
+    },
+    {
+      "path": "/settings/app-view/definitions/settingsworkspacepage/your-cars-diagnostics-and-maintenance-history-clients-linked-cars-jobs~e3d447965d0a",
+      "name": "Your cars, diagnostics and maintenance history. / Clients, linked cars, jobs and a detailed worklog.",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "Your cars, diagnostics and maintenance history. / Clients, linked cars, jobs and a detailed worklog.. Native choice in SettingsWorkspacePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-view",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "e3d447965d0a"
+    },
+    {
+      "path": "/settings/app-view/definitions/settingsworkspacepage/your-app-view-and-ai-access-are-separate-switching-views-does-not-move~e7dd4e5caa8f",
+      "name": "Your app view and AI access are separate. Switching views does not move or delete data.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Your app view and AI access are separate. Switching views does not move or delete data.. Native text in SettingsWorkspacePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-view",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "e7dd4e5caa8f"
+    },
+    {
+      "path": "/settings/appearance/definitions/settingsappearancepage/save-changes~0301d3c1df29",
+      "name": "Save changes",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Save changes. Native button in SettingsAppearancePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/appearance",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "0301d3c1df29"
+    },
+    {
+      "path": "/settings/appearance/definitions/settingsappearancepage/save-changes~1107cbbec6ba",
+      "name": "Save changes",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Save changes. Native text in SettingsAppearancePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/appearance",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "1107cbbec6ba"
+    },
+    {
+      "path": "/settings/appearance/definitions/settingsappearancepage/cancel~e32fe25aa6bc",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in SettingsAppearancePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/appearance",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "e32fe25aa6bc"
+    },
+    {
+      "path": "/settings/appearance/definitions/settingsappearancepage/cancel~b79f6a3020ca",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Cancel. Native text in SettingsAppearancePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/appearance",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "b79f6a3020ca"
+    },
+    {
+      "path": "/settings/appearance/definitions/settingsappearancepage/keep-controls-easy-to-read-in-the-workshop-or-on-the-road~b5db71b5e129",
+      "name": "Keep controls easy to read, in the workshop or on the road.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Keep controls easy to read, in the workshop or on the road.. Native text in SettingsAppearancePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/appearance",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "b5db71b5e129"
+    },
+    {
+      "path": "/settings/appearance/definitions/settingsappearancepage/light~d5b99d0aedb5",
+      "name": "light",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "light. Native choice in SettingsAppearancePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/appearance",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "d5b99d0aedb5"
+    },
+    {
+      "path": "/settings/appearance/definitions/settingsappearancepage/garageaid-follows-android-s-font-size-and-display-size-including-acces~9a1c0007244e",
+      "name": "GarageAid follows Android’s font size and display size, including accessibility settings.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "GarageAid follows Android’s font size and display size, including accessibility settings.. Native text in SettingsAppearancePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/appearance",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "9a1c0007244e"
+    },
+    {
+      "path": "/settings/appearance/definitions/settingsappearancepage/text-size-in-android-settings~3a100947c8cd",
+      "name": "Text size in Android settings",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Text size in Android settings. Native button in SettingsAppearancePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/appearance",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "3a100947c8cd"
+    },
+    {
+      "path": "/settings/appearance/definitions/settingsappearancepage/text-size-in-android-settings~6ee611e06cdc",
+      "name": "Text size in Android settings",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text size in Android settings. Native text in SettingsAppearancePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/appearance",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "6ee611e06cdc"
+    },
+    {
+      "path": "/settings/permissions/definitions/settingspermissionspage/access-is-requested-when-a-task-needs-it-you-can-continue-with-touch-c~cb3def019b2a",
+      "name": "Access is requested when a task needs it. You can continue with touch controls when voice access is declined.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Access is requested when a task needs it. You can continue with touch controls when voice access is declined.. Native text in SettingsPermissionsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/permissions",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "cb3def019b2a"
+    },
+    {
+      "path": "/settings/permissions/definitions/settingspermissionspage/text~e9003ae75df4",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in SettingsPermissionsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/permissions",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "e9003ae75df4"
+    },
+    {
+      "path": "/settings/permissions/definitions/settingspermissionspage/text~e30468e88bb9",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in SettingsPermissionsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/permissions",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "e30468e88bb9"
+    },
+    {
+      "path": "/settings/permissions/definitions/settingspermissionspage/allowed-not-allowed~229873f27ed8",
+      "name": "Allowed / Not allowed",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Allowed / Not allowed. Native text in SettingsPermissionsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/permissions",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "229873f27ed8"
+    },
+    {
+      "path": "/settings/permissions/definitions/settingspermissionspage/manage-in-android-settings~6b1e973dbba7",
+      "name": "Manage in Android settings",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Manage in Android settings. Native button in SettingsPermissionsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/permissions",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "6b1e973dbba7"
+    },
+    {
+      "path": "/settings/permissions/definitions/settingspermissionspage/manage-in-android-settings-allow-dynamic~e4dd2d2a5f4b",
+      "name": "Manage in Android settings / Allow {dynamic}",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Manage in Android settings / Allow {dynamic}. Native text in SettingsPermissionsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/permissions",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "e4dd2d2a5f4b"
+    },
+    {
+      "path": "/settings/permissions/definitions/settingspermissionspage/text~e323917b15e6",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in SettingsPermissionsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/permissions",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "e323917b15e6"
+    },
+    {
+      "path": "/settings/permissions/definitions/settingspermissionspage/if-android-no-longer-shows-a-permission-prompt-review-this-app-s-permi~dd39cdcc0301",
+      "name": "If Android no longer shows a permission prompt, review this app’s permissions directly. Returning preserves your progress.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "If Android no longer shows a permission prompt, review this app’s permissions directly. Returning preserves your progress.. Native text in SettingsPermissionsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/permissions",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "dd39cdcc0301"
+    },
+    {
+      "path": "/settings/permissions/definitions/settingspermissionspage/open-android-app-permissions~ff79a0a8dd12",
+      "name": "Open Android app permissions",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Open Android app permissions. Native button in SettingsPermissionsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/permissions",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "ff79a0a8dd12"
+    },
+    {
+      "path": "/settings/permissions/definitions/settingspermissionspage/open-android-app-permissions~1c00a7ab3c4a",
+      "name": "Open Android app permissions",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Open Android app permissions. Native text in SettingsPermissionsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/permissions",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "1c00a7ab3c4a"
+    },
+    {
+      "path": "/settings/definitions/settingslinkspage/choose-how-your-helper-speaks-and-see-what-works-when-you-are-offline~7115bea84af0",
+      "name": "Choose how your helper speaks and see what works when you are offline.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Choose how your helper speaks and see what works when you are offline.. Native text in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "7115bea84af0"
+    },
+    {
+      "path": "/settings/definitions/settingslinkspage/helper-name-dynamic-dynamic-wake-up~9ef5f3f12837",
+      "name": "Helper name / {dynamic} · “{dynamic}, wake up”",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Helper name / {dynamic} · “{dynamic}, wake up”. Native button in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "9ef5f3f12837"
+    },
+    {
+      "path": "/settings/definitions/settingslinkspage/voice-assistance-automatic-gemini-with-local-fallback~597dbf385def",
+      "name": "Voice assistance / Automatic · Gemini with local fallback",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Voice assistance / Automatic · Gemini with local fallback. Native button in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "597dbf385def"
+    },
+    {
+      "path": "/settings/definitions/settingslinkspage/gemini-is-preferred-automatically-when-unavailable-vosk-keeps-local-co~3c96544a5c40",
+      "name": "Gemini is preferred automatically. When unavailable, Vosk keeps local commands useful; it cannot answer AI questions offline. Accepted work is never replayed.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Gemini is preferred automatically. When unavailable, Vosk keeps local commands useful; it cannot answer AI questions offline. Accepted work is never replayed.. Native text in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "3c96544a5c40"
+    },
+    {
+      "path": "/settings/definitions/settingslinkspage/check-voice-microphone-speech-volume-and-local-fallback~ac887a28468d",
+      "name": "Check voice / Microphone, speech volume and local fallback",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Check voice / Microphone, speech volume and local fallback. Native button in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "ac887a28468d"
+    },
+    {
+      "path": "/settings/definitions/settingslinkspage/recognition~ab51be988568",
+      "name": "recognition",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "recognition. Native button in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "ab51be988568"
+    },
+    {
+      "path": "/settings/definitions/settingslinkspage/enable-local-voice-commands~e3d771d1d687",
+      "name": "Enable local voice commands",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Enable local voice commands. Native button in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "e3d771d1d687"
+    },
+    {
+      "path": "/settings/definitions/settingslinkspage/enable-local-voice-commands~323ffd9cf48f",
+      "name": "Enable local voice commands",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Enable local voice commands. Native text in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "323ffd9cf48f"
+    },
+    {
+      "path": "/settings/definitions/settingslinkspage/additional-controls-for-speech-and-managed-installations-most-people-c~32bdbc94d677",
+      "name": "Additional controls for speech and managed installations. Most people can leave these as they are.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Additional controls for speech and managed installations. Most people can leave these as they are.. Native text in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "32bdbc94d677"
+    },
+    {
+      "path": "/settings/definitions/settingslinkspage/recognition~36cbfbdedc75",
+      "name": "recognition",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "recognition. Native button in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "36cbfbdedc75"
+    },
+    {
+      "path": "/settings/definitions/settingslinkspage/server-access-preconfigured-app-connection~9478098bca01",
+      "name": "Server access / Preconfigured app connection",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Server access / Preconfigured app connection. Native button in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "9478098bca01"
+    },
+    {
+      "path": "/settings/definitions/settingslinkspage/normal-installs-are-ready-without-entering-an-address-or-ai-key-provid~7c602c08fc2b",
+      "name": "Normal installs are ready without entering an address or AI key. Provider keys stay on the backend.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Normal installs are ready without entering an address or AI key. Provider keys stay on the backend.. Native text in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "7c602c08fc2b"
+    },
+    {
+      "path": "/settings/definitions/settingslinkspage/a-little-guidance-whenever-you-need-it~a15cb42e1c96",
+      "name": "A little guidance, whenever you need it.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "A little guidance, whenever you need it.. Native text in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "a15cb42e1c96"
+    },
+    {
+      "path": "/settings/definitions/settingslinkspage/check-voice-recover-microphone-access-and-local-commands~2468a49dbac1",
+      "name": "Check voice / Recover microphone access and local commands",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Check voice / Recover microphone access and local commands. Native button in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "2468a49dbac1"
+    },
+    {
+      "path": "/settings/definitions/settingslinkspage/recover-camera-check-access-and-available-sources~b869c5d1a4c5",
+      "name": "Recover camera / Check access and available sources",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Recover camera / Check access and available sources. Native button in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "b869c5d1a4c5"
+    },
+    {
+      "path": "/settings/definitions/settingslinkspage/revisit-setup-guide-illustrated-explanations-and-local-controls~fab8293c813a",
+      "name": "Revisit setup guide / Illustrated explanations and local controls",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Revisit setup guide / Illustrated explanations and local controls. Native button in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "fab8293c813a"
+    },
+    {
+      "path": "/settings/definitions/settingslinkspage/garageaid-dynamic~de1ea0342989",
+      "name": "GarageAid {dynamic}",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "GarageAid {dynamic}. Native text in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "de1ea0342989"
+    },
+    {
+      "path": "/settings/definitions/settingslinkspage/android-11-and-later-your-saved-work-remains-available-without-ai~dc4171b1d315",
+      "name": "Android 11 and later. Your saved work remains available without AI.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Android 11 and later. Your saved work remains available without AI.. Native text in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "dc4171b1d315"
+    },
+    {
+      "path": "/settings/definitions/settingsadaptivepane/vertical-scroll~0b5f413ae950",
+      "name": "vertical Scroll",
+      "type": "definition",
+      "widget_type": "scroll",
+      "description": "vertical Scroll. Native scroll in SettingsAdaptivePane; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "0b5f413ae950"
+    },
+    {
+      "path": "/settings/definitions/settingsadaptivepane/all-settings~bb6ab33aa570",
+      "name": "All settings",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "All settings. Native button in SettingsAdaptivePane; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "bb6ab33aa570"
+    },
+    {
+      "path": "/settings/definitions/settingsadaptivepane/all-settings~282d4152cf10",
+      "name": "All settings",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "All settings. Native text in SettingsAdaptivePane; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "282d4152cf10"
+    },
+    {
+      "path": "/settings/definitions/settingsadaptivepane/surface~f41a3bcab48d",
+      "name": "Surface",
+      "type": "definition",
+      "widget_type": "container",
+      "description": "Surface. Native container in SettingsAdaptivePane; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "f41a3bcab48d"
+    },
+    {
+      "path": "/settings/definitions/settingsadaptivepane/text~9a7fc4e2a0aa",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in SettingsAdaptivePane; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "9a7fc4e2a0aa"
     },
     {
       "path": "/setup/definitions/setupguide/read-this-step-aloud-spoken-explanation-is-unavailable-you-can-read-ev~a2018beb77e7",

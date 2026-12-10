@@ -19,7 +19,7 @@ PAGES = {
     'ObdEvidence.kt': '/diagnostics/saved-readings', 'ObdMetricsWorkspace.kt': '/diagnostics/metrics',
     'ObdObservations.kt': '/diagnostics/saved-readings', 'ObdReports.kt': '/diagnostics/saved-readings',
     'ObdSettings.kt': '/diagnostics/adapter', 'ObdSetupHelp.kt': '/diagnostics/adapter',
-    'RecoveryUi.kt': '/shared', 'SetupGuide.kt': '/setup', 'UiFilesystem.kt': None,
+    'RecoveryUi.kt': '/shared', 'SettingsUi.kt': '/settings', 'SetupGuide.kt': '/setup', 'UiFilesystem.kt': None,
     'VehiclesScreen.kt': '/cars', 'VinEntryScreen.kt': '/cars', 'VoiceCheck.kt': '/settings/check-voice',
     'WorkbenchUi.kt': '/worklog',
 }
@@ -34,7 +34,7 @@ TYPES = {
     'Surface': 'container', 'Canvas': 'graph', 'LazyColumn': 'scroll', 'LazyVerticalGrid': 'scroll',
     'verticalScroll': 'scroll', 'horizontalScroll': 'scroll', 'Dialog': 'page', 'AlertDialog': 'page',
     'ModalBottomSheet': 'page', 'DropdownMenu': 'page', 'pointerInput': 'gesture', 'SettingRow': 'button', 'WorkbenchRow': 'button',
-    'DongleAction': 'button', 'DeviceChoice': 'choice', 'DongleChoice': 'choice',
+    'DongleAction': 'button', 'DeviceChoice': 'choice', 'DongleChoice': 'choice', 'PreferenceChoice': 'choice',
 }
 FUNCTION_PAGES = {
     'Conversation': '/library/conversation', 'ActionRail': '/library/conversation',
@@ -44,6 +44,8 @@ FUNCTION_PAGES = {
     'HelperNameDialog': '/settings/helper-name', 'AppViewChooser': '/settings/app-view',
     'GarageAidScreen': '/home',
     'SettingSheet': '/settings', 'SettingsDialog': '/settings/speech-recognition',
+    'SettingsOverview': '/settings', 'SettingsWorkspacePage': '/settings/app-view',
+    'SettingsAppearancePage': '/settings/appearance', 'SettingsPermissionsPage': '/settings/permissions',
 }
 
 @dataclass

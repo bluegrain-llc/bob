@@ -205,8 +205,10 @@ class UiFilesystemDeviceTest {
         }
         call(prefs,request("open","/settings/app-view"))
         val chooser = listing(prefs)
-        val workshop = entries(chooser).first { it.getString("type") == "button" && it.getString("name").startsWith("Workshop") }
+        val workshop = entries(chooser).first { it.getString("type") == "choice" && it.getString("name").startsWith("Workshop") }
         call(prefs,request("act",workshop.getString("path"),revision=chooser.getString("revision"),action="click"))
+        assertEquals("Selecting a view must remain a draft until Save", AppView.PERSONAL, prefs.appView)
+        assertTrue(act(prefs,"Save changes").getBoolean("accepted"))
         assertEquals(AppView.WORKSHOP,prefs.appView)
         assertTrue(call(prefs,request("open","/clients")).getBoolean("opened"))
         assertTrue(entries(listing(prefs)).any { it.getString("name") == "Add client" })
