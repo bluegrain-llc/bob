@@ -15,10 +15,13 @@ import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 import java.util.UUID
 
-@Composable internal fun AppViewChooser(current: AppView?, choose: (AppView) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("How will you use GarageAid?", style = MaterialTheme.typography.headlineSmall)
-        Text("Choose the view that fits your day. Switch in Settings → App view at any time. Your saved data stays with you.")
+@Composable internal fun AppViewChooser(current: AppView?, onBack: (() -> Unit)? = null, choose: (AppView) -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+    if(onBack != null) WorkspaceTopBar(onBack)
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if(onBack != null) PageBar("App view", onBack)
+        else Text("How will you use GarageAid?", style = MaterialTheme.typography.headlineSmall)
+        Text("Switch later in Configuration → App view. Your saved data stays with you.")
         AppView.entries.forEach { view ->
             OutlinedButton({ choose(view) }, Modifier.fillMaxWidth().heightIn(min = 96.dp), contentPadding = PaddingValues(20.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -28,11 +31,11 @@ import java.util.UUID
                 if (current == view) GarageAidIcon(R.drawable.ui_check)
             }
         }
-        Text("Both views work with touch controls and local commands. AI assistance is an account capability, separate from the app view.", style = MaterialTheme.typography.bodySmall)
+    }
     }
 }
 
-@Composable internal fun WorkbenchScreen(prefs: GarageAidPreferences, root: String, navigate: (String) -> Unit, onTaskChanged: (String) -> Unit = {}) {
+@Composable internal fun WorkbenchScreen(prefs: GarageAidPreferences, root: String, navigate: (String) -> Unit, onBack: () -> Unit, onTaskChanged: (String) -> Unit = {}) {
     val context = LocalContext.current.applicationContext
     val account = prefs.accountKey
     val store = remember(account) { WorkshopStore(context, account) }
@@ -59,6 +62,7 @@ import java.util.UUID
     @Composable fun JobRow(j: WorkshopJob) = WorkbenchRow(j.title, "${j.status} · ${carLabel(j.carId)}${if (workshop) " · ${clientLabel(j.clientId)}" else ""}") { openJob(j.id) }
     Column(Modifier.fillMaxSize()) {
         if (route.isNotEmpty()) PageBar(when(route) { "client" -> "Client"; "client-form" -> "Client details"; "job" -> if(workshop) "Job" else "Maintenance record"; "job-form" -> if(workshop) "Job details" else "Maintenance record"; else -> "Work entry" }, ::back)
+        else if(root != "home") PageBar(if(root == "clients") "Clients" else if(workshop) "Worklog" else "Maintenance history", onBack)
         Column(Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (error.isNotBlank()) { Text(error, color = MaterialTheme.colorScheme.error); TextButton(::reload) { Text("Try again") } }
             when (route) {
@@ -70,7 +74,9 @@ import java.util.UUID
                 }
                 "client" -> if (client != null) {
                     Text(client.name, style = MaterialTheme.typography.headlineSmall)
-                    Text(client.phone.ifBlank { "Phone not provided" }); Text(client.email.ifBlank { "Email not provided" }); if(client.notes.isNotBlank()) Text(client.notes)
+                    if(client.phone.isNotBlank()) Text(client.phone)
+                    if(client.email.isNotBlank()) Text(client.email)
+                    if(client.notes.isNotBlank()) Text(client.notes)
                     OutlinedButton({ route = "client-form" }) { Text("Edit client") }
                     Button({ store.saveDraft("job:new", JSONObject().put("client_id", client.id).put("status", "Open")); selected = ""; route = "job-form" }) { Text("New job") }
                     Text("Cars", style = MaterialTheme.typography.titleMedium)
@@ -101,8 +107,6 @@ import java.util.UUID
                     if(job.notes.isNotBlank()) Text(job.notes)
                     OutlinedButton({ route = "job-form" }) { Text("Edit details") }
                     Button({ route = "entry" }) { Text("Add work entry") }
-                    WorkbenchRow("Diagnostics", "Read and review separately from the job") { navigate("diagnostics") }
-                    WorkbenchRow("Capture media", "Photos and narrated video") { navigate("capture") }
                     Text("Work entries", style = MaterialTheme.typography.titleMedium)
                     if(job.entries.isEmpty()) Text("No work recorded yet.")
                     job.entries.forEach { entry ->
@@ -120,7 +124,6 @@ import java.util.UUID
                 }
                 else -> when(root) {
                     "clients" -> {
-                        Text("Clients", style = MaterialTheme.typography.headlineSmall); Text("People, their cars and the work you’ve done.")
                         Button({ selected = ""; route = "client-form" }) { Text("Add client") }
                         OutlinedTextField(search, { search = it }, label = { Text("Search clients") }, modifier = Modifier.fillMaxWidth())
                         val matches = doc.clients.filter { it.name.contains(search, true) }
@@ -128,28 +131,14 @@ import java.util.UUID
                         matches.forEach { c -> WorkbenchRow(c.name, "${doc.carClients.values.count { it == c.id }} cars · ${c.phone.ifBlank { "No phone saved" }}") { selected = c.id; route = "client" } }
                     }
                     "worklog" -> {
-                        Text(if(workshop) "Worklog" else "Maintenance history", style = MaterialTheme.typography.headlineSmall)
                         Button({ selected = ""; route = "job-form" }) { Text(if(workshop) "New job" else "New record") }
                         WorkshopChoice("Status", filter, (listOf("All") + WorkshopJob.statuses).map { it to it }) { filter = it }
                         val matching = doc.jobs.filter { filter == "All" || it.status == filter }
                         if(matching.isEmpty()) Text("No matching work. Create a record or choose another status.")
                         matching.forEach { JobRow(it) }
                     }
-                    "tools" -> {
-                        Text("Tools", style = MaterialTheme.typography.headlineSmall)
-                        WorkbenchRow("Diagnostics", "Adapter setup, reads and retained evidence") { navigate("diagnostics") }
-                        WorkbenchRow("Live metrics", "Measurements, graphs and saved history") { navigate("obd-metrics") }
-                        WorkbenchRow("Capture media", "One shared camera for photos and video") { navigate("capture") }
-                        WorkbenchRow("Library", "Saved files and conversations") { navigate("library") }
-                        WorkbenchRow("Devices", "Cameras and OBD adapters") { navigate("devices") }
-                        WorkbenchRow("Settings", "${prefs.appView?.label} view · Change preferences") { navigate("configuration") }
-                    }
                     else -> {
-                        Text(if(workshop) "Your workshop." else "Ready for the next job.", style = MaterialTheme.typography.headlineSmall)
-                        Text(if(workshop) "Pick up a job, check a car or record the work." else "Your tools, cars and saved work, all in one place.")
                         if(workshop) {
-                            Button({ selected = ""; route = "job-form" }) { Text("New job") }
-                            doc.jobs.filter { it.status != "Completed" }.take(8).forEach { JobRow(it) }
                             WorkbenchRow("Clients", "Contact information and their cars") { navigate("clients") }
                         }
                         WorkbenchRow("Cars", cars.firstOrNull { it.id == prefs.workingVehicleId }?.name ?: "Choose a car, or work without one") { navigate("vehicles") }
@@ -157,7 +146,6 @@ import java.util.UUID
                         WorkbenchRow("Capture media", "Photos and narrated video") { navigate("capture") }
                         WorkbenchRow(if(workshop) "Worklog" else "Maintenance history", "Record findings, completed work and parts") { navigate("worklog") }
                         WorkbenchRow("Library", "Saved scans, files and conversations") { navigate("library") }
-                        if(cars.isEmpty()) Text("No cars saved yet. Diagnostics works without a car.")
                     }
                 }
             }
@@ -195,5 +183,4 @@ import java.util.UUID
     fields.forEach { (name, title) -> OutlinedTextField(draft.optString(name), { change(name, it.take(if(name in setOf("notes", "text")) 4000 else 160)) }, label = { Text(title) }, minLines = if(name in setOf("notes", "text")) 3 else 1, singleLine = name !in setOf("notes", "text"), modifier = Modifier.fillMaxWidth().semantics { contentDescription = title }) }
     choices.forEach { (name, choice) -> WorkshopChoice(choice.first, draft.optString(name), choice.second) { change(name, it) } }
     Button({ submit(JSONObject(document)) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(label) }
-    Text("Your unfinished draft is kept if you leave or switch app views.", style = MaterialTheme.typography.bodySmall)
 }

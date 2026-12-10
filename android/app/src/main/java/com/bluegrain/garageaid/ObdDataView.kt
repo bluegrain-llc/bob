@@ -41,7 +41,7 @@ import java.time.Instant
     var expanded by rememberSaveable(view.getString("id")) { mutableStateOf(false) }
     if(expanded) Dialog(onDismissRequest={expanded=false},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
         Surface(Modifier.fillMaxSize()) { Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            PageBar("OBD readings",onBack={expanded=false},subtitle="Voice stays available · Return to conversation")
+            PageBar("OBD readings",onBack={expanded=false})
             if(active==view.optString("session_id")) TextButton(onClick={ObdMonitoringService.stop(context)},modifier=Modifier.heightIn(min=48.dp)) { Text("Stop monitoring") }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp)) { ObdDataContent(store,view,compact=false) }
         } }

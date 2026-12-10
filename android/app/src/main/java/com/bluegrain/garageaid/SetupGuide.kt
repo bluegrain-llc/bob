@@ -175,6 +175,7 @@ internal class SetupGuideClient(private val androidContext: Context, private val
     } else page }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(Modifier.widthIn(max = 720.dp).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
+        WorkspaceTopBar(onBack = if(step > 0) ({ move(step - 1) }) else null)
         PageBar(name.takeIf(AssistantName::valid)?.let(AssistantName::normalize) ?: prefs.helperName, if (step > 0) ({ move(step - 1) }) else null, "Your setup guide") {
             GarageAidIconButton(R.drawable.ui_mic, "Read this step aloud", {
                 scope.launch { runCatching { check(speakerReady); speaker.speak(page.explanation) }

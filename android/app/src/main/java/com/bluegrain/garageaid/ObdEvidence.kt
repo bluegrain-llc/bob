@@ -21,13 +21,11 @@ internal enum class ObdLens(val label: String) {
 /** A profile supplies optional context for the next session, never adapter access. */
 @Composable internal fun ObdCarRecommendation(vehicle: ObdVehicle?, openVehicles: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(if (vehicle == null) "Keep readings with the right car" else "Car for the next session", style = MaterialTheme.typography.titleMedium)
-        Text(vehicle?.let { "${it.name} · ${it.year}. A new session keeps a snapshot of these details." }
-            ?: "Choosing a car is recommended so you can find this work later. You can read and monitor without one.", style = MaterialTheme.typography.bodyMedium)
+        if(vehicle != null) Text("${vehicle.name} · ${vehicle.year}", style = MaterialTheme.typography.titleMedium)
         OutlinedButton(onClick = openVehicles, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(if (vehicle == null) "Choose a car (recommended)" else "Change car for next session")
         }
-        Text("Choosing or editing a car never changes an existing session.", style = MaterialTheme.typography.bodySmall)
+        Text(if(vehicle == null) "Optional. Link new readings to a car to find this work later." else "Applies to new readings. Saved sessions keep their original car.", style = MaterialTheme.typography.bodySmall)
     }
 }
 

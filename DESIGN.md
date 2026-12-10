@@ -290,9 +290,13 @@ monitoring. No car is a valid selection for finite reads and monitoring.
 ## Personal and Workshop task shell
 
 This navigation replaces the conversation-first action strip described in earlier
-sections. Personal uses Home, Cars, Diagnostics and Library; Workshop uses Home,
-Clients, Cars, Worklog and Tools. Native navigation bars become rails at 840dp.
-Settings → App view switches the account preference while keeping saved records
+sections. Home is a task directory: Personal links to Cars, Diagnostics, Capture,
+Maintenance history and Library; Workshop adds Clients and uses Worklog. There is
+no persistent bottom navigation or rail. The unbranded top bar provides Talk/Stop,
+a gear labeled Configuration and a right-aligned Pin UI toggle. Back occupies
+the left side of this same bar. The former Tools route opens
+Configuration.
+Configuration → App view switches the account preference while keeping saved records
 and unfinished drafts. Clients and worklogs use full-page native forms and lists.
 
 Paid Talk/Stop stays in the app bar and reserves layout space. Manual navigation
@@ -300,12 +304,22 @@ and assistant navigation open exactly the same task screens. There is no
 assistant panel, popup, dock or action-hint overlay in this shell. Diagnostic
 metrics, saved evidence and car forms remain inside the shell; conversations are
 read or continued explicitly through Library. Editing and reading evidence protect
-the current task from unsolicited navigation; Stay here makes that intent visible.
+the current task from unsolicited navigation. The shared top-bar Pin UI toggle
+adds explicit protection on every workspace; its checked state and Unpin UI label
+make the state accessible. Explicit user navigation still takes precedence. No
+page renders a separate Stay here widget.
 
 The existing semantic colors, system typography, 48dp minimum controls, outlined
 fields, light/dark themes and compact car roster remain the native visual system.
 Workbench links use flat full-width rows with a title, supporting text and a
-trailing arrow. VIN image import goes directly to Android’s picker, then the
+trailing arrow. Home has no greeting, active-job list or New job action; Worklog
+owns job creation and review. Each task page has its own title and actions.
+Back is rendered only in the shared top bar and dispatches the innermost Android
+Back handler, preserving nested editors, drafts and recovery navigation.
+Configuration owns app preferences and local voice activation; Diagnostics has
+one metrics entry and links only to diagnostic work. Permission, camera, upload
+and evidence explanations remain where they support a decision. VIN image import
+goes directly to Android’s picker, then the
 existing explicit character review; no Paste or Dictate action appears in the car
 form. Browser reference and native behavior are distinguished in
 `docs/design/workbench.md`.

@@ -82,9 +82,27 @@ private val GarageAidDark = darkColorScheme(primary=Color(0xFFAFC6FF), onPrimary
 @Composable internal fun GarageAidIconButton(@DrawableRes icon:Int,label:String,onClick:()->Unit,enabled:Boolean=true) {
     IconButton(onClick,enabled=enabled,modifier=Modifier.size(48.dp)) { GarageAidIcon(icon,label) }
 }
+/** Navigation stays in one shared row; task content supplies its own title and actions. */
+@Composable internal fun WorkspaceTopBar(
+    onBack: (() -> Unit)? = null, pinned: Boolean? = null, onPin: (Boolean) -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        if(onBack != null) GarageAidIconButton(R.drawable.ui_back, "Back", onBack)
+        Spacer(Modifier.weight(1f))
+        actions()
+        if(pinned != null) IconToggleButton(checked = pinned, onCheckedChange = onPin, modifier = Modifier.size(48.dp),
+            colors = IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = MaterialTheme.colorScheme.primaryContainer, checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer)) {
+            GarageAidIcon(R.drawable.ui_pin, if(pinned) "Unpin UI" else "Pin UI")
+        }
+    }
+    HorizontalDivider()
+}
+
 @Composable internal fun PageBar(title:String,onBack:(()->Unit)?=null,subtitle:String?=null,actions:@Composable RowScope.()->Unit={}) {
-    Row(Modifier.fillMaxWidth().heightIn(min=72.dp).padding(start=if(onBack==null)24.dp else 12.dp,end=12.dp),verticalAlignment=Alignment.CenterVertically) {
-        if(onBack!=null){ GarageAidIconButton(R.drawable.ui_back,"Back",onBack); Spacer(Modifier.width(8.dp)) }
+    // The shared toolbar dispatches Android Back, including the innermost visible task.
+    androidx.activity.compose.BackHandler(onBack != null) { onBack?.invoke() }
+    Row(Modifier.fillMaxWidth().heightIn(min=72.dp).padding(start=24.dp,end=12.dp),verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical=12.dp)) {
             Text(title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis)
             if(subtitle!=null)Text(subtitle,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=4.dp))
@@ -92,6 +110,15 @@ private val GarageAidDark = darkColorScheme(primary=Color(0xFFAFC6FF), onPrimary
         actions()
     }
 }
+/** A single task heading with bounded, scrollable content on phones and tablets. */
+@Composable internal fun WorkspacePage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        PageBar(title, onBack)
+        Column(Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally)
+            .verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+    }
+}
+
 @Composable internal fun SettingRow(@DrawableRes icon:Int,title:String,value:String,onClick:()->Unit,enabled:Boolean=true) {
     Row(Modifier.fillMaxWidth().heightIn(min=80.dp).clickable(enabled=enabled,onClick=onClick).padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
         GarageAidIcon(icon,modifier=Modifier.width(32.dp)); Column(Modifier.weight(1f)) {
@@ -237,11 +264,14 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
 @Composable internal fun Configuration(prefs:GarageAidPreferences,revision:Int,onSetting:(String)->Unit) {
     @Suppress("UNUSED_VARIABLE") val refresh=revision
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=24.dp,vertical=12.dp)) {
-        SectionTitle("Voice")
+        SectionTitle("App")
+        SettingRow(R.drawable.ui_settings,"App view",prefs.appView?.label ?: "Choose a view",{onSetting("app-view")})
+        Spacer(Modifier.height(32.dp));SectionTitle("Voice")
         SettingRow(R.drawable.ui_mic,"Helper name",prefs.helperName,{onSetting("helper-name")})
         if (prefs.voiceProvider == VoiceProvider.LOCAL) SettingRow(R.drawable.ui_mic,"Speech recognition",prefs.transcriptionEngine.label,{onSetting("recognition")})
         SettingRow(R.drawable.ui_chat,"GarageAid voice",if (prefs.voiceProvider == VoiceProvider.GEMINI_LIVE) "AI service · Paid" else "Local · English · ${prefs.ttsRate}×",{onSetting("tts")})
         SettingRow(R.drawable.ui_mic,"Check voice","Microphone, speech volume and local fallback",{onSetting("voice-check")})
+        TextButton(onClick={onSetting("local-voice")}) { Text("Enable local voice commands") }
         Spacer(Modifier.height(32.dp));SectionTitle("Camera")
         SettingRow(R.drawable.ui_devices,"Cameras and devices","Photo and video sources",{onSetting("devices")})
         SettingRow(R.drawable.ui_video,"Video limits","${prefs.recordingSeconds} seconds · ${prefs.recordingMiB} MB",{onSetting("limits")})
@@ -256,11 +286,12 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
     }
 }
 
-@Composable internal fun Dialogs(state:GarageAidState,onSelect:(String)->Unit,onNew:(String)->Unit,onClose:(String)->Unit,onDelete:(String)->Unit,onSearch:(String)->Unit) {
+@Composable internal fun Dialogs(state:GarageAidState,onSelect:(String)->Unit,onNew:(String)->Unit,onClose:(String)->Unit,onDelete:(String)->Unit,onSearch:(String)->Unit,onBack:()->Unit) {
     var query by rememberSaveable { mutableStateOf("") };var closed by rememberSaveable { mutableStateOf(false) };var creating by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") };var menu by remember { mutableStateOf<String?>(null) }
     val available=state.activity !in setOf(InteractionActivity.RECORDING,InteractionActivity.FINALIZING)
     Column(Modifier.fillMaxSize()) {
+        PageBar("Conversations", onBack)
         OutlinedTextField(query,{query=it},placeholder={Text("Find dialog")},leadingIcon={GarageAidIcon(R.drawable.ui_search)},modifier=Modifier.fillMaxWidth().padding(horizontal=24.dp,vertical=12.dp),shape=RoundedCornerShape(28.dp),singleLine=true,keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={onSearch(query)}),colors=OutlinedTextFieldDefaults.colors(unfocusedBorderColor=Color.Transparent,focusedBorderColor=MaterialTheme.colorScheme.primary,unfocusedContainerColor=MaterialTheme.colorScheme.surfaceContainer))
         Row(Modifier.padding(horizontal=24.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) { FilterChip(!closed,{closed=false},{Text("Open")});FilterChip(closed,{closed=true},{Text("Closed")}) }
         val sessions=state.sessions.filter { !it.configuration&&it.closed==closed&&(query.isBlank()||it.title.contains(query,true)||state.dialogPreviews[it.id].orEmpty().contains(query,true)||CommandRouter.normalized(query)==state.dialogSearchQuery&&it.id in state.dialogSearchMatches) }
