@@ -145,7 +145,9 @@ class UiFilesystemDeviceTest {
                 }
             } }
         }
-        await { device.hasObject(By.text("New uncatalogued native action")) }
+        // Accessibility's cross-process cache can retain the replaced screen on API 35.
+        // Wait for the production semantic inventory that the assistant actually uses.
+        await { entries(listing(prefs)).any { it.getString("name") == "New uncatalogued native action" } }
         val first = listing(prefs)
         assertFalse(first.toString().contains("fixture-private-secret"))
         val new = (entries(first).singleOrNull { it.getString("name") == "New uncatalogued native action" } ?: error("New control missing: $first"))
