@@ -42,7 +42,10 @@ values, control state and collection identity invalidate it. A handler consumes
 the revision before execution, including uncertain failures. The existing durable
 device-action receipt also prevents accepted work from being replayed during
 provider fallback. Rediscover after an action and inspect its result before
-claiming that a task completed.
+claiming that a task completed. Every question must perform fresh discovery
+before navigation or interaction. Historical UI tool receipts are excluded from
+initial context. UI-capable turns allow at most 20 tool calls for revisioned form
+editing; other domain actions retain their six-call limit.
 
 Native merged Compose semantics provide the current widgets and their original
 handlers, including dialogs and popup windows. Only the topmost owned native

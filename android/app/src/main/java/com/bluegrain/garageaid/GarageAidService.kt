@@ -743,7 +743,9 @@ class GarageAidService : LifecycleService() {
             }
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
-            val message = if (name.startsWith("obd.")) {
+            val message = if (name == "app.ui") {
+                (e.message ?: "The UI request failed.") + " Rediscover the current page and its mounted controls before trying again."
+            } else if (name.startsWith("obd.")) {
                 if (e is ObdTransportException) e.message ?: "Open OBD setup and check the selected adapter and Bluetooth access"
                 else e.userMessage("Open OBD setup and check the selected adapter and Bluetooth access")
             } else e.userMessage("Could not capture media. Check permissions and the source")

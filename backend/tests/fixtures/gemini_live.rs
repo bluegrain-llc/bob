@@ -1,7 +1,16 @@
 use super::*;
 use base64::{Engine, prelude::BASE64_STANDARD};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
+
+fn ui_operations(mode: &str) -> Vec<&'static str> {
+    if mode == "ui-filesystem-long" {
+        vec!["search"; 8]
+    } else {
+        vec!["search", "open", "point", "act"]
+    }
+}
 
 impl Fixture {
     async fn get_json(&self, path: &str) -> Value {
@@ -69,6 +78,7 @@ impl LiveProvider {
                 ws_send(&mut socket, json!({"setupComplete":{}})).await;
             }
             let context = ws_event(&mut socket).await;
+            assert!(!context.to_string().contains("stale-ui-snapshot-sentinel"));
             assert_eq!(context["clientContent"]["turns"][0]["role"], "user");
             if context["clientContent"]["turnComplete"] != true {
                 assert!(
@@ -120,7 +130,17 @@ impl LiveProvider {
                     9
                 );
                 assert!(ui.to_string().len() < 3000);
-                for operation in ["search", "open", "point", "act"] {
+                if mode == "ui-filesystem-stale" {
+                    ws_send(&mut socket,json!({"toolCall":{"functionCalls":[{"id":"stale-open","name":"app_ui","args":{"operation":"open","path":"/stale-definition"}}]}})).await;
+                    let response = ws_event(&mut socket).await;
+                    assert_eq!(
+                        response["toolResponse"]["functionResponses"][0]["id"],
+                        "stale-open"
+                    );
+                    assert!(response.to_string().contains("First use app_ui"));
+                }
+                for (index, operation) in ui_operations(mode).into_iter().enumerate() {
+                    let call_id = format!("{operation}-{index}");
                     let mut arguments = json!({"operation":operation,"path":if operation=="search" {"/"} else if operation=="open" {"/cars"} else {"/cars/editor/make"},"query":if operation=="search" {"Cars"} else {""},"search_by":"both","cursor":"","limit":20,"revision":if ["point","act"].contains(&operation) {"native-current"} else {""},"action":if operation=="act" {"set_text"} else {""},"value":if operation=="act" {"Honda"} else {""}});
                     let name = if mode == "ui-filesystem-legacy" {
                         "garageaid_action"
@@ -135,11 +155,11 @@ impl LiveProvider {
                         }
                         json!({"tool":"app.ui","arguments":arguments.to_string()})
                     };
-                    ws_send(&mut socket,json!({"toolCall":{"functionCalls":[{"id":operation,"name":name,"args":args}]}})).await;
+                    ws_send(&mut socket,json!({"toolCall":{"functionCalls":[{"id":call_id,"name":name,"args":args}]}})).await;
                     let receipt = ws_event(&mut socket).await;
                     assert_eq!(
                         receipt["toolResponse"]["functionResponses"][0]["id"],
-                        operation
+                        call_id
                     );
                     assert!(receipt.to_string().contains("ui_receipt"));
                     assert_eq!(
@@ -289,6 +309,33 @@ fn voice_body(f: &Fixture, device: uuid::Uuid, session: uuid::Uuid, audio: bool)
         body["audio"] = json!(BASE64_STANDARD.encode(wav.into_inner()));
     }
     body
+}
+
+fn seed_old_ui_snapshot(f: &Fixture, device: uuid::Uuid, session: uuid::Uuid) {
+    let db = rusqlite::Connection::open(f.config.work_root.with_extension("sqlite3")).unwrap();
+    let owner: String = db
+        .query_row(
+            "SELECT id FROM users WHERE token_hash=?1",
+            [Sha256::digest(f.config.bearer_token.as_bytes()).to_vec()],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let old_turn = uuid::Uuid::new_v4().to_string();
+    db.execute(
+        "INSERT INTO turns VALUES(?1,?2,?3,?4,1,'old-ui','complete','{}')",
+        rusqlite::params![owner, old_turn, device.to_string(), session.to_string()],
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO tools VALUES(?1,?2,?3,'app.ui','{}',?4)",
+        rusqlite::params![
+            owner,
+            uuid::Uuid::new_v4().to_string(),
+            old_turn,
+            json!({"entries":[{"path":"/stale-ui-snapshot-sentinel"}]}).to_string()
+        ],
+    )
+    .unwrap();
 }
 
 #[tokio::test]
@@ -583,6 +630,14 @@ async fn ui_filesystem_legacy_voice_fills_only_unused_discovery_arguments() {
 async fn ui_filesystem_failed_action_cannot_be_announced_as_success() {
     ui_filesystem_round_trip("ui-filesystem-failed").await;
 }
+#[tokio::test]
+async fn ui_filesystem_requires_fresh_discovery_and_omits_historical_snapshots() {
+    ui_filesystem_round_trip("ui-filesystem-stale").await;
+}
+#[tokio::test]
+async fn ui_filesystem_allows_a_bounded_sequence_of_revisioned_form_discovery() {
+    ui_filesystem_round_trip("ui-filesystem-long").await;
+}
 async fn ui_filesystem_round_trip(mode: &'static str) {
     let provider = LiveProvider::new(mode).await;
     let f = provider.fixture().await;
@@ -590,6 +645,7 @@ async fn ui_filesystem_round_trip(mode: &'static str) {
     let session = uuid::Uuid::new_v4();
     f.session(session, false).await;
     f.select(device, session, 1).await;
+    seed_old_ui_snapshot(&f, device, session);
     let contract = f.get_json("/v1/ui").await;
     assert_eq!(contract["protocol"], 1);
     assert_eq!(contract["tool"], "app.ui");
@@ -600,7 +656,7 @@ async fn ui_filesystem_round_trip(mode: &'static str) {
         json!({"current_path":"/home","roots":["/home","/cars","/settings"]});
     let mut socket = f.socket().await;
     ws_send(&mut socket, json!({"type":"turn","request":body})).await;
-    for operation in ["search", "open", "point", "act"] {
+    for operation in ui_operations(mode) {
         let action = ws_event(&mut socket).await;
         assert_eq!(action["type"], "action", "{action}");
         assert_eq!(action["action"]["name"], "app.ui");

@@ -155,7 +155,7 @@ internal object UiFilesystem {
                 else -> ""
             }
             if (type.isNotEmpty() && !hidden && !c.contains(SemanticsProperties.InvisibleToUser)) {
-                val name = label(node).ifBlank { if(type == "scroll") "Scroll page" else "$type ${node.id}" }
+                val name = label(node).ifBlank { if(type == "scroll") "Scroll page" else "$type ${node.id}" }.take(240)
                 val identity = c.getOrNull(UiIdentity)?.let(::slug) ?: "${slug(name)}~${node.id}"
                 val actions = mutableListOf<String>()
                 if(c.contains(SemanticsActions.OnClick)) actions += "click"
@@ -176,7 +176,7 @@ internal object UiFilesystem {
                     else -> "Read the displayed $name."
                 }
                 val row = JSONObject().put("path", "$path/$identity").put("name", name.take(240)).put("type", type)
-                    .put("description", explanation).put("enabled", !c.contains(SemanticsProperties.Disabled))
+                    .put("description", explanation.take(600)).put("enabled", !c.contains(SemanticsProperties.Disabled))
                     .put("visible", !node.boundsInWindow.isEmpty)
                     .put("actions", JSONArray(actions)).put("requires_local_confirmation", local).put("private", private)
                 c.getOrNull(SemanticsActions.CustomActions)?.let { custom -> row.put("custom_actions",JSONArray(custom.map { it.label })) }
