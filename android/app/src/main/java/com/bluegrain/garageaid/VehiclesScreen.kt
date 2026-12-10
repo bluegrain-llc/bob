@@ -49,6 +49,7 @@ import java.util.UUID
     var notes by rememberSaveable(account) { mutableStateOf(draft.optString("notes")) }
     var attempted by rememberSaveable(account) { mutableStateOf(false) }
     var knowledgeId by rememberSaveable(account) { mutableStateOf<String?>(null) }
+    var filesId by rememberSaveable(account) { mutableStateOf<String?>(null) }
     val knowledgeStore = remember(account) { CarKnowledgeStore(context, account) }
     val knowledgeStates = remember(account) { mutableMapOf<String, CarKnowledgeUiState>() }
     fun knowledgeState(car: ObdVehicle) = knowledgeStates.getOrPut("${car.id}:${car.dataset}:${car.year}") { CarKnowledgeUiState() }
@@ -67,12 +68,12 @@ import java.util.UUID
     var confirmSync by rememberSaveable(account) { mutableStateOf(false) }
     var loaded by remember(account) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var dictating by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
     var candidate by rememberSaveable(account) { mutableStateOf(draft.optString("candidate").takeIf(String::isNotEmpty)) }
     var candidateSource by rememberSaveable(account) { mutableStateOf(draft.optString("candidate_source")) }
     var scanning by remember(account) { mutableStateOf(false) }
+    var startScanner by remember(account) { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val editorScroll = rememberScrollState()
     LaunchedEffect(editorId, make, model, year, vin, notes, candidate, candidateSource) {
@@ -96,7 +97,7 @@ import java.util.UUID
         catch (e: Exception) { error = true; status = e.userMessage("Could not select the car. Try again.") }
     }
     fun save() {
-        if (busy || dictating) return
+        if (busy) return
         attempted = true
         val car = try { ObdVehicle.profile(requireNotNull(editorId), make.trim(), model.trim(), year.toIntOrNull() ?: 0, vin.trim(), notes.trim()) }
         catch (_: IllegalArgumentException) {
@@ -112,15 +113,17 @@ import java.util.UUID
                 withContext(Dispatchers.IO) { store.saveVehicles(updated) }
                 check(prefs.accountKey == account)
                 cars = updated; editorId = null; error = false; status = "Car saved on this phone."
+                CarFilesDocumentsProvider.notify(context, prefs, car.id)
             } catch (e: Exception) { currentCoroutineContext().ensureActive(); error = true; status = e.userMessage("Could not save the car. Your entries are kept; try again.") }
             finally { busy = false }
         }
     }
     val invitationVersion by VinEntryStore.invitations.collectAsState()
-    LaunchedEffect(foreground, loaded, invitationVersion, busy, dictating) {
-        if (foreground && loaded && !busy && !dictating && drafts.takeInvitation() != null) {
+    LaunchedEffect(foreground, loaded, invitationVersion, busy) {
+        if (foreground && loaded && !busy && drafts.takeInvitation() != null) {
+            filesId = null
             if (editorId == null) edit(cars.firstOrNull { it.id == selectedId })
-            scanning = true
+            startScanner = false; scanning = true
         }
     }
     fun sync() {
@@ -137,6 +140,7 @@ import java.util.UUID
                 check(prefs.accountKey == account)
                 withContext(Dispatchers.IO) { store.saveSynchronizedVehicles(merged) }
                 cars = merged; error = false; status = "Cars synchronized with your account."
+                context.contentResolver.notifyChange(android.provider.DocumentsContract.buildRootsUri(CarFilesDocumentsProvider.AUTHORITY), null)
             } catch (e: Exception) { currentCoroutineContext().ensureActive(); error = true; status = e.userMessage("Could not sync cars. Saved cars and edits remain on this phone; try again when connected.") }
             finally { client.close(); busy = false }
         }
@@ -144,12 +148,17 @@ import java.util.UUID
     fun back() { if (!busy) when { editorId != null -> { editorId = null; status = "" }; knowledgeId != null -> knowledgeId = null; else -> onBack() } }
     // Retain the editor and any save in progress, but dispose acquisition while another screen covers Cars.
     if (!foreground) return
+    val filesCar = cars.firstOrNull { it.id == filesId }
+    if (filesCar != null && !scanning) {
+        CarFilesScreen(prefs, filesCar) { filesId = null }
+        return
+    }
     if (scanning) {
-        VinScannerScreen(prefs, { text, source -> candidate = text; candidateSource = source; scanning = false }, { scanning = false }, { scanning = false })
+        VinScannerScreen(prefs, { text, source -> candidate = text; candidateSource = source; scanning = false }, { scanning = false }, { scanning = false }, startScanner, { startScanner = false })
         return
     }
     candidate?.let { text ->
-        VinReview(text, candidateSource, vin, { candidate = it }, { vin = text; candidate = null }, { candidate = null; scanning = true }, { candidate = null })
+        VinReview(text, candidateSource, vin, { candidate = it }, { vin = text; candidate = null }, { candidate = null; startScanner = true; scanning = true }, { candidate = null })
         return
     }
     androidx.activity.compose.BackHandler { back() }
@@ -200,7 +209,7 @@ import java.util.UUID
                 }
                 Spacer(Modifier.height(4.dp))
                 OutlinedTextField(vin, { vin = it.uppercase(Locale.ROOT).filterNot(Char::isWhitespace).take(17) }, label = { Text("VIN (optional)") }, supportingText = { Text("17 letters and digits; I, O and Q are not used.") }, singleLine = true, enabled = !busy, isError = attempted && vin.isNotEmpty() && !Regex("[A-HJ-NPR-Z0-9]{17}").matches(vin), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "VIN" })
-                VinEntryTools(prefs, !busy, { dictating = it }, { text, source -> candidate = text; candidateSource = source }, { scanning = true })
+                VinEntryTools(!busy) { startScanner = true; scanning = true }
                 Text("A VIN does not verify the car.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(notes, { if (it.toByteArray().size <= 4000) notes = it }, label = { Text("Notes (optional)") }, minLines = 2, enabled = !busy, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Notes" })
             } else {
@@ -210,6 +219,7 @@ import java.util.UUID
                         CarWidget(car, selectedId == car.id, !busy,
                             { select(if (selectedId == car.id) "" else car.id); scope.launch { scroll.scrollTo(0) } },
                             { edit(car) }) {
+                            GarageAidIconButton(R.drawable.ui_attach, "Files for ${car.name}", { filesId = car.id }, !busy)
                             CarKnowledgeStatusIcon(car, knowledgeState(car), !busy) { knowledgeId = car.id; scope.launch { scroll.scrollTo(0) } }
                         }
                     }
@@ -220,7 +230,7 @@ import java.util.UUID
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(Modifier.widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = ::back, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
-                Button(onClick = ::save, enabled = loaded && !busy && !dictating, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Save car") }
+                Button(onClick = ::save, enabled = loaded && !busy, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Save car") }
             }
         }
     }

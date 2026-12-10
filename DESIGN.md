@@ -254,16 +254,25 @@ Cars opens from the car icon in the conversation's bottom action strip or the
 navigation menu. Nonexpandable compact outlined rows show make/model, year and
 the full VIN when available. The selected row has a tonal fill, cobalt outline
 and check, and stays first. Tapping its identity selects it; tapping it again
-clears selection. Edit and a single knowledge-status icon remain separate 48dp
+clears selection. Edit, car files and a single knowledge-status icon remain separate 48dp
 actions. There is no pseudo-car row, selection chip or extra readings heading.
 Main Cars stays open after selection; the OBD picker returns to its caller.
 Add car stays in the page bar, and Sync cars confirms sharing details, VINs and
 notes. The editor contains Make, Model, Year, VIN and Notes, with native outlined
 fields and fixed Cancel/Save controls above the keyboard. Model and Year share
 space when it is sufficient and stack with narrow layouts or larger text.
-VIN tools retain camera scanning, local dictation, paste and reviewed replacement.
-The scanner retains the shared camera, local processing consent and visible
-Start/Pause controls. Camera and dictated audio are not retained or uploaded.
+The VIN field offers a single Scan action. Tapping it opens the working shared
+camera scanner, requesting Android permission in context if needed. Choose photo
+reads an existing image locally through the Android image picker. Back and manual
+entry stop scanning. AI invitations still require a local Start tap. Paste and
+Dictate buttons are removed at the owner's request; editable VIN text and reviewed
+replacement remain. Camera recovery controls appear only after a camera error.
+The file action opens a separate Car files screen. Add files accepts any file
+type through Android's document picker; Browse files opens this car's writable
+folder in the system file browser. Every file can have an optional note edited
+in the app. Stable document IDs preserve notes across renaming. Files and notes
+stay local and account-scoped; car profile sync does not upload them. Files added
+or removed in the browser refresh in the app when it returns to the foreground.
 The knowledge icon distinguishes checking/downloading, missing, downloaded and
 failed states and opens a dedicated package screen with real download/update,
 indeterminate progress, cancellation, package details, issue reporting and

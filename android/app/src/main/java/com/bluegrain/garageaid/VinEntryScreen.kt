@@ -23,7 +23,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -36,7 +35,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.*
-import java.util.concurrent.atomic.AtomicBoolean
 
 @Composable internal fun VinReview(value: String, source: String, current: String, change: (String) -> Unit, apply: () -> Unit, rescan: () -> Unit, cancel: () -> Unit) {
     var acknowledged by remember(value) { mutableStateOf(false) }
@@ -61,39 +59,95 @@ import java.util.concurrent.atomic.AtomicBoolean
     }
 }
 
-@Composable internal fun VinScannerScreen(prefs: GarageAidPreferences, candidate: (String, String) -> Unit, manual: () -> Unit, cancel: () -> Unit) {
+@Composable internal fun VinScannerScreen(
+    prefs: GarageAidPreferences, candidate: (String, String) -> Unit, manual: () -> Unit, cancel: () -> Unit,
+    startAutomatically: Boolean = false, consumeStart: () -> Unit = {},
+) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val view = LocalView.current
     var running by remember { mutableStateOf(false) }
+    var readingPhoto by remember { mutableStateOf(false) }
     var frame by remember { mutableStateOf<Bitmap?>(null) }
-    var message by remember { mutableStateOf("Point at the dashboard VIN plate or door label. Keep all 17 characters inside the frame.") }
+    var message by remember { mutableStateOf("Keep all 17 characters inside the frame.") }
     var session by remember { mutableStateOf<VinCamera?>(null) }
     var opening by remember { mutableStateOf<Job?>(null) }
+    var photoJob by remember { mutableStateOf<Job?>(null) }
     var delivered by remember { mutableStateOf(false) }
     var sharedCamera by remember { mutableStateOf(false) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        message = if (granted) "Camera access allowed. Tap Start scanning when ready." else "Camera access denied. Allow it in Android settings, or enter the VIN manually."
+    var cameraError by remember { mutableStateOf(false) }
+    var resumeAfterPicker by remember { mutableStateOf(false) }
+    fun stopCamera() { opening?.cancel(); opening = null; session?.close(); session = null; running = false; frame = null }
+    fun stop() { stopCamera(); photoJob?.cancel(); photoJob = null; readingPhoto = false }
+    fun deliver(vin: String, source: String) {
+        if (delivered) return
+        delivered = true
+        view.announceForAccessibility("VIN detected. Review the characters.")
+        runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 70).also { tone -> tone.startTone(ToneGenerator.TONE_PROP_ACK, 180); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ tone.release() }, 250) } }
+        stop(); candidate(vin, source)
     }
-    fun stop() { opening?.cancel(); opening = null; session?.close(); session = null; running = false }
+    fun startCamera() {
+        stop()
+        delivered = false; running = true; cameraError = false
+        message = "Hold the VIN steady inside the frame."
+        opening = scope.launch {
+            try {
+                val camera = VinCamera(context, lifecycle, prefs, { frame = it }, { message = it },
+                    { deliver(it, "Camera scan") }, { stopCamera(); cameraError = true; message = it })
+                session = camera; camera.start()
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                stopCamera(); cameraError = true
+                message = e.userMessage("Could not open the camera. Choose a photo or enter the VIN manually.")
+            }
+        }
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startCamera() else {
+            cameraError = true
+            message = "Camera access denied. Choose a photo, enter the VIN manually, or allow camera access in Android settings."
+        }
+    }
+    fun requestScan() {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startCamera()
+        else permission.launch(Manifest.permission.CAMERA)
+    }
+    val photo = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) {
+            if (resumeAfterPicker && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startCamera()
+            resumeAfterPicker = false
+        } else {
+            resumeAfterPicker = false
+            stopCamera(); delivered = false; readingPhoto = true
+            message = "Reading VIN from your photo…"
+            val account = prefs.accountKey
+            photoJob = scope.launch {
+                try {
+                    val vin = recognizeVinPhoto(context, uri)
+                    if (prefs.accountKey == account) deliver(vin, "Selected photo")
+                } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    message = if (e is IllegalStateException) e.message.orEmpty() else "Could not read this photo. Choose another photo or enter the VIN manually."
+                } finally { readingPhoto = false }
+            }
+        }
+    }
+    // A user tap authorizes immediate scanning. AI invitations still require a local Start tap.
+    LaunchedEffect(Unit) { if (startAutomatically) { consumeStart(); requestScan() } }
     DisposableEffect(lifecycle) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) { stop(); message = "Scan paused. Your car draft is kept. Tap Start scanning to continue." } }
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) { stop(); message = "Scan paused. Your car draft is kept." }
+        }
         lifecycle.lifecycle.addObserver(observer)
         onDispose { lifecycle.lifecycle.removeObserver(observer); stop() }
     }
     androidx.activity.compose.BackHandler { stop(); cancel() }
-    val scroll = rememberScrollState()
-    LaunchedEffect(running) { scroll.scrollTo(0) }
     val runtime by GarageAidRuntime.state.collectAsState()
     if (sharedCamera) { CameraRecovery(prefs, runtime) { sharedCamera = false }; return }
     Column(Modifier.fillMaxSize()) {
         PageBar("Scan VIN", { stop(); cancel() })
-        Column(Modifier.weight(1f).verticalScroll(scroll).widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!running) {
-                Text("Frame the VIN", style = MaterialTheme.typography.headlineSmall)
-                Text("ML Kit reads camera text on this phone. Scanner media is not saved or uploaded. Google receives SDK performance and usage metrics.")
-            }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).border(1.dp, MaterialTheme.colorScheme.outline), contentAlignment = Alignment.Center) {
                 val guideColor = MaterialTheme.colorScheme.primary
                 frame?.let { bitmap ->
@@ -103,98 +157,32 @@ import java.util.concurrent.atomic.AtomicBoolean
                         drawRect(guideColor, Offset(guide.left, guide.top), Size(guide.width, guide.height), style = Stroke(2.dp.toPx()))
                     }
                 }
-                if (frame == null) Text("Camera preview", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (frame == null) Text(if (running) "Opening camera…" else "Frame the VIN", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(message, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            if (running) LinearProgressIndicator(Modifier.fillMaxWidth())
-            Text("Uses your shared photo/video camera.", style = MaterialTheme.typography.bodySmall)
-            TextButton({ stop(); sharedCamera = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Shared camera and access") }
-            TextButton({ openRecoverySettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Android camera permissions") }
-            OutlinedButton({ stop(); manual() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Enter VIN manually") }
-            TextButton({ stop(); cancel() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
+            if (readingPhoto) LinearProgressIndicator(Modifier.fillMaxWidth())
+            Text("VIN text is read on this phone. Scanner photos are not saved or uploaded. Google receives SDK usage metrics.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (cameraError) {
+                TextButton({ stop(); sharedCamera = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Shared camera and access") }
+                TextButton({ openRecoverySettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Android camera permissions") }
+            }
         }
-        Column(Modifier.widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 24.dp, vertical = 8.dp)) {
-            if (running) {
-                OutlinedButton({ stop(); message = "Scan paused. Your car draft is kept." }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Pause scanning") }
-            } else Button({
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.CAMERA)
-                else {
-                    delivered = false; running = true; message = "Scanning. Hold the VIN steady inside the frame."
-                    opening = scope.launch {
-                        try {
-                            val camera = VinCamera(context, lifecycle, prefs, { frame = it }, { message = it }, { vin ->
-                                if (!delivered) {
-                                    delivered = true
-                                    view.announceForAccessibility("VIN detected. Review the characters.")
-                                    runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 70).also { tone -> tone.startTone(ToneGenerator.TONE_PROP_ACK, 180); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ tone.release() }, 250) } }
-                                    candidate(vin, "Camera scan")
-                                }
-                            }, { message = it; running = false })
-                            session = camera; camera.start()
-                        } catch (e: Exception) { currentCoroutineContext().ensureActive(); stop(); message = e.userMessage("Could not open the camera. Check access or enter the VIN manually.") }
-                    }
-                }
-            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Start scanning") }
+        Column(Modifier.widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!running && !readingPhoto) Button(::requestScan, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Start scanning") }
+            OutlinedButton({
+                resumeAfterPicker = running
+                stop()
+                photo.launch(arrayOf("image/*"))
+            }, enabled = !readingPhoto, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                GarageAidIcon(R.drawable.ui_photo); Spacer(Modifier.width(8.dp)); Text("Choose photo")
+            }
+            TextButton({ stop(); manual() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Enter VIN manually") }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun VinEntryTools(prefs: GarageAidPreferences, enabled: Boolean, dictationChanged: (Boolean) -> Unit, candidate: (String, String) -> Unit, scan: () -> Unit) {
-    val clipboard = LocalClipboardManager.current
-    val context = LocalContext.current
-    val lifecycle = LocalLifecycleOwner.current
-    val scope = rememberCoroutineScope()
-    var explainSpeech by remember { mutableStateOf(false) }
-    var dictating by remember { mutableStateOf(false) }
-    var transcript by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf("") }
-    var job by remember { mutableStateOf<Job?>(null) }
-    val stop = remember { AtomicBoolean(false) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed -> message = if (allowed) "Microphone access allowed. Tap Start dictation when ready." else "Microphone access denied. Type or paste your VIN, or allow access in Android settings." }
-    DisposableEffect(lifecycle) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) job?.cancel() }
-        lifecycle.lifecycle.addObserver(observer)
-        onDispose { lifecycle.lifecycle.removeObserver(observer); job?.cancel(); dictationChanged(false) }
+@Composable internal fun VinEntryTools(enabled: Boolean, scan: () -> Unit) {
+    OutlinedButton(scan, enabled = enabled, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Scan VIN with camera" }) {
+        GarageAidIcon(R.drawable.ui_photo); Spacer(Modifier.width(8.dp)); Text("Scan")
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(scan, enabled = enabled && !dictating, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Scan VIN with camera" }) {
-            GarageAidIcon(R.drawable.ui_photo); Spacer(Modifier.width(8.dp)); Text("Scan")
-        }
-        OutlinedButton({
-            val text = clipboard.getText()?.text.orEmpty()
-            if (text.isBlank()) message = "The clipboard has no text. Copy a VIN first." else if (text.length > 256) message = "Clipboard text is too long for a VIN. Copy just the 17 characters." else candidate(VinText.normalize(text), "Pasted text")
-        }, enabled = enabled && !dictating, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Paste VIN" }) { Text("Paste") }
-        OutlinedButton({ explainSpeech = !explainSpeech }, enabled = enabled && !dictating, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Dictate VIN" }) {
-            GarageAidIcon(R.drawable.ui_mic); Spacer(Modifier.width(8.dp)); Text("Dictate")
-        }
-    }
-    if (explainSpeech) {
-        Text("Dictation uses bundled Vosk on this phone. Audio is not saved or sent. Say one character at a time; use Alpha, Bravo, Charlie for letters and Zero to Nine for digits. Check every character afterwards.")
-        if (dictating) {
-            Text(transcript.ifBlank { "Listening for VIN characters…" }, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            Button({ stop.set(true) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Finish dictation") }
-            TextButton({ job?.cancel(); message = "Dictation cancelled. Your VIN is unchanged." }) { Text("Cancel dictation") }
-        } else Button({
-            if (GarageAidRuntime.state.value.activity != InteractionActivity.IDLE) { message = "Wait for the assistant to finish its current action before dictating."; return@Button }
-            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.RECORD_AUDIO)
-            else {
-                val account = prefs.accountKey
-                stop.set(false); dictating = true; dictationChanged(true); transcript = ""; message = ""
-                job = scope.launch {
-                    try {
-                        val spoken = VinDictation.listen(context, stop) { partial -> scope.launch { transcript = partial } }
-                        if (prefs.accountKey == account) {
-                            val value = VinText.dictated(spoken)
-                            if (value == null) message = "Some words were unclear. Try again, or type/paste the VIN. Heard: $spoken"
-                            else candidate(value, "Local dictation")
-                        }
-                    } catch (e: Exception) { currentCoroutineContext().ensureActive(); message = e.userMessage("Dictation unavailable. Type or paste the VIN, or try again.") }
-                    finally { dictating = false; dictationChanged(false) }
-                }
-            }
-        }, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Start dictation") }
-        TextButton({ openRecoverySettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }) { Text("Android microphone permissions") }
-    }
-    if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
