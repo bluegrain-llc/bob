@@ -1793,7 +1793,7 @@
           },
           "revision": {
             "type": "string",
-            "description": "Exact current revision from discovery; required for point and act, empty otherwise.",
+            "description": "Exact current revision from discovery; required for point, act and opening dynamic entries. Empty for ordinary page navigation.",
             "maxLength": 128
           },
           "action": {

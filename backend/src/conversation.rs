@@ -683,6 +683,8 @@ pub(super) async fn run_turn(
                         .ok_or_else(gemini_live::unavailable)?,
                     live_events.ok_or_else(gemini_live::unavailable)?,
                     b.id,
+                    openai::tools(&json!({"configuration_dialog":config_session,"device_context":b.device_context}).to_string())?
+                        .into_iter().find(|function| function["name"] == "app_ui"),
                 )
                 .await?,
             )
@@ -752,6 +754,11 @@ pub(super) async fn run_turn(
                 ));
             }
             let args: Value = serde_json::from_str(&output.arguments).map_err(|_| invalid())?;
+            let args = if output.tool == "app.ui" {
+                super::ui_filesystem::canonicalize(args)
+            } else {
+                args
+            };
             if !args.is_object() || output.arguments.len() > 32_000 {
                 return Err(invalid());
             }

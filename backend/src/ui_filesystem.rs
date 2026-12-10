@@ -11,6 +11,32 @@ fn invalid() -> ApiError {
     )
 }
 
+/// Older unified provider calls may omit unused discovery fields. Never infer an
+/// operation, path, action, revision, or an editable value from those omissions.
+pub(crate) fn canonicalize(mut args: Value) -> Value {
+    if let Some(object) = args.as_object_mut() {
+        let editable = object.get("operation").and_then(Value::as_str) == Some("act")
+            && !matches!(
+                object.get("action").and_then(Value::as_str),
+                Some("click" | "long_click")
+            );
+        for (key, value) in [
+            ("query", serde_json::json!("")),
+            ("search_by", serde_json::json!("both")),
+            ("cursor", serde_json::json!("")),
+            ("limit", serde_json::json!(20)),
+            ("revision", serde_json::json!("")),
+            ("action", serde_json::json!("")),
+        ] {
+            object.entry(key).or_insert(value);
+        }
+        if !editable {
+            object.entry("value").or_insert(serde_json::json!(""));
+        }
+    }
+    args
+}
+
 pub(crate) fn validate(args: &Value) -> Result<(), ApiError> {
     let object = args.as_object().ok_or_else(invalid)?;
     let fields = [
@@ -108,5 +134,21 @@ mod tests {
         assert!(validate(&r).is_ok());
         r["extra"] = json!(true);
         assert!(validate(&r).is_err());
+    }
+    #[test]
+    fn legacy_discovery_defaults_never_invent_an_action_target_or_edit_value() {
+        assert!(
+            validate(&canonicalize(
+                json!({"operation":"search","path":"/","query":"Duration"})
+            ))
+            .is_ok()
+        );
+        for args in [
+            json!({"operation":"open"}),
+            json!({"operation":"act","path":"/cars/make","action":"set_text","revision":"current"}),
+            json!({"operation":"act","path":"/cars/save","action":"click"}),
+        ] {
+            assert!(validate(&canonicalize(args)).is_err());
+        }
     }
 }

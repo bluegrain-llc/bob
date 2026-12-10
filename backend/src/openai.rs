@@ -148,7 +148,7 @@ fn instructions() -> Result<String, ApiError> {
     Ok(rules)
 }
 
-fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
+pub(super) fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
     let data: Value = serde_json::from_str(prompt).map_err(|_| failed())?;
     Ok(registry()?
         .into_iter()

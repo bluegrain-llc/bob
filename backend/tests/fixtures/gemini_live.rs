@@ -101,20 +101,60 @@ impl LiveProvider {
                 json!({"serverContent":{"inputTranscription":{"text":"Что это за part?"}}}),
             )
             .await;
-            if mode == "ui-filesystem" {
+            if mode.starts_with("ui-filesystem") {
                 assert!(setup.to_string().contains("app.ui"));
                 assert!(setup.to_string().contains("description or both"));
                 assert!(!setup.to_string().contains("ui-catalog.json"));
+                let functions = setup["setup"]["tools"][0]["functionDeclarations"]
+                    .as_array()
+                    .unwrap();
+                let ui = functions
+                    .iter()
+                    .find(|f| f["name"] == "app_ui")
+                    .expect("Gemini must receive the actual typed UI tool");
+                assert_eq!(
+                    ui["parametersJsonSchema"]["required"]
+                        .as_array()
+                        .unwrap()
+                        .len(),
+                    9
+                );
+                assert!(ui.to_string().len() < 3000);
                 for operation in ["search", "open", "point", "act"] {
-                    let arguments = json!({"operation":operation,"path":if operation=="search" {"/"} else if operation=="open" {"/cars"} else {"/cars/editor/make"},"query":if operation=="search" {"Cars"} else {""},"search_by":"both","cursor":"","limit":20,"revision":if ["point","act"].contains(&operation) {"native-current"} else {""},"action":if operation=="act" {"set_text"} else {""},"value":if operation=="act" {"Honda"} else {""}});
-                    ws_send(&mut socket,json!({"toolCall":{"functionCalls":[{"id":operation,"name":"garageaid_action","args":{"tool":"app.ui","arguments":arguments.to_string()}}]}})).await;
+                    let mut arguments = json!({"operation":operation,"path":if operation=="search" {"/"} else if operation=="open" {"/cars"} else {"/cars/editor/make"},"query":if operation=="search" {"Cars"} else {""},"search_by":"both","cursor":"","limit":20,"revision":if ["point","act"].contains(&operation) {"native-current"} else {""},"action":if operation=="act" {"set_text"} else {""},"value":if operation=="act" {"Honda"} else {""}});
+                    let name = if mode == "ui-filesystem-legacy" {
+                        "garageaid_action"
+                    } else {
+                        "app_ui"
+                    };
+                    let args = if name == "app_ui" {
+                        arguments
+                    } else {
+                        for key in ["search_by", "cursor", "limit"] {
+                            arguments.as_object_mut().unwrap().remove(key);
+                        }
+                        json!({"tool":"app.ui","arguments":arguments.to_string()})
+                    };
+                    ws_send(&mut socket,json!({"toolCall":{"functionCalls":[{"id":operation,"name":name,"args":args}]}})).await;
                     let receipt = ws_event(&mut socket).await;
                     assert_eq!(
                         receipt["toolResponse"]["functionResponses"][0]["id"],
                         operation
                     );
                     assert!(receipt.to_string().contains("ui_receipt"));
+                    assert_eq!(
+                        receipt["toolResponse"]["functionResponses"][0]["name"],
+                        name
+                    );
                 }
+            } else {
+                assert!(
+                    !setup["setup"]["tools"][0]["functionDeclarations"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|f| f["name"] == "app_ui")
+                );
             }
             if ["photo", "denied"].contains(&mode) {
                 ws_send(&mut socket, json!({"toolCall":{"functionCalls":[{"id":"capture-one","name":"garageaid_action","args":{"tool":"capture.photo","arguments":"{}"}}]}})).await;
@@ -533,7 +573,14 @@ async fn committed_settings_survive_live_disconnect_during_narration() {
 #[tokio::test]
 async fn ui_filesystem_live_voice_discovers_opens_points_and_edits_through_authenticated_receipts()
 {
-    let provider = LiveProvider::new("ui-filesystem").await;
+    ui_filesystem_round_trip("ui-filesystem").await;
+}
+#[tokio::test]
+async fn ui_filesystem_legacy_voice_fills_only_unused_discovery_arguments() {
+    ui_filesystem_round_trip("ui-filesystem-legacy").await;
+}
+async fn ui_filesystem_round_trip(mode: &'static str) {
+    let provider = LiveProvider::new(mode).await;
     let f = provider.fixture().await;
     let device = uuid::Uuid::new_v4();
     let session = uuid::Uuid::new_v4();

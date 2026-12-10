@@ -4,6 +4,13 @@ The assistant uses `app.ui` to discover and operate the native Android interface
 Its initial context contains only the current path, top-level directories and a
 short discovery hint. The tool schema contains operations, not a copy of the UI.
 
+Gemini Live receives the same compact `app_ui` parameter schema as the other
+typed providers when the client advertises this capability. Function responses
+retain the matching function name and call ID. Older unified provider calls may
+omit unused discovery fields; the backend fills those defaults before validating
+the request. It never invents a page target, action, current revision or missing
+text/numeric edit value. Both provider paths run through the same device receipts.
+
 Pages are directories. Widgets have extensionless full paths and separate type,
 name, description, enabled state and supported actions. For example, opening
 `/cars` and choosing Add car reveals `/cars/editor`. Listing that directory
