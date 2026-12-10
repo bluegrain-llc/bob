@@ -16,7 +16,9 @@ import org.json.JSONObject
 import java.util.UUID
 
 @Composable internal fun AppViewChooser(current: AppView?, onBack: (() -> Unit)? = null, choose: (AppView) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize()) {
+    if(onBack != null) WorkspaceTopBar(onBack)
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if(onBack != null) PageBar("App view", onBack)
         else Text("How will you use GarageAid?", style = MaterialTheme.typography.headlineSmall)
         Text("Switch later in Configuration → App view. Your saved data stays with you.")
@@ -29,6 +31,7 @@ import java.util.UUID
                 if (current == view) GarageAidIcon(R.drawable.ui_check)
             }
         }
+    }
     }
 }
 

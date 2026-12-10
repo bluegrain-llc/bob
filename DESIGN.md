@@ -293,7 +293,8 @@ This navigation replaces the conversation-first action strip described in earlie
 sections. Home is a task directory: Personal links to Cars, Diagnostics, Capture,
 Maintenance history and Library; Workshop adds Clients and uses Worklog. There is
 no persistent bottom navigation or rail. The unbranded top bar provides Talk/Stop,
-a Pin UI toggle, and a gear labeled Configuration. The former Tools route opens
+a gear labeled Configuration and a right-aligned Pin UI toggle. Back occupies
+the left side of this same bar. The former Tools route opens
 Configuration.
 Configuration → App view switches the account preference while keeping saved records
 and unfinished drafts. Clients and worklogs use full-page native forms and lists.
@@ -312,7 +313,9 @@ The existing semantic colors, system typography, 48dp minimum controls, outlined
 fields, light/dark themes and compact car roster remain the native visual system.
 Workbench links use flat full-width rows with a title, supporting text and a
 trailing arrow. Home has no greeting, active-job list or New job action; Worklog
-owns job creation and review. Each task page has its own title and Back control.
+owns job creation and review. Each task page has its own title and actions.
+Back is rendered only in the shared top bar and dispatches the innermost Android
+Back handler, preserving nested editors, drafts and recovery navigation.
 Configuration owns app preferences and local voice activation; Diagnostics has
 one metrics entry and links only to diagnostic work. Permission, camera, upload
 and evidence explanations remain where they support a decision. VIN image import

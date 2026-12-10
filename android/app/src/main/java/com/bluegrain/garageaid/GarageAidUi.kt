@@ -82,9 +82,27 @@ private val GarageAidDark = darkColorScheme(primary=Color(0xFFAFC6FF), onPrimary
 @Composable internal fun GarageAidIconButton(@DrawableRes icon:Int,label:String,onClick:()->Unit,enabled:Boolean=true) {
     IconButton(onClick,enabled=enabled,modifier=Modifier.size(48.dp)) { GarageAidIcon(icon,label) }
 }
+/** Navigation stays in one shared row; task content supplies its own title and actions. */
+@Composable internal fun WorkspaceTopBar(
+    onBack: (() -> Unit)? = null, pinned: Boolean? = null, onPin: (Boolean) -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        if(onBack != null) GarageAidIconButton(R.drawable.ui_back, "Back", onBack)
+        Spacer(Modifier.weight(1f))
+        actions()
+        if(pinned != null) IconToggleButton(checked = pinned, onCheckedChange = onPin, modifier = Modifier.size(48.dp),
+            colors = IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = MaterialTheme.colorScheme.primaryContainer, checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer)) {
+            GarageAidIcon(R.drawable.ui_pin, if(pinned) "Unpin UI" else "Pin UI")
+        }
+    }
+    HorizontalDivider()
+}
+
 @Composable internal fun PageBar(title:String,onBack:(()->Unit)?=null,subtitle:String?=null,actions:@Composable RowScope.()->Unit={}) {
-    Row(Modifier.fillMaxWidth().heightIn(min=72.dp).padding(start=if(onBack==null)24.dp else 12.dp,end=12.dp),verticalAlignment=Alignment.CenterVertically) {
-        if(onBack!=null){ GarageAidIconButton(R.drawable.ui_back,"Back",onBack); Spacer(Modifier.width(8.dp)) }
+    // The shared toolbar dispatches Android Back, including the innermost visible task.
+    androidx.activity.compose.BackHandler(onBack != null) { onBack?.invoke() }
+    Row(Modifier.fillMaxWidth().heightIn(min=72.dp).padding(start=24.dp,end=12.dp),verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical=12.dp)) {
             Text(title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis)
             if(subtitle!=null)Text(subtitle,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=4.dp))

@@ -409,18 +409,15 @@ class MainActivity : ComponentActivity() {
         Surface(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconToggleButton(checked = pinned, onCheckedChange = { pinned = it }, modifier = Modifier.size(48.dp),
-                        colors = IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = MaterialTheme.colorScheme.primaryContainer, checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer)) {
-                        GarageAidIcon(R.drawable.ui_pin, if(pinned) "Unpin UI" else "Pin UI")
-                    }
-                    Spacer(Modifier.weight(1f))
+                WorkspaceTopBar(
+                    onBack = if(page != "home" || workbenchTask.isNotBlank()) ({ onBackPressedDispatcher.onBackPressed() }) else null,
+                    pinned = pinned, onPin = { pinned = it },
+                ) {
                     if(aiEnabled) TextButton(onClick = { if(state.running && !state.textOnly && state.mode == ListeningMode.AWAKE) command("${prefs.helperName}, sleep") else if(state.running && !state.textOnly) command("${prefs.helperName}, wake up") else { queuedCommand = "${prefs.helperName}, wake up"; if(state.textOnly) stopThen(PendingStopAction(prefs.accountKey, "voice")) else requestStart() } }, modifier = Modifier.heightIn(min = 48.dp)) {
                         GarageAidIcon(R.drawable.ui_mic); Spacer(Modifier.width(4.dp)); Text(if(state.running && !state.textOnly && state.mode == ListeningMode.AWAKE) "Stop" else "Talk")
                     }
                     if(page != "configuration") GarageAidIconButton(R.drawable.ui_settings, "Configuration", { navigate("configuration") })
                 }
-                HorizontalDivider()
                 if(state.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(if(state.activity == InteractionActivity.RECORDING) "Recording video with audio" else "Saving video…", Modifier.weight(1f)); TextButton({ command("${prefs.helperName}, stop video") }, enabled = state.activity == InteractionActivity.RECORDING) { Text("Finish") }
                 }
@@ -436,7 +433,7 @@ class MainActivity : ComponentActivity() {
                             "obd-connection" -> ObdSettings(prefs, ::goBack, { navigate("vehicles") }, { id -> refreshFiles(); metricSession = ObdTelemetry(this@MainActivity,prefs.accountKey).use { it.views(id).lastOrNull()?.optString("session_id") }; navigate("metrics") })
                             "voice-check", "camera-recovery", "storage", "connections" -> SettingSheet(page, state, ::goBack)
                             "devices" -> DevicesScreen(state)
-                            "configuration" -> Column { PageBar("Configuration", ::goBack); Configuration(prefs, settingsRevision) { key -> if(key == "app-view") navigate("app-view") else if(key in setOf("devices", "obd", "obd-metrics")) navigate(key) else if(key == "voice-config") { showHelperSetup = true } else if(key == "local-voice") { queuedCommand = "${prefs.helperName}, wake up"; if(state.running && !state.textOnly) { queuedCommand = null; command("${prefs.helperName}, wake up") } else if(state.textOnly) stopThen(PendingStopAction(prefs.accountKey,"voice")) else requestStart() } else setting = key } }
+                            "configuration" -> Column { PageBar("Configuration", ::goBack); Configuration(prefs, settingsRevision) { key -> if(key == "app-view") navigate("app-view") else if(key in setOf("devices", "obd", "obd-metrics", "voice-check", "camera-recovery", "storage", "connections")) navigate(key) else if(key == "voice-config") { showHelperSetup = true } else if(key == "local-voice") { queuedCommand = "${prefs.helperName}, wake up"; if(state.running && !state.textOnly) { queuedCommand = null; command("${prefs.helperName}, wake up") } else if(state.textOnly) stopThen(PendingStopAction(prefs.accountKey,"voice")) else requestStart() } else setting = key } }
                             "library" -> LibraryWorkspace(state) { destination -> navigate(destination) }
                             "sessions" -> Dialogs(state, { id -> openSavedDialog(id); navigate("dialog") }, ::createDialog, { id -> LocalLibrary(this@MainActivity,prefs).use { lib -> lib.index.session(id)?.let { it.closed = true; lib.index.save(it) } }; refreshFiles() }, { id -> deleteDialog = state.sessions.firstOrNull { it.id == id } }, ::searchSavedDialogs, ::goBack)
                             "capture" -> CaptureWorkspace(state)

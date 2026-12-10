@@ -27,7 +27,12 @@ class WorkbenchDeviceTest {
         } while(SystemClock.elapsedRealtime() < end)
         error("Missing native workbench control: $selector")
     }
-    private fun tap(text: String) { node(By.text(text)).click(); device.waitForIdle() }
+    private fun tap(text: String) {
+        val item = node(By.text(text))
+        val target = generateSequence(item) { it.parent }.firstOrNull { it.isClickable } ?: item
+        assertTrue("Control must be enabled: $text", target.wait(Until.enabled(true), 8000))
+        target.click(); device.waitForIdle()
+    }
     private fun field(label: String, value: String) {
         val control = node(By.clazz("android.widget.EditText").hasDescendant(By.desc(label)))
         control.click(); control.text = value
@@ -45,7 +50,10 @@ class WorkbenchDeviceTest {
         val variant = InstrumentationRegistry.getArguments().getString("workbenchVariant") ?: "phone"
         val dir = File(context.getExternalFilesDir(null), "workbench-review").apply { mkdirs() }
         instrumentation.waitForIdleSync(); device.waitForIdle(); SystemClock.sleep(300)
-        assertTrue(device.takeScreenshot(File(dir, "$variant-$name.png")))
+        val file = File(dir, "$variant-$name.png")
+        var captured = device.takeScreenshot(file)
+        if(!captured) { device.waitForIdle(); SystemClock.sleep(300); captured = device.takeScreenshot(file) }
+        assertTrue(captured)
         device.dumpWindowHierarchy(File(dir, "$variant-$name.xml"))
     }
     private fun fixture(paid: Boolean = false, block: (GarageAidPreferences) -> Unit) {
@@ -66,7 +74,11 @@ class WorkbenchDeviceTest {
             block(prefs)
         } catch(e: Throwable) { shot("failure"); throw e }
         finally {
-            instrumentation.runOnMainSync { activity?.finish() }
+            instrumentation.runOnMainSync {
+                androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).toList().forEach { it.finish() }
+                activity?.finish()
+            }
             val editor = storage.edit().clear()
             previous.forEach { (key,value) -> when(value) {
                 is String -> editor.putString(key,value); is Boolean -> editor.putBoolean(key,value); is Int -> editor.putInt(key,value); is Long -> editor.putLong(key,value); is Float -> editor.putFloat(key,value); is Set<*> -> editor.putStringSet(key,value.filterIsInstance<String>().toSet())
@@ -78,6 +90,17 @@ class WorkbenchDeviceTest {
             }
         }
     }
+    private fun assertSharedToolbar(back: Boolean) {
+        val pin = device.findObject(By.desc("Pin UI")) ?: node(By.desc("Unpin UI"))
+        assertTrue("Pin belongs on the right", pin.visibleBounds.centerX() > device.displayWidth / 2)
+        val buttons = device.findObjects(By.desc("Back").pkg(context.packageName))
+        assertEquals("Back appears only in the shared top bar", if(back) 1 else 0, buttons.size)
+        if(back) {
+            assertTrue(buttons.single().visibleBounds.centerX() < device.displayWidth / 2)
+            assertEquals(pin.visibleBounds.centerY(), buttons.single().visibleBounds.centerY())
+        }
+    }
+
     @Test fun personalAndWorkshopUseRealFormsAndKeepDataAcrossViewSwitches() = fixture { prefs ->
         node(By.text("How will you use GarageAid?")); shot("choose-view")
         tap("Personal"); node(By.text("Cars")); shot("personal-home")
@@ -166,34 +189,36 @@ class WorkbenchDeviceTest {
         assertFalse(device.hasObject(By.text("Your workshop.")))
         assertFalse(device.hasObject(By.text("New job")))
         assertFalse(device.hasObject(By.text("Tools")))
+        assertSharedToolbar(back = false)
         shot("focused-workshop-home")
         listOf("Clients", "Cars", "Diagnostics", "Capture media", "Worklog", "Library").forEach { title ->
             tap(title)
-            node(By.desc("Back"))
+            node(By.desc("Back").pkg(context.packageName))
+            assertSharedToolbar(back = true)
             assertFalse(device.hasObject(By.text("Home")))
             if(title == "Diagnostics") {
                 tap("Saved readings"); node(By.text("OBD evidence"))
-                node(By.desc("Back")).click(); device.waitForIdle()
+                node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
                 node(By.text("Read and monitor"))
             }
             if(title == "Capture media") {
                 tap("Change shared camera"); node(By.text("Devices"))
-                node(By.desc("Back")).click(); device.waitForIdle()
+                node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
                 node(By.text("Take photo"))
             }
             if(title == "Library") {
                 tap("Conversations"); node(By.text("New dialog"))
-                node(By.desc("Back")).click(); device.waitForIdle()
+                node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
                 node(By.text("Library"))
             }
             shot("focused-${title.lowercase().replace(' ', '-')}")
-            node(By.desc("Back")).click(); device.waitForIdle()
+            node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
             node(By.text("Clients"))
         }
         node(By.desc("Configuration")).click()
         node(By.text("Configuration")); node(By.text("App view"))
         shot("focused-configuration")
-        tap("App view"); node(By.desc("Back")).click(); device.waitForIdle()
+        tap("App view"); node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
         node(By.text("Configuration")); assertEquals(AppView.WORKSHOP, prefs.appView)
         tap("App view"); tap("Personal")
         node(By.text("Cars")); assertFalse(device.hasObject(By.text("Clients")))
@@ -219,6 +244,43 @@ class WorkbenchDeviceTest {
         assertFalse(device.hasObject(By.text("Stay here")))
         assertFalse(device.hasObject(By.text("Staying here")))
         node(By.desc("Configuration")).click(); node(By.text("Configuration")); node(By.desc("Pin UI"))
+    }
+
+    @Test fun sharedToolbarBackPreservesNestedFormsAndReturnsFromRecovery() = fixture { prefs ->
+        tap("Personal"); assertSharedToolbar(back = false)
+        tap("Cars"); tap("Add car"); field("Make", "Honda")
+        assertSharedToolbar(back = true); shot("toolbar-car-editor")
+        node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
+        node(By.text("Maintenance history")); assertSharedToolbar(back = false)
+        tap("Cars"); node(By.text("Honda")); assertSharedToolbar(back = true)
+        device.pressBack(); node(By.text("Maintenance history"))
+        tap("Maintenance history"); tap("New record")
+        field("Title / concern", "Retained toolbar draft")
+        assertSharedToolbar(back = true)
+        node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
+        node(By.text("Maintenance history"))
+        assertEquals("Retained toolbar draft", WorkshopStore(context,prefs.accountKey).load().draft("job:new").getString("title"))
+        node(By.desc("Configuration")).click(); tap("Check voice")
+        node(By.text("Check voice")); assertSharedToolbar(back = true); shot("toolbar-voice-check")
+        node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
+        node(By.text("Configuration")); assertSharedToolbar(back = true)
+    }
+
+    @Test fun setupGuideBackUsesTheSharedTopBarAndKeepsProgress() = fixture { prefs ->
+        tap("Personal")
+        context.getSharedPreferences("garageaid", Context.MODE_PRIVATE).edit()
+            .putBoolean("setup_complete", false).putInt("setup_step", 2).commit()
+        instrumentation.runOnMainSync {
+            androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single().recreate()
+        }
+        node(By.text("Show me your point of view."))
+        val backs = device.findObjects(By.desc("Back").pkg(context.packageName))
+        assertEquals(1, backs.size)
+        assertTrue(backs.single().visibleBounds.centerY() < node(By.desc("Read this step aloud")).visibleBounds.centerY())
+        shot("toolbar-setup-guide")
+        backs.single().click(); device.waitForIdle()
+        node(By.text("What should I answer to?")); assertEquals(1, prefs.setupStep)
     }
 
     @Test fun worklogJobFormProtectsFocusAndPreservesItsDraft() = fixture(true) { prefs ->

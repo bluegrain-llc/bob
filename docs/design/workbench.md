@@ -225,7 +225,7 @@ the browser prototype remains an earlier simulated design reference.
   job list and creation entry; client details can start a job for that client.
   Remove empty contact placeholders and unrelated task links from job details.
 - Remove persistent bottom navigation and the tablet rail. Keep task links on
-  Home, a gear labeled Configuration, and one page-level Back control. Legacy
+  Home, a gear labeled Configuration, and one shared top-bar Back control. Legacy
   Tools navigation opens Configuration. Configuration includes App view in its
   scrollable settings and owns local voice activation. The view chooser can be
   cancelled with Back while retaining the current view.
@@ -257,9 +257,10 @@ unsolicited assistant navigation; explicit user navigation still overrides it,
 and editing/evidence pages retain their automatic protection when unpinned.
 
 Cleanup verification: Android debug and instrumentation builds, lint and all 247
-JVM tests pass. Six workbench emulator tests pass on a 411dp phone, including
+JVM tests pass. Eight workbench emulator tests pass on a 411dp phone, including
 Home reachability, nested Back navigation, view-switch cancellation, retained
-forms, pin/unpin, protected background navigation and explicit navigation override.
+forms, pin/unpin, protected background navigation, explicit navigation override,
+shared-toolbar placement, nested Back behavior and setup progress.
 The conversation-creation regression also passes across listening and activity
 states. The navigation/pin checks also pass on the same emulator in dark mode at 130%
 text and at 1280×800dp tablet size. Native screenshots were inspected for content,
@@ -267,3 +268,12 @@ clipping, control sizing and redundant chrome; no material visual issue remained
 in this pass. Captures are in the local `artifacts/ui-cleanup/` review directory.
 These checks use isolated synthetic fixtures; physical hardware and TalkBack were
 not qualified by this UI cleanup. Emulator display settings were restored.
+
+Owner correction: Back now occupies the left side of the shared top bar; Pin UI
+is the rightmost control, after Talk and Configuration. Page headers retain only
+their title, optional subtitle and task actions. Their existing Back callbacks
+register Android Back handlers so the toolbar and system Back use each editor,
+VIN view, guide or recovery step’s own navigation and preserve unfinished drafts. App-view selection, the setup
+guide and standalone recovery windows use the same shared toolbar component.
+Configuration opens recovery checks inside the task shell so the shared Back
+control remains available. No extra page-level Back icon is rendered.
