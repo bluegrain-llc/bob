@@ -7,6 +7,10 @@ import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
+import androidx.camera.core.ImageAnalysis
+import android.graphics.Bitmap
+import android.graphics.Matrix
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.core.content.ContextCompat
@@ -34,6 +38,10 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
     private val rawVideo = File(dir, "video.mp4")
     private var codec: MediaCodec? = null
     private var preview: Preview? = null
+    private var viewfinder: ImageAnalysis? = null
+    private var viewfinderExecutor: java.util.concurrent.ExecutorService? = null
+    /** Optional local viewfinder. Frames belong to the callback only until it returns. */
+    var onPreview: ((Bitmap) -> Unit)? = null
     private var usb: UsbCameraSource? = null
     private var inputSurface: android.view.Surface? = null
     private var drain: Deferred<Unit>? = null
@@ -63,7 +71,7 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
             check(MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(audioFormat) != null) { "This device does not support video with AAC audio" }
             item.path = File(dir, "clean.mp4").absolutePath; library.index.save(item)
             if (sourceId.startsWith("usb:")) {
-                val camera = UsbCameraSource.open(context, sourceId) {
+                val camera = UsbCameraSource.open(context, sourceId, onFrame = onPreview) {
                     captureFailed = true
                     if (limitReached.compareAndSet(false, true)) scope.launch { onLimit() }
                 }
@@ -83,6 +91,7 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
                     ?: error("The selected camera is unavailable")
                 val selector = CameraSelector.Builder().addCameraFilter { it.filter { candidate -> candidate == info } }.build()
                 val useCase = Preview.Builder().setResolutionSelector(ResolutionSelector.Builder()
+                    .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
                     .setResolutionStrategy(ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER)).build()).build()
                 orientationHint = info.getSensorRotationDegrees(useCase.targetRotation)
                 preview = useCase
@@ -99,7 +108,34 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
                         ready.complete(Unit)
                     } catch (e: Exception) { request.willNotProvideSurface(); ready.completeExceptionally(e) }
                 }
-                provider.bindToLifecycle(owner, selector, useCase)
+                val analysis = onPreview?.let { receive ->
+                    ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY).setResolutionStrategy(ResolutionStrategy(Size(640, 360), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build())
+                        .build().also { frames ->
+                            viewfinder = frames
+                            val executor = java.util.concurrent.Executors.newSingleThreadExecutor().also { viewfinderExecutor = it }
+                            var lastFrame = 0L
+                            frames.setAnalyzer(executor) { image ->
+                                try {
+                                    val now = android.os.SystemClock.elapsedRealtime()
+                                    if (now - lastFrame >= 100) {
+                                        lastFrame = now
+                                        val bitmap = image.toBitmap()
+                                        var rotated: Bitmap? = null
+                                        try {
+                                            rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height,
+                                                Matrix().apply { postRotate(image.imageInfo.rotationDegrees.toFloat()) }, true)
+                                            receive(rotated)
+                                        } finally { listOfNotNull(rotated, bitmap).distinct().forEach { it.recycle() } }
+                                    }
+                                } catch (_: Exception) {
+                                    captureFailed = true
+                                    if (limitReached.compareAndSet(false, true)) scope.launch { onLimit() }
+                                } finally { image.close() }
+                            }
+                        }
+                }
+                provider.bindToLifecycle(owner, selector, *listOfNotNull(useCase, analysis).toTypedArray())
                 withTimeout(10_000) { ready.await() }
             }
             timer = scope.launch { delay(limitSeconds * 1000L); if (limitReached.compareAndSet(false, true)) onLimit() }
@@ -179,10 +215,11 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
             usb?.close(); usb = null
             codec?.signalEndOfInputStream()
             withTimeout(10_000) { drain?.await() }
+            closeViewfinder()
             preview?.let { CameraSource.provider(context).unbind(it) }; preview = null
             codec?.stop(); codec?.release(); codec = null
             inputSurface?.release(); inputSurface = null
-            check(!captureFailed) { "Could not record audio. The video was not saved" }
+            check(!captureFailed) { "Could not record camera or microphone input. The video was not saved" }
             check(writtenSamples > 0 && rawVideo.length() > 0) { "Could not record video with audio" }
             withContext(Dispatchers.IO) {
                 val audio = File(dir, "clean.m4a")
@@ -283,10 +320,16 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
                 runCatching { withTimeout(3000) { drain?.await() } }
                 drain?.cancelAndJoin()
                 preview?.let { runCatching { CameraSource.provider(context).unbind(it) } }
+                closeViewfinder()
             }
             preview = null; runCatching { codec?.stop() }; runCatching { codec?.release() }; codec = null
             inputSurface?.release(); inputSurface = null
             item.status = "failed"; library.index.save(item); dir.deleteRecursively()
         } finally { releaseCamera?.invoke(); releaseCamera = null; encodingScope.cancel(); library.endWrite(item.id) }
+    }
+    private suspend fun closeViewfinder() {
+        viewfinder?.let { frames -> frames.clearAnalyzer(); CameraSource.provider(context).unbind(frames) }
+        viewfinder = null
+        viewfinderExecutor?.shutdown(); viewfinderExecutor = null
     }
 }
