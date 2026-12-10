@@ -44,7 +44,7 @@ class WorkbenchDeviceTest {
     private fun shot(name: String) {
         val variant = InstrumentationRegistry.getArguments().getString("workbenchVariant") ?: "phone"
         val dir = File(context.getExternalFilesDir(null), "workbench-review").apply { mkdirs() }
-        instrumentation.waitForIdleSync(); device.waitForIdle()
+        instrumentation.waitForIdleSync(); device.waitForIdle(); SystemClock.sleep(300)
         assertTrue(device.takeScreenshot(File(dir, "$variant-$name.png")))
         device.dumpWindowHierarchy(File(dir, "$variant-$name.xml"))
     }
