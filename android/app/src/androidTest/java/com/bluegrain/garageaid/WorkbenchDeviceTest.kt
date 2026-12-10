@@ -80,14 +80,14 @@ class WorkbenchDeviceTest {
     }
     @Test fun personalAndWorkshopUseRealFormsAndKeepDataAcrossViewSwitches() = fixture { prefs ->
         node(By.text("How will you use GarageAid?")); shot("choose-view")
-        tap("Personal"); node(By.text("Ready for the next job.")); shot("personal-home")
+        tap("Personal"); node(By.text("Cars")); shot("personal-home")
         assertFalse(device.hasObject(By.text("Talk")))
         navigate("vehicles"); tap("Add car")
         field("Make", "Honda"); field("Model", "Civic"); field("Year", "2020")
         assertFalse(device.hasObject(By.text("Paste"))); assertFalse(device.hasObject(By.text("Dictate")))
         node(By.text("Read VIN from image")); shot("car-form")
         navigate("configuration"); tap("App view"); tap("Workshop")
-        node(By.text("Your workshop.")); shot("workshop-home")
+        node(By.text("Clients")); shot("workshop-home")
         navigate("vehicles"); node(By.text("Add car")); tap("Save car")
         assertEquals("Civic", VehicleStore(context,prefs.accountKey).vehicles().single().model)
         navigate("clients"); tap("Add client"); field("Name", "Avery"); tap("Save client")
@@ -158,16 +158,79 @@ class WorkbenchDeviceTest {
         assertTrue(WorkshopStore(context,"different-account-${UUID.randomUUID()}").load().clients.isEmpty())
     }
 
-    @Test fun nestedHomeJobFormProtectsFocusAndPreservesItsDraft() = fixture(true) { prefs ->
-        tap("Workshop"); tap("New job")
-        field("Title / concern", "Protected home draft")
+    @Test fun focusedHomeKeepsEveryTaskReachableWithoutBottomNavigation() = fixture { prefs ->
+        tap("Workshop")
+        node(By.text("Clients"))
+        assertFalse(device.hasObject(By.text("GarageAid")))
+        assertFalse(device.hasObject(By.text("Home")))
+        assertFalse(device.hasObject(By.text("Your workshop.")))
+        assertFalse(device.hasObject(By.text("New job")))
+        assertFalse(device.hasObject(By.text("Tools")))
+        shot("focused-workshop-home")
+        listOf("Clients", "Cars", "Diagnostics", "Capture media", "Worklog", "Library").forEach { title ->
+            tap(title)
+            node(By.desc("Back"))
+            assertFalse(device.hasObject(By.text("Home")))
+            if(title == "Diagnostics") {
+                tap("Saved readings"); node(By.text("OBD evidence"))
+                node(By.desc("Back")).click(); device.waitForIdle()
+                node(By.text("Read and monitor"))
+            }
+            if(title == "Capture media") {
+                tap("Change shared camera"); node(By.text("Devices"))
+                node(By.desc("Back")).click(); device.waitForIdle()
+                node(By.text("Take photo"))
+            }
+            if(title == "Library") {
+                tap("Conversations"); node(By.text("New dialog"))
+                node(By.desc("Back")).click(); device.waitForIdle()
+                node(By.text("Library"))
+            }
+            shot("focused-${title.lowercase().replace(' ', '-')}")
+            node(By.desc("Back")).click(); device.waitForIdle()
+            node(By.text("Clients"))
+        }
+        node(By.desc("Configuration")).click()
+        node(By.text("Configuration")); node(By.text("App view"))
+        shot("focused-configuration")
+        tap("App view"); node(By.desc("Back")).click(); device.waitForIdle()
+        node(By.text("Configuration")); assertEquals(AppView.WORKSHOP, prefs.appView)
+        tap("App view"); tap("Personal")
+        node(By.text("Cars")); assertFalse(device.hasObject(By.text("Clients")))
+        assertFalse(device.hasObject(By.text("Ready for the next job.")))
+        shot("focused-personal-home")
+        navigate("tools")
+        node(By.text("Configuration"))
+    }
+
+    @Test fun sharedPinControlsBackgroundNavigationOnEveryWorkspace() = fixture { prefs ->
+        tap("Personal")
+        node(By.desc("Pin UI")).click(); device.waitForIdle()
+        node(By.desc("Unpin UI")); assertTrue(WorkbenchFocus.context(prefs.accountKey).getBoolean("protected"))
+        navigate("library", explicit = false)
+        node(By.text("Cars")); assertEquals("home", WorkbenchFocus.context(prefs.accountKey).getString("page"))
+        shot("pinned-home")
+        node(By.desc("Unpin UI")).click(); device.waitForIdle()
+        assertFalse(WorkbenchFocus.context(prefs.accountKey).getBoolean("protected"))
+        navigate("library", explicit = false)
+        node(By.text("Library")); node(By.desc("Pin UI")).click(); device.waitForIdle()
+        navigate("vehicles")
+        node(By.text("Add car")); node(By.desc("Pin UI"))
+        assertFalse(device.hasObject(By.text("Stay here")))
+        assertFalse(device.hasObject(By.text("Staying here")))
+        node(By.desc("Configuration")).click(); node(By.text("Configuration")); node(By.desc("Pin UI"))
+    }
+
+    @Test fun worklogJobFormProtectsFocusAndPreservesItsDraft() = fixture(true) { prefs ->
+        tap("Workshop"); tap("Worklog"); tap("New job")
+        field("Title / concern", "Protected worklog draft")
         val focus = WorkbenchFocus.context(prefs.accountKey)
-        assertEquals("home",focus.getString("page")); assertEquals("job-form",focus.getString("task")); assertTrue(focus.getBoolean("protected"))
+        assertEquals("worklog",focus.getString("page")); assertEquals("job-form",focus.getString("task")); assertTrue(focus.getBoolean("protected"))
         val kept = WorkbenchActions.execute(context,prefs,"app.navigate",JSONObject().put("destination","vehicles"),"List my cars in the background")
-        assertFalse(kept.getBoolean("opened")); node(By.text("Protected home draft"))
+        assertFalse(kept.getBoolean("opened")); node(By.text("Protected worklog draft"))
         WorkbenchActions.execute(context,prefs,"app.navigate",JSONObject().put("destination","vehicles"),"Open Cars")
         node(By.text("Add car"))
-        assertEquals("Protected home draft",WorkshopStore(context,prefs.accountKey).load().draft("job:new").getString("title"))
+        assertEquals("Protected worklog draft",WorkshopStore(context,prefs.accountKey).load().draft("job:new").getString("title"))
     }
 
 }

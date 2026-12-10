@@ -185,7 +185,7 @@ class MediaStopDeviceTest {
         val state = androidx.compose.runtime.mutableStateOf(states.first())
         activity!!.onActivity { instance -> instance.setContent {
                 GarageAidTheme { Surface(Modifier.fillMaxSize().systemBarsPadding()) {
-                    Dialogs(state.value, {}, { created++ }, {}, {}, {})
+                    Dialogs(state.value, {}, { created++ }, {}, {}, {}, {})
                 } }
         } }
         for (value in states) {

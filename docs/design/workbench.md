@@ -146,9 +146,10 @@ simulated review material; they never seed native customer records.
 - First launch asks for Personal or Workshop before the existing illustrated
   setup guide. Settings → App view changes the account-scoped preference without
   deleting cars, clients, jobs, work entries, drafts, media or conversation history.
-- Personal has Home, Cars, Diagnostics and Library. Workshop adds Clients and
-  Worklog, with diagnostic, metrics, capture, library and device tools under Tools.
-  Larger windows use a navigation rail. Both views use the existing native colors,
+- Home links to Cars, Diagnostics, Capture media, Maintenance history and Library.
+  Workshop adds Clients and uses Worklog for jobs. Configuration opens from the
+  top-bar gear, beside a shared Pin UI toggle. Bottom navigation and the larger-window rail have been removed.
+  Both views use the existing native colors,
   system fonts, standard fields and system light/dark themes.
 - Clients, car/client links, jobs and typed work entries use an account-private
   atomic document on this phone. Unfinished drafts have separate entity keys.
@@ -212,3 +213,57 @@ size; empty client Cars and Work history sections explain the next action. The
 new nested-editor device check verifies blocked unsolicited navigation, explicit
 navigation override and retained job draft. Native colors, typography roles,
 ordinary task forms and fixed car-save controls remain unchanged.
+
+## Native screen focus cleanup (2026-12-10)
+
+The owner requested one purpose per page and removal of redundant app chrome.
+This native refinement supersedes the earlier bottom-navigation/Tools layout;
+the browser prototype remains an earlier simulated design reference.
+
+- Home is the task directory. Remove the GarageAid app-bar title, greetings,
+  introductory copy, active-job list and New job shortcut. Worklog remains the
+  job list and creation entry; client details can start a job for that client.
+  Remove empty contact placeholders and unrelated task links from job details.
+- Remove persistent bottom navigation and the tablet rail. Keep task links on
+  Home, a gear labeled Configuration, and one page-level Back control. Legacy
+  Tools navigation opens Configuration. Configuration includes App view in its
+  scrollable settings and owns local voice activation. The view chooser can be
+  cancelled with Back while retaining the current view.
+- Clients and Worklog retain their list, search/filter and create/edit actions.
+  Client, job and entry forms retain saved drafts and validation. Their repeated
+  introductions and draft-retention footnote are removed.
+- Diagnostics retains optional car context, one Read and monitor entry, saved
+  evidence and adapter setup. Remove its duplicate metrics entry, capture link
+  and generic introductory/footer text. Saved evidence has its own route, so Back
+  returns to the referring workspace without a duplicate app-bar back arrow.
+- Library retains saved scans, files and conversations. Capture retains the shared
+  camera, capture controls and contextual access/recovery. Remove Library's generic
+  footer and Capture's unrelated voice-start control. Both have a fixed page title
+  above bounded, scrollable content, as do Diagnostics and Devices.
+- Cars, car files, knowledge, VIN scan/review, diagnostic readings/metrics, dongle
+  setup, setup guidance and recovery pages keep task-specific controls and consent
+  or source explanations. Device setup no longer links to the live metrics task.
+  The optional car recommendation is reduced to its action and session effect.
+  Remove the readings' unrelated voice/conversation
+  subtitle. Technical package details remain behind the existing details action.
+
+No provider default, consent, camera lifetime, capture, upload or action-replay
+behavior is changed. Startup and recovery guidance retain their product contract.
+
+The top bar now owns the Pin UI toggle on every workspace, including Configuration.
+Its selected appearance and Unpin UI accessibility label expose the active state.
+The old page-specific Stay here/Staying here widgets are removed. Pinning blocks
+unsolicited assistant navigation; explicit user navigation still overrides it,
+and editing/evidence pages retain their automatic protection when unpinned.
+
+Cleanup verification: Android debug and instrumentation builds, lint and all 247
+JVM tests pass. Six workbench emulator tests pass on a 411dp phone, including
+Home reachability, nested Back navigation, view-switch cancellation, retained
+forms, pin/unpin, protected background navigation and explicit navigation override.
+The conversation-creation regression also passes across listening and activity
+states. The navigation/pin checks also pass on the same emulator in dark mode at 130%
+text and at 1280×800dp tablet size. Native screenshots were inspected for content,
+clipping, control sizing and redundant chrome; no material visual issue remained
+in this pass. Captures are in the local `artifacts/ui-cleanup/` review directory.
+These checks use isolated synthetic fixtures; physical hardware and TalkBack were
+not qualified by this UI cleanup. Emulator display settings were restored.
