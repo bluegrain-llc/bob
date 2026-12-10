@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -43,7 +44,15 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -157,16 +166,22 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
             .distinctUntilChanged().collect { it?.let { savedFocus=it } }
     }
     val action=actions[focused]
-    Column(Modifier.fillMaxWidth().padding(top=8.dp,bottom=12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+    var hintVisible by remember(action) { mutableStateOf(false) }
+    LaunchedEffect(action,hintsEnabled) {
+        hintVisible=hintsEnabled
         if(hintsEnabled) {
-            Surface(modifier=Modifier.padding(horizontal=16.dp).widthIn(max=360.dp).semantics(mergeDescendants=true){liveRegion=LiveRegionMode.Polite},shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.inverseSurface,contentColor=MaterialTheme.colorScheme.inverseOnSurface) {
-                Column(Modifier.padding(horizontal=20.dp,vertical=12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                    Text(action.title,style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center)
-                    Text(if(state.running||focused!=2)"«${action.phrase}»" else action.phrase,style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.Medium,textAlign=TextAlign.Center,modifier=Modifier.padding(top=4.dp))
-                }
-            }
-            Spacer(Modifier.height(8.dp))
+            delay(5_000)
+            hintVisible=false
         }
+    }
+    val hintGap=with(LocalDensity.current) { 8.dp.roundToPx() }
+    val hintPosition=remember(hintGap) {
+        object:PopupPositionProvider {
+            override fun calculatePosition(anchorBounds:IntRect,windowSize:IntSize,layoutDirection:LayoutDirection,popupContentSize:IntSize)=
+                IntOffset(anchorBounds.center.x-popupContentSize.width/2,(anchorBounds.top-popupContentSize.height-hintGap).coerceAtLeast(0))
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(top=8.dp,bottom=12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val side=(maxWidth-80.dp)/2
             LazyRow(state=list,flingBehavior=fling,contentPadding=PaddingValues(horizontal=side.coerceAtLeast(0.dp)),modifier=Modifier.fillMaxWidth().height(104.dp).semantics { contentDescription="Quick actions. Scroll left or right" },verticalAlignment=Alignment.CenterVertically) {
@@ -185,6 +200,14 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
                         }},modifier=Modifier.requiredSize(size).semantics { selected=active },colors=IconButtonDefaults.filledIconButtonColors(containerColor=if(active)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,contentColor=if(active)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)) {
                             GarageAidIcon(action.icon,action.title,Modifier.size(if(active)32.dp else 24.dp))
                         }
+                    }
+                }
+            }
+            if(hintsEnabled&&hintVisible) Popup(popupPositionProvider=hintPosition,properties=PopupProperties(focusable=false,dismissOnBackPress=false,dismissOnClickOutside=false)) {
+                Surface(modifier=Modifier.padding(horizontal=16.dp).widthIn(max=360.dp).semantics(mergeDescendants=true){liveRegion=LiveRegionMode.Polite},shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.inverseSurface,contentColor=MaterialTheme.colorScheme.inverseOnSurface) {
+                    Column(Modifier.padding(horizontal=20.dp,vertical=12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                        Text(action.title,style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center)
+                        Text(if(state.running||focused!=2)"«${action.phrase}»" else action.phrase,style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.Medium,textAlign=TextAlign.Center,modifier=Modifier.padding(top=4.dp))
                     }
                 }
             }

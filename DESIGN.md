@@ -195,7 +195,7 @@ chips state that files are local until the next question is sent.
 
 ### Focused action strip
 
-The conversation action strip uses a center-snapping horizontal `LazyRow`. Photo, video, voice, typing, file attachment and Cars share the ordered strip; navigation belongs to the menu. Scrolling changes focus without executing an action. Tapping a neighboring action scrolls it into focus; tapping the focused action activates it. Focus and the short caption update as the nearest icon crosses the center. Neighbor taps and release snaps use a 140 ms decelerating tween without an inertial approach; the focused circle changes size in 100 ms. Android Remove animations makes these transitions immediate. A moving strip cannot execute an action. A short action label and English voice hint remain visible above the strip in an opaque inverse-surface container, including `«Garage Aid, photo»` with the default helper name. The hint reserves layout space below the conversation so it does not cover messages, and updates when the focused action or its command changes. It is suppressed while navigation is open and returns when navigation closes. Conversation and strip gestures have separate hit regions. Voice action copy changes with stopped, asleep and awake states. After setup, the stopped-state hint explains how to enable the microphone; finishing setup itself never starts listening.
+The conversation action strip uses a center-snapping horizontal `LazyRow`. Photo, video, voice, typing, file attachment and Cars share the ordered strip; navigation belongs to the menu. Scrolling changes focus without executing an action. Tapping a neighboring action scrolls it into focus; tapping the focused action activates it. Focus and the short caption update as the nearest icon crosses the center. Neighbor taps and release snaps use a 140 ms decelerating tween without an inertial approach; the focused circle changes size in 100 ms. Android Remove animations makes these transitions immediate. A moving strip cannot execute an action. A short action label and English voice hint appear above the strip in an opaque inverse-surface popup, including `«Garage Aid, photo»` with the default helper name. The popup overlays dialog text without reserving space or moving messages and controls. It dismisses after five seconds; changing the focused action or its command shows a fresh hint without unrelated state updates restarting the timer. It is suppressed while navigation is open and returns when navigation closes. Conversation and strip gestures have separate hit regions. Voice action copy changes with stopped, asleep and awake states. After setup, the stopped-state hint explains how to enable the microphone; finishing setup itself never starts listening.
 
 ### Dialog creation
 
@@ -219,7 +219,7 @@ See [file support and limits](docs/dialogs-and-media.md#system-files-and-documen
 ### Do:
 
 - **Do** use semantic native color roles and the inherited Material 3 type scale.
-- **Do** keep the focused English voice hint visible above the strip.
+- **Do** show the focused English voice hint above the strip as a five-second overlay without shifting the conversation.
 - **Do** retain page insets, quiet rows and native progressive disclosure.
 - **Do** distinguish local attachment from sending and identify the item before deletion.
 - **Do** use real local media in production and native vector icons for controls.
