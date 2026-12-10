@@ -1,0 +1,84 @@
+package com.bluegrain.garageaid
+
+import android.content.Context
+import kotlinx.coroutines.flow.update
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+internal object WorkbenchIntent {
+    fun authorizesCar(text: String): Boolean {
+        val words = text.lowercase()
+        return !Regex("\\b(don't|do not|never|not to)\\b").containsMatchIn(words) && Regex("\\b(add|create|save|register|edit|update)\\b").containsMatchIn(words) && Regex("\\b(car|vehicle|make|model|vin)\\b").containsMatchIn(words)
+    }
+    fun explicitNavigation(text: String): Boolean = Regex("\\b(open|show|go to|take me to|switch to)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text) && !Regex("\\b(don't|do not|never|stay here|in the background|in background|without leaving|without navigating|without opening)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)
+}
+/** Uses the same private profile/draft stores as touch UI. The caller owns authenticated action receipts. */
+internal object WorkbenchActions {
+    val tools = setOf("app.navigate", "vehicles.list", "vehicles.draft", "vehicles.save", "vehicles.select", "workshop.query")
+    fun context(context: Context, prefs: GarageAidPreferences): JSONObject {
+        val drafts = VinEntryStore(context, prefs.accountKey)
+        val focus = WorkbenchFocus.context(prefs.accountKey)
+        return focus.put("view", prefs.appView?.name ?: "UNSELECTED").put("car_draft_revision", drafts.revision)
+            .put("car_draft", if(focus.optString("page") == "vehicles") drafts.load() else JSONObject())
+    }
+    fun execute(context: Context, prefs: GarageAidPreferences, name: String, args: JSONObject, userText: String): JSONObject {
+        check(prefs.aiAccess) { "AI assistance is not enabled for this account" }
+        val store = VehicleStore(context, prefs.accountKey)
+        val drafts = VinEntryStore(context, prefs.accountKey)
+        fun navigate(destination: String, explicit: Boolean) { GarageAidRuntime.state.update { it.copy(navigationRequest = NavigationRequest(destination, explicit)) } }
+        return when(name) {
+            "app.navigate" -> {
+                val destination = args.getString("destination")
+                require(destination in setOf("home","vehicles","diagnostics","metrics","saved-scans","obd-connection","library","sessions","capture","configuration","clients","worklog","tools"))
+                require(prefs.appView == AppView.WORKSHOP || destination !in setOf("clients","tools"))
+                val explicit = WorkbenchIntent.explicitNavigation(userText)
+                val allowed = explicit || !WorkbenchFocus.context(prefs.accountKey).optBoolean("protected",true)
+                if(allowed) navigate(destination,explicit)
+                JSONObject().put("opened",allowed).put("destination",destination).put("message",if(allowed) "Navigation requested; ordinary task UI remains in use." else "Current screen is protected. Work in the background or wait for an explicit navigation request.")
+            }
+            "vehicles.list" -> JSONObject().put("vehicles", JSONArray().also { rows -> store.vehicles().take(100).forEach { car -> rows.put(car.identityJson().put("make",car.make).put("model",car.model).put("selected",car.id == prefs.workingVehicleId)) } }).put("draft_revision",drafts.revision)
+            "vehicles.select" -> { val id = args.getString("id"); require(id.isEmpty() || store.vehicles().any { it.id == id }); prefs.workingVehicleId = id; JSONObject().put("selected",id).put("message","Future work uses this selection; existing readings keep their identity.") }
+            "vehicles.draft" -> synchronized(VinEntryStore.lock) {
+                check(drafts.revision == args.getLong("draft_revision")) { "The car draft changed. Read current context before editing." }
+                val old = drafts.load()
+                check(WorkbenchIntent.authorizesCar(userText) || drafts.authorized(old.optString("id"))) { "The user must request adding or editing a car before changing its draft." }
+                val requested = args.getString("id")
+                val saved = requested.takeIf(String::isNotBlank)?.let { id -> requireNotNull(store.vehicles().firstOrNull { it.id == id }) }
+                require(old.optString("id").isBlank() || old.optString("id") == requested || (requested.isBlank() && store.vehicles().none { it.id == old.optString("id") })) { "Another car draft is open. Preserve it before starting another." }
+                val id = old.optString("id").ifBlank { saved?.id ?: UUID.randomUUID().toString() }
+                val next = if(old.optString("id") == id) old else JSONObject().put("id",id).put("make",saved?.make.orEmpty()).put("model",saved?.model.orEmpty()).put("year",saved?.year?.toString().orEmpty()).put("vin",saved?.vin.orEmpty()).put("notes",saved?.notes.orEmpty()).put("client_id",WorkshopStore(context,prefs.accountKey).load().carClients[id].orEmpty())
+                val fields = JSONObject(args.getString("fields"))
+                require(fields.keys().asSequence().all { it in setOf("make","model","year","vin","notes") })
+                for(key in listOf("make","model","year","vin","notes")) if(fields.has(key)) { val value = fields.getString(key); require(value.length <= if(key == "notes") 4000 else 128); next.put(key,value) }
+                drafts.save(next)
+                if(WorkbenchIntent.authorizesCar(userText)) drafts.authorize(id)
+                drafts.invite("editor:$id")
+                navigate("vehicles",false)
+                JSONObject().put("draft",next).put("draft_revision",drafts.revision).put("authorized_to_save",drafts.authorized(id)).put("saved",false)
+            }
+            "vehicles.save" -> synchronized(VinEntryStore.lock) {
+                check(drafts.revision == args.getLong("draft_revision")) { "The car draft changed. Read it again before saving." }
+                val draft = drafts.load(); val id = draft.getString("id")
+                check(drafts.authorized(id) || WorkbenchIntent.authorizesCar(userText)) { "Ask the user whether to save this car." }
+                val car = ObdVehicle.profile(id,draft.getString("make"),draft.getString("model"),draft.optString("year").toIntOrNull() ?: 0,draft.optString("vin"),draft.optString("notes"))
+                val current = store.vehicles(); store.saveVehicles(current.filterNot { it.id == id } + car)
+                val clientId = draft.optString("client_id")
+                WorkshopStore(context,prefs.accountKey).update { it.copy(carClients = if(clientId.isBlank()) it.carClients - id else it.carClients + (id to clientId)).withDraft("new_car_client",null) }
+                drafts.clear(); drafts.invite("saved:$id")
+                JSONObject().put("saved",true).put("vehicle",car.identityJson()).put("draft_revision",drafts.revision)
+            }
+            "workshop.query" -> {
+                val doc = WorkshopStore(context,prefs.accountKey).load()
+                val kind = args.getString("kind"); require(kind in setOf("clients","jobs","entries"))
+                if(kind == "clients") require(prefs.appView == AppView.WORKSHOP)
+                JSONObject().put("kind",kind).put("rows",when(kind) {
+                    "clients" -> JSONArray().also { a -> doc.clients.take(100).forEach { a.put(it.json()) } }
+                    "jobs" -> JSONArray().also { a -> doc.jobs.take(100).forEach { a.put(it.json()) } }
+                    else -> JSONArray().also { a -> doc.jobs.firstOrNull { it.id == args.optString("id") }?.entries?.takeLast(100)?.forEach { a.put(it.json()) } }
+                })
+            }
+            else -> error("Unknown workbench action")
+        }
+    }
+}

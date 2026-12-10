@@ -100,6 +100,7 @@ class VehicleUiDeviceTest {
             val prefs = GarageAidPreferences(context)
             prefs.saveServer("http://127.0.0.1:19891", "independent-cars-${UUID.randomUUID()}")
             account = prefs.accountKey
+            prefs.appView = AppView.PERSONAL
             prefs.finishSetup(); prefs.helperName = "Sam"; prefs.setConfiguredCamera("camera:0")
             val receipt = DongleReceipt("tcp", "Saved test adapter", "", "127.0.0.1", "35000", 115200)
             prefs.saveObdConnection(DongleDraft(transport = "tcp", adapter = receipt.adapter, host = receipt.host,
@@ -270,18 +271,9 @@ class VehicleUiDeviceTest {
         assertNull(ObdMonitoringService.active.value)
     }
 
-    @Test fun bottomCarActionAddsEditsAndSelectsProfilesWithoutRelabelingEvidence() = fixture { prefs ->
-        val strip = find(By.desc("Quick actions. Scroll left or right"), scrolling = false)
-        repeat(5) {
-            if (device.hasObject(By.desc("Cars"))) return@repeat
-            strip.scroll(Direction.RIGHT, 0.65f)
-        }
+    @Test fun carsNavigationAddsEditsAndSelectsProfilesWithoutRelabelingEvidence() = fixture { prefs ->
         find(By.desc("Cars"), scrolling = false).click()
         device.waitForIdle()
-        // The first tap focuses a neighboring rail action; only an explicit focused tap opens it.
-        if (!device.hasObject(By.text("Add car"))) {
-            find(By.desc("Cars"), scrolling = false).click()
-        }
         find(By.text("Add car")); shot("empty-cars")
         tap("Add car")
         field("Make", "Toyota")
@@ -362,7 +354,7 @@ class VehicleUiDeviceTest {
         device.waitForIdle()
     }
 
-    private fun selectSyntheticVinPhoto() {
+    private fun selectSyntheticVinPhoto(launch: Boolean = true) {
         val image = android.graphics.Bitmap.createBitmap(1100, 180, android.graphics.Bitmap.Config.ARGB_8888)
         val name = "vin-${UUID.randomUUID().toString().take(8)}.png"
         val resolver = context.contentResolver
@@ -379,9 +371,28 @@ class VehicleUiDeviceTest {
             })
             resolver.openOutputStream(uri)!!.use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
             resolver.update(uri, android.content.ContentValues().apply { put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-            tap("Choose photo"); selectDownload(name)
+            if(launch) tap("Choose photo")
+            selectDownload(name)
             find(By.text("Check every character"))
         } finally { image.recycle(); resolver.delete(uri, null, null) }
+    }
+
+    @Test fun directImageVinUsesLocalOcrAndReturnsToTheSameCarForm() = fixture { prefs ->
+        navigate("vehicles"); tap("Add car")
+        field("Make", "Toyota"); field("Model", "Camry"); field("Year", "2020")
+        val store = VinEntryStore(context,prefs.accountKey)
+        val original = store.load().toString()
+        tap("Read VIN from image"); find(By.desc("Show roots"), scrolling = false)
+        device.pressBack(); find(By.text("Save car"))
+        assertEquals(original,store.load().toString())
+        tap("Read VIN from image"); find(By.desc("Show roots"), scrolling = false)
+        selectSyntheticVinPhoto(launch = false)
+        shot("direct-image-vin-review")
+        assertEquals("",store.load().optString("vin"))
+        tap("Use VIN in draft")
+        find(By.text("Save car"))
+        assertEquals("1M8GDM9AXKP042788",store.load().getString("vin"))
+        assertTrue(VehicleStore(context,prefs.accountKey).vehicles().isEmpty())
     }
 
     @Test fun vinInvitationPhotoReviewAndCancellationKeepTheCarDraft() = fixture { prefs ->

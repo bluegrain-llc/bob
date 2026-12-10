@@ -140,7 +140,7 @@ internal object ObdTelemetryActions {
                     else -> true
                 }
                 if(needsSetup) {
-                    GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(navigationRequest=NavigationRequest("obd"))
+                    GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(navigationRequest=NavigationRequest("obd", explicit = false))
                     throw ObdTransportException("Select your adapter and allow Android access in OBD setup. Your conversation stays open.")
                 }
                 stream=store.create(dialog,car)

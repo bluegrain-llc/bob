@@ -59,6 +59,7 @@ class ObdMetricsDeviceTest {
             device.wakeUp(); device.executeShellCommand("wm dismiss-keyguard")
             prefs.saveServer("http://127.0.0.1:19891","metrics-fixture-${java.util.UUID.randomUUID()}")
             account = prefs.accountKey
+            prefs.appView = AppView.PERSONAL
             prefs.finishSetup(); prefs.workingVehicleId = ""
             prefs.obdTransport = "tcp"; prefs.obdHost = "127.0.0.1"; prefs.obdPort = fake.port
             val dialog = LocalLibrary(context,prefs,account).use { it.newSession("Metrics fixture").id }

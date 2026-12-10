@@ -1586,5 +1586,159 @@
         "additionalProperties": false
       }
     }
+  },
+  {
+    "tool": "app.navigate",
+    "function": {
+      "type": "function",
+      "name": "app_navigate",
+      "description": "Open the ordinary native task screen. No assistant popup. Protect current UI unless the person explicitly asks navigation.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "destination": {
+            "type": "string",
+            "enum": [
+              "home",
+              "vehicles",
+              "diagnostics",
+              "library",
+              "sessions",
+              "capture",
+              "configuration",
+              "clients",
+              "worklog",
+              "tools",
+              "metrics",
+              "saved-scans",
+              "obd-connection"
+            ]
+          }
+        },
+        "required": [
+          "destination"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "vehicles.list",
+    "function": {
+      "type": "function",
+      "name": "vehicles_list",
+      "description": "Read saved local cars without navigating. Returns draft revision for subsequent edits.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "vehicles.draft",
+    "function": {
+      "type": "function",
+      "name": "vehicles_draft",
+      "description": "Edit the shared native car form. fields is a JSON object string containing only supplied make,model,year,vin,notes; omitted fields remain unchanged. Empty id starts/continues a new draft. Use latest draft_revision. Clarify missing details; never invent them. Prior explicit add/edit request authorizes saving later.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "draft_revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "fields": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "draft_revision",
+          "fields"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "vehicles.save",
+    "function": {
+      "type": "function",
+      "name": "vehicles_save",
+      "description": "Save the current shared car draft once required details are known. A prior explicit add/save/edit request already authorizes this; clarify only missing details. Use current revision. Never retry an uncertain action.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "draft_revision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "draft_revision"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "vehicles.select",
+    "function": {
+      "type": "function",
+      "name": "vehicles_select",
+      "description": "Select a saved car for future work without relabeling existing diagnostic sessions. Empty id clears selection.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "tool": "workshop.query",
+    "function": {
+      "type": "function",
+      "name": "workshop_query",
+      "description": "Read local clients, jobs or a job\u2019s work entries without changing the visible screen. Clients are Workshop-only; id identifies job for entries.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "clients",
+              "jobs",
+              "entries"
+            ]
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    }
   }
 ]

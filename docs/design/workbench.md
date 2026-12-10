@@ -1,0 +1,187 @@
+# Task-focused workbench draft
+
+Status: interactive browser design proposal, not shipped native functionality.
+
+Run from the repository root:
+
+```sh
+python3 -m http.server 19086 --bind 0.0.0.0 --directory design/workbench
+```
+
+Only the public prototype directory is served. No dependencies or external assets
+are needed. Review controls switch Free/Paid, AI availability, dark theme,
+enlarged text and empty data. On phones, open **Preview options** to find them.
+
+## Proposed experience
+
+Home offers optional car context, resume work, task entry points and recent work.
+Cars, Diagnostics and Library have independent navigation. Conversations are a
+Library section. Touch controls and local fixed commands are available to free
+users. Paid assistance adds Talk to the same shell. Prior requests authorize
+ordinary car saves; the assistant clarifies missing details instead of asking
+again. Voice assistance does not add any panel, popup, transcript or task-specific chrome.
+The same ordinary task UI is used regardless of who navigated there. Talk only
+changes to Stop while active. Conversation text appears only when explicitly
+opening a conversation in Library. Browser-only speech simulation inputs and
+spoken-answer representations live outside the app preview.
+
+Try the four scenario buttons beside/below the app. Manual add/edit persists
+locally, including unfinished form drafts across reload. The assisted example
+asks for the year of a Honda Civic and saves it once supplied. The pin scenario
+keeps readings visible while listing cars or saving a complete car request in
+the background. Explicit requests such as “Open Cars” override screen protection.
+Saved conversations can be read in either tier and continued with paid assistance.
+
+## Implementation boundaries for native work
+
+- Share car drafts, validation and save operations between UI and AI. Keep domain
+  actions independent of navigation; listing cars must not imply opening Cars.
+- Track screen, entity, visible evidence/sample, draft ownership and protection
+  state. Preserve explicit intent and completed action receipts across navigation
+  and provider failure. Never replay an uncertain accepted action.
+- Keep inferred protection for editing and evidence inspection, plus Stay here.
+  Prioritize explicit navigation over protection. Keep monitoring independent of
+  assistant listening, navigation and conversation selection.
+- Add real server-enforced entitlements separately. Losing paid access preserves
+  local tools, drafts, media and readable history. Gemini remains automatic for
+  paid AI; local Vosk commands remain useful when unavailable. Setup keeps its
+  illustrated local controls and contextual consent, without a provider choice.
+- Preserve existing camera selection, 120-second use-based memory, Android consent,
+  device inventories and explicit upload authorization.
+
+## Simulation limits
+
+No live microphone, camera, AI, subscriptions, adapter or vehicle is used.
+The VIN-from-image screen can preview an image explicitly chosen from your phone;
+it stays in browser memory and is never uploaded. Recognition remains simulated.
+Speech is represented by typed requests and example buttons. The parser supports
+only the displayed scenarios and named car examples; it is not language reasoning.
+Adapter access, reads, monitoring, media captures and VIN tools are explanatory
+simulations. No actual image or video file is created. The existing native setup
+and VIN implementations are not replaced by these simplified browser controls.
+Diagnostic values are illustrative, not repair guidance or verified live data.
+Local browser storage is convenience persistence, not account synchronization.
+No pricing, payment flow or backend API is introduced.
+
+## Verification
+
+Browser checks cover manual add/edit without duplication, draft reload recovery,
+AI missing-year clarification and save, pinned background lookup, assistant-stop
+independence from monitoring, unavailable-AI feedback, free controls, history and
+horizontal overflow at 320, 390, 768 and 1440 pixels. Impeccable first-viewport
+checks pass for the main workbench action at phone and desktop widths. Captures
+include assisted editing and dark enlarged-text readings. These are browser
+checks only; native accessibility, physical hardware and production entitlement
+behavior remain separate work.
+
+The incumbent DESIGN.md remains authoritative for native typography and colors.
+This prototype extends its identity; no native design tokens were rewritten.
+
+Independent finish review: **ship the interactive browser draft**. A fresh standard
+reviewer substituted for the unavailable specialized Impeccable reviewer. It
+verified all six required captures plus full-page companions, independently
+retested mixed manual/assistant draft completion, and scored the earlier compact pinned
+answer, desktop containment and 48px control corrections resolved. That review
+preceded the owner’s correction removing the assistant dock entirely. No material
+findings remained at that reviewed browser scope. Assistive technology and native
+speech/hardware behavior were not verified.
+
+## Personal and Workshop views
+
+On first launch the draft offers Personal or Workshop. Settings → App view opens
+the same full-screen choice later; switching preserves cars, clients, jobs,
+work entries, media, conversations and unfinished drafts in browser storage.
+View selection is separate from Free/Paid: both views have usable manual tools.
+
+Personal navigation remains Home, Cars, Diagnostics and Library, with maintenance
+history available from Home and car details. Workshop navigation is Home, Clients,
+Cars, Worklog and Tools. Tools links to diagnostics, capture, library and settings.
+Client details link contact information, cars and work history. A job can start
+without an assigned car or client, then record inspection, work, parts and notes,
+optional hours and Open/In progress/Completed status. This is a workshop UI draft,
+not production customer storage, invoicing, appointments or staff management.
+
+The external **Screen** selector in Preview options exposes all 32 screen entries:
+view choice, setup, personal/workshop home, cars and editor/details/files/knowledge,
+clients and client editor/details, worklog, job editor/details, entry editor,
+workshop tools, diagnostics, adapter setup, read plan, readings, VIN scan/review,
+capture, library, conversation list/detail, settings and local commands. The setup
+guide has six navigable steps. Reused screens have the same ordinary task UI for
+manual and assisted navigation, with no assistant panel or popup.
+
+Workshop acceptance check: add client → add linked car → new job → save work entry
+→ complete job → switch Personal/Workshop in Settings → reload. The record and
+links survive. All 32 catalog entries passed content/overflow checks on 390px and
+1440px layouts in dark theme with enlarged text. Focus and text selection survive
+background replies, and app-bar Talk/Stop does not cover form controls.
+
+Final correction/extension verdict: **ship the browser draft at the reviewed
+scope**. Independent re-review confirmed the assistant panel is removed, focused
+field selection survives background replies, and reserved app-bar Talk leaves
+form controls accessible. Unfinished job drafts survive view switches; work-entry
+text, type and hours belong to their individual job and survive reload. Saving
+one entry preserves other jobs’ drafts. Refreshed Personal/Workshop layouts had
+no material issues in that review. A standard fresh reviewer substituted for the
+unavailable specialized Impeccable reviewer. Native implementation and real
+speech, hardware, subscriptions and customer-data handling remain outside scope.
+
+VIN image draft: Add/Edit car offers Scan VIN and Read VIN from image. Paste and
+Dictate buttons were removed. Choosing an image previews it locally, then the
+explicitly labeled Preview VIN review uses a sample VIN. The review supports
+correction, cancellation without overwriting the old VIN, and explicit application
+to the preserved car draft. Browser tests pass in Personal and Workshop with no
+uploads. Native local photo recognition already exists separately.
+
+VIN image finish verdict: independent bounded review returned ship for the
+browser draft. The ordinary full-page flow, explicit simulated-recognition label,
+cancellation preserving the car draft, corrected VIN application and no-upload
+behavior passed. The full catalog now has 32 entries; all 64 phone/desktop
+content and overflow checks pass. Real OCR remains outside the browser prototype.
+
+## Native implementation
+
+The Android application now uses this task structure. The browser files remain
+simulated review material; they never seed native customer records.
+
+- First launch asks for Personal or Workshop before the existing illustrated
+  setup guide. Settings → App view changes the account-scoped preference without
+  deleting cars, clients, jobs, work entries, drafts, media or conversation history.
+- Personal has Home, Cars, Diagnostics and Library. Workshop adds Clients and
+  Worklog, with diagnostic, metrics, capture, library and device tools under Tools.
+  Larger windows use a navigation rail. Both views use the existing native colors,
+  system fonts, standard fields and system light/dark themes.
+- Clients, car/client links, jobs and typed work entries use an account-private
+  atomic document on this phone. Unfinished drafts have separate entity keys.
+  These workshop records are local; existing car-profile sync does not sync them.
+- Car forms, local validation and revisioned editor storage are shared with paid
+  assistant actions. Prior explicit add/edit/save intent authorizes a later save
+  once required fields are known. Stale draft revisions are rejected. Existing
+  authenticated action receipts prevent accepted actions from being replayed.
+- Listing cars and querying workshop records do not navigate. Editing and
+  diagnostic pages are protected from unsolicited navigation. Stay here also
+  pins the screen; an explicit navigation request overrides protection. Background
+  work preserves ordinary task UI. Talk/Stop occupies the app bar; conversations
+  are opened from Library. No assistant dock or action-hint popup is rendered.
+- Native metrics and evidence render within the same task shell. Adapter setup,
+  pairing, finite captures, monitoring, saved ECU identity and metric controls
+  retain the existing acquisition and consent contracts.
+- Read VIN from image opens Android’s document picker directly, runs the bundled
+  local OCR and requires VIN review before applying it to the same car draft.
+  Picker cancellation preserves the draft. The action neither saves the car nor
+  uploads the selected image. Camera scanning remains a separate explicit action.
+
+### Account access and rollout
+
+The backend exposes authenticated `GET /v1/access` with `ai` and `plan`.
+Server-side account access guards AI questions, turn creation (including socket
+turns) and transcription. Native UI caches the last verified account capability;
+server enforcement remains authoritative if access is revoked while offline.
+Free accounts retain touch tools, local Vosk commands and readable history.
+Gemini remains the automatic paid voice preference, with Vosk fallback.
+
+Deploy the backend change before distributing the native client. The existing
+configured deployment identity retains AI access during database migration;
+other identities default to free. Operators manage `account_access(owner, ai)` in
+the existing private SQLite database. Explicit zero values survive restarts.
+There is no client-side subscription switch, checkout or billing integration.
+Never expose provider keys or the private database through the preview server.

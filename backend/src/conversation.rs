@@ -32,6 +32,7 @@ fn missing_session() -> ApiError {
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .merge(super::obd_telemetry::routes())
+        .route("/v1/access", get(account_access))
         .route("/v1/voice", get(voice_configuration))
         .route("/v1/transcribe", post(transcription))
         .route("/v1/tools", post(direct_tool))
@@ -45,9 +46,20 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/v1/tool-results", post(tool_result))
         .route("/v1/configuration", get(configuration))
 }
-async fn voice_configuration(State(s): State<AppState>) -> Json<Value> {
+async fn account_access(
+    State(s): State<AppState>,
+    Extension(u): Extension<Identity>,
+) -> Json<Value> {
     Json(
-        json!({"gemini_live":{"available":s.config.gemini_live.is_some(),"model":s.config.gemini_live.as_ref().map(|config| &config.model)}}),
+        json!({"ai":s.store.ai_enabled(&u.0),"plan":if s.store.ai_enabled(&u.0) {"paid"} else {"free"}}),
+    )
+}
+async fn voice_configuration(
+    State(s): State<AppState>,
+    Extension(u): Extension<Identity>,
+) -> Json<Value> {
+    Json(
+        json!({"gemini_live":{"available":s.store.ai_enabled(&u.0) && s.config.gemini_live.is_some(),"model":s.config.gemini_live.as_ref().map(|config| &config.model)}}),
     )
 }
 #[derive(Deserialize)]
@@ -374,6 +386,13 @@ pub(super) async fn run_turn(
     mut b: Turn,
     events: Option<tokio::sync::mpsc::Sender<Value>>,
 ) -> Result<Json<Value>, ApiError> {
+    if !s.store.ai_enabled(&u.0) {
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "ai_access_required",
+            "AI assistance is not enabled for this account",
+        ));
+    }
     let live_requested = b.voice_provider.as_deref() == Some("GEMINI_LIVE");
     if b.voice_provider
         .as_deref()
@@ -775,6 +794,8 @@ pub(super) async fn run_turn(
                 continue;
             }
             let capture_capability = match output.tool.as_str() {
+                "app.navigate" | "vehicles.list" | "vehicles.draft" | "vehicles.save"
+                | "vehicles.select" | "workshop.query" => Some("workbench"),
                 "knowledge.query" | "knowledge.report" => Some("car_knowledge"),
                 "obd.guide" => Some("obd_guide"),
                 "vehicles.scan_vin" => Some("vin_scanner"),
@@ -1243,6 +1264,75 @@ fn validate_obd_guide(args: &Value) -> Result<(), ApiError> {
     Ok(())
 }
 
+fn validate_workbench_tool(name: &str, args: &Value) -> Result<(), ApiError> {
+    let object = args.as_object().ok_or_else(invalid)?;
+    let valid = match name {
+        "app.navigate" => {
+            object.len() == 1
+                && matches!(
+                    args["destination"].as_str(),
+                    Some(
+                        "home"
+                            | "vehicles"
+                            | "diagnostics"
+                            | "metrics"
+                            | "saved-scans"
+                            | "obd-connection"
+                            | "library"
+                            | "sessions"
+                            | "capture"
+                            | "configuration"
+                            | "clients"
+                            | "worklog"
+                            | "tools"
+                    )
+                )
+        }
+        "vehicles.list" => object.is_empty(),
+        "vehicles.select" => {
+            object.len() == 1
+                && args["id"]
+                    .as_str()
+                    .is_some_and(|id| id.is_empty() || Uuid::parse_str(id).is_ok())
+        }
+        "vehicles.save" => {
+            object.len() == 1 && args["draft_revision"].as_i64().is_some_and(|r| r >= 0)
+        }
+        "vehicles.draft" => {
+            object.len() == 3
+                && args["draft_revision"].as_i64().is_some_and(|r| r >= 0)
+                && args["id"]
+                    .as_str()
+                    .is_some_and(|id| id.is_empty() || Uuid::parse_str(id).is_ok())
+                && args["fields"].as_str().is_some_and(|fields| {
+                    fields.len() <= 12000
+                        && serde_json::from_str::<Value>(fields)
+                            .ok()
+                            .and_then(|v| v.as_object().cloned())
+                            .is_some_and(|o| {
+                                !o.is_empty()
+                                    && o.iter().all(|(k, v)| {
+                                        ["make", "model", "year", "vin", "notes"]
+                                            .contains(&k.as_str())
+                                            && v.is_string()
+                                            && v.as_str().unwrap().len()
+                                                <= if k == "notes" { 4000 } else { 128 }
+                                    })
+                            })
+                })
+        }
+        "workshop.query" => {
+            object.len() == 2
+                && matches!(args["kind"].as_str(), Some("clients" | "jobs" | "entries"))
+                && args["id"]
+                    .as_str()
+                    .is_some_and(|id| id.is_empty() || Uuid::parse_str(id).is_ok())
+        }
+        _ => false,
+    };
+    if valid { Ok(()) } else { Err(invalid()) }
+}
+
 fn execute_tool(
     s: &AppState,
     ctx: &ToolContext<'_>,
@@ -1277,7 +1367,13 @@ fn execute_tool(
     if is_config
         && matches!(
             name,
-            "obd.read"
+            "app.navigate"
+                | "vehicles.list"
+                | "vehicles.draft"
+                | "vehicles.save"
+                | "vehicles.select"
+                | "workshop.query"
+                | "obd.read"
                 | "obd.monitor"
                 | "obd.present"
                 | "obd.query"
@@ -1288,6 +1384,15 @@ fn execute_tool(
         return Err(invalid());
     }
     match name {
+        "app.navigate" | "vehicles.list" | "vehicles.draft" | "vehicles.save"
+        | "vehicles.select" | "workshop.query"
+            if turn_id.is_some() && !is_config =>
+        {
+            validate_workbench_tool(name, args)?;
+            let mut result = device_action(name, args, revision);
+            result["device_action"]["confirmed_user_text"] = json!(user_text);
+            Ok(result)
+        }
         "knowledge.query" | "knowledge.report" if turn_id.is_some() && !is_config => {
             super::knowledge::validate_tool(name, args)?;
             if name == "knowledge.report"
@@ -1976,6 +2081,14 @@ fn record_capture_result(s: &AppState, owner: &str, b: &ToolResult) -> Result<bo
         return Err(storage("cancelled photo"));
     }
     match pending.action["name"].as_str() {
+        Some(
+            "app.navigate" | "vehicles.list" | "vehicles.draft" | "vehicles.save"
+            | "vehicles.select" | "workshop.query",
+        ) => {
+            if !b.result.is_object() {
+                return Err(invalid());
+            }
+        }
         Some("vehicles.scan_vin") => {
             if !b.result.is_object()
                 || b.result.get("error").is_none() && b.result["opened"] != true
@@ -2482,5 +2595,51 @@ mod receipt_tests {
         assert!(
             record_tool_result(&store, &owner, &turn, "sessions.search", "{}", &json!({})).is_err()
         );
+    }
+}
+
+#[cfg(test)]
+mod workbench_tests {
+    use super::*;
+    #[test]
+    fn workbench_tools_reject_extra_fields_invalid_revisions_and_unknown_draft_properties() {
+        assert!(validate_workbench_tool("vehicles.list", &json!({})).is_ok());
+        assert!(validate_workbench_tool("vehicles.save", &json!({"draft_revision":0})).is_ok());
+        assert!(validate_workbench_tool("vehicles.save", &json!({"draft_revision":-1})).is_err());
+        assert!(
+            validate_workbench_tool("vehicles.save", &json!({"draft_revision":0,"force":true}))
+                .is_err()
+        );
+        assert!(validate_workbench_tool("app.navigate", &json!({"destination":"clients"})).is_ok());
+        assert!(
+            validate_workbench_tool("app.navigate", &json!({"destination":"some-url"})).is_err()
+        );
+        for fields in [
+            r#"{"make":"Honda","year":"2020"}"#,
+            r#"{"notes":"Inspection pending"}"#,
+        ] {
+            assert!(
+                validate_workbench_tool(
+                    "vehicles.draft",
+                    &json!({"id":"","draft_revision":3,"fields":fields})
+                )
+                .is_ok()
+            );
+        }
+        for fields in [
+            r#"{"year":2020}"#,
+            r#"{"ai":true}"#,
+            r#"{"client_id":"anything"}"#,
+            "{}",
+            "not JSON",
+        ] {
+            assert!(
+                validate_workbench_tool(
+                    "vehicles.draft",
+                    &json!({"id":"","draft_revision":3,"fields":fields})
+                )
+                .is_err()
+            );
+        }
     }
 }

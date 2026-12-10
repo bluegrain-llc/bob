@@ -32,7 +32,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 
+internal val LocalTaskWorkspace = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 @Composable internal fun RecoveryPage(dismiss: () -> Unit, maxWidth: androidx.compose.ui.unit.Dp = 640.dp, content: @Composable () -> Unit) {
+    if (LocalTaskWorkspace.current) {
+        androidx.activity.compose.BackHandler { dismiss() }
+        Surface(Modifier.fillMaxSize()) { content() }
+        return
+    }
     androidx.compose.ui.window.Dialog(onDismissRequest = dismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = true, decorFitsSystemWindows = false)) {
         // Compose 1.7 measures against display dimensions when its default-width
         // policy is disabled. Keep window measurement, then expand the window itself.

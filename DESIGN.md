@@ -1,6 +1,6 @@
 ---
 name: GarageAid Android
-description: English-first native workshop conversation with focused cobalt actions.
+description: English-first native Personal and Workshop task views with cobalt actions.
 colors:
   primary: "#2458D5"
   on-primary: "#FFFFFF"
@@ -285,3 +285,27 @@ Adapter configuration opens without a car. Before starting readings, a quiet
 recommendation links to the separate Cars screen. Selection or editing applies
 to future sessions; it never relabels saved evidence or interrupts active
 monitoring. No car is a valid selection for finite reads and monitoring.
+
+
+## Personal and Workshop task shell
+
+This navigation replaces the conversation-first action strip described in earlier
+sections. Personal uses Home, Cars, Diagnostics and Library; Workshop uses Home,
+Clients, Cars, Worklog and Tools. Native navigation bars become rails at 840dp.
+Settings → App view switches the account preference while keeping saved records
+and unfinished drafts. Clients and worklogs use full-page native forms and lists.
+
+Paid Talk/Stop stays in the app bar and reserves layout space. Manual navigation
+and assistant navigation open exactly the same task screens. There is no
+assistant panel, popup, dock or action-hint overlay in this shell. Diagnostic
+metrics, saved evidence and car forms remain inside the shell; conversations are
+read or continued explicitly through Library. Editing and reading evidence protect
+the current task from unsolicited navigation; Stay here makes that intent visible.
+
+The existing semantic colors, system typography, 48dp minimum controls, outlined
+fields, light/dark themes and compact car roster remain the native visual system.
+Workbench links use flat full-width rows with a title, supporting text and a
+trailing arrow. VIN image import goes directly to Android’s picker, then the
+existing explicit character review; no Paste or Dictate action appears in the car
+form. Browser reference and native behavior are distinguished in
+`docs/design/workbench.md`.

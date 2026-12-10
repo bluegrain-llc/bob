@@ -61,7 +61,7 @@ import kotlinx.coroutines.*
 
 @Composable internal fun VinScannerScreen(
     prefs: GarageAidPreferences, candidate: (String, String) -> Unit, manual: () -> Unit, cancel: () -> Unit,
-    startAutomatically: Boolean = false, consumeStart: () -> Unit = {},
+    startAutomatically: Boolean = false, consumeStart: () -> Unit = {}, photoOnly: Boolean = false,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current
@@ -115,6 +115,7 @@ import kotlinx.coroutines.*
     }
     val photo = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) {
+            if(photoOnly) { cancel(); return@rememberLauncherForActivityResult }
             if (resumeAfterPicker && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startCamera()
             resumeAfterPicker = false
         } else {
@@ -134,7 +135,7 @@ import kotlinx.coroutines.*
         }
     }
     // A user tap authorizes immediate scanning. AI invitations still require a local Start tap.
-    LaunchedEffect(Unit) { if (startAutomatically) { consumeStart(); requestScan() } }
+    LaunchedEffect(Unit) { if(photoOnly) photo.launch(arrayOf("image/*")) else if (startAutomatically) { consumeStart(); requestScan() } }
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) { stop(); message = "Scan paused. Your car draft is kept." }
@@ -146,9 +147,9 @@ import kotlinx.coroutines.*
     val runtime by GarageAidRuntime.state.collectAsState()
     if (sharedCamera) { CameraRecovery(prefs, runtime) { sharedCamera = false }; return }
     Column(Modifier.fillMaxSize()) {
-        PageBar("Scan VIN", { stop(); cancel() })
+        PageBar(if(photoOnly) "Read VIN from image" else "Scan VIN", { stop(); cancel() })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).border(1.dp, MaterialTheme.colorScheme.outline), contentAlignment = Alignment.Center) {
+            if(!photoOnly) Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).border(1.dp, MaterialTheme.colorScheme.outline), contentAlignment = Alignment.Center) {
                 val guideColor = MaterialTheme.colorScheme.primary
                 frame?.let { bitmap ->
                     Image(bitmap.asImageBitmap(), "Live camera preview", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -168,7 +169,7 @@ import kotlinx.coroutines.*
             }
         }
         Column(Modifier.widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!running && !readingPhoto) Button(::requestScan, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Start scanning") }
+            if (!photoOnly && !running && !readingPhoto) Button(::requestScan, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Start scanning") }
             OutlinedButton({
                 resumeAfterPicker = running
                 stop()
@@ -181,8 +182,11 @@ import kotlinx.coroutines.*
     }
 }
 
-@Composable internal fun VinEntryTools(enabled: Boolean, scan: () -> Unit) {
+@Composable internal fun VinEntryTools(enabled: Boolean, photo: (() -> Unit)? = null, scan: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     OutlinedButton(scan, enabled = enabled, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Scan VIN with camera" }) {
-        GarageAidIcon(R.drawable.ui_photo); Spacer(Modifier.width(8.dp)); Text("Scan")
+        GarageAidIcon(R.drawable.ui_photo); Spacer(Modifier.width(8.dp)); Text("Scan VIN")
+    }
+    if(photo != null) OutlinedButton(photo, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) { GarageAidIcon(R.drawable.ui_photo); Spacer(Modifier.width(8.dp)); Text("Read VIN from image") }
     }
 }

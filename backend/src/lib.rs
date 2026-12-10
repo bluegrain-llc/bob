@@ -449,6 +449,19 @@ async fn authorize(State(s): State<AppState>, mut request: Request, next: Next) 
         )
         .into_response();
     }
+    if matches!(
+        request.uri().path(),
+        "/v1/ask" | "/v1/transcribe" | "/v1/turns"
+    ) && request.method() == axum::http::Method::POST
+        && !s.store.ai_enabled(owner.as_deref().unwrap())
+    {
+        return ApiError::new(
+            StatusCode::FORBIDDEN,
+            "ai_access_required",
+            "AI assistance is not enabled for this account",
+        )
+        .into_response();
+    }
     request
         .extensions_mut()
         .insert(conversation::Identity(owner.unwrap()));

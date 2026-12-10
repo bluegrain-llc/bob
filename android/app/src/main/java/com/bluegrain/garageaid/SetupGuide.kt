@@ -71,7 +71,7 @@ internal class SetupGuideClient(private val androidContext: Context, private val
     private val device = UUID.randomUUID().toString()
     private val session = UUID.randomUUID().toString()
     private var initialized = false
-    suspend fun available() = availability.check(true, android.os.SystemClock.elapsedRealtime()) {
+    suspend fun available() = prefs.aiAccess && availability.check(true, android.os.SystemClock.elapsedRealtime()) {
         JSONObject(backend.json("/v1/voice")).getJSONObject("gemini_live").getBoolean("available")
     }
     suspend fun ask(question: String, step: Int, gemini: Boolean, context: JSONObject): String {
@@ -79,6 +79,7 @@ internal class SetupGuideClient(private val androidContext: Context, private val
             .put("explanation", setupPages[step].explanation).put("draft_settings", context))
     }
     suspend fun askContext(question: String, gemini: Boolean, context: JSONObject, dongle: ObdConnectionState? = null): String {
+        check(prefs.aiAccess) { "AI assistance is not enabled. The local guide and controls remain available." }
         if (!initialized) {
             backend.json("/v1/sessions", JSONObject().put("id", session).put("title", title).put("configuration", true))
             backend.json("/v1/device-events", JSONObject().put("id", UUID.randomUUID().toString()).put("device_id", device).put("revision", 1).put("selected_session_id", session).put("kind", "select").put("expires_at", System.currentTimeMillis() / 1000 + 30))
@@ -167,7 +168,11 @@ internal class SetupGuideClient(private val androidContext: Context, private val
     fun cancelQuestion() { questionRevision++; questionJob?.cancel(); questionJob = null; busy = false }
     fun move(next: Int) { cancelQuestion(); step = next.coerceIn(0, 5); prefs.setupStep = step; reply = "" }
     androidx.activity.compose.BackHandler(step > 0) { move(step - 1) }
-    val page = setupPages[step]
+    val page = setupPages[step].let { page -> if(!prefs.aiAccess) when(step) {
+        0 -> page.copy(explanation = "I’m your local setup guide. I’ll explain each choice and help you work with touch controls and local voice commands. AI assistance is not enabled for this account. Gemini remains the automatic preference if AI access becomes available; Vosk recognizes local commands on your phone.")
+        3 -> page.copy(explanation = "Allow the microphone for local wake phrases, capture commands and video narration. Allowing access does not start listening. You’ll enable local voice commands yourself after setup.")
+        else -> page
+    } else page }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(Modifier.widthIn(max = 720.dp).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
         PageBar(name.takeIf(AssistantName::valid)?.let(AssistantName::normalize) ?: prefs.helperName, if (step > 0) ({ move(step - 1) }) else null, "Your setup guide") {
@@ -229,7 +234,7 @@ internal class SetupGuideClient(private val androidContext: Context, private val
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(50, 100, 200).forEach { value -> FilterChip(mib == value, { mib = value; prefs.recordingMiB = value }, { Text("$value MiB") }) } }
                 }
                 5 -> {
-                    listOf("Helper" to name, "Voice" to "Gemini AI with Vosk fallback", "Photo & video camera" to (cameras.firstOrNull { it.first == camera }?.second ?: "Choose later"), "Recording" to "$seconds seconds / $mib MiB", "Server" to "Preconfigured").forEach { (label, value) -> Text("$label: $value") }
+                    listOf("Helper" to name, "Voice" to (if(prefs.aiAccess) "Gemini AI with Vosk fallback" else "Vosk local commands"), "Photo & video camera" to (cameras.firstOrNull { it.first == camera }?.second ?: "Choose later"), "Recording" to "$seconds seconds / $mib MiB", "Server" to "Preconfigured").forEach { (label, value) -> Text("$label: $value") }
                     TextButton(onClick = { move(1) }) { Text("Review helper name") }
                     Text(if (microphoneAllowed) "Microphone: Allowed" else "Microphone: Not allowed · use text or allow access later")
                     TextButton(onClick = { move(3) }) { Text("Review microphone access") }

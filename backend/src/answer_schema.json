@@ -51,7 +51,13 @@
         "obd.present",
         "obd.query",
         "knowledge.query",
-        "knowledge.report"
+        "knowledge.report",
+        "app.navigate",
+        "vehicles.list",
+        "vehicles.draft",
+        "vehicles.save",
+        "vehicles.select",
+        "workshop.query"
       ]
     },
     "arguments": {

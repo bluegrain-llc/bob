@@ -1,0 +1,153 @@
+package com.bluegrain.garageaid
+
+import android.content.Context
+import android.content.Intent
+import android.os.SystemClock
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.*
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.UUID
+
+/** Full native task UI, using only account-isolated fixtures; never calls a model. */
+@RunWith(AndroidJUnit4::class)
+class WorkbenchDeviceTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context get() = instrumentation.targetContext
+    private val device get() = UiDevice.getInstance(instrumentation)
+    private fun node(selector: BySelector): UiObject2 {
+        val end = SystemClock.elapsedRealtime() + 8000
+        do {
+            device.wait(Until.findObject(selector), 250)?.let { return it }
+            device.findObjects(By.scrollable(true)).firstOrNull()?.scroll(Direction.DOWN, .7f)
+        } while(SystemClock.elapsedRealtime() < end)
+        error("Missing native workbench control: $selector")
+    }
+    private fun tap(text: String) { node(By.text(text)).click(); device.waitForIdle() }
+    private fun field(label: String, value: String) {
+        val control = node(By.clazz("android.widget.EditText").hasDescendant(By.desc(label)))
+        control.click(); control.text = value
+        instrumentation.runOnMainSync {
+            val activity = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single()
+            context.getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(activity.window.decorView.windowToken,0)
+        }
+        device.waitForIdle()
+    }
+    private fun navigate(destination: String, explicit: Boolean = true) {
+        instrumentation.runOnMainSync { GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest(destination, explicit)) }
+        device.waitForIdle()
+    }
+    private fun shot(name: String) {
+        val variant = InstrumentationRegistry.getArguments().getString("workbenchVariant") ?: "phone"
+        val dir = File(context.getExternalFilesDir(null), "workbench-review").apply { mkdirs() }
+        instrumentation.waitForIdleSync(); device.waitForIdle()
+        assertTrue(device.takeScreenshot(File(dir, "$variant-$name.png")))
+        device.dumpWindowHierarchy(File(dir, "$variant-$name.xml"))
+    }
+    private fun fixture(paid: Boolean = false, block: (GarageAidPreferences) -> Unit) {
+        val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
+        val previous = storage.all.toMap()
+        val runtime = GarageAidRuntime.state.value
+        var activity: android.app.Activity? = null
+        var account = ""
+        try {
+            storage.edit().clear().commit()
+            val prefs = GarageAidPreferences(context)
+            prefs.saveServer("http://127.0.0.1:19891", "workbench-test-${UUID.randomUUID()}")
+            account = prefs.accountKey
+            prefs.aiAccess = paid
+            prefs.finishSetup(); prefs.helperName = "Sam"; prefs.setConfiguredCamera("camera:0")
+            GarageAidRuntime.state.value = GarageAidState(needsResume = true)
+            activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            block(prefs)
+        } catch(e: Throwable) { shot("failure"); throw e }
+        finally {
+            instrumentation.runOnMainSync { activity?.finish() }
+            val editor = storage.edit().clear()
+            previous.forEach { (key,value) -> when(value) {
+                is String -> editor.putString(key,value); is Boolean -> editor.putBoolean(key,value); is Int -> editor.putInt(key,value); is Long -> editor.putLong(key,value); is Float -> editor.putFloat(key,value); is Set<*> -> editor.putStringSet(key,value.filterIsInstance<String>().toSet())
+            } }
+            editor.commit(); GarageAidRuntime.state.value = runtime
+            if(account.isNotEmpty()) {
+                VinEntryStore(context,account).clear()
+                File(context.filesDir,"workshop/${CarKnowledgeStore.sha(account.toByteArray())}.json").delete()
+            }
+        }
+    }
+    @Test fun personalAndWorkshopUseRealFormsAndKeepDataAcrossViewSwitches() = fixture { prefs ->
+        node(By.text("How will you use GarageAid?")); shot("choose-view")
+        tap("Personal"); node(By.text("Ready for the next job.")); shot("personal-home")
+        assertFalse(device.hasObject(By.text("Talk")))
+        navigate("vehicles"); tap("Add car")
+        field("Make", "Honda"); field("Model", "Civic"); field("Year", "2020")
+        assertFalse(device.hasObject(By.text("Paste"))); assertFalse(device.hasObject(By.text("Dictate")))
+        node(By.text("Read VIN from image")); shot("car-form")
+        navigate("configuration"); tap("App view"); tap("Workshop")
+        node(By.text("Your workshop.")); shot("workshop-home")
+        navigate("vehicles"); node(By.text("Add car")); tap("Save car")
+        assertEquals("Civic", VehicleStore(context,prefs.accountKey).vehicles().single().model)
+        navigate("clients"); tap("Add client"); field("Name", "Avery"); tap("Save client")
+        node(By.text("Avery")); shot("client")
+        tap("New job"); field("Title / concern", "Annual service"); tap("Save job")
+        val store = WorkshopStore(context,prefs.accountKey)
+        assertEquals(store.load().clients.single().id,store.load().jobs.single().clientId)
+        tap("Add work entry"); field("What happened?", "Oil and filter replaced"); field("Time spent, hours (optional)", "0.5"); tap("Save entry")
+        assertEquals("Oil and filter replaced",store.load().jobs.single().entries.single().text)
+        shot("job")
+        navigate("configuration"); tap("App view"); tap("Personal")
+        navigate("worklog"); node(By.text("Annual service")); assertEquals(1,store.load().clients.size)
+        navigate("diagnostics"); node(By.text("Read and monitor")); shot("diagnostics")
+        navigate("library"); node(By.text("Conversations")); shot("library")
+    }
+    @Test fun assistantUsesTheSameFormAndRespectsProtectedReadingAndDraftRevisions() = fixture(true) { prefs ->
+        tap("Personal"); node(By.text("Talk")); prefs.aiAccess = true
+        navigate("diagnostics"); node(By.text("Read and monitor"))
+        val draftStore = VinEntryStore(context,prefs.accountKey)
+        val initial = draftStore.revision
+        val result = WorkbenchActions.execute(context,prefs,"vehicles.draft",JSONObject().put("id", "").put("draft_revision",initial).put("fields", "{\"make\":\"Toyota\",\"model\":\"Camry\",\"year\":\"2021\"}"),"Add a Toyota Camry car")
+        device.waitForIdle()
+        assertTrue(device.hasObject(By.text("Read and monitor")))
+        assertFalse(device.hasObject(By.text("Add car")))
+        assertEquals(1,WorkbenchActions.execute(context,prefs,"vehicles.list",JSONObject(),"List my cars").getLong("draft_revision") - initial)
+        assertThrows(IllegalStateException::class.java) { WorkbenchActions.execute(context,prefs,"vehicles.save",JSONObject().put("draft_revision",initial),"Save car") }
+        WorkbenchActions.execute(context,prefs,"app.navigate",JSONObject().put("destination","vehicles"),"Open Cars")
+        node(By.text("Add car")); node(By.text("Toyota")); shot("assisted-car-form")
+        assertFalse(device.hasObject(By.text("Assistant"))); assertFalse(device.hasObject(By.text("Paste")))
+        val revision = draftStore.revision
+        assertEquals(result.getLong("draft_revision"), revision)
+        val saved = WorkbenchActions.execute(context,prefs,"vehicles.save",JSONObject().put("draft_revision",revision),"2021")
+        assertTrue(saved.getBoolean("saved")); node(By.text("Toyota Camry"))
+        assertThrows(IllegalStateException::class.java) { WorkbenchActions.execute(context,prefs,"vehicles.save",JSONObject().put("draft_revision",revision),"Save car") }
+        assertEquals(1,VehicleStore(context,prefs.accountKey).vehicles().size)
+        val history = LocalLibrary(context,prefs).use { library ->
+            val session = library.newSession("Saved service discussion")
+            library.index.save(LibraryDatabase.Message().apply { id = UUID.randomUUID().toString(); this.session = session.id; role = "assistant"; text = "The inspection notes are saved."; created = System.currentTimeMillis(); status = "sent" })
+            library.index.sessions()
+        }
+        instrumentation.runOnMainSync { GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(sessions = history) }
+        navigate("sessions"); tap("Saved service discussion")
+        node(By.text("The inspection notes are saved.")); assertFalse(GarageAidRuntime.state.value.running)
+        tap("Type a question"); node(By.clazz("android.widget.EditText")); shot("continue-conversation")
+        device.pressBack()
+        prefs.aiAccess = false
+        assertThrows(IllegalStateException::class.java) { WorkbenchActions.execute(context,prefs,"vehicles.list",JSONObject(),"List cars") }
+    }
+    @Test fun freeUsersCanReadAndSearchSavedHistoryWithoutStartingVoice() = fixture { prefs ->
+        tap("Personal")
+        val sessions = LocalLibrary(context,prefs).use { library ->
+            val session = library.newSession("Earlier inspection")
+            library.index.save(LibraryDatabase.Message().apply { id = UUID.randomUUID().toString(); this.session = session.id; role = "assistant"; text = "Retained inspection evidence."; created = System.currentTimeMillis(); status = "sent" })
+            library.index.sessions()
+        }
+        instrumentation.runOnMainSync { GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(sessions = sessions) }
+        navigate("sessions"); tap("Earlier inspection"); node(By.text("Retained inspection evidence."))
+        assertFalse(GarageAidRuntime.state.value.running); assertFalse(device.hasObject(By.text("Talk"))); assertFalse(device.hasObject(By.text("Type a question")))
+        shot("free-conversation")
+        assertTrue(WorkshopStore(context,"different-account-${UUID.randomUUID()}").load().clients.isEmpty())
+    }
+
+}
