@@ -32,15 +32,22 @@ class LocalMediaCaptureDeviceTest {
         error("Missing capture control: $selector")
     }
     private fun tap(label: String) {
-        repeat(3) { attempt ->
+        val deadline = SystemClock.elapsedRealtime() + 20_000
+        do {
             try {
-                val item = node(By.text(label))
-                val target = generateSequence(item) { it.parent }.firstOrNull { it.isClickable } ?: item
-                assertTrue(target.wait(Until.enabled(true), 15_000))
-                target.click(); device.waitForIdle()
-                return
-            } catch (e: StaleObjectException) { if(attempt == 2) throw e; device.waitForIdle() }
-        }
+                // A task title can have the same text as a button during navigation.
+                val target = device.findObjects(By.text(label)).asSequence().mapNotNull { item ->
+                    generateSequence(item) { it.parent }.firstOrNull { it.isClickable }
+                }.firstOrNull()
+                if (target != null && target.isEnabled) {
+                    target.click(); device.waitForIdle()
+                    return
+                }
+                if (target == null) device.findObjects(By.scrollable(true)).firstOrNull()?.scroll(Direction.DOWN, .6f)
+            } catch (_: StaleObjectException) { /* Reacquire nodes after a page transition. */ }
+            SystemClock.sleep(100)
+        } while (SystemClock.elapsedRealtime() < deadline)
+        error("Missing enabled capture button: $label")
     }
     private fun waitFor(check: () -> Boolean) {
         val deadline = SystemClock.elapsedRealtime() + 20_000
