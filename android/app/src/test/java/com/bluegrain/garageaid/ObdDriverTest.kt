@@ -12,6 +12,26 @@ class ObdDriverTest {
     private fun catalog() = ObdDriverCatalog.parse(bytes())
     private fun reject(block: () -> Unit) { assertTrue(runCatching(block).isFailure) }
 
+    @Test fun explicitReadCanCorrectTheCxProfileForTheSamePairedClassicDongle() {
+        val selected = ObdBluetoothDevice("00:11:22:33:44:55", "VEEPEAK", true, 3)
+        val other = selected.copy(address = "00:11:22:33:44:66")
+        fun resolve(transport: String = "ble", address: String = selected.address, host: String = "", pending: Boolean = false,
+            rows: List<ObdBluetoothDevice> = listOf(selected, other)) =
+            ObdDrivers.classicReadCandidate(transport, address, host, pending, rows, catalog())
+        assertEquals(selected, resolve())
+        assertNull(resolve(address = "00:11:22:33:44:77"))
+        assertNull(resolve(pending = true))
+        assertNull(resolve(rows = listOf(selected.copy(type = 2))))
+        assertNull(resolve(rows = listOf(selected.copy(type = 0))))
+        assertNull(resolve(rows = listOf(selected.copy(paired = false))))
+        assertNull(resolve(rows = listOf(selected.copy(name = "OBDLink CX"))))
+        assertNull(resolve(rows = listOf(selected.copy(name = "Unknown device"))))
+        assertNull(resolve(transport = "tcp", address = "", host = "192.168.0.10"))
+        assertNull(resolve(transport = "usb", address = ""))
+        assertNull(resolve(transport = "classic", address = "")) // two candidates
+        assertEquals(selected, resolve(transport = "classic", address = "", rows = listOf(selected)))
+    }
+
     @Test fun onlyAnUnambiguousPairedClassicCandidateCanBeSelected() {
         val veepeak = ObdBluetoothDevice("00:11:22:33:44:55", "VEEPEAK", true, 3)
         val headset = ObdBluetoothDevice("00:11:22:33:44:66", "Headset", true, 1)

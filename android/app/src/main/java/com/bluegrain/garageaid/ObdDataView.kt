@@ -31,7 +31,7 @@ import java.time.Instant
     DisposableEffect(store) { onDispose { store.close() } }
     var tick by remember { mutableLongStateOf(0) }
     LaunchedEffect(dialog) { while(true) { delay(1000); tick++ } }
-    val views=remember(dialog,tick) { store.views(dialog) }
+    val views=remember(dialog,tick) { store.views(dialog).sortedByDescending { ObdTelemetry.focusOrder(it) } }
     Column(verticalArrangement=Arrangement.spacedBy(16.dp)) { views.forEach { view -> key(view.getString("id")) { ObdDataView(store,view) } } }
 }
 
@@ -49,6 +49,7 @@ import java.time.Instant
     OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             Text("OBD readings",style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f))
+            TextButton(onClick={ GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(navigationRequest=NavigationRequest("obd-metrics:${view.getString("session_id")}")) }) { Text("Metrics") }
             TextButton(onClick={expanded=true}) { Text("Expand OBD view") }
         }
         ObdDataContent(store,view)

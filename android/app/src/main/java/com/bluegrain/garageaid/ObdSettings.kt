@@ -15,7 +15,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 
-@Composable internal fun ObdSettings(prefs: GarageAidPreferences, dismiss: () -> Unit, openVehicles: () -> Unit) {
+@Composable internal fun ObdSettings(prefs: GarageAidPreferences, dismiss: () -> Unit, openVehicles: () -> Unit,
+    readStarted: (String) -> Unit = {}) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val account = prefs.accountKey
@@ -27,6 +28,10 @@ import org.json.JSONObject
         finally { selectionLoaded = true }
     }
     val connection = remember(account) { ObdConnectionState(context, prefs, scope) }
+    val catalog = remember { ObdDrivers.catalog(context) }
+    var readStarting by remember { mutableStateOf(false) }
+    val quickAdapter = if (connection.phone.power != BluetoothPower.ON) null else ObdDrivers.classicReadCandidate(
+        prefs.obdTransport, prefs.obdBluetoothAddress, prefs.obdHost, connection.pairUnknown, connection.pairedDevices, catalog)?.name
     val tick = readinessRevision()
     var evidence by rememberSaveable(account) { mutableStateOf(false) }
     var readings by rememberSaveable(account) { mutableStateOf(false) }
@@ -52,7 +57,17 @@ import org.json.JSONObject
     if (evidence) { ObdEvidenceWorkspace(prefs, vehicle, openVehicles) { evidence = false }; return }
     if (readings) pages.SaveableStateProvider("readings:$account") {
         ObdReadings(prefs, vehicle, connection, { evidence = true }, openVehicles) { readings = false }
-    } else ObdDongleSetup(prefs, connection, { connection.cancel(); dismiss() }, { if (selectionLoaded) readings = true })
+    } else ObdDongleSetup(prefs, connection, { connection.cancel(); dismiss() }, { if (selectionLoaded) readings = true },
+        quickAdapter = quickAdapter, readStarting = readStarting, readNow = {
+            if (!readStarting) {
+                readStarting = true
+                scope.launch {
+                    try { readStarted(ObdTelemetryActions.readFromPhone(context, prefs)) }
+                    catch (e: Exception) { currentCoroutineContext().ensureActive(); connection.message(e.obdMessage("Could not start the read. Check the dongle and try again."), true) }
+                    finally { readStarting = false }
+                }
+            }
+        })
 }
 
 private enum class ReadingPage(val title: String) {

@@ -187,11 +187,6 @@ fn validate_with_module_requests(c: &Capture, module_requests: &[String]) -> Res
     }
     if let Some(plan) = &c.acquisition {
         if plan.setup_events.len() > 32
-            || (plan.setup_events.len() > 10
-                && plan
-                    .setup_events
-                    .iter()
-                    .any(|e| e.adapter_evidence.is_none()))
             || plan
                 .failure
                 .as_ref()
@@ -206,8 +201,9 @@ fn validate_with_module_requests(c: &Capture, module_requests: &[String]) -> Res
             if event.observed_at.len() > 40
                 || (event.adapter_evidence.is_none()
                     && ![
-                        "ATD", "ATE0", "ATL0", "ATS1", "ATH1", "ATCAF1", "ATCFC1", "ATSP0", "0100",
-                        "ATDPN",
+                        "ATD", "ATZ", "ATE0", "ATL0", "ATS1", "ATH1", "ATCAF1", "ATCFC1", "ATSP0",
+                        "ATSP1", "ATSP2", "ATSP3", "ATSP4", "ATSP5", "ATSP6", "ATSP7", "ATSP8",
+                        "ATSP9", "0100", "ATDPN",
                     ]
                     .contains(&event.command.as_str()))
                 || event.command.is_empty()
@@ -868,6 +864,9 @@ mod tests {
             inspect(root.path(), "owner", id).unwrap().unwrap()["capture"]["acquisition"],
             doc["acquisition"]
         );
+        doc["acquisition"]["setup_events"][0]["command"] = json!("ATZ");
+        doc["acquisition"]["setup_events"][0]["text"] = json!("ELM327 v1.5\r");
+        assert!(validate(&serde_json::from_value(doc.clone()).unwrap()).is_ok());
         doc["acquisition"]["setup_events"][0]["command"] = json!("04");
         assert!(validate(&serde_json::from_value(doc).unwrap()).is_err());
     }

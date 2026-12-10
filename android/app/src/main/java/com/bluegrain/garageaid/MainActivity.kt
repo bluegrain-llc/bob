@@ -161,6 +161,7 @@ class MainActivity : ComponentActivity() {
         pageHistory = savedInstanceState?.getStringArrayList("garageaid-page-history")?.toList().orEmpty()
         typing = savedInstanceState?.getBoolean("garageaid-typing") ?: false
         setting = savedInstanceState?.getString("garageaid-setting")
+        metricSession = savedInstanceState?.getString("garageaid-metric-session")
         showSettings = prefs.serverUrl.isBlank() || prefs.token.isBlank()
         enableEdgeToEdge()
         setContent { GarageAidTheme { GarageAidScreen() } }
@@ -173,6 +174,7 @@ class MainActivity : ComponentActivity() {
         outState.putBoolean("camera-permission-pending", cameraPermissionPending)
         outState.putBoolean("headset-permission-pending", headsetPermissionPending)
         outState.putString("garageaid-setting", setting)
+        outState.putString("garageaid-metric-session", metricSession)
         outState.putString("garageaid-page", page); outState.putBoolean("garageaid-typing", typing)
         outState.putStringArrayList("garageaid-page-history", ArrayList(pageHistory))
         super.onSaveInstanceState(outState)
@@ -275,11 +277,17 @@ class MainActivity : ComponentActivity() {
         }
     }
     private var setting by mutableStateOf<String?>(null)
+    private var metricSession by mutableStateOf<String?>(null)
     private var settingsRevision by mutableIntStateOf(0)
     private var typing by mutableStateOf(false)
     private var queuedCommand: String? = null
 
     private fun navigate(destination: String) {
+        if (destination == "obd-metrics" || destination.startsWith("obd-metrics:")) {
+            metricSession = destination.substringAfter(':', "").takeIf { it.isNotBlank() }
+            setting = "obd-metrics"
+            return
+        }
         if (destination == "media" || destination == "files") { openFiles(); return }
         if (destination in setOf("voice-check", "camera-recovery", "storage", "connections")) { setting = destination; return }
         if (destination.startsWith("obd-ask:")) {
@@ -534,6 +542,7 @@ class MainActivity : ComponentActivity() {
             if (selected.startsWith("usb:")) TextButton(onClick = { if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestCameras() else runCatching { UsbCameraSource.requestPermission(this@MainActivity, selected) } }) { Text("USB camera access") }
             Text("Phone and USB cameras are supported. Wireless/IP cameras and parked headset integrations are not currently connected.", style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(32.dp)); SectionTitle("OBD")
+            SettingRow(R.drawable.ui_metrics_graph, "OBD metrics", "Selected readings, focused views and history", { navigate("obd-metrics") })
             SettingRow(R.drawable.ui_obd, "Connect OBD dongle", "Bluetooth, Wi-Fi or USB · Pairing help", { navigate("obd") })
         }
         if (picking) {
@@ -571,8 +580,19 @@ class MainActivity : ComponentActivity() {
     }
     @Composable private fun FocusedSettings(kind: String) { SettingsDialog(kind) }
     @Composable private fun SettingSheet(key: String, state: GarageAidState) {
+        if (key == "obd-metrics") {
+            ObdMetricsWorkspace(prefs, initialSession = metricSession, dismiss = { setting = null }, openConnection = { setting = "obd" })
+            return
+        }
         if (key == "obd") {
-            ObdSettings(prefs, dismiss = { setting = null }, openVehicles = { setting = "vehicle-picker" })
+            ObdSettings(prefs, dismiss = { setting = null }, openVehicles = { setting = "vehicle-picker" }, readStarted = { id ->
+                setting = null
+                GarageAidRuntime.state.update { it.copy(selectedDialog = id) }
+                refreshFiles()
+                navigate("dialog")
+                metricSession = ObdMonitoringService.active.value ?: ObdTelemetry(this@MainActivity,prefs.accountKey).use { store -> store.views(id).lastOrNull()?.optString("session_id") }
+                setting = "obd-metrics"
+            })
             return
         }
         if (key == "vehicle-picker") {

@@ -1,5 +1,45 @@
 # Dedicated OBD dongle setup
 
+## Paired-dongle read shortcut — 2026-12-09
+
+An already paired Classic adapter now offers **Read adapter-name** on the OBD
+overview. The action uses the existing finite telemetry acquisition and shows
+its latest readings first in the conversation. A car profile and a separate
+setup receipt are not required for this shortcut. Connection settings still
+open the full guide. Opening the page only observes Android inventory; reading
+requires the button or an explicit assistant read request.
+
+For an identified Classic/dual-mode dongle mistakenly saved under the compiled
+OBDLink CX BLE profile, an explicit read can use Classic on that same saved
+address. Actual CX names and BLE-only/unknown devices are excluded from that
+correction. A different saved device or TCP/USB endpoint is never replaced by
+an inventory candidate; multiple unsaved candidates still require selection.
+Android permissions and unresolved pairing requests retain their existing guards.
+
+Physical Redmi/VEEPEAK verification found two independent initialization needs:
+restore-defaults (`ATD`) failed vehicle discovery, and a reset alone with
+back-to-back commands also failed. A complete reset (`ATZ`) plus a 100 ms gap
+before Classic writes succeeds with ISO 9141-2 protocol 3. Repeated hardware
+checks also exposed intermittent automatic-search failure. Only after a complete
+`UNABLE TO CONNECT` support reply, startup checks standard protocols within the
+connector's supported range. It requires both a valid ECU support bitmap and
+the adapter's matching protocol report. This search has a 90-second startup
+deadline and at most 32 retained setup exchanges; timeouts do not trigger it,
+and fault/measurement acquisition is never repeated by this recovery.
+The backend validator accepts bounded protocol-selection traces and the new
+reset command as well as older `ATD` captures. This backend source change does
+not imply a server deployment. The shortcut does not clear fault codes or start
+voice/camera.
+
+The real shortcut completed a read with decoded RPM, coolant and load, plus
+stored/pending fault replies. Unsupported voltage remained labeled unavailable.
+Native captures cover the phone, dark mode at 130% text, and tablet portrait and
+landscape viewport overrides on the same phone; they are not separate tablet
+hardware or TalkBack certification. The native Material 3 tokens and setup guide
+remain the visual authority. All 232 JVM tests, release/test builds, debug lint
+and nine focused backend capture tests pass. Local diagnostic evidence stays in
+`/tmp/garageaid-dongle-investigation/` and is not committed.
+
 Status: **implemented in native Android**, 2026-12-08, including the active AI
 guide extension and its reviewed pairing/foreground-ownership corrections. The
 owner approved the Bluetooth-first browser design, requested native delivery, then required AI to

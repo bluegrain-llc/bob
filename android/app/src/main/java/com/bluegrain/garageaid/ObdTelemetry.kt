@@ -74,6 +74,14 @@ internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelpe
         } finally { writableDatabase.endTransaction() }
     }
     @Synchronized fun sample(id: String, seq: Long): JSONObject? = readableDatabase.rawQuery("SELECT document FROM samples WHERE session=? AND seq=?",arrayOf(id,seq.toString())).use { c -> if(c.moveToFirst()) JSONObject(c.getString(0)).put("seq",seq) else null }
+    @Synchronized fun supportSamples(id: String, through: Long = Long.MAX_VALUE): List<JSONObject> = readableDatabase.rawQuery(
+        "SELECT seq,document FROM samples WHERE session=? AND seq<=? AND document LIKE '%support_evidence%' ORDER BY seq DESC LIMIT 96",
+        arrayOf(id,through.toString())).use { c -> buildList {
+            while(c.moveToNext()) {
+                val row=JSONObject(c.getString(1)).put("seq",c.getLong(0))
+                if(row.optString("status")=="support_evidence") add(row)
+            }
+        }.reversed() }
     @Synchronized fun saveChecks(id: String, checks: JSONArray) {
         writableDatabase.beginTransaction()
         try { for(i in 0 until checks.length()) { val check=checks.getJSONObject(i); writableDatabase.execSQL("INSERT OR REPLACE INTO checks VALUES(?,?,?,?)",arrayOf(id,check.getLong("seq"),check.getString("version"),check.toString())) }; writableDatabase.setTransactionSuccessful() }

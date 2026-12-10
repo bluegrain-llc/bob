@@ -10,6 +10,22 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal object ObdTelemetryActions {
+    /** A local button uses the same acquisition path as an explicit assistant read. */
+    suspend fun readFromPhone(context: Context, prefs: GarageAidPreferences): String {
+        val account = prefs.accountKey
+        val dialog = withContext(Dispatchers.IO) {
+            LocalLibrary(context, prefs, account).use { library ->
+                prefs.selectedDialog?.let { library.index.session(it) }?.takeIf { !it.closed && !it.configuration }?.id
+                    ?: library.newSession("OBD readings").id
+            }
+        }
+        check(prefs.accountKey == account) { "The account changed. Open OBD again." }
+        prefs.moveNewDraft(dialog, account)
+        prefs.selectedDialog = dialog
+        execute(context, prefs, dialog, "obd.read", JSONObject().put("format", "table"))
+        return dialog
+    }
+
     fun page(store: ObdTelemetry, view: JSONObject): List<JSONObject> {
         val before=minOf(view.optLong("before_seq",Long.MAX_VALUE),if(view.has("cutoff_seq")) view.getLong("cutoff_seq")+1 else Long.MAX_VALUE)
         val page=store.page(view.getString("session_id"),before)
@@ -66,6 +82,7 @@ internal object ObdTelemetryActions {
         JSONObject().put("working_vehicle", runCatching { VehicleStore(context,prefs.accountKey).workingVehicle(prefs)?.identityJson() }.getOrNull() ?: JSONObject.NULL).put("active_session",ObdMonitoringService.active.value ?: JSONObject.NULL).put("sessions",sessions)
             .put("focused_view",view ?: JSONObject.NULL).put("visible_data",view?.let { shared(store,it) } ?: JSONObject.NULL)
             .put("car_knowledge", CarKnowledgeActions.context(context, prefs))
+            .put("metric_dashboard", ObdMetricPreferences(context,prefs.accountKey).context())
     }
     suspend fun execute(context: Context,prefs: GarageAidPreferences,dialog: String,name: String,args: JSONObject): JSONObject = ObdTelemetry(context,prefs.accountKey).use { store ->
         if (name == "obd.query") {
@@ -111,11 +128,11 @@ internal object ObdTelemetryActions {
             if(metrics.isNotEmpty()) ObdMonitoringService.selectedMetrics.value=if(ObdMonitoringService.active.value!=null && (name=="obd.read" || args.optString("operation")=="start")) (ObdMonitoringService.selectedMetrics.value+metrics).distinct() else metrics
             else if(ObdMonitoringService.active.value==null) ObdMonitoringService.selectedMetrics.value=ObdMonitoringService.defaultMetrics
             if(ObdMonitoringService.active.value==null) {
-                // Only an explicit read may use one unambiguous paired OBD candidate.
-                // A saved endpoint always wins; failed saved connections never switch devices.
-                val hasSavedEndpoint = prefs.obdBluetoothAddress.isNotBlank() || prefs.obdHost.isNotBlank() || prefs.obdTransport == "usb"
-                val automatic = if (!hasSavedEndpoint && prefs.obdPairingPending.isBlank() && ObdBluetooth.permitted(context))
-                    ObdDrivers.automaticClassic(runCatching { ObdBluetooth.paired(context) }.getOrDefault(emptyList()), ObdDrivers.catalog(context)) else null
+                // Resolve only for an explicit read. Keep a saved device selected;
+                // the CX-profile correction uses Classic on that same address.
+                val automatic = if (ObdBluetooth.permitted(context)) ObdDrivers.classicReadCandidate(
+                    prefs.obdTransport, prefs.obdBluetoothAddress, prefs.obdHost, prefs.obdPairingPending.isNotBlank(),
+                    runCatching { ObdBluetooth.paired(context) }.getOrDefault(emptyList()), ObdDrivers.catalog(context)) else null
                 val needsSetup=automatic == null && when(prefs.obdTransport) {
                     "classic","ble" -> !ObdBluetooth.permitted(context) || prefs.obdBluetoothAddress.isBlank()
                     "usb" -> ObdUsb.inventory(context).count { it.profile!=null && it.permitted }!=1

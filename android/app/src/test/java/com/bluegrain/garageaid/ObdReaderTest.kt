@@ -57,6 +57,48 @@ class ObdReaderTest {
         "0140" -> "7E8 06 41 40 FF FF FF FF\r"
         else -> "NO DATA\r"
     }
+    @Test fun resetBannerInitializesLegacyVehicleWithoutRestoringBrokenDefaults() {
+        simulate(protocol = "A3", adapterReply = { command -> when (command) {
+            "ATZ" -> "ATZ\r\rELM327 v1.5\r\r"
+            "ATD" -> "?\r"
+            else -> null
+        } }, reply = { "SEARCHING...\r48 6B 00 41 00 BF 9F B9 90 9B\r" }) { port, commands ->
+            var retained: ObdRead? = null
+            val found = runBlocking { ObdReader.discover(ObdTcpConnector("127.0.0.1", port), { retained = it }) }
+            assertEquals(ObdDiscovery(3, listOf(ObdEcu(3, "486B00"))), found)
+            assertEquals("ATZ", commands.first())
+            assertFalse(commands.contains("ATD"))
+            assertTrue(retained!!.setupEvents.first().text.contains("ELM327 v1.5"))
+            assertTrue(retained!!.setupEvents.first().complete)
+        }
+    }
+    @Test fun failedVehicleSearchExplainsThatTheDongleItselfResponded() {
+        simulate(reply = { "SEARCHING...\rUNABLE TO CONNECT\r" }) { port, commands ->
+            var retained: ObdRead? = null
+            val failed = runBlocking { runCatching { ObdReader.discover(ObdTcpConnector("127.0.0.1", port), { retained = it }) }.exceptionOrNull() }
+            assertTrue(failed!!.message!!.contains("dongle responded"))
+            assertFalse(commands.contains("ATDPN"))
+            assertEquals(1, commands.count { it == "ATZ" })
+            assertEquals(10, commands.count { it == "0100" })
+            assertTrue(commands.none { it in ObdReader.requests || it == "04" })
+            assertTrue(retained!!.setupEvents.last().text.contains("UNABLE TO CONNECT"))
+        }
+    }
+
+    @Test fun definitiveAutomaticSearchFailureProbesLegacySupportWithoutRepeatingAcquisition() {
+        var selected = 0
+        simulate(protocol = "3", adapterReply = { command ->
+            if (command.startsWith("ATSP")) selected = command.removePrefix("ATSP").toInt(16)
+            null
+        }, reply = { if (selected == 3) "48 6B 00 41 00 BF 9F B9 90 9B\r" else "UNABLE TO CONNECT\r" }) { port, commands ->
+            val found = runBlocking { ObdReader.discover(ObdTcpConnector("127.0.0.1", port)) }
+            assertEquals(ObdDiscovery(3, listOf(ObdEcu(3, "486B00"))), found)
+            assertEquals(1, commands.count { it == "ATSP3" })
+            assertEquals(2, commands.count { it == "0100" })
+            assertFalse(commands.any { it in ObdReader.requests })
+        }
+    }
+
     @Test fun continuousReadsRetainIndependentEcusAndStopAfterRequestedCycles() {
         simulate(reply = { command -> when(command) {
             "0100" -> "7E8 06 41 00 08 00 00 00\r7E9 06 41 00 00 00 00 00\r"
@@ -224,7 +266,7 @@ class ObdReaderTest {
                 assertNotNull(read.failure)
                 assertTrue(read.results.all { it.status == "not_attempted" })
                 if (fault == "rejected_initialization") {
-                    assertEquals(listOf("ATD", "ATE0"), read.setupEvents.map { it.command })
+                    assertEquals(listOf("ATZ", "ATE0"), read.setupEvents.map { it.command })
                     assertTrue(read.failure!!.contains("ATE0"))
                 } else {
                     assertEquals("7E8 06 41 00 00 10 00 00\r", read.setupEvents.first { it.command == "0100" }.text)

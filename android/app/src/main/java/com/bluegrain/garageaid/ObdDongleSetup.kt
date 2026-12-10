@@ -178,10 +178,11 @@ import androidx.compose.ui.unit.Dp
 
 @Composable internal fun ObdDongleSetup(
     prefs: GarageAidPreferences, connection: ObdConnectionState, close: () -> Unit, readings: () -> Unit,
+    quickAdapter: String? = null, readStarting: Boolean = false, readNow: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val d = connection.draft
-    val available = connection.busy.isBlank()
+    val available = connection.busy.isBlank() && !readStarting
     var denied by rememberSaveable(prefs.accountKey) { mutableStateOf(false) }
     var validation by rememberSaveable(d.page) { mutableStateOf("") }
     var networkOpened by rememberSaveable(prefs.accountKey) { mutableStateOf(false) }
@@ -238,7 +239,8 @@ import androidx.compose.ui.unit.Dp
     }
     fun back() { if (!connection.back()) close() }
     val fresh = d.receipt == null && d.adapter.isBlank()
-    val choicePage = d.page == DonglePage.TYPE || d.page == DonglePage.OVERVIEW && fresh
+    val quickOverview = d.page == DonglePage.OVERVIEW && quickAdapter != null
+    val choicePage = d.page == DonglePage.TYPE || d.page == DonglePage.OVERVIEW && fresh && !quickOverview
     val pages = when (d.transport) {
         "tcp" -> listOf(DonglePage.TYPE, DonglePage.PHYSICAL, DonglePage.NETWORK, DonglePage.ENDPOINT, DonglePage.REVIEW)
         "usb" -> listOf(DonglePage.TYPE, DonglePage.PHYSICAL, DonglePage.DEVICES, DonglePage.USB_ACCESS, DonglePage.SERIAL, DonglePage.REVIEW)
@@ -248,11 +250,14 @@ import androidx.compose.ui.unit.Dp
     val savedOverview = d.page == DonglePage.OVERVIEW && !fresh
     RecoveryPage(::back) {
         DongleScaffold("OBD setup", ::back, help = { connection.guideExpanded = true }, scrollKey = d.page, contentTopPadding = 24.dp,
-            progress = if (stage >= 0) (stage + 1).toFloat() / pages.size else if (savedOverview) 1f else null,
+            progress = if (quickOverview) null else if (stage >= 0) (stage + 1).toFloat() / pages.size else if (savedOverview) 1f else null,
             stepLabel = if (stage >= 0) "Step ${stage + 1} of ${pages.size} · ${DongleTransport.from(d.transport).title}" else null,
             footer = {
                 val proposal = connection.guideProposal
-                if (!available) {
+                if (readStarting) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text("Connecting to the dongle…", style = MaterialTheme.typography.bodyMedium)
+                } else if (!available) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text(connection.busy, style = MaterialTheme.typography.bodyMedium)
                     OutlinedButton(onClick = connection::cancel, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Cancel waiting; keep progress") }
@@ -261,6 +266,10 @@ import androidx.compose.ui.unit.Dp
                     DongleAction("Confirm: ${proposal.label}", onClick = ::confirmGuide)
                     TextButton(onClick = connection::dismissGuideProposal, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Dismiss suggestion") }
                 } else when {
+                    quickOverview -> {
+                        DongleAction("Read $quickAdapter", onClick = readNow)
+                        TextButton(onClick = { go(DonglePage.TYPE) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Connection settings") }
+                    }
                     choicePage -> DongleAction("Continue") { go(DonglePage.PHYSICAL) }
                     savedOverview -> DongleAction(if (connection.savedCurrent && connection.ready) "Continue to vehicle test" else "Check connection") {
                         if (connection.savedCurrent && connection.ready) readings() else go(if (connection.ready) DonglePage.REVIEW else connection.unfinishedPage())
@@ -320,6 +329,10 @@ import androidx.compose.ui.unit.Dp
                 }
             }) {
             when {
+                quickOverview -> {
+                    SetupHeading("$quickAdapter is paired", "Switch the ignition on, then read vehicle data. GarageAid will find the vehicle protocol automatically.")
+                    Detail("Readings and fault codes are saved on this phone. No car profile is required. This does not clear faults.")
+                }
                 choicePage -> {
                     SetupHeading("How does it connect?", "Choose your adapter’s connection. I’ll take you through the rest.")
                     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
