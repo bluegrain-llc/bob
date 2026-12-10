@@ -185,3 +185,14 @@ an icon-only 48dp control with its Talk/Stop accessibility label. Targeted devic
 checks cover title position, absence of a duplicate Settings heading, microphone
 label, title restoration after Cancel and activity recreation. Updated toolbar
 captures are stored separately from the original finish-review evidence.
+
+The final branch also integrates native UI discovery from current `main`.
+Appearance, permissions, voice/helper, advanced and help pages have discoverable
+addresses, and the generated source index includes the new settings components.
+The bridge's view-switching test selects a draft and explicitly saves it, matching
+the ordinary UI. Settings pages remain protected from unsolicited background
+navigation. This integration changes no backend API or deployment requirement.
+After integration, debug/release and instrumentation builds, lint, all 247 JVM
+tests, all 28 Python tooling tests, native catalog regeneration and the pinned
+OBD SDK check pass. The four real UI bridge tests and the settings-page test pass
+together on the phone-sized API 36 emulator (five tests, 40.775 seconds).

@@ -426,7 +426,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(state.running, state.status) { if(state.running && (state.status.startsWith("Asleep") || state.status.startsWith("Listening"))) queuedCommand?.let { queuedCommand = null; awakeCommand(it) } }
         var pinned by rememberSaveable(page) { mutableStateOf(false) }
         var workbenchTask by remember(prefs.accountKey, page) { mutableStateOf("") }
-        val protected = page == "configuration" || page.startsWith("settings-") || workbenchTask.isNotBlank() || pinned || setting != null || showSettings || page in setOf("vehicles", "diagnostics", "saved-scans", "metrics", "obd-connection", "voice-check", "camera-recovery", "storage", "connections", "clients", "worklog")
+        val protected = page == "configuration" || page.startsWith("settings-") || workbenchTask.isNotBlank() || pinned || setting != null || showSettings || page in setOf("app-view", "appearance", "permissions", "voice-settings", "advanced", "devices", "vehicles", "diagnostics", "saved-scans", "metrics", "obd-connection", "voice-check", "camera-recovery", "storage", "connections", "clients", "worklog")
         val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
         DisposableEffect(page, protected, workbenchTask, lifecycle, prefs.accountKey) {
             val owner = prefs.accountKey
@@ -698,7 +698,7 @@ class MainActivity : ComponentActivity() {
                         Text("English · Android system voice")
                         Text("Speech rate: ${"%.1f".format(rate)}×")
                         Slider(value=rate,onValueChange={rate=it},valueRange=0.5f..2f,steps=14,
-                            modifier=Modifier.uiHelp("Set local spoken answer speed from 0.5 to 2 times normal. Apply keeps the change.", "speech-rate", name="Speech rate"))
+                            modifier=Modifier.uiHelp("Set local spoken answer speed from 0.5 to 2 times normal. Save changes keeps the change.", "speech-rate", name="Speech rate"))
                         TextButton(onClick={runCatching { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }.onFailure { GarageAidRuntime.status("Open Android text-to-speech settings") }}){Text("Voice in Android settings")}
                         if(state.running)Text("GarageAid will stop before applying changes.",style=MaterialTheme.typography.bodySmall)
                     }
@@ -706,10 +706,10 @@ class MainActivity : ComponentActivity() {
                         Text("Recording stops when either limit is reached.")
                         Text("Duration: $seconds seconds")
                         Slider(seconds.toFloat(),{seconds=it.toInt()},valueRange=5f..120f,steps=114,
-                            modifier=Modifier.uiHelp("Set maximum video recording duration from 5 to 120 seconds. Apply keeps the change.", "duration", name="Duration"))
+                            modifier=Modifier.uiHelp("Set maximum video recording duration from 5 to 120 seconds. Save changes keeps the change.", "duration", name="Duration"))
                         Text("File size: $mib MB")
                         Slider(mib.toFloat(),{mib=it.toInt()},valueRange=5f..200f,steps=194,
-                            modifier=Modifier.uiHelp("Set maximum video recording size from 5 to 200 megabytes. Apply keeps the change.", "file-size", name="File size"))
+                            modifier=Modifier.uiHelp("Set maximum video recording size from 5 to 200 megabytes. Save changes keeps the change.", "file-size", name="File size"))
                         if(state.activity!=InteractionActivity.IDLE)Text("Wait for the current action to finish.",style=MaterialTheme.typography.bodySmall)
                     }
                     else -> {
