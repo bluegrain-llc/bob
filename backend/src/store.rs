@@ -47,9 +47,13 @@ impl Store {
         db.execute_batch("CREATE TABLE IF NOT EXISTS vehicle_versions(owner TEXT NOT NULL,id TEXT NOT NULL,dataset TEXT NOT NULL,year INTEGER NOT NULL,PRIMARY KEY(owner,id,dataset,year));
           INSERT OR IGNORE INTO vehicle_versions SELECT owner,id,dataset,year FROM vehicles;")?;
         db.execute(
-            "INSERT OR IGNORE INTO users VALUES(?1,?2)",
+            "INSERT OR IGNORE INTO users(id,token_hash) VALUES(?1,?2)",
             params![Uuid::new_v4().to_string(), token_hash],
         )?;
+        db.execute_batch("CREATE TABLE IF NOT EXISTS account_access(owner TEXT PRIMARY KEY, ai INTEGER NOT NULL DEFAULT 0 CHECK(ai IN (0,1)));")?;
+        // The existing configured deployment account keeps AI; new identities default to free.
+        // Operators can revoke/grant access in this table without a client-controlled upgrade.
+        db.execute("INSERT OR IGNORE INTO account_access(owner,ai) SELECT id,1 FROM users WHERE token_hash=?1", [token_hash])?;
         Ok(Self(Mutex::new(db)))
     }
     pub fn identity(&self, hash: &[u8]) -> Option<String> {
@@ -60,6 +64,20 @@ impl Store {
                 r.get(0)
             })
             .ok()
+    }
+    pub fn ai_enabled(&self, owner: &str) -> bool {
+        self.0
+            .lock()
+            .ok()
+            .and_then(|db| {
+                db.query_row(
+                    "SELECT ai FROM account_access WHERE owner=?1",
+                    [owner],
+                    |r| r.get::<_, bool>(0),
+                )
+                .ok()
+            })
+            .unwrap_or(false)
     }
     pub fn sessions(&self, owner: &str, query: &str) -> anyhow::Result<Value> {
         let db = self.0.lock().unwrap();

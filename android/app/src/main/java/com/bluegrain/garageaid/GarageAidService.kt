@@ -322,6 +322,7 @@ class GarageAidService : LifecycleService() {
         if (interaction.mode == ListeningMode.AWAKE) acceptAsk(text, clip, composerDraft = composerDraft)
     }
     private fun acceptAsk(text: String, clip: VoiceClip? = null, resolveCamera: Boolean = true, composerDraft: String? = null) {
+        if (!prefs.aiAccess) { idle("AI assistance is not enabled for this account. Use touch tools or local commands."); return }
         cancelCameraLookup()
         if (resolveCamera && CameraInventory.requestedCamera(text, prefs.helperName) != null) { acceptText(text, clip, composerDraft); return }
         if (interaction.activity in setOf(InteractionActivity.IDLE, InteractionActivity.RECORDING)) {
@@ -483,6 +484,7 @@ class GarageAidService : LifecycleService() {
         idle("The server dialog was deleted. Local history and drafts are saved. Your next question will start a new dialog")
     }
     private fun submit(local: String, clip: VoiceClip? = null, waking: Boolean = false, explicitIds: List<String>? = null, retry: LibraryDatabase.Message? = null, composerDraft: String? = null) {
+        if (!prefs.aiAccess) { idle("AI assistance is not enabled for this account. Use touch tools or local commands."); return }
         if (GarageAidRuntime.state.value.importingAttachments) {
             GarageAidRuntime.status("Files are still being added. Wait before sending your question.")
             return
@@ -638,7 +640,7 @@ class GarageAidService : LifecycleService() {
     private suspend fun captureForModel(action: JSONObject, message: LibraryDatabase.Message, session: String, revision: Long): JSONObject {
         val name = action.getString("name")
         val arguments = action.getJSONObject("arguments")
-        check(if (name == "knowledge.query") arguments.length() == 3 else if (name == "knowledge.report") arguments.length() == 6 else if (name == "obd.guide") arguments.length() == 4 else if (name in setOf("obd.read", "obd.monitor", "obd.present", "obd.query")) arguments.length() in 3..4 else if (name in setOf("cameras.list", "obd.status", "obd.setup", "obd.pair", "vehicles.scan_vin")) arguments.length() == 0
+        check(if(name in WorkbenchActions.tools) true else if (name == "knowledge.query") arguments.length() == 3 else if (name == "knowledge.report") arguments.length() == 6 else if (name == "obd.guide") arguments.length() == 4 else if (name in setOf("obd.read", "obd.monitor", "obd.present", "obd.query")) arguments.length() in 3..4 else if (name in setOf("cameras.list", "obd.status", "obd.setup", "obd.pair", "vehicles.scan_vin")) arguments.length() == 0
             else if (name == "cameras.select") arguments.length() == 1 && arguments.optString("id").isNotBlank()
             else if (name == "cameras.inspect") arguments.length() == 1 && arguments.optJSONArray("ids")?.length() in 1..4
             else if (name == "media.view_photo") arguments.length() == 1 && arguments.optString("id").isNotBlank()
@@ -651,6 +653,7 @@ class GarageAidService : LifecycleService() {
         library.index.save(LibraryDatabase.Action().apply { this.id = id; result = JSONObject().put("error", "The device action was already accepted. Check its status before requesting another attempt").toString() })
         val result = try {
             when (name) {
+                in WorkbenchActions.tools -> WorkbenchActions.execute(this,prefs,name,arguments,action.optString("confirmed_user_text", message.text))
                 "knowledge.query", "knowledge.report" -> CarKnowledgeActions.execute(this, prefs, name, arguments)
                 "obd.read", "obd.monitor", "obd.present", "obd.query" -> ObdTelemetryActions.execute(this,prefs,session,name,arguments)
                 "obd.guide" -> ObdGuide.execute(prefs, id, arguments)
@@ -888,7 +891,8 @@ class GarageAidService : LifecycleService() {
         val camera = cameras.getString("selected")
         val guide = ObdGuide.snapshot(prefs)
         return JSONObject().put("helper_name", prefs.helperName).put("cameras", cameras).put("obd", guide ?: ObdAssistant.status(this, prefs))
-        .put("capabilities", JSONObject().put("vin_scanner", captureEnabled() && recording == null).put("obd_guide", guide != null && interaction.mode == ListeningMode.AWAKE && recording == null).put("obd_telemetry", captureEnabled()).put("obd_evidence", captureEnabled()).put("car_knowledge", captureEnabled()).put("obd", interaction.mode == ListeningMode.AWAKE && recording == null).put("cameras", captureEnabled() && recording == null).put("capture_photo", captureEnabled() && recording == null)
+        .put("app_ui", WorkbenchActions.context(this,prefs))
+        .put("capabilities", JSONObject().put("workbench",captureEnabled()).put("vin_scanner", captureEnabled() && recording == null).put("obd_guide", guide != null && interaction.mode == ListeningMode.AWAKE && recording == null).put("obd_telemetry", captureEnabled()).put("obd_evidence", captureEnabled()).put("car_knowledge", captureEnabled()).put("obd", interaction.mode == ListeningMode.AWAKE && recording == null).put("cameras", captureEnabled() && recording == null).put("capture_photo", captureEnabled() && recording == null)
             .put("view_photo", captureEnabled() && photos.isNotEmpty())
             .put("video_start", captureEnabled() && recording == null && supportsVideo(camera))
             .put("video_stop", captureEnabled() && recording != null))

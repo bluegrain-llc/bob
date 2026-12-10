@@ -38,7 +38,7 @@ data class GarageAidState(
     val photoSource: String = "",
     val videoSource: String = "",
 )
-data class NavigationRequest(val destination: String, val id: String = java.util.UUID.randomUUID().toString())
+data class NavigationRequest(val destination: String, val explicit: Boolean = true, val id: String = java.util.UUID.randomUUID().toString())
 object GarageAidRuntime {
     @Volatile internal var voiceDiagnostics: ((String) -> Unit)? = null
     val state = MutableStateFlow(GarageAidState())
@@ -162,6 +162,12 @@ class GarageAidPreferences(context: Context) {
             check(data.edit().putString(to, text).remove(from).commit())
         }
     }
+    internal var appView: AppView?
+        get() = AppView.entries.firstOrNull { it.name == data.getString("app_view:$accountKey", null) }
+        set(value) { check(data.edit().putString("app_view:$accountKey", value?.name).commit()) }
+    internal var aiAccess: Boolean
+        get() = data.getBoolean("ai_access:$accountKey", false)
+        set(value) { check(data.edit().putBoolean("ai_access:$accountKey", value).commit()) }
     var deviceId: String
         get() = data.getString("device_id", null) ?: java.util.UUID.randomUUID().toString().also { data.edit().putString("device_id", it).commit() }
         set(value) { data.edit().putString("device_id", value).commit() }

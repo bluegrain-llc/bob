@@ -173,6 +173,7 @@ fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
                 return false;
             }
             let capability = match entry["tool"].as_str() {
+                Some("app.navigate" | "vehicles.list" | "vehicles.draft" | "vehicles.save" | "vehicles.select" | "workshop.query") => Some("workbench"),
                 Some("knowledge.query" | "knowledge.report") => Some("car_knowledge"),
                 Some("obd.guide") => Some("obd_guide"),
                 Some("vehicles.scan_vin") => Some("vin_scanner"),

@@ -36,17 +36,22 @@ import java.util.UUID
     val context = LocalContext.current.applicationContext
     val account = prefs.accountKey
     val store = remember(account) { VehicleStore(context, account) }
+    val workshop = remember(account) { WorkshopStore(context, account) }
+    val workshopRevision by WorkshopStore.changes.collectAsState()
+    var clientId by remember(account) { mutableStateOf(VinEntryStore(context, account).load().optString("client_id")) }
+    val workshopRead = remember(workshopRevision) { runCatching { workshop.load() } }
+    val workshopDoc = workshopRead.getOrDefault(WorkshopDocument())
     val drafts = remember(account) { VinEntryStore(context, account) }
     val draft = remember(account) { drafts.load() }
     val scope = rememberCoroutineScope()
     var cars by remember(account) { mutableStateOf(emptyList<ObdVehicle>()) }
     var selectedId by remember(account) { mutableStateOf(prefs.workingVehicleId) }
-    var editorId by rememberSaveable(account) { mutableStateOf(draft.optString("id").takeIf(String::isNotBlank)) }
-    var make by rememberSaveable(account) { mutableStateOf(draft.optString("make")) }
-    var model by rememberSaveable(account) { mutableStateOf(draft.optString("model")) }
-    var year by rememberSaveable(account) { mutableStateOf(draft.optString("year")) }
-    var vin by rememberSaveable(account) { mutableStateOf(draft.optString("vin")) }
-    var notes by rememberSaveable(account) { mutableStateOf(draft.optString("notes")) }
+    var editorId by remember(account) { mutableStateOf(draft.optString("id").takeIf(String::isNotBlank)) }
+    var make by remember(account) { mutableStateOf(draft.optString("make")) }
+    var model by remember(account) { mutableStateOf(draft.optString("model")) }
+    var year by remember(account) { mutableStateOf(draft.optString("year")) }
+    var vin by remember(account) { mutableStateOf(draft.optString("vin")) }
+    var notes by remember(account) { mutableStateOf(draft.optString("notes")) }
     var attempted by rememberSaveable(account) { mutableStateOf(false) }
     var knowledgeId by rememberSaveable(account) { mutableStateOf<String?>(null) }
     var filesId by rememberSaveable(account) { mutableStateOf<String?>(null) }
@@ -70,16 +75,22 @@ import java.util.UUID
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
-    var candidate by rememberSaveable(account) { mutableStateOf(draft.optString("candidate").takeIf(String::isNotEmpty)) }
-    var candidateSource by rememberSaveable(account) { mutableStateOf(draft.optString("candidate_source")) }
+    LaunchedEffect(workshopRead) { if(workshopRead.isFailure) { error = true; status = "Workshop links could not be opened. Your saved data is kept; reopen Cars to retry." } }
+    var candidate by remember(account) { mutableStateOf(draft.optString("candidate").takeIf(String::isNotEmpty)) }
+    var candidateSource by remember(account) { mutableStateOf(draft.optString("candidate_source")) }
     var scanning by remember(account) { mutableStateOf(false) }
+    var photoOnly by rememberSaveable(account) { mutableStateOf(false) }
     var startScanner by remember(account) { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val editorScroll = rememberScrollState()
-    LaunchedEffect(editorId, make, model, year, vin, notes, candidate, candidateSource) {
-        if (editorId != null) drafts.save(JSONObject().put("id", editorId).put("make", make).put("model", model).put("year", year)
-            .put("vin", vin).put("notes", notes).put("candidate", candidate.orEmpty()).put("candidate_source", candidateSource))
-        else drafts.clear()
+    var draftRevision by remember(account) { mutableLongStateOf(drafts.revision) }
+    fun persist() {
+        if (editorId != null) {
+            val next = JSONObject().put("id", editorId).put("make", make).put("model", model).put("year", year)
+                .put("vin", vin).put("notes", notes).put("candidate", candidate.orEmpty()).put("candidate_source", candidateSource).put("client_id", clientId)
+            if (drafts.saveIfCurrent(next, draftRevision)) draftRevision = drafts.revision
+            else { error = true; status = "The car draft changed. Reopen Cars to review the saved draft before editing again." }
+        }
     }
     LaunchedEffect(editorId) { if (editorId != null) editorScroll.scrollTo(0) }
     LaunchedEffect(store) {
@@ -87,10 +98,12 @@ import java.util.UUID
         catch (e: Exception) { currentCoroutineContext().ensureActive(); error = true; status = e.userMessage("Could not open saved cars. Close Cars and try again.") }
     }
     fun edit(car: ObdVehicle?) {
+        if (editorId != null && editorId != car?.id) { error = true; status = "Finish or cancel the current car draft first."; return }
+        clientId = car?.let { workshopDoc.carClients[it.id] } ?: workshopDoc.draft("new_car_client").optString("client")
         editorId = car?.id ?: UUID.randomUUID().toString()
         make = car?.make.orEmpty(); model = car?.model.orEmpty(); year = car?.year?.toString().orEmpty()
         candidate = null; scanning = false
-        vin = car?.vin.orEmpty(); notes = car?.notes.orEmpty(); attempted = false; status = ""
+        vin = car?.vin.orEmpty(); notes = car?.notes.orEmpty(); attempted = false; status = ""; persist()
     }
     fun select(id: String) {
         try { check(prefs.accountKey == account); prefs.workingVehicleId = id; selectedId = id; onSelected() }
@@ -109,10 +122,17 @@ import java.util.UUID
         scope.launch {
             try {
                 check(prefs.accountKey == account)
-                val updated = if (cars.any { it.id == car.id }) cars.map { if (it.id == car.id) car else it } else cars + car
-                withContext(Dispatchers.IO) { store.saveVehicles(updated) }
+                val updated = withContext(Dispatchers.IO) { synchronized(VinEntryStore.lock) {
+                    check(drafts.revision == draftRevision) { "The car draft changed. Reopen Cars to review it before saving." }
+                    val current = store.vehicles()
+                    (current.filterNot { it.id == car.id } + car).also {
+                        store.saveVehicles(it)
+                        workshop.update { old -> old.copy(carClients = if(clientId.isBlank()) old.carClients - car.id else old.carClients + (car.id to clientId)).withDraft("new_car_client", null) }
+                        drafts.clear()
+                    }
+                } }
                 check(prefs.accountKey == account)
-                cars = updated; editorId = null; error = false; status = "Car saved on this phone."
+                cars = updated; draftRevision = drafts.revision; editorId = null; error = false; status = "Car saved on this phone."
                 CarFilesDocumentsProvider.notify(context, prefs, car.id)
             } catch (e: Exception) { currentCoroutineContext().ensureActive(); error = true; status = e.userMessage("Could not save the car. Your entries are kept; try again.") }
             finally { busy = false }
@@ -120,12 +140,19 @@ import java.util.UUID
     }
     val invitationVersion by VinEntryStore.invitations.collectAsState()
     LaunchedEffect(foreground, loaded, invitationVersion, busy) {
-        if (foreground && loaded && !busy && drafts.takeInvitation() != null) {
+        if (foreground && loaded && !busy) drafts.takeInvitation()?.let { invitation ->
             filesId = null
-            if (editorId == null) edit(cars.firstOrNull { it.id == selectedId })
-            startScanner = false; scanning = true
+            when {
+                invitation.startsWith("editor:") -> {
+                    val next = drafts.load(); editorId = next.optString("id").takeIf(String::isNotBlank)
+                    make = next.optString("make"); model = next.optString("model"); year = next.optString("year"); vin = next.optString("vin"); notes = next.optString("notes"); clientId = next.optString("client_id"); candidate = next.optString("candidate").takeIf(String::isNotBlank); candidateSource = next.optString("candidate_source"); draftRevision = drafts.revision; scanning = false
+                }
+                invitation.startsWith("saved:") -> { editorId = null; draftRevision = drafts.revision; scanning = false; cars = store.vehicles() }
+                else -> { if(editorId == null) edit(cars.firstOrNull { it.id == selectedId }); photoOnly = false; startScanner = false; scanning = true }
+            }
         }
     }
+
     fun sync() {
         busy = true
         scope.launch {
@@ -145,7 +172,7 @@ import java.util.UUID
             finally { client.close(); busy = false }
         }
     }
-    fun back() { if (!busy) when { editorId != null -> { editorId = null; status = "" }; knowledgeId != null -> knowledgeId = null; else -> onBack() } }
+    fun back() { if (!busy) when { editorId != null -> onBack(); knowledgeId != null -> knowledgeId = null; else -> onBack() } }
     // Retain the editor and any save in progress, but dispose acquisition while another screen covers Cars.
     if (!foreground) return
     val filesCar = cars.firstOrNull { it.id == filesId }
@@ -154,11 +181,11 @@ import java.util.UUID
         return
     }
     if (scanning) {
-        VinScannerScreen(prefs, { text, source -> candidate = text; candidateSource = source; scanning = false }, { scanning = false }, { scanning = false }, startScanner, { startScanner = false })
+        VinScannerScreen(prefs, { text, source -> candidate = text; candidateSource = source; scanning = false; persist() }, { scanning = false }, { scanning = false }, startScanner, { startScanner = false }, photoOnly)
         return
     }
     candidate?.let { text ->
-        VinReview(text, candidateSource, vin, { candidate = it }, { vin = text; candidate = null }, { candidate = null; startScanner = true; scanning = true }, { candidate = null })
+        VinReview(text, candidateSource, vin, { candidate = it; persist() }, { vin = text; candidate = null; persist() }, { candidate = null; persist(); startScanner = true; scanning = true }, { candidate = null; persist() })
         return
     }
     androidx.activity.compose.BackHandler { back() }
@@ -191,13 +218,14 @@ import java.util.UUID
             if (knowledgeCar != null && editorId == null) {
                 CarKnowledgePanel(prefs, knowledgeCar, knowledgeState(knowledgeCar), scope)
             } else if (editorId != null) {
+                if(prefs.appView == AppView.WORKSHOP) WorkshopChoice("Client (optional)", clientId, listOf("" to "No client assigned") + workshopDoc.clients.map { it.id to it.name }) { clientId = it; persist() }
                 Text("Make, model and year are required.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(make, { make = it.take(64) }, label = { Text("Make") }, singleLine = true, enabled = !busy, isError = attempted && make.isBlank(), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Make" })
+                OutlinedTextField(make, { make = it.take(64); persist() }, label = { Text("Make") }, singleLine = true, enabled = !busy, isError = attempted && make.isBlank(), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Make" })
                 val modelField: @Composable (Modifier) -> Unit = { modifier ->
-                    OutlinedTextField(model, { model = it.take(64) }, label = { Text("Model") }, singleLine = true, enabled = !busy, isError = attempted && model.isBlank(), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), modifier = modifier.semantics { contentDescription = "Model" })
+                    OutlinedTextField(model, { model = it.take(64); persist() }, label = { Text("Model") }, singleLine = true, enabled = !busy, isError = attempted && model.isBlank(), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), modifier = modifier.semantics { contentDescription = "Model" })
                 }
                 val yearField: @Composable (Modifier) -> Unit = { modifier ->
-                    OutlinedTextField(year, { year = it.filter(Char::isDigit).take(4) }, label = { Text("Year") }, supportingText = if (attempted && year.toIntOrNull() !in 1886..2099) ({ Text("1886–2099") }) else null, singleLine = true, enabled = !busy, isError = attempted && year.toIntOrNull() !in 1886..2099, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next), modifier = modifier.semantics { contentDescription = "Year" })
+                    OutlinedTextField(year, { year = it.filter(Char::isDigit).take(4); persist() }, label = { Text("Year") }, supportingText = if (attempted && year.toIntOrNull() !in 1886..2099) ({ Text("1886–2099") }) else null, singleLine = true, enabled = !busy, isError = attempted && year.toIntOrNull() !in 1886..2099, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next), modifier = modifier.semantics { contentDescription = "Year" })
                 }
                 val fontScale = LocalDensity.current.fontScale
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -208,10 +236,10 @@ import java.util.UUID
                     }
                 }
                 Spacer(Modifier.height(4.dp))
-                OutlinedTextField(vin, { vin = it.uppercase(Locale.ROOT).filterNot(Char::isWhitespace).take(17) }, label = { Text("VIN (optional)") }, supportingText = { Text("17 letters and digits; I, O and Q are not used.") }, singleLine = true, enabled = !busy, isError = attempted && vin.isNotEmpty() && !Regex("[A-HJ-NPR-Z0-9]{17}").matches(vin), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "VIN" })
-                VinEntryTools(!busy) { startScanner = true; scanning = true }
+                OutlinedTextField(vin, { vin = it.uppercase(Locale.ROOT).filterNot(Char::isWhitespace).take(17); persist() }, label = { Text("VIN (optional)") }, supportingText = { Text("17 letters and digits; I, O and Q are not used.") }, singleLine = true, enabled = !busy, isError = attempted && vin.isNotEmpty() && !Regex("[A-HJ-NPR-Z0-9]{17}").matches(vin), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "VIN" })
+                VinEntryTools(!busy, photo = { photoOnly = true; startScanner = false; scanning = true }) { photoOnly = false; startScanner = true; scanning = true }
                 Text("A VIN does not verify the car.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(notes, { if (it.toByteArray().size <= 4000) notes = it }, label = { Text("Notes (optional)") }, minLines = 2, enabled = !busy, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Notes" })
+                OutlinedTextField(notes, { if (it.toByteArray().size <= 4000) { notes = it; persist() } }, label = { Text("Notes (optional)") }, minLines = 2, enabled = !busy, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Notes" })
             } else {
                 if (loaded && cars.isEmpty()) EmptyState("No cars saved", "Add a car, or continue without one.")
                 cars.sortedByDescending { it.id == selectedId }.forEach { car ->
@@ -229,7 +257,7 @@ import java.util.UUID
         if (editorId != null) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(Modifier.widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = ::back, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
+                TextButton(onClick = { drafts.clear(); draftRevision = drafts.revision; editorId = null; status = "" }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
                 Button(onClick = ::save, enabled = loaded && !busy, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Save car") }
             }
         }

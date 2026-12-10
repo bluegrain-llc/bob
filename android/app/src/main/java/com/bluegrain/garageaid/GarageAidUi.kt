@@ -259,7 +259,7 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
 @Composable internal fun Dialogs(state:GarageAidState,onSelect:(String)->Unit,onNew:(String)->Unit,onClose:(String)->Unit,onDelete:(String)->Unit,onSearch:(String)->Unit) {
     var query by rememberSaveable { mutableStateOf("") };var closed by rememberSaveable { mutableStateOf(false) };var creating by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") };var menu by remember { mutableStateOf<String?>(null) }
-    val available=state.running&&state.mode==ListeningMode.AWAKE&&state.activity !in setOf(InteractionActivity.RECORDING,InteractionActivity.FINALIZING)
+    val available=state.activity !in setOf(InteractionActivity.RECORDING,InteractionActivity.FINALIZING)
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(query,{query=it},placeholder={Text("Find dialog")},leadingIcon={GarageAidIcon(R.drawable.ui_search)},modifier=Modifier.fillMaxWidth().padding(horizontal=24.dp,vertical=12.dp),shape=RoundedCornerShape(28.dp),singleLine=true,keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={onSearch(query)}),colors=OutlinedTextFieldDefaults.colors(unfocusedBorderColor=Color.Transparent,focusedBorderColor=MaterialTheme.colorScheme.primary,unfocusedContainerColor=MaterialTheme.colorScheme.surfaceContainer))
         Row(Modifier.padding(horizontal=24.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) { FilterChip(!closed,{closed=false},{Text("Open")});FilterChip(closed,{closed=true},{Text("Closed")}) }

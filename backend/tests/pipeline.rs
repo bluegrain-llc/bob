@@ -8137,3 +8137,102 @@ async fn vin_scanner_rejects_missing_capability_and_setup_context() {
     }
     f.assert_clean();
 }
+
+#[tokio::test]
+async fn account_access_blocks_free_ai_and_keeps_manual_account_tools_available() {
+    use http_body_util::BodyExt;
+    use serde_json::{Value, json};
+    use sha2::{Digest, Sha256};
+    use tower::ServiceExt;
+    let f = Fixture::new("", Duration::ZERO, StatusCode::OK).await;
+    let router = app(f.config.clone()).unwrap();
+    let db = rusqlite::Connection::open(f.config.work_root.with_extension("sqlite3")).unwrap();
+    let free_owner = uuid::Uuid::new_v4().to_string();
+    let free_token = "free-account-test-token";
+    db.execute(
+        "INSERT INTO users(id,token_hash) VALUES(?1,?2)",
+        rusqlite::params![free_owner, Sha256::digest(free_token.as_bytes()).to_vec()],
+    )
+    .unwrap();
+    async fn request(
+        router: &Router,
+        token: &str,
+        method: &str,
+        path: &str,
+        body: Value,
+    ) -> (StatusCode, Value) {
+        let result = router
+            .clone()
+            .oneshot(
+                axum::http::Request::builder()
+                    .uri(path)
+                    .method(method)
+                    .header("Authorization", format!("Bearer {token}"))
+                    .header("Content-Type", "application/json")
+                    .body(axum::body::Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = result.status();
+        (
+            status,
+            serde_json::from_slice(&result.into_body().collect().await.unwrap().to_bytes())
+                .unwrap(),
+        )
+    }
+    assert_eq!(
+        request(
+            &router,
+            &f.config.bearer_token,
+            "GET",
+            "/v1/access",
+            Value::Null
+        )
+        .await
+        .1["ai"],
+        true
+    );
+    let (status, access) = request(&router, free_token, "GET", "/v1/access", Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(access, json!({"ai":false,"plan":"free"}));
+    for path in ["/v1/ask", "/v1/transcribe", "/v1/turns"] {
+        let (status, error) = request(&router, free_token, "POST", path, json!({})).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{path}: {error}");
+        assert_eq!(error["error"]["code"], "ai_access_required");
+    }
+    assert_eq!(
+        request(&router, free_token, "GET", "/v1/voice", Value::Null)
+            .await
+            .1["gemini_live"]["available"],
+        false
+    );
+    assert_eq!(
+        request(
+            &router,
+            free_token,
+            "GET",
+            "/v1/diagnostics/vehicles",
+            Value::Null
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    db.execute("UPDATE account_access SET ai=0", []).unwrap();
+    let restarted = app(f.config.clone()).unwrap();
+    assert_eq!(
+        request(
+            &restarted,
+            &f.config.bearer_token,
+            "GET",
+            "/v1/access",
+            Value::Null
+        )
+        .await
+        .1["ai"],
+        false,
+        "Restart must not restore revoked AI"
+    );
+    assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 0);
+}

@@ -1,0 +1,52 @@
+package com.bluegrain.garageaid
+
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import java.util.UUID
+
+class WorkshopDocumentTest {
+    private fun id() = UUID.randomUUID().toString()
+    @Test fun clientsCarsJobsAndEntriesRoundTripWithIndependentDrafts() {
+        val client = WorkshopClient(id(), "Avery", "+1 555 123", "avery@example.test", "Call first")
+        val entry = WorkEntry(id(), "Parts", "Oil filter fitted", "0.5", 12345)
+        val job = WorkshopJob(id(), "Service", client.id, id(), "In progress", entries = listOf(entry))
+        val document = WorkshopDocument(listOf(client), listOf(job), mapOf(job.carId to client.id))
+            .withDraft("client:new", JSONObject().put("name", "Next client"))
+            .withDraft("entry:${job.id}", JSONObject().put("text", "Unsaved inspection"))
+        val restored = WorkshopDocument.from(JSONObject(document.json().toString()))
+        assertEquals(document, restored)
+        assertEquals("Next client", restored.draft("client:new").getString("name"))
+        assertEquals("Unsaved inspection", restored.draft("entry:${job.id}").getString("text"))
+        assertEquals(listOf(entry), restored.jobs.single().entries)
+        assertEquals(1, restored.withDraft("client:new", null).drafts.size)
+        assertEquals(2, document.drafts.size)
+    }
+    @Test fun invalidReferencesAndDuplicateRecordsCannotBeSaved() {
+        val client = WorkshopClient(id(), "Avery")
+        assertThrows(IllegalArgumentException::class.java) { WorkshopDocument(clients = listOf(client, client)) }
+        assertThrows(IllegalArgumentException::class.java) { WorkshopDocument(jobs = listOf(WorkshopJob(id(), "Service", id()))) }
+        assertThrows(IllegalArgumentException::class.java) { WorkshopDocument(carClients = mapOf(id() to id())) }
+        val entry = WorkEntry(id(), "Note", "Check later")
+        assertThrows(IllegalArgumentException::class.java) { WorkshopJob(id(), "Service", entries = listOf(entry, entry)) }
+    }
+    @Test fun unknownStatusNonfiniteHoursAndEmptyTextAreRejected() {
+        for(hours in listOf("NaN", "Infinity", "-1", "1000", "tomorrow")) {
+            assertThrows(IllegalArgumentException::class.java) { WorkEntry(id(), "Inspection", "Checked", hours) }
+        }
+        assertThrows(IllegalArgumentException::class.java) { WorkEntry(id(), "Inspection", "  ") }
+        assertThrows(IllegalArgumentException::class.java) { WorkshopJob(id(), "Service", status = "Done") }
+        assertThrows(IllegalArgumentException::class.java) { WorkshopClient(id(), " ") }
+        assertEquals("", WorkEntry(id(), "Inspection", "Checked").hours)
+    }
+    @Test fun explicitRequestsAuthorizeActionsButNegationDoesNot() {
+        assertTrue(WorkbenchIntent.authorizesCar("Add a Honda Civic car"))
+        assertTrue(WorkbenchIntent.authorizesCar("Add a Honda Civic car without a VIN"))
+        assertTrue(WorkbenchIntent.authorizesCar("Please update the vehicle VIN"))
+        for(text in listOf("List my cars", "Do not add a car", "Don't update my vehicle", "Open Cars without adding a car")) assertFalse(text, WorkbenchIntent.authorizesCar(text))
+        assertTrue(WorkbenchIntent.explicitNavigation("Show my cars"))
+        assertFalse(WorkbenchIntent.explicitNavigation("Read the list of cars in the background"))
+        assertFalse(WorkbenchIntent.explicitNavigation("Don't open Cars"))
+        assertFalse(WorkbenchIntent.explicitNavigation("Show cars without leaving this screen"))
+    }
+}

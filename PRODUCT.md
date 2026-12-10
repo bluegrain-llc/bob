@@ -12,7 +12,7 @@ GarageAid is a native Android 11+ application built with Kotlin, Jetpack Compose
 
 The primary users are English-speaking mechanics working hands-free in a workshop. The owner confirmed this audience during initialization on 2026-12-06.
 
-Users need to ask questions, show a part or its markings, and capture photos or narrated video while continuing their work. Voice is the core interaction; on-screen controls and typed questions provide another way to perform the same tasks.
+Users need to ask questions, show a part or its markings, and capture photos or narrated video while continuing their work. The task UI is the core interaction: Personal and Workshop views work with touch controls and local voice commands. Paid AI assistance can navigate those same screens or work in the background; conversations remain available as auxiliary history in Library.
 
 ## Product Purpose
 

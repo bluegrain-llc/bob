@@ -1,5 +1,12 @@
 # GarageAid — hands-free workshop assistant with a camera and screen
 
+The app starts with **Personal** or **Workshop** task views. Switch in Settings →
+App view without losing saved work. Cars, diagnostics, metrics, media and local
+worklogs work with touch controls; paid AI uses the same task screens through the
+app-bar Talk control. Conversations are in Library. See the [workbench design and
+native rollout notes](docs/design/workbench.md) for account access and local-data
+boundaries.
+
 Android application ID: **`com.bluegrain.garageaid`**. See [Play Console signing and verification](docs/play-console.md) before building the first store release.
 
 [Automatic signed releases](docs/releases.md) build and publish APK, AAB and Linux backend/catalog downloads from version tags using the GitHub Actions `release` environment.

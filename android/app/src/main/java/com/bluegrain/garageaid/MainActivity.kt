@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -57,7 +58,7 @@ class MainActivity : ComponentActivity() {
     private var selectedVideo by mutableStateOf("")
     private var cameraPermissionPending = false
     private var initialLaunch = true
-    private var page by mutableStateOf("dialog")
+    private var page by mutableStateOf("home")
     private var pageHistory by mutableStateOf<List<String>>(emptyList())
     private var pendingFileAccount: String? = null
     private var pendingFileDialog: String? = null
@@ -157,7 +158,7 @@ class MainActivity : ComponentActivity() {
         GarageAidRuntime.state.update { it.copy(helperName = prefs.helperName, recoveryHistory = prefs.recoveries()) }
         selected = prefs.source
         selectedVideo = prefs.videoSource
-        page = savedInstanceState?.getString("garageaid-page")?.takeUnless { it == "media" } ?: if (selected.isEmpty()) "devices" else "dialog"
+        page = savedInstanceState?.getString("garageaid-page")?.takeUnless { it == "media" } ?: "home"
         pageHistory = savedInstanceState?.getStringArrayList("garageaid-page-history")?.toList().orEmpty()
         typing = savedInstanceState?.getBoolean("garageaid-typing") ?: false
         setting = savedInstanceState?.getString("garageaid-setting")
@@ -237,7 +238,9 @@ class MainActivity : ComponentActivity() {
         } else GarageAidRuntime.state.update { it.copy(needsResume = true, status = "GarageAid stopped") }
     }
     private fun stopThen(action: PendingStopAction) {
+        val pendingCommand = queuedCommand
         stopFor(action)
+        queuedCommand = pendingCommand
         resumeAfterStop()
     }
     private fun resumeAfterStop() {
@@ -285,11 +288,10 @@ class MainActivity : ComponentActivity() {
     private fun navigate(destination: String) {
         if (destination == "obd-metrics" || destination.startsWith("obd-metrics:")) {
             metricSession = destination.substringAfter(':', "").takeIf { it.isNotBlank() }
-            setting = "obd-metrics"
+            navigate("metrics")
             return
         }
         if (destination == "media" || destination == "files") { openFiles(); return }
-        if (destination in setOf("voice-check", "camera-recovery", "storage", "connections")) { setting = destination; return }
         if (destination.startsWith("obd-ask:")) {
             val id = destination.substringAfter(':')
             setting = null; navigate("typing")
@@ -303,8 +305,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (destination == "obd") {
-            setting = "obd"
-            return
+            navigate("obd-connection"); return
         }
         val target = if (destination == "typing") "dialog" else destination
         if (target == "dialog") pageHistory = emptyList()
@@ -314,16 +315,15 @@ class MainActivity : ComponentActivity() {
     }
     private fun goBack() {
         if (typing) { typing = false; return }
-        page = pageHistory.lastOrNull() ?: "dialog"
+        page = pageHistory.lastOrNull() ?: "home"
         pageHistory = pageHistory.dropLast(1)
         if (page == "devices") { listCameras(); listHeadsets() }
     }
     private fun awakeCommand(text: String) {
         val state = GarageAidRuntime.state.value
-        if (!state.running && (typing || text.startsWith("@check:") || text.startsWith("@retry:"))) {
+        if (!state.running) {
             ContextCompat.startForegroundService(this, Intent(this, GarageAidService::class.java).putExtra(GarageAidService.TYPED_ONLY, true).putExtra(GarageAidService.TEXT, text))
         }
-        else if (!state.running) { queuedCommand = text; requestStart() }
         else {
             if (state.mode == ListeningMode.ASLEEP) command("${prefs.helperName}, wake up")
             command(text)
@@ -352,151 +352,174 @@ class MainActivity : ComponentActivity() {
             } else if (!GarageAidRuntime.state.value.running) requestStart() else command(if (GarageAidRuntime.state.value.mode == ListeningMode.ASLEEP) "${prefs.helperName}, wake up" else "${prefs.helperName}, sleep")
             "attach" -> pickFiles()
             "photo" -> awakeCommand("${prefs.helperName}, photo")
-            "video" -> awakeCommand(if (GarageAidRuntime.state.value.activity == InteractionActivity.RECORDING) "${prefs.helperName}, stop video" else "${prefs.helperName}, video")
+            "video" -> if (!GarageAidRuntime.state.value.running || GarageAidRuntime.state.value.textOnly) { queuedCommand = "${prefs.helperName}, video"; if (GarageAidRuntime.state.value.textOnly) stopThen(PendingStopAction(prefs.accountKey, "voice")) else requestStart() } else awakeCommand(if (GarageAidRuntime.state.value.activity == InteractionActivity.RECORDING) "${prefs.helperName}, stop video" else "${prefs.helperName}, video")
             else -> navigate(action)
         }
     }
     @Composable private fun GarageAidScreen() {
+        var aiEnabled by remember(prefs.accountKey) { mutableStateOf(prefs.aiAccess) }
+        LaunchedEffect(prefs.accountKey) {
+            val client = BackendClient(prefs)
+            try { prefs.aiAccess = JSONObject(client.json("/v1/access")).optBoolean("ai"); aiEnabled = prefs.aiAccess; settingsRevision++ }
+            catch (_: Exception) { /* Keep the last verified account capability while offline. */ }
+            finally { client.close() }
+        }
+        var view by remember(prefs.accountKey) { mutableStateOf(prefs.appView) }
+        if (view == null || page == "app-view") {
+            Surface(Modifier.fillMaxSize().systemBarsPadding()) { AppViewChooser(view) { chosen -> prefs.appView = chosen; view = chosen; page = "home"; pageHistory = emptyList() } }
+            return
+        }
         if (showHelperSetup) {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { SetupGuide(prefs) {
-                showHelperSetup = false; selected = prefs.source; selectedVideo = prefs.videoSource
-                GarageAidRuntime.state.update { it.copy(helperName = prefs.helperName, needsResume = true) }
-                page = "dialog"; settingsRevision++
-            } }
+            Surface(Modifier.fillMaxSize()) { SetupGuide(prefs) { showHelperSetup = false; selected = prefs.source; selectedVideo = prefs.videoSource; page = "home"; settingsRevision++ } }
             return
         }
         val state by GarageAidRuntime.state.collectAsStateWithLifecycle()
-        val snackbar = remember { SnackbarHostState() }
-        val navigation = rememberDrawerState(DrawerValue.Closed)
-        val navigationScope = rememberCoroutineScope()
-        val openNavigation: () -> Unit = { navigationScope.launch { navigation.open() } }
-        val closeNavigation: () -> Unit = { navigationScope.launch { navigation.close() } }
-        val navigationOpen = navigation.isOpen || navigation.targetValue == DrawerValue.Open
-        val keyboard = LocalSoftwareKeyboardController.current
-        LaunchedEffect(navigationOpen) { if (navigationOpen) keyboard?.hide() }
+        LaunchedEffect(state.running, state.status) { if(state.running && (state.status.startsWith("Asleep") || state.status.startsWith("Listening"))) queuedCommand?.let { queuedCommand = null; awakeCommand(it) } }
+        var pinned by rememberSaveable(page) { mutableStateOf(false) }
+        var workbenchTask by remember(prefs.accountKey, page) { mutableStateOf("") }
+        val protected = workbenchTask.isNotBlank() || pinned || setting != null || showSettings || page in setOf("vehicles", "diagnostics", "saved-scans", "metrics", "obd-connection", "voice-check", "camera-recovery", "storage", "connections", "clients", "worklog")
+        val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+        DisposableEffect(page, protected, workbenchTask, lifecycle, prefs.accountKey) {
+            val owner = prefs.accountKey
+            fun sync() { if(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) WorkbenchFocus.set(page, protected, owner, workbenchTask) else WorkbenchFocus.clear(owner) }
+            val observer = androidx.lifecycle.LifecycleEventObserver { _, _ -> sync() }
+            lifecycle.addObserver(observer); sync()
+            onDispose { lifecycle.removeObserver(observer); WorkbenchFocus.clear(owner) }
+        }
         var deleteDialog by remember { mutableStateOf<LibraryDatabase.Session?>(null) }
-        androidx.activity.compose.BackHandler(page != "dialog" || typing) {
-            goBack()
-        }
-        LaunchedEffect(state.photoSource, state.videoSource, state.running) {
-            if (state.running) { selected = state.photoSource; selectedVideo = state.videoSource }
-        }
+        androidx.activity.compose.BackHandler(page != "home" || setting != null || typing) { if (setting != null) setting = null else goBack() }
         LaunchedEffect(state.navigationRequest) {
             state.navigationRequest?.let { request ->
-                navigation.close()
-                if (request.destination == "obd-guide") ObdGuide.invite(prefs.accountKey)
-                if (request.destination == "vin-scanner") {
-                    if (setting != "vehicle-picker") { setting = null; showSettings = false; deleteDialog = null; navigate("vehicles") }
-                } else navigate(if (request.destination == "obd-guide") "obd" else request.destination)
-                GarageAidRuntime.state.update { if (it.navigationRequest?.id == request.id) it.copy(navigationRequest = null) else it }
+                if (request.explicit || !protected) {
+                    if (request.destination == "obd-guide") { ObdGuide.invite(prefs.accountKey); navigate("obd-connection") }
+                    else if(request.destination == "vin-scanner") { setting = null; navigate("vehicles") }
+                    else navigate(request.destination)
+                }
+                GarageAidRuntime.state.update { if(it.navigationRequest?.id == request.id) it.copy(navigationRequest = null) else it }
             }
         }
-        LaunchedEffect(state.running, state.status) {
-            if (state.running && (state.status.startsWith("Asleep") || state.status.startsWith("Listening"))) {
-                queuedCommand?.let { queued -> queuedCommand = null; awakeCommand(queued) }
-            }
-        }
-        LaunchedEffect(state.running, state.needsResume) {
-            if (!state.running && state.needsResume) queuedCommand = null
-        }
+        val snackbar = remember { SnackbarHostState() }
         LaunchedEffect(state.status) {
-            val normal = listOf("Asleep", "Listening", "Loading", "Taking a photo", "Recording video", "Cleaning", "Thinking", "Speaking")
-            if (state.status.isNotBlank() && normal.none { state.status.startsWith(it) } && !state.pendingConfirmation && !state.needsResume) {
-                snackbar.currentSnackbarData?.dismiss()
-                snackbar.showSnackbar(state.status)
+            if(state.status.isNotBlank() && state.status != "Choose what GarageAid can see" && listOf("Asleep", "Listening", "Loading", "Thinking", "Speaking").none { state.status.startsWith(it) }) {
+                snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(state.status)
             }
         }
-        DialogNavigation(state, page, navigation, ::navigate, closeNavigation, { if (state.running) stop() else requestStart() }) {
-            BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-                val expanded = maxWidth >= 840.dp
-                Row(Modifier.fillMaxSize()) {
-                    if (expanded) NavigationRail {
-                        navigationDestinations.forEach { destination ->
-                            NavigationRailItem(selected = page == destination.id, onClick = { navigate(destination.id) }, icon = { GarageAidIcon(destination.icon, destination.label) }, label = { Text(destination.label) })
-                        }
+        val destinations = if(view == AppView.WORKSHOP) listOf(
+            NavigationDestination("home", "Home", R.drawable.ui_car), NavigationDestination("clients", "Clients", R.drawable.ui_devices), NavigationDestination("vehicles", "Cars", R.drawable.ui_car), NavigationDestination("worklog", "Worklog", R.drawable.ui_history), NavigationDestination("tools", "Tools", R.drawable.ui_settings)
+        ) else listOf(NavigationDestination("home", "Home", R.drawable.ui_car), NavigationDestination("vehicles", "Cars", R.drawable.ui_car), NavigationDestination("diagnostics", "Diagnostics", R.drawable.ui_obd), NavigationDestination("library", "Library", R.drawable.ui_media))
+        val selectedDestination = when {
+            page in destinations.map { it.id } -> page
+            page in setOf("metrics", "obd-connection", "saved-scans") -> if(view == AppView.WORKSHOP) "tools" else "diagnostics"
+            view == AppView.WORKSHOP -> "tools"
+            page in setOf("sessions", "dialog", "capture") -> "library"
+            else -> "home"
+        }
+        val savedPages = rememberSaveableStateHolder()
+        Surface(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+            val expanded = maxWidth >= 840.dp
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val navigationHeight = 80.dp * density.fontScale.coerceAtLeast(1f)
+            val imeVisible = WindowInsets.ime.getBottom(density) > 0
+            val navigationLabelWidth = (maxWidth / destinations.size - 12.dp).coerceAtLeast(48.dp)
+            Column(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if(page !in setOf("home", "vehicles", "metrics", "obd-connection", "saved-scans")) GarageAidIconButton(R.drawable.ui_back, "Back", ::goBack)
+                    Text("GarageAid", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    if(aiEnabled) TextButton(onClick = { if(state.running && !state.textOnly && state.mode == ListeningMode.AWAKE) command("${prefs.helperName}, sleep") else if(state.running && !state.textOnly) command("${prefs.helperName}, wake up") else { queuedCommand = "${prefs.helperName}, wake up"; if(state.textOnly) stopThen(PendingStopAction(prefs.accountKey, "voice")) else requestStart() } }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        GarageAidIcon(R.drawable.ui_mic); Spacer(Modifier.width(4.dp)); Text(if(state.running && !state.textOnly && state.mode == ListeningMode.AWAKE) "Stop" else "Talk")
                     }
-                    Column(Modifier.weight(1f).fillMaxHeight()) {
-                        val title = when (page) {
-                            "sessions" -> "Dialogs"; "media" -> "Media"; "configuration" -> "Settings"; "devices" -> "Devices"; else -> "GarageAid"
-                        }
-                        if (page !in setOf("dialog", "vehicles")) PageBar(title, ::goBack) {
-                            if (page == "devices") {
-                                GarageAidIconButton(R.drawable.ui_plus, "Add device", { setting = "add-device" })
-                            }
-                        }
-                        ObdMonitoringIndicator(prefs) { id ->
-                            if(state.running) { navigate("dialog"); awakeCommand("@select:$id") }
-                            else LocalLibrary(this@MainActivity,prefs).use { library ->
-                                if(library.index.session(id)!=null) {
-                                    prefs.selectedDialog=id
-                                    GarageAidRuntime.state.update { it.copy(selectedDialog=id,history=library.index.messages(id)) }
-                                    navigate("dialog")
-                                }
-                            }
-                        }
-                        if (state.pendingConfirmation) Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp)) {
-                                Text(state.answer, style = MaterialTheme.typography.bodyMedium)
-                                Row { TextButton(onClick = { command("Confirm deletion") }) { Text("Confirm deletion") }; TextButton(onClick = { command("${prefs.helperName}, cancel") }) { Text("Cancel") } }
-                            }
-                        }
-                        if (state.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
-                            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(if (state.activity == InteractionActivity.RECORDING) "Recording video with audio" else "Saving video…", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                TextButton(onClick = { command("${prefs.helperName}, stop video") }, enabled = state.activity == InteractionActivity.RECORDING) { Text("Finish") }
-                            }
-                        }
-                        if (page !in listOf("media", "vehicles") && !typing && (state.needsCameraPermission || state.needsScreenConsent || state.needsResume || !state.running && page !in listOf("configuration", "devices") || state.running && state.mode == ListeningMode.ASLEEP && page == "sessions")) {
-                            Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(when { state.needsCameraPermission -> "Camera access needed"; state.needsScreenConsent -> "Screen access needed"; !state.running -> if (state.needsResume) state.status else "GarageAid stopped"; else -> "Wake GarageAid to perform actions" }, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                                TextButton(onClick = { when { state.needsCameraPermission -> requestCameras(); state.needsScreenConsent -> requestScreenConsent(); state.running -> command("${prefs.helperName}, wake up"); else -> requestStart() } }) { Text(if (state.running && state.mode == ListeningMode.ASLEEP) "Wake" else "Continue") }
-                            }
-                        }
-                        if (state.voiceMissing) TextButton(onClick = { runCatching { startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) } }) { Text("Install an English voice") }
-                        Box(Modifier.weight(1f).fillMaxWidth().navigationSwipe(enabled = page == "dialog", towardsLeft = true, onSwipe = openNavigation)) {
-                            when (page) {
-                                "configuration" -> Configuration(prefs, settingsRevision) { key -> if (key == "devices") navigate("devices") else if (key == "voice-config") { navigate("dialog"); awakeCommand("${prefs.helperName}, setup") } else setting = key }
-                                "vehicles" -> VehiclesScreen(prefs, ::goBack, {},
-                                    foreground = setting == null && !showSettings && deleteDialog == null && !navigationOpen)
-                                "devices" -> DevicesScreen(state)
-                                "sessions" -> Dialogs(state, { id -> navigate("dialog"); awakeCommand("@select:$id") }, ::createDialog, { id -> awakeCommand("@close-session:$id") }, { id -> deleteDialog = state.sessions.firstOrNull { it.id == id } }, { query -> awakeCommand("Find a dialog about $query") })
-                                else -> Conversation(state) { request ->
-                                    when (request.task) {
-                                        RecoveryTask.OBD -> if (prefs.obdTransport in setOf("classic", "ble")) BluetoothAccessCard(prefs) { navigate("obd") }
-                                            else RecoveryCard("Connect OBD dongle", "Review your selected ${if (prefs.obdTransport == "usb") "USB adapter and access" else "Wi-Fi adapter network and address"}. Opening setup starts no scan, read or upload.", "Continue dongle setup", onAction = { navigate("obd") })
-                                        else -> RecoveryCard(when (request.task) {
-                                            RecoveryTask.CAMERA -> "Check the selected camera"
-                                            RecoveryTask.STORAGE -> "Check recording space"
-                                            RecoveryTask.VOICE -> "Check voice"
-                                            else -> "Check connections"
-                                        }, "Your conversation and accepted work are kept. Restoring access never repeats the requested action.", "Open recovery", onAction = {
-                                            setting = when (request.task) { RecoveryTask.CAMERA -> "camera-recovery"; RecoveryTask.STORAGE -> "storage"; RecoveryTask.VOICE -> "voice-check"; else -> "connections" }
-                                        })
+                    GarageAidIconButton(R.drawable.ui_settings, "Settings", { navigate("configuration") })
+                }
+                HorizontalDivider()
+                if(state.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if(state.activity == InteractionActivity.RECORDING) "Recording video with audio" else "Saving video…", Modifier.weight(1f)); TextButton({ command("${prefs.helperName}, stop video") }, enabled = state.activity == InteractionActivity.RECORDING) { Text("Finish") }
+                }
+                Row(Modifier.weight(1f)) {
+                    if(expanded) NavigationRail { destinations.forEach { d -> NavigationRailItem(selectedDestination == d.id, { navigate(d.id) }, icon = { GarageAidIcon(d.icon, d.label) }, label = { Text(d.label) }) } }
+                    Column(Modifier.weight(1f)) {
+                        if(page in setOf("diagnostics", "vehicles", "clients", "worklog")) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) { TextButton({ pinned = !pinned }) { Text(if(pinned) "Staying here" else "Stay here") } }
+                        Box(Modifier.weight(1f)) {
+                            // Each workspace retains its own scroll, forms and selected evidence across navigation.
+                            CompositionLocalProvider(LocalTaskWorkspace provides true) {
+                            savedPages.SaveableStateProvider("${prefs.accountKey}:$page") {
+                                when(page) {
+                                    "home", "clients", "worklog", "tools" -> WorkbenchScreen(prefs, page, ::navigate) { workbenchTask = it }
+                                    "vehicles" -> VehiclesScreen(prefs, ::goBack, {}, foreground = setting == null && !showSettings)
+                                    "diagnostics", "saved-scans" -> DiagnosticsWorkspace(prefs, page == "saved-scans", ::navigate)
+                                    "metrics" -> ObdMetricsWorkspace(prefs, initialSession = metricSession, dismiss = ::goBack, openConnection = { navigate("obd-connection") })
+                                    "obd-connection" -> ObdSettings(prefs, ::goBack, { navigate("vehicles") }, { id -> refreshFiles(); metricSession = ObdTelemetry(this@MainActivity,prefs.accountKey).use { it.views(id).lastOrNull()?.optString("session_id") }; navigate("metrics") })
+                                    "voice-check", "camera-recovery", "storage", "connections" -> SettingSheet(page, state, ::goBack)
+                                    "devices" -> DevicesScreen(state)
+                                    "configuration" -> Column { WorkbenchRow("App view", "${view?.label} · Switch without losing saved data") { page = "app-view" }; Configuration(prefs, settingsRevision) { key -> if(key in setOf("devices", "obd", "obd-metrics")) navigate(key) else if(key == "voice-config") { showHelperSetup = true } else setting = key } }
+                                    "library" -> LibraryWorkspace(state) { destination -> navigate(destination) }
+                                    "sessions" -> Dialogs(state, { id -> openSavedDialog(id); navigate("dialog") }, ::createDialog, { id -> LocalLibrary(this@MainActivity,prefs).use { lib -> lib.index.session(id)?.let { it.closed = true; lib.index.save(it) } }; refreshFiles() }, { id -> deleteDialog = state.sessions.firstOrNull { it.id == id } }, ::searchSavedDialogs)
+                                    "capture" -> CaptureWorkspace(state)
+                                    "dialog" -> Column {
+                                        Box(Modifier.weight(1f)) { Conversation(state) { request -> RecoveryCard("Review access", "Your accepted work and conversation are kept.", "Open recovery", onAction = { navigate(when(request.task) { RecoveryTask.CAMERA -> "camera-recovery"; RecoveryTask.STORAGE -> "storage"; RecoveryTask.VOICE -> "voice-check"; else -> "connections" }) }) } }
+                                        AttachmentTray(state, state.importingAttachments, ::detachFile)
+                                        if(aiEnabled) { if(typing) Composer(state,prefs,::awakeCommand) else Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { OutlinedButton({ typing = true }) { Text("Type a question") }; TextButton(::pickFiles) { Text("Attach files") } } }
                                     }
+                                    else -> WorkbenchScreen(prefs,"home",::navigate) { workbenchTask = it }
                                 }
                             }
-                        }
-                        if (page == "dialog") {
-                            AttachmentTray(state, state.importingAttachments, ::detachFile)
-                            if (typing) Composer(state, prefs, ::awakeCommand)
-                            else ActionRail(state, ::railAction, hintsEnabled = !navigationOpen)
+                            }
                         }
                     }
                 }
-                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (page == "dialog" && !typing) 138.dp else 16.dp))
-                NavigationHandle(openNavigation, Modifier.align(Alignment.CenterEnd))
+                if(!expanded && !imeVisible) NavigationBar(Modifier.heightIn(min = navigationHeight)) { destinations.forEach { d ->
+                    NavigationBarItem(selectedDestination == d.id, { navigate(d.id) }, icon = { GarageAidIcon(d.icon,d.label) }, label = {
+                        Text(d.label, modifier = Modifier.widthIn(max = navigationLabelWidth), style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    })
+                } }
             }
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if(expanded || imeVisible) 8.dp else navigationHeight + 8.dp))
         }
-        deleteDialog?.let { item -> AlertDialog(onDismissRequest = { deleteDialog = null }, title = { Text("Delete dialog?") }, text = { Text("«${item.title}»\n\nThe conversation will be deleted. Photos and videos will remain in Media.") }, confirmButton = { TextButton(onClick = { deleteDialog = null; awakeCommand("@delete-session:${item.id}") }) { Text("Continue") } }, dismissButton = { TextButton(onClick = { deleteDialog = null }) { Text("Cancel") } }) }
-        if (setting == "helper-name") HelperNameDialog()
-        else if (showSettings && !showHelperSetup) SettingsDialog()
-        val obdPageState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-        LaunchedEffect(setting) { if (setting !in setOf("obd", "vehicle-picker")) obdPageState.removeState("obd") }
-        setting?.let { key ->
-            if (key == "helper-name") Unit
-            else if (key in listOf("recognition", "server")) FocusedSettings(key)
-            else if (key == "obd") obdPageState.SaveableStateProvider("obd") { SettingSheet(key, state) }
-            else SettingSheet(key, state)
+        }
+        if(state.pendingConfirmation) AlertDialog(onDismissRequest = { command("cancel") }, title = { Text("Confirm deletion") }, text = { Text(state.status) }, confirmButton = { TextButton({ awakeCommand("Confirm deletion") }) { Text("Delete") } }, dismissButton = { TextButton({ awakeCommand("cancel") }) { Text("Cancel") } })
+        deleteDialog?.let { item -> AlertDialog(onDismissRequest = { deleteDialog = null }, title = { Text("Delete dialog?") }, text = { Text("${item.title}\nSaved files remain on your phone.") }, confirmButton = { TextButton({ deleteDialog = null; awakeCommand("@delete-session:${item.id}") }) { Text("Continue") } }, dismissButton = { TextButton({ deleteDialog = null }) { Text("Cancel") } }) }
+        if(setting == "helper-name") HelperNameDialog() else if(showSettings) SettingsDialog()
+        setting?.takeUnless { it == "helper-name" }?.let { key -> if(key in listOf("recognition","server")) FocusedSettings(key) else SettingSheet(key,state) }
+    }
+
+    private fun searchSavedDialogs(query: String) {
+        val account = prefs.accountKey
+        lifecycleScope.launch {
+            val normalized = CommandRouter.normalized(query)
+            val matches = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                LocalLibrary(this@MainActivity,prefs,account).use { library -> library.index.sessions().filter { session ->
+                    !session.configuration && (session.title.contains(normalized,true) || library.index.messages(session.id).any { it.text.contains(normalized,true) })
+                }.map { it.id } }
+            }
+            if(prefs.accountKey == account) GarageAidRuntime.state.update { it.copy(dialogSearchQuery = normalized, dialogSearchMatches = matches) }
+        }
+    }
+    private fun openSavedDialog(id: String) {
+        if(GarageAidRuntime.state.value.running) startService(Intent(this,GarageAidService::class.java).setAction(GarageAidService.OPEN_DIALOG).putExtra("session",id))
+        else LocalLibrary(this,prefs).use { library -> library.index.session(id)?.let { prefs.selectedDialog = id; prefs.selectionRevision += 1; refreshFiles() } }
+    }
+    @Composable private fun LibraryWorkspace(state: GarageAidState, open: (String) -> Unit) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Library", style = MaterialTheme.typography.headlineSmall)
+            WorkbenchRow("Saved scans", "Retained readings and ECU evidence") { open("saved-scans") }
+            WorkbenchRow("Files", "Photos, video and documents on this phone") { openFiles() }
+            WorkbenchRow("Conversations", "${state.sessions.count { !it.configuration }} saved conversations") { open("sessions") }
+            Text("Files are managed with Android Files. Opening a file or conversation sends nothing automatically.", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    @Composable private fun CaptureWorkspace(state: GarageAidState) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Capture media", style = MaterialTheme.typography.headlineSmall)
+            Text("Photo and video camera: ${sourceLabel(prefs.source)}")
+            OutlinedButton({ navigate("devices") }) { Text("Change shared camera") }
+            Text("Captures stay on your phone. Sending is a separate action.")
+            Button({ railAction("photo") }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Take photo") }
+            OutlinedButton({ railAction("video") }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = state.activity != InteractionActivity.FINALIZING) { Text(if(state.activity == InteractionActivity.RECORDING) "Finish video" else "Record narrated video") }
+            TextButton(::openFiles) { Text("Browse saved files") }
+            if(state.needsCameraPermission) OutlinedButton(::requestCameras) { Text("Allow camera access") }
+            if(state.needsScreenConsent) OutlinedButton(::requestScreenConsent) { Text("Allow screen capture") }
+            state.recovery?.let { recovery -> WorkbenchRow("Review capture access", "Your saved work is kept. Check permissions and try the capture again.") { navigate(when(recovery.task) { RecoveryTask.CAMERA -> "camera-recovery"; RecoveryTask.STORAGE -> "storage"; RecoveryTask.VOICE -> "voice-check"; else -> "connections" }) } }
+            OutlinedButton({ queuedCommand = "${prefs.helperName}, wake up"; if(state.running && !state.textOnly) { queuedCommand = null; command("${prefs.helperName}, wake up") } else if(state.textOnly) stopThen(PendingStopAction(prefs.accountKey,"voice")) else requestStart() }) { Text("Enable local voice commands") }
         }
     }
 
@@ -543,7 +566,7 @@ class MainActivity : ComponentActivity() {
             Text("Phone and USB cameras are supported. Wireless/IP cameras and parked headset integrations are not currently connected.", style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(32.dp)); SectionTitle("OBD")
             SettingRow(R.drawable.ui_metrics_graph, "OBD metrics", "Selected readings, focused views and history", { navigate("obd-metrics") })
-            SettingRow(R.drawable.ui_obd, "Connect OBD dongle", "Bluetooth, Wi-Fi or USB · Pairing help", { navigate("obd") })
+            SettingRow(R.drawable.ui_obd, "Connect OBD dongle", "Bluetooth, Wi-Fi or USB · Pairing help", { navigate("obd-connection") })
         }
         if (picking) {
             var chosen by remember { mutableStateOf(prefs.configuredCamera) }
@@ -579,7 +602,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     @Composable private fun FocusedSettings(kind: String) { SettingsDialog(kind) }
-    @Composable private fun SettingSheet(key: String, state: GarageAidState) {
+    @Composable private fun SettingSheet(key: String, state: GarageAidState, dismissTask: (() -> Unit)? = null) {
         if (key == "obd-metrics") {
             ObdMetricsWorkspace(prefs, initialSession = metricSession, dismiss = { setting = null }, openConnection = { setting = "obd" })
             return
@@ -602,14 +625,14 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (key in setOf("voice-check", "camera-recovery", "storage", "connections")) {
-            fun finishRecovery() { setting = null }
+            fun finishRecovery() { if(dismissTask != null) dismissTask() else setting = null }
             RecoveryPage(::finishRecovery) {
                 when (key) {
                     "voice-check" -> VoiceCheck(prefs, state, { prefs.reviewRecoveries(RecoveryTask.VOICE, state.selectedDialog); finishRecovery(); navigate("typing") }, ::finishRecovery)
                     "camera-recovery" -> CameraRecovery(prefs, state, ::finishRecovery)
-                    "storage" -> StorageRecovery(prefs, { setting = null; navigate("media") }, {
-                        setting = null; navigate("dialog"); awakeCommand("${prefs.helperName}, start recording")
-                    }, { setting = null })
+                    "storage" -> StorageRecovery(prefs, { finishRecovery(); navigate("media") }, {
+                        finishRecovery(); navigate("capture"); awakeCommand("${prefs.helperName}, start recording")
+                    }, ::finishRecovery)
                     else -> Column(Modifier.fillMaxSize()) { PageBar("Connections", ::finishRecovery); Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { ConnectionHealth(prefs) } }
                 }
             }
