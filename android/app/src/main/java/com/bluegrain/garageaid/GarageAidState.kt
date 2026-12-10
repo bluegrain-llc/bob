@@ -182,6 +182,9 @@ class GarageAidPreferences(context: Context) {
     var previousDialog: String?
         get() = data.getString("previous_dialog", null)
         set(value) { data.edit().putString("previous_dialog", value).commit() }
+    var appearance: String
+        get() = data.getString("appearance", "system")?.takeIf { it in setOf("system", "light", "dark") } ?: "system"
+        set(value) { require(value in setOf("system", "light", "dark")); check(data.edit().putString("appearance", value).commit()) }
     var ttsRate: Float
         get() = data.getFloat("tts_rate", 1f)
         set(value) { data.edit().putFloat("tts_rate", value).apply() }
