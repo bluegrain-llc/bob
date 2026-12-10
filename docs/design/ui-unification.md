@@ -1,6 +1,6 @@
-# GarageAid UI unification — draft
+# GarageAid UI unification
 
-Status: proposal for review, December 10, 2026. This document describes the browser review in [design/system-review](../../design/system-review/index.html). It changes no native Android behavior. All browser records, diagnostic readings, permissions, AI replies, device checks and actions are synthetic or simulated. Opening a browser page never grants Android access, connects hardware, records, uploads or changes a real account.
+Status: browser proposal and subsequent native adoption, December 10, 2026. The [native adoption record](#native-adoption) describes implemented components and focused workflows. The proposal inventory and browser verification below remain historical evidence for [design/system-review](../../design/system-review/index.html), not a claim that every proposed page was implemented exactly. All browser records, diagnostic readings, permissions, AI replies, device checks and actions are synthetic or simulated. Opening a browser page never grants Android access, connects hardware, records, uploads or changes a real account.
 
 ## Basis and authority
 
@@ -32,9 +32,9 @@ Regular UI consistency does not merge these into daily configuration pages.
 7. **Open, review, then act.** Navigation, choosing a source and inspecting history start no recording, acquisition, pairing or upload. Explicitly started background work continues until its own stop/cancel action. Identify the exact item and consequences before deletion, sending, sync or issue submission. Failures retain drafts and accepted work.
 8. **Keep status faithful to its source.** Use semantic colors in light and dark themes, with a readable label alongside status. Differentiate AI availability, local recognition, adapter access, ECU communication and retained evidence. Preserve units, timestamps, session/car origin, ECU identity and unsupported/unknown/missing distinctions. Never invent measurements or imply that a fault code proves a failed part.
 
-## Draft shared dimensions and states
+## Draft shared dimensions and states (browser proposal)
 
-These values describe the proposed body components. Existing native values are distinguished from proposed extensions; adoption requires later native implementation and verification.
+These values record the browser proposal before native adoption. The current native geometry and retained differences are recorded under [Native adoption](#native-adoption); this historical table does not override root tokens or current source.
 
 | Component | Draft default | Relation to current source |
 | --- | --- | --- |
@@ -238,9 +238,9 @@ Browser verification recorded for this draft:
 - The current Client first-viewport check passed, reporting 51% mobile and 76% desktop. These are browser review measurements, not Android accessibility or usability certification.
 - All 18 published raster assets have provenance: 17 native screenshots and the existing guide atlas. Synthetic records and simulated actions remain labeled in the review.
 - HTTP 200 responses were verified separately for both LAN endpoints, `192.168.0.100:19091` and `192.168.0.101:19091`.
-- The diff for root PRODUCT.md, DESIGN.md, .impeccable/design.json and Android sources remains unchanged. Proposed dimensions and page boundaries stay in this draft; the existing native design authority is retained.
+- At the browser-review stage, PRODUCT.md and the native implementation remained unchanged; proposed dimensions and page boundaries were confined to the draft. Subsequent native adoption is recorded separately below.
 
-The final independent verdict is limited to the two scored reconstruction fixes above, not whole-surface reapproval. Browser checks validate this proposal only. They do not establish native implementation, TalkBack conformance, Android large-font coverage, real permissions, hardware compatibility or physical-device behavior. Later native adoption needs its own implementation plan and product-rule verification.
+The final independent verdict is limited to the two scored reconstruction fixes above, not whole-surface reapproval. Browser checks validate this proposal only. They do not establish native implementation, TalkBack conformance, Android large-font coverage, real permissions, hardware compatibility or physical-device behavior. Subsequent native adoption has separate evidence below; these browser checks do not validate it.
 
 ## Owner follow-up: one stateful access button
 
@@ -257,8 +257,9 @@ access does not imply pairing or a vehicle connection.
 The browser's outside-the-app Access state selector demonstrates the three
 states. All grants remain simulated. Authoritative guidance is recorded in
 DESIGN.md, .impeccable/design.json, AGENTS.md and onboarding’s binding rule 14.
-Native implementation remains unchanged. Focused validation and review of this
-follow-up are recorded separately from the earlier 87-page review.
+At this browser follow-up stage native implementation remained unchanged. Focused
+validation and review below concern that simulated follow-up; subsequent native
+adoption is recorded separately.
 
 
 Focused browser validation passed 84 renders across seven access pages, three
@@ -284,3 +285,61 @@ Separation verification: 12 renders at 320/390/768/1440 confirmed independent
 previous/next navigation, explicit Help entry and preserved onboarding header,
 with no overflow or JavaScript errors. Desktop and mobile skill captures are in
 `.impeccable/review/system-review/separate-regular/` and `separate-onboarding/`.
+
+
+## Native adoption
+
+The owner subsequently requested implementation and merger of the shared rules
+into the incumbent guides. This adopts the existing cobalt/slate light and dark
+roles, Material typography and spacing; root DESIGN.md and its sidecar remain the
+native authority. The browser inventory above preserves the original proposal
+and before evidence rather than asserting exact native parity for all 87 pages.
+
+Implemented source establishes these shared contracts:
+
+- `TaskAction.kt` uses a 48dp icon button with the existing 24dp native glyph,
+  primary filled and secondary native variants, a `TooltipBox` hint and the same
+  accessible action name. Task actions across regular screens share this
+  geometry; content, navigation, choices, filters and decision text stay readable.
+- `SettingsUi.kt` retains grouped Configuration navigation, 80dp minimum shared
+  destination and choice rows, and native outlined editors. Help and About are
+  separate; AI Voice assistance and Local playback are separate. Native playback
+  and recording limits keep their labeled sliders, and compact Cars keeps its
+  existing record sizing and selected state. The unused legacy `ActionRail`
+  dimensions are not current task-action tokens.
+- `WorkbenchUi.kt` separates client contact, linked cars and client work history.
+  Job status has its own choice-and-save destination; work entries remain on the
+  job. Opening a destination does not change a saved record.
+- `DeviceAccessUi.kt` supplies one stateful access control for microphone, camera,
+  selected USB attachment and Bluetooth across configuration, guide and recovery
+  surfaces. Passive known state is distinguished from unknown; unknown never
+  means configured. The same button opens relevant Android settings or device
+  consent. USB camera readiness requires both app CAMERA permission and consent
+  for the selected attachment. Bluetooth access never proves pairing or vehicle
+  communication. Denial and settings return preserve current work.
+- `MediaCaptureUi.kt` keeps local photo/video viewfinders on the shared camera,
+  explicit capture/start/stop actions and source/access changes locked during
+  recording or finalization. An access grant does not start a task. Opening an
+  explicitly selected capture page may show its live preview; recording and
+  taking a photo still require their deliberate actions.
+- `SetupGuide.kt` remains its own illustrated assistant-led six-step guide with
+  header, read-aloud action, progress, questions, explicit access and final review.
+  Its readable Continue / Finish controls are retained. `MainActivity.kt` reports
+  `/setup` ahead of the underlying page while the guide is active. Ordinary
+  `WorkspaceTopBar` title, Back, Talk/Stop, Configuration and Pin behavior is
+  preserved; regular settings do not replace onboarding.
+
+Gemini remains automatic with Vosk fallback and no setup provider question;
+accepted actions are not replayed. The one shared camera, its 120-second memory,
+source-labeled inspection, baked-in server access and backend-only AI keys retain
+the binding [onboarding contract](onboarding.md#binding-product-rules).
+
+Native validation recorded during this adoption includes the integrated phone
+unification flow and four UI filesystem device checks, the tablet unification
+flow, all four local-media device checks (photo, narrated video, explicit start/stop,
+permission recovery, Back finalization, limits and recreation), JVM unit tests,
+Android build and lint. These are software/emulator checks;
+no physical USB/OBD qualification, full TalkBack conformance or exhaustive native
+large-font/dark-theme coverage is claimed. The independent native finish review
+is pending; earlier browser `ship` dispositions cover only their scored browser
+corrections and do not substitute for that verdict.

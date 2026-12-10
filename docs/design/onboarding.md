@@ -1,9 +1,11 @@
 # Assistant-led setup and camera contract
 
 Status: the original assistant-led setup and camera contract was implemented in
-the native Android app for 0.9.0; native verification is recorded below. Binding
-rules 14–15, added on 2026-12-10, describe access controls and flow separation;
-this design update does not implement native changes. The public browser preview remains simulated.
+the native Android app for 0.9.0. The 2026-12-10 native UI adoption also implements
+the shared access controls and separate guide structure in binding rules 14–15.
+Native evidence and its limits are recorded below and in
+[the UI unification adoption record](ui-unification.md#native-adoption).
+The public browser preview remains simulated.
 
 ## Binding product rules
 
@@ -149,18 +151,23 @@ The six-step Compose guide persists progress, explains preconfigured server
 access and Gemini/Vosk, offers contextual AI questions through a separate
 read-only setup context, requests permissions explicitly, reviews choices and
 finishes without starting listening or capture. Explanations can be read aloud.
-The current native implementation foregrounds microphone consent with its
-Android permission status, an explicit Allow action, and a Continue without
-microphone option. A direct
-Android settings link supports recovery when permission prompts are unavailable;
-returning to the guide refreshes permission status without losing choices. The
-final review includes microphone status and a link back to that step. After setup,
-the dialog shows the focused voice hint for five seconds in a popup above the
-bottom action selector, overlaying dialog text without moving the layout.
-The separate Allow and Android settings actions above describe the current
-native implementation, not compliance with the newly added rule 14. Future native
-adoption must replace them with the single stateful access button; the browser
-review demonstrates that target with simulated access states.
+The native microphone step uses one shared stateful access button alongside
+visible purpose and consent text. It observes Android access, reports Configured,
+Access needed or Cannot verify access, and opens Android app settings from that
+same button. Continue without microphone remains a guide navigation action, not
+a second access control. The shared-camera step uses the same access-row family,
+including attachment-specific USB consent. Returning from Android refreshes
+access without losing choices; the final review links back to the relevant step.
+No grant or guide completion starts listening or capture.
+
+The illustrated six-step guide retains its own helper header, read-aloud control,
+progress, questions, retained conversation and final review, separate from the
+regular task shell. The UI filesystem reports `/setup` while the guide is active,
+ahead of any underlying daily page. Regular Help enters it explicitly. Its
+explanatory Continue / Finish controls remain readable; shared access-button
+geometry does not merge the guide with ordinary configuration. The earlier
+conversation action-strip hint described in historical design sections is not
+the current Personal/Workshop shell.
 
 The name step starts with an empty editable field on a fresh install. Bob, Sam,
 Max and Jack are optional suggestions. The guide explains that one or two

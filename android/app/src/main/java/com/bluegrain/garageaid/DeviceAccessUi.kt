@@ -51,9 +51,12 @@ internal enum class AccessStatus(val label: String) {
     val context = LocalContext.current
     if(source.startsWith("usb:")) {
         val revision = readinessRevision()
-        val allowed = remember(revision, source) { UsbCameraSource.accessAllowed(context, source) }
-        DeviceAccessRow("USB camera", "Access belongs to the selected camera attachment only.", AccessStatus.from(allowed), R.drawable.ui_photo, enabled) {
-            if(allowed == true) openRecoverySettings(context, "android.settings.USB_SETTINGS")
+        val appAllowed = remember(revision) { ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED }
+        val usbAllowed = remember(revision, source) { UsbCameraSource.accessAllowed(context, source) }
+        val allowed = if(!appAllowed) false else usbAllowed
+        DeviceAccessRow("USB camera", "Android camera permission and consent for the selected attachment only.", AccessStatus.from(allowed), R.drawable.ui_photo, enabled) {
+            if(!appAllowed) openRecoverySettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            else if(usbAllowed == true) openRecoverySettings(context, "android.settings.USB_SETTINGS")
             else runCatching { UsbCameraSource.requestPermission(context, source) }.onFailure { GarageAidRuntime.status("Reconnect the selected USB camera and review access again.") }
         }
     } else PermissionAccessRow("Camera", "One permission for photos, video and VIN scanning.", Manifest.permission.CAMERA, R.drawable.ui_photo, enabled)

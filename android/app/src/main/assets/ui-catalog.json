@@ -44,7 +44,7 @@
     {
       "source": "MainActivity.kt",
       "page": "/shared",
-      "widgets": 82
+      "widgets": 81
     },
     {
       "source": "MediaCaptureUi.kt",
@@ -1080,15 +1080,15 @@
       "definition_id": "e5243288ad23"
     },
     {
-      "path": "/home/definitions/cameraaccessrow/usb-camera-access-belongs-to-the-selected-camera-attachment-only~59e64958d8ee",
-      "name": "USB camera / Access belongs to the selected camera attachment only.",
+      "path": "/home/definitions/cameraaccessrow/usb-camera-android-camera-permission-and-consent-for-the-selected-atta~d425b5a1326b",
+      "name": "USB camera / Android camera permission and consent for the selected attachment only.",
       "type": "definition",
       "widget_type": "button",
-      "description": "USB camera / Access belongs to the selected camera attachment only.. Native button in CameraAccessRow; inspect the mounted page for its current state and exact instance.",
+      "description": "USB camera / Android camera permission and consent for the selected attachment only.. Native button in CameraAccessRow; inspect the mounted page for its current state and exact instance.",
       "open_path": "/home",
       "mounted": false,
       "source": "DeviceAccessUi.kt",
-      "definition_id": "59e64958d8ee"
+      "definition_id": "d425b5a1326b"
     },
     {
       "path": "/home/definitions/cameraaccessrow/camera-one-permission-for-photos-video-and-vin-scanning~bb0ee99d3d1d",
@@ -2442,17 +2442,6 @@
       "mounted": false,
       "source": "MainActivity.kt",
       "definition_id": "928a69a2bec9"
-    },
-    {
-      "path": "/settings/voice/definitions/settingsheet/local-playback-voice-and-speech-speed-on-this-phone~08b3ce031a51",
-      "name": "Local playback / Voice and speech speed on this phone",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Local playback / Voice and speech speed on this phone. Native button in SettingSheet; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/voice",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "08b3ce031a51"
     },
     {
       "path": "/settings/definitions/settingsheet/listening-stops-before-applying-this-change~62da62b51739",

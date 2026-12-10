@@ -65,6 +65,18 @@ components:
     size: "56dp"
   icon-button:
     size: "48dp"
+  task-action:
+    size: "48dp"
+  task-action-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    size: "48dp"
+  task-action-icon:
+    size: "24dp"
+  setting-row:
+    height: "80dp"
+  choice-row:
+    height: "80dp"
   composer:
     backgroundColor: "{colors.surface-container}"
     textColor: "{colors.on-surface}"
@@ -97,14 +109,14 @@ outline when Android disables animations; it never activates the widget.
 
 The owner selected this direction as «На ходу» in the original Russian-language prototype on 2026-12-06. That name records historical provenance; the owner changed the product to English-first on 2026-12-07.
 
-GarageAid places English conversation on a quiet native Android canvas. Cobalt identifies the action in focus; white space and restrained tonal containers keep answers readable while capture, device and management operations remain available through focused controls.
+GarageAid places English task views on a quiet native Android canvas. Cobalt identifies primary actions and selection; white space, readable rows and restrained tonal containers keep records and choices clear. Personal and Workshop share focused pages, a stable top bar and consistent icon actions.
 
-This system records the Compose implementation in `android/app/src/main/java/com/bluegrain/garageaid/GarageAidUi.kt` and `MainActivity.kt`. Approved browser prototypes establish the direction; native source establishes these tokens. Dimensions use Android dp and type uses sp through Material 3, not browser pixels.
+This system records the Compose implementation in `android/app/src/main/java/com/bluegrain/garageaid/GarageAidUi.kt`, `TaskAction.kt`, `DeviceAccessUi.kt`, `SettingsUi.kt`, `WorkbenchUi.kt` and `MainActivity.kt`. Approved browser prototypes establish the direction; native source establishes these tokens. Dimensions use Android dp and type uses sp through Material 3, not browser pixels.
 
 **Key Characteristics:**
-- Conversation before management controls.
+- One task per page, with readable information and explicit actions.
 - Cobalt focus with pale tonal selection.
-- Center-focused circular actions with short English voice hints.
+- Shared circular task actions with English accessible names and contextual hints.
 - Native app bars, dialogs, menus and form controls.
 - Real local media with explicit attachment and sending actions.
 
@@ -120,7 +132,7 @@ Cobalt (`primary`) fills the focused action and primary buttons; `on-primary` su
 
 Paper (`surface`) supplies the background and surface roles. Ink (`on-surface`) carries primary content; muted slate (`on-surface-variant`) carries metadata and secondary hints. Cool containers (`surface-container`, `surface-container-low`) and `outline-variant` provide restrained grouping. Error color is reserved for errors; confirmation and recording banners currently inherit Material 3 error-container defaults.
 
-The `dark-*` entries are the explicit dark scheme selected by `isSystemInDarkTheme()`. Background and surface share the same value in each scheme. Material roles not explicitly assigned in `GarageAidLight` or `GarageAidDark`, including error containers, remain library defaults; they are not independently specified here.
+The `dark-*` entries are the explicit dark scheme selected by the app appearance preference; System follows `isSystemInDarkTheme()`, while Light and Dark override it. Background and surface share the same value in each scheme. Material roles not explicitly assigned in `GarageAidLight` or `GarageAidDark`, including error containers, remain library defaults; they are not independently specified here.
 
 **The Semantic Color Rule.** Use `MaterialTheme.colorScheme` roles so both source schemes remain connected to the same components.
 
@@ -146,11 +158,11 @@ The application calls `MaterialTheme` without a custom `Typography`, inheriting 
 
 The app fills the available window inside system-bar and IME insets. Main content normally uses the page spacing token for horizontal insets. Conversation messages have page-sized gaps; configuration groups use the group token. Rows expose labels and current values in one vertical hierarchy.
 
-Phones request fixed portrait orientation in `MainActivity.onCreate` through the default orientation resource. The `sw600dp` resource restores unspecified orientation for larger screens; see [Android’s orientation guidance](https://developer.android.com/develop/adaptive-apps/cookbook/orientation-restriction). Turning a phone does not switch its app layout. At widths of at least `840dp`, `MainActivity` adds a Material `NavigationRail`. Smaller widths use the right-side navigation menu and the conversation's tools-only scrolling action strip. Management pages and asset detail provide Back in the page bar. The edge handle remains available on expanded screens for activity and Stop/Start access.
+The following conversation-layout details record the earlier shell; the current Personal and Workshop task shell is described below. Phones request fixed portrait orientation in `MainActivity.onCreate` through the default orientation resource. The `sw600dp` resource restores unspecified orientation for larger screens; see [Android’s orientation guidance](https://developer.android.com/develop/adaptive-apps/cookbook/orientation-restriction). Turning a phone does not switch its app layout. At widths of at least `840dp`, `MainActivity` adds a Material `NavigationRail`. Smaller widths use the right-side navigation menu and the conversation's tools-only scrolling action strip. Management pages and asset detail provide Back in the page bar. The edge handle remains available on expanded screens for activity and Stop/Start access.
 
 The conversation uses a lazy vertical list with automatic scrolling to recent content. User bubbles cap their width at `320dp`; assistant answers use the content width. File management uses Android Files. The conversation shows staged filenames as removable Material InputChips above its composer or action strip.
 
-The app bar is at least `72dp` tall, icon-button targets are `48dp`, and settings rows are at least `80dp` tall. Primary capture/new-dialog controls request a minimum `56dp` height. These are source dimensions, not a statement of complete accessibility validation.
+The current `WorkspaceTopBar` has a `56dp` minimum content height, plus existing system insets; standalone `PageBar` retains its `72dp` minimum. Task actions use the frontmatter task-action and task-action-icon sizes; settings, access and shared choice rows have the frontmatter row minimums and can grow with content. Task content is bounded to `720dp` with page insets. Compact Cars retains its existing record density. These are source dimensions, not a statement of complete accessibility validation.
 
 ## Elevation & Depth
 
@@ -158,7 +170,7 @@ Content is flat and grouped by space and tonal color. Custom conversation, setti
 
 ## Shapes
 
-Circular filled icon actions are the signature. The action strip focuses an `88dp` circle between `56dp` neighbors; each item occupies an `80dp` slot in a `104dp` row. The composer and search field use the composer radius. Selected dialogs and explicitly shaped primary controls use the container radius; media thumbnails use the thumbnail radius. User bubbles use `16dp` on three corners and the bubble-tail radius on the lower trailing corner.
+Circular icon actions are the signature; primary task actions use the native filled variant. The retained, unused legacy `ActionRail` focuses an `88dp` circle between `56dp` neighbors, with an `80dp` slot in a `104dp` row. Its action-focused and action-neighbor tokens describe that legacy component, not current task actions. The composer and search field use the composer radius. Selected dialogs and explicitly shaped primary controls use the container radius; media thumbnails use the thumbnail radius. User bubbles use `16dp` on three corners and the bubble-tail radius on the lower trailing corner.
 
 Icons are authored vector drawables in `android/app/src/main/res/drawable/ui_*.xml`, with rounded strokes from the approved prototype vocabulary. `GarageAidIcon` has a `24dp` default. Use the native drawable set consistently.
 
@@ -166,7 +178,21 @@ Icons are authored vector drawables in `android/app/src/main/res/drawable/ui_*.x
 
 ### Buttons
 
-Primary capture and new-dialog controls pair a native vector icon and short English label. Their explicitly shaped variants use the primary-button tokens and a minimum `56dp` height. Text buttons reveal secondary actions. Other buttons retain their Material default shape unless the source explicitly overrides it. Enabled state reflects the operation's runtime availability; retain the native disabled treatment.
+Regular task actions use `TaskAction`: one shared icon target and native vector size from the frontmatter. Primary actions use `FilledIconButton`; secondary actions use the native `IconButton`. Save, cancel, add, edit, capture, retry and delete share this geometry. Wrapper space can be larger without enlarging the icon button. Keep existing semantic colors and native disabled treatment; availability follows runtime locks.
+
+`TooltipBox` supplies the action hint; the icon carries the same accessible action name. Hover, keyboard focus and touch long press explain the control; a long press must not also execute it. Focus and AI pointing never activate an action. Use precise names such as “Save job status” and “Capture photo”.
+
+Icon-only applies to task actions. Keep navigation, choice rows, fields, filters, units, sources, status, consent and consequences readable. Hints supplement this information. Onboarding retains its own explanatory Continue / Finish controls and illustrated guide; it is not converted into a regular task form. The primary-button token remains for retained explicitly shaped controls and does not size `TaskAction`.
+
+**The Shared Action Rule.** Use the shared action component and dimensions for a task operation; do not invent a page-specific button size or replace decision text with an unexplained icon.
+
+### Focused task destinations
+
+Configuration and Cars supply the shared row and record language. `SettingRow`, `PreferenceChoice` and device-access rows retain readable titles, current values and supporting text, with content growth for native text scaling. Compact Cars keeps its full identity, selected-first behavior and distinct select/edit actions.
+
+Client contact details, linked cars and client work history have separate destinations. Jobs keep their work entries together and open a separate status editor with a choice and explicit save. Help owns guidance and recovery; About owns version/platform information. Voice assistance owns AI preference and availability, while Local playback owns Android voice speed/settings. These destinations retain the existing data and drafts; opening them does not apply a change.
+
+The ordinary `WorkspaceTopBar` keeps its current title, Back, Talk/Stop, Configuration and Pin behavior. Do not duplicate its navigation in the body. Native recording-limit and playback editors retain their labeled sliders; browser field proposals are not new native tokens.
 
 ### Onboarding is a separate flow — binding owner rule
 
@@ -209,8 +235,15 @@ setup, settings, device pickers and recovery:
   task actions are not additional app access buttons. Preserve the current top
   bar and the existing shared-camera, recording-lock and fallback contracts.
 
-This is the binding design target. The browser review demonstrates it with
-explicitly simulated states; this entry does not claim a native rollout.
+Native `DeviceAccessRow`, `PermissionAccessRow`, `CameraAccessRow` and
+`BluetoothAccessRow` now implement this shared pattern across configuration,
+setup and recovery. Missing or unqueryable device access stays unknown. A selected
+USB camera needs both app camera permission and consent for that attachment;
+there is no app-wide USB grant. A settings return refreshes observed status and
+retains the current draft; a grant never starts listening, capture or vehicle reads.
+Capture and access changes stay locked during recording/finalization as applicable.
+These source behaviors do not establish physical-device permission or hardware
+qualification. Browser access states remain explicitly simulated.
 
 ### Chips
 
@@ -225,6 +258,10 @@ Assistant messages sit directly on the surface. User text receives a pale accent
 The composer is a tonal pill holding a multiline `BasicTextField`, followed by a separate circular send button. The cursor is white in dark mode and uses on-surface in light mode. Android Back hides the keyboard, then returns to voice actions. It persists the current dialog draft and sends only when the app is awake and the text is nonblank. Dialog search uses a rounded `OutlinedTextField`, a tonal resting fill, a transparent resting border and cobalt focused border. Setting and naming dialogs use native outlined fields. No custom focus-ring, hover or error geometry is defined.
 
 ### Navigation
+
+Current Personal/Workshop navigation uses the shared top bar, task directory and full-width destination rows; each page owns one task. Onboarding remains an explicit separate guide destination.
+
+The current task shell is specified in “Personal and Workshop task shell” below. The following conversation-first navigation records the earlier implementation for context; it is superseded by that shell.
 
 The conversation fills the screen without a title bar or overflow button. Swiping left across its message area opens a right-side modal navigation menu; a 48×64dp edge target with a quiet handle provides a tap and accessibility alternative on compact screens. The menu contains conversation, dialogs, Files, vehicles, devices and configuration, followed by current activity and Stop/Start. A right swipe, outside tap, close button or Android Back dismisses it. Menu selection preserves the current dialog. Management pages keep their title and Back; Devices keeps its add action. Expanded screens retain the navigation rail. Configuration groups use flat icon/title/value rows and focused native dialogs.
 
@@ -244,7 +281,9 @@ Browse saved files is a full-width native button. The Attach files quick action
 opens the system multi-file picker. Staged filename
 chips state that files are local until the next question is sent.
 
-### Focused action strip
+### Focused action strip (legacy)
+
+`ActionRail` is retained as unused source. These historical interaction details do not apply to the current task shell.
 
 The conversation action strip uses a center-snapping horizontal `LazyRow`. Photo, video, voice, typing, file attachment and Cars share the ordered strip; navigation belongs to the menu. Scrolling changes focus without executing an action. Tapping a neighboring action scrolls it into focus; tapping the focused action activates it. Focus and the short caption update as the nearest icon crosses the center. Neighbor taps and release snaps use a 140 ms decelerating tween without an inertial approach; the focused circle changes size in 100 ms. Android Remove animations makes these transitions immediate. A moving strip cannot execute an action. A short action label and English voice hint appear above the strip in an opaque inverse-surface popup, including `«Garage Aid, photo»` with the default helper name. The popup overlays dialog text without reserving space or moving messages and controls. It dismisses after five seconds; changing the focused action or its command shows a fresh hint without unrelated state updates restarting the timer. It is suppressed while navigation is open and returns when navigation closes. Conversation and strip gestures have separate hit regions. Voice action copy changes with stopped, asleep and awake states. After setup, the stopped-state hint explains how to enable the microphone; finishing setup itself never starts listening.
 
@@ -270,19 +309,19 @@ See [file support and limits](docs/dialogs-and-media.md#system-files-and-documen
 ### Do:
 
 - **Do** use semantic native color roles and the inherited Material 3 type scale.
-- **Do** show the focused English voice hint above the strip as a five-second overlay without shifting the conversation.
+- **Do** give each task action an accessible English name and matching hint while keeping essential decision text visible.
 - **Do** retain page insets, quiet rows and native progressive disclosure.
 - **Do** distinguish local attachment from sending and identify the item before deletion.
 - **Do** use real local media in production and native vector icons for controls.
 
 ### Don't:
 
-- **Don't** execute an action merely because the strip scrolls into focus.
+- **Don't** execute an action merely because it receives focus, an explanatory long press or AI pointing.
 - **Don't** add another permanent management toolbar to the main conversation.
 - **Don't** replace native dimensions with browser prototype pixels.
 - **Don't** present generated preview media as a user's saved capture.
 
-Source limitations: this record describes source, not complete rendered verification. Tablet behavior, TalkBack, large-font layouts, dark-theme rendering and workshop acoustic performance require separate checks. Inherited Material defaults are intentionally not recast as custom app tokens.
+Source limitations: this record describes native source with scoped emulator verification recorded in [UI unification](docs/design/ui-unification.md#native-adoption), not complete device qualification. Full TalkBack, exhaustive large-font/dark-theme coverage, physical hardware and workshop acoustic performance require separate checks. Inherited Material defaults are intentionally not recast as custom app tokens.
 
 ## Shared OBD conversation views
 
@@ -301,8 +340,7 @@ See [the shared-view contract](docs/design/obd-shared-views.md).
 
 ## Independent car profiles
 
-Cars opens from the car icon in the conversation's bottom action strip or the
-navigation menu. Nonexpandable compact outlined rows show make/model, year and
+Cars opens from the Personal or Workshop task directory and explicit car links. Nonexpandable compact outlined rows show make/model, year and
 the full VIN when available. The selected row has a tonal fill, cobalt outline
 and check, and stays first. Tapping its identity selects it; tapping it again
 clears selection. Edit, car files and a single knowledge-status icon remain separate 48dp
@@ -360,7 +398,7 @@ adds explicit protection on every workspace; its checked state and Unpin UI labe
 make the state accessible. Explicit user navigation still takes precedence. No
 page renders a separate Stay here widget.
 
-The existing semantic colors, system typography, 48dp minimum controls, outlined
+The existing semantic colors, system typography, shared task actions, outlined
 fields, light/dark themes and compact car roster remain the native visual system.
 Workbench links use flat full-width rows with a title, supporting text and a
 trailing arrow. Home has no greeting, active-job list or New job action; Worklog

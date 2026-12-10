@@ -20,8 +20,14 @@ class UnifiedUiDeviceTest {
         instrumentation.runOnMainSync { GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest(route, explicit = true)) }; idle()
     }
     private fun tap(selector: BySelector) {
-        val node = device.wait(Until.findObject(selector), 5000) ?: error("Missing $selector")
-        (generateSequence(node) { it.parent }.firstOrNull { it.isClickable } ?: node).click(); idle()
+        repeat(4) {
+            try {
+                val node = device.wait(Until.findObject(selector), 5000) ?: error("Missing $selector")
+                val bounds = node.visibleBounds
+                device.click(bounds.centerX(), bounds.centerY()); idle(); return
+            } catch (_: StaleObjectException) { idle() }
+        }
+        error("Control did not settle: $selector")
     }
     private fun shot(name: String) {
         val variant = InstrumentationRegistry.getArguments().getString("unifiedVariant") ?: "phone"
@@ -42,7 +48,7 @@ class UnifiedUiDeviceTest {
             prefs.aiAccess = true; prefs.setConfiguredCamera("camera:0")
             GarageAidRuntime.state.value = GarageAidState(needsResume = true)
             activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-            idle()
+            idle(); SystemClock.sleep(6500) // Let the fixture-only offline notice finish before captures.
             navigate("permissions")
             listOf("Microphone", "Camera", "USB", "Bluetooth").forEach { title ->
                 val selector = By.descStartsWith("$title:")
@@ -68,10 +74,25 @@ class UnifiedUiDeviceTest {
             val dp = target.visibleBounds.width() / context.resources.displayMetrics.density
             assertTrue("48dp action target, observed $dp", dp in 47f..49f)
             assertFalse(device.hasObject(By.text("Save changes")))
+            target.longClick(); idle()
+            assertEquals("A long press explains without saving", "system", prefs.appearance)
+            device.pressBack(); idle()
             tap(By.desc("Save changes")); assertEquals("dark", prefs.appearance)
             navigate("tts"); shot("voice")
             assertFalse(device.hasObject(By.textStartsWith("Speech rate:")))
             navigate("playback"); assertNotNull(device.wait(Until.findObject(By.textStartsWith("Speech rate:")), 5000)); shot("playback")
+            val store = WorkshopStore(context, prefs.accountKey)
+            val client = WorkshopClient(UUID.randomUUID().toString(), "Avery Example", phone = "555 0100")
+            val job = WorkshopJob(UUID.randomUUID().toString(), "Service inspection", clientId = client.id)
+            store.update { it.copy(clients = listOf(client), jobs = listOf(job)) }
+            navigate("clients"); tap(By.text("Avery Example")); shot("client")
+            assertFalse(device.hasObject(By.desc("New job")))
+            tap(By.text("Linked cars")); shot("client-cars"); device.pressBack(); idle()
+            tap(By.text("Work history")); shot("client-history")
+            tap(By.text("Service inspection")); shot("job")
+            tap(By.text("Status")); shot("job-status")
+            tap(By.text("Completed")); tap(By.desc("Save job status"))
+            assertEquals("Completed", store.load().jobs.single().status)
             navigate("about"); assertNotNull(device.wait(Until.findObject(By.text("GarageAid ${BuildConfig.VERSION_NAME}")), 5000)); shot("about")
             assertFalse(device.hasObject(By.text("Open onboarding guide")))
             navigate("settings-help"); shot("help")

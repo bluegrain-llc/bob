@@ -13,6 +13,8 @@ import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -169,7 +171,17 @@ class MainActivity : ComponentActivity() {
         metricSession = savedInstanceState?.getString("garageaid-metric-session")
         showSettings = prefs.serverUrl.isBlank() || prefs.token.isBlank()
         enableEdgeToEdge()
-        setContent { @Suppress("UNUSED_VARIABLE") val revision = settingsRevision; GarageAidTheme(prefs.appearance) { GarageAidScreen() } }
+        setContent {
+            @Suppress("UNUSED_VARIABLE") val revision = settingsRevision
+            val dark = prefs.appearance == "dark" || prefs.appearance == "system" && isSystemInDarkTheme()
+            SideEffect {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark },
+                    navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark },
+                )
+            }
+            GarageAidTheme(prefs.appearance) { GarageAidScreen() }
+        }
         listCameras()
         resumeAfterStop()
     }
@@ -701,7 +713,6 @@ class MainActivity : ComponentActivity() {
                             Text(liveStatus, color = if (liveAvailable == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("Wake detection and device commands run on your phone.", style = MaterialTheme.typography.bodySmall)
                         }
-                        SettingRow(R.drawable.ui_play, "Local playback", "Voice and speech speed on this phone", { openPreference("playback") })
                         if(state.running) Text("Listening stops before applying this change.", style=MaterialTheme.typography.bodySmall)
                     }
                     "playback" -> {
