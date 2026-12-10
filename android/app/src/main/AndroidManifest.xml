@@ -37,6 +37,10 @@
             android:exported="true" android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS">
             <intent-filter><action android:name="android.content.action.DOCUMENTS_PROVIDER" /></intent-filter>
         </provider>
+        <provider android:name=".CarFilesDocumentsProvider" android:authorities="com.bluegrain.garageaid.carfiles"
+            android:exported="true" android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter><action android:name="android.content.action.DOCUMENTS_PROVIDER" /></intent-filter>
+        </provider>
         <service android:name=".ObdMonitoringService" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <service android:name=".ObdScriptService" android:exported="false" android:isolatedProcess="true" android:process=":obdscript" />
         <service android:name=".GarageAidService" android:exported="false" android:foregroundServiceType="microphone|camera|mediaProjection|dataSync" />
