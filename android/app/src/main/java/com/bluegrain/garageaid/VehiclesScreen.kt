@@ -175,6 +175,7 @@ import java.util.UUID
     fun back() { if (!busy) when { editorId != null -> onBack(); knowledgeId != null -> knowledgeId = null; else -> onBack() } }
     // Retain the editor and any save in progress, but dispose acquisition while another screen covers Cars.
     if (!foreground) return
+    if(editorId != null && !scanning && candidate == null) UiLocation("${UiFilesystem.basePath()}/editor", "Add or edit the current car profile; drafts survive navigation and saving validates the fields.")
     val filesCar = cars.firstOrNull { it.id == filesId }
     if (filesCar != null && !scanning) {
         CarFilesScreen(prefs, filesCar) { filesId = null }

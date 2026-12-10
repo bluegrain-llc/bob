@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.update
 data class GarageAidState(
     val helperName: String = AssistantName.DEFAULT,
     val voiceFallback: Boolean = false,
+    val uiProtocolAvailable: Boolean = false,
+    val uiProtocolAccount: String = "",
     val textOnly: Boolean = false,
     val recovery: RecoveryRequest? = null,
     val recoveryHistory: List<RecoveryRequest> = emptyList(),

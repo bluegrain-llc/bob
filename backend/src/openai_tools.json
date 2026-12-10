@@ -1740,5 +1740,93 @@
         "additionalProperties": false
       }
     }
+  },
+  {
+    "tool": "app.ui",
+    "function": {
+      "type": "function",
+      "name": "app_ui",
+      "description": "Discover the native UI as directories (pages) and typed widgets with full paths and explanations. List/read/search by name or description, open a page, point with an animated highlight, or use native click/edit/scroll. Inspect before acting; refresh stale revisions. Local consent stays on the phone. Never dump the catalog into the prompt.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "list",
+              "read",
+              "search",
+              "open",
+              "point",
+              "act"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "description": "Full absolute UI path. Start with /; reuse paths returned by discovery.",
+            "maxLength": 512
+          },
+          "query": {
+            "type": "string",
+            "description": "Search words; empty outside search.",
+            "maxLength": 200
+          },
+          "search_by": {
+            "type": "string",
+            "enum": [
+              "name",
+              "description",
+              "both"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor from the previous result, or empty.",
+            "maxLength": 8
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Page size, from 1 to 50.",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "revision": {
+            "type": "string",
+            "description": "Exact current revision from discovery; required for point, act and opening dynamic entries. Empty for ordinary page navigation.",
+            "maxLength": 128
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "",
+              "click",
+              "long_click",
+              "set_text",
+              "set_value",
+              "scroll",
+              "custom"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "description": "Text or numeric value; for scroll: up, down, left or right. Empty otherwise.",
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "operation",
+          "path",
+          "query",
+          "search_by",
+          "cursor",
+          "limit",
+          "revision",
+          "action",
+          "value"
+        ],
+        "additionalProperties": false
+      }
+    }
   }
 ]

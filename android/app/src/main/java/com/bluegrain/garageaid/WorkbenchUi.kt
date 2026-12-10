@@ -48,6 +48,13 @@ import java.util.UUID
     var search by rememberSaveable(account, root) { mutableStateOf("") }
     var filter by rememberSaveable(account, root) { mutableStateOf("All") }
     DisposableEffect(account, root, route) { onTaskChanged(route); onDispose { onTaskChanged("") } }
+    if(route.isNotEmpty()) UiLocation("${UiFilesystem.basePath()}/$route", when(route) {
+        "client-form" -> "Edit a client's contact information. Save validates and keeps it on this phone."
+        "client" -> "Review the selected client's cars, contact information and work history."
+        "job-form" -> "Edit a job's title, client, car, status and notes."
+        "job" -> "Review a job, work entries and status."
+        else -> "Enter work performed, entry type and optional time before saving locally."
+    })
     val workshop = prefs.appView == AppView.WORKSHOP
     fun reload() { try { doc = store.load(); cars = VehicleStore(context, account).vehicles(); error = "" } catch (_: Exception) { error = "Could not open saved work. Your data is kept. Try again." } }
     LaunchedEffect(account, change) { reload() }
@@ -154,7 +161,7 @@ import java.util.UUID
 }
 
 @Composable internal fun WorkbenchRow(title: String, detail: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp), shape = androidx.compose.ui.graphics.RectangleShape) {
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).uiLink(title, "Open $title. $detail"), shape = androidx.compose.ui.graphics.RectangleShape) {
         Row(Modifier.padding(vertical = 12.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)

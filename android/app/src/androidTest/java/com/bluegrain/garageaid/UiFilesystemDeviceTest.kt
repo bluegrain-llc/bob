@@ -1,0 +1,215 @@
+package com.bluegrain.garageaid
+
+import android.content.Context
+import android.content.Intent
+import android.os.SystemClock
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.*
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.time.Instant
+import java.util.UUID
+
+/** The real production bridge drives real native pages. No accessibility service or model is mocked in it. */
+@RunWith(AndroidJUnit4::class)
+class UiFilesystemDeviceTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context get() = instrumentation.targetContext
+    private val device get() = UiDevice.getInstance(instrumentation)
+    private fun request(operation: String, path: String = "/", query: String = "", by: String = "both",
+        revision: String = "", action: String = "", value: String = "", cursor: String = "") = JSONObject()
+        .put("operation",operation).put("path",path).put("query",query).put("search_by",by).put("cursor",cursor)
+        .put("limit",50).put("revision",revision).put("action",action).put("value",value)
+    private fun call(prefs: GarageAidPreferences, args: JSONObject) = runBlocking { UiFilesystem.execute(prefs,args,"Open the requested screen and use the requested control") }
+    private fun entries(result: JSONObject) = result.getJSONArray("entries").let { a -> (0 until a.length()).map(a::getJSONObject) }
+    private fun listing(prefs: GarageAidPreferences): JSONObject {
+        val path = UiFilesystem.summary(prefs).getString("current_path")
+        return call(prefs,request("list",path))
+    }
+    private fun widget(prefs: GarageAidPreferences, name: String, type: String? = null): Pair<JSONObject,JSONObject> {
+        var cursor = ""
+        repeat(20) {
+            val result = call(prefs,request("list",UiFilesystem.summary(prefs).getString("current_path"),cursor=cursor))
+            entries(result).firstOrNull { it.getString("name") == name && (type == null || it.getString("type") == type) }?.let { return result to it }
+            if(result.isNull("next_cursor")) error("No native widget $name in $result")
+            cursor = result.getString("next_cursor")
+        }
+        error("Too many UI pages")
+    }
+    private fun act(prefs: GarageAidPreferences, name: String, action: String = "click", value: String = "", type: String? = null): JSONObject {
+        val (page,widget) = widget(prefs,name,type)
+        return call(prefs,request("act",widget.getString("path"),revision=page.getString("revision"),action=action,value=value))
+    }
+    private fun await(test: () -> Boolean) {
+        val end = SystemClock.uptimeMillis()+8000
+        while(!test() && SystemClock.uptimeMillis()<end) Thread.sleep(50)
+        assertTrue("Native UI did not reach the expected state",test())
+    }
+    private fun fixture(test: (GarageAidPreferences,MainActivity) -> Unit) {
+        val storage = context.getSharedPreferences("garageaid",Context.MODE_PRIVATE)
+        val previous = storage.all.toMap()
+        val previousRuntime = GarageAidRuntime.state.value
+        var activity: MainActivity? = null
+        val server = MockWebServer().apply {
+            dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = MockResponse().setHeader("Content-Type","application/json").setBody(when(request.path) {
+                    "/v1/access" -> "{\"ai\":true,\"plan\":\"paid\"}"
+                    "/v1/ui" -> "{\"protocol\":1,\"tool\":\"app.ui\",\"enabled\":true,\"operations\":[\"list\",\"read\",\"search\",\"open\",\"point\",\"act\"]}"
+                    "/v1/voice" -> "{\"gemini_live\":{\"available\":false}}"
+                    else -> "{}"
+                })
+            }
+            start()
+        }
+        var account = ""
+        try {
+            device.wakeUp(); device.executeShellCommand("wm dismiss-keyguard")
+            storage.edit().clear().commit()
+            val prefs = GarageAidPreferences(context)
+            prefs.saveServer(server.url("/").toString().trimEnd('/'),"ui-filesystem-fixture-${UUID.randomUUID()}")
+            account = prefs.accountKey
+            prefs.aiAccess = true; prefs.appView = AppView.PERSONAL; prefs.helperName = "Sam"
+            prefs.setConfiguredCamera("camera:0"); prefs.finishSetup()
+            GarageAidRuntime.state.value = GarageAidState(needsResume=true)
+            activity = instrumentation.startActivitySync(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as MainActivity
+            await { UiFilesystem.summary(prefs).getString("current_path") == "/home" }
+            await { GarageAidRuntime.state.value.uiProtocolAvailable }
+            device.waitForIdle()
+            test(prefs,activity)
+        } finally {
+            instrumentation.runOnMainSync { activity?.finish() }
+            val edit = storage.edit().clear()
+            previous.forEach { (k,v) -> when(v) { is String -> edit.putString(k,v); is Boolean -> edit.putBoolean(k,v); is Int -> edit.putInt(k,v); is Long -> edit.putLong(k,v); is Float -> edit.putFloat(k,v); is Set<*> -> edit.putStringSet(k,v.filterIsInstance<String>().toSet()) } }
+            edit.commit(); GarageAidRuntime.state.value = previousRuntime
+            if(account.isNotEmpty()) VinEntryStore(context,account).clear()
+            server.shutdown()
+        }
+    }
+    @Test fun uiFilesystemOpensRealPagesEditsAndSavesUsingNativeValidation() = fixture { prefs,_ ->
+        val root = call(prefs,request("list"))
+        assertTrue(entries(root).any { it.getString("path") == "/cars" })
+        assertFalse("Only top-level entries belong in the initial prompt",UiFilesystem.summary(prefs).toString().contains("Save car"))
+        assertTrue(call(prefs,request("open","/cars")).getBoolean("opened"))
+        act(prefs,"Add car")
+        await { UiFilesystem.summary(prefs).getString("current_path") == "/cars/editor" }
+        act(prefs,"Make","set_text","Honda","field")
+        act(prefs,"Model","set_text","Civic","field")
+        act(prefs,"Year","set_text","2020","field")
+        val (page,save) = widget(prefs,"Save car","button")
+        val before = VehicleStore(context,prefs.accountKey).vehicles().size
+        val point = call(prefs,request("point",save.getString("path"),revision=page.getString("revision")))
+        assertTrue(point.getBoolean("highlighted")); assertFalse(point.getBoolean("changed"))
+        assertEquals(before,VehicleStore(context,prefs.accountKey).vehicles().size)
+        Thread.sleep(250)
+        val dir = File(context.getExternalFilesDir(null),"ui-filesystem").apply { mkdirs() }
+        assertTrue(device.takeScreenshot(File(dir,"point-save-car.png")))
+        val accepted = call(prefs,request("act",save.getString("path"),revision=page.getString("revision"),action="click"))
+        assertTrue(accepted.getBoolean("accepted"))
+        await { VehicleStore(context,prefs.accountKey).vehicles().size == before+1 }
+        assertEquals("Civic",VehicleStore(context,prefs.accountKey).vehicles().last().model)
+        assertTrue(call(prefs,request("open","/settings/video-limits")).getBoolean("opened"))
+        val limits = listing(prefs)
+        assertTrue(entries(limits).all { it.getString("path").startsWith("/settings/video-limits/") && it.getString("description").isNotBlank() })
+    }
+    @Test fun uiFilesystemExportsNewControlsAndRejectsStaleDisabledPrivateAndConsentActions() = fixture { prefs,activity ->
+        var text by mutableStateOf("")
+        var count by mutableIntStateOf(0)
+        var progress by mutableFloatStateOf(.5f)
+        var enabled by mutableStateOf(false)
+        instrumentation.runOnMainSync {
+            activity.setContent { GarageAidTheme {
+                Column(Modifier.fillMaxSize().padding(24.dp)) {
+                    Button({count++}) { Text("New uncatalogued native action") }
+                    OutlinedTextField(text,{text=it},label={Text("Fixture value")})
+                    Slider(progress,{progress=it},modifier=Modifier.uiHelp("Adjust the fixture amount.","fixture-amount"))
+                    Checkbox(enabled,{enabled=it},modifier=Modifier.uiHelp("Toggle the fixture choice.","fixture-choice"))
+                    Button({count++},enabled=false) { Text("Disabled action") }
+                    OutlinedTextField("fixture-private-secret",{},label={Text("Private token")},visualTransformation=PasswordVisualTransformation())
+                    Button({count++},modifier=Modifier.uiHelp("Upload this fixture only after local review.",localConsent=true)) { Text("Upload fixture") }
+                }
+            } }
+        }
+        // Accessibility's cross-process cache can retain the replaced screen on API 35.
+        // Wait for the production semantic inventory that the assistant actually uses.
+        await { entries(listing(prefs)).any { it.getString("name") == "New uncatalogued native action" } }
+        val first = listing(prefs)
+        assertFalse(first.toString().contains("fixture-private-secret"))
+        val new = (entries(first).singleOrNull { it.getString("name") == "New uncatalogued native action" } ?: error("New control missing: $first"))
+        assertTrue(new.getString("description").isNotBlank())
+        call(prefs,request("point",new.getString("path"),revision=first.getString("revision")))
+        assertEquals(0,count)
+        call(prefs,request("act",new.getString("path"),revision=first.getString("revision"),action="click"))
+        assertEquals(1,count)
+        assertThrows(IllegalStateException::class.java) { call(prefs,request("act",new.getString("path"),revision=first.getString("revision"),action="click")) }
+        act(prefs,"Fixture value","set_text","A longer value: ñ 東京","field"); assertEquals("A longer value: ñ 東京",text)
+        val slider = (entries(listing(prefs)).singleOrNull { it.getString("type") == "slider" } ?: error("Slider missing: ${listing(prefs)}"))
+        val current = listing(prefs)
+        call(prefs,request("act",slider.getString("path"),revision=current.getString("revision"),action="set_value",value="0.75"))
+        assertEquals(.75f,progress,.001f)
+        assertThrows(IllegalStateException::class.java) { act(prefs,"Disabled action") }
+        val refused = act(prefs,"Upload fixture")
+        assertFalse(refused.getBoolean("accepted")); assertTrue(refused.getBoolean("requires_local_confirmation")); assertEquals(1,count)
+        assertThrows(IllegalArgumentException::class.java) { call(prefs,request("list","/home/../settings")) }
+    }
+    @Test fun uiFilesystemSearchesNamesDescriptionsAndPagesAndResolvesDynamicObdIdentity() = fixture { prefs,_ ->
+        assertTrue(entries(call(prefs,request("search",query="maximum recording duration",by="description"))).any { it.getString("path") == "/settings/video-limits" })
+        assertFalse(entries(call(prefs,request("search",query="maximum recording duration",by="name"))).any { it.getString("path") == "/settings/video-limits" })
+        assertTrue(entries(call(prefs,request("search",query="Save car",by="name"))).any { it.getString("type") == "definition" })
+        val cold = call(prefs,request("search",query="Duration",by="name"))
+        val definition = entries(cold).first { it.getString("type") == "definition" && it.getString("name") == "Duration" }
+        val unmounted = call(prefs,request("point",definition.getString("path"),revision=cold.getString("revision")))
+        assertFalse(unmounted.getBoolean("highlighted")); assertFalse(unmounted.getBoolean("changed"))
+        assertEquals("/settings/video-limits",unmounted.getString("open_path"))
+        val dialog = LocalLibrary(context,prefs).use { it.newSession("Filesystem OBD fixture").id }
+        val id = ObdTelemetry(context,prefs.accountKey).use { store ->
+            val id = store.create(dialog)
+            for(ecu in listOf("7E8","7E9")) store.append(id,JSONObject().put("request","010C").put("ecu",ecu).put("protocol",6)
+                .put("status","ok").put("observed_at",Instant.now().toString()).put("raw_reply","").put("origin","simulator")
+                .put("reading",JSONObject().put("value",if(ecu == "7E8") 850 else 1200).put("unit","rpm")))
+            store.state(id,"complete"); id
+        }
+        ObdMetricPreferences(context,prefs.accountKey).saveSession(id)
+        assertTrue(call(prefs,request("open","/diagnostics/metrics")).getBoolean("opened"))
+        await { entries(call(prefs,request("search","/diagnostics/metrics",query="Engine speed",by="name"))).count { it.optBoolean("dynamic") } >= 2 }
+        val matches = call(prefs,request("search","/diagnostics/metrics",query="Engine speed",by="name"))
+        val ecus = entries(matches).filter { it.optBoolean("dynamic") }
+        assertEquals(setOf("7E8","7E9"),ecus.map { it.getJSONObject("context").getString("ecu") }.toSet())
+        assertTrue(ecus.all { it.getString("path").contains(id) && it.getJSONObject("context").getString("session_id") == id })
+        val opened = call(prefs,request("open",ecus.first().getString("path"),revision=matches.getString("revision")))
+        assertTrue(opened.toString(),opened.getBoolean("opened"))
+        assertNull("Discovering and opening metrics must never start acquisition",ObdMonitoringService.active.value)
+    }
+    @Test fun uiFilesystemEveryOpenablePageAndSettingHasAWorkingNativeDestination() = fixture { prefs,_ ->
+        for(page in UiCatalog.available(false).filter { (it.route.isNotEmpty() || it.setting.isNotEmpty()) && it.route != "app-view" }) {
+            val result = call(prefs,request("open",page.path))
+            assertTrue("${page.path}: $result",result.getBoolean("opened"))
+            val children = entries(listing(prefs)).filter { it.optBoolean("mounted") }
+            assertTrue("Empty native page ${page.path}",children.isNotEmpty())
+            assertTrue(children.all { it.getString("path").startsWith('/') && it.getString("description").isNotBlank() })
+        }
+        call(prefs,request("open","/settings/app-view"))
+        val chooser = listing(prefs)
+        val workshop = entries(chooser).first { it.getString("type") == "button" && it.getString("name").startsWith("Workshop") }
+        call(prefs,request("act",workshop.getString("path"),revision=chooser.getString("revision"),action="click"))
+        assertEquals(AppView.WORKSHOP,prefs.appView)
+        assertTrue(call(prefs,request("open","/clients")).getBoolean("opened"))
+        assertTrue(entries(listing(prefs)).any { it.getString("name") == "Add client" })
+        assertNull(ObdMonitoringService.active.value)
+    }
+}

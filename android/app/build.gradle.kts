@@ -122,3 +122,10 @@ val rejectUnqualifiedObdRelease by tasks.registering {
     doLast { check(!requested) { "Production OBD script activation awaits provisioned trust and signed hardware qualification; use a qualification debug build" } }
 }
 tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(rejectUnqualifiedObdRelease) }
+
+// A new native widget or setting must enter discovery before any APK can be built.
+val verifyUiCatalog by tasks.registering(Exec::class) {
+    workingDir(rootProject.projectDir.parentFile)
+    commandLine("python3", "scripts/ui_catalog.py", "--check")
+}
+tasks.named("preBuild").configure { dependsOn(verifyUiCatalog) }

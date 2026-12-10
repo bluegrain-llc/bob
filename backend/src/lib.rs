@@ -50,6 +50,7 @@ mod toyota_did;
 mod toyota_legacy_read;
 mod toyota_vehicle;
 mod toyota_vin;
+mod ui_filesystem;
 mod vehicles;
 mod websocket;
 

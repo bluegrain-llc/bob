@@ -33,6 +33,7 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .merge(super::obd_telemetry::routes())
         .route("/v1/access", get(account_access))
+        .route("/v1/ui", get(ui_access))
         .route("/v1/voice", get(voice_configuration))
         .route("/v1/transcribe", post(transcription))
         .route("/v1/tools", post(direct_tool))
@@ -45,6 +46,11 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/v1/turns/{id}/cancel", post(cancel))
         .route("/v1/tool-results", post(tool_result))
         .route("/v1/configuration", get(configuration))
+}
+async fn ui_access(State(s): State<AppState>, Extension(u): Extension<Identity>) -> Json<Value> {
+    Json(
+        json!({"protocol":1,"tool":"app.ui","operations":["list","read","search","open","point","act"],"enabled":s.store.ai_enabled(&u.0),"catalog":"native_on_demand"}),
+    )
 }
 async fn account_access(
     State(s): State<AppState>,
@@ -641,7 +647,7 @@ pub(super) async fn run_turn(
         }
         let previous_results = {
             let db = s.store.0.lock().unwrap();
-            let mut statement=db.prepare("SELECT t.name,t.result,t.turn_id FROM tools t JOIN turns r ON t.owner=r.owner AND t.turn_id=r.id WHERE r.owner=?1 AND r.session=?2 AND r.status='complete' ORDER BY t.rowid DESC LIMIT 12").map_err(storage)?;
+            let mut statement=db.prepare("SELECT t.name,t.result,t.turn_id FROM tools t JOIN turns r ON t.owner=r.owner AND t.turn_id=r.id WHERE r.owner=?1 AND r.session=?2 AND r.status='complete' AND t.name!='app.ui' ORDER BY t.rowid DESC LIMIT 12").map_err(storage)?;
             let mut rows = statement
                 .query_map(params![u.0, session], |r| {
                     Ok((
@@ -677,13 +683,23 @@ pub(super) async fn run_turn(
                         .ok_or_else(gemini_live::unavailable)?,
                     live_events.ok_or_else(gemini_live::unavailable)?,
                     b.id,
+                    openai::tools(&json!({"configuration_dialog":config_session,"device_context":b.device_context}).to_string())?
+                        .into_iter().find(|function| function["name"] == "app_ui"),
                 )
                 .await?,
             )
         } else {
             None
         };
-        for step in 0..=6 {
+        // Revisioned form editing needs discovery between field changes. Keep
+        // domain actions at their existing limit even when UI discovery is available.
+        let max_steps = if b.device_context["capabilities"]["ui_filesystem"] == true {
+            20
+        } else {
+            6
+        };
+        let mut domain_actions = 0;
+        for step in 0..=max_steps {
             let prompt = json!({"history":history,"question":text,"attachments":references,"previous_tool_results":previous_results,"tool_results":results,"device_context":b.device_context,"configuration_dialog":config_session,"settings":settings}).to_string();
             let raw = if let Some(live) = live.as_mut() {
                 let output = live
@@ -738,7 +754,10 @@ pub(super) async fn run_turn(
             if output.tool == "none" {
                 break;
             }
-            if step == 6 {
+            if output.tool != "app.ui" {
+                domain_actions += 1;
+            }
+            if step == max_steps || domain_actions > 6 {
                 return Err(ApiError::new(
                     StatusCode::UNPROCESSABLE_ENTITY,
                     "tool_limit",
@@ -746,6 +765,11 @@ pub(super) async fn run_turn(
                 ));
             }
             let args: Value = serde_json::from_str(&output.arguments).map_err(|_| invalid())?;
+            let args = if output.tool == "app.ui" {
+                super::ui_filesystem::canonicalize(args)
+            } else {
+                args
+            };
             if !args.is_object() || output.arguments.len() > 32_000 {
                 return Err(invalid());
             }
@@ -794,6 +818,7 @@ pub(super) async fn run_turn(
                 continue;
             }
             let capture_capability = match output.tool.as_str() {
+                "app.ui" => Some("ui_filesystem"),
                 "app.navigate" | "vehicles.list" | "vehicles.draft" | "vehicles.save"
                 | "vehicles.select" | "workshop.query" => Some("workbench"),
                 "knowledge.query" | "knowledge.report" => Some("car_knowledge"),
@@ -809,6 +834,17 @@ pub(super) async fn run_turn(
                 "capture.video_stop" => Some("video_stop"),
                 _ => None,
             };
+            if output.tool == "app.ui"
+                && !matches!(args["operation"].as_str(), Some("list" | "read" | "search"))
+                && !results.iter().any(|r| {
+                    r["tool"] == "app.ui"
+                        && matches!(r["operation"].as_str(), Some("list" | "read" | "search"))
+                        && r["result"].get("error").is_none()
+                })
+            {
+                results.push(json!({"tool":"app.ui","operation":args["operation"],"result":{"error":"First use app_ui list, read or search in THIS question. Historical UI paths, definitions and revisions are stale. Discover the current page, then open the returned ordinary directory and inspect its mounted widgets."}}));
+                continue;
+            }
             if capture_capability.is_some_and(|cap| b.device_context["capabilities"][cap] != true)
                 || output.tool == "obd.present"
                     && args["focus"].is_object()
@@ -969,7 +1005,7 @@ pub(super) async fn run_turn(
                         params![u.0, tool_id, outcome.to_string()],
                     )
                     .map_err(storage)?;
-                results.push(json!({"tool":output.tool,"result":outcome,"guide_changed":output.tool == "obd.guide" && args["operation"] != "status"}));
+                results.push(json!({"tool":output.tool,"operation":args["operation"],"result":outcome,"guide_changed":output.tool == "obd.guide" && args["operation"] != "status"}));
                 continue;
             }
             if result.get("device_action").is_some() {
@@ -980,6 +1016,16 @@ pub(super) async fn run_turn(
         }
         if answer.trim().is_empty() {
             answer = "Action prepared".into();
+        }
+        if let Some(failure) = super::ui_filesystem::last_failure(&results) {
+            let detail = failure["message"]
+                .as_str()
+                .or_else(|| failure["error"].as_str())
+                .unwrap_or("Rediscover the current page before trying again.");
+            answer = format!(
+                "I couldn't complete the UI action. {} Your earlier accepted actions are kept.",
+                detail.chars().take(400).collect::<String>()
+            );
         }
         let mut assistant_search_row = None;
         let mut response = json!({"request_id":b.id,"session_id":b.session_id,"revision":b.revision,"transcript":text,"answer":answer,"action":action,"voice_provider":if live_requested { "GEMINI_LIVE" } else { "LOCAL" }});
@@ -1367,7 +1413,8 @@ fn execute_tool(
     if is_config
         && matches!(
             name,
-            "app.navigate"
+            "app.ui"
+                | "app.navigate"
                 | "vehicles.list"
                 | "vehicles.draft"
                 | "vehicles.save"
@@ -1384,11 +1431,15 @@ fn execute_tool(
         return Err(invalid());
     }
     match name {
-        "app.navigate" | "vehicles.list" | "vehicles.draft" | "vehicles.save"
+        "app.ui" | "app.navigate" | "vehicles.list" | "vehicles.draft" | "vehicles.save"
         | "vehicles.select" | "workshop.query"
             if turn_id.is_some() && !is_config =>
         {
-            validate_workbench_tool(name, args)?;
+            if name == "app.ui" {
+                super::ui_filesystem::validate(args)?;
+            } else {
+                validate_workbench_tool(name, args)?;
+            }
             let mut result = device_action(name, args, revision);
             result["device_action"]["confirmed_user_text"] = json!(user_text);
             Ok(result)
@@ -2082,7 +2133,7 @@ fn record_capture_result(s: &AppState, owner: &str, b: &ToolResult) -> Result<bo
     }
     match pending.action["name"].as_str() {
         Some(
-            "app.navigate" | "vehicles.list" | "vehicles.draft" | "vehicles.save"
+            "app.ui" | "app.navigate" | "vehicles.list" | "vehicles.draft" | "vehicles.save"
             | "vehicles.select" | "workshop.query",
         ) => {
             if !b.result.is_object() {

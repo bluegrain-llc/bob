@@ -89,6 +89,8 @@ jobs:
         with:
           path: android/app/src/main/assets/vosk-model-small-en-us-0.15
           key: vosk-en-us-${{ hashFiles('scripts/fetch-model.sh') }}
+      - name: Require the configured backend UI tool before publishing the app
+        run: python3 scripts/check_ui_service.py
       - name: Build release APK and bundle
         run: |
           python3 scripts/android_connection.py

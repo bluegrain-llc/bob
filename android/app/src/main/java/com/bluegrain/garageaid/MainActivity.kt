@@ -18,6 +18,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -187,12 +188,22 @@ class MainActivity : ComponentActivity() {
         listHeadsets()
         listCameras()
         refreshFiles()
+        UiFilesystem.attach(this, prefs.accountKey, {
+            UiCatalog.forRoute(page, setting)?.path ?: if(showHelperSetup) "/setup" else "/$page"
+        }, { target ->
+            if(target.setting.isNotEmpty()) { setting = null; navigate("configuration"); setting = target.setting }
+            else { setting = null; navigate(target.route) }
+        })
         // Rotation and background/foreground transitions attach to the same running service.
         if (initialLaunch) {
             initialLaunch = false
             val state = GarageAidRuntime.state.value
             if (prefs.wanted && !state.running && selected.isNotEmpty() && !showHelperSetup && !showSettings && !state.needsResume) requestStart()
         }
+    }
+    override fun onPause() {
+        UiFilesystem.detach(this)
+        super.onPause()
     }
     private fun hasRequiredPermissions(): Boolean = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
         (!prefs.source.startsWith("headset:") || headsetPermissions().all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED })
@@ -357,11 +368,29 @@ class MainActivity : ComponentActivity() {
         }
     }
     @Composable private fun GarageAidScreen() {
+        val highlight = MaterialTheme.colorScheme.primary.toArgb()
+        val highlightSurface = MaterialTheme.colorScheme.surface.toArgb()
+        SideEffect { UiFilesystem.highlightColor = highlight; UiFilesystem.highlightSurface = highlightSurface }
+
         var aiEnabled by remember(prefs.accountKey) { mutableStateOf(prefs.aiAccess) }
         LaunchedEffect(prefs.accountKey) {
             val client = BackendClient(prefs)
-            try { prefs.aiAccess = JSONObject(client.json("/v1/access")).optBoolean("ai"); aiEnabled = prefs.aiAccess; settingsRevision++ }
-            catch (_: Exception) { /* Keep the last verified account capability while offline. */ }
+            val account = prefs.accountKey
+            GarageAidRuntime.state.update { it.copy(uiProtocolAvailable = false, uiProtocolAccount = account) }
+            try {
+                val access = JSONObject(client.json("/v1/access"))
+                if(prefs.accountKey != account) return@LaunchedEffect
+                prefs.aiAccess = access.getBoolean("ai"); aiEnabled = prefs.aiAccess; settingsRevision++
+                val ui = JSONObject(client.json("/v1/ui"))
+                val operations = ui.getJSONArray("operations").let { a -> (0 until a.length()).map(a::getString).toSet() }
+                check(ui.getInt("protocol") == 1 && ui.getString("tool") == "app.ui" &&
+                    operations.containsAll(setOf("list","read","search","open","point","act")) &&
+                    (!prefs.aiAccess || ui.getBoolean("enabled")))
+                if(prefs.accountKey == account) GarageAidRuntime.state.update { it.copy(uiProtocolAvailable = true, uiProtocolAccount = account) }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) {
+                if(prefs.accountKey == account) GarageAidRuntime.status("UI assistance could not verify the server. Check the connection or update the server, then reopen GarageAid. Your saved work and touch controls are available.")
+            }
             finally { client.close() }
         }
         var view by remember(prefs.accountKey) { mutableStateOf(prefs.appView) }
@@ -645,7 +674,8 @@ class MainActivity : ComponentActivity() {
                         } else {
                         Text("English · Android system voice")
                         Text("Speech rate: ${"%.1f".format(rate)}×")
-                        Slider(value=rate,onValueChange={rate=it},valueRange=0.5f..2f,steps=14)
+                        Slider(value=rate,onValueChange={rate=it},valueRange=0.5f..2f,steps=14,
+                            modifier=Modifier.uiHelp("Set local spoken answer speed from 0.5 to 2 times normal. Apply keeps the change.", "speech-rate", name="Speech rate"))
                         TextButton(onClick={runCatching { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }.onFailure { GarageAidRuntime.status("Open Android text-to-speech settings") }}){Text("Voice in Android settings")}
                         }
                         if(state.running)Text("GarageAid will stop before applying changes.",style=MaterialTheme.typography.bodySmall)
@@ -653,9 +683,11 @@ class MainActivity : ComponentActivity() {
                     "limits" -> {
                         Text("Recording stops when either limit is reached.")
                         Text("Duration: $seconds seconds")
-                        Slider(seconds.toFloat(),{seconds=it.toInt()},valueRange=5f..120f,steps=114)
+                        Slider(seconds.toFloat(),{seconds=it.toInt()},valueRange=5f..120f,steps=114,
+                            modifier=Modifier.uiHelp("Set maximum video recording duration from 5 to 120 seconds. Apply keeps the change.", "duration", name="Duration"))
                         Text("File size: $mib MB")
-                        Slider(mib.toFloat(),{mib=it.toInt()},valueRange=5f..200f,steps=194)
+                        Slider(mib.toFloat(),{mib=it.toInt()},valueRange=5f..200f,steps=194,
+                            modifier=Modifier.uiHelp("Set maximum video recording size from 5 to 200 megabytes. Apply keeps the change.", "file-size", name="File size"))
                         if(state.activity!=InteractionActivity.IDLE)Text("Wait for the current action to finish.",style=MaterialTheme.typography.bodySmall)
                     }
                     else -> {

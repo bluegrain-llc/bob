@@ -87,6 +87,10 @@ components:
 
 # Design System: GarageAid Android
 
+Native assistant discovery and interaction use the [UI filesystem contract](docs/design/ui-filesystem.md).
+Pointing draws two non-intercepting pulses around the current widget, or a static
+outline when Android disables animations; it never activates the widget.
+
 ## Overview
 
 **Creative North Star: "On the go"**

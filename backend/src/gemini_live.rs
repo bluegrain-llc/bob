@@ -11,7 +11,9 @@ use tokio_tungstenite::{
 
 pub(super) struct Session {
     socket: WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>,
-    pending: Option<String>,
+    pending: Option<(String, String)>,
+    typed_ui: bool,
+    suppress_audio: bool,
     sent_images: usize,
     pub transcript: String,
     spoken: String,
@@ -36,21 +38,31 @@ pub(super) fn unavailable() -> ApiError {
     )
 }
 
-fn setup(config: &GeminiLiveConfig) -> Value {
+fn setup(config: &GeminiLiveConfig, ui_function: Option<&Value>) -> Value {
     // Reuse the tool policy, replacing only the JSON-only presentation contract.
     let policy = include_str!("garageaid_instructions.txt").replace(
         "Use only JSON with this schema: answer, tool (none for an answer), arguments (a JSON object encoded as a string).",
-        "Reply with speech, without JSON. For actions call only garageaid_action with tool and arguments (a JSON object encoded as a string). Wait for the function result before answering. Do not claim an action succeeded until its result arrives. The question text in context is an approximate local hint; use the user's audio as the primary question. Do not speak technical context.",
+        "Reply with speech, without JSON. For native UI actions use app_ui when declared, with all nine named arguments from its schema. For other actions call garageaid_action with tool and arguments (a JSON object encoded as a string). Wait for the function result before answering. Do not claim an action succeeded until its result arrives. The question text in context is an approximate local hint; use the user's audio as the primary question. Do not speak technical context.",
     );
     let grounding = "Visual grounding: You do not have a continuous camera stream. Every GarageAid request starts a new Live session. History and previous_tool_results are text and metadata only, not visible images. Never claim to see an object from those descriptions. For a request to inspect what the user is pointing at now, retake, or recheck the current scene, call garageaid_action with tool capture.photo and arguments {} in THIS request before answering, even when history contains an earlier successful capture. For a saved-photo question, reopen that photo with media.view_photo if its image is absent. Only describe actual image bytes supplied in this session, including images inside the matching function response. A previous assistant identification can be wrong; never use it as visual evidence. If no usable image is available, say so without inventing an object. Do not say you took a new photo until this request's capture result confirms it.";
-    json!({"setup":{
+    let mut value = json!({"setup":{
         "model":format!("models/{}", config.model),
         "generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":config.voice}}}},
         "systemInstruction":{"parts":[{"text":grounding},{"text":policy}]},
         "inputAudioTranscription":{},"outputAudioTranscription":{},
         "realtimeInputConfig":{"automaticActivityDetection":{"disabled":true}},
         "tools":[{"functionDeclarations":[{"name":"garageaid_action","description":"Request an allowed GarageAid action. Tool names and restrictions are listed in the system instructions.","behavior":"BLOCKING","parameters":{"type":"OBJECT","properties":{"tool":{"type":"STRING"},"arguments":{"type":"STRING"}},"required":["tool","arguments"]}}]}]
-    }})
+    }});
+    if let Some(function) = ui_function {
+        value["setup"]["tools"][0]["functionDeclarations"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({
+                "name":"app_ui", "description":function["description"], "behavior":"BLOCKING",
+                "parametersJsonSchema":function["parameters"]
+            }));
+    }
+    value
 }
 
 impl Session {
@@ -58,6 +70,7 @@ impl Session {
         config: &GeminiLiveConfig,
         events: tokio::sync::mpsc::Sender<Value>,
         request_id: Uuid,
+        ui_function: Option<Value>,
     ) -> Result<Self, ApiError> {
         if !model_output::valid_model(&config.model, "gemini-")
             || config.voice.is_empty()
@@ -84,6 +97,8 @@ impl Session {
         let mut session = Self {
             socket,
             pending: None,
+            typed_ui: ui_function.is_some(),
+            suppress_audio: false,
             sent_images: 0,
             transcript: String::new(),
             spoken: String::new(),
@@ -91,7 +106,7 @@ impl Session {
             events,
             request_id,
         };
-        session.send(setup(config)).await?;
+        session.send(setup(config, ui_function.as_ref())).await?;
         let response = session.message().await?;
         if response.get("setupComplete").is_none() {
             return Err(failed());
@@ -163,8 +178,15 @@ impl Session {
         if pending.is_none() && !parts.is_empty() {
             self.send(json!({"clientContent":{"turns":[{"role":"user","parts":parts}],"turnComplete":first && wav.is_none()}})).await?;
         }
-        if let Some(id) = pending {
+        if let Some((id, name)) = pending {
             let mut context: Value = serde_json::from_str(prompt).map_err(|_| failed())?;
+            let suppress = context["tool_results"]
+                .as_array()
+                .is_some_and(|results| super::ui_filesystem::last_failure(results).is_some());
+            if suppress != self.suppress_audio {
+                self.spoken.clear();
+            }
+            self.suppress_audio = suppress;
             // This connection already has the question and history. Send only
             // updated context/results rather than billing for the history twice.
             if let Some(object) = context.as_object_mut() {
@@ -178,8 +200,7 @@ impl Session {
                     object.remove(key);
                 }
             }
-            let mut response =
-                json!({"id":id,"name":"garageaid_action","response":{"context":context}});
+            let mut response = json!({"id":id,"name":name,"response":{"context":context}});
             if !parts.is_empty() {
                 // Keep the returned images in the matching tool result. A separate
                 // user-content update can leave the resumed tool call without them.
@@ -222,7 +243,9 @@ impl Session {
                 if self.spoken.len() > 16_000 {
                     return Err(failed());
                 }
-                self.events.send(json!({"type":"voice_text","request_id":self.request_id,"text":self.spoken})).await.map_err(|_| failed())?;
+                if !self.suppress_audio {
+                    self.events.send(json!({"type":"voice_text","request_id":self.request_id,"text":self.spoken})).await.map_err(|_| failed())?;
+                }
             }
             if let Some(parts) = content["modelTurn"]["parts"].as_array() {
                 for part in parts {
@@ -239,31 +262,43 @@ impl Session {
                         if bytes.len() % 2 != 0 || self.audio_bytes > 5_760_000 {
                             return Err(failed());
                         }
-                        for chunk in bytes.chunks(24000) {
+                        for chunk in bytes.chunks(24000).filter(|_| !self.suppress_audio) {
                             self.events.send(json!({"type":"audio","request_id":self.request_id,"sample_rate":24000,"data":BASE64_STANDARD.encode(chunk)})).await.map_err(|_| failed())?;
                         }
                     }
                 }
             }
             if let Some(calls) = message["toolCall"]["functionCalls"].as_array() {
-                if calls.len() != 1 || calls[0]["name"] != "garageaid_action" {
+                if calls.len() != 1
+                    || (calls[0]["name"] != "garageaid_action"
+                        && !(self.typed_ui && calls[0]["name"] == "app_ui"))
+                {
                     return Err(failed());
                 }
                 let call = &calls[0];
-                self.pending = Some(
+                self.pending = Some((
                     call["id"]
                         .as_str()
                         .filter(|id| !id.is_empty())
                         .ok_or_else(failed)?
                         .into(),
-                );
-                let tool = call["args"]["tool"]
-                    .as_str()
-                    .filter(|name| *name != "none")
-                    .ok_or_else(failed)?;
-                let arguments: Value =
+                    call["name"].as_str().ok_or_else(failed)?.into(),
+                ));
+                let typed_ui = call["name"] == "app_ui";
+                let tool = if typed_ui {
+                    "app.ui"
+                } else {
+                    call["args"]["tool"]
+                        .as_str()
+                        .filter(|name| *name != "none")
+                        .ok_or_else(failed)?
+                };
+                let arguments: Value = if typed_ui {
+                    call["args"].clone()
+                } else {
                     serde_json::from_str(call["args"]["arguments"].as_str().ok_or_else(failed)?)
-                        .map_err(|_| failed())?;
+                        .map_err(|_| failed())?
+                };
                 if !arguments.is_object() {
                     return Err(failed());
                 }
