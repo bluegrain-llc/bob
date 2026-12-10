@@ -579,6 +579,10 @@ async fn ui_filesystem_live_voice_discovers_opens_points_and_edits_through_authe
 async fn ui_filesystem_legacy_voice_fills_only_unused_discovery_arguments() {
     ui_filesystem_round_trip("ui-filesystem-legacy").await;
 }
+#[tokio::test]
+async fn ui_filesystem_failed_action_cannot_be_announced_as_success() {
+    ui_filesystem_round_trip("ui-filesystem-failed").await;
+}
 async fn ui_filesystem_round_trip(mode: &'static str) {
     let provider = LiveProvider::new(mode).await;
     let f = provider.fixture().await;
@@ -602,13 +606,24 @@ async fn ui_filesystem_round_trip(mode: &'static str) {
         assert_eq!(action["action"]["name"], "app.ui");
         assert_eq!(action["action"]["arguments"]["operation"], operation);
         assert_eq!(action["action"]["confirmed_user_text"], body["text"]);
-        let receipt = json!({"ui_receipt":operation,"path":"/cars/editor/make","revision":"native-current","opened":operation=="open","highlighted":operation=="point","accepted":operation=="act"});
+        let receipt = json!({"ui_receipt":operation,"path":"/cars/editor/make","revision":"native-current","opened":operation=="open","highlighted":operation=="point","accepted":operation=="act" && mode != "ui-filesystem-failed","message":"The fixture control is disabled."});
         ws_send(&mut socket, json!({"type":"tool_result","request":capture_result_body(&body,&action["action"],receipt)})).await;
     }
     loop {
         let result = ws_event(&mut socket).await;
         if result["type"] == "result" {
+            if mode == "ui-filesystem-failed" {
+                assert!(
+                    result["response"]["answer"]
+                        .as_str()
+                        .unwrap()
+                        .starts_with("I couldn't complete the UI action.")
+                );
+            }
             break;
+        }
+        if mode == "ui-filesystem-failed" {
+            assert!(!["audio", "voice_text"].contains(&result["type"].as_str().unwrap_or("")));
         }
         assert_ne!(result["type"], "error", "{result}");
     }

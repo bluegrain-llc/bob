@@ -171,6 +171,11 @@ class UiFilesystemDeviceTest {
         assertTrue(entries(call(prefs,request("search",query="maximum recording duration",by="description"))).any { it.getString("path") == "/settings/video-limits" })
         assertFalse(entries(call(prefs,request("search",query="maximum recording duration",by="name"))).any { it.getString("path") == "/settings/video-limits" })
         assertTrue(entries(call(prefs,request("search",query="Save car",by="name"))).any { it.getString("type") == "definition" })
+        val cold = call(prefs,request("search",query="Duration",by="name"))
+        val definition = entries(cold).first { it.getString("type") == "definition" && it.getString("name") == "Duration" }
+        val unmounted = call(prefs,request("point",definition.getString("path"),revision=cold.getString("revision")))
+        assertFalse(unmounted.getBoolean("highlighted")); assertFalse(unmounted.getBoolean("changed"))
+        assertEquals("/settings/video-limits",unmounted.getString("open_path"))
         val dialog = LocalLibrary(context,prefs).use { it.newSession("Filesystem OBD fixture").id }
         val id = ObdTelemetry(context,prefs.accountKey).use { store ->
             val id = store.create(dialog)

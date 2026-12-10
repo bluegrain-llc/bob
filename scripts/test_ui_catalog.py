@@ -44,6 +44,8 @@ class UiCatalogTest(unittest.TestCase):
         self.assertTrue(all(r['open_path']=='/settings' and '/configuration/' in r['path'] for r in rows))
         catalog = ui_catalog.catalog()['definitions']
         self.assertTrue(any(r['name']=='Add client' and r['open_path']=='/clients' for r in catalog))
+        self.assertTrue(any(r['name']=='Duration' and r['open_path']=='/settings/video-limits' for r in catalog))
+        self.assertFalse(any(r['source']=='MainActivity.kt' and '/settingsheet/' in r['path'] and r['open_path']=='/home' for r in catalog))
 
     def test_page_and_setting_routes_cannot_silently_escape_discovery(self):
         source = ui_catalog.ROOT/ui_catalog.SOURCE

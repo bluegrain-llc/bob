@@ -37,6 +37,21 @@ pub(crate) fn canonicalize(mut args: Value) -> Value {
     args
 }
 
+pub(crate) fn last_failure(results: &[Value]) -> Option<&Value> {
+    let last = results.iter().rev().find(|entry| {
+        entry["tool"] == "app.ui"
+            && matches!(entry["operation"].as_str(), Some("open" | "point" | "act"))
+    })?;
+    let result = &last["result"];
+    let confirmed = match last["operation"].as_str() {
+        Some("open") => result["opened"] == true,
+        Some("point") => result["highlighted"] == true,
+        Some("act") => result["accepted"] == true,
+        _ => false,
+    };
+    (!confirmed).then_some(result)
+}
+
 pub(crate) fn validate(args: &Value) -> Result<(), ApiError> {
     let object = args.as_object().ok_or_else(invalid)?;
     let fields = [
@@ -150,5 +165,14 @@ mod tests {
         ] {
             assert!(validate(&canonicalize(args)).is_err());
         }
+    }
+    #[test]
+    fn discovery_does_not_hide_an_unconfirmed_action_but_recovery_clears_it() {
+        let mut results =
+            vec![json!({"tool":"app.ui","operation":"point","result":{"highlighted":false}})];
+        results.push(json!({"tool":"app.ui","operation":"list","result":{"entries":[]}}));
+        assert!(last_failure(&results).is_some());
+        results.push(json!({"tool":"app.ui","operation":"point","result":{"highlighted":true}}));
+        assert!(last_failure(&results).is_none());
     }
 }

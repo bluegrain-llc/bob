@@ -13,6 +13,7 @@ pub(super) struct Session {
     socket: WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>,
     pending: Option<(String, String)>,
     typed_ui: bool,
+    suppress_audio: bool,
     sent_images: usize,
     pub transcript: String,
     spoken: String,
@@ -97,6 +98,7 @@ impl Session {
             socket,
             pending: None,
             typed_ui: ui_function.is_some(),
+            suppress_audio: false,
             sent_images: 0,
             transcript: String::new(),
             spoken: String::new(),
@@ -178,6 +180,13 @@ impl Session {
         }
         if let Some((id, name)) = pending {
             let mut context: Value = serde_json::from_str(prompt).map_err(|_| failed())?;
+            let suppress = context["tool_results"]
+                .as_array()
+                .is_some_and(|results| super::ui_filesystem::last_failure(results).is_some());
+            if suppress != self.suppress_audio {
+                self.spoken.clear();
+            }
+            self.suppress_audio = suppress;
             // This connection already has the question and history. Send only
             // updated context/results rather than billing for the history twice.
             if let Some(object) = context.as_object_mut() {
@@ -234,7 +243,9 @@ impl Session {
                 if self.spoken.len() > 16_000 {
                     return Err(failed());
                 }
-                self.events.send(json!({"type":"voice_text","request_id":self.request_id,"text":self.spoken})).await.map_err(|_| failed())?;
+                if !self.suppress_audio {
+                    self.events.send(json!({"type":"voice_text","request_id":self.request_id,"text":self.spoken})).await.map_err(|_| failed())?;
+                }
             }
             if let Some(parts) = content["modelTurn"]["parts"].as_array() {
                 for part in parts {
@@ -251,7 +262,7 @@ impl Session {
                         if bytes.len() % 2 != 0 || self.audio_bytes > 5_760_000 {
                             return Err(failed());
                         }
-                        for chunk in bytes.chunks(24000) {
+                        for chunk in bytes.chunks(24000).filter(|_| !self.suppress_audio) {
                             self.events.send(json!({"type":"audio","request_id":self.request_id,"sample_rate":24000,"data":BASE64_STANDARD.encode(chunk)})).await.map_err(|_| failed())?;
                         }
                     }

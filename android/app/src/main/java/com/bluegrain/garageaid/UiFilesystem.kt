@@ -302,6 +302,11 @@ internal object UiFilesystem {
             }
             "point", "act" -> {
                 check(args.getString("revision") == now.revision) { "The UI changed. List or read it again before pointing or acting." }
+                static.firstOrNull { it.getString("path") == target }?.let { definition ->
+                    return@withContext result.put("highlighted",false).put("accepted",false).put("changed",false)
+                        .put("mounted",false).put("open_path",definition.getString("open_path"))
+                        .put("message","This is a source definition. Nothing was highlighted or activated. Open its open_path, list that page, and use the returned mounted widget path.")
+                }
                 val widget = requireNotNull(now.widgets.firstOrNull { it.json.getString("path") == target }) { "That widget is not on the current screen. Open its page and rediscover it." }
                 check(widget.json.getBoolean("visible")) { "Scroll this page to bring the widget into view before pointing or acting." }
                 highlight(widget)

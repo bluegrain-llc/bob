@@ -983,7 +983,7 @@ pub(super) async fn run_turn(
                         params![u.0, tool_id, outcome.to_string()],
                     )
                     .map_err(storage)?;
-                results.push(json!({"tool":output.tool,"result":outcome,"guide_changed":output.tool == "obd.guide" && args["operation"] != "status"}));
+                results.push(json!({"tool":output.tool,"operation":args["operation"],"result":outcome,"guide_changed":output.tool == "obd.guide" && args["operation"] != "status"}));
                 continue;
             }
             if result.get("device_action").is_some() {
@@ -994,6 +994,16 @@ pub(super) async fn run_turn(
         }
         if answer.trim().is_empty() {
             answer = "Action prepared".into();
+        }
+        if let Some(failure) = super::ui_filesystem::last_failure(&results) {
+            let detail = failure["message"]
+                .as_str()
+                .or_else(|| failure["error"].as_str())
+                .unwrap_or("Rediscover the current page before trying again.");
+            answer = format!(
+                "I couldn't complete the UI action. {} Your earlier accepted actions are kept.",
+                detail.chars().take(400).collect::<String>()
+            );
         }
         let mut assistant_search_row = None;
         let mut response = json!({"request_id":b.id,"session_id":b.session_id,"revision":b.revision,"transcript":text,"answer":answer,"action":action,"voice_provider":if live_requested { "GEMINI_LIVE" } else { "LOCAL" }});

@@ -25,7 +25,7 @@ internal object UiCatalog {
         UiPage("/settings/speech-recognition", "Speech recognition", "Configure recognition for local voice input.", setting = "recognition"),
         UiPage("/settings/voice", "GarageAid voice", "Review automatic Gemini voice, local fallback and spoken answer speed.", setting = "tts"),
         UiPage("/settings/check-voice", "Check voice", "Inspect microphone permission, audio input, speech volume and local fallback.", "voice-check"),
-        UiPage("/settings/video-limits", "Video limits", "Set the maximum recording duration in seconds and file size in megabytes.", setting = "limits"),
+        UiPage("/settings/video-limits", "Video limits", "Set video recording limits: maximum duration in seconds and file size in megabytes.", setting = "limits"),
         UiPage("/settings/recover-camera", "Recover camera", "Review camera access and choose an available shared photo and video camera.", "camera-recovery"),
         UiPage("/settings/recording-space", "Recording space", "Review free storage and saved recordings.", "storage"),
         UiPage("/settings/connections", "Check connections", "Review adapter access and AI service availability independently.", "connections"),

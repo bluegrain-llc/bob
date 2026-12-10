@@ -10,6 +10,10 @@ retain the matching function name and call ID. Older unified provider calls may
 omit unused discovery fields; the backend fills those defaults before validating
 the request. It never invents a page target, action, current revision or missing
 text/numeric edit value. Both provider paths run through the same device receipts.
+An unconfirmed UI action cannot receive a successful final confirmation. The
+backend returns the native failure and preserves earlier accepted work. Gemini
+speech after that failure is withheld until an action actually recovers, so an
+invented spoken success cannot precede the corrected final text.
 
 Pages are directories. Widgets have extensionless full paths and separate type,
 name, description, enabled state and supported actions. For example, opening

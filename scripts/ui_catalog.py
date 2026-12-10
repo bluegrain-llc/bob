@@ -43,6 +43,7 @@ FUNCTION_PAGES = {
     'LibraryWorkspace': '/library', 'CaptureWorkspace': '/capture', 'DevicesScreen': '/devices',
     'HelperNameDialog': '/settings/helper-name', 'AppViewChooser': '/settings/app-view',
     'GarageAidScreen': '/home',
+    'SettingSheet': '/settings', 'SettingsDialog': '/settings/speech-recognition',
 }
 
 @dataclass
@@ -166,6 +167,11 @@ def definitions(text, page, filename):
             if t.value == 'uiHelp' and j+2 < len(call) and call[j+2].string:
                 explanation = re.sub(r'\$\{.*?\}|\$[\w.]+', '{dynamic}', call[j+2].value)
         destination = FUNCTION_PAGES.get(function,page)
+        if function == 'SettingSheet':
+            if any(word in name.lower() for word in ('duration','file size','recording stops','recording limit')):
+                destination = '/settings/video-limits'
+            elif any(word in name.lower() for word in ('voice','speech','gemini')):
+                destination = '/settings/voice'
         if filename == 'WorkbenchUi.kt' and function == 'WorkbenchScreen':
             destination = '/clients' if 'client' in name.lower() else '/worklog'
         if destination == '/shared': destination = '/home'
