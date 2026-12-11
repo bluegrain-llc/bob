@@ -104,7 +104,7 @@
     {
       "source": "ui/phone/PhoneRoot.kt",
       "page": "/shared",
-      "widgets": 86
+      "widgets": 85
     },
     {
       "source": "ui/phone/RecoveryUi.kt",
@@ -284,7 +284,7 @@
     {
       "source": "ui/tablet/TabletRoot.kt",
       "page": "/shared",
-      "widgets": 81
+      "widgets": 80
     },
     {
       "source": "ui/tablet/TaskAction.kt",
@@ -10498,59 +10498,20 @@
       "family": "phone"
     },
     {
-      "path": "/settings/speech-recognition/definitions/phone/settingsdialog/normal-installations-use-the-preconfigured-garageaid-service-you-do-no~ccbfcfda0dd0",
-      "name": "Normal installations use the preconfigured GarageAid service. You do not need to enter an AI key. These optional controls are for an installation managed by your administrator.",
+      "path": "/settings/speech-recognition/definitions/phone/settingsdialog/garageaid-uses-the-server-built-into-this-app-change-the-access-token-~c638d0ce5b65",
+      "name": "GarageAid uses the server built into this app. Change the access token only if your administrator gives you a new one.",
       "type": "definition",
       "widget_type": "text",
-      "description": "Normal installations use the preconfigured GarageAid service. You do not need to enter an AI key. These optional controls are for an installation managed by your administrator.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
+      "description": "GarageAid uses the server built into this app. Change the access token only if your administrator gives you a new one.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "ccbfcfda0dd0",
+      "definition_id": "c638d0ce5b65",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/settings/speech-recognition/definitions/phone/settingsdialog/changing-servers-can-switch-the-account-and-library-saved-work-remains~515a7ccb1f4a",
-      "name": "Changing servers can switch the account and library. Saved work remains with the original account. Use HTTPS, or a private Tailscale HTTP address. Provider keys stay on the backend.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Changing servers can switch the account and library. Saved work remains with the original account. Use HTTPS, or a private Tailscale HTTP address. Provider keys stay on the backend.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/speech-recognition",
-      "mounted": false,
-      "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "515a7ccb1f4a",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/settings/speech-recognition/definitions/phone/settingsdialog/server-address-https~b443104356b0",
-      "name": "Server address (HTTPS)",
-      "type": "definition",
-      "widget_type": "field",
-      "description": "Server address (HTTPS). Native field in SettingsDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/speech-recognition",
-      "mounted": false,
-      "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "b443104356b0",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/settings/speech-recognition/definitions/phone/settingsdialog/server-address-https~f78c065e2464",
-      "name": "Server address (HTTPS)",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Server address (HTTPS). Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/speech-recognition",
-      "mounted": false,
-      "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "f78c065e2464",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/settings/speech-recognition/definitions/phone/settingsdialog/access-token~42592776118f",
+      "path": "/settings/speech-recognition/definitions/phone/settingsdialog/access-token~fd61aa9e6609",
       "name": "Access token",
       "type": "definition",
       "widget_type": "field",
@@ -10558,7 +10519,7 @@
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "42592776118f",
+      "definition_id": "fd61aa9e6609",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -10572,6 +10533,32 @@
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
       "definition_id": "a3c28054dd90",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/settings/speech-recognition/definitions/phone/settingsdialog/changing-the-token-can-switch-accounts-saved-work-stays-with-its-origi~0bbef4c35087",
+      "name": "Changing the token can switch accounts. Saved work stays with its original account.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Changing the token can switch accounts. Saved work stays with its original account.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/speech-recognition",
+      "mounted": false,
+      "source": "ui/phone/PhoneRoot.kt",
+      "definition_id": "0bbef4c35087",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/settings/speech-recognition/definitions/phone/settingsdialog/install-a-configured-garageaid-build-to-connect-to-the-server~3df569110ef3",
+      "name": "Install a configured GarageAid build to connect to the server.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Install a configured GarageAid build to connect to the server.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/speech-recognition",
+      "mounted": false,
+      "source": "ui/phone/PhoneRoot.kt",
+      "definition_id": "3df569110ef3",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -10615,7 +10602,7 @@
       "family": "phone"
     },
     {
-      "path": "/settings/speech-recognition/definitions/phone/settingsdialog/stop-and-save~57e2af5c363f",
+      "path": "/settings/speech-recognition/definitions/phone/settingsdialog/stop-and-save~10c4903d2a96",
       "name": "Stop and save",
       "type": "definition",
       "widget_type": "button",
@@ -10623,7 +10610,7 @@
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "57e2af5c363f",
+      "definition_id": "10c4903d2a96",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -27788,59 +27775,20 @@
       "family": "tablet"
     },
     {
-      "path": "/settings/speech-recognition/definitions/tablet/settingsdialog/normal-installations-use-the-preconfigured-garageaid-service-you-do-no~ccbfcfda0dd0",
-      "name": "Normal installations use the preconfigured GarageAid service. You do not need to enter an AI key. These optional controls are for an installation managed by your administrator.",
+      "path": "/settings/speech-recognition/definitions/tablet/settingsdialog/garageaid-uses-the-server-built-into-this-app-change-the-access-token-~c638d0ce5b65",
+      "name": "GarageAid uses the server built into this app. Change the access token only if your administrator gives you a new one.",
       "type": "definition",
       "widget_type": "text",
-      "description": "Normal installations use the preconfigured GarageAid service. You do not need to enter an AI key. These optional controls are for an installation managed by your administrator.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
+      "description": "GarageAid uses the server built into this app. Change the access token only if your administrator gives you a new one.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "ccbfcfda0dd0",
+      "definition_id": "c638d0ce5b65",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/settings/speech-recognition/definitions/tablet/settingsdialog/changing-servers-can-switch-the-account-and-library-saved-work-remains~515a7ccb1f4a",
-      "name": "Changing servers can switch the account and library. Saved work remains with the original account. Use HTTPS, or a private Tailscale HTTP address. Provider keys stay on the backend.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Changing servers can switch the account and library. Saved work remains with the original account. Use HTTPS, or a private Tailscale HTTP address. Provider keys stay on the backend.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/speech-recognition",
-      "mounted": false,
-      "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "515a7ccb1f4a",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/settings/speech-recognition/definitions/tablet/settingsdialog/server-address-https~b443104356b0",
-      "name": "Server address (HTTPS)",
-      "type": "definition",
-      "widget_type": "field",
-      "description": "Server address (HTTPS). Native field in SettingsDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/speech-recognition",
-      "mounted": false,
-      "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "b443104356b0",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/settings/speech-recognition/definitions/tablet/settingsdialog/server-address-https~f78c065e2464",
-      "name": "Server address (HTTPS)",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Server address (HTTPS). Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/speech-recognition",
-      "mounted": false,
-      "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "f78c065e2464",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/settings/speech-recognition/definitions/tablet/settingsdialog/access-token~42592776118f",
+      "path": "/settings/speech-recognition/definitions/tablet/settingsdialog/access-token~fd61aa9e6609",
       "name": "Access token",
       "type": "definition",
       "widget_type": "field",
@@ -27848,7 +27796,7 @@
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "42592776118f",
+      "definition_id": "fd61aa9e6609",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -27862,6 +27810,32 @@
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
       "definition_id": "a3c28054dd90",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/settings/speech-recognition/definitions/tablet/settingsdialog/changing-the-token-can-switch-accounts-saved-work-stays-with-its-origi~0bbef4c35087",
+      "name": "Changing the token can switch accounts. Saved work stays with its original account.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Changing the token can switch accounts. Saved work stays with its original account.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/speech-recognition",
+      "mounted": false,
+      "source": "ui/tablet/TabletRoot.kt",
+      "definition_id": "0bbef4c35087",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/settings/speech-recognition/definitions/tablet/settingsdialog/install-a-configured-garageaid-build-to-connect-to-the-server~3df569110ef3",
+      "name": "Install a configured GarageAid build to connect to the server.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Install a configured GarageAid build to connect to the server.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/speech-recognition",
+      "mounted": false,
+      "source": "ui/tablet/TabletRoot.kt",
+      "definition_id": "3df569110ef3",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -27905,7 +27879,7 @@
       "family": "tablet"
     },
     {
-      "path": "/settings/speech-recognition/definitions/tablet/settingsdialog/stop-and-save~57e2af5c363f",
+      "path": "/settings/speech-recognition/definitions/tablet/settingsdialog/stop-and-save~10c4903d2a96",
       "name": "Stop and save",
       "type": "definition",
       "widget_type": "button",
@@ -27913,7 +27887,7 @@
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "57e2af5c363f",
+      "definition_id": "10c4903d2a96",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },

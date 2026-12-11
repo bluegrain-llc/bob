@@ -16,6 +16,14 @@ internal object ServerAddress {
         return url.toString().trimEnd('/')
     }
 
+    fun connection(embedded: ServerConnection, savedUrl: String?, savedToken: String?, allowTestOverride: Boolean): ServerConnection {
+        if (allowTestOverride) {
+            return ServerConnection(savedUrl.orEmpty(), savedToken ?: embedded.token)
+        }
+        val matches = savedUrl == null || normalize(savedUrl)?.let { it == normalize(embedded.url) } == true
+        return if (matches && savedToken != null) embedded.copy(token = savedToken) else embedded
+    }
+
     // Only deployment-declared aliases identify the same backend. Arbitrary
     // server changes keep independent libraries, even with the same token.
     @Synchronized fun migrate(data: SharedPreferences, target: String, previous: Set<String>, hasAccountData: (String) -> Boolean = { false }) {

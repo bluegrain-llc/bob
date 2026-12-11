@@ -282,9 +282,9 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    internal fun saveSettings(kind: String?, server: String?, token: String, recognition: TranscriptionEngine) {
+    internal fun saveSettings(kind: String, token: String, recognition: TranscriptionEngine) {
         closePreference()
-        stopThen(PendingStopAction(prefs.accountKey, kind ?: "all", server.orEmpty(), token, recognition))
+        stopThen(PendingStopAction(prefs.accountKey, kind, token = token, recognition = recognition))
     }
     private fun headsetPermissions(): List<String> = buildList {
         if (BuildConfig.HEADSET_ENABLED && Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)

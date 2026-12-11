@@ -122,11 +122,16 @@ class GarageAidPreferences(private val context: Context) {
     }
     internal val connection: ServerConnection get() {
         val snapshot = data.all
-        return ServerConnection(snapshot["server"] as? String ?: BuildConfig.DEFAULT_SERVER_URL,
-            snapshot["token"] as? String ?: BuildConfig.DEFAULT_BEARER_TOKEN)
+        return ServerAddress.connection(
+            ServerConnection(BuildConfig.DEFAULT_SERVER_URL, BuildConfig.DEFAULT_BEARER_TOKEN),
+            snapshot["server"] as? String, snapshot["token"] as? String,
+            allowTestOverride = BuildConfig.DEBUG && snapshot["test_server_override"] == true,
+        )
     }
-    fun saveServer(url: String, token: String) {
-        check(data.edit().putString("server", url.trim().trimEnd('/')).putString("token", token.trim()).commit())
+    // Mock server fixtures can override the connection in debuggable builds.
+    internal fun saveServer(url: String, token: String) {
+        check(data.edit().putString("server", url.trim().trimEnd('/')).putString("token", token.trim())
+            .putBoolean("test_server_override", true).commit())
     }
     internal var pendingStopAction: PendingStopAction?
         get() = synchronized(stopActionLock) {
@@ -138,9 +143,11 @@ class GarageAidPreferences(private val context: Context) {
     internal fun completeStopAction(action: PendingStopAction): Boolean = synchronized(stopActionLock) {
         if (pendingStopAction?.id != action.id) return@synchronized false
         val edit = data.edit().remove("pending_stop_action")
-        val current = accountKey == action.account
+        val active = connection
+        val sameServer = action.server.isBlank() || action.server.trim().trimEnd('/') == active.url.trimEnd('/')
+        val current = ServerAddress.accountKey(data, active.url, active.token) == action.account && sameServer
         if (current && action.kind != "voice") {
-            if (action.kind != "recognition") edit.putString("server", action.server.trim().trimEnd('/')).putString("token", action.token.trim())
+            if (action.kind != "recognition") edit.putString("server", active.url).putString("token", action.token.trim())
             if (action.kind != "server") edit.putString("transcription_engine", action.recognition.name)
         }
         check(edit.commit())
@@ -382,11 +389,13 @@ class GarageAidPreferences(private val context: Context) {
         get() = data.getInt("obd_year", 2000)
         set(value) { data.edit().putInt("obd_year", value).apply() }
     var serverUrl: String
-        get() = data.getString("server", BuildConfig.DEFAULT_SERVER_URL) ?: ""
-        set(value) { data.edit().putString("server", value.trim().trimEnd('/')).apply() }
+        get() = connection.url
+        internal set(value) {
+            data.edit().putString("server", value.trim().trimEnd('/')).putBoolean("test_server_override", true).apply()
+        }
     var token: String
-        get() = data.getString("token", BuildConfig.DEFAULT_BEARER_TOKEN) ?: ""
-        set(value) { data.edit().putString("token", value.trim()).apply() }
+        get() = connection.token
+        internal set(value) { data.edit().putString("token", value.trim()).apply() }
 }
 
 /** Only app-authored recovery messages can be shown verbatim. */
@@ -523,7 +532,7 @@ private val userFacingErrors = setOf(
     "The server confirmation expired",
     "The server returned an answer for a different request",
     "The server returned an empty answer",
-    "The server returned an invalid response. Check the server address",
+    "The server returned an invalid response. Try again or contact your administrator",
     "The source did not provide a photo",
     "The video exceeds two minutes",
     "The video has no audio",

@@ -20,7 +20,7 @@ Settings is part of the regular Android task navigation.
 | Storage & app | Storage & saved work | Example storage, Library link and working-file review |
 | Storage & app | Advanced | Entry points for speech recognition and server access |
 | Storage & app | Speech recognition | Vosk, Android on-device and backend OpenAI transcription |
-| Storage & app | Server access | Preconfigured default; optional custom deployment form |
+| Storage & app | Server access | Built-in server address and local access token editing |
 | Storage & app | Help & about | Local recovery and existing setup-guide entry |
 
 The overview plus these sixteen detail pages make seventeen screens. The existing

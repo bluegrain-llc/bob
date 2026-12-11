@@ -417,9 +417,9 @@ internal fun TabletRoot(host: MainActivity) = with(host) {
     },dismissButton={if(key in listOf("tts","playback","limits"))TaskAction(onClick=::closePreference, label = "Cancel", primary = false)})
 }
 
-@Composable private fun MainActivity.SettingsDialog(kind: String? = null) {
+@Composable private fun MainActivity.SettingsDialog(kind: String) {
     val liveState by GarageAidRuntime.state.collectAsStateWithLifecycle()
-    var url by rememberSaveable { mutableStateOf(prefs.serverUrl) }
+    val serverConfigured = prefs.serverUrl.isNotBlank()
     var token by remember { mutableStateOf(prefs.token) }
     var transcriptionEngine by rememberSaveable { mutableStateOf(prefs.transcriptionEngine) }
     var androidAvailability by remember { mutableStateOf<AndroidSpeechAvailability?>(null) }
@@ -450,7 +450,7 @@ internal fun TabletRoot(host: MainActivity) = with(host) {
         }
     }
     var error by remember { mutableStateOf("") }
-    PreferenceEditor(onBack = ::closePreference, title = if (kind == "server") "Server access" else if (kind == "recognition") "Speech recognition" else "Settings", text = {
+    PreferenceEditor(onBack = ::closePreference, title = if (kind == "server") "Server access" else "Speech recognition", text = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (kind != "server") {
             Text("These choices apply to Local commands only. Automatic assistance sends audio through the server to Gemini and uses bundled Vosk when AI is unavailable, regardless of this choice.")
@@ -474,24 +474,30 @@ internal fun TabletRoot(host: MainActivity) = with(host) {
                 TranscriptionEngine.OPENAI -> "In Local commands mode, your audio question goes to OpenAI through the server. Transcription is paid; the API key stays on the server."
             })
             }
-            if (kind != "recognition") {
-            Text("Normal installations use the preconfigured GarageAid service. You do not need to enter an AI key. These optional controls are for an installation managed by your administrator.")
-            Text("Changing servers can switch the account and library. Saved work remains with the original account. Use HTTPS, or a private Tailscale HTTP address. Provider keys stay on the backend.", style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(url, { url = it }, label = { Text("Server address (HTTPS)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-            OutlinedTextField(token, { token = it }, label = { Text("Access token") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+            if (kind == "server") {
+                if (serverConfigured) {
+                    Text("GarageAid uses the server built into this app. Change the access token only if your administrator gives you a new one.")
+                    OutlinedTextField(token, { token = it }, label = { Text("Access token") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation())
+                    Text("Changing the token can switch accounts. Saved work stays with its original account.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    Text("Install a configured GarageAid build to connect to the server.")
+                }
             }
-            if (liveState.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) Text("Stop and save the video first.", style = MaterialTheme.typography.bodySmall)
-            else if (liveState.running) Text("GarageAid will stop before applying changes.", style = MaterialTheme.typography.bodySmall)
+            if (kind != "server" || serverConfigured) {
+                if (liveState.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) Text("Stop and save the video first.", style = MaterialTheme.typography.bodySmall)
+                else if (liveState.running) Text("GarageAid will stop before applying changes.", style = MaterialTheme.typography.bodySmall)
+            }
             if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         }
-    }, confirmButton = { TaskAction(enabled = liveState.activity !in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING), onClick = {
-        if (GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@TaskAction
-        val parsed = ServerAddress.normalize(url)
-        if (kind != "server" && transcriptionEngine == TranscriptionEngine.ANDROID && androidAvailability?.ready != true) error = androidAvailability?.message ?: "Wait for the Android English check to finish"
-        else if (kind != "recognition" && parsed == null) error = "Use HTTPS or a Tailscale HTTP address (100.64–127.x.x), without query parameters, fragments, or passwords"
-        else if (kind != "recognition" && token.trim().length < 32) error = "The token must contain at least 32 characters"
-        else {
-            saveSettings(kind, parsed, token, transcriptionEngine)
+    }, confirmButton = {
+        if (kind != "server" || serverConfigured) {
+            TaskAction(enabled = liveState.activity !in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING), onClick = {
+                if (GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@TaskAction
+                if (kind == "recognition" && transcriptionEngine == TranscriptionEngine.ANDROID && androidAvailability?.ready != true) error = androidAvailability?.message ?: "Wait for the Android English check to finish"
+                else if (kind == "server" && token.trim().length < 32) error = "The token must contain at least 32 characters"
+                else saveSettings(kind, token, transcriptionEngine)
+            }, label = if (liveState.running) "Stop and save" else "Save", primary = false)
         }
-    }, label = if (liveState.running) "Stop and save" else "Save", primary = false) }, dismissButton = { TaskAction(onClick = ::closePreference, label = "Cancel", primary = false) })
+    }, dismissButton = { TaskAction(onClick = ::closePreference, label = "Cancel", primary = false) })
 }
