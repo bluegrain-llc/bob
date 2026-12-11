@@ -205,7 +205,7 @@ private enum class ReadingPage(val title: String) {
                         else DongleAction("Connection settings", onClick = openConnection)
                     ReadingPage.RESULTS -> if (discovered != null && discovered!!.ecus.isNotEmpty()) DongleAction("Review read plan", ecu != null) { status = ""; page = ReadingPage.PLAN }
                         else DongleAction("Return to vehicle test") { page = ReadingPage.PREPARE }
-                    ReadingPage.PLAN -> if (ecu != null && adapterReady) DongleAction("Read and save on phone", loaded) { read(false) }
+                    ReadingPage.PLAN -> if (ecu != null && adapterReady) DongleAction("Read and save on phone", loaded, icon = R.drawable.ui_play) { read(false) }
                         else DongleAction("Return to vehicle test") { page = ReadingPage.PREPARE }
                     ReadingPage.CAPTURE -> {
                         if (recovery?.interrupted == true) {

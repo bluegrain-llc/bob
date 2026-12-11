@@ -7661,7 +7661,7 @@
       "definition_id": "f0c5d9a5ce77"
     },
     {
-      "path": "/diagnostics/adapter/definitions/obdreadings/read-and-save-on-phone~271ff3e49734",
+      "path": "/diagnostics/adapter/definitions/obdreadings/read-and-save-on-phone~0d2017330ec9",
       "name": "Read and save on phone",
       "type": "definition",
       "widget_type": "button",
@@ -7669,7 +7669,7 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ObdSettings.kt",
-      "definition_id": "271ff3e49734"
+      "definition_id": "0d2017330ec9"
     },
     {
       "path": "/diagnostics/adapter/definitions/obdreadings/return-to-vehicle-test~f0c5d9a5ce77-1",
@@ -12809,7 +12809,7 @@
       "definition_id": "75c39825b450"
     },
     {
-      "path": "/diagnostics/adapter/definitions/workshopadapters/selectable~840294bb8c4a",
+      "path": "/diagnostics/adapter/definitions/workshopadapters/selectable~b2c6e0f5dee0",
       "name": "selectable",
       "type": "definition",
       "widget_type": "choice",
@@ -12817,7 +12817,7 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "WorkshopAdapters.kt",
-      "definition_id": "840294bb8c4a"
+      "definition_id": "b2c6e0f5dee0"
     },
     {
       "path": "/diagnostics/adapter/definitions/workshopadapters/selectable~6a0d4553d51b",
@@ -12842,7 +12842,7 @@
       "definition_id": "17cdcfa64776"
     },
     {
-      "path": "/diagnostics/adapter/definitions/workshopadapters/stop-vehicle-recording~8ee02248c55c",
+      "path": "/diagnostics/adapter/definitions/workshopadapters/stop-vehicle-recording~52df3fffd589",
       "name": "Stop vehicle recording",
       "type": "definition",
       "widget_type": "button",
@@ -12850,7 +12850,7 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "WorkshopAdapters.kt",
-      "definition_id": "8ee02248c55c"
+      "definition_id": "52df3fffd589"
     },
     {
       "path": "/diagnostics/adapter/definitions/adapteridentity/in-use~280830d08b13",

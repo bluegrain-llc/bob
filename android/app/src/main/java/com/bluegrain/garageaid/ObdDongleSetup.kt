@@ -72,7 +72,7 @@ import androidx.compose.ui.unit.Dp
     }
 }
 @Composable internal fun DongleAction(
-    label: String, enabled: Boolean = true, icon: Int = if (label == "Done") R.drawable.ui_check else taskActionIcon(label),
+    label: String, enabled: Boolean = true, icon: Int = if (label == "Done") R.drawable.ui_check else taskActionIcon(label).let { if (it == R.drawable.ui_settings) R.drawable.ui_arrow else it },
     onClick: () -> Unit,
 ) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
@@ -356,7 +356,7 @@ import androidx.compose.ui.unit.Dp
                 savedOverview -> {
                     val registration = if (workshop) prefs.workshopAdapters.firstOrNull { it.id == prefs.selectedWorkshopAdapter } else null
                     AdapterIdentity(registration?.name ?: d.adapter,
-                        listOfNotNull(d.adapter.takeIf { registration != null && it != registration.name },
+                        listOfNotNull(d.adapter.takeIf { registration != null && d.transport != "usb" && it != registration.name },
                             d.connectionIdentity().takeIf(String::isNotBlank)).joinToString(" · "), d.transport)
                     SettingRow(adapterTransportIcon(d.transport), "Connection", DongleTransport.from(d.transport).title, { go(DonglePage.DETAILS) })
                     HorizontalDivider()

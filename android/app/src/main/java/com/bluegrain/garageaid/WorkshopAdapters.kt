@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -20,7 +21,9 @@ import androidx.compose.ui.unit.dp
     var error by remember { mutableStateOf("") }
     val recording by ObdMonitoringService.active.collectAsState()
     val starting by ObdMonitoringService.starting.collectAsState()
-    val busy = recording != null || starting != null
+    val operation = recording ?: starting
+    val busy = operation != null
+    val context = LocalContext.current
     fun select(action: () -> Unit) {
         runCatching { action(); open() }.onFailure { error = it.message ?: "Could not open this adapter. Try again." }
     }
@@ -57,7 +60,7 @@ import androidx.compose.ui.unit.dp
                 AdapterIdentity(selected.name, selected.settings.connectionSummary(), selected.settings.transport,
                     modifier = Modifier
                         .uiHelp("Open the adapter in use: ${selected.name}", "active-adapter", name = selected.name)
-                        .selectable(selected = true, role = Role.RadioButton, onClick = open)
+                        .selectable(selected = true, enabled = !busy, role = Role.RadioButton, onClick = open)
                         .semantics { stateDescription = "In use" }, inUse = true)
             }
             if (others.isNotEmpty()) {
@@ -76,10 +79,8 @@ import androidx.compose.ui.unit.dp
         }
         if (busy) {
             Text("Stop the active vehicle recording before switching or registering an adapter.")
-            androidx.compose.ui.platform.LocalContext.current.let { context ->
-                if (recording != null) TaskAction({ ObdMonitoringService.stop(context, recording ?: return@TaskAction) },
-                    label = "Stop vehicle recording", primary = false)
-            }
+            if (operation != null) TaskAction({ ObdMonitoringService.stop(context, operation) },
+                label = "Stop vehicle recording", primary = false)
         }
     }
 }
