@@ -93,6 +93,9 @@ class WorkbenchDeviceTest {
     private fun assertSharedToolbar(back: Boolean) {
         val pin = device.findObject(By.desc("Pin UI")) ?: node(By.desc("Unpin UI"))
         assertTrue("Pin belongs on the right", pin.visibleBounds.centerX() > device.displayWidth / 2)
+        assertTrue("Settings is a Home section, with no toolbar shortcut", device.findObjects(By.desc("Settings").pkg(context.packageName)).none {
+            kotlin.math.abs(it.visibleBounds.centerY() - pin.visibleBounds.centerY()) < 12
+        })
         val buttons = device.findObjects(By.desc("Back").pkg(context.packageName))
         assertEquals("Back appears only in the shared top bar", if(back) 1 else 0, buttons.size)
         if(back) {
@@ -230,14 +233,14 @@ class WorkbenchDeviceTest {
     @Test fun focusedHomeKeepsEveryTaskReachableWithoutBottomNavigation() = fixture { prefs ->
         tap("Workshop")
         node(By.text("Clients"))
-        assertFalse(device.hasObject(By.text("GarageAid").pkg(context.packageName)))
+        node(By.text("GarageAid"))
         assertFalse(device.hasObject(By.text("Home")))
         assertFalse(device.hasObject(By.text("Your workshop.")))
         assertFalse(device.hasObject(By.text("New job")))
         assertFalse(device.hasObject(By.text("Tools")))
         assertSharedToolbar(back = false)
         shot("focused-workshop-home")
-        listOf("Clients", "Cars", "Diagnostics", "Capture media", "Worklog", "Library").forEach { title ->
+        listOf("Clients", "Cars", "Diagnostics", "Capture media", "Worklog", "Library", "Settings").forEach { title ->
             tap(title)
             node(By.desc("Back").pkg(context.packageName))
             assertSharedToolbar(back = true)
@@ -245,15 +248,17 @@ class WorkbenchDeviceTest {
             if(title == "Diagnostics") {
                 tap("Saved readings"); node(By.text("Saved readings"))
                 node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
-                node(By.text("Read and monitor"))
+                node(By.desc("Read and monitor"))
             }
             if(title == "Capture media") {
-                tap("Change shared camera"); node(By.text("Devices"))
+                tap("Camera"); node(By.text("Default camera"))
                 node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
-                node(By.text("Take photo"))
+                node(By.desc("Take photo"))
             }
             if(title == "Library") {
-                tap("Conversations"); node(By.text("New dialog"))
+                node(By.text("Files")); assertFalse(device.hasObject(By.text("Saved scans")))
+                assertFalse(device.hasObject(By.text("Saved readings")))
+                tap("Conversations"); node(By.desc("New dialog"))
                 node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
                 node(By.text("Library"))
             }
@@ -261,17 +266,22 @@ class WorkbenchDeviceTest {
             node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
             node(By.text("Clients"))
         }
-        node(By.desc("Configuration")).click()
-        node(By.text("Configuration")); node(By.text("App view"))
+        tap("Settings")
+        node(By.text("Settings")); node(By.text("App view"))
         shot("focused-configuration")
         tap("App view"); node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
-        node(By.text("Configuration")); assertEquals(AppView.WORKSHOP, prefs.appView)
+        node(By.text("Settings")); assertEquals(AppView.WORKSHOP, prefs.appView)
         tap("App view"); tap("Personal")
+        node(By.desc("Save changes")).click(); device.waitForIdle()
+        node(By.text("Settings")); assertEquals(AppView.PERSONAL, prefs.appView)
+        node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
         node(By.text("Cars")); assertFalse(device.hasObject(By.text("Clients")))
+        tap("Settings"); node(By.text("Search settings")); assertSharedToolbar(back = true)
+        node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
         assertFalse(device.hasObject(By.text("Ready for the next job.")))
         shot("focused-personal-home")
         navigate("tools")
-        node(By.text("Configuration"))
+        node(By.text("Settings"))
     }
 
     @Test fun sharedPinControlsBackgroundNavigationOnEveryWorkspace() = fixture { prefs ->
@@ -289,7 +299,7 @@ class WorkbenchDeviceTest {
         node(By.text("Add car"), By.desc("Add car")); node(By.desc("Pin UI"))
         assertFalse(device.hasObject(By.text("Stay here")))
         assertFalse(device.hasObject(By.text("Staying here")))
-        node(By.desc("Configuration")).click(); node(By.text("Configuration")); node(By.desc("Pin UI"))
+        navigate("home"); tap("Settings"); node(By.text("Settings")); node(By.desc("Pin UI"))
     }
 
     @Test fun sharedToolbarBackPreservesNestedFormsAndReturnsFromRecovery() = fixture { prefs ->
@@ -306,10 +316,10 @@ class WorkbenchDeviceTest {
         node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
         node(By.text("Maintenance history"))
         assertEquals("Retained toolbar draft", WorkshopStore(context,prefs.accountKey).load().draft("job:new").getString("title"))
-        node(By.desc("Configuration")).click(); tap("Check voice")
+        navigate("home"); tap("Settings"); tap("Voice & helper"); tap("Check voice")
         node(By.text("Check voice")); assertSharedToolbar(back = true); shot("toolbar-voice-check")
         node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
-        node(By.text("Configuration")); assertSharedToolbar(back = true)
+        node(By.text("Voice & helper")); assertSharedToolbar(back = true)
     }
 
     @Test fun setupGuideBackUsesTheSharedTopBarAndKeepsProgress() = fixture { prefs ->
@@ -339,6 +349,64 @@ class WorkbenchDeviceTest {
         WorkbenchActions.execute(context,prefs,"app.navigate",JSONObject().put("destination","vehicles"),"Open Cars")
         node(By.text("Add car"), By.desc("Add car"))
         assertEquals("Protected worklog draft",WorkshopStore(context,prefs.accountKey).load().draft("job:new").getString("title"))
+    }
+
+    @Test fun worklogCardsOpenEditPreserveEntriesAndApplyStatusFilters() = fixture { prefs ->
+        tap("Workshop")
+        val store = WorkshopStore(context, prefs.accountKey)
+        val client = WorkshopClient(UUID.randomUUID().toString(), "Avery Example")
+        val entry = WorkEntry(UUID.randomUUID().toString(), "Inspection", "Pressure test completed")
+        val job = WorkshopJob(UUID.randomUUID().toString(), "Cooling system inspection", client.id, "", "In progress", entries = listOf(entry))
+        val other = WorkshopJob(UUID.randomUUID().toString(), "Investigate intermittent starting after overnight parking", "", "", "Open")
+        store.update { it.copy(clients = listOf(client), jobs = listOf(job, other)) }
+        navigate("worklog"); node(By.text(job.title))
+        val add = node(By.desc("New job")).visibleBounds
+        val filters = node(By.desc("Filter worklog")).visibleBounds
+        assertTrue("New job belongs at the far right", add.centerX() > device.displayWidth * .8)
+        assertTrue("Filter precedes New job", filters.right <= add.left)
+        node(By.text("In progress · 1 entry")); node(By.text("Open · 0 entries"))
+        SystemClock.sleep(4500); shot("worklog-cards")
+        tap(job.title); node(By.text(entry.text)); device.pressBack(); device.waitForIdle()
+        tap("Edit ${job.title}"); node(By.desc("Save job"))
+        field("Title / concern", "Cooling system service"); tap("Save job")
+        assertEquals(listOf(entry), store.load().jobs.first { it.id == job.id }.entries)
+        node(By.text(entry.text)); device.pressBack(); device.waitForIdle()
+        tap("Filter worklog"); tap("In progress"); shot("worklog-filter-dialog"); tap("Cancel")
+        node(By.text(other.title))
+        tap("Filter worklog"); tap("In progress"); tap("Apply filters")
+        node(By.text("Status: In progress")); assertFalse(device.hasObject(By.text(other.title)))
+        shot("worklog-filtered")
+        instrumentation.runOnMainSync {
+            androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single().recreate()
+        }
+        node(By.text("Status: In progress")); assertFalse(device.hasObject(By.text(other.title)))
+        tap("Filter worklog"); tap("Completed"); tap("Apply filters")
+        node(By.text("No jobs with this status")); shot("worklog-filter-empty")
+        tap("Filter worklog"); tap("All"); tap("Apply filters"); node(By.text(other.title))
+        tap("New job"); field("Title / concern", "Brake inspection"); tap("Save job")
+        assertEquals(3, store.load().jobs.size)
+        assertEquals(client.id, store.load().jobs.first { it.id == job.id }.clientId)
+    }
+
+    @Test fun maintenanceCardsKeepWorkshopAssociationsAndUsePersonalActions() = fixture { prefs ->
+        tap("Personal"); navigate("worklog")
+        node(By.text("No maintenance records yet")); SystemClock.sleep(4500); shot("maintenance-empty")
+        val store = WorkshopStore(context, prefs.accountKey)
+        val client = WorkshopClient(UUID.randomUUID().toString(), "Avery Example")
+        val job = WorkshopJob(UUID.randomUUID().toString(), "Annual service", client.id, "", "Completed")
+        store.update { it.copy(clients = listOf(client), jobs = listOf(job)) }
+        node(By.text(job.title)); node(By.text("Completed · 0 entries"))
+        assertFalse(device.hasObject(By.textContains(client.name))); shot("maintenance-cards")
+        tap("Edit ${job.title}"); node(By.desc("Save record"))
+        assertFalse(device.hasObject(By.text("Client (optional)")))
+        field("Notes (optional)", "Service completed"); tap("Save record")
+        assertEquals(client.id, store.load().jobs.single().clientId)
+        device.pressBack(); device.waitForIdle()
+        tap("Filter maintenance history"); tap("Open"); tap("Apply filters")
+        node(By.text("No records with this status"))
+        tap("New record"); field("Title / concern", "Next oil change"); tap("Save record")
+        assertEquals(2, store.load().jobs.size)
     }
 
 }

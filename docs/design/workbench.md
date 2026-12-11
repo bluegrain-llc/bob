@@ -146,9 +146,10 @@ simulated review material; they never seed native customer records.
 - First launch asks for Personal or Workshop before the existing illustrated
   setup guide. Settings → App view changes the account-scoped preference without
   deleting cars, clients, jobs, work entries, drafts, media or conversation history.
-- Home links to Cars, Diagnostics, Capture media, Maintenance history and Library.
-  Workshop adds Clients and uses Worklog for jobs. Configuration opens from the
-  top-bar gear, beside a shared Pin UI toggle. Bottom navigation and the larger-window rail have been removed.
+- Home links to Cars, Diagnostics, Capture media, Maintenance history, Library
+  and Settings. Workshop adds Clients and uses Worklog for jobs. Settings is a
+  regular Home row after Library in both views. The shared toolbar keeps the
+  current title, Back, Talk/Stop and Pin UI. Bottom navigation and the larger-window rail have been removed.
   Both views use the existing native colors,
   system fonts, standard fields and system light/dark themes.
 - Clients, car/client links, jobs and typed work entries use an account-private
@@ -224,19 +225,24 @@ the browser prototype remains an earlier simulated design reference.
   introductory copy, active-job list and New job shortcut. Worklog remains the
   job list and creation entry; client details can start a job for that client.
   Remove empty contact placeholders and unrelated task links from job details.
-- Remove persistent bottom navigation and the tablet rail. Keep task links on
-  Home, a gear labeled Configuration, and one shared top-bar Back control. Legacy
+- Remove persistent bottom navigation and the tablet rail. Keep task links and
+  Settings on Home, and one shared top-bar Back control. Legacy
   Tools navigation opens Configuration. Configuration includes App view in its
   scrollable settings and owns local voice activation. The view chooser can be
   cancelled with Back while retaining the current view.
 - Clients and Worklog retain their list, search/filter and create/edit actions.
+  Worklog and Personal maintenance history use the compact outlined Cars card
+  layout. The card body opens the record and its pencil opens the existing form.
+  Status filtering opens a dialog with Apply and Cancel, alongside New job or
+  New record at the far right. Cards show assignment, status and work-entry count.
   Client, job and entry forms retain saved drafts and validation. Their repeated
   introductions and draft-retention footnote are removed.
 - Diagnostics retains optional car context, one Read and monitor entry, saved
   evidence and adapter setup. Remove its duplicate metrics entry, capture link
   and generic introductory/footer text. Saved evidence has its own route, so Back
   returns to the referring workspace without a duplicate app-bar back arrow.
-- Library retains saved scans, files and conversations. Capture retains the shared
+- Library retains files and conversations. Saved readings are available through
+  Diagnostics. Capture retains the shared
   camera, capture controls and contextual access/recovery. Remove Library's generic
   footer and Capture's unrelated voice-start control. Both have a fixed page title
   above bounded, scrollable content, as do Diagnostics and Devices.

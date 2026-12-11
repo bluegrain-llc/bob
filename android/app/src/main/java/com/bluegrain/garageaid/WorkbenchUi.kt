@@ -1,7 +1,10 @@
 package com.bluegrain.garageaid
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -12,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 import java.util.UUID
@@ -22,7 +26,7 @@ import java.util.UUID
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if(onBack != null) PageBar("App view", onBack)
         else Text("How will you use GarageAid?", style = MaterialTheme.typography.headlineSmall)
-        Text("Switch later in Configuration → App view. Your saved data stays with you.")
+        Text("Switch later in Settings → App view. Your saved data stays with you.")
         AppView.entries.forEach { view ->
             PreferenceChoice(view.label, if(view == AppView.PERSONAL) "Your cars, diagnostics and maintenance history." else "Clients, their cars, jobs and detailed worklogs.", current == view) { choose(view) }
         }
@@ -45,6 +49,7 @@ import java.util.UUID
     var clientEmailFilter by rememberSaveable(account, root) { mutableStateOf("") }
     var showClientFilters by rememberSaveable(account, root) { mutableStateOf(false) }
     var filter by rememberSaveable(account, root) { mutableStateOf("All") }
+    var showWorklogFilters by rememberSaveable(account, root) { mutableStateOf(false) }
     DisposableEffect(account, root, route) { onTaskChanged(route); onDispose { onTaskChanged("") } }
     if(route.isNotEmpty()) UiLocation("${UiFilesystem.basePath()}/$route", when(route) {
         "client-form" -> "Edit a client's contact information. Save validates and keeps it on this phone."
@@ -82,6 +87,11 @@ import java.util.UUID
             showClientFilters = false
         },
     )
+    val worklogList = root == "worklog" && route.isEmpty()
+    if (showWorklogFilters && worklogList) WorklogFiltersDialog(filter, workshop,
+        onDismiss = { showWorklogFilters = false },
+        onApply = { filter = it; showWorklogFilters = false },
+    )
     Column(Modifier.fillMaxSize()) {
         if (route.isNotEmpty()) PageBar(when(route) { "client" -> "Client"; "client-cars" -> "Linked cars"; "client-history" -> "Client work history"; "job-status" -> "Job status"; "client-form" -> "Client details"; "job" -> if(workshop) "Job" else "Maintenance record"; "job-form" -> if(workshop) "Job details" else "Maintenance record"; else -> "Work entry" }, ::back)
         else if(root == "clients") PageBar("Clients", onBack) {
@@ -91,8 +101,15 @@ import java.util.UUID
             Spacer(Modifier.width(8.dp))
             TaskAction({ selected = ""; route = "client-form" }, label = "Add client", primary = true)
         }
-        else if(root != "home") PageBar(if(workshop) "Worklog" else "Maintenance history", onBack)
-        Column(Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        else if(root == "worklog") PageBar(if(workshop) "Worklog" else "Maintenance history", onBack) {
+            TaskAction({ showWorklogFilters = true }, Modifier.semantics {
+                stateDescription = if(filter == "All") "No filters applied" else "Status: $filter"
+            }, label = if(workshop) "Filter worklog" else "Filter maintenance history", icon = R.drawable.ui_filter)
+            Spacer(Modifier.width(8.dp))
+            TaskAction({ selected = ""; route = "job-form" }, label = if(workshop) "New job" else "New record", primary = true, icon = R.drawable.ui_plus)
+        }
+        Column(Modifier.weight(1f).widthIn(max = if(worklogList) 688.dp else 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally).verticalScroll(rememberScrollState())
+            .padding(horizontal = if(worklogList) 16.dp else 24.dp, vertical = if(worklogList) 8.dp else 24.dp), verticalArrangement = Arrangement.spacedBy(if(worklogList) 8.dp else 16.dp)) {
             if (error.isNotBlank()) { Text(error, color = MaterialTheme.colorScheme.error); TaskAction(::reload, label = "Try again", primary = false) }
             when (route) {
                 "client-form" -> WorkshopForm(store, "client:${selected.ifBlank { "new" }}", client?.json() ?: JSONObject(), listOf("name" to "Name", "phone" to "Phone (optional)", "email" to "Email (optional)", "notes" to "Notes (optional)"), emptyMap(), "Save client") { draft ->
@@ -175,11 +192,15 @@ import java.util.UUID
                         matches.forEach { c -> WorkbenchRow(c.name, "${doc.carClients.values.count { it == c.id }} cars · ${c.phone.ifBlank { "No phone saved" }}") { selected = c.id; route = "client" } }
                     }
                     "worklog" -> {
-                        TaskAction({ selected = ""; route = "job-form" }, label = if(workshop) "New job" else "New record", primary = true)
-                        WorkshopChoice("Status", filter, (listOf("All") + WorkshopJob.statuses).map { it to it }) { filter = it }
+                        if(filter != "All") Text("Status: $filter", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val matching = doc.jobs.filter { filter == "All" || it.status == filter }
-                        if(matching.isEmpty()) Text("No matching work. Create a record or choose another status.")
-                        matching.forEach { JobRow(it) }
+                        if(matching.isEmpty()) {
+                            if(doc.jobs.isEmpty()) EmptyState(if(workshop) "No jobs yet" else "No maintenance records yet",
+                                if(workshop) "Create a job to record work, findings and parts." else "Create a record to keep work, findings and parts with your cars.")
+                            else EmptyState(if(workshop) "No jobs with this status" else "No records with this status", "Change the status filter or choose All to see more work.")
+                        }
+                        matching.forEach { j -> WorklogJobRow(j, "${carLabel(j.carId)}${if(workshop) " · ${clientLabel(j.clientId)}" else ""}",
+                            onOpen = { openJob(j.id) }, onEdit = { selected = j.id; route = "job-form" }) }
                     }
                     else -> {
                         if(workshop) {
@@ -189,10 +210,41 @@ import java.util.UUID
                         WorkbenchRow("Diagnostics", "Connect an adapter, read and review") { navigate("diagnostics") }
                         WorkbenchRow("Capture media", "Photos and video") { navigate("capture") }
                         WorkbenchRow(if(workshop) "Worklog" else "Maintenance history", "Record findings, completed work and parts") { navigate("worklog") }
-                        WorkbenchRow("Library", "Saved scans, files and conversations") { navigate("library") }
+                        WorkbenchRow("Library", "Saved files and conversations") { navigate("library") }
+                        WorkbenchRow("Settings", "App view, voice, camera and device access") { navigate("configuration") }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable private fun WorklogFiltersDialog(status: String, workshop: Boolean, onDismiss: () -> Unit, onApply: (String) -> Unit) {
+    var draftStatus by rememberSaveable { mutableStateOf(status) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if(workshop) "Filter worklog" else "Filter maintenance history") },
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+            (listOf("All") + WorkshopJob.statuses).forEach { value ->
+                PreferenceChoice(value, if(value == "All") "Show all saved work." else "Show work with this status.", draftStatus == value) { draftStatus = value }
+            }
+        } },
+        confirmButton = { TaskAction({ onApply(draftStatus) }, label = "Apply filters", primary = true, icon = R.drawable.ui_check) },
+        dismissButton = { TaskAction(onDismiss, label = "Cancel") },
+    )
+}
+
+@Composable private fun WorklogJobRow(job: WorkshopJob, assignment: String, onOpen: () -> Unit, onEdit: () -> Unit) {
+    OutlinedCard(shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).heightIn(min = 56.dp).uiLink(job.title, "Open this saved job or maintenance record and its work entries.").clickable(onClick = onOpen)
+                .padding(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.Center) {
+                Text(job.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text(assignment, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${job.status} · ${job.entries.size} ${if(job.entries.size == 1) "entry" else "entries"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            GarageAidIconButton(R.drawable.ui_edit, "Edit ${job.title}", onEdit)
         }
     }
 }
@@ -220,6 +272,7 @@ import java.util.UUID
 
 @Composable internal fun WorkbenchRow(title: String, detail: String, onClick: () -> Unit) {
     SettingRow(when {
+        title == "Settings" -> R.drawable.ui_settings
         title.contains("car", true) -> R.drawable.ui_car
         title.contains("diagnos", true) -> R.drawable.ui_obd
         title.contains("capture", true) -> R.drawable.ui_photo
