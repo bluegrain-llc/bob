@@ -24,11 +24,19 @@ internal class ObdMonitoringService : Service() {
     private lateinit var store: ObdTelemetry
     private var account = ""
     private var wake: android.os.PowerManager.WakeLock? = null
+    private fun report(id: String, phase: ActivityPhase) {
+        if (usesPhoneActivities()) PhoneActivities.report(this, account, PhoneActivity.OBD, id, phase)
+    }
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onCreate() { super.onCreate(); prefs = GarageAidPreferences(this); account = prefs.accountKey; store = ObdTelemetry(this,account); store.recover() }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         latestStartId = startId
-        if (intent?.action == "stop") { stopMonitoring(); return START_NOT_STICKY }
+        if (intent?.action == "stop") {
+            val expected = intent.getStringExtra("session")
+            if (expected == null || active.value == expected) stopMonitoring()
+            else if (work == null) stopSelfResult(startId)
+            return START_NOT_STICKY
+        }
         if (intent != null && handoff.defer(Triple(Intent(intent),flags,startId))) {
             if (work?.isActive == true && !intent.getBooleanExtra("once",false)) once=false
             return START_NOT_STICKY
@@ -43,6 +51,7 @@ internal class ObdMonitoringService : Service() {
         }
         active.value = id
         if (starting.value == id) starting.value = null
+        report(id, ActivityPhase.CONNECTING)
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("obd-monitor", "OBD monitoring", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -50,7 +59,10 @@ internal class ObdMonitoringService : Service() {
         val notification = NotificationCompat.Builder(this,"obd-monitor").setSmallIcon(R.drawable.ui_obd).setContentTitle("OBD monitoring active")
             .setContentText("${vehicle?.name ?: "No car selected"} · Readings are saved").setContentIntent(open).setOngoing(true).addAction(0,"Stop",stop).build()
         try { ServiceCompat.startForeground(this,41,notification,if(Build.VERSION.SDK_INT>=29)ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0) }
-        catch(e: Exception) { store.state(id,"interrupted"); active.value=null; stopSelf(); return START_NOT_STICKY }
+        catch(e: Exception) {
+            store.state(id,"interrupted"); report(id, ActivityPhase.FAILED)
+            active.value=null; stopSelf(); return START_NOT_STICKY
+        }
         wake = getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK,"GarageAid:OBD").apply { acquire(10*60*1000L) }
         once=intent.getBooleanExtra("once",false)
         val automaticAddress = intent.getStringExtra("automatic_classic_address")
@@ -76,6 +88,7 @@ internal class ObdMonitoringService : Service() {
             } catch (e: Exception) {
                 if (e !is CancellationException && !stopRequested) GarageAidRuntime.status(e.message ?: "Standard OBD definitions are unavailable.")
                 store.state(id,if(stopRequested) "stopped" else if(e is CancellationException) "interrupted" else "decoder_unavailable")
+                report(id, if (stopRequested) ActivityPhase.STOPPED else ActivityPhase.FAILED)
                 active.value=null; revision.value++; ObdSyncWorker.schedule(this@ObdMonitoringService,account)
                 store.close(); return@launch
             }
@@ -88,10 +101,13 @@ internal class ObdMonitoringService : Service() {
             try {
                 while(isActive) {
                     check(prefs.accountKey == account) { "Account changed" }
+                    var opened = false
                     try {
                         val connector = when(transport) {
                             "tcp" -> ObdDrivers.connector(this@ObdMonitoringService,ObdDriverTarget("elm_tcp",host=host,port=port))
-                            "classic", "ble" -> ObdDrivers.connector(this@ObdMonitoringService,ObdDriverTarget(if(transport=="ble") ObdCxProfile.ID else "elm_spp",address=address,automaticCandidate=automaticAddress!=null))
+                            "classic", "ble" -> ObdDrivers.connector(this@ObdMonitoringService, ObdDriverTarget(
+                                if (transport == "ble") ObdCxProfile.ID else "elm_spp", address = address,
+                                automaticCandidate = automaticAddress != null, monitorSession = id))
                             "usb" -> {
                                 val rows = ObdUsb.inventory(this@ObdMonitoringService).filter { it.profile!=null && it.permitted }
                                 val chosen = if (registeredUsb != null) rows.singleOrNull { it.identity == registeredUsb }
@@ -104,6 +120,7 @@ internal class ObdMonitoringService : Service() {
                             else -> error("Choose an OBD adapter")
                         }
                         store.state(id,"connecting"); segment++
+                        report(id, ActivityPhase.CONNECTING)
                         ObdReader.monitor(connector, { selectedMetrics.value }, sample = { event, ecu, status ->
                             check(prefs.accountKey==account)
                             val sample = JSONObject().put("observed_at",event.observedAt).put("protocol",event.protocol).put("request",event.request)
@@ -116,8 +133,10 @@ internal class ObdMonitoringService : Service() {
                             }
                             if(ecu!=null && event.request in ObdBasicFaults.requests) sample.put("faults",ObdBasicFaults.decode(event,ecu))
                             store.append(id,sample); store.state(id,"monitoring"); revision.value++; backoff=1000
+                            if (!stopRequested && status != "interrupted") report(id,
+                                if (once) ActivityPhase.READING else ActivityPhase.RECORDING)
                             if(wake?.isHeld!=true) wake?.acquire(10*60*1000L)
-                        }, continueReading={ !once }, includeFaults=true)
+                        }, continueReading={ !once }, includeFaults=true, linkReady = { opened = true })
                         if(once) { completed=true; break }
                     } catch(e: Exception) {
                         currentCoroutineContext().ensureActive()
@@ -125,18 +144,35 @@ internal class ObdMonitoringService : Service() {
                         if(prefs.accountKey!=account) break
                         store.state(id,"reconnecting"); revision.value++
                         store.append(id,JSONObject().put("observed_at",java.time.Instant.now().toString()).put("status","connection_gap").put("reason",e.message?.take(240) ?: "Connection unavailable").put("segment",segment))
-                        if(once) throw e // A finite read never replays an uncertain request by reconnecting.
+                        // On phones, an ended Bluetooth link closes the user-visible recording.
+                        // Its retained evidence stays available and a new recording takes a new Start.
+                        if (once || opened && usesPhoneActivities() && transport in setOf("classic", "ble")) throw e
                         delay(backoff); backoff=(backoff*2).coerceAtMost(30000)
                     }
                 }
             } catch(e: Exception) {
                 runCatching { store.state(id,"interrupted") }
-            } finally { runCatching { store.state(id,if(stopRequested)"stopped" else if(once && completed)"complete" else "interrupted") }; active.value=null; revision.value++; ObdSyncWorker.schedule(this@ObdMonitoringService,account); store.close() }
+            } finally {
+                val finalState = if (stopRequested) "stopped" else if (once && completed) "complete" else "interrupted"
+                val recorded = runCatching { store.state(id, finalState) }.isSuccess
+                report(id, when {
+                    !recorded -> ActivityPhase.FAILED
+                    stopRequested -> ActivityPhase.STOPPED
+                    once && completed -> ActivityPhase.SAVED
+                    else -> ActivityPhase.INTERRUPTED
+                })
+                active.value = null; revision.value++
+                ObdSyncWorker.schedule(this@ObdMonitoringService, account); store.close()
+            }
         }
         handoff.install(current)
         current.invokeOnCompletion {
             scope.launch(Dispatchers.Main.immediate) {
                 if (work !== current) return@launch
+                if (active.value == id) {
+                    report(id, if (stopRequested) ActivityPhase.STOPPED else ActivityPhase.INTERRUPTED)
+                    active.value = null
+                }
                 val next = handoff.complete(current)
                 if (wake?.isHeld == true) wake?.release()
                 wake = null
@@ -148,8 +184,19 @@ internal class ObdMonitoringService : Service() {
         current.start()
         return START_NOT_STICKY
     }
-    private fun stopMonitoring() { handoff.clearPending(); stopRequested=true; work?.cancel(); if(work==null) stopSelfResult(latestStartId) }
-    override fun onDestroy() { work?.cancel(); scope.cancel(); if(wake?.isHeld==true)wake?.release(); active.value=null; starting.value=null; knowledgeSnapshot.value=null; knowledgeAccount=""; revision.value++; super.onDestroy() }
+    private fun stopMonitoring() {
+        handoff.clearPending()
+        stopRequested = true
+        active.value?.let { report(it, ActivityPhase.STOPPING) }
+        work?.cancel()
+        if (work == null) stopSelfResult(latestStartId)
+    }
+    override fun onDestroy() {
+        active.value?.let { report(it, if (stopRequested) ActivityPhase.STOPPED else ActivityPhase.INTERRUPTED) }
+        work?.cancel(); scope.cancel(); if (wake?.isHeld == true) wake?.release()
+        active.value = null; starting.value = null; knowledgeSnapshot.value = null; knowledgeAccount = ""; revision.value++
+        super.onDestroy()
+    }
     companion object {
         val active = MutableStateFlow<String?>(null)
         val starting = MutableStateFlow<String?>(null)
@@ -164,6 +211,8 @@ internal class ObdMonitoringService : Service() {
             try { androidx.core.content.ContextCompat.startForegroundService(context,Intent(context,ObdMonitoringService::class.java).putExtra("dialog",dialog).putExtra("session",session).putExtra("once",once).putExtra("automatic_classic_address",automaticClassicAddress)) }
             catch (e: Exception) { if (starting.value == session) starting.value = null; throw e }
         }
-        fun stop(context: Context) { context.startService(Intent(context,ObdMonitoringService::class.java).setAction("stop")) }
+        fun stop(context: Context, session: String? = null) {
+            context.startService(Intent(context, ObdMonitoringService::class.java).setAction("stop").putExtra("session", session))
+        }
     }
 }

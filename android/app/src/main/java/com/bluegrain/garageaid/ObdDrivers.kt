@@ -6,6 +6,7 @@ import android.content.Context
 internal data class ObdDriverTarget(
     val profileId: String, val address: String = "", val host: String = "", val port: Int = 35000,
     val usb: ObdUsbIdentity? = null, val baud: Int = 115200, val automaticCandidate: Boolean = false,
+    val monitorSession: String? = null,
 )
 
 internal object ObdDrivers {
@@ -23,6 +24,9 @@ internal object ObdDrivers {
         }
         return object : ObdConnector {
             override val transport = when (profile.engine) { "tcp_elm" -> "wifi.tcp"; "classic_spp_elm" -> "classic.spp"; "ble_uart_elm" -> "ble.gatt"; else -> "usb.serial" }
+            override val phoneBluetooth = if (context.usesPhoneActivities() && transport in setOf("classic.spp", "ble.gatt"))
+                PhoneBluetoothTarget(context.applicationContext, GarageAidPreferences(context).accountKey,
+                    target.address, target.monitorSession) else null
             override var description = "${profile.id} · pack ${catalog.version} · " + if (target.automaticCandidate)
                 "Paired adapter matched a Classic profile; ELM and vehicle support unverified"
                 else engine.description

@@ -215,6 +215,7 @@ import org.json.JSONObject
             else -> "Android reports USB access not allowed. You can explicitly request access to your selected device."
         })
     }
+
     fun connector(): ObdConnector {
         refresh()
         check(ready) { "Complete adapter access and connection settings before a vehicle test." }

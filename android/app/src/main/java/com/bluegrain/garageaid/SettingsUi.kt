@@ -121,7 +121,8 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
     }
 }
 
-@Composable internal fun SettingsAppearancePage(prefs: GarageAidPreferences, onBack: () -> Unit, onSaved: () -> Unit) {
+@Composable internal fun SettingsAppearancePage(prefs: GarageAidPreferences, onBack: () -> Unit,
+    openActivities: (() -> Unit)? = null, onSaved: () -> Unit) {
     val context = LocalContext.current
     var chosen by rememberSaveable { mutableStateOf(prefs.appearance) }
     PreferenceEditor("Appearance", onBack, { TaskAction({ prefs.appearance = chosen; onSaved() }, label = "Save changes", primary = true) }, { TaskAction(onBack, label = "Cancel", primary = false) }) {
@@ -133,6 +134,11 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
         PreferenceSection("Text size")
         Text("GarageAid follows Android’s font size and display size, including accessibility settings.")
         TaskAction({ openRecoverySettings(context, Settings.ACTION_DISPLAY_SETTINGS) }, label = "Text size in Android settings", primary = false)
+        if (openActivities != null) {
+            val revision by PhoneActivities.revision.collectAsState()
+            val minutes = remember(revision) { PhoneActivities.minutes(context) }
+            SettingRow(R.drawable.ui_history, "Activity status bar", "Keep stopped statuses for $minutes min", openActivities)
+        }
     }
 }
 

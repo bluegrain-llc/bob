@@ -52,7 +52,7 @@ class UiCatalogTest(unittest.TestCase):
         catalog = (source/'UiCatalog.kt').read_text()
         routes = set(re.findall(r'UiPage\("[^"\n]+", "[^"\n]+", "[^"\n]+", "([^"\n]+)"',catalog))
         settings = set(re.findall(r'setting = "([^"]+)"',catalog))
-        aliases = {'typing','obd','obd-metrics','media','voice-config','local-voice','tools'}
+        aliases = {'typing','obd','obd-metrics','media','voice-config','local-voice','tools','activity-metrics','video-status'}
         for filename in ui_catalog.PAGES:
             path = source/filename
             if not path.exists(): continue

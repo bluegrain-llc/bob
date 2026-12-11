@@ -228,7 +228,7 @@ internal object UiFilesystem {
         val operation = args.getString("operation")
         val target = args.getString("path").trimEnd('/').ifEmpty { "/" }
         require(UiCatalog.validPath(target)) { "Use a full UI path without traversal or empty segments." }
-        val pages = UiCatalog.available(prefs.appView == AppView.WORKSHOP)
+        val pages = UiCatalog.available(prefs.appView == AppView.WORKSHOP, activity.get()?.usesPhoneActivities() == true)
         if (operation == "open") {
             val page = pages.firstOrNull { it.path == target }
             val dynamic = collections.values.flatMap { collection -> collection.entries().map { "${collection.path}/${it.id}" to it } }.firstOrNull { it.first == target }?.second

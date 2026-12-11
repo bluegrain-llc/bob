@@ -176,6 +176,7 @@ class GarageAidPreferences(context: Context) {
                 data.getString("obd_personal:$accountKey", null)?.let { DongleDraft.from(it) }
             writeAdapterSettings(edit, (incoming ?: if (appView == null) currentAdapterSettings() else DongleDraft()).copy(wifiAcknowledged = false))
             check(edit.putString("app_view:$accountKey", value?.name).commit())
+            releasePreviousAdapter(currentAdapterSettings())
         }
     internal var aiAccess: Boolean
         get() = data.getBoolean("ai_access:$accountKey", false)
@@ -283,6 +284,9 @@ class GarageAidPreferences(context: Context) {
         else restored.copy(transport = active.transport, address = active.address, host = active.host, port = active.port,
             baud = active.baud, adapter = restored.receipt?.adapter.orEmpty(), receipt = null)
     }
+    private fun releasePreviousAdapter(settings: DongleDraft) {
+        PhoneObdLink.releaseIfChanged(accountKey, if (settings.bluetooth) settings.address else "")
+    }
     private fun writeAdapterSettings(edit: android.content.SharedPreferences.Editor, settings: DongleDraft) {
         edit.putString("obd_transport", settings.transport).putString("obd_bluetooth_address", settings.address)
             .putString("obd_host", settings.host).putInt("obd_port", settings.port.toIntOrNull() ?: 35000)
@@ -299,6 +303,7 @@ class GarageAidPreferences(context: Context) {
         writeAdapterSettings(edit, settings)
         retainAdapterSettings(edit, settings)
         check(edit.commit())
+        releasePreviousAdapter(settings)
     }
     internal fun migrateWorkshopAdapter() {
         if (appView != AppView.WORKSHOP || data.contains("obd_adapters:$accountKey")) return
@@ -332,6 +337,7 @@ class GarageAidPreferences(context: Context) {
             .putString("obd_adapter:$accountKey", id)
         writeAdapterSettings(edit, fresh)
         check(edit.commit())
+        releasePreviousAdapter(fresh)
         return id
     }
     internal fun selectWorkshopAdapter(id: String) {
@@ -345,6 +351,7 @@ class GarageAidPreferences(context: Context) {
         edit.putString("obd_adapter:$accountKey", id)
         writeAdapterSettings(edit, target.settings.copy(wifiAcknowledged = false, page = DonglePage.OVERVIEW, backStack = emptyList(), status = "", error = false))
         check(edit.commit())
+        releasePreviousAdapter(target.settings)
     }
     var obdTransport: String
         get() = data.getString("obd_transport", "tcp")?.takeIf { it in listOf("tcp", "classic", "ble", "usb") } ?: "tcp"

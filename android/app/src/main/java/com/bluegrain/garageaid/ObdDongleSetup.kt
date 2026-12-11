@@ -178,6 +178,7 @@ import androidx.compose.ui.unit.Dp
 
 @Composable internal fun ObdDongleSetup(
     prefs: GarageAidPreferences, connection: ObdConnectionState, close: () -> Unit, readings: () -> Unit,
+    openBluetooth: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val d = connection.draft
@@ -429,6 +430,7 @@ import androidx.compose.ui.unit.Dp
                         DongleDisclosure("About these settings") { Detail("There is no universal adapter address. The initial port is 35000; your adapter may differ. IPv4 has four numbers from 0 to 255, and the port must be 1–65535. Change these later in OBD settings.") }
                     }
                     DonglePage.DETAILS -> {
+                        if (d.bluetooth && openBluetooth != null) SettingRow(R.drawable.ui_bluetooth, "Bluetooth connection", "", openBluetooth, available)
 
                         SettingRow(R.drawable.ui_devices, "Connection type", DongleTransport.from(d.transport).title, { go(DonglePage.TYPE) })
                         when (d.transport) {

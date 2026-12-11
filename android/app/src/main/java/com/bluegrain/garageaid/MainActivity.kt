@@ -169,6 +169,18 @@ class MainActivity : ComponentActivity() {
         preferenceEditorRevision = savedInstanceState?.getInt("preference-editor-revision") ?: 0
         setting = savedInstanceState?.getString("garageaid-setting")
         metricSession = savedInstanceState?.getString("garageaid-metric-session")
+        if (savedInstanceState?.getString("activity-account") == prefs.accountKey) {
+            openedObdSession = savedInstanceState.getString("activity-obd-session")
+            val videoId = savedInstanceState.getString("activity-video-id")
+            if (videoId != null) openedVideoStatus = PhoneActivities.snapshot(this, prefs.accountKey)
+                .firstOrNull { it.kind == PhoneActivity.VIDEO && it.id == videoId }
+            for (depth in savedInstanceState.getIntegerArrayList("activity-origins").orEmpty()) {
+                savedInstanceState.getBundle("activity-origin-$depth")?.let { data ->
+                    activityOrigins[depth] = ActivityOrigin(data.getString("setting"), data.getBoolean("typing"),
+                        data.getString("capture").orEmpty(), data.getString("metrics"))
+                }
+            }
+        }
         showSettings = prefs.serverUrl.isBlank() || prefs.token.isBlank()
         enableEdgeToEdge()
         setContent {
@@ -196,6 +208,16 @@ class MainActivity : ComponentActivity() {
         outState.putString("capture-mode", captureMode)
         outState.putString("garageaid-page", page); outState.putBoolean("garageaid-typing", typing)
         outState.putStringArrayList("garageaid-page-history", ArrayList(pageHistory))
+        outState.putString("activity-account", prefs.accountKey)
+        outState.putString("activity-obd-session", openedObdSession)
+        outState.putString("activity-video-id", openedVideoStatus?.id)
+        outState.putIntegerArrayList("activity-origins", ArrayList(activityOrigins.keys))
+        for ((depth, origin) in activityOrigins) outState.putBundle("activity-origin-$depth", Bundle().apply {
+            putString("setting", origin.setting)
+            putBoolean("typing", origin.typing)
+            putString("capture", origin.capture)
+            putString("metrics", origin.metrics)
+        })
         super.onSaveInstanceState(outState)
     }
     override fun onResume() {
@@ -206,7 +228,8 @@ class MainActivity : ComponentActivity() {
         listCameras()
         refreshFiles()
         UiFilesystem.attach(this, prefs.accountKey, {
-            if(showHelperSetup) "/setup" else UiCatalog.forRoute(page, setting)?.path ?: "/$page"
+            if (showHelperSetup) "/setup" else if (page == "video-status") "/capture/video"
+            else UiCatalog.forRoute(page, setting)?.path ?: "/$page"
         }, { target ->
             if(target.setting.isNotEmpty()) { setting = null; navigate("configuration"); setting = target.setting }
             else { setting = null; navigate(target.route) }
@@ -309,6 +332,10 @@ class MainActivity : ComponentActivity() {
     }
     private var setting by mutableStateOf<String?>(null)
     private var metricSession by mutableStateOf<String?>(null)
+    private var openedVideoStatus by mutableStateOf<ActivityStatus?>(null)
+    private var openedObdSession by mutableStateOf<String?>(null)
+    private data class ActivityOrigin(val setting: String?, val typing: Boolean, val capture: String, val metrics: String?)
+    private val activityOrigins = mutableMapOf<Int, ActivityOrigin>()
     private var settingsRevision by mutableIntStateOf(0)
     private var preferenceEditorRevision by mutableIntStateOf(0)
     private var typing by mutableStateOf(false)
@@ -341,7 +368,7 @@ class MainActivity : ComponentActivity() {
         if (destination != "capture") captureMode = ""
         val target = when (destination) { "typing" -> "dialog"; "tools", "settings" -> "configuration"; else -> destination }
         setting = null
-        if (target == "dialog") pageHistory = emptyList()
+        if (target == "dialog") { pageHistory = emptyList(); activityOrigins.clear() }
         else if (target != page) pageHistory = pageHistory + page
         if (destination == "typing") { setting = null; page = "dialog"; typing = true } else { page = target; typing = false }
         if (destination == "devices") { listCameras(); listHeadsets() }
@@ -363,9 +390,17 @@ class MainActivity : ComponentActivity() {
         if (page == "capture" && captureMode.isNotEmpty()) { captureMode = ""; return }
         if(page in setOf("app-view", "appearance", "devices")) preferenceEditorRevision++
         if (typing) { typing = false; return }
+        val origin = activityOrigins.remove(pageHistory.size)
         val history = if (prefs.appView == AppView.WORKSHOP) pageHistory else pageHistory.filterNot { it in setOf("clients", "worklog", "adapters") }
+        if (history.size != pageHistory.size) activityOrigins.clear()
         page = history.lastOrNull() ?: "home"
         pageHistory = history.dropLast(1)
+        if (origin != null) {
+            setting = origin.setting
+            typing = origin.typing
+            captureMode = origin.capture
+            metricSession = origin.metrics
+        }
         if (page == "devices") { listCameras(); listHeadsets() }
     }
     private fun awakeCommand(text: String) {
@@ -401,9 +436,63 @@ class MainActivity : ComponentActivity() {
             } else if (!GarageAidRuntime.state.value.running) requestStart() else command(if (GarageAidRuntime.state.value.mode == ListeningMode.ASLEEP) "${prefs.helperName}, wake up" else "${prefs.helperName}, sleep")
             "attach" -> pickFiles()
             "photo" -> { navigate("capture"); captureMode = "photo" }
-            "video" -> { navigate("capture"); captureMode = "video" }
+            "video" -> {
+                val assistantVideo = if (usesPhoneActivities()) PhoneActivities.snapshot(this, prefs.accountKey)
+                    .firstOrNull { it.kind == PhoneActivity.VIDEO && it.assistant && !it.phase.terminal } else null
+                if (assistantVideo != null) openActivity(assistantVideo)
+                else { navigate("capture"); captureMode = "video" }
+            }
             else -> navigate(action)
         }
+    }
+
+    private fun openActivity(item: ActivityStatus) {
+        val depth = pageHistory.size
+        val origin = ActivityOrigin(setting, typing, captureMode, metricSession)
+        when (item.kind) {
+            PhoneActivity.OBD -> {
+                openedObdSession = item.id
+                navigate("activity-metrics")
+            }
+            PhoneActivity.BLUETOOTH -> if (page != "obd-bluetooth" || setting != null) navigate("obd-bluetooth")
+            PhoneActivity.VIDEO -> {
+                if (page == "capture" && captureMode == "video") return
+                openedVideoStatus = item
+                navigate("video-status")
+            }
+        }
+        if (pageHistory.size > depth) activityOrigins[pageHistory.size] = origin
+    }
+
+    @Composable
+    private fun VideoStatusPage(item: ActivityStatus) {
+        UiLocation("/capture/video", "Control or open the current video recording.")
+        val revision by PhoneActivities.revision.collectAsStateWithLifecycle()
+        val status = remember(revision, item, prefs.accountKey) {
+            PhoneActivities.snapshot(this, prefs.accountKey).firstOrNull { it.kind == item.kind && it.id == item.id }
+        }
+        WorkspacePage("Video", ::goBack) {
+            when (status?.phase ?: item.phase.takeIf { it.terminal }) {
+                ActivityPhase.RECORDING -> TaskAction({
+                    startService(Intent(this@MainActivity, GarageAidService::class.java)
+                        .setAction(GarageAidService.FINISH_VIDEO).putExtra("video", item.id))
+                }, label = "Stop recording", primary = true)
+                ActivityPhase.SAVING -> CircularProgressIndicator()
+                ActivityPhase.SAVED -> {
+                    TaskAction({ openSavedVideo(item.id) }, label = "Open saved video", primary = true)
+                    TaskAction(::openFiles, label = "Browse saved files", primary = false)
+                }
+                else -> Text("The recording ended before a video could be saved.")
+            }
+        }
+    }
+
+    private fun openSavedVideo(id: String) {
+        val document = "${LibraryDocumentsProvider.owner(prefs)}:$id"
+        val uri = android.provider.DocumentsContract.buildDocumentUri(LibraryDocumentsProvider.AUTHORITY, document)
+        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try { startActivity(intent) }
+        catch (_: android.content.ActivityNotFoundException) { openFiles() }
     }
     @Composable private fun GarageAidScreen() {
         val highlight = MaterialTheme.colorScheme.primary.toArgb()
@@ -412,6 +501,7 @@ class MainActivity : ComponentActivity() {
 
         var aiEnabled by remember(prefs.accountKey) { mutableStateOf(prefs.aiAccess) }
         LaunchedEffect(prefs.accountKey) {
+            PhoneObdLink.releaseIfChanged(prefs.accountKey, prefs.obdBluetoothAddress)
             val client = BackendClient(prefs)
             val account = prefs.accountKey
             GarageAidRuntime.state.update { it.copy(uiProtocolAvailable = false, uiProtocolAccount = account) }
@@ -445,7 +535,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(state.running, state.status) { if(state.running && (state.status.startsWith("Asleep") || state.status.startsWith("Listening"))) queuedCommand?.let { queuedCommand = null; awakeCommand(it) } }
         var pinned by rememberSaveable(page) { mutableStateOf(false) }
         var workbenchTask by remember(prefs.accountKey, page) { mutableStateOf("") }
-        val protected = page == "configuration" || page.startsWith("settings-") || workbenchTask.isNotBlank() || pinned || setting != null || showSettings || page in setOf("capture", "app-view", "appearance", "permissions", "voice-settings", "advanced", "devices", "vehicles", "diagnostics", "saved-scans", "metrics", "obd-connection", "voice-check", "camera-recovery", "storage", "connections", "clients", "worklog", "adapters")
+        val protected = page == "configuration" || page.startsWith("settings-") || workbenchTask.isNotBlank() || pinned || setting != null || showSettings || page in setOf("capture", "video-status", "app-view", "appearance", "permissions", "voice-settings", "advanced", "devices", "vehicles", "diagnostics", "saved-scans", "metrics", "activity-metrics", "obd-connection", "obd-bluetooth", "voice-check", "camera-recovery", "storage", "connections", "clients", "worklog", "adapters")
         val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
         DisposableEffect(page, protected, workbenchTask, lifecycle, prefs.accountKey) {
             val owner = prefs.accountKey
@@ -466,8 +556,13 @@ class MainActivity : ComponentActivity() {
             }
         }
         val snackbar = remember { SnackbarHostState() }
-        LaunchedEffect(state.status) {
-            if(state.status.isNotBlank() && state.status != "Choose what GarageAid can see" && listOf("Asleep", "Listening", "Loading", "Thinking", "Speaking").none { state.status.startsWith(it) }) {
+        val phoneActivities = usesPhoneActivities()
+        val activities = if (phoneActivities) rememberPhoneActivities(prefs.accountKey) else emptyList()
+        val focusedVideo = phoneActivities && (page == "video-status" || page == "capture" && captureMode == "video")
+        LaunchedEffect(state.status, focusedVideo) {
+            if (focusedVideo) snackbar.currentSnackbarData?.dismiss()
+            else if(state.status.isNotBlank() && state.status != "Choose what GarageAid can see" && listOf("Asleep", "Listening", "Loading", "Thinking", "Speaking").none { state.status.startsWith(it) } &&
+                !(phoneActivities && state.status.startsWith("Recording video"))) {
                 snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(state.status)
             }
         }
@@ -478,12 +573,12 @@ class MainActivity : ComponentActivity() {
             Column(Modifier.fillMaxSize()) {
                 WorkspaceTopBar(
                     onBack = if(page != "home" || workbenchTask.isNotBlank() || setting != null || showSettings) ({ onBackPressedDispatcher.onBackPressed() }) else null,
-                    pinned = pinned, onPin = { pinned = it },
+                    pinned = pinned.takeUnless { focusedVideo }, onPin = { pinned = it },
                     title = workspaceTitles.title,
                 ) {
-                    if(aiEnabled) VoiceToolbarButton(state, { if(state.running && !state.textOnly && state.mode == ListeningMode.AWAKE) command("${prefs.helperName}, sleep") else if(state.running && !state.textOnly) command("${prefs.helperName}, wake up") else { queuedCommand = "${prefs.helperName}, wake up"; if(state.textOnly) stopThen(PendingStopAction(prefs.accountKey, "voice")) else requestStart() } }, enabled = captureMode.isBlank())
+                    if(aiEnabled && !focusedVideo) VoiceToolbarButton(state, { if(state.running && !state.textOnly && state.mode == ListeningMode.AWAKE) command("${prefs.helperName}, sleep") else if(state.running && !state.textOnly) command("${prefs.helperName}, wake up") else { queuedCommand = "${prefs.helperName}, wake up"; if(state.textOnly) stopThen(PendingStopAction(prefs.accountKey, "voice")) else requestStart() } }, enabled = captureMode.isBlank())
                 }
-                if(state.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                if(!phoneActivities && state.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(if(state.activity == InteractionActivity.RECORDING) "Recording video with audio" else "Saving video…", Modifier.weight(1f)); TaskAction({ command("${prefs.helperName}, stop video") }, enabled = state.activity == InteractionActivity.RECORDING, label = "Finish", primary = false)
                 }
                 Box(Modifier.weight(1f)) {
@@ -506,17 +601,28 @@ class MainActivity : ComponentActivity() {
                             "metrics" -> key(metricSession) {
                                 ObdMetricsWorkspace(prefs, initialSession = metricSession, dismiss = ::goBack, openConnection = { navigate("obd-connection") })
                             }
-                            "obd-connection", "adapters" -> ObdSettings(prefs, ::goBack, { navigate("vehicles") })
+                            "activity-metrics" -> key(openedObdSession) {
+                                ObdMetricsWorkspace(prefs, initialSession = openedObdSession, dismiss = ::goBack, openConnection = { navigate("obd-connection") })
+                            }
+                            "obd-connection", "adapters" -> ObdSettings(prefs, ::goBack, { navigate("vehicles") },
+                                openBluetooth = if (phoneActivities) ({ navigate("obd-bluetooth") }) else null)
+                            "obd-bluetooth" -> PhoneBluetoothPage(prefs, ::goBack, { navigate("obd-connection") })
                             "voice-check", "camera-recovery", "storage", "connections" -> SettingSheet(page, state, ::goBack)
                             "devices" -> DevicesScreen(state)
                             "configuration" -> Column { PageBar("Settings", ::goBack); Configuration(prefs, settingsRevision, sourceLabel(prefs.configuredCamera), ::openPreference) }
                             "app-view" -> SettingsWorkspacePage(prefs, ::goBack) { settingsRevision++; goBack() }
-                            "appearance" -> SettingsAppearancePage(prefs, ::goBack) { settingsRevision++; goBack() }
+                            "appearance" -> SettingsAppearancePage(prefs, ::goBack,
+                                openActivities = if (phoneActivities) ({ navigate("settings-activities") }) else null) { settingsRevision++; goBack() }
+                            "settings-activities" -> PhoneActivitySettings(::goBack)
                             "permissions" -> SettingsPermissionsPage(::goBack) { navigate("obd-connection") }
                             "voice-settings", "advanced", "settings-help", "about" -> SettingsLinksPage(page, prefs, ::goBack, ::openPreference)
                             "library" -> LibraryWorkspace(state) { destination -> navigate(destination) }
                             "sessions" -> Dialogs(state, { id -> openSavedDialog(id); navigate("dialog") }, ::createDialog, { id -> LocalLibrary(this@MainActivity,prefs).use { lib -> lib.index.session(id)?.let { it.closed = true; lib.index.save(it) } }; refreshFiles() }, { id -> deleteDialog = state.sessions.firstOrNull { it.id == id } }, ::searchSavedDialogs, ::goBack)
                             "capture" -> CaptureWorkspace()
+                            "video-status" -> openedVideoStatus?.let { VideoStatusPage(it) }
+                                ?: WorkspacePage("Video", ::goBack) {
+                                    TaskAction(::openFiles, label = "Browse saved files", primary = false)
+                                }
                             "dialog" -> Column {
                                 PageBar("Conversation", ::goBack)
                                 Box(Modifier.weight(1f)) { Conversation(state) { request -> RecoveryCard("Review access", "Your accepted work and conversation are kept.", "Open recovery", onAction = { navigate(when(request.task) { RecoveryTask.CAMERA -> "camera-recovery"; RecoveryTask.STORAGE -> "storage"; RecoveryTask.VOICE -> "voice-check"; else -> "connections" }) }) } }
@@ -528,9 +634,10 @@ class MainActivity : ComponentActivity() {
                     }
                     }
                     }
+                    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(8.dp))
                 }
+                if (!showSettings) PhoneActivityBar(activities, ::openActivity)
             }
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(8.dp))
         }
         }
         if(state.pendingConfirmation) AlertDialog(onDismissRequest = { command("cancel") }, title = { Text("Confirm deletion") }, text = { Text(state.status) }, confirmButton = { TaskAction({ awakeCommand("Confirm deletion") }, label = "Delete", primary = false) }, dismissButton = { TaskAction({ awakeCommand("cancel") }, label = "Cancel", primary = false) })

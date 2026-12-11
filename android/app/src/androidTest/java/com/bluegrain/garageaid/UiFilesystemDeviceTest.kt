@@ -221,7 +221,7 @@ class UiFilesystemDeviceTest {
         assertNull("Discovering and opening metrics must never start acquisition",ObdMonitoringService.active.value)
     }
     @Test fun uiFilesystemEveryOpenablePageAndSettingHasAWorkingNativeDestination() = fixture { prefs,_ ->
-        for(page in UiCatalog.available(false).filter { (it.route.isNotEmpty() || it.setting.isNotEmpty()) && it.route != "app-view" }) {
+        for(page in UiCatalog.available(false, context.usesPhoneActivities()).filter { (it.route.isNotEmpty() || it.setting.isNotEmpty()) && it.route != "app-view" }) {
             val result = call(prefs,request("open",page.path))
             assertTrue("${page.path}: $result",result.getBoolean("opened"))
             val children = entries(listing(prefs)).filter { it.optBoolean("mounted") }
@@ -238,5 +238,27 @@ class UiFilesystemDeviceTest {
         assertTrue(call(prefs,request("open","/clients")).getBoolean("opened"))
         assertTrue(entries(listing(prefs)).any { it.getString("name") == "Add client" })
         assertNull(ObdMonitoringService.active.value)
+    }
+
+    @Test fun phoneStatusOpensBluetoothControlsAndShowsTheTerminalState() = fixture { prefs,_ ->
+        org.junit.Assume.assumeTrue(context.usesPhoneActivities())
+        assertFalse(entries(listing(prefs)).any { it.optString("name") == "Bluetooth" })
+        val id = UUID.randomUUID().toString()
+        try {
+            PhoneActivities.report(context, prefs.accountKey, PhoneActivity.BLUETOOTH, id, ActivityPhase.CONNECTED)
+            await { entries(listing(prefs)).any { it.optString("name") == "Bluetooth" && it.optString("state") == "Connected" } }
+            assertTrue(act(prefs, "Bluetooth", type = "button").getBoolean("accepted"))
+            await { UiFilesystem.summary(prefs).getString("current_path") == "/diagnostics/adapter/bluetooth" }
+            device.pressBack()
+            await { UiFilesystem.summary(prefs).getString("current_path") == "/home" }
+
+            PhoneActivities.report(context, prefs.accountKey, PhoneActivity.BLUETOOTH, id, ActivityPhase.DISCONNECTED)
+            await { entries(listing(prefs)).any { it.optString("name") == "Bluetooth" && it.optString("state") == "Disconnected" } }
+            assertTrue(call(prefs, request("open", "/diagnostics/adapter/bluetooth")).getBoolean("opened"))
+            assertTrue(call(prefs, request("open", "/settings/appearance/activity-status")).getBoolean("opened"))
+            assertNull(ObdMonitoringService.active.value)
+        } finally {
+            PhoneActivities.report(context, prefs.accountKey, PhoneActivity.BLUETOOTH, id, ActivityPhase.DISCONNECTED)
+        }
     }
 }
