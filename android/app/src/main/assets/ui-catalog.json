@@ -39,7 +39,7 @@
     {
       "source": "GarageAidUi.kt",
       "page": "/shared",
-      "widgets": 59
+      "widgets": 60
     },
     {
       "source": "MainActivity.kt",
@@ -1288,6 +1288,17 @@
       "definition_id": "f989154c1d0e"
     },
     {
+      "path": "/home/definitions/voicetoolbarbutton/stop~e93a0a6144ba",
+      "name": "Stop",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Stop. Native button in VoiceToolbarButton; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/home",
+      "mounted": false,
+      "source": "GarageAidUi.kt",
+      "definition_id": "e93a0a6144ba"
+    },
+    {
       "path": "/home/definitions/workspacetopbar/back~f45a95cd9281",
       "name": "Back",
       "type": "definition",
@@ -1948,7 +1959,7 @@
       "definition_id": "cb3c600388fc"
     },
     {
-      "path": "/home/definitions/garageaidscreen/finish-type-a-question-attach-files~e7d105b748e8",
+      "path": "/home/definitions/garageaidscreen/finish-type-a-question-attach-files~478f75d1832a",
       "name": "Finish / Type a question / Attach files",
       "type": "definition",
       "widget_type": "container",
@@ -1956,18 +1967,18 @@
       "open_path": "/home",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "e7d105b748e8"
+      "definition_id": "478f75d1832a"
     },
     {
-      "path": "/home/definitions/garageaidscreen/stop-talk~160934561e7d",
-      "name": "Stop / Talk",
+      "path": "/home/definitions/garageaidscreen/dynamic-sleep-dynamic-wake-up~28f20ec399a8",
+      "name": "{dynamic}, sleep / {dynamic}, wake up",
       "type": "definition",
       "widget_type": "button",
-      "description": "Stop / Talk. Native button in GarageAidScreen; inspect the mounted page for its current state and exact instance.",
+      "description": "{dynamic}, sleep / {dynamic}, wake up. Native button in GarageAidScreen; inspect the mounted page for its current state and exact instance.",
       "open_path": "/home",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "160934561e7d"
+      "definition_id": "28f20ec399a8"
     },
     {
       "path": "/home/definitions/garageaidscreen/recording-video-with-audio-saving-video~050c169f498e",

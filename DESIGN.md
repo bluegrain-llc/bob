@@ -416,8 +416,13 @@ Apply commits the filters, Cancel keeps the previous filters, and Clear filters
 restores the complete list. Applied criteria remain visible above the list and
 survive opening a client's details and returning.
 
-Paid Talk/Stop stays in the app bar and reserves layout space. Manual navigation
-and assistant navigation open exactly the same task screens. There is no
+Paid Talk/Stop stays in the app bar and reserves layout space.
+The microphone is a 48dp stateful toggle: awake voice control has a cobalt tonal
+background, stopped or typed-only input uses a crossed-out microphone, and sleep
+mode keeps an unfilled microphone because wake-phrase listening remains enabled.
+Accessibility reports active, off, wake-phrase listening, unavailable or paused
+for capture. The existing Talk/Stop actions and permission flow stay the same.
+Manual navigation and assistant navigation open exactly the same task screens. There is no
 assistant panel, popup, dock or action-hint overlay in this shell. Diagnostic
 metrics, saved evidence and car forms remain inside the shell; conversations are
 read or continued explicitly through Library. Editing and reading evidence protect
