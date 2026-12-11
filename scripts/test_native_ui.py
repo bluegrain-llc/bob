@@ -23,18 +23,21 @@ class NativeSurfaceTest(unittest.TestCase):
                 path.write_text(content)
             self.assertEqual(4, len(list(violations(root, map(Path, samples)))))
 
-    def test_relocated_browser_image_is_rejected_but_native_atlas_is_kept(self):
-        image = b"retired browser atlas fixture"
-        relocated = Path("docs/previews/renamed.png")
-        digest = hashlib.sha256(image).hexdigest()
-        with tempfile.TemporaryDirectory() as directory, patch("check_native_ui.RETIRED_IMAGE_DIGESTS", {digest}):
+    def test_relocated_browser_files_are_rejected_but_native_atlas_is_kept(self):
+        fixtures = {
+            Path("docs/previews/renamed.png"): b"retired browser atlas fixture",
+            Path("docs/previews/review.md"): b"retired browser review without a serving link",
+            Path("docs/previews/pages.js"): b"globalThis.browserPages = [];",
+        }
+        digests = {hashlib.sha256(content).hexdigest() for content in fixtures.values()}
+        with tempfile.TemporaryDirectory() as directory, patch("check_native_ui.RETIRED_DIGESTS", digests):
             root = Path(directory)
-            for name in (relocated, NATIVE_ATLAS):
+            for name, content in {**fixtures, NATIVE_ATLAS: fixtures[Path("docs/previews/renamed.png")]}.items():
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(image)
-            self.assertEqual([f"{relocated}: remove the relocated browser review image."],
-                             list(violations(root, (relocated, NATIVE_ATLAS))))
+                path.write_bytes(content)
+            self.assertEqual([f"{path}: remove the relocated browser artifact." for path in sorted(fixtures)],
+                             list(violations(root, (*fixtures, NATIVE_ATLAS))))
 
     def test_keeps_native_sources_and_product_documents(self):
         with tempfile.TemporaryDirectory() as directory:

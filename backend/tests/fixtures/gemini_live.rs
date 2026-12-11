@@ -208,6 +208,21 @@ impl LiveProvider {
                     assert!(receipt.to_string().contains("Fresh photo received"));
                 }
             }
+            if mode == "workshop-unavailable" {
+                for (tool, arguments) in [
+                    ("workshop.query", json!({"kind":"clients","id":""})),
+                    ("app.navigate", json!({"destination":"clients"})),
+                ] {
+                    ws_send(&mut socket, json!({"toolCall":{"functionCalls":[{"id":tool,"name":"garageaid_action","args":{"tool":tool,"arguments":arguments.to_string()}}]}})).await;
+                    let receipt = ws_event(&mut socket).await;
+                    assert_eq!(receipt["toolResponse"]["functionResponses"][0]["id"], tool);
+                    assert!(
+                        receipt
+                            .to_string()
+                            .contains("This task is unavailable in the current app view")
+                    );
+                }
+            }
             if mode == "apply-disconnect" {
                 ws_send(&mut socket, json!({"toolCall":{"functionCalls":[{"id":"apply-one","name":"garageaid_action","args":{"tool":"configuration.apply","arguments":"{\"proposal_id\":\"11111111-1111-4111-8111-111111111111\"}"}}]}})).await;
                 let receipt = ws_event(&mut socket).await;
@@ -423,6 +438,29 @@ async fn capture_tool_result_contains_only_the_new_photo() {
     assert_eq!(ws_event(&mut socket).await["type"], "audio");
     let result = ws_event(&mut socket).await;
     assert_eq!(result["type"], "result", "{result}");
+    assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn personal_mode_denies_workshop_actions_without_interrupting_live_voice() {
+    let provider = LiveProvider::new("workshop-unavailable").await;
+    let f = provider.fixture().await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let mut body = voice_body(&f, device, session, false);
+    body["text"] = json!("Tell me whether I can open Clients");
+    body["device_context"]["app_ui"] =
+        json!({"view":"PERSONAL","destinations":["home","vehicles"]});
+    body["device_context"]["capabilities"]["workbench"] = json!(true);
+    let mut socket = f.socket().await;
+    ws_send(&mut socket, json!({"type":"turn","request":body})).await;
+    assert_eq!(ws_event(&mut socket).await["type"], "voice_text");
+    assert_eq!(ws_event(&mut socket).await["type"], "audio");
+    let result = ws_event(&mut socket).await;
+    assert_eq!(result["type"], "result", "{result}");
+    assert_eq!(result["response"]["voice_provider"], "GEMINI_LIVE");
     assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 0);
 }
 

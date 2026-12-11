@@ -62,27 +62,29 @@ public final class NativeUiBoundaryDetector extends Detector implements Detector
                     report(node, "Install or inflate Android layouts inside a device family.");
                     return;
                 }
-                if (shared && target != null && target.isConstructor() && owner != null
-                    && ("android.view.View".equals(owner.getQualifiedName())
-                        || context.getEvaluator().extendsClass(owner, "android.view.View", true))) {
-                    report(node, "Construct Android views inside a device family.");
+                if (shared && target != null && target.isConstructor() && owner != null && isViewOrDialog(owner)) {
+                    report(node, "Construct Android views and dialogs inside a device family.");
                     return;
                 }
                 checkResolved(node, target);
             }
 
+            private boolean isViewOrDialog(PsiClass owner) {
+                return isType(owner, "android.view.View") || isType(owner, "android.app.Dialog");
+            }
+
+            private boolean isType(PsiClass owner, String type) {
+                return type.equals(owner.getQualifiedName()) || context.getEvaluator().extendsClass(owner, type, true);
+            }
+
             private boolean isLayoutCall(String method, PsiClass owner) {
                 String name = owner.getQualifiedName();
                 if ("inflate".equals(method)) {
-                    return "android.view.LayoutInflater".equals(name) || "android.view.View".equals(name)
-                        || context.getEvaluator().extendsClass(owner, "android.view.LayoutInflater", true);
+                    return "android.view.View".equals(name) || isType(owner, "android.view.LayoutInflater");
                 }
                 return ("setContentView".equals(method) || "addContentView".equals(method))
-                    && ("android.app.Activity".equals(name) || "android.app.Dialog".equals(name)
-                        || "android.view.Window".equals(name)
-                        || context.getEvaluator().extendsClass(owner, "android.app.Activity", true)
-                        || context.getEvaluator().extendsClass(owner, "android.app.Dialog", true)
-                        || context.getEvaluator().extendsClass(owner, "android.view.Window", true));
+                    && (isType(owner, "android.app.Activity") || isType(owner, "android.app.Dialog")
+                        || isType(owner, "android.view.Window"));
             }
 
             @Override
@@ -101,8 +103,8 @@ public final class NativeUiBoundaryDetector extends Detector implements Detector
 
             @Override
             public void visitClass(UClass node) {
-                if (shared && context.getEvaluator().extendsClass(node.getJavaPsi(), "android.view.View", true)) {
-                    report(node, "Declare app-owned Android views inside a device family.");
+                if (shared && isViewOrDialog(node.getJavaPsi())) {
+                    report(node, "Declare app-owned Android views and dialogs inside a device family.");
                 }
             }
 
@@ -128,7 +130,8 @@ public final class NativeUiBoundaryDetector extends Detector implements Detector
                     String qualified = owner.getQualifiedName();
                     if (qualified != null) {
                         String family = UiBoundaryRules.family(qualified);
-                        check(node, family.isEmpty() ? qualified : family + "." + member.getName());
+                        if (qualified.equals(UiBoundaryRules.APP_LAYOUT)) check(node, qualified + "." + member.getName());
+                        else check(node, family.isEmpty() ? qualified : family + "." + member.getName());
                     }
                     return;
                 }

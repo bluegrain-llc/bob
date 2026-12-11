@@ -865,11 +865,11 @@ pub(super) async fn run_turn(
                         !model_output::destination_available(&b.device_context, destination)
                     })
             {
-                return Err(ApiError::new(
-                    StatusCode::BAD_REQUEST,
-                    "tool_not_allowed",
-                    "This task is unavailable in the current app view",
-                ));
+                results.push(json!({
+                    "tool": output.tool,
+                    "result": {"error": "This task is unavailable in the current app view"}
+                }));
+                continue;
             }
             if capture_capability.is_some_and(|cap| b.device_context["capabilities"][cap] != true)
                 || output.tool == "obd.present"

@@ -16,7 +16,7 @@ internal annotation class AvailableIn(val availability: UiAvailability)
 internal object AppViewPolicy {
     private val workshopRoutes = setOf("clients", "worklog", "adapters", "tools")
     private val workshopPaths = setOf("/clients", "/worklog", "/adapters", "/diagnostics/adapter/registered")
-    private val phoneRoutes = setOf("video-status", "activity-metrics", "obd-bluetooth", "settings-activities")
+    private val phoneRoutes = setOf("video-status", "obd-bluetooth", "settings-activities")
     private val navigation = setOf(
         "home", "vehicles", "diagnostics", "metrics", "saved-scans", "obd-connection",
         "library", "sessions", "capture", "configuration", "clients", "worklog", "tools",

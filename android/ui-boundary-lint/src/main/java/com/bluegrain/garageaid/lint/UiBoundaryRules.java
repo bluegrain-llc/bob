@@ -4,6 +4,7 @@ final class UiBoundaryRules {
     static final String APP = "com.bluegrain.garageaid";
     private static final String PHONE = APP + ".ui.phone";
     private static final String TABLET = APP + ".ui.tablet";
+    static final String APP_LAYOUT = APP + ".R.layout";
 
     static String family(String name) {
         if (inPackage(name, PHONE)) return PHONE;
@@ -17,6 +18,9 @@ final class UiBoundaryRules {
 
     static String violation(String sourcePackage, String target, boolean hostRootCall) {
         String family = family(sourcePackage);
+        if (target.startsWith(APP_LAYOUT + ".") && !ownsLayout(family, target.substring(APP_LAYOUT.length() + 1))) {
+            return "Reference app-owned layouts from their device family.";
+        }
         String targetFamily = family(target);
         if (!targetFamily.isEmpty() && !family.equals(targetFamily) && !hostRootCall) {
             return "Keep native UI references inside their device family. The Android host may select the two roots.";
@@ -25,6 +29,16 @@ final class UiBoundaryRules {
             return "Place visual Compose and Android view code inside ui.phone or ui.tablet.";
         }
         return null;
+    }
+
+    static boolean ownsLayout(String family, String name) {
+        return (!family.isEmpty() && family.equals(layoutFamily(name)));
+    }
+
+    static String layoutFamily(String name) {
+        if (name.startsWith("phone_")) return PHONE;
+        if (name.startsWith("tablet_")) return TABLET;
+        return "";
     }
 
     static boolean isRoot(String target) {

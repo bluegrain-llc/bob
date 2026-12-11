@@ -3920,7 +3920,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/definitions/phone/obddatabody/dynamic-over-time~028cc2be049c",
+      "path": "/diagnostics/definitions/phone/obddatabody/dynamic-over-time~6992cd2e968b",
       "name": "{dynamic} over time",
       "type": "definition",
       "widget_type": "graph",
@@ -3928,12 +3928,12 @@
       "open_path": "/diagnostics",
       "mounted": false,
       "source": "ui/phone/ObdDataView.kt",
-      "definition_id": "028cc2be049c",
+      "definition_id": "6992cd2e968b",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/diagnostics/definitions/phone/obddatabody/seq-selected_seq~9dcd43e78a36",
+      "path": "/diagnostics/definitions/phone/obddatabody/seq-selected_seq~d13c92b5b947",
       "name": "seq / selected_seq",
       "type": "definition",
       "widget_type": "gesture",
@@ -3941,7 +3941,7 @@
       "open_path": "/diagnostics",
       "mounted": false,
       "source": "ui/phone/ObdDataView.kt",
-      "definition_id": "9dcd43e78a36",
+      "definition_id": "d13c92b5b947",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -6780,15 +6780,15 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/metrics/definitions/phone/metricwidget/inspect-dynamic~638a73db7070",
-      "name": "Inspect {dynamic}",
+      "path": "/diagnostics/metrics/definitions/phone/metricwidget/text-button~2d4371f356f9",
+      "name": "Text Button",
       "type": "definition",
       "widget_type": "button",
-      "description": "Inspect {dynamic}. Native button in MetricWidget; inspect the mounted page for its current state and exact instance.",
+      "description": "Text Button. Native button in MetricWidget; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/phone/ObdMetricsWorkspace.kt",
-      "definition_id": "638a73db7070",
+      "definition_id": "2d4371f356f9",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -6819,15 +6819,15 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/metrics/definitions/phone/metricwidget/display-mode-for-dynamic~a07c0d4cfd81",
-      "name": "Display mode for {dynamic}",
+      "path": "/diagnostics/metrics/definitions/phone/metricwidget/icon-toggle-button~ce6f18269b98",
+      "name": "Icon Toggle Button",
       "type": "definition",
       "widget_type": "button",
-      "description": "Display mode for {dynamic}. Native button in MetricWidget; inspect the mounted page for its current state and exact instance.",
+      "description": "Icon Toggle Button. Native button in MetricWidget; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/phone/ObdMetricsWorkspace.kt",
-      "definition_id": "a07c0d4cfd81",
+      "definition_id": "ce6f18269b98",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -6884,7 +6884,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/metrics/definitions/phone/metricplot/widget~d8d0ebe06e3e",
+      "path": "/diagnostics/metrics/definitions/phone/metricplot/widget~73b62ca9d4c2",
       "name": " · ",
       "type": "definition",
       "widget_type": "text",
@@ -6892,33 +6892,33 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/phone/ObdMetricsWorkspace.kt",
-      "definition_id": "d8d0ebe06e3e",
+      "definition_id": "73b62ca9d4c2",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/diagnostics/metrics/definitions/phone/metricplot/dynamic-time-graph~aaa1bc1487b5",
-      "name": "{dynamic} time graph",
+      "path": "/diagnostics/metrics/definitions/phone/metricplot/canvas~17d54f53686f",
+      "name": "Canvas",
       "type": "definition",
       "widget_type": "graph",
-      "description": "{dynamic} time graph. Native graph in MetricPlot; inspect the mounted page for its current state and exact instance.",
+      "description": "Canvas. Native graph in MetricPlot; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/phone/ObdMetricsWorkspace.kt",
-      "definition_id": "aaa1bc1487b5",
+      "definition_id": "17d54f53686f",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/diagnostics/metrics/definitions/phone/metricplot/seq-seq~c93068e97bce",
-      "name": "seq / seq",
+      "path": "/diagnostics/metrics/definitions/phone/metricplot/pointer-input~536307c0d104",
+      "name": "pointer Input",
       "type": "definition",
       "widget_type": "gesture",
-      "description": "seq / seq. Native gesture in MetricPlot; inspect the mounted page for its current state and exact instance.",
+      "description": "pointer Input. Native gesture in MetricPlot; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/phone/ObdMetricsWorkspace.kt",
-      "definition_id": "c93068e97bce",
+      "definition_id": "536307c0d104",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -6949,7 +6949,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/metrics/definitions/phone/focusedmetricintro/widget~6ceeab1823b0",
+      "path": "/diagnostics/metrics/definitions/phone/focusedmetricintro/widget~b78f68f313bf",
       "name": " · ",
       "type": "definition",
       "widget_type": "text",
@@ -6957,7 +6957,7 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/phone/ObdMetricsWorkspace.kt",
-      "definition_id": "6ceeab1823b0",
+      "definition_id": "b78f68f313bf",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -19065,7 +19065,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/definitions/tablet/obddatabody/dynamic-over-time~028cc2be049c",
+      "path": "/diagnostics/definitions/tablet/obddatabody/dynamic-over-time~6992cd2e968b",
       "name": "{dynamic} over time",
       "type": "definition",
       "widget_type": "graph",
@@ -19073,12 +19073,12 @@
       "open_path": "/diagnostics",
       "mounted": false,
       "source": "ui/tablet/ObdDataView.kt",
-      "definition_id": "028cc2be049c",
+      "definition_id": "6992cd2e968b",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/definitions/tablet/obddatabody/seq-selected_seq~9dcd43e78a36",
+      "path": "/diagnostics/definitions/tablet/obddatabody/seq-selected_seq~d13c92b5b947",
       "name": "seq / selected_seq",
       "type": "definition",
       "widget_type": "gesture",
@@ -19086,7 +19086,7 @@
       "open_path": "/diagnostics",
       "mounted": false,
       "source": "ui/tablet/ObdDataView.kt",
-      "definition_id": "9dcd43e78a36",
+      "definition_id": "d13c92b5b947",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -21925,15 +21925,15 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/metrics/definitions/tablet/metricwidget/inspect-dynamic~638a73db7070",
-      "name": "Inspect {dynamic}",
+      "path": "/diagnostics/metrics/definitions/tablet/metricwidget/text-button~2d4371f356f9",
+      "name": "Text Button",
       "type": "definition",
       "widget_type": "button",
-      "description": "Inspect {dynamic}. Native button in MetricWidget; inspect the mounted page for its current state and exact instance.",
+      "description": "Text Button. Native button in MetricWidget; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/tablet/ObdMetricsWorkspace.kt",
-      "definition_id": "638a73db7070",
+      "definition_id": "2d4371f356f9",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -21964,15 +21964,15 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/metrics/definitions/tablet/metricwidget/display-mode-for-dynamic~a07c0d4cfd81",
-      "name": "Display mode for {dynamic}",
+      "path": "/diagnostics/metrics/definitions/tablet/metricwidget/icon-toggle-button~ce6f18269b98",
+      "name": "Icon Toggle Button",
       "type": "definition",
       "widget_type": "button",
-      "description": "Display mode for {dynamic}. Native button in MetricWidget; inspect the mounted page for its current state and exact instance.",
+      "description": "Icon Toggle Button. Native button in MetricWidget; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/tablet/ObdMetricsWorkspace.kt",
-      "definition_id": "a07c0d4cfd81",
+      "definition_id": "ce6f18269b98",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -22029,7 +22029,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/metrics/definitions/tablet/metricplot/widget~d8d0ebe06e3e",
+      "path": "/diagnostics/metrics/definitions/tablet/metricplot/widget~73b62ca9d4c2",
       "name": " · ",
       "type": "definition",
       "widget_type": "text",
@@ -22037,33 +22037,33 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/tablet/ObdMetricsWorkspace.kt",
-      "definition_id": "d8d0ebe06e3e",
+      "definition_id": "73b62ca9d4c2",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/metrics/definitions/tablet/metricplot/dynamic-time-graph~aaa1bc1487b5",
-      "name": "{dynamic} time graph",
+      "path": "/diagnostics/metrics/definitions/tablet/metricplot/canvas~17d54f53686f",
+      "name": "Canvas",
       "type": "definition",
       "widget_type": "graph",
-      "description": "{dynamic} time graph. Native graph in MetricPlot; inspect the mounted page for its current state and exact instance.",
+      "description": "Canvas. Native graph in MetricPlot; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/tablet/ObdMetricsWorkspace.kt",
-      "definition_id": "aaa1bc1487b5",
+      "definition_id": "17d54f53686f",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/metrics/definitions/tablet/metricplot/seq-seq~c93068e97bce",
-      "name": "seq / seq",
+      "path": "/diagnostics/metrics/definitions/tablet/metricplot/pointer-input~536307c0d104",
+      "name": "pointer Input",
       "type": "definition",
       "widget_type": "gesture",
-      "description": "seq / seq. Native gesture in MetricPlot; inspect the mounted page for its current state and exact instance.",
+      "description": "pointer Input. Native gesture in MetricPlot; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/tablet/ObdMetricsWorkspace.kt",
-      "definition_id": "c93068e97bce",
+      "definition_id": "536307c0d104",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -22094,7 +22094,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/metrics/definitions/tablet/focusedmetricintro/widget~6ceeab1823b0",
+      "path": "/diagnostics/metrics/definitions/tablet/focusedmetricintro/widget~b78f68f313bf",
       "name": " · ",
       "type": "definition",
       "widget_type": "text",
@@ -22102,7 +22102,7 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/tablet/ObdMetricsWorkspace.kt",
-      "definition_id": "6ceeab1823b0",
+      "definition_id": "b78f68f313bf",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },

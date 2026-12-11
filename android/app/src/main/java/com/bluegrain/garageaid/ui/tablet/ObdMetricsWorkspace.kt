@@ -475,25 +475,17 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
     val age = value.row?.let(ObdMetricsModel::time)?.let { ((System.currentTimeMillis()-it)/1000).coerceAtLeast(0) }
     val largeText = LocalDensity.current.fontScale > 1.3f
     val unit = ObdMetricsModel.unit(trace.request)
-    val accessibleName = listOfNotNull(trace.name, trace.source).joinToString(" ")
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics {
-        contentDescription = "Metric widget $accessibleName"
-    }) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).metricWidgetSemantics(trace)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             arrangement?.invoke()
-            TextButton(onClick = open, modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics {
-                contentDescription = "Inspect $accessibleName"
-            }, contentPadding = PaddingValues(4.dp)) {
+            TextButton(onClick = open, modifier = Modifier.weight(1f).heightIn(min = 48.dp).inspectMetricSemantics(trace), contentPadding = PaddingValues(4.dp)) {
                 Text(trace.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if(showEcu && trace.ecu.isNotBlank()) Text(trace.ecu,
                     Modifier.widthIn(max = 72.dp).padding(start = 4.dp), style = MaterialTheme.typography.labelSmall,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             MetricGraphHelp(trace.name, if(trace.request == "0142") voltageGraphHelp else emptyList())
-            IconToggleButton(graph, setGraph, modifier = Modifier.size(48.dp).semantics {
-                contentDescription = "Display mode for $accessibleName"
-                stateDescription = if(graph) "Graph" else "Current value"
-            }, colors = IconButtonDefaults.iconToggleButtonColors(
+            IconToggleButton(graph, setGraph, modifier = Modifier.size(48.dp).metricDisplaySemantics(trace, graph), colors = IconButtonDefaults.iconToggleButtonColors(
                 checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                 checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             )) {
@@ -541,9 +533,10 @@ private val voltageGraphHelp = listOf(
     held: Boolean = false, heading: String? = null) {
     val series = remember(traces,rows,held) { traces.map { trace -> if(held) emptyList() else ObdMetricsModel.observations(rows,trace).filter { ObdMetricsModel.number(it) != null && ObdMetricsModel.time(it) != null } } }
     val points = series.flatten()
+    val times = points.map { checkNotNull(ObdMetricsModel.time(it)) }
     val values = points.map { ObdMetricsModel.number(it)!! }
-    val first = points.minOfOrNull { ObdMetricsModel.time(it)!! } ?: 0L
-    val last = points.maxOfOrNull { ObdMetricsModel.time(it)!! } ?: first
+    val first = times.minOrNull() ?: 0L
+    val last = times.maxOrNull() ?: first
     val low = values.minOrNull() ?: 0.0; val high = values.maxOrNull() ?: low; val span = (high-low).coerceAtLeast(1.0)
     val colors = listOf(MaterialTheme.colorScheme.primary,MaterialTheme.colorScheme.onSurfaceVariant)
     val gridColor = MaterialTheme.colorScheme.outlineVariant
@@ -557,7 +550,7 @@ private val voltageGraphHelp = listOf(
     }
     if(heading != null) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(listOfNotNull(heading, firstTrace.source).joinToString(" · "), Modifier.weight(1f),
+            Text(listOf(heading, firstTrace.sourceLabel()).joinToString(" · "), Modifier.weight(1f),
                 style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val instructions = if(firstTrace.request == "0142") voltageGraphHelp else {
                 traces.mapIndexed { index, trace -> "${trace.name} uses the ${if(index == 0) "solid" else "dashed"} line." } +
@@ -568,25 +561,14 @@ private val voltageGraphHelp = listOf(
         }
     }
     MetricTextSlot(range, listOf("−999,999.99–999,999.99 $unit"), Modifier.padding(horizontal = 4.dp))
-    Canvas(Modifier.fillMaxWidth().height(136.dp).semantics {
-        val sources = traces.joinToString { trace ->
-            listOfNotNull(trace.name.takeIf { heading != null || traces.size > 1 }, trace.source).joinToString(" · ")
-        }.trim(' ', ',').takeIf(String::isNotEmpty)
-        val status = when {
-            held -> "Readings held for decoder review"
-            points.isEmpty() -> "No samples"
-            else -> null
-        }
-        contentDescription = listOfNotNull("${heading ?: firstTrace.name} time graph", sources, status).joinToString(". ")
-        customActions = if(points.isEmpty()) emptyList() else listOf(
-            CustomAccessibilityAction("Inspect earliest sample") { onSelect(points.minBy { it.getLong("seq") }.getLong("seq")); true },
-            CustomAccessibilityAction("Inspect latest sample") { onSelect(points.maxBy { it.getLong("seq") }.getLong("seq")); true },
-        )
-    }.pointerInput(points.map { it.optLong("seq") }) { detectTapGestures { tap ->
-        val times = points.map { checkNotNull(ObdMetricsModel.time(it)) }
-        val index = ObdPresentation.nearestTimestampIndex(times, first, last, tap.x, size.width.toFloat(), 5.dp.toPx())
-        if (index != null) onSelect(points[index].getLong("seq"))
-    } }) {
+    val sequences = points.map { it.getLong("seq") }
+    Canvas(Modifier.fillMaxWidth().height(136.dp).metricPlotSemantics(traces, heading, held, sequences, onSelect)
+        .pointerInput(sequences, times) {
+            detectTapGestures { tap ->
+                val index = ObdPresentation.nearestTimestampIndex(times, first, last, tap.x, size.width.toFloat(), 5.dp.toPx())
+                if (index != null) onSelect(sequences[index])
+            }
+        }) {
         val inset = 5.dp.toPx()
         fun point(row: JSONObject) = Offset(inset+((ObdMetricsModel.time(row)!!-first).toDouble()/(last-first).coerceAtLeast(1)*(size.width-2*inset)).toFloat(),
             size.height-inset-((ObdMetricsModel.number(row)!!-low)/span*(size.height-2*inset)).toFloat())
@@ -629,7 +611,7 @@ private val voltageGraphHelp = listOf(
                 val reading = ObdMetricsModel.current(trace,rows,cursor,held,support)
                 val measurement = reading.value?.let { ObdMetricsModel.formatted(trace.request,it) + "%" } ?: reading.label.takeUnless { held }.orEmpty().ifBlank { "—" }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(listOfNotNull(trace.name, trace.source, measurement).joinToString(" · "),style = MaterialTheme.typography.bodySmall,modifier = Modifier.weight(1f).padding(vertical = 2.dp))
+                    Text(listOf(trace.name, trace.sourceLabel(), measurement).joinToString(" · "),style = MaterialTheme.typography.bodySmall,modifier = Modifier.weight(1f).padding(vertical = 2.dp))
                     if(index == 0) ObdGraphHelp("Fuel trim", listOf(
                         "The center line is 0%. A bar to the right shows fuel added to the ECU baseline. A bar to the left shows fuel removed. A dash means the reading is missing.",
                         "Read the trims alongside air flow, manifold pressure and engine load. The scale shows the size of the adjustment. It does not mark a pass or fail."

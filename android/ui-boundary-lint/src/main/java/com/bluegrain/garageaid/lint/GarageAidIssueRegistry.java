@@ -13,6 +13,6 @@ public final class GarageAidIssueRegistry extends IssueRegistry {
 
     @Override
     public List<Issue> getIssues() {
-        return List.of(NativeUiBoundaryDetector.ISSUE);
+        return List.of(NativeUiBoundaryDetector.ISSUE, NativeUiLayoutDetector.ISSUE);
     }
 }

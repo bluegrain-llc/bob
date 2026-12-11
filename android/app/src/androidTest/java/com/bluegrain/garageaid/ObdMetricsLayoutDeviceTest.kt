@@ -1,10 +1,12 @@
 package com.bluegrain.garageaid
-import com.bluegrain.garageaid.ui.phone.GarageAidTheme
-
-import com.bluegrain.garageaid.ui.phone.GarageAidIconButton
-import com.bluegrain.garageaid.ui.phone.MetricNavigation
-import com.bluegrain.garageaid.ui.phone.MetricWidget
-import com.bluegrain.garageaid.ui.phone.ObdTimeGraphHelp
+import com.bluegrain.garageaid.ui.phone.GarageAidTheme as PhoneTheme
+import com.bluegrain.garageaid.ui.phone.GarageAidIconButton as PhoneIconButton
+import com.bluegrain.garageaid.ui.phone.MetricNavigation as PhoneMetricNavigation
+import com.bluegrain.garageaid.ui.phone.MetricWidget as PhoneMetricWidget
+import com.bluegrain.garageaid.ui.tablet.GarageAidTheme as TabletTheme
+import com.bluegrain.garageaid.ui.tablet.GarageAidIconButton as TabletIconButton
+import com.bluegrain.garageaid.ui.tablet.MetricNavigation as TabletMetricNavigation
+import com.bluegrain.garageaid.ui.tablet.MetricWidget as TabletMetricWidget
 
 import android.os.Build
 import android.os.SystemClock
@@ -14,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
@@ -38,6 +41,26 @@ import java.time.Instant
 class ObdMetricsLayoutDeviceTest {
     @get:Rule val compose = createComposeRule()
     private val appearance get() = InstrumentationRegistry.getArguments().getString("metricsAppearance") ?: "light"
+
+    @Composable private fun FixtureTheme(content: @Composable () -> Unit) {
+        if (LocalConfiguration.current.smallestScreenWidthDp < TABLET_MIN_WIDTH_DP) PhoneTheme(appearance, content)
+        else TabletTheme(appearance, content)
+    }
+
+    @Composable private fun FixtureMetric(
+        trace: ObdMetricTrace, rows: List<JSONObject>, held: Boolean, historical: Boolean,
+        graph: Boolean, setGraph: (Boolean) -> Unit, arrange: Boolean = false,
+    ) {
+        if (LocalConfiguration.current.smallestScreenWidthDp < TABLET_MIN_WIDTH_DP) {
+            PhoneMetricWidget(trace, rows, emptyMap(), null, held, historical, graph, setGraph, {}, {},
+                arrangement = if (arrange) {{ PhoneIconButton(R.drawable.ui_metrics_drag, "Arrange", {}) }} else null,
+                showEcu = arrange)
+        } else {
+            TabletMetricWidget(trace, rows, emptyMap(), null, held, historical, graph, setGraph, {}, {},
+                arrangement = if (arrange) {{ TabletIconButton(R.drawable.ui_metrics_drag, "Arrange", {}) }} else null,
+                showEcu = arrange)
+        }
+    }
 
     @Before fun emulatorOnly() {
         assumeTrue("Run layout fixtures only on an emulator", Build.HARDWARE in setOf("ranchu", "goldfish"))
@@ -84,11 +107,10 @@ class ObdMetricsLayoutDeviceTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                GarageAidTheme(appearance) { Surface(Modifier.fillMaxSize()) {
+                FixtureTheme { Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())) {
                         Column(Modifier.requiredWidth(width.dp)) {
-                            MetricWidget(ObdMetricTrace(request, "7E8"), rows, emptyMap(), null, held, historical, graph,
-                                setGraph = {}, open = {}, onSelect = {}, arrangement = null)
+                            FixtureMetric(ObdMetricTrace(request, "7E8"), rows, held, historical, graph, setGraph = {})
                         }
                     }
                 } }
@@ -134,11 +156,10 @@ class ObdMetricsLayoutDeviceTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                GarageAidTheme(appearance) { Surface(Modifier.fillMaxSize()) {
+                FixtureTheme { Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
                         Column(Modifier.requiredWidth(width)) {
-                            MetricWidget(trace, readings, emptyMap(), null, false, false, graph,
-                                { graph = it }, {}, {}, { GarageAidIconButton(R.drawable.ui_metrics_drag, "Arrange", {}) }, showEcu = true)
+                            FixtureMetric(trace, readings, false, false, graph, { graph = it }, arrange = true)
                         }
                     }
                 } }
@@ -159,7 +180,7 @@ class ObdMetricsLayoutDeviceTest {
         compose.onNodeWithContentDescription("${trace.name} time graph", substring = true).assertIsDisplayed()
         capture("header-graph")
         help.performClick()
-        compose.onNodeWithText(ObdTimeGraphHelp).assertIsDisplayed()
+        compose.onNodeWithText("Dots are recorded values.", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Close").performClick()
         toggle.performClick().assertIsOff()
         capture("header-current")
@@ -176,9 +197,11 @@ class ObdMetricsLayoutDeviceTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                GarageAidTheme(appearance) { Surface(Modifier.fillMaxSize()) {
+                FixtureTheme { Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(12.dp)) {
-                        MetricNavigation(page, { page = it }, null)
+                        if (LocalConfiguration.current.smallestScreenWidthDp < TABLET_MIN_WIDTH_DP)
+                            PhoneMetricNavigation(page, { page = it }, null)
+                        else TabletMetricNavigation(page, { page = it }, null)
                     }
                 } }
             }

@@ -62,9 +62,10 @@ class UiCatalogTest(unittest.TestCase):
         rows = ui_catalog.definitions(gated, '/cars', 'VehiclesScreen.kt')
         ui_catalog.check_availability(rows)
         self.assertEqual('WORKSHOP_ONLY', rows[0]['availability'])
-        permissive = gated.replace('allows(view))', 'allows(view) || true)')
-        with self.assertRaisesRegex(ValueError, 'Workshop control exposed in Personal'):
-            ui_catalog.check_availability(ui_catalog.definitions(permissive, '/cars', 'VehiclesScreen.kt'))
+        for condition in ('allows(view) || true)', 'allows(AppView.WORKSHOP))'):
+            with self.subTest(condition=condition), self.assertRaisesRegex(ValueError, 'Workshop control exposed in Personal'):
+                permissive = gated.replace('allows(view))', condition)
+                ui_catalog.check_availability(ui_catalog.definitions(permissive, '/cars', 'VehiclesScreen.kt'))
 
     def test_page_and_setting_routes_cannot_silently_escape_discovery(self):
         source = ui_catalog.ROOT/ui_catalog.SOURCE

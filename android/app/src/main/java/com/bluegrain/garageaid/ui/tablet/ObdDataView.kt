@@ -165,7 +165,7 @@ import java.time.Instant
                         val index = checkNotNull(ObdPresentation.nearestTimestampIndex(
                             times, firstTime, lastTime, point.x, size.width.toFloat(), 6.dp.toPx()))
                         view.put("selected_seq",valid[index].getLong("seq"))
-                        view.put("cutoff_seq",valid.last().getLong("seq"))
+                        view.put("cutoff_seq",rows.last().getLong("seq"))
                         store.focus(view); tick++
                     } }) {
                     val inset = 6.dp.toPx()

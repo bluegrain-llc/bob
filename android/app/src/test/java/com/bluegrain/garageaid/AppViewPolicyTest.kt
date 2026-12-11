@@ -10,4 +10,8 @@ class AppViewPolicyTest {
         assertEquals(3, AppViewPolicy.previousPage(AppView.WORKSHOP, phone = false, history))
         assertEquals(1, AppViewPolicy.previousPage(AppView.PERSONAL, phone = false, history))
     }
+
+    @Test fun tabletRestorationStillOpensTheRecordingFromThePhoneActivityBar() {
+        assertEquals("activity-metrics", AppViewPolicy.restoredRoute(AppView.PERSONAL, "activity-metrics", phone = false))
+    }
 }
