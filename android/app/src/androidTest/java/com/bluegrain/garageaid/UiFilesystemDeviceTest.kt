@@ -300,6 +300,17 @@ class UiFilesystemDeviceTest {
         assertNull("Discovering and opening metrics must never start acquisition",ObdMonitoringService.active.value)
     }
     @Test fun uiFilesystemEveryOpenablePageAndSettingHasAWorkingNativeDestination() = fixture { prefs,_ ->
+        fun clickWhenReady(name: String, type: String? = null): JSONObject {
+            repeat(3) { attempt ->
+                device.waitForIdle()
+                try {
+                    return act(prefs, name, type = type)
+                } catch (failure: IllegalStateException) {
+                    if (attempt == 2 || failure.message?.startsWith("The UI changed.") != true) throw failure
+                }
+            }
+            error("Could not activate $name")
+        }
         for(page in UiCatalog.available(false, context.usesPhoneActivities()).filter { (it.route.isNotEmpty() || it.setting.isNotEmpty()) && it.route != "app-view" }) {
             val result = call(prefs,request("open",page.path))
             assertTrue("${page.path}: $result",result.getBoolean("opened"))
@@ -311,18 +322,16 @@ class UiFilesystemDeviceTest {
             assertTrue("Incomplete widgets on ${page.path}: $incomplete", incomplete.isEmpty())
         }
         call(prefs,request("open","/settings/app-view"))
-        val chooser = listing(prefs)
-        val workshop = entries(chooser).first { it.getString("type") == "choice" && it.getString("name") == "Workshop" }
-        call(prefs,request("act",workshop.getString("path"),revision=chooser.getString("revision"),action="click"))
+        assertTrue(clickWhenReady("Workshop", "choice").getBoolean("accepted"))
         assertEquals("Selecting a view must remain a draft until Save", AppView.PERSONAL, prefs.appView)
-        assertTrue(act(prefs,"Save changes").getBoolean("accepted"))
+        assertTrue(clickWhenReady("Save changes").getBoolean("accepted"))
         assertEquals(AppView.WORKSHOP,prefs.appView)
         val bench = prefs.registerWorkshopAdapter("Bench Wi-Fi")
         prefs.applyObdConnection(DongleDraft(transport = "tcp", host = "192.168.0.10", port = "35001", adapter = "Wi-Fi OBD adapter"))
         val trolley = prefs.registerWorkshopAdapter("Trolley Bluetooth")
         assertFalse(UiCatalog.available(workshop = true).any { it.path == "/adapters" })
         assertTrue(call(prefs,request("open","/diagnostics")).getBoolean("opened"))
-        assertTrue(act(prefs,"Adapters").getBoolean("accepted"))
+        assertTrue(clickWhenReady("Adapters").getBoolean("accepted"))
         await { device.hasObject(By.text("In use").pkg(context.packageName)) }
         assertEquals(trolley, prefs.selectedWorkshopAdapter)
         checkNotNull(device.wait(Until.findObject(By.desc("Bench Wi-Fi").pkg(context.packageName)), 5000)).click()
