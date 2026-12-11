@@ -123,7 +123,7 @@ class ReadinessDeviceTest {
             assertEquals("check storage", typeInstead().text)
             val allowedBefore = TaskReadiness.microphoneAllowed(context)
             checkNotNull(freshSetupNode(device, By.desc("Send question"))).click()
-            assertNotNull(freshSetupNode(device, By.text("Recording space"), 15_000))
+            assertNotNull(freshSetupNode(device, By.text("App storage"), 15_000))
             assertTrue(GarageAidRuntime.state.value.textOnly)
             assertTrue(GarageAidRuntime.state.value.running)
             assertEquals(allowedBefore, TaskReadiness.microphoneAllowed(context))
@@ -190,7 +190,7 @@ class ReadinessDeviceTest {
             for ((destination, title, last) in listOf(
                 Triple("voice-check", "Check voice", "Type instead"),
                 Triple("camera-recovery", "Shared camera", "Use selected camera"),
-                Triple("storage", "Recording space", "Review saved media"),
+                Triple("storage", "App storage", "Free on this phone"),
                 Triple("connections", "Connections", "Review Wi-Fi connection"),
                 Triple("obd", "OBD dongle", "USB cable")
             ).filter { InstrumentationRegistry.getArguments().getString("readinessFocus") != "insets" || it.first in setOf("camera-recovery", "storage") }) {
@@ -200,8 +200,12 @@ class ReadinessDeviceTest {
                 find(last)
                 repeat(5) { device.swipe(device.displayWidth / 2, device.displayHeight * 4 / 5, device.displayWidth / 2, device.displayHeight / 4, 24) }
                 shot("$destination-scrolled")
-                if (destination == "storage" && TaskReadiness.storage(context, prefs).ready) {
-                    assertNotNull("The return action must remain reachable above Android navigation", freshSetupNode(device, By.text("Return to conversation")))
+                if (destination == "storage") {
+                    assertNull(freshSetupNode(device, By.desc("Start recording"), 300))
+                    find("Recording limits").click()
+                    assertNotNull(freshSetupNode(device, By.textStartsWith("Estimated space needed")))
+                    device.pressBack()
+                    assertNotNull(freshSetupNode(device, By.text("App storage")))
                 }
                 if (destination == "voice-check") {
                     instrumentation.runOnMainSync { activity.recreate() }

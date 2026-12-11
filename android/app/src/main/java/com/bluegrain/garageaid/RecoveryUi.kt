@@ -134,23 +134,3 @@ internal fun openRecoverySettings(context: android.content.Context, action: Stri
     TaskAction(onClick = { openRecoverySettings(context, Settings.ACTION_WIFI_SETTINGS) }, modifier = Modifier.heightIn(min = 48.dp), label = "Review Wi-Fi connection", primary = false)
     Text("Changing Wi-Fi may interrupt your dongle. GarageAid does not change networks or enable mobile data automatically.", style = MaterialTheme.typography.bodySmall)
 }
-
-@Composable internal fun StorageRecovery(prefs: GarageAidPreferences, media: () -> Unit, start: () -> Unit, dismiss: () -> Unit) {
-    val context = LocalContext.current
-    val revision = readinessRevision()
-    val space = remember(revision) { TaskReadiness.storage(context, prefs) }
-    Column(Modifier.fillMaxSize()) {
-        PageBar("Recording space", dismiss)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            RecoveryCard(if (space.ready) "Ready for a new recording" else "Make room before recording", "Working space includes temporary audio, raw video and the final file. Recording has not started.") {
-                Text("Available: ${space.available?.let { "${it / RecordingSpace.MIB} MiB" } ?: "Unknown"}\nEstimated headroom needed: ${space.required / RecordingSpace.MIB} MiB")
-                Text("Recording limits: ${prefs.recordingSeconds} seconds · ${prefs.recordingMiB} MiB saved-file limit", style = MaterialTheme.typography.bodySmall)
-            }
-            if (space.ready) TaskAction(onClick = media, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Review saved media", primary = false)
-            else TaskAction(onClick = media, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Review saved media", primary = true)
-            Text("Nothing is selected for deletion. Deletion identifies the file and requires confirmation. Cleanup never starts a recording automatically.")
-            if (space.ready) TaskAction(onClick = { if (TaskReadiness.storage(context, prefs).ready) start() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Start recording", primary = true)
-            if (space.ready) TaskAction(onClick = { prefs.reviewRecoveries(RecoveryTask.STORAGE, GarageAidRuntime.state.value.selectedDialog); dismiss() }, modifier = Modifier.heightIn(min = 48.dp), label = "Return to conversation", primary = false)
-        }
-    }
-}

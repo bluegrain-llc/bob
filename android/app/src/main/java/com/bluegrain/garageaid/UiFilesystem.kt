@@ -226,7 +226,8 @@ internal object UiFilesystem {
     suspend fun execute(prefs: GarageAidPreferences, args: JSONObject, userText: String): JSONObject = withContext(Dispatchers.Main.immediate) {
         check(prefs.aiAccess) { "AI assistance is not enabled for this account" }
         val operation = args.getString("operation")
-        val target = args.getString("path").trimEnd('/').ifEmpty { "/" }
+        val requestedPath = args.getString("path").trimEnd('/').ifEmpty { "/" }
+        val target = if (requestedPath == "/settings/recording-space") "/settings/app-storage" else requestedPath
         require(UiCatalog.validPath(target)) { "Use a full UI path without traversal or empty segments." }
         val pages = UiCatalog.available(prefs.appView == AppView.WORKSHOP, activity.get()?.usesPhoneActivities() == true)
         if (operation == "open") {

@@ -30,7 +30,7 @@ import kotlinx.coroutines.*
 
 @Composable internal fun MediaCaptureScreen(
     prefs: GarageAidPreferences, video: Boolean, cameraLabel: String,
-    back: () -> Unit, changeCamera: () -> Unit, browse: () -> Unit, saved: () -> Unit,
+    back: () -> Unit, changeCamera: () -> Unit, browse: () -> Unit, saved: () -> Unit, reviewSpace: () -> Unit,
 ) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
@@ -51,11 +51,15 @@ import kotlinx.coroutines.*
     }
     val current = capture
     val locked = current?.busy == true || current?.recording == true
+    fun startVideo() {
+        if (TaskReadiness.storage(context, prefs).ready) current?.startVideo()
+        else reviewSpace()
+    }
     BackHandler { back() } // Leaving finalizes an accepted recording locally, including system Back.
     UiLocation(if(video) "/capture/video" else "/capture/photo", "Local camera viewfinder. Capture requires an explicit touch; files stay on this phone.")
     if (video && context.usesPhoneActivities()) {
         PhoneVideoViewfinder(prefs, cameraLabel, current, cameraAllowed, microphoneAllowed,
-            back, changeCamera, browse, { generation++ })
+            back, changeCamera, browse, { generation++ }, ::startVideo)
         return
     }
     WorkspacePage(if (video) "Record video" else "Take photo", back) {
@@ -80,7 +84,7 @@ import kotlinx.coroutines.*
             if(current?.recording == true) Text("Recording · ${elapsed / 60}:${(elapsed % 60).toString().padStart(2, '0')} · Limit ${prefs.recordingSeconds}s", style = MaterialTheme.typography.titleMedium)
             TaskAction({
                 if (current?.recording == true) current.stopVideo()
-                else if (microphoneAllowed) current?.startVideo()
+                else if (microphoneAllowed) startVideo()
             }, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = current != null && !current.busy && (current.recording || current.ready && microphoneAllowed), label = if (current?.recording == true) "Stop recording" else "Start recording", primary = true)
             Text("Video includes microphone audio. Leaving this screen stops and saves the recording.", style = MaterialTheme.typography.bodyMedium)
         } else if(cameraAllowed) {
@@ -96,7 +100,7 @@ import kotlinx.coroutines.*
 private fun PhoneVideoViewfinder(
     prefs: GarageAidPreferences, cameraLabel: String, capture: LocalMediaCapture?,
     cameraAllowed: Boolean, microphoneAllowed: Boolean, back: () -> Unit,
-    changeCamera: () -> Unit, browse: () -> Unit, retry: () -> Unit,
+    changeCamera: () -> Unit, browse: () -> Unit, retry: () -> Unit, startVideo: () -> Unit,
 ) {
     val recording = capture?.recording == true
     val saving = capture?.savingVideo == true
@@ -145,7 +149,7 @@ private fun PhoneVideoViewfinder(
             if (cameraAllowed && microphoneAllowed && !saving) {
                 // A labeled full-width button is the only active recording control.
                 val label = if (recording) "Stop recording" else "Start recording"
-                Button(onClick = { if (recording) capture?.stopVideo() else capture?.startVideo() },
+                Button(onClick = { if (recording) capture?.stopVideo() else startVideo() },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         .uiHelp("$label on this phone.", localConsent = true, name = label)
                         .semantics { contentDescription = label },

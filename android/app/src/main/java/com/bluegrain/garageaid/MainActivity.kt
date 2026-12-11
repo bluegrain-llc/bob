@@ -417,6 +417,7 @@ class MainActivity : ComponentActivity() {
 
     private fun navigateUp(savedPages: SaveableStateHolder) {
         if (showSettings) { closePreference(); return }
+        if (setting == "limits") { closePreference(); return }
         val workshop = prefs.appView == AppView.WORKSHOP
         val parent = if (setting == null && page == "metrics" && metricSession != null) "metrics"
             else workspaceParent(setting ?: page, workshop) ?: return
@@ -566,7 +567,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(state.running, state.status) { if(state.running && (state.status.startsWith("Asleep") || state.status.startsWith("Listening"))) queuedCommand?.let { queuedCommand = null; awakeCommand(it) } }
         var pinned by rememberSaveable(page) { mutableStateOf(false) }
         var workbenchTask by remember(prefs.accountKey, page) { mutableStateOf("") }
-        val protected = page == "configuration" || page.startsWith("settings-") || workbenchTask.isNotBlank() || pinned || setting != null || showSettings || page in setOf("capture", "video-status", "app-view", "appearance", "permissions", "voice-settings", "advanced", "devices", "vehicles", "diagnostics", "saved-scans", "metrics", "activity-metrics", "obd-connection", "obd-bluetooth", "voice-check", "camera-recovery", "storage", "connections", "clients", "worklog", "adapters")
+        val protected = page == "configuration" || page.startsWith("settings-") || page.startsWith("storage-") || workbenchTask.isNotBlank() || pinned || setting != null || showSettings || page in setOf("capture", "video-status", "app-view", "appearance", "permissions", "voice-settings", "advanced", "devices", "vehicles", "diagnostics", "saved-scans", "metrics", "activity-metrics", "obd-connection", "obd-bluetooth", "voice-check", "camera-recovery", "storage", "connections", "clients", "worklog", "adapters")
         val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
         DisposableEffect(page, protected, workbenchTask, lifecycle, prefs.accountKey) {
             val owner = prefs.accountKey
@@ -639,7 +640,13 @@ class MainActivity : ComponentActivity() {
                             "obd-connection", "adapters" -> ObdSettings(prefs, ::goBack, { navigate("vehicles") },
                                 openBluetooth = if (phoneActivities) ({ navigate("obd-bluetooth") }) else null)
                             "obd-bluetooth" -> PhoneBluetoothPage(prefs, ::goBack, { navigate("obd-connection") })
-                            "voice-check", "camera-recovery", "storage", "connections" -> SettingSheet(page, state, ::goBack)
+                            "voice-check", "camera-recovery", "connections" -> SettingSheet(page, state, ::goBack)
+                            "storage" -> AppStoragePage(prefs, ::goBack,
+                                up = if (pageHistory.lastOrNull() == "capture") ::goBack else null,
+                                files = ::openFiles, downloads = { navigate("storage-downloads") },
+                                cache = { navigate("storage-cache") }, limits = { openPreference("limits") })
+                            "storage-downloads" -> StorageDownloadsPage(prefs, ::goBack)
+                            "storage-cache" -> StorageCachePage(::goBack)
                             "devices" -> DevicesScreen(state)
                             "configuration" -> Column { PageBar("Settings", ::goBack); Configuration(prefs, settingsRevision, sourceLabel(prefs.configuredCamera), ::openPreference) }
                             "app-view" -> SettingsWorkspacePage(prefs, ::goBack) { settingsRevision++; goBack() }
@@ -657,7 +664,20 @@ class MainActivity : ComponentActivity() {
                                 }
                             "dialog" -> Column {
                                 PageBar("Conversation", ::goBack, onUp = if (typing) ({ typing = false }) else null)
-                                Box(Modifier.weight(1f)) { Conversation(state) { request -> RecoveryCard("Review access", "Your accepted work and conversation are kept.", "Open recovery", onAction = { navigate(when(request.task) { RecoveryTask.CAMERA -> "camera-recovery"; RecoveryTask.STORAGE -> "storage"; RecoveryTask.VOICE -> "voice-check"; else -> "connections" }) }) } }
+                                Box(Modifier.weight(1f)) { Conversation(state) { request ->
+                                    if (request.task == RecoveryTask.STORAGE) {
+                                        RecoveryCard("Check space for video", "Check available space before recording.", "Review recording", onAction = {
+                                            navigate("capture")
+                                            captureMode = "video"
+                                        })
+                                    } else RecoveryCard("Review access", "Your accepted work and conversation are kept.", "Open recovery", onAction = {
+                                        navigate(when (request.task) {
+                                            RecoveryTask.CAMERA -> "camera-recovery"
+                                            RecoveryTask.VOICE -> "voice-check"
+                                            else -> "connections"
+                                        })
+                                    })
+                                } }
                                 AttachmentTray(state, state.importingAttachments, ::detachFile)
                                 if (typing) {
                                     Composer(state, prefs, ::awakeCommand, if (aiEnabled) "Ask GarageAid…" else "Enter a local command…")
@@ -706,8 +726,16 @@ class MainActivity : ComponentActivity() {
     @Composable private fun CaptureWorkspace() {
         if(captureMode.isNotEmpty()) {
             WorkspaceUpHandler { captureMode = "" }
-            MediaCaptureScreen(prefs, captureMode == "video", sourceLabel(prefs.source), ::goBack,
-                { captureMode = ""; navigate("devices") }, ::openFiles, { refreshFiles() })
+            val video = captureMode == "video"
+            var reviewSpace by rememberSaveable(captureMode) {
+                mutableStateOf(video && !TaskReadiness.storage(this, prefs).ready)
+            }
+            if (reviewSpace) {
+                RecordingStoragePage(prefs, ::goBack, { navigate("storage") }, ::openFiles) { reviewSpace = false }
+                return
+            }
+            MediaCaptureScreen(prefs, video, sourceLabel(prefs.source), ::goBack,
+                { captureMode = ""; navigate("devices") }, ::openFiles, { refreshFiles() }, { reviewSpace = true })
             return
         }
         WorkspacePage("Capture media", ::goBack) {
@@ -809,15 +837,12 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
-        if (key in setOf("voice-check", "camera-recovery", "storage", "connections")) {
+        if (key in setOf("voice-check", "camera-recovery", "connections")) {
             fun finishRecovery() { if(dismissTask != null) dismissTask() else setting = null }
             RecoveryPage(::finishRecovery) {
                 when (key) {
                     "voice-check" -> VoiceCheck(prefs, state, { prefs.reviewRecoveries(RecoveryTask.VOICE, state.selectedDialog); finishRecovery(); navigate("typing") }, ::finishRecovery)
                     "camera-recovery" -> CameraRecovery(prefs, state, ::finishRecovery)
-                    "storage" -> StorageRecovery(prefs, { finishRecovery(); navigate("media") }, {
-                        finishRecovery(); navigate("capture"); awakeCommand("${prefs.helperName}, start recording")
-                    }, ::finishRecovery)
                     else -> Column(Modifier.fillMaxSize()) { PageBar("Connections", ::finishRecovery); Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { ConnectionHealth(prefs) } }
                 }
             }
@@ -864,12 +889,14 @@ class MainActivity : ComponentActivity() {
                     }
                     "limits" -> {
                         Text("Recording stops when either limit is reached.")
-                        Text("Duration: $seconds seconds")
+                        Text("Maximum duration · $seconds seconds")
                         Slider(seconds.toFloat(),{seconds=it.toInt()},valueRange=5f..120f,steps=114,
                             modifier=Modifier.uiHelp("Set maximum video recording duration from 5 to 120 seconds. Save changes keeps the change.", "duration", name="Duration"))
-                        Text("File size: $mib MB")
+                        Text("Maximum file size · $mib MiB")
                         Slider(mib.toFloat(),{mib=it.toInt()},valueRange=5f..200f,steps=194,
-                            modifier=Modifier.uiHelp("Set maximum video recording size from 5 to 200 megabytes. Save changes keeps the change.", "file-size", name="File size"))
+                            modifier=Modifier.uiHelp("Set maximum video recording size from 5 to 200 MiB. Save changes keeps the change.", "file-size", name="File size"))
+                        Text("Estimated space needed · ${recordingHeadroom(RecordingSpace.required(seconds, mib))}")
+                        Text("Recording needs room for temporary audio and video files while it saves the final video.", style = MaterialTheme.typography.bodyMedium)
                         if(state.activity!=InteractionActivity.IDLE)Text("Wait for the current action to finish.",style=MaterialTheme.typography.bodySmall)
                     }
                     else -> {
@@ -881,6 +908,7 @@ class MainActivity : ComponentActivity() {
         },confirmButton={
             TaskAction(enabled=(key!="limits"||state.activity==InteractionActivity.IDLE)&&(key !in setOf("tts","playback")||state.activity !in setOf(InteractionActivity.RECORDING,InteractionActivity.FINALIZING)),onClick={
                 if (key in setOf("tts","playback") && GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@TaskAction
+                if (key == "limits" && GarageAidRuntime.state.value.activity != InteractionActivity.IDLE) return@TaskAction
                 when(key) { "tts"->{if(state.running)stop();prefs.voiceProvider=voiceProvider};"playback"->{if(state.running)stop();prefs.ttsRate=rate};"limits"->{prefs.recordingSeconds=seconds;prefs.recordingMiB=mib} }
                 settingsRevision++;closePreference()
             }, label = if(key in listOf("tts","playback","limits"))if(key=="tts"&&state.running)"Stop and save" else "Save changes" else "Close", primary = true)

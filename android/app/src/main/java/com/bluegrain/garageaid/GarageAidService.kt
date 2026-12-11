@@ -782,7 +782,7 @@ class GarageAidService : LifecycleService() {
     private fun openLocalRecovery(words: String): Boolean {
         val destination = when (words) {
             "check voice", "check microphone", "test microphone" -> "voice-check"
-            "check recording space", "check storage" -> "storage"
+            "check recording space", "check storage", "check app storage", "app storage" -> "storage"
             "check connections", "check internet" -> "connections"
             "recover camera", "check camera" -> "camera-recovery"
             else -> return false

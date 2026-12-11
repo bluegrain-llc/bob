@@ -84,8 +84,23 @@ internal class CarKnowledgeStore(private val directory: File) {
         snapshot(entry.getString("sha256"), ::objectBytes, car)
     }
     fun installedCars(): List<ObdVehicle> = synchronized(lock) {
+        installedCars(state().getJSONObject("installed"))
+    }
+    private fun installedCars(installed: JSONObject) = installed.keys().asSequence()
+        .map { ObdVehicle.from(installed.getJSONObject(it)) }.toList()
+
+    /** Count stored objects once, including objects awaiting a later collection. */
+    fun downloadBytes(): Long = synchronized(lock) {
+        storedObjects().sumOf { it.length() }
+    }
+
+    fun downloadedCars(): List<Pair<ObdVehicle, Long?>> = synchronized(lock) {
         val installed = state().getJSONObject("installed")
-        installed.keys().asSequence().map { id -> installed.getJSONObject(id).let { ObdVehicle(id, it.getString("name"), it.getString("dataset"), it.getInt("year")) } }.toList()
+        val references = runCatching { objectReferences(installed) }.getOrNull()
+        val counts = references?.values?.flatten()?.groupingBy { it }?.eachCount()
+        installedCars(installed).map { car ->
+            car to references?.get(car.id)?.filter { counts?.get(it) == 1 }?.sumOf(::objectLength)
+        }
     }
     fun epoch(car: ObdVehicle): Long = synchronized(lock) { state().getJSONObject("epochs").optLong(car.id, 0) }
     fun updateTicket(car: ObdVehicle): Long? = synchronized(lock) {
@@ -167,18 +182,43 @@ internal class CarKnowledgeStore(private val directory: File) {
         current.getJSONObject("installed").remove(car.id)
         current.getJSONObject("epochs").put(car.id, current.getJSONObject("epochs").optLong(car.id, 0) + 1)
         write(journal, current.toString().toByteArray())
-        runCatching { collect(current) }
+        runCatching { collect(current) }.getOrDefault(false)
     }
-    private fun collect(current: JSONObject) {
-        val keep = mutableSetOf<String>()
-        val installed = current.getJSONObject("installed")
-        for (id in installed.keys()) {
-            val digest = installed.getJSONObject(id).getString("sha256"); keep += digest
-            // Corrupt manifests prevent collection; never delete another car's dependencies.
-            val rows = parse(objectBytes(digest), OBJECT_LIMIT).getJSONArray("components")
-            for (i in 0 until rows.length()) keep += rows.getJSONObject(i).getString("sha256")
+    private fun collect(current: JSONObject): Boolean {
+        val keep = objectReferences(current.getJSONObject("installed")).values.flatten().toSet()
+        var complete = true
+        storedObjects().filter { it.nameWithoutExtension !in keep }.forEach { file ->
+            if (!file.delete() && file.exists()) complete = false
         }
-        objects.listFiles().orEmpty().filter { it.name.matches(Regex("[a-f0-9]{64}\\.json")) && it.name.removeSuffix(".json") !in keep }.forEach { it.delete() }
+        return complete
+    }
+
+    private fun storedObjects(): List<File> {
+        val directory = objects
+        if (!directory.exists()) return emptyList()
+        return checkNotNull(directory.listFiles()) { "Could not inspect offline files." }
+            .filter { it.extension == "json" && HASH.matches(it.nameWithoutExtension) }
+    }
+
+    private fun objectLength(digest: String): Long = File(objects, "$digest.json").length()
+
+    private fun objectReferences(installed: JSONObject): Map<String, Set<String>> {
+        val manifests = mutableMapOf<String, Set<String>>()
+        return installed.keys().asSequence().associateWith { id ->
+            val digest = installed.getJSONObject(id).getString("sha256")
+            // Corrupt manifests prevent collection; never delete another car's dependencies.
+            manifests.getOrPut(digest) {
+                val rows = parse(objectBytes(digest), OBJECT_LIMIT).getJSONArray("components")
+                buildSet {
+                    add(digest)
+                    for (i in 0 until rows.length()) {
+                        val component = rows.getJSONObject(i).getString("sha256")
+                        require(HASH.matches(component))
+                        add(component)
+                    }
+                }
+            }
+        }
     }
     companion object {
         const val OBJECT_LIMIT = 8 * 1024 * 1024

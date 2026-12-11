@@ -13,6 +13,7 @@ ASSET = Path('android/app/src/main/assets/ui-catalog.json')
 # Classify screens once; widgets themselves are discovered from source, never hand-listed.
 PAGES = {
     'TaskAction.kt': '/shared', 'DeviceAccessUi.kt': '/shared',
+    'AppStorageUi.kt': '/settings/app-storage',
     'AssistantNameInput.kt': '/settings/helper-name', 'CameraRecovery.kt': '/settings/recover-camera',
     'CarFilesScreen.kt': '/cars', 'CarKnowledgeUi.kt': '/cars', 'DiagnosticsWorkspace.kt': '/diagnostics',
     'DialogNavigation.kt': '/shared', 'GarageAidUi.kt': '/shared', 'MainActivity.kt': '/shared',
@@ -50,6 +51,8 @@ FUNCTION_PAGES = {
     'SettingSheet': '/settings', 'SettingsDialog': '/settings/speech-recognition',
     'SettingsOverview': '/settings', 'SettingsWorkspacePage': '/settings/app-view',
     'SettingsAppearancePage': '/settings/appearance', 'SettingsPermissionsPage': '/settings/permissions',
+    'StorageCachePage': '/settings/app-storage/cache', 'StorageDownloadsPage': '/settings/app-storage/downloads',
+    'RecordingStoragePage': '/capture',
     'PhoneActivitySettings': '/settings/appearance/activity-status',
     'PhoneBluetoothPage': '/diagnostics/adapter/bluetooth',
     'PhoneVideoViewfinder': '/capture/video', 'VideoStatusPage': '/capture/video',

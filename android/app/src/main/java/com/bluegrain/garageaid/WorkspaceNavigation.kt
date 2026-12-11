@@ -13,6 +13,7 @@ internal fun workspaceParent(page: String, workshop: Boolean): String? = when (p
     "voice-check", "helper-name", "tts", "playback" -> "voice-settings"
     "recognition", "server" -> "advanced"
     "camera-recovery" -> "settings-help"
+    "storage-downloads", "storage-cache" -> "storage"
     "app-view", "appearance", "permissions", "voice-settings", "advanced",
     "settings-help", "about", "devices", "connections", "storage", "limits" -> "configuration"
     else -> "home"
