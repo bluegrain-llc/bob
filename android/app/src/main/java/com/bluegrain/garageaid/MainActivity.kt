@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -409,7 +410,12 @@ class MainActivity : ComponentActivity() {
         pageHistory = pageHistory.take(size)
         pageOrigins.keys.removeAll { it > size }
     }
-    private fun navigateUp() {
+    private fun workspaceStateKey(route: String, editor: String? = null, serverEditor: Boolean = false, session: String? = null): String {
+        val revision = if (editor != null || serverEditor || route in setOf("app-view", "appearance", "devices")) preferenceEditorRevision else 0
+        return "${prefs.accountKey}:$route:${editor.orEmpty()}:$revision:${if (serverEditor) "server" else ""}:${session.orEmpty()}"
+    }
+
+    private fun navigateUp(savedPages: SaveableStateHolder) {
         if (showSettings) { closePreference(); return }
         val workshop = prefs.appView == AppView.WORKSHOP
         val parent = if (setting == null && page == "metrics" && metricSession != null) "metrics"
@@ -419,6 +425,7 @@ class MainActivity : ComponentActivity() {
             if (page == parent) return
         }
         if (page in setOf("app-view", "appearance", "devices")) preferenceEditorRevision++
+        if (parent == "metrics") savedPages.removeState(workspaceStateKey("metrics"))
         val previous = pageHistory.indexOfLast { it == parent }
         if (previous >= 0) trimHistory(previous)
         else {
@@ -597,7 +604,7 @@ class MainActivity : ComponentActivity() {
         Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             Column(Modifier.fillMaxSize()) {
                 WorkspaceTopBar(
-                    onBack = workspaceUp.action ?: if(page != "home" || setting != null || showSettings) ::navigateUp else null,
+                    onBack = workspaceUp.action ?: if(page != "home" || setting != null || showSettings) ({ navigateUp(savedPages) }) else null,
                     pinned = pinned.takeUnless { focusedVideo }, onPin = { pinned = it },
                     title = workspaceTitles.title,
                 ) {
@@ -610,7 +617,7 @@ class MainActivity : ComponentActivity() {
                     // Each workspace retains its own scroll, forms and selected evidence across navigation.
                     CompositionLocalProvider(LocalTaskWorkspace provides true, LocalWorkspaceTitles provides workspaceTitles, LocalWorkspaceUp provides workspaceUp) {
                     SettingsAdaptivePane(prefs, page, setting, ::openPreference, { closePreference(); navigate("configuration") }) {
-                    savedPages.SaveableStateProvider("${prefs.accountKey}:$page:${setting.orEmpty()}:${if(setting != null || showSettings || page in setOf("app-view", "appearance", "devices")) preferenceEditorRevision else 0}:${if(showSettings) "server" else ""}:${metricSession.orEmpty()}") {
+                    savedPages.SaveableStateProvider(workspaceStateKey(page, setting, showSettings, metricSession)) {
                         if (showSettings) SettingsDialog("server")
                         else if (setting != null) {
                             when(val key = setting!!) {
