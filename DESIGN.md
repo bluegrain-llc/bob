@@ -221,6 +221,12 @@ Icon-only applies to task actions. Keep navigation, choice rows, fields, filters
 
 **The Shared Action Rule.** Use the shared action component and dimensions for a task operation; do not invent a page-specific button size or replace decision text with an unexplained icon.
 
+Check voice uses labeled Material buttons at the shared 48dp minimum. The
+microphone test shows its countdown, sound level, and Stop action together.
+Speech playback has a separate action and reports its own result. Microphone
+access uses the shared stateful control. Type instead stays reachable below the
+scrolling test content.
+
 ### Focused task destinations
 
 Configuration and Cars supply the shared row and record language. `SettingRow`, `PreferenceChoice` and device-access rows retain readable titles, current values and supporting text, with content growth for native text scaling. Compact Cars keeps its full identity, selected-first behavior and distinct select/edit actions.

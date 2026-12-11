@@ -11,6 +11,59 @@ import org.junit.Test
 import java.io.File
 
 class ReadinessDeviceTest {
+    @Test fun voiceCheckObservesInputOnlyAfterStartAndStopsIndependentlyOfPlayback() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val device = UiDevice.getInstance(instrumentation)
+        val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
+        val before = storage.all.toMap()
+        val runtime = GarageAidRuntime.state.value
+        try {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.RECORD_AUDIO)
+            GarageAidPreferences(context).apply {
+                saveServer("http://127.0.0.1:19891", "voice-check-fixture-000000000000000000000000")
+                finishSetup()
+                appView = AppView.PERSONAL
+            }
+            GarageAidRuntime.state.value = GarageAidState(needsResume = true)
+            instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("voice-check"))
+            assertNotNull(freshSetupNode(device, By.text("Not tested")))
+            assertFalse(GarageAidRuntime.state.value.running)
+
+            // Supply an existing service stream so the result is independent of emulator audio hardware.
+            GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(running = true, audioLevel = 0.4f)
+            clickSetupText(device, "Test microphone")
+            assertNotNull(freshSetupNode(device, By.text("Listening for input…")))
+            val playbackControl = checkNotNull(freshSetupNode(device,
+                By.text(java.util.regex.Pattern.compile("Play test voice|Open sound settings")).enabled(false)))
+            assertFalse(playbackControl.isEnabled)
+            clickSetupText(device, "Stop test")
+            assertNotNull(freshSetupNode(device, By.text("Test stopped")))
+
+            clickSetupText(device, "Test again")
+            assertNotNull(freshSetupNode(device, By.text("Input detected"), 8000))
+            assertNotNull(freshSetupNode(device, By.text("This test only measures sound level.")))
+            device.takeScreenshot(File(context.getExternalFilesDir(null), "check-voice-detected.png"))
+            GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(audioLevel = 0f)
+            clickSetupText(device, "Test again")
+            assertNotNull(freshSetupNode(device, By.text("No input detected"), 8000))
+        } finally {
+            finishSetupTestActivities()
+            val edit = storage.edit().clear()
+            before.forEach { (key, value) -> when (value) {
+                is String -> edit.putString(key, value)
+                is Boolean -> edit.putBoolean(key, value)
+                is Int -> edit.putInt(key, value)
+                is Long -> edit.putLong(key, value)
+                is Float -> edit.putFloat(key, value)
+                is Set<*> -> { @Suppress("UNCHECKED_CAST") edit.putStringSet(key, value as Set<String>) }
+            } }
+            edit.commit()
+            GarageAidRuntime.state.value = runtime
+        }
+    }
+
     @Test fun recoveryReceiptsPersistWithDialogIdentityAndUploadsKeepTheirOperation() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = GarageAidPreferences(context)
@@ -50,6 +103,7 @@ class ReadinessDeviceTest {
         try {
             val prefs = GarageAidPreferences(context); prefs.finishSetup(); prefs.setConfiguredCamera("camera:0")
             prefs.saveServer(server.url("/").toString().trimEnd('/'), "readiness-typed-fixture-0000000000000000000000")
+            prefs.appView = AppView.PERSONAL
             GarageAidRuntime.state.value = GarageAidState(needsResume = true, running = true, mode = ListeningMode.ASLEEP)
             instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             fun typeInstead() {
@@ -150,7 +204,12 @@ class ReadinessDeviceTest {
                 if (destination == "voice-check") {
                     instrumentation.runOnMainSync { activity.recreate() }
                     assertNotNull("Child screen survives recreation", freshSetupNode(device, By.text(title)))
-                    assertNotNull(freshSetupNode(device, By.textContains("Input test: Not started")))
+                    assertNotNull(freshSetupNode(device, By.text("Microphone test")))
+                    if (TaskReadiness.microphoneAllowed(context)) {
+                        assertNotNull(freshSetupNode(device, By.text("Not tested")))
+                    } else {
+                        assertNotNull(freshSetupNode(device, By.text("Access needed")))
+                    }
                 }
                 assertFalse("Opening recovery never starts listening or capture", GarageAidRuntime.state.value.running)
                 assertEquals("camera:0", prefs.configuredCamera)
