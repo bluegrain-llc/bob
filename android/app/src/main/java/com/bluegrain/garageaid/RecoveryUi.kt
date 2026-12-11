@@ -34,9 +34,10 @@ import org.json.JSONObject
 
 internal val LocalTaskWorkspace = androidx.compose.runtime.staticCompositionLocalOf { false }
 
-@Composable internal fun RecoveryPage(dismiss: () -> Unit, maxWidth: androidx.compose.ui.unit.Dp = 640.dp, content: @Composable () -> Unit) {
+@Composable internal fun RecoveryPage(dismiss: () -> Unit, maxWidth: androidx.compose.ui.unit.Dp = 640.dp, onUp: (() -> Unit)? = null, content: @Composable () -> Unit) {
     if (LocalTaskWorkspace.current) {
         androidx.activity.compose.BackHandler { dismiss() }
+        WorkspaceUpHandler(onUp)
         Surface(Modifier.fillMaxSize()) { content() }
         return
     }
@@ -58,11 +59,10 @@ internal val LocalTaskWorkspace = androidx.compose.runtime.staticCompositionLoca
             if (view.isAttachedToWindow) listener.onViewAttachedToWindow(view)
             onDispose { view.removeOnAttachStateChangeListener(listener) }
         }
-        val backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
         androidx.activity.compose.BackHandler { dismiss() }
         Surface(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             Column(Modifier.fillMaxSize()) {
-            WorkspaceTopBar(onBack = { backDispatcher?.onBackPressed() ?: dismiss() })
+            WorkspaceTopBar(onBack = onUp ?: dismiss)
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
                 Box(Modifier.widthIn(max = maxWidth).fillMaxHeight()) { content() }
             }

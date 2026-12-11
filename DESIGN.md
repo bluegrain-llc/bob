@@ -488,8 +488,11 @@ Cars. A card opens the record; its pencil opens the existing editor. The action
 bar places the status filter before New job or New record on the right. Status
 changes apply only after Apply filters; Cancel keeps the current list filter.
 Each card shows its car, Workshop client, status and work-entry count.
-Back is rendered only in the shared top bar and dispatches the innermost Android
-Back handler, preserving nested editors, drafts and recovery navigation.
+The arrow in the shared top bar goes up one level in the task hierarchy.
+Android Back returns to the previous screen and dismisses the keyboard or a
+dialog first when one is open. For example, from the shared camera settings
+opened via Capture media, the toolbar goes to Settings and Android Back
+returns to Capture media. Both controls preserve saved drafts.
 Configuration owns app preferences and local voice activation; Diagnostics has
 one metrics entry and links only to diagnostic work, without a car picker on its
 landing page. Permission, camera, upload

@@ -176,7 +176,7 @@ class MainActivity : ComponentActivity() {
                 .firstOrNull { it.kind == PhoneActivity.VIDEO && it.id == videoId }
             for (depth in savedInstanceState.getIntegerArrayList("activity-origins").orEmpty()) {
                 savedInstanceState.getBundle("activity-origin-$depth")?.let { data ->
-                    activityOrigins[depth] = ActivityOrigin(data.getString("setting"), data.getBoolean("typing"),
+                    pageOrigins[depth] = PageOrigin(data.getString("setting"), data.getBoolean("typing"),
                         data.getString("capture").orEmpty(), data.getString("metrics"))
                 }
             }
@@ -211,8 +211,8 @@ class MainActivity : ComponentActivity() {
         outState.putString("activity-account", prefs.accountKey)
         outState.putString("activity-obd-session", openedObdSession)
         outState.putString("activity-video-id", openedVideoStatus?.id)
-        outState.putIntegerArrayList("activity-origins", ArrayList(activityOrigins.keys))
-        for ((depth, origin) in activityOrigins) outState.putBundle("activity-origin-$depth", Bundle().apply {
+        outState.putIntegerArrayList("activity-origins", ArrayList(pageOrigins.keys))
+        for ((depth, origin) in pageOrigins) outState.putBundle("activity-origin-$depth", Bundle().apply {
             putString("setting", origin.setting)
             putBoolean("typing", origin.typing)
             putString("capture", origin.capture)
@@ -334,8 +334,8 @@ class MainActivity : ComponentActivity() {
     private var metricSession by mutableStateOf<String?>(null)
     private var openedVideoStatus by mutableStateOf<ActivityStatus?>(null)
     private var openedObdSession by mutableStateOf<String?>(null)
-    private data class ActivityOrigin(val setting: String?, val typing: Boolean, val capture: String, val metrics: String?)
-    private val activityOrigins = mutableMapOf<Int, ActivityOrigin>()
+    private data class PageOrigin(val setting: String?, val typing: Boolean, val capture: String, val metrics: String?)
+    private val pageOrigins = mutableMapOf<Int, PageOrigin>()
     private var settingsRevision by mutableIntStateOf(0)
     private var preferenceEditorRevision by mutableIntStateOf(0)
     private var typing by mutableStateOf(false)
@@ -344,15 +344,10 @@ class MainActivity : ComponentActivity() {
     private fun navigate(destination: String) {
         if (prefs.appView != AppView.WORKSHOP && destination in setOf("clients", "worklog", "adapters")) return
         if(destination in setOf("helper-name", "tts", "playback", "limits", "recognition", "server")) { setting = destination; return }
-        if (destination == "obd-metrics" || destination.startsWith("obd-metrics:")) {
-            metricSession = destination.substringAfter(':', "").takeIf { it.isNotBlank() }
-            navigate("metrics")
-            return
-        }
         if (destination == "media" || destination == "files") { openFiles(); return }
         if (destination.startsWith("obd-ask:")) {
             val id = destination.substringAfter(':')
-            setting = null; navigate("typing")
+            navigate("typing")
             if (GarageAidRuntime.state.value.running) awakeCommand("@select:$id")
             else LocalLibrary(this, prefs).use { library ->
                 if (library.index.session(id) != null) {
@@ -365,12 +360,22 @@ class MainActivity : ComponentActivity() {
         if (destination == "obd") {
             navigate("obd-connection"); return
         }
-        if (destination != "capture") captureMode = ""
-        val target = when (destination) { "typing" -> "dialog"; "tools", "settings" -> "configuration"; else -> destination }
+        val target = when {
+            destination == "typing" -> "dialog"
+            destination in setOf("tools", "settings") -> "configuration"
+            destination == "obd-metrics" || destination.startsWith("obd-metrics:") -> "metrics"
+            else -> destination
+        }
+        val nextMetricSession = destination.substringAfter(':', "").takeIf { target == "metrics" && it.isNotBlank() }
+        if (target != page || target == "metrics" && metricSession != nextMetricSession) {
+            pageHistory = pageHistory + page
+            pageOrigins[pageHistory.size] = PageOrigin(setting, typing, captureMode, metricSession)
+        }
+        if (target != "capture") captureMode = ""
+        metricSession = nextMetricSession
         setting = null
-        if (target == "dialog") { pageHistory = emptyList(); activityOrigins.clear() }
-        else if (target != page) pageHistory = pageHistory + page
-        if (destination == "typing") { setting = null; page = "dialog"; typing = true } else { page = target; typing = false }
+        page = target
+        typing = destination == "typing"
         if (destination == "devices") { listCameras(); listHeadsets() }
     }
     private fun closePreference() { showSettings = false; setting = null; preferenceEditorRevision++ }
@@ -390,18 +395,40 @@ class MainActivity : ComponentActivity() {
         if (page == "capture" && captureMode.isNotEmpty()) { captureMode = ""; return }
         if(page in setOf("app-view", "appearance", "devices")) preferenceEditorRevision++
         if (typing) { typing = false; return }
-        val origin = activityOrigins.remove(pageHistory.size)
-        val history = if (prefs.appView == AppView.WORKSHOP) pageHistory else pageHistory.filterNot { it in setOf("clients", "worklog", "adapters") }
-        if (history.size != pageHistory.size) activityOrigins.clear()
-        page = history.lastOrNull() ?: "home"
-        pageHistory = history.dropLast(1)
-        if (origin != null) {
-            setting = origin.setting
-            typing = origin.typing
-            captureMode = origin.capture
-            metricSession = origin.metrics
-        }
+        val previous = pageHistory.indexOfLast { prefs.appView == AppView.WORKSHOP || it !in setOf("clients", "worklog", "adapters") }
+        val origin = pageOrigins[previous + 1]
+        page = pageHistory.getOrNull(previous) ?: "home"
+        trimHistory(previous.coerceAtLeast(0))
+        setting = origin?.setting
+        typing = origin?.typing ?: false
+        captureMode = origin?.capture.orEmpty()
+        metricSession = origin?.metrics
         if (page == "devices") { listCameras(); listHeadsets() }
+    }
+    private fun trimHistory(size: Int) {
+        pageHistory = pageHistory.take(size)
+        pageOrigins.keys.removeAll { it > size }
+    }
+    private fun navigateUp() {
+        if (showSettings) { closePreference(); return }
+        val workshop = prefs.appView == AppView.WORKSHOP
+        val parent = if (setting == null && page == "metrics" && metricSession != null) "metrics"
+            else workspaceParent(setting ?: page, workshop) ?: return
+        if (setting != null) {
+            closePreference()
+            if (page == parent) return
+        }
+        if (page in setOf("app-view", "appearance", "devices")) preferenceEditorRevision++
+        val previous = pageHistory.indexOfLast { it == parent }
+        if (previous >= 0) trimHistory(previous)
+        else {
+            pageHistory = generateSequence(workspaceParent(parent, workshop)) { workspaceParent(it, workshop) }.toList().asReversed()
+            pageOrigins.clear()
+        }
+        page = parent
+        typing = false
+        captureMode = ""
+        metricSession = null
     }
     private fun awakeCommand(text: String) {
         val state = GarageAidRuntime.state.value
@@ -447,8 +474,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openActivity(item: ActivityStatus) {
-        val depth = pageHistory.size
-        val origin = ActivityOrigin(setting, typing, captureMode, metricSession)
         when (item.kind) {
             PhoneActivity.OBD -> {
                 openedObdSession = item.id
@@ -461,7 +486,6 @@ class MainActivity : ComponentActivity() {
                 navigate("video-status")
             }
         }
-        if (pageHistory.size > depth) activityOrigins[pageHistory.size] = origin
     }
 
     @Composable
@@ -524,7 +548,7 @@ class MainActivity : ComponentActivity() {
         var view by remember(prefs.accountKey, settingsRevision) { mutableStateOf(prefs.appView) }
         if (view == null) {
             androidx.activity.compose.BackHandler(view != null) { goBack() }
-            Surface(Modifier.fillMaxSize().systemBarsPadding()) { AppViewChooser(view, if(view != null) ::goBack else null) { chosen -> prefs.appView = chosen; view = chosen; page = "home"; pageHistory = emptyList() } }
+            Surface(Modifier.fillMaxSize().systemBarsPadding()) { AppViewChooser(view, if(view != null) ::goBack else null) { chosen -> prefs.appView = chosen; view = chosen; page = "home"; trimHistory(0) } }
             return
         }
         if (showHelperSetup) {
@@ -545,7 +569,7 @@ class MainActivity : ComponentActivity() {
             onDispose { lifecycle.removeObserver(observer); WorkbenchFocus.clear(owner) }
         }
         var deleteDialog by remember { mutableStateOf<LibraryDatabase.Session?>(null) }
-        androidx.activity.compose.BackHandler(page != "home" || setting != null || typing) { if(showSettings || setting != null) closePreference() else goBack() }
+        androidx.activity.compose.BackHandler(pageHistory.isNotEmpty() || page != "home" || setting != null || showSettings || typing) { if(showSettings || setting != null) closePreference() else goBack() }
         LaunchedEffect(state.navigationRequest) {
             state.navigationRequest?.let { request ->
                 if (request.explicit || !protected) {
@@ -567,12 +591,13 @@ class MainActivity : ComponentActivity() {
             }
         }
         val savedPages = rememberSaveableStateHolder()
-        val workspaceTitles = remember(prefs.accountKey, page, setting, showSettings) { WorkspaceTitles() }
+        val workspaceTitles = remember(prefs.accountKey, page, setting, showSettings, metricSession) { WorkspaceTitles() }
+        val workspaceUp = remember(workspaceTitles) { WorkspaceUp() }
         Surface(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             Column(Modifier.fillMaxSize()) {
                 WorkspaceTopBar(
-                    onBack = if(page != "home" || workbenchTask.isNotBlank() || setting != null || showSettings) ({ onBackPressedDispatcher.onBackPressed() }) else null,
+                    onBack = workspaceUp.action ?: if(page != "home" || setting != null || showSettings) ::navigateUp else null,
                     pinned = pinned.takeUnless { focusedVideo }, onPin = { pinned = it },
                     title = workspaceTitles.title,
                 ) {
@@ -583,9 +608,9 @@ class MainActivity : ComponentActivity() {
                 }
                 Box(Modifier.weight(1f)) {
                     // Each workspace retains its own scroll, forms and selected evidence across navigation.
-                    CompositionLocalProvider(LocalTaskWorkspace provides true, LocalWorkspaceTitles provides workspaceTitles) {
+                    CompositionLocalProvider(LocalTaskWorkspace provides true, LocalWorkspaceTitles provides workspaceTitles, LocalWorkspaceUp provides workspaceUp) {
                     SettingsAdaptivePane(prefs, page, setting, ::openPreference, { closePreference(); navigate("configuration") }) {
-                    savedPages.SaveableStateProvider("${prefs.accountKey}:$page:${setting.orEmpty()}:${if(setting != null || showSettings || page in setOf("app-view", "appearance", "devices")) preferenceEditorRevision else 0}:${if(showSettings) "server" else ""}") {
+                    savedPages.SaveableStateProvider("${prefs.accountKey}:$page:${setting.orEmpty()}:${if(setting != null || showSettings || page in setOf("app-view", "appearance", "devices")) preferenceEditorRevision else 0}:${if(showSettings) "server" else ""}:${metricSession.orEmpty()}") {
                         if (showSettings) SettingsDialog("server")
                         else if (setting != null) {
                             when(val key = setting!!) {
@@ -624,7 +649,7 @@ class MainActivity : ComponentActivity() {
                                     TaskAction(::openFiles, label = "Browse saved files", primary = false)
                                 }
                             "dialog" -> Column {
-                                PageBar("Conversation", ::goBack)
+                                PageBar("Conversation", ::goBack, onUp = if (typing) ({ typing = false }) else null)
                                 Box(Modifier.weight(1f)) { Conversation(state) { request -> RecoveryCard("Review access", "Your accepted work and conversation are kept.", "Open recovery", onAction = { navigate(when(request.task) { RecoveryTask.CAMERA -> "camera-recovery"; RecoveryTask.STORAGE -> "storage"; RecoveryTask.VOICE -> "voice-check"; else -> "connections" }) }) } }
                                 AttachmentTray(state, state.importingAttachments, ::detachFile)
                                 if(aiEnabled) { if(typing) Composer(state,prefs,::awakeCommand) else Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { TaskAction({ typing = true }, label = "Type a question", primary = false); TaskAction(::pickFiles, label = "Attach files", primary = false) } }
@@ -668,6 +693,7 @@ class MainActivity : ComponentActivity() {
     }
     @Composable private fun CaptureWorkspace() {
         if(captureMode.isNotEmpty()) {
+            WorkspaceUpHandler { captureMode = "" }
             MediaCaptureScreen(prefs, captureMode == "video", sourceLabel(prefs.source), ::goBack,
                 { captureMode = ""; navigate("devices") }, ::openFiles, { refreshFiles() })
             return
@@ -766,7 +792,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (key == "vehicle-picker") {
-            RecoveryPage({ setting = "obd" }) {
+            RecoveryPage({ setting = "obd" }, onUp = { setting = "obd" }) {
                 VehiclesScreen(prefs, onBack = { setting = "obd" }, onSelected = { setting = "obd" })
             }
             return

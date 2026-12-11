@@ -101,6 +101,46 @@ class UiFilesystemDeviceTest {
             server.shutdown()
         }
     }
+    @Test fun toolbarOpensTheParentWhileAndroidBackReturnsToThePreviousScreen() = fixture { prefs, _ ->
+        fun expect(path: String) = await { UiFilesystem.summary(prefs).getString("current_path") == path }
+        fun open(path: String) {
+            assertTrue(call(prefs, request("open", path)).getBoolean("opened"))
+            expect(path)
+        }
+        fun up() {
+            val toolbarArrow = device.wait(Until.findObject(By.desc("Back").pkg(context.packageName)), 5000)
+            assertNotNull(toolbarArrow)
+            toolbarArrow.click()
+        }
+
+        open("/capture")
+        open("/devices")
+        device.pressBack()
+        expect("/capture")
+        open("/devices")
+        up()
+        expect("/settings")
+        device.pressBack()
+        expect("/home")
+
+        open("/library/conversations")
+        open("/library/conversation")
+        device.pressBack()
+        expect("/library/conversations")
+        up()
+        expect("/library")
+
+        open("/cars")
+        act(prefs, "Add car")
+        expect("/cars/editor")
+        act(prefs, "Make", "set_text", "Honda", "field")
+        up()
+        expect("/cars")
+        act(prefs, "Resume car draft")
+        expect("/cars/editor")
+        assertEquals("Honda", VinEntryStore(context, prefs.accountKey).load().getString("make"))
+    }
+
     @Test fun uiFilesystemOpensRealPagesEditsAndSavesUsingNativeValidation() = fixture { prefs,_ ->
         val root = call(prefs,request("list"))
         assertTrue(entries(root).any { it.getString("path") == "/cars" })

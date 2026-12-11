@@ -125,7 +125,7 @@ import kotlinx.coroutines.*
         dismissButton = { TaskAction({ noteId = null }, enabled = !busy, label = "Cancel", primary = false) },
     )
     Column(Modifier.fillMaxSize()) {
-        PageBar("Car files", back)
+        PageBar("Car files", back, onUp = back)
         Column(Modifier.weight(1f).widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally)
             .verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("${car.name} · ${car.year}", style = MaterialTheme.typography.titleMedium)

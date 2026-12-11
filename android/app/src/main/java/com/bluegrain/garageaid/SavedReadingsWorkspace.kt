@@ -123,7 +123,7 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
         }
     })
 
-    RecoveryPage(::back,maxWidth = 840.dp) {
+    RecoveryPage(::back, maxWidth = 840.dp, onUp = if (recordKey != null || section.isNotBlank() || traceKey != null) ::back else null) {
         Column(Modifier.fillMaxSize()) {
             PageBar(pageTitle,::back,actions = {
                 if(recordKey == null) GarageAidIconButton(R.drawable.ui_filter,if(filter.active) "Filter saved readings, filters applied" else "Filter saved readings",{ filtering = true })

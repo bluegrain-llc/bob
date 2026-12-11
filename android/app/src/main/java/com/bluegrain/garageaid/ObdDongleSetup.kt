@@ -179,6 +179,7 @@ import androidx.compose.ui.unit.Dp
 @Composable internal fun ObdDongleSetup(
     prefs: GarageAidPreferences, connection: ObdConnectionState, close: () -> Unit, readings: () -> Unit,
     openBluetooth: (() -> Unit)? = null,
+    workshop: Boolean = false,
 ) {
     val context = LocalContext.current
     val d = connection.draft
@@ -256,7 +257,8 @@ import androidx.compose.ui.unit.Dp
     }
     val stage = if (choicePage) 0 else pages.indexOf(d.page)
     val savedOverview = d.page == DonglePage.OVERVIEW && !fresh
-    RecoveryPage(::back) {
+    val insideAdapter = workshop || d.page != DonglePage.OVERVIEW || !available || connection.guideExpanded
+    RecoveryPage(::back, onUp = if (insideAdapter) ::back else null) {
         DongleScaffold(if (d.page == DonglePage.OVERVIEW) "Adapter" else d.page.title, ::back, help = { connection.guideExpanded = true }, scrollKey = d.page, contentTopPadding = 24.dp,
             progress = if (stage >= 0) (stage + 1).toFloat() / pages.size else null,
             stepLabel = if (stage >= 0) "Step ${stage + 1} of ${pages.size} · ${DongleTransport.from(d.transport).title}" else null,

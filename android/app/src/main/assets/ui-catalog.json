@@ -129,7 +129,7 @@
     {
       "source": "VehiclesScreen.kt",
       "page": "/cars",
-      "widgets": 26
+      "widgets": 27
     },
     {
       "source": "VinEntryScreen.kt",
@@ -1991,7 +1991,7 @@
       "definition_id": "27324b6faf1d"
     },
     {
-      "path": "/home/definitions/garageaidscreen/home~7934df69c07b",
+      "path": "/home/definitions/garageaidscreen/home~f364fdb1773c",
       "name": "home",
       "type": "definition",
       "widget_type": "container",
@@ -1999,7 +1999,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "7934df69c07b"
+      "definition_id": "f364fdb1773c"
     },
     {
       "path": "/home/definitions/garageaidscreen/home~cb3c600388fc",
@@ -2013,7 +2013,7 @@
       "definition_id": "cb3c600388fc"
     },
     {
-      "path": "/home/definitions/garageaidscreen/finish-browse-saved-files-type-a-question~981cbea01f6f",
+      "path": "/home/definitions/garageaidscreen/finish-browse-saved-files-type-a-question~66fe58ebee87",
       "name": "Finish / Browse saved files / Type a question",
       "type": "definition",
       "widget_type": "container",
@@ -2021,7 +2021,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "981cbea01f6f"
+      "definition_id": "66fe58ebee87"
     },
     {
       "path": "/home/definitions/garageaidscreen/dynamic-sleep-dynamic-wake-up~28f20ec399a8",
@@ -8118,7 +8118,7 @@
       "definition_id": "6940ca653d4f"
     },
     {
-      "path": "/home/definitions/recoverypage/dialog~0a806912921b",
+      "path": "/home/definitions/recoverypage/dialog~c2c4720e8737",
       "name": "Dialog",
       "type": "definition",
       "widget_type": "page",
@@ -8126,10 +8126,10 @@
       "open_path": "/home",
       "mounted": false,
       "source": "RecoveryUi.kt",
-      "definition_id": "0a806912921b"
+      "definition_id": "c2c4720e8737"
     },
     {
-      "path": "/home/definitions/recoverypage/surface~a79888a951ea",
+      "path": "/home/definitions/recoverypage/surface~5e5e6e0ad0aa",
       "name": "Surface",
       "type": "definition",
       "widget_type": "container",
@@ -8137,7 +8137,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "RecoveryUi.kt",
-      "definition_id": "a79888a951ea"
+      "definition_id": "5e5e6e0ad0aa"
     },
     {
       "path": "/home/definitions/recoverycard/text~d15c142da563",
@@ -10516,6 +10516,17 @@
       "definition_id": "51690d9233bb"
     },
     {
+      "path": "/cars/definitions/vehiclesscreen/resume-car-draft~b7f8b9cd0838",
+      "name": "Resume car draft",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Resume car draft. Native button in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "VehiclesScreen.kt",
+      "definition_id": "b7f8b9cd0838"
+    },
+    {
       "path": "/cars/definitions/vehiclesscreen/add-car~595d167b3857",
       "name": "Add car",
       "type": "definition",
@@ -10527,7 +10538,7 @@
       "definition_id": "595d167b3857"
     },
     {
-      "path": "/cars/definitions/vehiclesscreen/vertical-scroll~7edf57eedceb",
+      "path": "/cars/definitions/vehiclesscreen/vertical-scroll~25da96001ce2",
       "name": "vertical Scroll",
       "type": "definition",
       "widget_type": "scroll",
@@ -10535,7 +10546,7 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "VehiclesScreen.kt",
-      "definition_id": "7edf57eedceb"
+      "definition_id": "25da96001ce2"
     },
     {
       "path": "/cars/definitions/vehiclesscreen/text~dab8b0b9861d",
@@ -11484,7 +11495,7 @@
       "definition_id": "d0646dedb813"
     },
     {
-      "path": "/worklog/definitions/workbenchscreen/edit-details~80df8ff48d2e",
+      "path": "/worklog/definitions/workbenchscreen/edit-details~8d3234dad6ec",
       "name": "Edit details",
       "type": "definition",
       "widget_type": "button",
@@ -11492,7 +11503,7 @@
       "open_path": "/worklog",
       "mounted": false,
       "source": "WorkbenchUi.kt",
-      "definition_id": "80df8ff48d2e"
+      "definition_id": "8d3234dad6ec"
     },
     {
       "path": "/worklog/definitions/workbenchscreen/add-work-entry~a43eff3eb373",

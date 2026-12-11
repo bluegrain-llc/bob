@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
         runCatching { action(); open() }.onFailure { error = it.message ?: "Could not open this adapter. Try again." }
     }
     androidx.activity.compose.BackHandler(adding) { adding = false }
+    WorkspaceUpHandler(if (adding) ({ adding = false }) else null)
     if (adding) {
         UiLocation("${UiFilesystem.basePath()}/register", "Name a workshop adapter, then configure its connection. No hardware operation starts.")
         PreferenceEditor("Register adapter", { adding = false }, {
