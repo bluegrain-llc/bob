@@ -54,7 +54,7 @@
     {
       "source": "ui/phone/ObdDataView.kt",
       "page": "/diagnostics",
-      "widgets": 54
+      "widgets": 55
     },
     {
       "source": "ui/phone/ObdDongleSetup.kt",
@@ -214,7 +214,7 @@
     {
       "source": "ui/tablet/ObdDataView.kt",
       "page": "/diagnostics",
-      "widgets": 54
+      "widgets": 55
     },
     {
       "source": "ui/tablet/ObdDongleSetup.kt",
@@ -3829,6 +3829,19 @@
       "family": "phone"
     },
     {
+      "path": "/diagnostics/definitions/phone/obddatabody/no-supported-measurements-in-this-window~16efecf88868",
+      "name": "No supported measurements in this window.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No supported measurements in this window.. Native text in ObdDataBody; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics",
+      "mounted": false,
+      "source": "ui/phone/ObdDataView.kt",
+      "definition_id": "16efecf88868",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
       "path": "/diagnostics/definitions/phone/obddatabody/widget~3a6a88b3c807",
       "name": " · ",
       "type": "definition",
@@ -5597,15 +5610,15 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/phone/obdevidencesummary/widget~4dc8484530f4",
-      "name": " · ",
+      "path": "/diagnostics/saved-readings/definitions/phone/obdevidencesummary/dynamic-dynamic~98e4f753da89",
+      "name": "{dynamic} · {dynamic}",
       "type": "definition",
       "widget_type": "text",
-      "description": " · . Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
+      "description": "{dynamic} · {dynamic}. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/phone/ObdEvidence.kt",
-      "definition_id": "4dc8484530f4",
+      "definition_id": "98e4f753da89",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -15568,28 +15581,15 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/adapter/definitions/phone/adapteridentity/in-use~280830d08b13",
-      "name": "In use",
+      "path": "/diagnostics/adapter/definitions/phone/adapteridentity/surface~56352166a79c",
+      "name": "Surface",
       "type": "definition",
       "widget_type": "container",
-      "description": "In use. Native container in AdapterIdentity; inspect the mounted page for its current state and exact instance.",
+      "description": "Surface. Native container in AdapterIdentity; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ui/phone/WorkshopAdapters.kt",
-      "definition_id": "280830d08b13",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/adapter/definitions/phone/adapteridentity/in-use~216272c4e6fc",
-      "name": "In use",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "In use. Native text in AdapterIdentity; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "ui/phone/WorkshopAdapters.kt",
-      "definition_id": "216272c4e6fc",
+      "definition_id": "56352166a79c",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -15617,6 +15617,19 @@
       "source": "ui/phone/WorkshopAdapters.kt",
       "definition_id": "14319ce414e0",
       "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/registered/definitions/phone/registeredadapterbadge/in-use~fd0f0d659e33",
+      "name": "In use",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "In use. Native text in RegisteredAdapterBadge; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/registered",
+      "mounted": false,
+      "source": "ui/phone/WorkshopAdapters.kt",
+      "definition_id": "fd0f0d659e33",
+      "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
     {
@@ -18974,6 +18987,19 @@
       "family": "tablet"
     },
     {
+      "path": "/diagnostics/definitions/tablet/obddatabody/no-supported-measurements-in-this-window~16efecf88868",
+      "name": "No supported measurements in this window.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No supported measurements in this window.. Native text in ObdDataBody; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics",
+      "mounted": false,
+      "source": "ui/tablet/ObdDataView.kt",
+      "definition_id": "16efecf88868",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
       "path": "/diagnostics/definitions/tablet/obddatabody/widget~3a6a88b3c807",
       "name": " · ",
       "type": "definition",
@@ -20742,15 +20768,15 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/tablet/obdevidencesummary/widget~4dc8484530f4",
-      "name": " · ",
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdevidencesummary/dynamic-dynamic~98e4f753da89",
+      "name": "{dynamic} · {dynamic}",
       "type": "definition",
       "widget_type": "text",
-      "description": " · . Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
+      "description": "{dynamic} · {dynamic}. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/tablet/ObdEvidence.kt",
-      "definition_id": "4dc8484530f4",
+      "definition_id": "98e4f753da89",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -30206,28 +30232,15 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/adapter/definitions/tablet/adapteridentity/in-use~280830d08b13",
-      "name": "In use",
+      "path": "/diagnostics/adapter/definitions/tablet/adapteridentity/surface~56352166a79c",
+      "name": "Surface",
       "type": "definition",
       "widget_type": "container",
-      "description": "In use. Native container in AdapterIdentity; inspect the mounted page for its current state and exact instance.",
+      "description": "Surface. Native container in AdapterIdentity; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ui/tablet/WorkshopAdapters.kt",
-      "definition_id": "280830d08b13",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/adapter/definitions/tablet/adapteridentity/in-use~216272c4e6fc",
-      "name": "In use",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "In use. Native text in AdapterIdentity; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "ui/tablet/WorkshopAdapters.kt",
-      "definition_id": "216272c4e6fc",
+      "definition_id": "56352166a79c",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -30255,6 +30268,19 @@
       "source": "ui/tablet/WorkshopAdapters.kt",
       "definition_id": "14319ce414e0",
       "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/registered/definitions/tablet/registeredadapterbadge/in-use~fd0f0d659e33",
+      "name": "In use",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "In use. Native text in RegisteredAdapterBadge; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/registered",
+      "mounted": false,
+      "source": "ui/tablet/WorkshopAdapters.kt",
+      "definition_id": "fd0f0d659e33",
+      "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     }
   ]

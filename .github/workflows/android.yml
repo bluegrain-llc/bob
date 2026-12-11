@@ -68,6 +68,9 @@ jobs:
           python3 -m unittest discover -s scripts -p 'test_ui*.py' -v
       - name: Verify pinned OBD SDK snapshot
         run: python3 scripts/check-obd-sdk.py
+      - name: Verify Android lint rejects forbidden UI references
+        if: matrix.family == 'phone'
+        run: bash scripts/test-android-ui-boundary.sh -PgarageaidDistribution=true --max-workers=2
       - name: Build APKs, run JVM tests and lint
         run: >-
           android/gradlew -p android

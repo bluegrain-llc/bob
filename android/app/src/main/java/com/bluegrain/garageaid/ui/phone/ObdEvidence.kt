@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 import org.json.JSONObject
 
+/** A profile supplies optional context for the next session, never adapter access. */
 @Composable internal fun ObdCarRecommendation(vehicle: ObdVehicle?, openVehicles: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if(vehicle != null) Text("${vehicle.name} · ${vehicle.year}", style = MaterialTheme.typography.titleMedium)
@@ -92,7 +93,8 @@ import org.json.JSONObject
                 val matching = rows.filter { it.optString("request") == metric.request }
                 val evidence = matching.lastOrNull()
                 val status = evidence?.let { if (it.has("reading")) "Reply retained" else it.optString("status").replace('_', ' ') }
-                Text(listOfNotNull(metric.name, status).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+                    ?: "Not read in this window"
+                Text("${metric.name} · $status", style = MaterialTheme.typography.bodyMedium)
                 if (mechanic && evidence != null) Text(listOfNotNull(metric.request,
                     evidence.optString("ecu").takeUnless { evidence.isNull("ecu") || it.isBlank() }?.let { "ECU $it" },
                     evidence.optString("observed_at").takeIf(String::isNotBlank)).joinToString(" · "), style = MaterialTheme.typography.bodySmall)

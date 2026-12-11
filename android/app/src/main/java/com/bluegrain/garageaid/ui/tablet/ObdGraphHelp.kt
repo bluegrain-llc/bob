@@ -18,7 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-internal const val ObdTimeGraphHelp = "The horizontal axis shows when each reading was recorded. Dots are recorded values. A gap means a reading is missing."
+internal const val ObdTimeGraphHelp = "The horizontal axis shows when each reading was recorded. Dots are recorded values. A gap marks a break in the recorded series."
 
 @Composable internal fun ObdGraphHelp(title: String, paragraphs: List<String>) {
     var open by remember(title) { mutableStateOf(false) }

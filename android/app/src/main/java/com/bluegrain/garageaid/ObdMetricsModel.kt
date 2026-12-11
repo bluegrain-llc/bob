@@ -85,7 +85,8 @@ internal object ObdMetricsModel {
         val before = rows.filter { it.optLong("seq") <= cutoff && (time(it) ?: Long.MAX_VALUE) <= at }
         val row = observations(before, trace).lastOrNull()
         if (held) return ObdMetricValue(row, null, "Held for decoder review")
-        if (row == null) return ObdMetricValue(null, null, if (availability(trace.request, support, before) == "Not supported") "Not supported" else "")
+        if (row == null) return ObdMetricValue(null, null,
+            if (availability(trace.request, support, before) == "Not supported") "Not supported" else "Not read in this window")
         if (before.any { it.optString("status") == "connection_gap" && it.optLong("seq") > row.optLong("seq") })
             return ObdMetricValue(row, null, "No sample after connection loss")
         val value = number(row)

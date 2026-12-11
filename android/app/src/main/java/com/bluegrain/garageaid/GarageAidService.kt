@@ -593,7 +593,10 @@ class GarageAidService : LifecycleService() {
                 library.index.save(LibraryDatabase.Message().apply { id = message.id + ":assistant"; this.session = session; role = "assistant"; text = response.getString("answer"); created = System.currentTimeMillis(); status = "sent" })
                 selected.forEach { library.index.clearStaged(it.id, session) }
                 val action = response.optJSONObject("action")
-                val actionResult = if (action != null) executeAction(action, response.getString("transcript")) else null
+                val actionResult = action?.let {
+                    if (turnViewRevision(payload) == prefs.appViewRevision) executeAction(it, response.getString("transcript"))
+                    else staleViewAction()
+                }
                 if (action != null && actionResult != null) runCatching { backend!!.json("/v1/tool-results", JSONObject().put("id", action.getString("id")).put("turn_id", message.id).put("revision", revision).put("result", actionResult).put("expires_at", action.getLong("expires_at"))) }
                 GarageAidRuntime.state.update { it.copy(transcript = message.text, answer = actionResult?.optString("message")?.takeIf { it.isNotEmpty() } ?: response.getString("answer")) }
                 refresh()
@@ -634,13 +637,18 @@ class GarageAidService : LifecycleService() {
         try { talker.initialize(); talker.configure(prefs.ttsVoice, prefs.ttsRate); speaker = talker }
         catch (e: Exception) { talker.close(); currentCoroutineContext().ensureActive(); GarageAidRuntime.state.update { it.copy(voiceMissing = true) } }
     }
+    private fun turnViewRevision(payload: JSONObject) = payload.getJSONObject("device_context").getLong("app_view_revision")
+    private fun staleViewAction() =
+        JSONObject().put("error", "The app view changed. Rediscover the current view before requesting another action.")
+
     /** Tool requests arrive immediately on the same connection as the model turn. */
     private suspend fun requestTurn(payload: JSONObject, message: LibraryDatabase.Message, session: String, revision: Long, beforeAction: (JSONObject) -> Unit = {}, voiceEvent: (JSONObject) -> Unit = {}): JSONObject {
         val handled = mutableSetOf<String>()
-        val viewRevision = payload.getJSONObject("device_context").getLong("app_view_revision")
+        val viewRevision = turnViewRevision(payload)
         return backend!!.turn(payload, voiceEvent) { action ->
             check(interaction.accepts(session, revision)) { "The dialog changed" }
             check(handled.add(action.getString("id"))) { "Action already accepted" }
+            if (viewRevision != prefs.appViewRevision) return@turn staleViewAction()
             beforeAction(action)
             captureForModel(action, message, session, revision, viewRevision).also {
                 currentCoroutineContext().ensureActive()
@@ -658,10 +666,6 @@ class GarageAidService : LifecycleService() {
             else name in setOf("capture.photo", "capture.video_start", "capture.video_stop") && arguments.length() == 0) { "Unknown device action" }
         check(action.getLong("revision") == revision && interaction.accepts(session, revision)
             && action.getLong("expires_at") >= System.currentTimeMillis() / 1000) { "Capture request expired" }
-        val uiAction = name == "app.ui" || name in WorkbenchActions.tools || name in setOf("obd.guide", "obd.setup", "obd.pair")
-        if (uiAction && viewRevision != prefs.appViewRevision) {
-            return JSONObject().put("error", "The app view changed. Rediscover the current view before requesting another action.")
-        }
         val id = action.getString("id")
         library.index.action(id)?.let { return JSONObject(it.result) }
         // Reserve before a device effect. Recovery must never repeat capture or pairing.

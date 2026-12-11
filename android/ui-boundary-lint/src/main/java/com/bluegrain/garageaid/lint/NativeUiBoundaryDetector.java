@@ -12,6 +12,7 @@ import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiMember;
+import com.intellij.psi.PsiMethod;
 import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.uast.UAnnotation;
 import org.jetbrains.uast.UCallExpression;
@@ -43,7 +44,6 @@ public final class NativeUiBoundaryDetector extends Detector implements Detector
         // The debug harness supplies a synthetic screen to MediaProjection tests.
         if (context.file.toPath().endsWith("src/debug/java/com/bluegrain/garageaid/CaptureHarness.kt")) return null;
         String sourcePackage = context.getUastFile().getPackageName();
-        if (!UiBoundaryRules.inPackage(sourcePackage, UiBoundaryRules.APP)) return null;
         boolean host = sourcePackage.equals(UiBoundaryRules.APP) && context.file.getName().equals("MainActivity.kt");
         boolean shared = UiBoundaryRules.family(sourcePackage).isEmpty();
 
@@ -56,7 +56,15 @@ public final class NativeUiBoundaryDetector extends Detector implements Detector
 
             @Override
             public void visitCallExpression(UCallExpression node) {
-                checkResolved(node, node.resolve());
+                PsiMethod target = node.resolve();
+                PsiClass owner = target == null ? null : target.getContainingClass();
+                if (shared && target != null && target.isConstructor() && owner != null
+                    && ("android.view.View".equals(owner.getQualifiedName())
+                        || context.getEvaluator().extendsClass(owner, "android.view.View", true))) {
+                    report(node, "Construct Android views inside a device family.");
+                    return;
+                }
+                checkResolved(node, target);
             }
 
             @Override

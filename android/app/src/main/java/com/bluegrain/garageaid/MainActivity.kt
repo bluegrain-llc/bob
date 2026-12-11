@@ -378,7 +378,7 @@ class MainActivity : ComponentActivity() {
         if (page == "capture" && captureMode.isNotEmpty()) { captureMode = ""; return }
         if(page in setOf("app-view", "appearance", "devices")) preferenceEditorRevision++
         if (typing) { typing = false; return }
-        val previous = pageHistory.indexOfLast { AppViewPolicy.routeAllowed(prefs.appView, it) }
+        val previous = AppViewPolicy.previousPage(prefs.appView, usesPhoneActivities(), pageHistory)
         val origin = pageOrigins[previous + 1]
         page = pageHistory.getOrNull(previous) ?: "home"
         trimHistory(previous.coerceAtLeast(0))

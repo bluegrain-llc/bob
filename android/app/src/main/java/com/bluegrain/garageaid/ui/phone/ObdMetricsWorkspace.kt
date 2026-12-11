@@ -517,7 +517,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
             val time = if(historical || graph) "Sample ${metricTime(value.row)}" else "${metricTime(value.row)}${if(age != null && age > 10) " · ${age}s old" else ""}"
             if(graph) "${ObdMetricsModel.formatted(trace.request,value.value)} $unit · $time" else time
         }
-        MetricTextSlot(sampleStatus, listOf("Not supported", "Support unknown",
+        MetricTextSlot(sampleStatus, listOf("Not supported", "Support unknown", "Not read in this window",
             "No sample after connection loss", "Source returned no value", "No valid reply", "23:59:59 · 999999999s old",
             "−999,999.99 $unit · Sample 23:59:59"), Modifier.padding(horizontal = 4.dp))
         val reading = value.row?.optJSONObject("reading")

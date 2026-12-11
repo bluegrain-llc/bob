@@ -43,7 +43,8 @@ pub(super) fn workshop_available(device: &Value) -> bool {
 }
 
 pub(super) fn destination_available(device: &Value, destination: &str) -> bool {
-    (!matches!(destination, "clients" | "worklog" | "adapters" | "tools") || workshop_available(device))
+    let workshop_only = matches!(destination, "clients" | "worklog" | "adapters" | "tools");
+    (!workshop_only || workshop_available(device))
         && device["app_ui"]["destinations"]
             .as_array()
             .is_none_or(|destinations| destinations.iter().any(|value| value == destination))

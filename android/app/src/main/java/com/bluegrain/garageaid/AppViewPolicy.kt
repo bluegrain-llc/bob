@@ -16,6 +16,7 @@ internal annotation class AvailableIn(val availability: UiAvailability)
 internal object AppViewPolicy {
     private val workshopRoutes = setOf("clients", "worklog", "adapters", "tools")
     private val workshopPaths = setOf("/clients", "/worklog", "/adapters", "/diagnostics/adapter/registered")
+    private val phoneRoutes = setOf("video-status", "activity-metrics", "obd-bluetooth", "settings-activities")
     private val navigation = setOf(
         "home", "vehicles", "diagnostics", "metrics", "saved-scans", "obd-connection",
         "library", "sessions", "capture", "configuration", "clients", "worklog", "tools",
@@ -31,10 +32,13 @@ internal object AppViewPolicy {
     fun restoredRoute(view: AppView?, route: String?, phone: Boolean): String = when {
         route == "adapters" -> if (routeAllowed(view, route)) "obd-connection" else "diagnostics"
         route == null || route == "media" || !routeAllowed(view, route) -> "home"
-        !phone && route in setOf("video-status", "activity-metrics", "obd-bluetooth", "settings-activities") ->
+        !phone && route in phoneRoutes ->
             workspaceParent(route) ?: "home"
         else -> route
     }
+
+    fun previousPage(view: AppView?, phone: Boolean, history: List<String>) =
+        history.indexOfLast { routeAllowed(view, it) && (phone || it !in phoneRoutes) }
 
     fun pathAllowed(view: AppView?, path: String) =
         availability(workshopPaths.any { path == it || path.startsWith("$it/") }).allows(view)

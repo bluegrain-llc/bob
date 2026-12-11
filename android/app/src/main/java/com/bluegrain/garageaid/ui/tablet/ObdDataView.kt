@@ -130,7 +130,10 @@ import java.time.Instant
         if (ObdPresentation.hasMismatch(selectedChecks)) Text("Selected reading held for decoder review.", color=MaterialTheme.colorScheme.error)
         Text(listOfNotNull("Selected: $name", ecuLabel(selected), selected.getString("observed_at"), selectedValue).joinToString(" · "),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
     }
-    if(groups.isEmpty() && format == "graph") ObdGraphHelp("Readings", listOf(ObdTimeGraphHelp))
+    if (groups.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("No supported measurements in this window.", modifier = Modifier.weight(1f))
+        if (format == "graph") ObdGraphHelp("Readings", listOf(ObdTimeGraphHelp))
+    }
     groups.values.take(if(compact || lens==ObdLens.OVERVIEW)3 else 24).forEach { samples ->
         key(samples.first().optString("request"),samples.first().optString("ecu")) {
         val last=samples.last(); val reading=last.getJSONObject("reading")

@@ -21,6 +21,8 @@ import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.*
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.Dispatcher
@@ -31,6 +33,8 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 /** The real production bridge drives real native pages. No accessibility service or model is mocked in it. */
 @RunWith(AndroidJUnit4::class)
@@ -78,19 +82,24 @@ class UiFilesystemDeviceTest {
         while(!test() && SystemClock.uptimeMillis()<end) Thread.sleep(50)
         assertTrue("Native UI did not reach the expected state",test())
     }
-    private fun fixture(test: (GarageAidPreferences,MainActivity) -> Unit) {
+    private fun fixture(socketListener: WebSocketListener? = null, test: (GarageAidPreferences,MainActivity) -> Unit) {
         val storage = context.getSharedPreferences("garageaid",Context.MODE_PRIVATE)
         val previous = storage.all.toMap()
         val previousRuntime = GarageAidRuntime.state.value
         var activity: MainActivity? = null
         val server = MockWebServer().apply {
             dispatcher = object : Dispatcher() {
-                override fun dispatch(request: RecordedRequest): MockResponse = MockResponse().setHeader("Content-Type","application/json").setBody(when(request.path) {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    if (request.path == "/v1/socket" && socketListener != null) {
+                        return MockResponse().withWebSocketUpgrade(socketListener)
+                    }
+                    return MockResponse().setHeader("Content-Type","application/json").setBody(when(request.path) {
                     "/v1/access" -> "{\"ai\":true,\"plan\":\"paid\"}"
                     "/v1/ui" -> "{\"protocol\":1,\"tool\":\"app.ui\",\"enabled\":true,\"operations\":[\"list\",\"read\",\"search\",\"open\",\"point\",\"act\"]}"
-                    "/v1/voice" -> "{\"gemini_live\":{\"available\":false}}"
+                    "/v1/voice" -> "{\"gemini_live\":{\"available\":${socketListener != null}}}"
                     else -> "{}"
-                })
+                    })
+                }
             }
             start()
         }
@@ -119,7 +128,17 @@ class UiFilesystemDeviceTest {
             val edit = storage.edit().clear()
             previous.forEach { (k,v) -> when(v) { is String -> edit.putString(k,v); is Boolean -> edit.putBoolean(k,v); is Int -> edit.putInt(k,v); is Long -> edit.putLong(k,v); is Float -> edit.putFloat(k,v); is Set<*> -> edit.putStringSet(k,v.filterIsInstance<String>().toSet()) } }
             edit.commit(); GarageAidRuntime.state.value = previousRuntime
-            if(account.isNotEmpty()) AppView.entries.forEach { VinEntryStore(context, account, it).clear() }
+            if (account.isNotEmpty()) {
+                val drafts = context.getSharedPreferences("vehicle-editor", Context.MODE_PRIVATE)
+                val cleanup = drafts.edit()
+                drafts.all.keys.filter { key ->
+                    key.substringAfter(':').substringBefore(':') == account
+                }.forEach(cleanup::remove)
+                cleanup.commit()
+                val digest = CarKnowledgeStore.sha(account.toByteArray())
+                File(context.filesDir, "workshop/$digest.json").delete()
+                File(context.filesDir, "vehicles/$digest").deleteRecursively()
+            }
             server.shutdown()
         }
     }
@@ -368,7 +387,7 @@ class UiFilesystemDeviceTest {
             assertTrue("Unexpected UI access: $request", runCatching { call(prefs, request) }.isFailure)
         }
         val workshopPaths = listOf("/clients", "/worklog", "/diagnostics/adapter/registered")
-        val workshopQueries = listOf("Clients", "Worklog", "Client (optional)", "Register adapter", "New job")
+        val workshopQueries = listOf("Clients", "Worklog", "Client (optional)", "Register adapter", "In use", "New job")
         fun verifyPersonal() {
             open("/home")
             for (label in listOf("Clients", "Worklog", "Maintenance history")) {
@@ -441,7 +460,7 @@ class UiFilesystemDeviceTest {
             .put("year", car.year.toString()).put("notes", "Personal edit"))
         draft.authorize(car.id)
         WorkbenchActions.execute(context, prefs, "vehicles.save",
-            JSONObject().put("draft_revision", draft.revision), "Save this car")
+            JSONObject().put("draft_revision", draft.assistantRevision(prefs.appViewRevision)), "Save this car")
         assertEquals(client.id, store.load().carClients[car.id])
 
         switchTo(AppView.WORKSHOP)
@@ -490,6 +509,98 @@ class UiFilesystemDeviceTest {
         verifyPersonal()
         assertEquals("Personal edit", VehicleStore(context, prefs.accountKey).vehicles().single().notes)
         assertEquals(listOf(job), store.load().jobs)
+    }
+
+    @Test fun aLegacyPersonalCarDraftStaysInPersonalEvenWithAClientLink() = fixture { prefs, _ ->
+        val carId = UUID.randomUUID().toString()
+        val pending = JSONObject().put("id", carId).put("client_id", "workshop-client").put("notes", "Unsaved edit")
+        val owner = prefs.accountKey
+        val legacy = context.getSharedPreferences("vehicle-editor", Context.MODE_PRIVATE)
+        assertTrue(legacy.edit().putString("draft:$owner", pending.toString())
+            .putString("authorized:$owner", carId).putLong("revision:$owner", 7).commit())
+
+        val migrated = VinEntryStore(context, prefs)
+        assertEquals("Unsaved edit", migrated.load().getString("notes"))
+        assertTrue(migrated.authorized(carId))
+        assertEquals(7L, migrated.revision)
+        assertFalse(legacy.contains("draft:$owner"))
+        assertFalse(VinEntryStore(context, owner, AppView.WORKSHOP).load().has("id"))
+    }
+
+    @Test fun aDraftRevisionCannotCrossViewsWithEqualLocalRevisions() = fixture { prefs, _ ->
+        fun saveDraft(): VinEntryStore {
+            val id = UUID.randomUUID().toString()
+            return VinEntryStore(context, prefs).apply {
+                save(JSONObject().put("id", id).put("make", "Toyota").put("model", "Corolla"))
+                authorize(id)
+            }
+        }
+        instrumentation.runOnMainSync { prefs.appView = AppView.WORKSHOP }
+        val workshop = saveDraft()
+        val old = WorkbenchActions.execute(context, prefs, "vehicles.list", JSONObject(), "List cars")
+        instrumentation.runOnMainSync { prefs.appView = AppView.PERSONAL }
+        val personal = saveDraft()
+        assertEquals(workshop.revision, personal.revision)
+        assertThrows(IllegalStateException::class.java) {
+            WorkbenchActions.execute(context, prefs, "vehicles.save",
+                JSONObject().put("draft_revision", old.getLong("draft_revision")), "Save this car")
+        }
+        assertTrue(VehicleStore(context, prefs.accountKey).vehicles().isEmpty())
+    }
+
+    @Test fun delayedSocketActionsKeepTheViewRevisionOfTheOriginalTurn() {
+        val turns = LinkedBlockingQueue<Pair<WebSocket, JSONObject>>()
+        val receipts = LinkedBlockingQueue<JSONObject>()
+        val listener = object : WebSocketListener() {
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                val frame = JSONObject(text)
+                when (frame.getString("type")) {
+                    "turn" -> turns.add(webSocket to frame.getJSONObject("request"))
+                    "tool_result" -> receipts.add(frame.getJSONObject("request").getJSONObject("result"))
+                }
+            }
+
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                webSocket.close(code, null)
+            }
+        }
+        fixture(listener) { prefs, activity ->
+            val service = Intent(context, GarageAidService::class.java)
+            prefs.voiceProvider = VoiceProvider.GEMINI_LIVE
+            instrumentation.runOnMainSync { prefs.appView = AppView.WORKSHOP }
+            val startingRevision = prefs.appViewRevision
+            try {
+                androidx.core.content.ContextCompat.startForegroundService(context,
+                    service.putExtra(GarageAidService.TYPED_ONLY, true)
+                        .putExtra(GarageAidService.TEXT, "What records are available here?"))
+                val (socket, turn) = checkNotNull(turns.poll(12, TimeUnit.SECONDS)) {
+                    GarageAidRuntime.state.value.status
+                }
+                assertEquals(startingRevision, turn.getJSONObject("device_context").getLong("app_view_revision"))
+                instrumentation.runOnMainSync {
+                    prefs.appView = AppView.PERSONAL
+                    prefs.appView = AppView.WORKSHOP
+                }
+                fun rejectDelayed(name: String, arguments: JSONObject) {
+                    val action = JSONObject().put("id", UUID.randomUUID().toString()).put("name", name)
+                        .put("revision", turn.getLong("revision")).put("expires_at", System.currentTimeMillis() / 1000 + 30)
+                        .put("arguments", arguments)
+                    assertTrue(socket.send(JSONObject().put("type", "action").put("request_id", turn.getString("id"))
+                        .put("action", action).toString()))
+                    val result = checkNotNull(receipts.poll(10, TimeUnit.SECONDS))
+                    assertTrue(result.toString(), result.getString("error").startsWith("The app view changed."))
+                }
+                rejectDelayed("app.ui", request("open", "/clients"))
+                rejectDelayed("obd.present", JSONObject().put("session_id", "").put("format", "table").put("focus", ""))
+                instrumentation.runOnMainSync { assertEquals("home", activity.page) }
+            } finally {
+                context.stopService(service)
+                await { !GarageAidRuntime.state.value.running }
+                LocalLibrary(context, prefs).use { library ->
+                    library.index.sessions().forEach { library.deleteSession(it.id) }
+                }
+            }
+        }
     }
 
     @Test fun phoneStatusOpensBluetoothControlsAndShowsTheTerminalState() = fixture { prefs,_ ->

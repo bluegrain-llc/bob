@@ -180,7 +180,7 @@ class WorkbenchDeviceTest {
         tap("Personal"); node(By.desc("Talk")); prefs.aiAccess = true
         navigate("diagnostics"); node(By.text("Metrics"))
         val draftStore = VinEntryStore(context, prefs)
-        val initial = draftStore.revision
+        val initial = draftStore.assistantRevision(prefs.appViewRevision)
         val result = WorkbenchActions.execute(context,prefs,"vehicles.draft",JSONObject().put("id", "").put("draft_revision",initial).put("fields", "{\"make\":\"Toyota\",\"model\":\"Camry\",\"year\":\"2021\"}"),"Add a Toyota Camry car")
         device.waitForIdle()
         assertTrue(device.hasObject(By.text("Metrics")))
@@ -192,7 +192,7 @@ class WorkbenchDeviceTest {
         repeat(4) { device.findObjects(By.scrollable(true)).firstOrNull()?.scroll(Direction.UP,.8f) }
         node(By.text("Toyota")); shot("assisted-car-form")
         assertFalse(device.hasObject(By.text("Assistant"))); assertFalse(device.hasObject(By.text("Paste")))
-        val revision = draftStore.revision
+        val revision = draftStore.assistantRevision(prefs.appViewRevision)
         assertEquals(result.getLong("draft_revision"), revision)
         val saved = WorkbenchActions.execute(context,prefs,"vehicles.save",JSONObject().put("draft_revision",revision),"2021")
         assertTrue(saved.getBoolean("saved")); node(By.text("Toyota Camry"))

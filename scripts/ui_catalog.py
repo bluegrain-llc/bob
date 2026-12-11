@@ -223,7 +223,7 @@ def definitions(text, page, filename):
 # These controls also live on pages shared with Personal. Their definitions must carry the gate.
 WORKSHOP_CONTROLS = {
     'Clients', 'Worklog', 'Client (optional)', 'Adapters', 'Register adapter', 'New job', 'Add client',
-    'Add work entry', 'Save entry', 'Save job', 'Save job status',
+    'Add work entry', 'Save entry', 'Save job', 'Save job status', 'In use',
 }
 
 

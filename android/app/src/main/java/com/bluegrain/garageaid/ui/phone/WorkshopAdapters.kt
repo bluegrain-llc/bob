@@ -118,11 +118,16 @@ private fun DongleDraft.connectionSummary(): String {
             horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             GarageAidIcon(adapterTransportIcon(transport))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (inUse) Text("In use", style = MaterialTheme.typography.labelMedium)
+                if (inUse) RegisteredAdapterBadge()
                 Text(name, style = MaterialTheme.typography.titleMedium)
                 if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodySmall)
             }
             if (inUse) GarageAidIcon(R.drawable.ui_arrow, modifier = Modifier.size(18.dp))
         }
     }
+}
+
+@AvailableIn(UiAvailability.WORKSHOP_ONLY)
+@Composable private fun RegisteredAdapterBadge() {
+    Text("In use", style = MaterialTheme.typography.labelMedium)
 }
