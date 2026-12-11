@@ -45,7 +45,7 @@ class BackendClient internal constructor(private val prefs: GarageAidPreferences
                     try {
                         response.use {
                             val raw = boundedResponse(checkNotNull(it.body) { "The server returned an empty answer" }, 256 * 1024)
-                            val json = try { JSONObject(raw) } catch (_: Exception) { error("The server returned an invalid response. Check the server address") }
+                            val json = try { JSONObject(raw) } catch (_: Exception) { error("The server returned an invalid response. Try again or contact your administrator") }
                             if (!it.isSuccessful) error(json.optJSONObject("error")?.optString("message") ?: "Server error (${it.code}). Repeat your question")
                             check(json.getString("request_id") == id) { "The server returned an answer for a different request" }
                             val answer = GarageAidAnswer(json.getString("transcript"), json.getString("answer"))

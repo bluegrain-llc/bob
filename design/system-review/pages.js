@@ -414,10 +414,10 @@ page('recognition','Settings','Speech recognition','Configure the local input pa
   'This setting does not replace automatic Gemini/Vosk behavior in the assistant or become a first-run provider question.',
   {file:main,capture:'recognition',kind:'choices',choices:[['Vosk','Bundled English recognition for local commands.'],['Android recognition','Availability depends on the installed Android service.'],['Server transcription','Managed service; requires a working connection.']],selected:'Vosk',save:'Save recognition preference',info:'These choices concern the local input path. Gemini remains the preferred assistant with automatic local fallback when unavailable.',oldActions:['Save changes','Cancel']});
 page('server','Settings','Server access','Inspect managed server access.',
-  'The private native deployment editor allows local review and editing of preconfigured server access.',
+  'The Android app uses its built-in server address. The private access token can be updated locally.',
   'Explain the preconfigured connection first. Keep any exceptional deployment editing in a local native review; never expose real tokens in this preview.',
   'No AI key field. Normal setup remains ready without credentials. UI assistance cannot confirm private credential edits.',
-  {file:main,kind:'external',body:'Normal installs use the built-in GarageAid server access. Provider keys stay on the backend. Managed installations can review private server configuration locally on the phone.',actions:[['lock','Review local managed server settings','@server-local']],oldActions:['Save','Cancel']});
+  {file:main,kind:'external',body:'Normal installs use the built-in GarageAid server access. Provider keys stay on the backend. Change the access token only if your administrator gives you a new one.',actions:[['lock','Review access token on Android','@server-local']],oldActions:['Save','Cancel']});
 page('help','Settings','Help','Find the guide or a recovery task.',
   'Help & about currently combines voice/camera recovery, setup guidance and version information.',
   'Keep only guidance and recovery destinations, in the same quiet grouped rows used by Settings.',
