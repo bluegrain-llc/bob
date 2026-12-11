@@ -215,7 +215,7 @@ class ObdMetricsDeviceTest {
             assertFalse(device.hasObject(By.textContains("Viewing saved data")))
             await { device.hasObject(By.textStartsWith("Recording ·")) }
             capture("recording-active")
-            click(By.desc("Back"))
+            click(By.desc("Back").pkg(context.packageName))
             await { device.hasObject(By.text("Warm-up")) }
             assertFalse(device.hasObject(By.desc("Stop OBD recording")))
             click(By.text("Warm-up"))
@@ -249,7 +249,7 @@ class ObdMetricsDeviceTest {
             await { device.hasObject(By.text("Saved readings")) }
             instrumentation.runOnMainSync { GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("obd-metrics:$id")) }
             await { device.hasObject(By.textContains("Viewing saved data")) }
-            click(By.desc("Back"))
+            click(By.desc("Back").pkg(context.packageName))
             await { device.hasObject(By.text("Warm-up")) }
             assertFalse(device.hasObject(By.descStartsWith("Metric widget ")))
             assertEquals("Opening retained history must not acquire",stopped,fake.commands.get())
