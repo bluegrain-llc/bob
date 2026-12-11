@@ -51,12 +51,12 @@ import androidx.compose.ui.unit.Dp
     Column(Modifier.fillMaxSize()) {
         PageBar(title, back, actions = { if (help != null) TaskAction(onClick = help, modifier = Modifier.heightIn(min = 48.dp), label = "Help", primary = false) })
         if (progress != null) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(3.dp))
-        Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 24.dp).padding(top = contentTopPadding, bottom = 24.dp),
+        Column(Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally).verticalScroll(scroll).padding(horizontal = 24.dp).padding(top = contentTopPadding, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             content()
             if (large) actions()
         }
-        if (!large) Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+        if (!large) Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 24.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp), content = actions)
     }
 }
