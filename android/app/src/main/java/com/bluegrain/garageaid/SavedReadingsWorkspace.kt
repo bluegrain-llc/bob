@@ -115,9 +115,9 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
     }
     val uiBase = UiFilesystem.basePath()
     UiLocation(if(recordKey == null) uiBase else "$uiBase/records/${recordKey!!.replace(':','-')}/${section.ifBlank { "summary" }}",
-        selected?.let { "${it.carLabel}; ${SavedReadingsModel.date(it.time)}; ${it.source}; ${it.kind.label}; saved evidence only." } ?: "Browse saved snapshots and recordings without acquisition.")
+        selected?.let { listOfNotNull(it.carLabel,it.time?.let { at -> SavedReadingsModel.date(at) },it.source,it.kind.label,"saved evidence only.").joinToString("; ") } ?: "Browse saved snapshots and recordings without acquisition.")
     UiDynamicDirectory("$uiBase/records","Saved records with their original car, time and source",records.map { record ->
-        UiDynamicEntry(record.key.replace(':','-'),"${record.carLabel} · ${SavedReadingsModel.date(record.time)}",record.summary,
+        UiDynamicEntry(record.key.replace(':','-'),listOfNotNull(record.carLabel,record.time?.let { SavedReadingsModel.date(it) }).joinToString(" · "),record.summary,
             JSONObject().put("key",record.key).put("kind",record.kind.name).put("source",record.source)) {
             recordKey = record.key; section = ""; traceKey = null
         }
@@ -207,8 +207,8 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
                             items(traces,key = { it.key }) { trace ->
                                 val value = ObdMetricsModel.current(trace,window.rows,null,window.held,emptyMap())
                                 SettingRow(R.drawable.ui_metrics_graph,trace.name,
-                                    (value.value?.let { "${ObdMetricsModel.formatted(trace.request,it)} ${ObdMetricsModel.unit(trace.request)}" } ?: value.label) +
-                                        " · ECU ${trace.ecu.ifBlank { "not recorded" }} · ${SavedReadingsModel.date(SavedReadingsModel.time(value.row),"HH:mm:ss")}",{ traceKey = trace.key })
+                                    listOfNotNull(value.value?.let { "${ObdMetricsModel.formatted(trace.request,it)} ${ObdMetricsModel.unit(trace.request)}" } ?: value.label,
+                                        "ECU ${trace.ecu.ifBlank { "not recorded" }}",SavedReadingsModel.time(value.row)?.let { SavedReadingsModel.date(it,"HH:mm:ss") }).joinToString(" · "),{ traceKey = trace.key })
                                 HorizontalDivider()
                             }
                         } else {
@@ -228,7 +228,7 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
                         item { Text("Compare the same car and reading type. Original ECU, protocol, decoder and units must match.",Modifier.padding(vertical = 16.dp),style = MaterialTheme.typography.bodyMedium) }
                         if(options.isEmpty()) item { Text(if(record.car == "unassigned") "The original car was not recorded. Unassigned records may be from different cars and are not paired automatically." else "No earlier record of this type is saved for this car.") }
                         else {
-                            item { SavedReadingChoice("Earlier reading",comparisonKey ?: "none",listOf("none" to "Choose an earlier reading") + options.map { it.key to "${it.carLabel} · ${SavedReadingsModel.date(it.time)}" }) { comparisonKey = it.takeIf { key -> key != "none" } } }
+                            item { SavedReadingChoice("Earlier reading",comparisonKey ?: "none",listOf("none" to "Choose an earlier reading") + options.map { it.key to listOfNotNull(it.carLabel,it.time?.let { at -> SavedReadingsModel.date(at) }).joinToString(" · ") }) { comparisonKey = it.takeIf { key -> key != "none" } } }
                             if(comparisonKey != null && !comparison.loaded) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                             if(comparison.loaded) {
                                 val pairs = if(window.held || comparison.held) emptyList() else ObdEvidenceComparison.pairs(comparison.rows,window.rows)
@@ -238,7 +238,7 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
                                         val request = now.optString("request")
                                         Text(ObdPlan.metrics.firstOrNull { it.request == request }?.name ?: request,style = MaterialTheme.typography.titleSmall)
                                         Text("Earlier: ${earlier.getJSONObject("reading").opt("value")} · Selected: ${now.getJSONObject("reading").opt("value")} ${ObdMetricsModel.unit(request)}")
-                                        Text("ECU ${now.optString("ecu")} · ${SavedReadingsModel.date(SavedReadingsModel.time(earlier))} → ${SavedReadingsModel.date(SavedReadingsModel.time(now))}",style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(listOfNotNull("ECU ${now.optString("ecu")}",SavedReadingsModel.time(earlier)?.let { "Earlier ${SavedReadingsModel.date(it)}" },SavedReadingsModel.time(now)?.let { "Selected ${SavedReadingsModel.date(it)}" }).joinToString(" · "),style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }; HorizontalDivider()
                                 }
                             }
@@ -287,7 +287,7 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
 @Composable private fun SavedReadingContext(record: SavedReading, compact: Boolean) {
     Column(Modifier.fillMaxWidth().padding(vertical = 16.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(record.carLabel,style = MaterialTheme.typography.titleLarge)
-        Text(SavedReadingsModel.date(record.time),style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+        record.time?.let { Text(SavedReadingsModel.date(it),style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if(!compact) Text("${record.kind.label} · ${record.state.replaceFirstChar(Char::uppercase)}",style = MaterialTheme.typography.bodyMedium)
         Text("Original saved record · ${record.source}" + if(record.simulator) " · Simulator data" else "",style = MaterialTheme.typography.labelMedium,color = MaterialTheme.colorScheme.onSurfaceVariant)
     }; HorizontalDivider()

@@ -8459,7 +8459,7 @@
       "definition_id": "9dd328ae7208"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/try-again-all-clear~d25b089837fd",
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/try-again-all-clear~b24dce689fb5",
       "name": "Try again / all / Clear",
       "type": "definition",
       "widget_type": "scroll",
@@ -8467,7 +8467,7 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "SavedReadingsWorkspace.kt",
-      "definition_id": "d25b089837fd"
+      "definition_id": "b24dce689fb5"
     },
     {
       "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/text~f798afbc579b",
@@ -8734,15 +8734,15 @@
       "definition_id": "4ac478fbf1a1"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/ecu-trace-ecu-ifblank~d576f103e070",
-      "name": " · ECU ${trace.ecu.ifBlank { ",
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/ecu-trace-ecu-ifblank~513e722727e0",
+      "name": "ECU ${trace.ecu.ifBlank { ",
       "type": "definition",
       "widget_type": "button",
-      "description": " · ECU ${trace.ecu.ifBlank { . Native button in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "description": "ECU ${trace.ecu.ifBlank { . Native button in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "SavedReadingsWorkspace.kt",
-      "definition_id": "d576f103e070"
+      "definition_id": "513e722727e0"
     },
     {
       "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/earlier-readings~d0e92586da74",
@@ -8844,15 +8844,15 @@
       "definition_id": "5c48ba0120fe"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/ecu-now-optstring~b84cf8ea411b",
-      "name": "ECU ${now.optString(",
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/ecu-dynamic~46f37cf6c9fb",
+      "name": "ECU {dynamic}",
       "type": "definition",
       "widget_type": "text",
-      "description": "ECU ${now.optString(. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "description": "ECU {dynamic}. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "SavedReadingsWorkspace.kt",
-      "definition_id": "b84cf8ea411b"
+      "definition_id": "46f37cf6c9fb"
     },
     {
       "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/operating-conditions-have-not-been-matched-a-numerical-difference-does~bfaa33e85185",
@@ -8987,7 +8987,7 @@
       "definition_id": "baeeb552f9ae"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/savedreadingcontext/text~a90fb99dbcfd",
+      "path": "/diagnostics/saved-readings/definitions/savedreadingcontext/text~7fbfd8a39261",
       "name": "Text",
       "type": "definition",
       "widget_type": "text",
@@ -8995,7 +8995,7 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "SavedReadingsWorkspace.kt",
-      "definition_id": "a90fb99dbcfd"
+      "definition_id": "7fbfd8a39261"
     },
     {
       "path": "/diagnostics/saved-readings/definitions/savedreadingcontext/dynamic-dynamic~3f43fb72ffcc",
