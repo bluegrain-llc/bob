@@ -337,7 +337,10 @@ class UiFilesystemDeviceTest {
         assertTrue(clickWhenReady("Adapters").getBoolean("accepted"))
         await { entries(listing(prefs)).any { it.optString("name") == "Trolley Bluetooth" && it.optString("state") == "In use" } }
         assertEquals(trolley, prefs.selectedWorkshopAdapter)
-        assertTrue(clickWhenReady("Bench Wi-Fi", "choice").getBoolean("accepted"))
+        val selection = clickWhenReady("Bench Wi-Fi", "choice")
+        assertFalse(selection.getBoolean("accepted"))
+        assertTrue(selection.getBoolean("requires_local_confirmation"))
+        checkNotNull(device.wait(Until.findObject(By.desc("Bench Wi-Fi").pkg(context.packageName)), 5000)).click()
         await { prefs.selectedWorkshopAdapter == bench }
         assertEquals("192.168.0.10", prefs.obdHost)
         assertFalse(DongleDraft.from(prefs.obdSetupDraft).wifiAcknowledged)
