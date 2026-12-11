@@ -40,9 +40,10 @@ class ObdMetricsDeviceTest {
             assertTrue("Timed out waiting for metrics UI/state",predicate())
         }
         fun find(selector: androidx.test.uiautomator.BySelector): androidx.test.uiautomator.UiObject2 {
-            repeat(8) {
+            repeat(16) { attempt ->
                 device.wait(Until.findObject(selector),1000)?.takeIf { !it.visibleBounds.isEmpty }?.let { return it }
-                runCatching { device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }?.scroll(androidx.test.uiautomator.Direction.DOWN,.55f) }
+                runCatching { device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }?.scroll(
+                    if(attempt < 8) androidx.test.uiautomator.Direction.DOWN else androidx.test.uiautomator.Direction.UP,.55f) }
                 Thread.sleep(200)
             }
             throw AssertionError("Missing $selector")
@@ -101,6 +102,7 @@ class ObdMetricsDeviceTest {
             await { choices.selection().first() == "0105" }
             // Long-press drag is separate from the accessible move menu.
             if(variant == "phone") {
+                find(By.descStartsWith("Arrange Calculated load"))
                 val start = device.findObject(By.descStartsWith("Arrange Engine speed")).visibleCenter
                 val target = device.findObject(By.descStartsWith("Arrange Calculated load")).visibleCenter
                 val down = SystemClock.uptimeMillis()
