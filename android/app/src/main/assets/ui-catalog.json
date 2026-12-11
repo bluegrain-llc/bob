@@ -1122,7 +1122,7 @@
       "definition_id": "bb0ee99d3d1d"
     },
     {
-      "path": "/home/definitions/bluetoothaccessrow/bluetooth-nearby-device-access-and-radio-availability-pairing-and-vehi~67f4acd8bffe",
+      "path": "/home/definitions/bluetoothaccessrow/bluetooth-nearby-device-access-and-radio-availability-pairing-and-vehi~915e8e80bf8f",
       "name": "Bluetooth / Nearby-device access and radio availability. Pairing and vehicle communication are separate.",
       "type": "definition",
       "widget_type": "button",
@@ -1130,7 +1130,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "DeviceAccessUi.kt",
-      "definition_id": "67f4acd8bffe"
+      "definition_id": "915e8e80bf8f"
     },
     {
       "path": "/diagnostics/definitions/diagnosticsworkspace/text~78944487c8d0",
@@ -4268,15 +4268,15 @@
       "definition_id": "5ddc138b872d"
     },
     {
-      "path": "/diagnostics/adapter/definitions/obddonglesetup/bluetooth-access-row~8425bb541875",
-      "name": "Bluetooth Access Row",
+      "path": "/diagnostics/adapter/definitions/obddonglesetup/phone_access~ca3358ce0cd4",
+      "name": "phone_access",
       "type": "definition",
       "widget_type": "button",
-      "description": "Bluetooth Access Row. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "description": "phone_access. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ObdDongleSetup.kt",
-      "definition_id": "8425bb541875"
+      "definition_id": "ca3358ce0cd4"
     },
     {
       "path": "/diagnostics/adapter/definitions/obddonglesetup/unsupported-usb-device~946a6bf9ddbd",
@@ -4356,7 +4356,7 @@
       "definition_id": "7268da130e9d"
     },
     {
-      "path": "/diagnostics/adapter/definitions/obddonglesetup/usb-adapter~3093b24662e9",
+      "path": "/diagnostics/adapter/definitions/obddonglesetup/usb-adapter~668fdcea1785",
       "name": "USB adapter",
       "type": "definition",
       "widget_type": "button",
@@ -4364,7 +4364,7 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ObdDongleSetup.kt",
-      "definition_id": "3093b24662e9"
+      "definition_id": "668fdcea1785"
     },
     {
       "path": "/diagnostics/adapter/definitions/obddonglesetup/choose-an-attached-adapter~cfe40921843f",

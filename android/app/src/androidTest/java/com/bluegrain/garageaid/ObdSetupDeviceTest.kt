@@ -399,7 +399,10 @@ class ObdSetupDeviceTest {
         assertEquals("", prefs.obdPairingPending)
         assertNull(freshSetupNode(device, By.text("Scan for adapters"), 200))
         assertTrue(device.findObjects(By.descContains("Bluetooth:")).size == 1)
-        shot("phone-access")
+        guideCommand(prefs, "request_action", "phone_access")
+        assertEquals(1, device.findObjects(By.descContains("Bluetooth:")).size)
+        assertNull(freshSetupNode(device, By.desc("Confirm: Continue to Android access"), 200))
+        shot("ai-access-single-control")
         assertNoSideEffectRequests(backend)
     }
 

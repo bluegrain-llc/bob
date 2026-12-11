@@ -236,7 +236,7 @@ import androidx.compose.ui.unit.Dp
             "pair" -> connection.pairOrCheckCx()
             "check_pairing" -> connection.checkPairing()
             "usb_access" -> connection.grantUsb()
-            "check_usb" -> connection.checkUsbAccess()
+            "check_usb" -> { connection.checkUsbAccess(); settings("android.settings.USB_SETTINGS") }
             "wifi_settings" -> { networkOpened = settings(Settings.ACTION_WIFI_SETTINGS) }
             "confirm_network" -> confirmNetwork()
         }
@@ -268,7 +268,8 @@ import androidx.compose.ui.unit.Dp
                     TaskAction(onClick = connection::cancel, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Cancel waiting; keep progress", primary = false)
                 } else if (proposal != null) {
                     Detail("AI suggests: ${proposal.label}. ${proposal.explanation}")
-                    DongleAction("Confirm: ${proposal.label}", onClick = ::confirmGuide)
+                    if (proposal.action !in setOf("phone_access", "usb_access", "check_usb")) DongleAction("Confirm: ${proposal.label}", onClick = ::confirmGuide)
+                    else Detail(if (proposal.action == "phone_access") "Use the Bluetooth access button above to continue." else "Use the selected USB access button above to continue.")
                     TaskAction(onClick = connection::dismissGuideProposal, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Dismiss suggestion", primary = false)
                 } else when {
                     choicePage -> DongleAction("Continue") { go(DonglePage.PHYSICAL) }
@@ -344,7 +345,7 @@ import androidx.compose.ui.unit.Dp
                     }
                     DonglePage.ACCESS -> {
                         SetupHeading("Bluetooth access", "Review phone access here. Scanning, pairing and vehicle reads remain separate actions.")
-                        BluetoothAccessRow(available)
+                        BluetoothAccessRow(available, onAccess = if (connection.guideProposal?.action == "phone_access") ({ confirmGuide() }) else null)
                         DongleDisclosure("Why this access?") {
                             Detail(if(Build.VERSION.SDK_INT == 30) "Android 11 needs Location permission and services for discovery. GarageAid does not derive your location." else "Nearby devices access applies to supported adapters. Change it in Android app permissions.")
                         }
@@ -384,7 +385,8 @@ import androidx.compose.ui.unit.Dp
                         SetupHeading("Selected USB access", "Access belongs to this exact attachment and ends when it disconnects.")
                         val status = if(d.usbPending != null || connection.selectedUsb == null) AccessStatus.UNKNOWN else AccessStatus.from(connection.usbAllowed)
                         DeviceAccessRow(connection.selectedUsb?.label ?: "USB adapter", "Android owns device consent. Access does not start a vehicle read.", status, R.drawable.ui_devices, available && (connection.selectedUsb != null || d.usbPending != null)) {
-                            when {
+                            if (connection.guideProposal?.action in setOf("usb_access", "check_usb")) confirmGuide()
+                            else when {
                                 d.usbPending != null -> { connection.checkUsbAccess(); settings("android.settings.USB_SETTINGS") }
                                 connection.usbAllowed -> settings("android.settings.USB_SETTINGS")
                                 else -> connection.grantUsb()
