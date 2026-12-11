@@ -33,6 +33,14 @@ class SavedReadingsModelTest {
     }
     @Test fun corruptAndLegacyCapturesRemainVisibleWithUnknownState() {
         assertEquals("unavailable",SavedReadingsModel.snapshot("bad",null).state)
+        for(raw in listOf(JSONObject(), JSONObject().put("events",JSONArray().put("invalid")),
+            JSONObject().put("events",JSONArray().put(JSONObject().put("request","03"))))) {
+            val before = raw.toString()
+            val record = SavedReadingsModel.snapshot("malformed",raw)
+            assertEquals("unavailable",record.state)
+            assertNull(record.document)
+            assertEquals(before,raw.toString())
+        }
         val legacy = capture(emptyList()).apply { remove("acquisition") }
         assertEquals("unknown",SavedReadingsModel.snapshot("old",legacy).state)
         assertEquals(2,SavedReadingsModel.sorted(listOf(SavedReadingsModel.snapshot("bad",null),snapshot())).size)

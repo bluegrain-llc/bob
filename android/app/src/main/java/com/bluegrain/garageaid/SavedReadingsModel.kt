@@ -41,8 +41,13 @@ internal object SavedReadingsModel {
     }
     fun sorted(records: List<SavedReading>) = records.sortedWith(compareByDescending<SavedReading> { it.time ?: Long.MIN_VALUE }.thenBy { it.key })
     fun snapshot(id: String, capture: JSONObject?): SavedReading {
-        if(capture == null) return SavedReading(id,SavedReadingKind.SNAPSHOT,"unassigned","Unreadable snapshot",null,null,null,"unavailable",
+        val savedEvents = capture?.optJSONArray("events")
+        if(savedEvents == null || (0 until savedEvents.length()).any { index ->
+            val row = savedEvents.optJSONObject(index)
+            row == null || listOf("request", "observed_at", "text").any { row.opt(it) !is String }
+        }) return SavedReading(id,SavedReadingKind.SNAPSHOT,"unassigned","Unreadable snapshot",null,null,null,"unavailable",
             "Source unavailable","The saved file could not be opened. It has been kept.",null)
+        checkNotNull(capture)
         val claim = capture.optJSONObject("vehicle")
         val car = claim?.optString("reference")?.takeIf { it.isNotBlank() && it != "null" } ?: "unassigned"
         val name = if(car == "unassigned") "Unassigned car" else claim?.optString("name")?.takeIf { it.isNotBlank() }
