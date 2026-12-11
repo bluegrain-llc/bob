@@ -49,7 +49,8 @@ class VehicleUiDeviceTest {
         }
     }
     private fun action(text: String): BySelector = when (text) {
-        "Scan VIN with camera", "Download car knowledge" -> By.desc(text)
+        "Add car", "Save car", "Cancel", "Scan VIN with camera", "Download car knowledge",
+        "Read VIN from image", "Replace VIN in draft", "Use VIN in draft" -> By.desc(text)
         else -> By.text(text)
     }
     private fun assertActionDisabled(text: String) {
@@ -83,7 +84,7 @@ class VehicleUiDeviceTest {
         device.waitForIdle()
     }
 
-    private fun fixture(block: (GarageAidPreferences) -> Unit) {
+    private fun fixture(serverUrl: String = "http://127.0.0.1:19891", block: (GarageAidPreferences) -> Unit) {
         val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
         val previous = storage.all.toMap()
         val runtime = GarageAidRuntime.state.value
@@ -98,7 +99,7 @@ class VehicleUiDeviceTest {
             config.scrollAcknowledgmentTimeout = 100
             storage.edit().clear().commit()
             val prefs = GarageAidPreferences(context)
-            prefs.saveServer("http://127.0.0.1:19891", "independent-cars-${UUID.randomUUID()}")
+            prefs.saveServer(serverUrl, "independent-cars-${UUID.randomUUID()}")
             account = prefs.accountKey
             prefs.appView = AppView.PERSONAL
             prefs.finishSetup(); prefs.helperName = "Sam"; prefs.setConfiguredCamera("camera:0")
@@ -210,7 +211,7 @@ class VehicleUiDeviceTest {
             if (!imeVisible) SystemClock.sleep(100)
         } while (!imeVisible && SystemClock.elapsedRealtime() < deadline)
         assertTrue("The native keyboard must be visible", imeVisible)
-        val save = find(By.clickable(true).hasDescendant(By.text("Save car")), scrolling = false)
+        val save = find(By.clickable(true).hasDescendant(action("Save car")), scrolling = false)
         assertTrue("Save remains fully above the keyboard", save.visibleBounds.bottom <= imeTop)
         assertTrue("Save keeps a 48dp touch target", save.visibleBounds.height() >= (48 * context.resources.displayMetrics.density).toInt())
         shot("editor-keyboard")
@@ -219,7 +220,7 @@ class VehicleUiDeviceTest {
             androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
                 .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single().recreate()
         }
-        find(By.text("Save car"), scrolling = false)
+        find(action("Save car"), scrolling = false)
         assertEquals("Toyota", VinEntryStore(context, prefs.accountKey).load().getString("make"))
         assertTrue(VehicleStore(context, prefs.accountKey).vehicles().isEmpty())
         tap("Save car")
@@ -288,8 +289,8 @@ class VehicleUiDeviceTest {
         top()
         find(By.desc("Scan VIN with camera"))
         tap("Scan VIN with camera")
-        find(By.desc("Live camera preview")); find(By.text("Choose photo"))
-        assertFalse(device.hasObject(By.text("Start scanning")))
+        find(By.desc("Live camera preview"))
+        assertFalse(device.hasObject(action("Start scanning")))
         shot("vin-scanner-direct")
         device.pressBack()
         assertNotNull(find(By.desc("VIN")))
@@ -373,7 +374,7 @@ class VehicleUiDeviceTest {
             })
             resolver.openOutputStream(uri)!!.use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
             resolver.update(uri, android.content.ContentValues().apply { put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-            if(launch) tap("Choose photo")
+            if(launch) tap("Read VIN from image")
             selectDownload(name)
             find(By.text("Check every character"))
         } finally { image.recycle(); resolver.delete(uri, null, null) }
@@ -385,38 +386,27 @@ class VehicleUiDeviceTest {
         val store = VinEntryStore(context,prefs.accountKey)
         val original = store.load().toString()
         tap("Read VIN from image"); find(By.desc("Show roots"), scrolling = false)
-        device.pressBack(); find(By.text("Save car"))
+        device.pressBack(); find(action("Save car"))
         assertEquals(original,store.load().toString())
         tap("Read VIN from image"); find(By.desc("Show roots"), scrolling = false)
         selectSyntheticVinPhoto(launch = false)
         shot("direct-image-vin-review")
         assertEquals("",store.load().optString("vin"))
         tap("Use VIN in draft")
-        find(By.text("Save car"))
+        find(action("Save car"))
         assertEquals("1M8GDM9AXKP042788",store.load().getString("vin"))
         assertTrue(VehicleStore(context,prefs.accountKey).vehicles().isEmpty())
     }
 
-    @Test fun vinInvitationPhotoReviewAndCancellationKeepTheCarDraft() = fixture { prefs ->
+    @Test fun vinImageReplacementAndCancellationKeepTheCarDraft() = fixture { prefs ->
         navigate("vehicles"); tap("Add car")
         field("Make", "Toyota"); field("Model", "Camry"); field("Year", "2020")
         field("VIN", "4T1G11AK0LU000001")
-        assertFalse(device.hasObject(By.desc("Paste VIN")))
-        assertFalse(device.hasObject(By.desc("Dictate VIN")))
-        fun invite() {
-            VinEntryStore(context, prefs.accountKey).invite(UUID.randomUUID().toString())
-            find(By.text("Frame the VIN")); find(By.text("Start scanning"))
-            val lease = CameraAccess.acquire(); lease()
-        }
-        invite(); shot("vin-invited-consent"); device.pressBack()
-        val retained = VinEntryStore(context, prefs.accountKey).load()
-        assertEquals("Toyota", retained.getString("make")); assertEquals("2020", retained.getString("year"))
-        assertEquals("4T1G11AK0LU000001", retained.getString("vin"))
-        invite(); selectSyntheticVinPhoto(); shot("vin-photo-review")
+        selectSyntheticVinPhoto(); shot("vin-photo-review")
         assertTrue(VehicleStore(context, prefs.accountKey).vehicles().isEmpty())
         tap("Cancel")
         assertEquals("4T1G11AK0LU000001", VinEntryStore(context, prefs.accountKey).load().getString("vin"))
-        invite(); selectSyntheticVinPhoto(); tap("Replace VIN in draft")
+        selectSyntheticVinPhoto(); tap("Replace VIN in draft")
         assertTrue(VehicleStore(context, prefs.accountKey).vehicles().isEmpty())
         tap("Save car")
         assertEquals("1M8GDM9AXKP042788", VehicleStore(context, prefs.accountKey).vehicles().single().vin)
@@ -427,44 +417,31 @@ class VehicleUiDeviceTest {
         navigate("vehicles"); tap("Add car"); field("Make", "Toyota"); field("Model", "Camry"); field("Year", "2020")
         top(); tap("Scan VIN with camera")
         device.wait(Until.findObject(By.res("com.android.permissioncontroller", "permission_deny_button")), 5000)?.click()
-        find(By.textContains("Camera access denied")); find(By.text("Choose photo")); shot("vin-camera-denied")
+        find(By.textContains("Camera access denied")); shot("vin-camera-denied")
+        device.pressBack()
         selectSyntheticVinPhoto(); tap("Cancel")
         assertEquals("Toyota", VinEntryStore(context, prefs.accountKey).load().getString("make"))
     }
 
-    @Test fun vinInvitationDoesNotRestartAfterActivityRecreation() = fixture { prefs ->
+    @Test fun vinScannerDoesNotRestartAfterActivityRecreation() = fixture { prefs ->
         navigate("vehicles"); tap("Add car")
         field("Make", "Toyota"); field("Model", "Camry"); field("Year", "2020")
-        VinEntryStore(context, prefs.accountKey).invite("recreation-fixture")
-        find(By.text("Frame the VIN")); shot("vin-before-recreation")
+        org.junit.Assume.assumeTrue(context.checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+        prefs.setConfiguredCamera(kotlinx.coroutines.runBlocking { CameraSource.cameras(context).first().first })
+        top(); tap("Scan VIN with camera")
+        find(By.desc("Live camera preview")); shot("vin-before-recreation")
         instrumentation.runOnMainSync {
             val activity = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
                 .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single()
             activity.recreate()
         }
-        find(By.text("Save car"))
-        assertFalse(device.hasObject(By.text("Start scanning")))
+        find(action("Save car"))
+        assertFalse(device.hasObject(action("Start scanning")))
         assertEquals("Toyota", VinEntryStore(context, prefs.accountKey).load().getString("make"))
-        assertNull(VinEntryStore(context, prefs.accountKey).takeInvitation())
         shot("vin-recovered-draft")
     }
 
-    @Test fun vinInvitationSurfacesAboveExistingRecoveryDialogs() = fixture { prefs ->
-        navigate("vehicles"); tap("Add car")
-        field("Make", "Toyota"); field("Model", "Camry"); field("Year", "2020")
-        for ((destination, title) in listOf("connections" to "Connections", "camera-recovery" to "Shared camera", "obd" to "OBD dongle")) {
-            navigate(destination); find(By.text(title))
-            VinEntryStore(context, prefs.accountKey).invite("recovery-$destination")
-            navigate("vin-scanner")
-            find(By.text("Frame the VIN"), scrolling = false)
-            assertFalse(device.hasObject(By.text(title)))
-            shot("vin-over-recovery")
-            device.pressBack()
-            assertEquals("Toyota", VinEntryStore(context, prefs.accountKey).load().getString("make"))
-        }
-    }
-
-    @Test fun savingDisablesVinAcquisitionAndDefersScannerInvitations() = fixture { prefs ->
+    @Test fun savingDisablesVinAcquisition() = fixture { prefs ->
         navigate("vehicles"); tap("Add car")
         field("Make", "Toyota"); field("Model", "Camry"); field("Year", "2020")
         val entered = java.util.concurrent.CountDownLatch(1)
@@ -480,53 +457,53 @@ class VehicleUiDeviceTest {
             top()
             shot("vin-save-busy")
             assertActionDisabled("Scan VIN with camera")
-            VinEntryStore(context, prefs.accountKey).invite("save-in-flight")
             device.waitForIdle()
-            assertFalse(device.hasObject(By.text("Frame the VIN")))
+            assertFalse(device.hasObject(By.text("Camera is off")))
             unblock.countDown()
-            find(By.text("Frame the VIN"))
+            find(By.text("Car saved on this phone."))
             assertEquals(1, VehicleStore(context, prefs.accountKey).vehicles().size)
-            device.pressBack()
         } finally { unblock.countDown(); blocker.join(5000); assertFalse(blocker.isAlive) }
     }
 
-    @Test fun onlyTheVisibleCarsPickerConsumesScannerInvitations() = fixture { prefs ->
-        navigate("vehicles"); tap("Add car"); field("Make", "Toyota")
-        navigate("obd"); find(By.text("OBD dongle"))
-        val drafts = VinEntryStore(context, prefs.accountKey)
-        drafts.invite("covered-cars")
-        device.waitForIdle(); instrumentation.waitForIdleSync()
-        assertEquals("covered-cars", context.getSharedPreferences("vehicle-editor", Context.MODE_PRIVATE)
-            .getString("invitation:${prefs.accountKey}", null))
-        tap("OBD readings"); tap("Choose a car (recommended)")
-        find(By.text("Frame the VIN"), scrolling = false)
-        device.pressBack()
-        // Both Cars instances remain composed; the new invitation must belong to the visible picker.
-        drafts.invite("visible-picker")
-        navigate("vin-scanner")
-        find(By.text("Frame the VIN"), scrolling = false)
-        assertFalse(device.hasObject(By.text("OBD dongle")))
-        tap("Enter VIN manually")
-        assertEquals("Toyota", drafts.load().getString("make"))
-        assertNull(drafts.takeInvitation())
-        shot("vin-visible-picker")
-    }
-
-    @Test fun coveringTheScannerWithObdReleasesCameraAndRequiresExplicitRestart() = fixture { prefs ->
+    @Test fun leavingTheScannerReleasesCameraAndKeepsDraft() = fixture { prefs ->
         org.junit.Assume.assumeTrue(context.checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED)
         prefs.setConfiguredCamera(kotlinx.coroutines.runBlocking { CameraSource.cameras(context).first().first })
         navigate("vehicles"); tap("Add car"); field("Make", "Toyota")
         tap("Scan VIN with camera")
         find(By.desc("Live camera preview"), scrolling = false)
-        navigate("obd"); find(By.text("OBD dongle"))
+        navigate("connections"); find(By.text("Connections"))
         val release = CameraAccess.acquire(); release()
         assertFalse(device.hasObject(By.desc("Live camera preview")))
         device.pressBack()
-        find(By.text("Start scanning"), scrolling = false)
+        find(action("Save car"))
         assertFalse(device.hasObject(By.desc("Live camera preview")))
-        tap("Enter VIN manually")
         assertEquals("Toyota", VinEntryStore(context, prefs.accountKey).load().getString("make"))
-        shot("vin-paused-after-obd")
+        tap("Scan VIN with camera")
+        find(By.desc("Live camera preview"), scrolling = false)
+        device.pressBack()
+    }
+
+    @Test fun backgroundingTheScannerReleasesCameraAndResumesOnReturn() = fixture { prefs ->
+        org.junit.Assume.assumeTrue(context.checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+        prefs.setConfiguredCamera(kotlinx.coroutines.runBlocking { CameraSource.cameras(context).first().first })
+        navigate("vehicles"); tap("Add car"); tap("Scan VIN with camera")
+        find(By.desc("Live camera preview"), scrolling = false)
+        device.pressHome()
+        val deadline = SystemClock.elapsedRealtime() + 5000
+        var stopped = false
+        while (!stopped && SystemClock.elapsedRealtime() < deadline) {
+            instrumentation.runOnMainSync {
+                stopped = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.STOPPED).any { it is MainActivity }
+            }
+            if (!stopped) SystemClock.sleep(50)
+        }
+        assertTrue("The scanner activity must reach the background before checking release",stopped)
+        val released = CameraAccess.acquire(); released()
+        context.startActivity(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        find(By.desc("Live camera preview"), scrolling = false)
+        assertFalse(device.hasObject(By.desc("Start scanning")))
+        device.pressBack()
     }
 
     @Test fun vinLivePreviewHonorsExplicitSelectionAndReleasesCamera() = fixture { prefs ->
@@ -536,15 +513,14 @@ class VehicleUiDeviceTest {
         navigate("vehicles"); tap("Add car")
         tap("Scan VIN with camera")
         find(By.desc("Live camera preview"))
-        assertFalse(device.hasObject(By.text("Start scanning")))
+        assertFalse(device.hasObject(action("Start scanning")))
         val deadline = SystemClock.elapsedRealtime() + 15_000
         val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
         while (storage.getLong("camera_last_use", 0) == 0L && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(100)
         assertTrue("Actual preview frames must refresh shared camera use", storage.getLong("camera_last_use", 0) > 0)
         assertTrue("A rendered live image must replace the placeholder", device.wait(Until.gone(By.text("Opening camera…")), 5000))
         val imageBounds = find(By.desc("Live camera preview"), scrolling = false).visibleBounds
-        val pauseBounds = find(By.text("Choose photo"), scrolling = false).visibleBounds
-        assertTrue("Preview and Choose photo must remain visible together", imageBounds.height() > 0 && imageBounds.bottom < pauseBounds.top)
+        assertTrue("Preview is visible", imageBounds.height() > 0)
         shot("vin-live-preview")
         prefs.selectCamera(cameraId)
         val lastUse = storage.getLong("camera_last_use", 0)
@@ -557,24 +533,104 @@ class VehicleUiDeviceTest {
         assertEquals(cameraId, prefs.source)
     }
 
-    @Test fun cancellingThePhotoPickerResumesOnlyThePreviouslyRunningCamera() = fixture { prefs ->
-        org.junit.Assume.assumeTrue(context.checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED)
-        prefs.setConfiguredCamera(kotlinx.coroutines.runBlocking { CameraSource.cameras(context).first().first })
-        navigate("vehicles"); tap("Add car"); tap("Scan VIN with camera")
-        find(By.desc("Live camera preview"), scrolling = false)
-        tap("Choose photo")
-        find(By.desc("Show roots"), scrolling = false)
+    @Test fun aiVinUiStartsPreviewWithoutAnotherTapWhileAssistantTurnIsActive() {
+        val incoming = kotlinx.coroutines.channels.Channel<Pair<okhttp3.WebSocket, org.json.JSONObject>>(32)
+        val server = okhttp3.mockwebserver.MockWebServer()
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest) = when (request.path) {
+                "/v1/socket" -> okhttp3.mockwebserver.MockResponse().withWebSocketUpgrade(object : okhttp3.WebSocketListener() {
+                    override fun onMessage(webSocket: okhttp3.WebSocket, text: String) { incoming.trySend(webSocket to org.json.JSONObject(text)) }
+                    override fun onClosing(webSocket: okhttp3.WebSocket, code: Int, reason: String) { webSocket.close(code, null) }
+                })
+                "/v1/access" -> okhttp3.mockwebserver.MockResponse().setBody("{\"ai\":true}")
+                "/v1/ui" -> okhttp3.mockwebserver.MockResponse().setBody("{\"protocol\":1,\"tool\":\"app.ui\",\"enabled\":true,\"operations\":[\"list\",\"read\",\"search\",\"open\",\"point\",\"act\"]}")
+                "/v1/voice" -> okhttp3.mockwebserver.MockResponse().setBody("{\"gemini_live\":{\"available\":true}}")
+                else -> okhttp3.mockwebserver.MockResponse().setBody("{}")
+            }
+        }
+        server.start()
+        try { fixture(server.url("/").toString().trimEnd('/')) { prefs -> kotlinx.coroutines.runBlocking {
+            org.junit.Assume.assumeTrue(context.checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            prefs.aiAccess = true
+            prefs.setConfiguredCamera(CameraSource.cameras(context).first().first)
+            val voice = InstrumentationRegistry.getArguments().getString("vinAssistantVoice") == "true"
+            if (voice) instrumentation.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.RECORD_AUDIO)
+            fun command(text: String) { context.startService(Intent(context, GarageAidService::class.java).setAction(GarageAidService.COMMAND).putExtra(GarageAidService.TEXT, text)) }
+            suspend fun waitState(predicate: () -> Boolean) { kotlinx.coroutines.withTimeout(30_000) { while (!predicate()) kotlinx.coroutines.delay(50) } }
+            suspend fun next(type: String): Pair<okhttp3.WebSocket, org.json.JSONObject> = kotlinx.coroutines.withTimeout(30_000) {
+                var event: Pair<okhttp3.WebSocket, org.json.JSONObject>
+                do { event = incoming.receive() } while (event.second.optString("type") != type)
+                event
+            }
+            try {
+                androidx.core.content.ContextCompat.startForegroundService(context, Intent(context, GarageAidService::class.java).putExtra(GarageAidService.TYPED_ONLY, !voice))
+                waitState { GarageAidRuntime.state.value.running && GarageAidRuntime.state.value.activity == InteractionActivity.IDLE && (!voice || GarageAidRuntime.state.value.status.startsWith("Asleep")) }
+                command("Sam, wake up")
+                waitState { GarageAidRuntime.state.value.mode == ListeningMode.AWAKE }
+                command("Scan the VIN for this car")
+                val (ws, event) = next("turn")
+                val request = event.getJSONObject("request")
+                assertEquals("GEMINI_LIVE", request.getString("voice_provider"))
+                suspend fun ui(operation: String, path: String, revision: String = "", click: Boolean = false): org.json.JSONObject {
+                    val args = org.json.JSONObject().put("operation",operation).put("path",path).put("query","").put("search_by","both")
+                        .put("cursor","").put("limit",50).put("revision",revision).put("action",if(click) "click" else "").put("value","")
+                    val action = org.json.JSONObject().put("id", "vin-ui-${UUID.randomUUID()}").put("name", "app.ui")
+                        .put("arguments", args).put("revision", request.getLong("revision"))
+                        .put("confirmed_user_text", "Scan the VIN for this car").put("expires_at", System.currentTimeMillis() / 1000 + 60)
+                    assertTrue(ws.send(org.json.JSONObject().put("type", "action").put("request_id", request.getString("id")).put("action", action).toString()))
+                    return next("tool_result").second.getJSONObject("request").getJSONObject("result").also { assertFalse(it.toString(), it.has("error")) }
+                }
+                suspend fun click(name: String) {
+                    val path = UiFilesystem.summary(prefs).getString("current_path")
+                    val page = ui("list",path)
+                    val rows = page.getJSONArray("entries")
+                    val widget = (0 until rows.length()).map(rows::getJSONObject).single { it.optString("name") == name && it.optString("type") == "button" }
+                    assertTrue(ui("act",widget.getString("path"),page.getString("revision"),true).getBoolean("accepted"))
+                }
+                ui("list","/")
+                assertTrue(ui("open","/cars").getBoolean("opened"))
+                click("Add car")
+                find(By.desc("VIN"))
+                shot("vin-inline-actions")
+                assertTrue(ws.send(org.json.JSONObject().put("type", "voice_text").put("request_id", request.getString("id"))
+                    .put("text", "Scanning the VIN.").toString()))
+                assertTrue(ws.send(org.json.JSONObject().put("type", "audio").put("request_id", request.getString("id"))
+                    .put("sample_rate", 24000).put("data", android.util.Base64.encodeToString(ByteArray(96_000), android.util.Base64.NO_WRAP)).toString()))
+                click("Scan VIN with camera")
+                find(By.desc("Live camera preview"), scrolling = false)
+                assertFalse(device.hasObject(By.desc("Start scanning")))
+                assertFalse(device.hasObject(By.desc("Choose photo")))
+                assertFalse(device.hasObject(By.desc("Enter VIN manually")))
+                assertTrue(GarageAidRuntime.state.value.running)
+                shot("vin-active-assistant-preview")
+                assertTrue(ws.send(org.json.JSONObject().put("type", "result").put("request_id", request.getString("id"))
+                    .put("response", org.json.JSONObject().put("answer", "").put("transcript", request.optString("text"))
+                        .put("revision", request.getLong("revision")).put("session_id", request.getString("session_id"))
+                        .put("request_id", request.getString("id"))).toString()))
+                waitState { GarageAidRuntime.state.value.activity == InteractionActivity.IDLE }
+                find(By.desc("Live camera preview"), scrolling = false)
+                val cameraUsed = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE).getLong("camera_last_use", 0)
+                waitState { context.getSharedPreferences("garageaid", Context.MODE_PRIVATE).getLong("camera_last_use", 0) > cameraUsed }
+                device.pressBack()
+                val released = CameraAccess.acquire(); released()
+                assertTrue(VehicleStore(context, prefs.accountKey).vehicles().isEmpty())
+                assertEquals("", VinEntryStore(context, prefs.accountKey).load().optString("vin"))
+            } finally {
+                context.stopService(Intent(context, GarageAidService::class.java))
+                waitState { !GarageAidRuntime.state.value.running }
+            }
+        } } } finally { incoming.close(); server.close() }
+    }
+
+    @Test fun cancellingTheVinImagePickerKeepsCameraClosedAndDraftIntact() = fixture { prefs ->
+        navigate("vehicles"); tap("Add car"); field("Make", "Toyota")
+        val original = VinEntryStore(context,prefs.accountKey).load().toString()
+        tap("Read VIN from image"); find(By.desc("Show roots"), scrolling = false)
         val released = CameraAccess.acquire(); released()
         device.pressBack()
-        find(By.desc("Live camera preview"), scrolling = false)
-        assertFalse(device.hasObject(By.text("Start scanning")))
-        device.pressBack()
-        VinEntryStore(context, prefs.accountKey).invite("inactive-photo-picker")
-        find(By.text("Start scanning"))
-        tap("Choose photo"); find(By.desc("Show roots"), scrolling = false); device.pressBack()
-        find(By.text("Start scanning"), scrolling = false)
+        find(action("Save car"))
         assertFalse(device.hasObject(By.desc("Live camera preview")))
-        val inactive = CameraAccess.acquire(); inactive()
+        assertEquals(original,VinEntryStore(context,prefs.accountKey).load().toString())
     }
 
     @Test fun carFilesAcceptArbitraryAttachmentsKeepNotesAndOpenTheirNativeFolder() = fixture { prefs ->

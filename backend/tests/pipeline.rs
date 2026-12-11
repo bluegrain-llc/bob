@@ -8058,67 +8058,7 @@ pathlib.Path(args[args.index('--output-last-message')+1]).write_text(json.dumps(
 "#;
 
 #[tokio::test]
-async fn vin_scanner_uses_authenticated_receipt_and_does_not_replay() {
-    let f = Fixture::with_key(VIN_SCANNER_TOOL, Duration::ZERO, StatusCode::OK, "").await;
-    let device = uuid::Uuid::new_v4();
-    let session = uuid::Uuid::new_v4();
-    f.session(session, false).await;
-    f.select(device, session, 1).await;
-    let mut body = f.capture_body(device, session, "Scan my VIN");
-    body["device_context"]["capabilities"]["vin_scanner"] = true.into();
-    let operation = f.post_json("/v1/turns", body.clone());
-    let deliver = async {
-        let action = tokio::time::timeout(Duration::from_secs(5), async {
-            loop {
-                let action = f
-                    .capture_action(body["id"].as_str().unwrap(), device, 1)
-                    .await;
-                if action["name"] == "vehicles.scan_vin" {
-                    break action;
-                }
-                tokio::time::sleep(Duration::from_millis(10)).await;
-            }
-        })
-        .await
-        .unwrap();
-        let invalid = capture_result_body(
-            &body,
-            &action,
-            serde_json::json!({"vin":"1M8GDM9AXKP042788"}),
-        );
-        assert_eq!(
-            f.post_json("/v1/tool-results", invalid).await.status(),
-            StatusCode::BAD_REQUEST
-        );
-        let receipt = capture_result_body(&body, &action, serde_json::json!({"opened":true}));
-        let mut wrong = receipt.clone();
-        wrong["revision"] = 2.into();
-        assert_eq!(
-            f.post_json("/v1/tool-results", wrong).await.status(),
-            StatusCode::CONFLICT
-        );
-        assert_eq!(
-            f.post_json("/v1/tool-results", receipt).await.status(),
-            StatusCode::OK
-        );
-    };
-    let (response, ()) = tokio::join!(operation, deliver);
-    assert_eq!(response.status(), StatusCode::OK);
-    let response: serde_json::Value = response.json().await.unwrap();
-    assert!(response["action"].is_null());
-    assert_eq!(
-        f.post_json("/v1/turns", body)
-            .await
-            .json::<serde_json::Value>()
-            .await
-            .unwrap(),
-        response
-    );
-    f.assert_clean();
-}
-
-#[tokio::test]
-async fn vin_scanner_rejects_missing_capability_and_setup_context() {
+async fn retired_vin_scanner_tool_is_rejected() {
     let f = Fixture::with_key(VIN_SCANNER_TOOL, Duration::ZERO, StatusCode::OK, "").await;
     let device = uuid::Uuid::new_v4();
     let session = uuid::Uuid::new_v4();
@@ -8126,6 +8066,7 @@ async fn vin_scanner_rejects_missing_capability_and_setup_context() {
     f.select(device, session, 1).await;
     for context in [
         serde_json::json!({}),
+        serde_json::json!({"capabilities":{"vin_scanner":true}}),
         serde_json::json!({"setup_guide":true,"capabilities":{"vin_scanner":true}}),
     ] {
         let mut body = f.capture_body(device, session, "Scan my VIN");

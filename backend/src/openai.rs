@@ -177,7 +177,6 @@ pub(super) fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
                 Some("app.navigate" | "vehicles.list" | "vehicles.draft" | "vehicles.save" | "vehicles.select" | "workshop.query") => Some("workbench"),
                 Some("knowledge.query" | "knowledge.report") => Some("car_knowledge"),
                 Some("obd.guide") => Some("obd_guide"),
-                Some("vehicles.scan_vin") => Some("vin_scanner"),
                 Some("obd.status" | "obd.setup" | "obd.pair") => Some("obd"),
                 Some("obd.read" | "obd.monitor" | "obd.present") => Some("obd_telemetry"),
                 Some("obd.query") => Some("obd_evidence"),
@@ -642,13 +641,10 @@ mod tests {
         assert!(!rules.contains("Use only JSON with this schema"));
     }
     #[test]
-    fn vin_scanner_is_capability_gated_and_unavailable_in_setup() {
+    fn retired_vin_scanner_tool_is_never_advertised() {
         for context in [
             json!({}),
-            json!({"device_context":{"capabilities":{"vin_scanner":false}}}),
-            json!({"configuration_dialog":true,"device_context":{"capabilities":{"vin_scanner":true}}}),
-            json!({"device_context":{"setup_guide":true,"capabilities":{"vin_scanner":true}}}),
-            json!({"device_context":{"obd_guide_only":true,"capabilities":{"vin_scanner":true}}}),
+            json!({"device_context":{"capabilities":{"vin_scanner":true,"ui_filesystem":true}}}),
         ] {
             assert!(
                 tools(&context.to_string())
@@ -657,12 +653,6 @@ mod tests {
                     .all(|tool| tool["name"] != "vehicles_scan_vin")
             );
         }
-        assert!(
-            tools(&json!({"device_context":{"capabilities":{"vin_scanner":true}}}).to_string())
-                .unwrap()
-                .iter()
-                .any(|tool| tool["name"] == "vehicles_scan_vin")
-        );
     }
     #[test]
     fn obd_tools_require_capability_and_are_hidden_in_read_only_guides() {

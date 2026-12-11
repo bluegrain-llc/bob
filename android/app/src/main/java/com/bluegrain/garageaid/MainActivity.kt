@@ -458,7 +458,6 @@ class MainActivity : ComponentActivity() {
             state.navigationRequest?.let { request ->
                 if (request.explicit || !protected) {
                     if (request.destination == "obd-guide") { ObdGuide.invite(prefs.accountKey); navigate("obd-connection") }
-                    else if(request.destination == "vin-scanner") { setting = null; navigate("vehicles") }
                     else navigate(request.destination)
                 }
                 GarageAidRuntime.state.update { if(it.navigationRequest?.id == request.id) it.copy(navigationRequest = null) else it }

@@ -61,10 +61,9 @@ import kotlinx.coroutines.*
 }
 
 @Composable internal fun VinScannerScreen(
-    prefs: GarageAidPreferences, candidate: (String, String) -> Unit, manual: () -> Unit, cancel: () -> Unit,
-    startAutomatically: Boolean = false, consumeStart: () -> Unit = {}, photoOnly: Boolean = false,
+    prefs: GarageAidPreferences, candidate: (String, String) -> Unit, cancel: () -> Unit, photoOnly: Boolean = false,
 ) {
-    UiLocation("${UiFilesystem.basePath()}/vin-scanner", "Local VIN scanner and image review. Camera access, image choice and applying characters require local consent.")
+    UiLocation("${UiFilesystem.basePath()}/vin-scanner", "Live local VIN scanner and image review. Opening starts the shared camera; Android access and applying characters remain local.")
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -72,14 +71,15 @@ import kotlinx.coroutines.*
     var running by remember { mutableStateOf(false) }
     var readingPhoto by remember { mutableStateOf(false) }
     var frame by remember { mutableStateOf<Bitmap?>(null) }
-    var message by remember { mutableStateOf("Keep all 17 characters inside the frame.") }
+    var message by remember { mutableStateOf("Keep all 17 VIN characters inside the frame.") }
     var session by remember { mutableStateOf<VinCamera?>(null) }
     var opening by remember { mutableStateOf<Job?>(null) }
     var photoJob by remember { mutableStateOf<Job?>(null) }
     var delivered by remember { mutableStateOf(false) }
     var sharedCamera by remember { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf(false) }
-    var resumeAfterPicker by remember { mutableStateOf(false) }
+    var resumeOnStart by remember { mutableStateOf(false) }
+    var photoError by remember { mutableStateOf(false) }
     fun stopCamera() { opening?.cancel(); opening = null; session?.close(); session = null; running = false; frame = null }
     fun stop() { stopCamera(); photoJob?.cancel(); photoJob = null; readingPhoto = false }
     fun deliver(vin: String, source: String) {
@@ -101,14 +101,14 @@ import kotlinx.coroutines.*
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
                 stopCamera(); cameraError = true
-                message = e.userMessage("Could not open the camera. Choose a photo or enter the VIN manually.")
+                message = e.userMessage("Could not open the camera. Retry or go back to the VIN field to choose an image or type it.")
             }
         }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startCamera() else {
             cameraError = true
-            message = "Camera access denied. Choose a photo, enter the VIN manually, or allow camera access in Android settings."
+            message = "Camera access denied. Allow camera access below, or go back to the VIN field to choose an image or type it."
         }
     }
     fun requestScan() {
@@ -116,12 +116,8 @@ import kotlinx.coroutines.*
         else permission.launch(Manifest.permission.CAMERA)
     }
     val photo = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) {
-            if(photoOnly) { cancel(); return@rememberLauncherForActivityResult }
-            if (resumeAfterPicker && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startCamera()
-            resumeAfterPicker = false
-        } else {
-            resumeAfterPicker = false
+        if (uri == null) { cancel() } else {
+            photoError = false
             stopCamera(); delivered = false; readingPhoto = true
             message = "Reading VIN from your photo…"
             val account = prefs.accountKey
@@ -131,16 +127,17 @@ import kotlinx.coroutines.*
                     if (prefs.accountKey == account) deliver(vin, "Selected photo")
                 } catch (e: Exception) {
                     currentCoroutineContext().ensureActive()
+                    photoError = true
                     message = if (e is IllegalStateException) e.message.orEmpty() else "Could not read this photo. Choose another photo or enter the VIN manually."
                 } finally { readingPhoto = false }
             }
         }
     }
-    // A user tap authorizes immediate scanning. AI invitations still require a local Start tap.
-    LaunchedEffect(Unit) { if(photoOnly) photo.launch(arrayOf("image/*")) else if (startAutomatically) { consumeStart(); requestScan() } }
+    LaunchedEffect(Unit) { if (photoOnly) photo.launch(arrayOf("image/*")) else requestScan() }
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) { stop(); message = "Scan paused. Your car draft is kept." }
+            if (event == Lifecycle.Event.ON_STOP) { resumeOnStart = running && !photoOnly; stop(); message = "Scan paused. Your car draft is kept." }
+            if (event == Lifecycle.Event.ON_START && resumeOnStart) { resumeOnStart = false; requestScan() }
         }
         lifecycle.lifecycle.addObserver(observer)
         onDispose { lifecycle.lifecycle.removeObserver(observer); stop() }
@@ -160,27 +157,17 @@ import kotlinx.coroutines.*
                         drawRect(guideColor, Offset(guide.left, guide.top), Size(guide.width, guide.height), style = Stroke(2.dp.toPx()))
                     }
                 }
-                if (frame == null) Text(if (running) "Opening camera…" else "Frame the VIN", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (frame == null) Text(if (running) "Opening camera…" else "Camera is off", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(message, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             if (readingPhoto) LinearProgressIndicator(Modifier.fillMaxWidth())
             Text("VIN text is read on this phone. Scanner photos are not saved or uploaded. Google receives SDK usage metrics.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (photoError) TaskAction({ photo.launch(arrayOf("image/*")) }, label = "Choose another image", primary = true, icon = R.drawable.ui_media)
             if (cameraError) {
+                TaskAction(::requestScan, label = "Retry camera", primary = true, icon = R.drawable.ui_play)
                 TaskAction({ stop(); sharedCamera = true }, modifier = Modifier.heightIn(min = 48.dp), label = "Shared camera and access", primary = false)
                 CameraAccessRow(prefs.source)
             }
         }
-        Column(Modifier.widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!photoOnly && !running && !readingPhoto) TaskAction(::requestScan, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Start scanning", primary = true)
-            TaskAction({ resumeAfterPicker = running; stop(); photo.launch(arrayOf("image/*")) }, enabled = !readingPhoto, label = "Choose photo", icon = R.drawable.ui_photo)
-            TaskAction({ stop(); manual() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Enter VIN manually", primary = false)
-        }
-    }
-}
-
-@Composable internal fun VinEntryTools(enabled: Boolean, photo: (() -> Unit)? = null, scan: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    TaskAction(scan, enabled = enabled, label = "Scan VIN with camera", icon = R.drawable.ui_photo)
-    if(photo != null) TaskAction(photo, enabled = enabled, label = "Read VIN from image", icon = R.drawable.ui_media)
     }
 }

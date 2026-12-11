@@ -127,6 +127,31 @@ class UiFilesystemDeviceTest {
         val limits = listing(prefs)
         assertTrue(entries(limits).all { it.getString("path").startsWith("/settings/video-limits/") && it.getString("description").isNotBlank() })
     }
+    @Test fun uiFilesystemVinScanStartsImmediatelyOnlyForAScanRequest() = fixture { prefs,_ ->
+        org.junit.Assume.assumeTrue(context.checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+        prefs.setConfiguredCamera(runBlocking { CameraSource.cameras(context).first().first })
+        assertTrue(call(prefs,request("open","/settings/connections")).getBoolean("opened"))
+        val userText = "Scan the VIN without saving the car"
+        fun scanCall(args: JSONObject) = runBlocking { UiFilesystem.execute(prefs,args,userText) }
+        assertTrue(scanCall(request("open","/cars")).getBoolean("opened"))
+        act(prefs,"Add car")
+        act(prefs,"Make","set_text","Toyota","field")
+        val original = VinEntryStore(context,prefs.accountKey).load().toString()
+        val (page,scan) = widget(prefs,"Scan VIN with camera","button")
+        assertFalse(scan.getBoolean("requires_local_confirmation"))
+        assertTrue(scan.getBoolean("requires_vin_scan_request"))
+        val action = request("act",scan.getString("path"),revision=page.getString("revision"),action="click")
+        assertThrows(IllegalStateException::class.java) { call(prefs,action) }
+        assertTrue(scanCall(action).getBoolean("accepted"))
+        assertTrue(device.wait(Until.hasObject(By.desc("Live camera preview")),10000))
+        for (name in listOf("Start scanning","Choose photo","Enter VIN manually")) assertFalse(name,device.hasObject(By.desc(name)))
+        device.pressBack()
+        await { UiFilesystem.summary(prefs).getString("current_path") == "/cars/editor" }
+        val release = CameraAccess.acquire(); release()
+        assertEquals(original,VinEntryStore(context,prefs.accountKey).load().toString())
+        assertTrue(VehicleStore(context,prefs.accountKey).vehicles().isEmpty())
+    }
+
     @Test fun uiFilesystemExportsNewControlsAndRejectsStaleDisabledPrivateAndConsentActions() = fixture { prefs,activity ->
         var text by mutableStateOf("")
         var count by mutableIntStateOf(0)

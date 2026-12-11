@@ -78,7 +78,6 @@ import java.util.UUID
     var candidateSource by remember(account) { mutableStateOf(draft.optString("candidate_source")) }
     var scanning by remember(account) { mutableStateOf(false) }
     var photoOnly by rememberSaveable(account) { mutableStateOf(false) }
-    var startScanner by remember(account) { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val editorScroll = rememberScrollState()
     var draftRevision by remember(account) { mutableLongStateOf(drafts.revision) }
@@ -146,7 +145,6 @@ import java.util.UUID
                     make = next.optString("make"); model = next.optString("model"); year = next.optString("year"); vin = next.optString("vin"); notes = next.optString("notes"); clientId = next.optString("client_id"); candidate = next.optString("candidate").takeIf(String::isNotBlank); candidateSource = next.optString("candidate_source"); draftRevision = drafts.revision; scanning = false
                 }
                 invitation.startsWith("saved:") -> { editorId = null; draftRevision = drafts.revision; scanning = false; cars = store.vehicles() }
-                else -> { if(editorId == null) edit(cars.firstOrNull { it.id == selectedId }); photoOnly = false; startScanner = false; scanning = true }
             }
         }
     }
@@ -161,11 +159,11 @@ import java.util.UUID
         return
     }
     if (scanning) {
-        VinScannerScreen(prefs, { text, source -> candidate = text; candidateSource = source; scanning = false; persist() }, { scanning = false }, { scanning = false }, startScanner, { startScanner = false }, photoOnly)
+        VinScannerScreen(prefs, { text, source -> candidate = text; candidateSource = source; scanning = false; persist() }, { scanning = false }, photoOnly)
         return
     }
     candidate?.let { text ->
-        VinReview(text, candidateSource, vin, { candidate = it; persist() }, { vin = text; candidate = null; persist() }, { candidate = null; persist(); startScanner = true; scanning = true }, { candidate = null; persist() })
+        VinReview(text, candidateSource, vin, { candidate = it; persist() }, { vin = text; candidate = null; persist() }, { candidate = null; persist(); scanning = true }, { candidate = null; persist() })
         return
     }
     androidx.activity.compose.BackHandler { back() }
@@ -200,8 +198,11 @@ import java.util.UUID
                     }
                 }
                 Spacer(Modifier.height(4.dp))
-                OutlinedTextField(vin, { vin = it.uppercase(Locale.ROOT).filterNot(Char::isWhitespace).take(17); persist() }, label = { Text("VIN (optional)") }, supportingText = { Text("17 letters and digits; I, O and Q are not used.") }, singleLine = true, enabled = !busy, isError = attempted && vin.isNotEmpty() && !Regex("[A-HJ-NPR-Z0-9]{17}").matches(vin), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "VIN" })
-                VinEntryTools(!busy, photo = { photoOnly = true; startScanner = false; scanning = true }) { photoOnly = false; startScanner = true; scanning = true }
+                OutlinedTextField(vin, { vin = it.uppercase(Locale.ROOT).filterNot(Char::isWhitespace).take(17); persist() }, label = { Text("VIN (optional)") }, supportingText = { Text("17 letters and digits; I, O and Q are not used.") }, singleLine = true, enabled = !busy, isError = attempted && vin.isNotEmpty() && !Regex("[A-HJ-NPR-Z0-9]{17}").matches(vin), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                    trailingIcon = { Row {
+                        GarageAidIconButton(R.drawable.ui_photo, "Scan VIN with camera", { photoOnly = false; scanning = true }, !busy, modifier = Modifier.uiVinScan())
+                        GarageAidIconButton(R.drawable.ui_media, "Read VIN from image", { photoOnly = true; scanning = true }, !busy)
+                    } }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "VIN" })
                 Text("A VIN does not verify the car.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(notes, { if (it.toByteArray().size <= 4000) { notes = it; persist() } }, label = { Text("Notes (optional)") }, minLines = 2, enabled = !busy, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Notes" })
             } else {

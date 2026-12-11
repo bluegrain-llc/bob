@@ -1,6 +1,7 @@
 # Native VIN entry
 
-The Cars editor offers one Scan button and ordinary editable VIN text. The owner
+The Cars editor puts two 48dp icon controls at the right edge inside the VIN input:
+Scan VIN with camera and Read VIN from image. Ordinary VIN text remains editable. The owner
 requested removal of the Paste and Dictate buttons. The scanner also accepts an
 existing photo through Android’s image picker without broad media permissions.
 Acquired text always opens an editable review. Using it changes only the private
@@ -29,10 +30,12 @@ inspection can continue safely. A live capture or recording still rejects takeov
 
 The 16:9 preview uses centered cropping without stretching. Its guide maps to
 the exact bitmap region passed to recognition, including portrait camera frames.
-Choose photo, manual entry and the inactive Start control stay outside scrolling
-content. Back exits and releases the camera. Camera settings and permission
-recovery appear only after an error. Choosing a photo releases the live camera;
-cancelling the picker resumes it only if it was running before selection.
+The scanner is a live viewfinder with a framing guide, status and local-processing
+notice. It has no bottom Start, image or manual-entry buttons. Back exits and
+releases the camera, returning to the same VIN input. Camera retry, shared camera
+and access recovery appear only after an error. Image selection starts directly
+from the VIN input; cancelling its picker returns to the unchanged draft without
+opening a camera.
 Recognition processes the framed region with one OCR request in flight. Image
 luminance/detail hints guide lighting and focus; they are not calibrated OCR
 confidence. At least three fresh matching observations over 600 ms are required;
@@ -40,8 +43,11 @@ a gap over 1200 ms, conflicting candidates, invalid syntax or insufficient image
 quality resets agreement. These initial tuning values need physical-camera
 qualification. Repetition does not prove text correctness. A detection advances
 once to review and supplies an accessibility announcement and notification tone.
-Rescan creates fresh acquisition state. Leaving/backgrounding or covering Cars
-with another screen releases the camera; resuming requires Start scanning again.
+Rescan creates fresh acquisition state. Backgrounding releases the camera;
+returning to that active scanner resumes the
+requested scan without another Start tap. Navigating to another page leaves the
+scanner and returns to the retained VIN field. Activity recreation also returns
+to the draft and does not replay acquisition.
 
 Selected photos are decoded with their orientation and bounded dimensions, then
 read by the bundled recognizer. No image copy is retained. Exactly one complete,
@@ -54,15 +60,18 @@ input until processing completes, including cancellation and timeouts.
 Car fields and pending VIN review are retained in account-scoped private editor
 preferences, separately from saved profiles. Cancel scanner/review leaves the
 previous draft VIN unchanged. Provider changes cannot replay a confirmed draft
-update. The authenticated, capability-gated `vehicles.scan_vin` action requests
-navigation to the consent screen, using the existing at-most-once action receipt.
-It does not grant permission, start capture, return a scanned VIN or save a car.
-Repeated requests in one model turn do not reopen the scanner.
-Scanner requests bring consent above existing settings/recovery dialogs, or reuse
-an already-visible Cars picker. Only the foreground Cars screen consumes an
-invitation. Invitations wait for an in-flight car save to finish. Scan is disabled
-during saving. AI invitations do not start the camera or request permission without a
-local Start tap; foregrounding a previously covered scanner also requires Start.
+update. On the owner's request, AI and touch now use the same native Scan VIN
+control and immediately start the shared camera. The invitation-only
+`vehicles.scan_vin` API and capability are removed, including its backend tool
+schema, dispatch, receipt branch and native navigation hook. Old tool calls are
+rejected. AI discovers the mounted Cars UI through `app.ui`, preserves an existing
+draft (or edits the selected car, otherwise Add car), and activates the VIN
+field's Scan control. An explicit scan request authorizes navigation to Cars and
+this one camera action, without a second local Start. Other local-confirmation
+controls remain protected, including Android permissions, image choice and VIN
+review. Accepted device/UI actions retain the existing authenticated at-most-once
+receipts and stale-UI protection; fallback cannot replay them. Disabled Scan during
+saving remains authoritative. Scanning does not save a car or upload images.
 
 ## Verification boundary
 
@@ -70,15 +79,18 @@ JVM fixtures cover syntax/check-digit separation, temporal agreement, stale,
 partial, conflicting and ambiguous candidates, repeated detection, dictated
 character parsing and camera lease ownership. Native tests exercise the actual
 bundled recognizer on synthetic readable/partial images and detail/light fixtures,
-plus scanner invitations, photo/replacement confirmation, cancellation, camera
+plus direct AI/touch scanning, photo/replacement confirmation, cancellation, camera
 permission denial and activity recreation. Authenticated backend
-fixtures cover capability/setup rejection, stale receipts and turn replay.
+fixtures cover the removed scanner API rejection, general UI capability/setup
+gates, stale receipts and turn replay.
 
 Run `VinOcrDeviceTest`, the `vin*` methods,
-`savingDisablesVinAcquisitionAndDefersScannerInvitations`,
-`onlyTheVisibleCarsPickerConsumesScannerInvitations`,
-`coveringTheScannerWithObdReleasesCameraAndRequiresExplicitRestart` and
-`cancellingThePhotoPickerResumesOnlyThePreviouslyRunningCamera` in
+`aiVinUiStartsPreviewWithoutAnotherTapWhileAssistantTurnIsActive`,
+`directImageVinUsesLocalOcrAndReturnsToTheSameCarForm`,
+`savingDisablesVinAcquisition`,
+`leavingTheScannerReleasesCameraAndKeepsDraft`,
+`backgroundingTheScannerReleasesCameraAndResumesOnReturn` and
+`cancellingTheVinImagePickerKeepsCameraClosedAndDraftIntact` in
 `VehicleUiDeviceTest`. The denial
 scenario requires CAMERA denied before instrumentation;
 restore device permission state after the run. Captures under the test app's
