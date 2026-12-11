@@ -62,10 +62,14 @@ import org.json.JSONObject
         lifecycle.addObserver(observer); sync()
         onDispose { lifecycle.removeObserver(observer); ObdGuide.detach(connection); connection.dismissGuideProposal() }
     }
-    if (evidence) { ObdEvidenceWorkspace(prefs, vehicle, openVehicles) { evidence = false }; return }
+    if (evidence) {
+        WorkspaceUpHandler { evidence = false }
+        ObdEvidenceWorkspace(prefs, vehicle, openVehicles) { evidence = false }
+        return
+    }
     if (readings) pages.SaveableStateProvider("readings:$account") {
         ObdReadings(prefs, vehicle, connection, { evidence = true }, openVehicles) { readings = false }
-    } else ObdDongleSetup(prefs, connection, { connection.cancel(); if (workshop) adapterOpen = false else dismiss() }, { if (selectionLoaded) readings = true }, openBluetooth = openBluetooth)
+    } else ObdDongleSetup(prefs, connection, { connection.cancel(); if (workshop) adapterOpen = false else dismiss() }, { if (selectionLoaded) readings = true }, openBluetooth = openBluetooth, workshop = workshop)
 }
 
 private enum class ReadingPage(val title: String) {
@@ -180,8 +184,12 @@ private enum class ReadingPage(val title: String) {
             ReadingPage.HELP -> helpReturn
         }
     }
-    if (reportsOpen) { ObdReports(prefs, pending) { reportsOpen = false }; return }
-    RecoveryPage(::back) {
+    if (reportsOpen) {
+        WorkspaceUpHandler { reportsOpen = false }
+        ObdReports(prefs, pending) { reportsOpen = false }
+        return
+    }
+    RecoveryPage(::back, onUp = ::back) {
         key(page) {
         DongleScaffold(page.title, ::back, help = if (page != ReadingPage.HELP) ({ helpReturn = page; page = ReadingPage.HELP }) else null,
             footer = {

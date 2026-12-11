@@ -188,7 +188,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
     }
     val recordingLabel = when { stopping -> "Stopping"; busy -> "Starting"; active == null -> "Stopped"
         window.activeState == "reconnecting" -> "Reconnecting"; window.activeState in setOf("starting", "connecting") -> "Connecting"; else -> "Recording" }
-    fun back() { when { detailKey != null -> detailKey = null; choosing -> choosing = false; page != null -> page = null; else -> dismiss() } }
+    fun back() { when { detailKey != null -> detailKey = null; choosing -> choosing = false; page != null && initialSession == null -> page = null; else -> dismiss() } }
     val uiBase = UiFilesystem.basePath()
     val uiSession = "$uiBase/sessions/${sessionId.ifBlank { "unassigned" }}"
     val uiPath = when { choosing -> "$uiBase/choose"; detailKey != null -> "$uiSession/signals/${detailKey!!.replace(':', '-') }"; history -> uiSession; else -> uiBase }
@@ -208,7 +208,8 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
                         window.rows.filter { it.optString("ecu") == trace.ecu }))) { page = page ?: ObdMetricPage.SELECTED; detailKey = trace.key; choosing = false }
         })
 
-    RecoveryPage(dismiss = ::back, maxWidth = 1200.dp) {
+    val insideMetrics = detailKey != null || choosing || (page != null && initialSession == null)
+    RecoveryPage(dismiss = ::back, maxWidth = 1200.dp, onUp = if (insideMetrics) ::back else null) {
         Column(Modifier.fillMaxSize()) {
             PageBar(if(choosing) "Choose metrics" else page?.label ?: "Metrics", onBack = ::back) {
                 if(choosing) TaskAction(onClick = { saveSelection(draft,true); choosing = false }, enabled = active == null || draft.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp), label = "Apply (${draft.size})", primary = false)

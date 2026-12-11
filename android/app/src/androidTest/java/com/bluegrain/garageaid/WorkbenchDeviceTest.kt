@@ -253,7 +253,7 @@ class WorkbenchDeviceTest {
             }
             if(title == "Capture media") {
                 tap("Camera"); node(By.text("Default camera"))
-                node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
+                device.pressBack(); device.waitForIdle()
                 node(By.desc("Take photo"))
             }
             if(title == "Library") {
@@ -265,7 +265,8 @@ class WorkbenchDeviceTest {
             }
             shot("focused-${title.lowercase().replace(' ', '-')}")
             node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
-            node(By.text("Clients"))
+            node(By.text("GarageAid"))
+            assertSharedToolbar(back = false)
         }
         tap("Settings")
         node(By.text("Settings")); node(By.text("App view"))
@@ -308,9 +309,10 @@ class WorkbenchDeviceTest {
         tap("Cars"); tap("Add car"); field("Make", "Honda")
         assertSharedToolbar(back = true); shot("toolbar-car-editor")
         node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
-        node(By.text("Diagnostics")); assertSharedToolbar(back = false)
-        tap("Cars"); node(By.text("Honda")); assertSharedToolbar(back = true)
-        device.pressBack(); node(By.text("Diagnostics"))
+        node(By.text("Cars")); assertSharedToolbar(back = true)
+        tap("Resume car draft"); node(By.text("Honda")); assertSharedToolbar(back = true)
+        device.pressBack(); node(By.desc("Resume car draft"))
+        device.pressBack(); node(By.text("Diagnostics")); assertSharedToolbar(back = false)
         prefs.appView = AppView.WORKSHOP; navigate("worklog"); tap("New job")
         field("Title / concern", "Retained toolbar draft")
         assertSharedToolbar(back = true)

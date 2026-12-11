@@ -44,6 +44,7 @@ import java.util.UUID
     var error by remember(account) { mutableStateOf("") }
     var route by rememberSaveable(account, root) { mutableStateOf("") }
     var selected by rememberSaveable(account, root) { mutableStateOf("") }
+    var jobFormFromList by rememberSaveable(account, root) { mutableStateOf(false) }
     var clientNameFilter by rememberSaveable(account, root) { mutableStateOf("") }
     var clientPhoneFilter by rememberSaveable(account, root) { mutableStateOf("") }
     var clientEmailFilter by rememberSaveable(account, root) { mutableStateOf("") }
@@ -70,7 +71,7 @@ import java.util.UUID
         "job-status", "entry", "job-form" -> if(doc.jobs.any { it.id == selected }) "job" else ""
         else -> ""
     } }
-    androidx.activity.compose.BackHandler(route.isNotEmpty()) { back() }
+    fun backToPrevious() { if (route == "job-form" && jobFormFromList) route = "" else back() }
     fun openJob(id: String) { selected = id; route = "job" }
     fun save(changeDocument: (WorkshopDocument) -> WorkshopDocument) { try { check(prefs.accountKey == account); doc = store.update(changeDocument); error = ""; route = "" } catch (_: Exception) { error = "Could not save. Check the fields and try again. Your draft is kept." } }
     val client = doc.clients.firstOrNull { it.id == selected }
@@ -93,7 +94,7 @@ import java.util.UUID
         onApply = { filter = it; showWorklogFilters = false },
     )
     Column(Modifier.fillMaxSize()) {
-        if (route.isNotEmpty()) PageBar(when(route) { "client" -> "Client"; "client-cars" -> "Linked cars"; "client-history" -> "Client work history"; "job-status" -> "Job status"; "client-form" -> "Client details"; "job" -> if(workshop) "Job" else "Maintenance record"; "job-form" -> if(workshop) "Job details" else "Maintenance record"; else -> "Work entry" }, ::back)
+        if (route.isNotEmpty()) PageBar(when(route) { "client" -> "Client"; "client-cars" -> "Linked cars"; "client-history" -> "Client work history"; "job-status" -> "Job status"; "client-form" -> "Client details"; "job" -> if(workshop) "Job" else "Maintenance record"; "job-form" -> if(workshop) "Job details" else "Maintenance record"; else -> "Work entry" }, ::backToPrevious, onUp = ::back)
         else if(root == "clients") PageBar("Clients", onBack) {
             TaskAction({ showClientFilters = true }, Modifier.semantics {
                 stateDescription = if (activeClientFilters == 0) "No filters applied" else "$activeClientFilters filters applied"
@@ -156,7 +157,7 @@ import java.util.UUID
                     Text(job.title, style = MaterialTheme.typography.headlineSmall)
                     Text("${job.status} · ${carLabel(job.carId)}"); if(workshop) Text(clientLabel(job.clientId))
                     if(job.notes.isNotBlank()) Text(job.notes)
-                    TaskAction({ route = "job-form" }, label = "Edit details", primary = false)
+                    TaskAction({ jobFormFromList = false; route = "job-form" }, label = "Edit details", primary = false)
                     TaskAction({ route = "entry" }, label = "Add work entry", primary = true)
                     Text("Work entries", style = MaterialTheme.typography.titleMedium)
                     if(job.entries.isEmpty()) Text("No work recorded yet.")
@@ -200,7 +201,7 @@ import java.util.UUID
                             else EmptyState(if(workshop) "No jobs with this status" else "No records with this status", "Change the status filter or choose All to see more work.")
                         }
                         matching.forEach { j -> WorklogJobRow(j, "${carLabel(j.carId)}${if(workshop) " · ${clientLabel(j.clientId)}" else ""}",
-                            onOpen = { openJob(j.id) }, onEdit = { selected = j.id; route = "job-form" }) }
+                            onOpen = { openJob(j.id) }, onEdit = { selected = j.id; jobFormFromList = true; route = "job-form" }) }
                     }
                     else -> {
                         if(workshop) {

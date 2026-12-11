@@ -42,7 +42,7 @@ import kotlinx.coroutines.*
     val warning = VinText.warning(value)
     androidx.activity.compose.BackHandler(onBack = cancel)
     Column(Modifier.fillMaxSize()) {
-        PageBar("Review VIN", cancel)
+        PageBar("Review VIN", cancel, onUp = cancel)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Check every character", style = MaterialTheme.typography.headlineSmall)
             Text("$source. This is text you supplied, not verified vehicle or ECU identity.")
@@ -146,7 +146,8 @@ import kotlinx.coroutines.*
     val runtime by GarageAidRuntime.state.collectAsState()
     if (sharedCamera) { CameraRecovery(prefs, runtime) { sharedCamera = false }; return }
     Column(Modifier.fillMaxSize()) {
-        PageBar(if(photoOnly) "Read VIN from image" else "Scan VIN", { stop(); cancel() })
+        val leave = { stop(); cancel() }
+        PageBar(if(photoOnly) "Read VIN from image" else "Scan VIN", leave, onUp = leave)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if(!photoOnly) Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).border(1.dp, MaterialTheme.colorScheme.outline), contentAlignment = Alignment.Center) {
                 val guideColor = MaterialTheme.colorScheme.primary

@@ -114,6 +114,26 @@ internal class WorkspaceTitles {
 }
 internal val LocalWorkspaceTitles = staticCompositionLocalOf<WorkspaceTitles?> { null }
 
+internal class WorkspaceUp {
+    private val handlers = mutableStateListOf<() -> Unit>()
+    val action: (() -> Unit)? get() = handlers.lastOrNull()
+
+    fun register(handler: () -> Unit) { handlers.add(handler) }
+    fun unregister(handler: () -> Unit) { handlers.remove(handler) }
+}
+
+internal val LocalWorkspaceUp = staticCompositionLocalOf<WorkspaceUp?> { null }
+
+@Composable internal fun WorkspaceUpHandler(onUp: (() -> Unit)?) {
+    val workspace = LocalWorkspaceUp.current
+    val action by rememberUpdatedState(onUp)
+    if (workspace != null && onUp != null) DisposableEffect(workspace) {
+        val handler = { action?.invoke(); Unit }
+        workspace.register(handler)
+        onDispose { workspace.unregister(handler) }
+    }
+}
+
 /** Navigation and the current task title share one toolbar. */
 @Composable internal fun WorkspaceTopBar(
     onBack: (() -> Unit)? = null, pinned: Boolean? = null, onPin: (Boolean) -> Unit = {},
@@ -134,9 +154,9 @@ internal val LocalWorkspaceTitles = staticCompositionLocalOf<WorkspaceTitles?> {
     HorizontalDivider()
 }
 
-@Composable internal fun PageBar(title:String,onBack:(()->Unit)?=null,subtitle:String?=null,actions:(@Composable RowScope.()->Unit)?=null) {
-    // The shared toolbar dispatches Android Back, including the innermost visible task.
+@Composable internal fun PageBar(title:String,onBack:(()->Unit)?=null,subtitle:String?=null,onUp:(()->Unit)?=null,actions:(@Composable RowScope.()->Unit)?=null) {
     androidx.activity.compose.BackHandler(onBack != null) { onBack?.invoke() }
+    WorkspaceUpHandler(onUp)
     val workspaceTitles = LocalWorkspaceTitles.current
     if (workspaceTitles != null) DisposableEffect(workspaceTitles, title) {
         val key = Any()
@@ -152,9 +172,9 @@ internal val LocalWorkspaceTitles = staticCompositionLocalOf<WorkspaceTitles?> {
     }
 }
 /** A single task heading with bounded, scrollable content on phones and tablets. */
-@Composable internal fun WorkspacePage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+@Composable internal fun WorkspacePage(title: String, onBack: () -> Unit, onUp: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        PageBar(title, onBack)
+        PageBar(title, onBack, onUp = onUp)
         Column(Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally)
             .verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
     }

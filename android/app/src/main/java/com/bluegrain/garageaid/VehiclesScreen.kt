@@ -47,6 +47,8 @@ import java.util.UUID
     var cars by remember(account) { mutableStateOf(emptyList<ObdVehicle>()) }
     var selectedId by remember(account) { mutableStateOf(prefs.workingVehicleId) }
     var editorId by remember(account) { mutableStateOf(draft.optString("id").takeIf(String::isNotBlank)) }
+    var draftParked by rememberSaveable(account) { mutableStateOf(false) }
+    var editorFromRoster by rememberSaveable(account) { mutableStateOf(false) }
     var make by remember(account) { mutableStateOf(draft.optString("make")) }
     var model by remember(account) { mutableStateOf(draft.optString("model")) }
     var year by remember(account) { mutableStateOf(draft.optString("year")) }
@@ -94,10 +96,16 @@ import java.util.UUID
         try { cars = withContext(Dispatchers.IO) { store.vehicles() }; loaded = true }
         catch (e: Exception) { currentCoroutineContext().ensureActive(); error = true; status = e.userMessage("Could not open saved cars. Close Cars and try again.") }
     }
+    fun resumeDraft() { draftParked = false; editorFromRoster = true }
     fun edit(car: ObdVehicle?) {
-        if (editorId != null && editorId != car?.id) { error = true; status = "Finish or cancel the current car draft first."; return }
+        if (editorId != null) {
+            if (editorId == car?.id) resumeDraft()
+            else { error = true; status = "Finish or cancel the current car draft first." }
+            return
+        }
         clientId = car?.let { workshopDoc.carClients[it.id] } ?: workshopDoc.draft("new_car_client").optString("client")
         editorId = car?.id ?: UUID.randomUUID().toString()
+        resumeDraft()
         make = car?.make.orEmpty(); model = car?.model.orEmpty(); year = car?.year?.toString().orEmpty()
         candidate = null; scanning = false
         vin = car?.vin.orEmpty(); notes = car?.notes.orEmpty(); attempted = false; status = ""; persist()
@@ -141,6 +149,7 @@ import java.util.UUID
             filesId = null
             when {
                 invitation.startsWith("editor:") -> {
+                    draftParked = false; editorFromRoster = false
                     val next = drafts.load(); editorId = next.optString("id").takeIf(String::isNotBlank)
                     make = next.optString("make"); model = next.optString("model"); year = next.optString("year"); vin = next.optString("vin"); notes = next.optString("notes"); clientId = next.optString("client_id"); candidate = next.optString("candidate").takeIf(String::isNotBlank); candidateSource = next.optString("candidate_source"); draftRevision = drafts.revision; scanning = false
                 }
@@ -149,10 +158,22 @@ import java.util.UUID
         }
     }
 
-    fun back() { if (!busy) when { editorId != null -> onBack(); knowledgeId != null -> knowledgeId = null; else -> onBack() } }
+    val editing = editorId != null && !draftParked
+    fun up() {
+        if (!busy) {
+            if (editing) draftParked = true
+            else knowledgeId = null
+        }
+    }
+    fun back() {
+        if (!busy) {
+            if ((editing && editorFromRoster) || (!editing && knowledgeId != null)) up()
+            else onBack()
+        }
+    }
     // Retain the editor and any save in progress, but dispose acquisition while another screen covers Cars.
     if (!foreground) return
-    if(editorId != null && !scanning && candidate == null) UiLocation("${UiFilesystem.basePath()}/editor", "Add or edit the current car profile; drafts survive navigation and saving validates the fields.")
+    if(editing && !scanning && candidate == null) UiLocation("${UiFilesystem.basePath()}/editor", "Add or edit the current car profile; drafts survive navigation and saving validates the fields.")
     val filesCar = cars.firstOrNull { it.id == filesId }
     if (filesCar != null && !scanning) {
         CarFilesScreen(prefs, filesCar) { filesId = null }
@@ -169,17 +190,23 @@ import java.util.UUID
     androidx.activity.compose.BackHandler { back() }
     val knowledgeCar = cars.firstOrNull { it.id == knowledgeId }
     Column(Modifier.fillMaxSize()) {
-        PageBar(if (editorId != null) if (cars.any { it.id == editorId }) "Edit car" else "Add car" else if (knowledgeCar != null) "Car knowledge" else "Cars", ::back) {
-            if (editorId == null && knowledgeCar == null) {
-                TaskAction({ edit(null) }, enabled = loaded && !busy, label = "Add car", primary = true, icon = R.drawable.ui_plus)
+        val title = when {
+            editing -> if (cars.any { it.id == editorId }) "Edit car" else "Add car"
+            knowledgeCar != null -> "Car knowledge"
+            else -> "Cars"
+        }
+        PageBar(title, ::back, onUp = if (editing || knowledgeId != null || busy) ::up else null) {
+            if (!editing && knowledgeCar == null) {
+                if (editorId != null) TaskAction(::resumeDraft, label = "Resume car draft", primary = true, icon = R.drawable.ui_edit)
+                else TaskAction({ edit(null) }, enabled = loaded && !busy, label = "Add car", primary = true, icon = R.drawable.ui_plus)
             }
         }
-        Column(Modifier.weight(1f).widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).verticalScroll(if (editorId != null) editorScroll else scroll).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f).widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).verticalScroll(if (editing) editorScroll else scroll).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!loaded || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (status.isNotBlank()) Text(status, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            if (knowledgeCar != null && editorId == null) {
+            if (knowledgeCar != null && !editing) {
                 CarKnowledgePanel(prefs, knowledgeCar, knowledgeState(knowledgeCar), scope)
-            } else if (editorId != null) {
+            } else if (editing) {
                 if(prefs.appView == AppView.WORKSHOP) WorkshopChoice("Client (optional)", clientId, listOf("" to "No client assigned") + workshopDoc.clients.map { it.id to it.name }) { clientId = it; persist() }
                 Text("Make, model and year are required.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(make, { make = it.take(64); persist() }, label = { Text("Make") }, singleLine = true, enabled = !busy, isError = attempted && make.isBlank(), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Make" })
