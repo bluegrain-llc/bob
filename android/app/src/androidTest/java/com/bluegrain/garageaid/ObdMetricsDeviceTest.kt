@@ -142,10 +142,11 @@ class ObdMetricsDeviceTest {
             await { ObdTelemetry(context,account).use { store -> store.views(dialog).any { it.optLong("selected_seq") > 0 } } }
             capture("inspected-sample")
             device.pressBack()
+            await { device.hasObject(By.desc("Choose metrics")) }
             for((label,name) in listOf("Warm-up" to "warmup","Fuel & air" to "fuel","Electrical" to "electrical")) {
                 device.pressBack()
-                await { device.hasObject(By.text("Selected metrics")) }
-                assertFalse("Back must return to the menu without readings",device.hasObject(By.descStartsWith("Metric widget ")))
+                await { device.hasObject(By.text("Selected metrics")) && device.hasObject(By.text("Warm-up")) &&
+                    !device.hasObject(By.descStartsWith("Metric widget ")) }
                 click(By.text(label)); capture(name)
             }
             click(By.desc("Inspect Control module voltage ECU 7E8"))
