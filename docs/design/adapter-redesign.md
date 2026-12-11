@@ -51,7 +51,9 @@ adapter identity, Connection and Test vehicle connection. Valid settings persist
 as they are entered or selected; incomplete input stays in the field and does
 not replace the last valid active value. Serial speed applies on selection.
 There is no connection review, Save/Apply action or direct read shortcut.
-First-run onboarding retains its separate mandatory review.
+AI access suggestions use the same stateful Bluetooth or selected-USB access
+button; they never add a second access-confirmation button. First-run onboarding
+retains its separate mandatory review.
 
 Workshop adds an Adapters destination with named registrations. Personal keeps
 one Adapter and independent settings. Registration and selection persist on the
