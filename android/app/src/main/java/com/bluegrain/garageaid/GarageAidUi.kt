@@ -79,8 +79,8 @@ private val GarageAidDark = darkColorScheme(primary=Color(0xFFAFC6FF), onPrimary
 @Composable internal fun GarageAidIcon(@DrawableRes icon:Int, label:String?=null, modifier:Modifier=Modifier) {
     Icon(painterResource(icon),label,modifier.size(24.dp))
 }
-@Composable internal fun GarageAidIconButton(@DrawableRes icon:Int,label:String,onClick:()->Unit,enabled:Boolean=true) {
-    IconButton(onClick,enabled=enabled,modifier=Modifier.size(48.dp)) { GarageAidIcon(icon,label) }
+@Composable internal fun GarageAidIconButton(@DrawableRes icon:Int,label:String,onClick:()->Unit,enabled:Boolean=true,modifier:Modifier=Modifier) {
+    IconButton(onClick,enabled=enabled,modifier=modifier.size(48.dp)) { GarageAidIcon(icon,label) }
 }
 internal class WorkspaceTitles {
     private val entries = mutableStateListOf<Pair<Any, String>>()

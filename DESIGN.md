@@ -370,14 +370,19 @@ Add car stays at the far right of the page bar; there is no sync action or overf
 The editor contains Make, Model, Year, VIN and Notes, with native outlined
 fields and fixed Cancel/Save controls above the keyboard. Model and Year share
 space when it is sufficient and stack with narrow layouts or larger text.
-The VIN field offers a single Scan action. Tapping it opens the working shared
-camera scanner, requesting Android permission in context if needed. Choose photo
-reads an existing image locally through the Android image picker. Back and manual
-entry stop scanning. AI invitations still require a local Start tap. The inactive
-preview says Camera is off; Start scanning has a visible caption beside its shared
-filled play icon, and the screen explains that it turns on the shared camera. Paste and
-Dictate buttons are removed at the owner's request; editable VIN text and reviewed
-replacement remain. Camera recovery controls appear only after a camera error.
+The VIN input contains camera and image icon widgets at its right edge. Each uses
+its accessible action name and a 48dp touch target. The camera widget opens the
+working shared-camera scanner immediately; the image widget opens Android's image
+picker. Both keep recognition local and lead to editable VIN review. AI uses the
+same native Scan control through `app.ui`, with the explicit scan request as its
+authorization; the separate invitation-only VIN API and extra Start tap are
+removed at the owner's request. Android permissions and applying recognized
+characters retain their local consent. The scanner page has no bottom action
+stack: live preview, frame guide, status and privacy notice are its content.
+Back returns to the retained VIN input. Camera retry/access recovery appears only
+after an error. Backgrounding releases the camera and returning to the active scanner resumes
+it. Navigating away or activity recreation returns to the draft without replaying
+acquisition. Paste and Dictate buttons remain removed at the owner's request.
 The file action opens a separate Car files screen. Add files accepts any file
 type through Android's document picker; Browse files opens this car's writable
 folder in the system file browser. Every file can have an optional note edited

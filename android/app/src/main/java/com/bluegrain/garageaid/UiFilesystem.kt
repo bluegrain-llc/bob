@@ -29,6 +29,8 @@ import java.util.UUID
 private val UiExplanation = SemanticsPropertyKey<String>("GarageAidUiExplanation")
 private val UiIdentity = SemanticsPropertyKey<String>("GarageAidUiIdentity")
 private val UiLocalConsent = SemanticsPropertyKey<Boolean>("GarageAidUiLocalConsent")
+private val UiVinScan = SemanticsPropertyKey<Boolean>("GarageAidVinScan")
+internal fun Modifier.uiVinScan() = semantics { this[UiVinScan] = true }
 private val UiNavigation = SemanticsPropertyKey<Boolean>("GarageAidUiNavigation")
 internal fun Modifier.uiLink(name: String, explanation: String) = semantics {
     this[UiExplanation] = explanation; this[UiNavigation] = true
@@ -102,7 +104,7 @@ internal object UiFilesystem {
         .put("roots", JSONArray(UiCatalog.available(prefs.appView == AppView.WORKSHOP).filter { it.path.count { c -> c == '/' } == 1 }.map { it.path }))
         .put("discovery", "list/read/search by name or description; open directories; point highlights; act clicks, edits or scrolls. Inspect before acting.")
 
-    private data class Widget(val view: View, val node: SemanticsNode, val json: JSONObject, val secret: Boolean, val consent: Boolean)
+    private data class Widget(val view: View, val node: SemanticsNode, val json: JSONObject, val secret: Boolean, val consent: Boolean, val vinScan: Boolean)
     private data class Snapshot(val path: String, val revision: String, val widgets: List<Widget>)
     private fun Activity.owns(view: View): Boolean {
         var context: Context? = view.context
@@ -166,7 +168,8 @@ internal object UiFilesystem {
                 if(c.contains(SemanticsActions.CustomActions)) actions += "custom"
                 val private = secret || path.startsWith("/settings/server") && type == "field"
                 val navigation = c.getOrNull(UiNavigation) == true || name in setOf("Back", "Close", "Cancel")
-                val local = consent || private || (!navigation && (path.startsWith("/setup") || path.startsWith("/settings/server") || path.contains("/vin-") || path.startsWith("/diagnostics/adapter") || Regex("\\b(confirm|delete|remove|reset|erase|grant|allow|permission|pair|send|upload|sync|record|capture|scan|take photo|start camera|start listening)\\b", RegexOption.IGNORE_CASE).containsMatchIn(name)))
+                val vinScan = c.getOrNull(UiVinScan) == true
+                val local = consent || private || (!vinScan && !navigation && (path.startsWith("/setup") || path.startsWith("/settings/server") || path.contains("/vin-") || path.startsWith("/diagnostics/adapter") || Regex("\\b(confirm|delete|remove|reset|erase|grant|allow|permission|pair|send|upload|sync|record|capture|scan|take photo|start camera|start listening)\\b", RegexOption.IGNORE_CASE).containsMatchIn(name)))
                 val explanation = c.getOrNull(UiExplanation) ?: when(type) {
                     "field" -> "Enter ${name.lowercase(Locale.ROOT)} in the current native form; this alone does not submit it."
                     "switch", "choice" -> "Choose ${name.lowercase(Locale.ROOT)} in the current native page."
@@ -179,6 +182,7 @@ internal object UiFilesystem {
                     .put("description", explanation.take(600)).put("enabled", !c.contains(SemanticsProperties.Disabled))
                     .put("visible", !node.boundsInWindow.isEmpty)
                     .put("actions", JSONArray(actions)).put("requires_local_confirmation", local).put("private", private)
+                    .put("requires_vin_scan_request", vinScan)
                 c.getOrNull(SemanticsActions.CustomActions)?.let { custom -> row.put("custom_actions",JSONArray(custom.map { it.label })) }
                 c.getOrNull(SemanticsProperties.StateDescription)?.let { if(!private) row.put("state", it.take(300)) }
                 c.getOrNull(SemanticsProperties.Selected)?.let { row.put("selected", it) }
@@ -187,7 +191,7 @@ internal object UiFilesystem {
                 c.getOrNull(SemanticsProperties.ProgressBarRangeInfo)?.let {
                     row.put("value",it.current).put("minimum",it.range.start).put("maximum",it.range.endInclusive).put("steps",it.steps)
                 }
-                if (root != null) widgets += Widget(root.view, node, row, private, local)
+                if (root != null) widgets += Widget(root.view, node, row, private, local, vinScan)
             }
             if (!secret) node.children.forEach { walk(it, secret, consent) }
         }
@@ -230,7 +234,7 @@ internal object UiFilesystem {
             val dynamic = collections.values.flatMap { collection -> collection.entries().map { "${collection.path}/${it.id}" to it } }.firstOrNull { it.first == target }?.second
             require(page != null && (page.route.isNotEmpty() || page.setting.isNotEmpty()) || dynamic?.open != null) { "List or search the UI to find an openable page." }
             val focus = WorkbenchFocus.context(prefs.accountKey)
-            check(WorkbenchIntent.explicitNavigation(userText) || !focus.optBoolean("protected",true)) { "Current screen is protected. Ask before leaving it." }
+            check(WorkbenchIntent.explicitNavigation(userText) || target == "/cars" && WorkbenchIntent.authorizesVinScan(userText) || !focus.optBoolean("protected",true)) { "Current screen is protected. Ask before leaving it." }
             check(owner == prefs.accountKey && activity.get() != null) { "Open GarageAid on the phone first." }
             if(page != null) open?.invoke(page) ?: error("UI navigation is unavailable")
             else { check(args.getString("revision") == snapshot(prefs).revision) { "The dynamic UI changed. Rediscover it before opening this entry." }; dynamic!!.open!!.invoke() }
@@ -320,6 +324,7 @@ internal object UiFilesystem {
                         "Current screen is protected. Ask before leaving it."
                     }
                 }
+                if (widget.vinScan) check(WorkbenchIntent.authorizesVinScan(userText)) { "Ask to scan the VIN before starting its camera." }
                 val value = args.getString("value")
                 // Consume the UI revision before invoking a handler, including uncertain failures.
                 epoch = UUID.randomUUID().toString()

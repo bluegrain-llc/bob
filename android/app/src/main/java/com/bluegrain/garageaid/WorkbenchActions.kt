@@ -11,6 +11,12 @@ internal object WorkbenchIntent {
         val words = text.lowercase()
         return !Regex("\\b(don't|do not|never|not to)\\b").containsMatchIn(words) && Regex("\\b(add|create|save|register|edit|update)\\b").containsMatchIn(words) && Regex("\\b(car|vehicle|make|model|vin)\\b").containsMatchIn(words)
     }
+    fun authorizesVinScan(text: String): Boolean {
+        val words = text.lowercase()
+        return !Regex("\\b(how|why|explain)\\b|\\b(don't|do not|never|not to)\\s+(?:\\w+\\s+){0,2}(scan|read|rescan)\\b|\\bwithout\\s+(scanning|reading|rescanning)\\b").containsMatchIn(words) &&
+            Regex("\\b(scan|read|rescan)\\b").containsMatchIn(words) &&
+            Regex("\\b(vin|vehicle identification number)\\b").containsMatchIn(words)
+    }
     fun explicitNavigation(text: String): Boolean = Regex("\\b(open|show|go to|take me to|switch to)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text) && !Regex("\\b(don't|do not|never|stay here|in the background|in background|without leaving|without navigating|without opening)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)
 }
 /** Uses the same private profile/draft stores as touch UI. The caller owns authenticated action receipts. */

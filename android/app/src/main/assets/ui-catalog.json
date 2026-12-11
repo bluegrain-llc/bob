@@ -124,12 +124,12 @@
     {
       "source": "VehiclesScreen.kt",
       "page": "/cars",
-      "widgets": 24
+      "widgets": 26
     },
     {
       "source": "VinEntryScreen.kt",
       "page": "/cars",
-      "widgets": 26
+      "widgets": 22
     },
     {
       "source": "VoiceCheck.kt",
@@ -1277,7 +1277,7 @@
       "definition_id": "e178518dedbc"
     },
     {
-      "path": "/home/definitions/garageaidiconbutton/icon-button~f989154c1d0e",
+      "path": "/home/definitions/garageaidiconbutton/icon-button~7e467a92644e",
       "name": "Icon Button",
       "type": "definition",
       "widget_type": "button",
@@ -1285,7 +1285,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "GarageAidUi.kt",
-      "definition_id": "f989154c1d0e"
+      "definition_id": "7e467a92644e"
     },
     {
       "path": "/home/definitions/workspacetopbar/back~f45a95cd9281",
@@ -10055,7 +10055,7 @@
       "definition_id": "eac97d218424"
     },
     {
-      "path": "/cars/definitions/vehiclesscreen/vin-optional-17-letters-and-digits-i-o-and-q-are-not-used-vin~0c8007a54b1c",
+      "path": "/cars/definitions/vehiclesscreen/vin-optional-17-letters-and-digits-i-o-and-q-are-not-used-vin~adceb8af0dc7",
       "name": "VIN (optional) / 17 letters and digits; I, O and Q are not used. / VIN",
       "type": "definition",
       "widget_type": "field",
@@ -10063,7 +10063,7 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "VehiclesScreen.kt",
-      "definition_id": "0c8007a54b1c"
+      "definition_id": "adceb8af0dc7"
     },
     {
       "path": "/cars/definitions/vehiclesscreen/vin-optional~8313e3449be8",
@@ -10086,6 +10086,28 @@
       "mounted": false,
       "source": "VehiclesScreen.kt",
       "definition_id": "75fb7d12979b"
+    },
+    {
+      "path": "/cars/definitions/vehiclesscreen/scan-vin-with-camera~816c1ce4a7f4",
+      "name": "Scan VIN with camera",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Scan VIN with camera. Native button in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "VehiclesScreen.kt",
+      "definition_id": "816c1ce4a7f4"
+    },
+    {
+      "path": "/cars/definitions/vehiclesscreen/read-vin-from-image~1789ece42350",
+      "name": "Read VIN from image",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Read VIN from image. Native button in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "VehiclesScreen.kt",
+      "definition_id": "1789ece42350"
     },
     {
       "path": "/cars/definitions/vehiclesscreen/a-vin-does-not-verify-the-car~458165045f8b",
@@ -10396,6 +10418,28 @@
       "definition_id": "b7da812ba933"
     },
     {
+      "path": "/cars/definitions/vinscannerscreen/choose-another-image~1a6324e402ce",
+      "name": "Choose another image",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Choose another image. Native button in VinScannerScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "VinEntryScreen.kt",
+      "definition_id": "1a6324e402ce"
+    },
+    {
+      "path": "/cars/definitions/vinscannerscreen/retry-camera~76c3a014d936",
+      "name": "Retry camera",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Retry camera. Native button in VinScannerScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "VinEntryScreen.kt",
+      "definition_id": "76c3a014d936"
+    },
+    {
       "path": "/cars/definitions/vinscannerscreen/shared-camera-and-access~6a639554e120",
       "name": "Shared camera and access",
       "type": "definition",
@@ -10416,72 +10460,6 @@
       "mounted": false,
       "source": "VinEntryScreen.kt",
       "definition_id": "5827939766a8"
-    },
-    {
-      "path": "/cars/definitions/vinscannerscreen/start-scanning~2a98b4c62626",
-      "name": "Start scanning",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Start scanning. Native button in VinScannerScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "VinEntryScreen.kt",
-      "definition_id": "2a98b4c62626"
-    },
-    {
-      "path": "/cars/definitions/vinscannerscreen/start-scanning~387b04dec63d",
-      "name": "Start scanning",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Start scanning. Native text in VinScannerScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "VinEntryScreen.kt",
-      "definition_id": "387b04dec63d"
-    },
-    {
-      "path": "/cars/definitions/vinscannerscreen/choose-photo~44abfeebd51c",
-      "name": "Choose photo",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Choose photo. Native button in VinScannerScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "VinEntryScreen.kt",
-      "definition_id": "44abfeebd51c"
-    },
-    {
-      "path": "/cars/definitions/vinscannerscreen/enter-vin-manually~b4e78a1c5e80",
-      "name": "Enter VIN manually",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Enter VIN manually. Native button in VinScannerScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "VinEntryScreen.kt",
-      "definition_id": "b4e78a1c5e80"
-    },
-    {
-      "path": "/cars/definitions/vinentrytools/scan-vin-with-camera~6426cc4359c4",
-      "name": "Scan VIN with camera",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Scan VIN with camera. Native button in VinEntryTools; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "VinEntryScreen.kt",
-      "definition_id": "6426cc4359c4"
-    },
-    {
-      "path": "/cars/definitions/vinentrytools/read-vin-from-image~3655917c07f3",
-      "name": "Read VIN from image",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Read VIN from image. Native button in VinEntryTools; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "VinEntryScreen.kt",
-      "definition_id": "3655917c07f3"
     },
     {
       "path": "/settings/check-voice/definitions/voicecheck/vertical-scroll~556d251df280",

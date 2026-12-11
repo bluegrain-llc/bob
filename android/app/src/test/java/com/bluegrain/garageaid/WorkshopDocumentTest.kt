@@ -49,4 +49,9 @@ class WorkshopDocumentTest {
         assertFalse(WorkbenchIntent.explicitNavigation("Don't open Cars"))
         assertFalse(WorkbenchIntent.explicitNavigation("Show cars without leaving this screen"))
     }
+    @Test fun vinScanRequiresAnExplicitUnnegatedRequest() {
+        for (text in listOf("Scan the VIN for this car", "Please read my vehicle identification number", "Rescan the VIN", "Scan the VIN without saving the car")) assertTrue(text, WorkbenchIntent.authorizesVinScan(text))
+        for (text in listOf("Don't scan the VIN", "Do not read the VIN", "Open Cars without scanning the VIN", "How do I scan a VIN?", "Explain VIN scanning", "Show my cars")) assertFalse(text, WorkbenchIntent.authorizesVinScan(text))
+    }
+
 }
