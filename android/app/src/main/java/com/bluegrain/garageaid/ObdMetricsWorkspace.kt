@@ -101,8 +101,8 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
                         store.views(it.getString("dialog")).lastOrNull { v -> v.getString("session_id") == sessionId && v.optString("signal_group").startsWith("Metrics") }
                             ?: store.view(it.getString("dialog"), sessionId, "summary", selected).put("lens", ObdLens.SIGNALS.name).put("signal_group", "Metrics").also(store::focus)
                     }
-                    val labeled = all.map { saved -> saved.put("metrics_time", SavedReadingsModel.date(
-                        SavedReadingsModel.recordingStart(saved) { store.firstSample(saved.getString("id")) })) }
+                    val labeled = all.map { saved -> saved.put("metrics_time",
+                        SavedReadingsModel.recordingStart(saved) { store.firstSample(saved.getString("id")) }?.let { SavedReadingsModel.date(it) }) }
                     val start = session?.let { SavedReadingsModel.recordingStart(it) { store.firstSample(sessionId) } }
                     val end = session?.takeUnless { sessionId == active }?.let {
                         SavedReadingsModel.recordingEnd(it) { store.samples(sessionId, limit = 1).optJSONObject(0) }
@@ -234,10 +234,15 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
             if(history && !choosing && page != null) {
                 var sessionMenu by remember { mutableStateOf(false) }
                 Box(Modifier.padding(horizontal = 12.dp)) {
-                    TaskAction(onClick = { sessionMenu = true }, enabled = sessions.isNotEmpty(), shape = RectangleShape, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = window.session?.let { "${SavedReadingsModel.date(window.start)} · ${it.optJSONObject("vehicle")?.optString("name")?.takeIf(String::isNotBlank) ?: "Unassigned"} · ${sessionId.take(8)}" } ?: "Choose a saved session", primary = false)
+                    TaskAction(onClick = { sessionMenu = true }, enabled = sessions.isNotEmpty(), shape = RectangleShape, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = window.session?.let {
+                        listOfNotNull(window.start?.let { start -> SavedReadingsModel.date(start) },
+                            it.optJSONObject("vehicle")?.optString("name")?.takeIf(String::isNotBlank) ?: "Unassigned", sessionId.take(8)).joinToString(" · ")
+                    } ?: "Choose a saved session", primary = false)
                     DropdownMenu(sessionMenu,{sessionMenu = false}) { sessions.forEach { session ->
                         val id = session.getString("id")
-                        DropdownMenuItem(text = { Text("${session.optString("metrics_time")} · ${session.optJSONObject("vehicle")?.optString("name")?.takeIf(String::isNotBlank) ?: "Unassigned"} · ${id.take(8)} · ${session.getString("state")}") },onClick = { savedSession = id; choices.saveSession(id); before = Long.MAX_VALUE; cursorSeq = 0; sessionMenu = false })
+                        DropdownMenuItem(text = { Text(listOfNotNull(session.opt("metrics_time") as? String,
+                            session.optJSONObject("vehicle")?.optString("name")?.takeIf(String::isNotBlank) ?: "Unassigned",
+                            id.take(8), session.getString("state")).joinToString(" · ")) },onClick = { savedSession = id; choices.saveSession(id); before = Long.MAX_VALUE; cursorSeq = 0; sessionMenu = false })
                     } }
                 }
             }
@@ -249,14 +254,9 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
                 if(window.rows.any { it.optString("origin") == "simulator" }) append(" · Simulator data")
             },modifier = Modifier.padding(horizontal = 16.dp,vertical = 2.dp).semantics { liveRegion = LiveRegionMode.Polite },style = MaterialTheme.typography.labelSmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!choosing && page != null && window.session != null) {
-                val dates = buildString {
-                    if (!history) append("Started ${SavedReadingsModel.date(window.start)}")
-                    if (sessionId != active) {
-                        if (!history) append('\n')
-                        append("Ended ${SavedReadingsModel.date(window.end)}")
-                    }
-                }
-                if (dates.isNotBlank()) Text(dates, modifier = Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelSmall)
+                val dates = listOfNotNull(window.start?.takeUnless { history }?.let { "Started ${SavedReadingsModel.date(it)}" },
+                    window.end?.let { "Ended ${SavedReadingsModel.date(it)}" })
+                if (dates.isNotEmpty()) Text(dates.joinToString("\n"), modifier = Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelSmall)
             }
             if((history || detailKey != null || cursor != null) && !choosing && page != null && timeline.isNotEmpty()) {
                 MetricTimeCursor(timeline,cursorSeq,onSelect = ::inspect,earlier = window.rows.firstOrNull()?.optLong("seq")?.takeIf { it > 1 }?.let { first -> { before = first; cursorSeq = 0 } },latest = { before = Long.MAX_VALUE; cursorSeq = 0 })

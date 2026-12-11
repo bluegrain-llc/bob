@@ -5,6 +5,7 @@ import android.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.UUID
 
@@ -18,6 +19,21 @@ internal class ObdCaptureStore(private val directory: File, private val vehicleS
         .map { name -> name.removeSuffix(".json") to runCatching {
             JSONObject(AtomicFile(File(directory, name)).openRead().use { it.readBytes().toString(Charsets.UTF_8) })
         }.getOrNull() }
+    /** Remove one local capture and its pending alias; upload receipts remain for reconciliation. */
+    fun deleteSavedCapture(id: String) = synchronized(captureLock) {
+        require(Regex("[a-f0-9]{64}").matches(id)) { "Invalid saved capture" }
+        val hasPending = pending.baseFile.exists() || File(pending.baseFile.path + ".bak").exists()
+        val pendingId = if(hasPending) digest(pending.openRead().use { it.readBytes() }) else null
+        if(pendingId == id) deleteFile(pending)
+        deleteFile(AtomicFile(File(directory,"retry-$id.json")))
+        deleteFile(AtomicFile(File(directory,"$id.json")))
+    }
+    private fun deleteFile(file: AtomicFile) {
+        // AtomicFile.delete() suppresses filesystem failures. Report them to the caller instead.
+        Files.deleteIfExists(File(file.baseFile.path + ".bak").toPath())
+        Files.deleteIfExists(File(file.baseFile.path + ".new").toPath())
+        Files.deleteIfExists(file.baseFile.toPath())
+    }
     // Compatibility entry points; vehicle management owns its independent store.
     fun vehicles(): List<ObdVehicle> = vehicleStore.vehicles()
     fun saveVehicles(vehicles: List<ObdVehicle>) = vehicleStore.saveVehicles(vehicles)
@@ -57,7 +73,7 @@ internal class ObdCaptureStore(private val directory: File, private val vehicleS
             JSONObject(file.openRead().use { it.readBytes().toString(Charsets.UTF_8) }).getString("target")
         } catch (_: Exception) { null } // Unreadable context requires an explicit new discovery.
     }
-    fun save(vehicle: ObdVehicle?, read: ObdRead, retryTarget: String? = null): JSONObject {
+    fun save(vehicle: ObdVehicle?, read: ObdRead, retryTarget: String? = null): JSONObject = synchronized(captureLock) {
         vehicle?.let { ObdVehicle.from(it.json()) }
         val events = JSONArray()
         read.events.forEach { event -> events.put(JSONObject().put("observed_at", event.observedAt)
@@ -90,7 +106,7 @@ internal class ObdCaptureStore(private val directory: File, private val vehicleS
         if (retryTarget != null && read.selectedEcu != null)
             write(retryFile(capture), JSONObject().put("target", retryTarget).toString().toByteArray(Charsets.UTF_8))
         write(pending, bytes)
-        return capture
+        capture
     }
     private fun write(file: AtomicFile, bytes: ByteArray) {
         val stream = file.startWrite()
@@ -98,6 +114,7 @@ internal class ObdCaptureStore(private val directory: File, private val vehicleS
         catch (error: Exception) { file.failWrite(stream); throw error }
     }
     companion object {
+        private val captureLock = Any()
         private fun digest(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     }
 }

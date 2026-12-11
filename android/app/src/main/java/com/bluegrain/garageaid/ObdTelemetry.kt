@@ -11,7 +11,7 @@ import java.time.Instant
 import java.util.UUID
 
 /** Append-only samples; presentation state belongs to the same private account as its dialog. */
-internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelper(context, "obd-stream-${account.take(24)}.db", null, 6) {
+internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelper(context, "obd-stream-${account.take(24)}.db", null, 7) {
     companion object {
         private val recoveredDatabases = mutableSetOf<String>()
         fun focusOrder(view: JSONObject): Long = view.optLong("focused_at",view.optLong("revision"))
@@ -22,8 +22,10 @@ internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelpe
         db.execSQL("CREATE INDEX samples_session ON samples(session,seq)")
         db.execSQL("CREATE TABLE views(id TEXT PRIMARY KEY, dialog TEXT NOT NULL, document TEXT NOT NULL, stream TEXT)")
         createChecks(db)
+        createDeletedSessions(db)
     }
     private fun createChecks(db: SQLiteDatabase) { db.execSQL("CREATE TABLE checks(session TEXT NOT NULL,seq INTEGER NOT NULL,version TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(session,seq,version))") }
+    private fun createDeletedSessions(db: SQLiteDatabase) { db.execSQL("CREATE TABLE IF NOT EXISTS deleted_sessions(id TEXT PRIMARY KEY)") }
     override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) {
         if(old<2) {
             db.execSQL("CREATE TABLE samples_new(seq INTEGER NOT NULL, session TEXT NOT NULL, document TEXT NOT NULL, PRIMARY KEY(session,seq))")
@@ -35,12 +37,32 @@ internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelpe
         if(old<3) createChecks(db)
         if(old<4) db.execSQL("ALTER TABLE sessions ADD COLUMN vehicle TEXT")
         if(old<5) db.execSQL("ALTER TABLE sessions ADD COLUMN local_state INTEGER NOT NULL DEFAULT 0")
-        if(old<6) {
+        if(old<6) createDeletedSessions(db)
+        if(old<7) {
             db.execSQL("ALTER TABLE sessions ADD COLUMN started_at TEXT")
             db.execSQL("ALTER TABLE sessions ADD COLUMN ended_at TEXT")
             db.execSQL("ALTER TABLE sessions ADD COLUMN awaiting_metrics INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE views ADD COLUMN stream TEXT")
         }
+    }
+    @Synchronized fun isDeleted(id: String): Boolean = readableDatabase.rawQuery("SELECT 1 FROM deleted_sessions WHERE id=?",arrayOf(id)).use { it.moveToFirst() }
+    /** Local deletion is durable across downloads; it never deletes the server copy. */
+    @Synchronized fun deleteSavedSession(id: String) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            check(ObdMonitoringService.active.value != id) { "Stop recording before deleting this reading." }
+            check(!ownsState(id) || session(id)?.optString("state") != "starting") { "Stop the pending recording before deleting this reading." }
+            val views = db.rawQuery("SELECT id,document FROM views",null).use { c -> buildList {
+                while(c.moveToNext()) if(JSONObject(c.getString(1)).optString("session_id") == id) add(c.getString(0))
+            } }
+            views.forEach { db.delete("views","id=?",arrayOf(it)) }
+            db.delete("checks","session=?",arrayOf(id))
+            db.delete("samples","session=?",arrayOf(id))
+            db.delete("sessions","id=?",arrayOf(id))
+            db.execSQL("INSERT OR IGNORE INTO deleted_sessions(id) VALUES(?)",arrayOf(id))
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
     }
     override fun onOpen(db: SQLiteDatabase) {
         super.onOpen(db)
@@ -72,7 +94,7 @@ internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelpe
     private fun recover(db: SQLiteDatabase) = db.transaction {
         val unfinished = rawQuery("""
             SELECT id,awaiting_metrics FROM sessions WHERE local_state=1
-              AND (awaiting_metrics=1 OR state NOT IN ('stopped','complete','interrupted'))
+              AND (awaiting_metrics=1 OR (ended_at IS NULL AND state NOT IN ('stopped','complete','interrupted')))
         """.trimIndent(), null).use { cursor -> buildList {
             while (cursor.moveToNext()) add(cursor.getString(0) to (cursor.getInt(1) == 1))
         } }
@@ -139,6 +161,7 @@ internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelpe
         val id=session.getString("id")
         writableDatabase.beginTransaction()
         try {
+            if(isDeleted(id)) return
             val incomingVehicle = session.optJSONObject("vehicle")
             val vehicle = incomingVehicle?.let { ObdVehicle.from(it).json() }
             val old = session(id)
@@ -163,6 +186,7 @@ internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelpe
             }
             for(i in 0 until views.length()) {
                 val v=views.getJSONObject(i)
+                if(isDeleted(v.optString("session_id"))) continue
                 val previous=readableDatabase.rawQuery("SELECT document FROM views WHERE id=?",arrayOf(v.getString("id"))).use { c -> if(c.moveToFirst()) JSONObject(c.getString(0)) else null }
                 if(previous==null || previous.optLong("revision")<v.optLong("revision")) writableDatabase.execSQL("INSERT OR REPLACE INTO views(id,dialog,document,stream) VALUES(?,?,?,?)",arrayOf(v.getString("id"),v.optString("dialog",session.getString("dialog")),v.toString(),id))
             }
@@ -180,7 +204,7 @@ internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelpe
         }.reversed() }
     @Synchronized fun saveChecks(id: String, checks: JSONArray) {
         writableDatabase.beginTransaction()
-        try { for(i in 0 until checks.length()) { val check=checks.getJSONObject(i); writableDatabase.execSQL("INSERT OR REPLACE INTO checks VALUES(?,?,?,?)",arrayOf(id,check.getLong("seq"),check.getString("version"),check.toString())) }; writableDatabase.setTransactionSuccessful() }
+        try { if(isDeleted(id)) return; for(i in 0 until checks.length()) { val check=checks.getJSONObject(i); writableDatabase.execSQL("INSERT OR REPLACE INTO checks VALUES(?,?,?,?)",arrayOf(id,check.getLong("seq"),check.getString("version"),check.toString())) }; writableDatabase.setTransactionSuccessful() }
         finally { writableDatabase.endTransaction() }
     }
     @Synchronized fun checks(id: String, first: Long, last: Long): JSONArray = readableDatabase.rawQuery("SELECT document FROM checks WHERE session=? AND seq>=? AND seq<=? ORDER BY seq",arrayOf(id,first.toString(),last.toString())).use { c -> JSONArray().also { a -> while(c.moveToNext()) a.put(JSONObject(c.getString(0))) } }

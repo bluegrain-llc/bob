@@ -36,6 +36,7 @@ class SavedReadingsDeviceTest {
     private var account = ""
     private var captureBytes = emptyMap<String,String>()
     private var olderLabel = ""
+    private var expectedRecordings = 1
     private val appearance get() = InstrumentationRegistry.getArguments().getString("savedReadingsAppearance") ?: "light"
 
     @Before fun fixture() {
@@ -79,7 +80,7 @@ class SavedReadingsDeviceTest {
                 GarageAidTheme(appearance) { Surface(Modifier.fillMaxSize()) { SavedReadingsWorkspace(prefs,{}) } }
             }
         }
-        compose.waitUntil(20000) { compose.onAllNodesWithText("5 saved records").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(20000) { compose.onAllNodesWithText("Mitsubishi Montero").fetchSemanticsNodes().isNotEmpty() }
     }
     private fun capture(name: String) {
         compose.waitForIdle(); instrumentation.waitForIdleSync()
@@ -104,21 +105,21 @@ class SavedReadingsDeviceTest {
         compose.onNodeWithText("Car: All cars").performClick()
         compose.onNodeWithText("Toyota Camry · 2020").performClick()
         compose.onNodeWithText("Apply").performClick()
-        compose.onNodeWithText("1 saved record").assertExists()
+        compose.onNodeWithText("Toyota Camry").assertExists(); compose.onAllNodesWithText("Mitsubishi Montero").assertCountEquals(0)
         click("Toyota Camry"); compose.onNodeWithText("Toyota Camry · 2020").assertExists(); capture("record")
-        back(); compose.onNodeWithText("1 saved record").assertExists()
+        back(); compose.onNodeWithText("Toyota Camry").assertExists(); compose.onAllNodesWithText("Mitsubishi Montero").assertCountEquals(0)
         compose.onNodeWithContentDescription("Filter saved readings, filters applied").performClick()
         compose.onNodeWithText("Car: Toyota Camry · 2020").performClick()
         compose.onNodeWithText("Mitsubishi Montero · 2002").performClick()
         compose.onNodeWithText("Cancel").performClick()
-        compose.onNodeWithText("1 saved record").assertExists(); compose.onNodeWithText("Toyota Camry").assertExists()
-        compose.onNodeWithText("Clear").performClick(); compose.onNodeWithText("5 saved records").assertExists()
+        compose.onNodeWithText("Toyota Camry").assertExists(); compose.onAllNodesWithText("Mitsubishi Montero").assertCountEquals(0)
+        compose.onNodeWithText("Clear").performClick(); compose.onNodeWithContentDescription("Filter saved readings").assertExists(); compose.onNodeWithText("Toyota Camry").assertExists()
         compose.onNodeWithContentDescription("Filter saved readings").performClick()
         compose.onNodeWithText("Car: All cars").performClick()
         compose.onNode(hasText("Unassigned car") and hasAnyAncestor(isPopup())).performClick()
         compose.onNodeWithText("Reading type: Snapshots and recordings").performClick(); compose.onNodeWithText("Recording").performClick()
         compose.onNodeWithText("Apply").performClick(); compose.onNodeWithText("No readings match").assertExists(); capture("no-matches")
-        click("Clear filters"); compose.onNodeWithText("5 saved records").assertExists()
+        click("Clear filters"); compose.onNodeWithContentDescription("Filter saved readings").assertExists(); compose.onNodeWithText("Toyota Camry").assertExists()
     }
     @Test fun exactSnapshotEvidenceAndSavedRecordingGraphsNeverReadOrUploadOnNavigation() {
         compose.onAllNodesWithText("Mitsubishi Montero")[0].performScrollTo().performClick()
@@ -143,13 +144,43 @@ class SavedReadingsDeviceTest {
         click("Engine speed"); compose.onNodeWithContentDescription("Show Engine speed as current value").assertExists(); capture("signal")
         assertNull(ObdMonitoringService.active.value)
     }
+    @Test fun deletionRequiresConfirmationAndRemovesOnlyTheSelectedLocalReading() {
+        val snapshotId = captures.savedCaptures().single { SavedReadingsModel.snapshot(it.first,it.second).carName == "Toyota Camry" }.first
+        click("Toyota Camry")
+        compose.onNodeWithContentDescription("Delete saved reading").performClick()
+        compose.onNodeWithText("Delete saved reading?").assertExists()
+        capture("delete-confirmation")
+        compose.onNode(hasText("Toyota Camry · 2020",substring = true) and hasAnyAncestor(isDialog())).assertExists()
+        compose.onNodeWithContentDescription("Cancel").performClick()
+        assertEquals(captureBytes,captures.savedCaptures().associate { it.first to it.second.toString() })
+        compose.onNodeWithContentDescription("Delete saved reading").performClick()
+        compose.onNodeWithContentDescription("Delete reading from device").performClick()
+        compose.waitUntil(20000) { compose.onAllNodesWithText("Saved readings").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText("Toyota Camry").assertCountEquals(0)
+        captureBytes = captureBytes - snapshotId
+        assertEquals(captureBytes,captures.savedCaptures().associate { it.first to it.second.toString() })
+
+        val recording = ObdTelemetry(context,account).use { it.sessions(all = true).getJSONObject(0) }
+        compose.onAllNodesWithText("Mitsubishi Montero")[1].performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Delete saved reading").performClick()
+        compose.onNodeWithContentDescription("Delete reading from device").performClick()
+        compose.waitUntil(20000) { compose.onAllNodesWithText("Saved readings").fetchSemanticsNodes().isNotEmpty() }
+        expectedRecordings = 0
+        ObdTelemetry(context,account).use { store ->
+            val id = recording.getString("id")
+            assertNull(store.session(id)); assertEquals(0,store.page(id).length())
+            assertTrue(store.isDeleted(id))
+            store.importSession(recording,org.json.JSONArray().put(JSONObject().put("seq",1)),org.json.JSONArray())
+            assertNull("Sync must not restore a deleted recording",store.session(id))
+        }
+    }
     @After fun preserveAndCleanOnlyFixture() {
         if(account.isBlank()) return
         try {
             assertEquals("Viewing must not replace or delete any saved capture",captureBytes,captures.savedCaptures().associate { it.first to it.second.toString() })
             assertEquals("Viewing must not upload or request interpretation",0,backend!!.requestCount)
             assertTrue("Viewing must not connect to an adapter",runCatching { adapter!!.accept().close(); false }.getOrElse { it is java.net.SocketTimeoutException })
-            ObdTelemetry(context,account).use { assertEquals(1,it.sessions(all = true).length()) }
+            ObdTelemetry(context,account).use { assertEquals(expectedRecordings,it.sessions(all = true).length()) }
         } finally {
             backend?.shutdown(); adapter?.close()
             val digest = MessageDigest.getInstance("SHA-256").digest(account.toByteArray()).joinToString("") { "%02x".format(it) }

@@ -112,6 +112,34 @@ class ObdTelemetryRecoveryDeviceTest {
         }
     }
 
+    @Test fun openingVersionSixHistoryKeepsDeletionsAndRecoversTheLastObservation() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val account = UUID.randomUUID().toString().replace("-", "")
+        val name = "obd-stream-${account.take(24)}.db"
+        val observed = "2026-12-11T03:59:00Z"
+        try {
+            context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { db ->
+                db.execSQL("CREATE TABLE sessions(id TEXT PRIMARY KEY,dialog TEXT NOT NULL,state TEXT NOT NULL,vehicle TEXT,local_state INTEGER NOT NULL DEFAULT 0)")
+                db.execSQL("CREATE TABLE samples(seq INTEGER NOT NULL,session TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(session,seq))")
+                db.execSQL("CREATE TABLE views(id TEXT PRIMARY KEY,dialog TEXT NOT NULL,document TEXT NOT NULL)")
+                db.execSQL("CREATE TABLE checks(session TEXT NOT NULL,seq INTEGER NOT NULL,version TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(session,seq,version))")
+                db.execSQL("CREATE TABLE deleted_sessions(id TEXT PRIMARY KEY)")
+                db.execSQL("INSERT INTO deleted_sessions VALUES('deleted')")
+                db.execSQL("INSERT INTO sessions VALUES('previous','dialog','monitoring',NULL,1)")
+                db.execSQL("INSERT INTO samples VALUES(1,'previous',?)", arrayOf(JSONObject().put("observed_at", observed).toString()))
+                db.version = 6
+            }
+            ObdTelemetry(context, account).use { store ->
+                assertTrue(store.isDeleted("deleted"))
+                val saved = store.savedReadingSummaries().single()
+                assertEquals("interrupted", saved.optString("state"))
+                assertEquals(observed, saved.optString("ended_at"))
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun legacyMigrationNeverClaimsOwnershipOfAnImportedSession() {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val account=UUID.randomUUID().toString().replace("-","")

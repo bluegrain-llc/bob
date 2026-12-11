@@ -17,6 +17,7 @@ import org.json.JSONObject
     private val context: Context, private val prefs: GarageAidPreferences, private val scope: CoroutineScope,
 ) {
     private val account = prefs.accountKey
+    private val settingsScope = prefs.obdScope
     private val guideInstance = java.util.UUID.randomUUID().toString()
     private var guideRevision = 0L
     var guideProposal by mutableStateOf<DongleGuideProposal?>(null); private set
@@ -39,7 +40,12 @@ import org.json.JSONObject
         adapter = legacyAdapter, host = prefs.obdHost, port = prefs.obdPort.toString(), baud = prefs.obdUsbBaud,
         receipt = if (legacyConfigured) DongleReceipt(prefs.obdTransport, legacyAdapter,
             prefs.obdBluetoothAddress, prefs.obdHost, prefs.obdPort.toString(), prefs.obdUsbBaud) else null)
-    var draft by mutableStateOf(DongleDraft.from(prefs.obdSetupDraft, legacy)); private set
+    private val restored = DongleDraft.from(prefs.obdSetupDraft, legacy)
+    // Legacy drafts were never applied. Migrate the active values, keeping unresolved OS intents.
+    private val direct = runCatching { JSONObject(prefs.obdSetupDraft).optBoolean("direct_settings") }.getOrDefault(false)
+    var draft by mutableStateOf(if (direct) restored else restored.copy(transport = legacy.transport, address = legacy.address,
+        adapter = legacy.adapter, host = legacy.host, port = legacy.port, baud = legacy.baud,
+        receipt = null, page = DonglePage.OVERVIEW, backStack = emptyList(), status = "", error = false)); private set
     var phone by mutableStateOf(TaskReadiness.bluetooth(context, draft.address)); private set
     var usbRows by mutableStateOf(emptyList<ObdUsbRow>()); private set
     var selectedUsb by mutableStateOf<ObdUsbRow?>(null); private set
@@ -55,19 +61,17 @@ import org.json.JSONObject
     val pendingPairAddress: String get() { pendingRevision; return prefs.obdPairingPending }
     val pairUnknown get() = pendingPairAddress.isNotBlank()
     val usbAllowed get() = selectedUsb?.let { chosen -> usbRows.any { it.identity == chosen.identity && it.profile != null && it.permitted } } == true
-    val ready get() = prefs.accountKey == account && dongleConfigurationReady(draft,
+    val ready get() = prefs.accountKey == account && prefs.obdScope == settingsScope && dongleConfigurationReady(draft,
         phone.power == BluetoothPower.ON, phone.paired, pairUnknown, usbAllowed, cxChecked == draft.address)
-    val savedCurrent get() = draft.receipt == DongleReceipt(draft.transport,
-        draft.adapter.ifBlank { DongleTransport.from(draft.transport).title }, draft.address, draft.host, draft.port, draft.baud)
-    val fingerprint get() = "${draft.target}|${selectedUsb?.identity}|$revision"
-    val retryIdentity get() = "${draft.target}|${selectedUsb?.identity?.toString().orEmpty()}"
+    val fingerprint get() = "$settingsScope|${draft.target}|${selectedUsb?.identity}|$revision"
+    val retryIdentity get() = (if (prefs.appView == AppView.WORKSHOP) "$settingsScope|" else "") + "${draft.target}|${selectedUsb?.identity?.toString().orEmpty()}"
     fun change(update: (DongleDraft) -> DongleDraft) {
-        check(prefs.accountKey == account) { "The account changed. Reopen dongle setup." }
+        check(prefs.accountKey == account && prefs.obdScope == settingsScope) { "The account changed. Reopen dongle setup." }
         val next = update(draft)
         if (next.target != draft.target) { revision++; cxChecked = null }
         if (next != draft) { guideRevision++; guideProposal = null }
+        prefs.applyObdConnection(next)
         draft = next
-        prefs.obdSetupDraft = next.json().toString()
     }
     fun navigate(page: DonglePage) { change { it.navigate(page) } }
     fun message(text: String, error: Boolean = false) { change { it.copy(status = text, error = error) } }
@@ -80,7 +84,7 @@ import org.json.JSONObject
         if (busy.isNotBlank()) return
         if (id != draft.transport) {
             selectedUsb = null; found = emptyList(); pairedDevices = emptyList(); scanStatus = ""; cxChecked = null; revision++
-            change { it.copy(transport = id, address = "", adapter = "", rateConfirmed = false,
+            change { it.copy(transport = id, address = "", adapter = "", usbSelected = null, rateConfirmed = true,
                 wifiAcknowledged = false, status = "", error = false) }
         }
         refresh()
@@ -92,7 +96,7 @@ import org.json.JSONObject
     }
     /** Observation only, including on OS return. Never resumes an interrupted action. */
     fun refresh() {
-        if (prefs.accountKey != account) return
+        if (prefs.accountKey != account || prefs.obdScope != settingsScope) return
         val previousRows = usbRows
         val previousPaired = pairedDevices
         val previous = phone
@@ -116,7 +120,7 @@ import org.json.JSONObject
     fun selectUsb(row: ObdUsbRow, advance: Boolean = true) {
         if (busy.isNotBlank() || row.profile == null) return
         selectedUsb = row; revision++
-        change { it.copy(adapter = row.label, rateConfirmed = false, status = "", error = false) }
+        change { it.copy(adapter = row.label, usbSelected = row.identity, rateConfirmed = true, status = "", error = false) }
         if (advance) navigate(DonglePage.USB_ACCESS)
     }
     fun selectBluetooth(row: ObdBluetoothDevice, advance: Boolean = true) {
@@ -131,11 +135,11 @@ import org.json.JSONObject
         job = scope.launch {
             try { block() }
             catch (cancelled: CancellationException) {
-                if (prefs.accountKey == account) message("Stopped waiting. Choices and evidence are kept. Check any uncertain Android result before another attempt.", true)
+                if (prefs.accountKey == account && prefs.obdScope == settingsScope) message("Stopped waiting. Choices and evidence are kept. Check any uncertain Android result before another attempt.", true)
                 throw cancelled
             } catch (e: Exception) {
                 ensureActive()
-                if (prefs.accountKey == account) message(if (e is ObdTransportException) e.message ?: "Connection failed. Check the adapter and try again." else e.userMessage("Connection failed. Your choices are kept."), true)
+                if (prefs.accountKey == account && prefs.obdScope == settingsScope) message(if (e is ObdTransportException) e.message ?: "Connection failed. Check the adapter and try again." else e.userMessage("Connection failed. Your choices are kept."), true)
             } finally { busy = ""; refresh() }
         }
     }
@@ -160,7 +164,7 @@ import org.json.JSONObject
         if (phone.power != BluetoothPower.ON || !BluetoothReadiness.validAddress(draft.address)) { navigate(DonglePage.ACCESS); return }
         val address = draft.address
         val ble = draft.transport == "ble"
-        if (!ble && phone.paired) { navigate(DonglePage.REVIEW); return }
+        if (!ble && phone.paired) { navigate(DonglePage.OVERVIEW); return }
         // Durable reservation precedes any Android effect, including BLE-triggered pairing.
         prefs.obdPairingPending = address; pendingRevision++
         operate(if (ble) "Checking the selected CX service…" else "Waiting for Android pairing…") {
@@ -168,11 +172,11 @@ import org.json.JSONObject
                 withContext(Dispatchers.IO) { ObdBluetoothConnector(context, address, true).open().use { /* No ELM or vehicle command. */ } }
                 cxChecked = address
             } else ObdBluetooth.pair(context, address)
-            check(prefs.accountKey == account)
+            check(prefs.accountKey == account && prefs.obdScope == settingsScope)
             prefs.obdPairingPending = ""; pendingRevision++
             message(if (ble) "CX service checked. The test connection was closed. A vehicle test opens a fresh connection only when you ask."
                 else "Android pairing confirmed. Vehicle communication has not been tested.")
-            navigate(DonglePage.REVIEW)
+            navigate(DonglePage.OVERVIEW)
         }
     }
     fun checkPairing() {
@@ -211,19 +215,10 @@ import org.json.JSONObject
             else -> "Android reports USB access not allowed. You can explicitly request access to your selected device."
         })
     }
-    fun save() {
-        refresh()
-        if (!ready) { message("Complete the connection steps before saving. No vehicle request started.", true); return }
-        val value = draft.copy(receipt = DongleReceipt(draft.transport, draft.adapter.ifBlank { DongleTransport.from(draft.transport).title },
-            draft.address, draft.host, draft.port, draft.baud), page = DonglePage.OVERVIEW, backStack = emptyList(),
-            status = "Connection settings saved. Vehicle communication has not been tested.", error = false)
-        check(prefs.accountKey == account)
-        prefs.saveObdConnection(value); draft = value
-        PhoneObdLink.releaseIfChanged(account, prefs.obdBluetoothAddress)
-    }
+
     fun connector(): ObdConnector {
         refresh()
-        check(ready && savedCurrent) { "Review and save dongle connection settings before a vehicle test." }
+        check(ready) { "Complete adapter access and connection settings before a vehicle test." }
         return when (draft.transport) {
             "tcp" -> ObdDrivers.connector(context, ObdDriverTarget("elm_tcp", host = draft.host, port = draft.port.toInt()))
             "usb" -> ObdDrivers.connector(context, ObdDriverTarget("elm_ftdi", usb = requireNotNull(selectedUsb).identity, baud = draft.baud))
@@ -246,17 +241,17 @@ import org.json.JSONObject
         }
         return snapshot().put("guide", JSONObject().put("token", guideToken).put("page", draft.page.name)
             .put("title", draft.page.title).put("explanation", dongleGuideExplanation(draft.page, draft.transport))
-            .put("draft", draft.json()).put("ready", ready).put("saved_current", savedCurrent)
+            .put("settings", draft.json()).put("ready", ready)
             .put("busy", busy).put("scan_status", scanStatus).put("devices", choices).put("allowed_operations", org.json.JSONArray(guideOperations()))
             .put("requestable_controls", org.json.JSONArray(guideControls()))
             .put("pending_confirmation", guideProposal?.label ?: JSONObject.NULL)
-            .put("contract", "One page change per question. Draft edits and navigation only; request_action proposes a visible control for the person to confirm. Never claim Android access, physical work, saving or vehicle communication without its actual result."))
+            .put("contract", "One page change per question. Explicitly requested valid settings take effect directly; request_action proposes a visible hardware control for the person to confirm. Never claim Android access, physical work or vehicle communication without its actual result."))
     }
     private fun guideOperations(): List<String> = listOf("status") + if (busy.isNotBlank()) emptyList() else
         listOf("back", "next") + when (draft.page) {
             DonglePage.OVERVIEW -> listOf("choose_transport", "edit_settings")
             DonglePage.TYPE -> listOf("choose_transport")
-            DonglePage.REVIEW, DonglePage.DETAILS -> listOf("edit_settings")
+            DonglePage.DETAILS -> listOf("edit_settings")
             DonglePage.DEVICES -> listOf("select_device")
             DonglePage.ENDPOINT -> listOf("set_endpoint")
             DonglePage.SERIAL -> listOf("set_baud")
@@ -269,8 +264,6 @@ import org.json.JSONObject
         DonglePage.PAIR -> if (pairUnknown) listOf("check_pairing") else if (phone.power == BluetoothPower.ON && BluetoothReadiness.validAddress(draft.address) && !ready) listOf("pair") else emptyList()
         DonglePage.USB_ACCESS -> if (draft.usbPending != null) listOf("check_usb") else if (selectedUsb != null && !usbAllowed) listOf("usb_access") else emptyList()
         DonglePage.NETWORK -> listOf("wifi_settings", "confirm_network")
-        DonglePage.SERIAL -> listOf("confirm_baud")
-        DonglePage.REVIEW -> if (ready) listOf("save") else emptyList()
         else -> emptyList()
     }
     fun invalidateGuideOwnership() { guideRevision++; guideProposal = null }
@@ -283,7 +276,7 @@ import org.json.JSONObject
         return proposal.action
     }
     fun guideAction(id: String, args: JSONObject): JSONObject {
-        check(prefs.accountKey == account)
+        check(prefs.accountKey == account && prefs.obdScope == settingsScope)
         require(args.length() == 4 && listOf("token", "operation", "value", "detail").all { args.opt(it) is String })
         val operation = args.getString("operation")
         if (operation == "status") return guideSnapshot()
@@ -292,7 +285,7 @@ import org.json.JSONObject
         check(operation in guideOperations()) { "This operation is unavailable on the current guide page." }
         val accepted = org.json.JSONArray(prefs.obdGuideActions)
         check((0 until accepted.length()).none { accepted.getString(it) == id }) { "This guide action was already accepted. Check the current page; it was not repeated." }
-        // Durable reservation precedes even draft navigation. No provider retry replays an accepted command.
+        // Durable reservation precedes even settings navigation. No provider retry replays an accepted command.
         prefs.obdGuideActions = org.json.JSONArray((0 until accepted.length()).map { accepted.getString(it) }.takeLast(127) + id).toString()
         val value = args.getString("value"); val detail = args.getString("detail")
         when (operation) {
@@ -306,7 +299,7 @@ import org.json.JSONObject
                 selectUsb(row)
             }
             "set_endpoint" -> { require(TaskReadiness.tcpConfigured(value, detail.toIntOrNull() ?: 0)); change { it.copy(host = value, port = detail) } }
-            "set_baud" -> { val baud = value.toInt(); require(baud in ObdUsbProfiles.baudRates); change { it.copy(baud = baud, rateConfirmed = false) } }
+            "set_baud" -> { val baud = value.toInt(); require(baud in ObdUsbProfiles.baudRates); change { it.copy(baud = baud, rateConfirmed = true) } }
             "enter_address" -> { require(BluetoothReadiness.validAddress(value)); change { it.copy(address = value.uppercase(), adapter = "Manually entered adapter") } }
             "edit_settings" -> navigate(when (value) {
                 "connection" -> DonglePage.TYPE
@@ -318,16 +311,15 @@ import org.json.JSONObject
             })
             "request_action" -> proposeGuideAction(value)
             "next" -> when (draft.page) {
-                DonglePage.OVERVIEW -> navigate(if (draft.receipt != null || draft.adapter.isNotBlank()) DonglePage.REVIEW else DonglePage.TYPE)
+                DonglePage.OVERVIEW -> navigate(if (draft.adapter.isNotBlank()) DonglePage.DETAILS else DonglePage.TYPE)
                 DonglePage.TYPE -> navigate(DonglePage.PHYSICAL)
                 DonglePage.PHYSICAL -> navigate(if (draft.bluetooth) DonglePage.ACCESS else if (draft.transport == "usb") DonglePage.DEVICES else DonglePage.NETWORK)
                 DonglePage.ACCESS -> if (phone.canScan) navigate(DonglePage.DEVICES) else proposeGuideAction("phone_access")
-                DonglePage.PAIR -> if (ready) navigate(DonglePage.REVIEW) else proposeGuideAction(if (pairUnknown) "check_pairing" else "pair")
+                DonglePage.PAIR -> if (ready) navigate(DonglePage.OVERVIEW) else proposeGuideAction(if (pairUnknown) "check_pairing" else "pair")
                 DonglePage.USB_ACCESS -> if (usbAllowed && draft.usbPending == null) navigate(DonglePage.SERIAL) else proposeGuideAction(if (draft.usbPending != null) "check_usb" else "usb_access")
-                DonglePage.SERIAL -> proposeGuideAction("confirm_baud")
+                DonglePage.SERIAL -> navigate(DonglePage.OVERVIEW)
                 DonglePage.NETWORK -> proposeGuideAction("confirm_network")
-                DonglePage.ENDPOINT -> { check(TaskReadiness.tcpConfigured(draft.host, draft.port.toIntOrNull() ?: 0)); navigate(DonglePage.REVIEW) }
-                DonglePage.REVIEW -> if (ready) proposeGuideAction("save") else navigate(unfinishedPage())
+                DonglePage.ENDPOINT -> { check(TaskReadiness.tcpConfigured(draft.host, draft.port.toIntOrNull() ?: 0)); navigate(DonglePage.OVERVIEW) }
                 DonglePage.ADDRESS -> { check(BluetoothReadiness.validAddress(draft.address)); navigate(DonglePage.PAIR) }
                 DonglePage.HELP, DonglePage.DETAILS -> back()
                 DonglePage.DEVICES -> error("Identify and select your own listed adapter before continuing.")

@@ -1,5 +1,39 @@
 # GarageAid product rules
 
+## UI copy — binding owner rule
+
+Keep routine task screens focused on their content and actions. Do not add
+redundant record counts, captions for a fixed default sort, explanatory footers
+that repeat visible metadata, or a sentence merely to explain an obvious page
+title. In list summaries, omit absent optional metadata instead of displaying
+placeholders such as “Time not recorded”; keep available dates and times.
+Do not add passive status-summary blocks such as “Adapter access / Needs
+attention” or “Vehicle replies / Not tested this visit”, or generic notices
+such as “Connection needs attention. Your saved settings are kept.” Show a
+specific actionable problem at the relevant control or operation instead.
+Preserve actionable errors, diagnostic unknown/incomplete states, source labels,
+consent and consequences, and the required illustrated setup explanations.
+See [DESIGN.md](DESIGN.md#ui-copy--binding-owner-rule).
+
+## Adapter settings — binding owner rule
+
+Adapter settings take effect when selected or entered as valid values. Do not
+add an unsaved-connection state, change summary, connection review or separate
+Save/Apply step. The Adapter overview contains connection settings and the
+vehicle-test entry, without a “Read once / Save a snapshot on this phone” action.
+OS consent, pairing, vehicle tests and reads remain separate explicit actions.
+This rule does not remove the mandatory review in first-run onboarding.
+
+## App views — binding owner rule
+
+Read [docs/design/app-views.md](docs/design/app-views.md) before changing task
+availability or adapter registration. Personal is for people working alone on
+their own cars: no clients, worklog, jobs or renamed maintenance history.
+Workshop has cars, clients, a worklog and reusable registered Adapters. Personal
+keeps the single Adapter flow. Switching views preserves data.
+
+## Setup and device behavior
+
 Read [docs/design/onboarding.md](docs/design/onboarding.md) before changing setup,
 voice providers, speech recognition, fallback, permissions or defaults. Its
 **Binding product rules** are mandatory owner requirements, including:

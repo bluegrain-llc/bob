@@ -10,6 +10,7 @@ const paths = {
   moon:'M20 14a8 8 0 0 1-10-10A9 9 0 1 0 20 14',
   sun:'M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1 1M18 18l1 1M5 19l1-1M18 6l1-1M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
   money:'M18 7H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H6M12 3v18',
+  trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7',
 };
 const icon = (name,extra='') => `<svg class="icon ${extra}" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name] || paths.info}"/></svg>`;
 const escape = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -45,13 +46,13 @@ function filterText() {
   return [filters.car!=='all'?cars[filters.car].name:'',filters.kind!=='all'?(filters.kind==='snapshot'?'Snapshots':'Recordings'):'',
     filters.period!=='all'?(filters.period==='today'?'Today':'Last 7 days'):'',filters.state!=='all'?(filters.state==='saved'?'Saved':'Interrupted'):''].filter(Boolean).join(' · ');
 }
-function header(title,back='',filter=false) {
+function header(title,back='',filter=false,remove=false) {
   const backLabel=back==='diagnostics'?'Back to Diagnostics':back.endsWith('/signals')?'Back to Signals':back.startsWith('record/')?'Back to saved reading':'Back to Saved readings';
-  return `<header class="app-bar"><button class="icon-button" data-go="${back}" aria-label="${backLabel}">${icon('back')}</button><h1 id="page-title" tabindex="-1">${title}</h1>${filter?`<button class="icon-button filter-button ${activeFilterCount()?'applied':''}" data-action="filter" aria-label="Filter saved readings${activeFilterCount()?`, ${activeFilterCount()} applied`:''}">${icon('filter')}</button>`:''}</header>`;
+  return `<header class="app-bar"><button class="icon-button" data-go="${back}" aria-label="${backLabel}">${icon('back')}</button><h1 id="page-title" tabindex="-1">${title}</h1>${filter?`<button class="icon-button filter-button ${activeFilterCount()?'applied':''}" data-action="filter" aria-label="Filter saved readings${activeFilterCount()?`, ${activeFilterCount()} applied`:''}">${icon('filter')}</button>`:''}${remove?`<button class="icon-button" data-action="delete" aria-label="Delete saved reading" title="Delete saved reading">${icon('trash')}</button>`:''}</header>`;
 }
 function list() {
   const items=visibleRecords();
-  let content=`<div class="list-meta"><strong>${items.length} saved ${items.length===1?'record':'records'}</strong><span>Newest first</span></div>`;
+  let content='';
   if(activeFilterCount()) content+=`<div class="applied-filters"><p>${escape(filterText())}</p><button class="text-button" data-action="clear">Clear</button></div>`;
   if(!items.length) {
     content+=demo==='empty'?`<section class="empty">${icon('snapshot')}<h2>No saved readings yet</h2><p>Snapshots and metric recordings will appear here with the car and time they were saved.</p><p class="secondary-copy">Collect readings from Diagnostics. Opening this page never starts a read.</p><button class="outline-button" data-go="diagnostics">Back to Diagnostics</button></section>`:
@@ -63,7 +64,7 @@ function list() {
       const car=cars[r.car];
       content+=`<button class="reading-row" data-go="record/${r.id}">${icon(r.kind)}<span><span class="reading-title">${car.name}</span><span class="reading-meta">${car.year?car.year+' · ':''}${r.time} · ${kindName(r)}</span>${r.state==='interrupted'?`<span class="interrupted">${icon('info')}Interrupted</span>`:''}<span class="reading-summary">${r.summary}</span></span>${icon('next','chevron')}</button>`;
     }
-    content+='</section><p class="list-note">Each record keeps its original car, time and ECU source.</p>';
+    content+='</section>';
   }
   return header('Saved readings','diagnostics',true)+`<main id="main">${content}</main>`;
 }
@@ -92,7 +93,7 @@ function summary(r) {
   body+=destination('Coverage',r.coverage,'info',root+'coverage');
   body+=destination('Running costs','Check which required inputs are available','money',root+'costs');
   if(r.kind==='recording') body+='<p class="list-note">Fault codes, freeze frames and readiness are captured in separate snapshots.</p>';
-  return header('Saved reading')+`<main id="main">${body}</main>`;
+  return header('Saved reading','',false,true)+`<main id="main">${body}</main>`;
 }
 function signalsFor(r) {
   const values=[{id:'rpm',name:'Engine speed',request:'010C',value:r.rpm,unit:'rpm'},
@@ -193,6 +194,20 @@ app.addEventListener('click',event=>{
     for(const key of Object.keys(filters)) form.elements[key].value=filters[key];
     dialog.showModal();
   } else if(action==='clear') { filters=defaults(); listScroll=0; render(); document.querySelector('[data-action="filter"]').focus(); announce(`${visibleRecords().length} saved records. Filters cleared.`); }
+  else if(action==='delete') {
+    const r=records.find(x=>x.id===route()[1]);
+    if(!r) return;
+    const car=cars[r.car];
+    document.querySelector('#delete-context').textContent=`${car.name}${car.year?' · '+car.year:''} · ${r.date} · ${r.time} · ${kindName(r)}`;
+    document.querySelector('#delete-reading').showModal();
+  }
+});
+document.querySelector('#cancel-delete').addEventListener('click',()=>document.querySelector('#delete-reading').close());
+document.querySelector('#confirm-delete').addEventListener('click',()=>{
+  const index=records.findIndex(x=>x.id===route()[1]);
+  if(index>=0) records.splice(index,1);
+  comparison=''; document.querySelector('#delete-reading').close(); go('');
+  announce('Sample reading deleted. Reload the draft to restore sample data.');
 });
 app.addEventListener('change',event=>{ if(event.target.id==='comparison') { comparison=event.target.value; render(); document.querySelector('#comparison').focus(); } });
 form.addEventListener('submit',event=>{

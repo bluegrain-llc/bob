@@ -342,6 +342,7 @@ class MainActivity : ComponentActivity() {
     private var queuedCommand: String? = null
 
     private fun navigate(destination: String) {
+        if (prefs.appView != AppView.WORKSHOP && destination in setOf("clients", "worklog", "adapters")) return
         if(destination in setOf("helper-name", "tts", "playback", "limits", "recognition", "server")) { setting = destination; return }
         if (destination == "obd-metrics" || destination.startsWith("obd-metrics:")) {
             metricSession = destination.substringAfter(':', "").takeIf { it.isNotBlank() }
@@ -390,8 +391,10 @@ class MainActivity : ComponentActivity() {
         if(page in setOf("app-view", "appearance", "devices")) preferenceEditorRevision++
         if (typing) { typing = false; return }
         val origin = activityOrigins.remove(pageHistory.size)
-        page = pageHistory.lastOrNull() ?: "home"
-        pageHistory = pageHistory.dropLast(1)
+        val history = if (prefs.appView == AppView.WORKSHOP) pageHistory else pageHistory.filterNot { it in setOf("clients", "worklog", "adapters") }
+        if (history.size != pageHistory.size) activityOrigins.clear()
+        page = history.lastOrNull() ?: "home"
+        pageHistory = history.dropLast(1)
         if (origin != null) {
             setting = origin.setting
             typing = origin.typing
@@ -532,7 +535,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(state.running, state.status) { if(state.running && (state.status.startsWith("Asleep") || state.status.startsWith("Listening"))) queuedCommand?.let { queuedCommand = null; awakeCommand(it) } }
         var pinned by rememberSaveable(page) { mutableStateOf(false) }
         var workbenchTask by remember(prefs.accountKey, page) { mutableStateOf("") }
-        val protected = page == "configuration" || page.startsWith("settings-") || workbenchTask.isNotBlank() || pinned || setting != null || showSettings || page in setOf("capture", "video-status", "app-view", "appearance", "permissions", "voice-settings", "advanced", "devices", "vehicles", "diagnostics", "saved-scans", "metrics", "activity-metrics", "obd-connection", "obd-bluetooth", "voice-check", "camera-recovery", "storage", "connections", "clients", "worklog")
+        val protected = page == "configuration" || page.startsWith("settings-") || workbenchTask.isNotBlank() || pinned || setting != null || showSettings || page in setOf("capture", "video-status", "app-view", "appearance", "permissions", "voice-settings", "advanced", "devices", "vehicles", "diagnostics", "saved-scans", "metrics", "activity-metrics", "obd-connection", "obd-bluetooth", "voice-check", "camera-recovery", "storage", "connections", "clients", "worklog", "adapters")
         val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
         DisposableEffect(page, protected, workbenchTask, lifecycle, prefs.accountKey) {
             val owner = prefs.accountKey
@@ -601,12 +604,8 @@ class MainActivity : ComponentActivity() {
                             "activity-metrics" -> key(openedObdSession) {
                                 ObdMetricsWorkspace(prefs, initialSession = openedObdSession, dismiss = ::goBack, openConnection = { navigate("obd-connection") })
                             }
-                            "obd-connection" -> ObdSettings(prefs, ::goBack, { navigate("vehicles") },
-                                openBluetooth = if (phoneActivities) ({ navigate("obd-bluetooth") }) else null) { id ->
-                                refreshFiles()
-                                metricSession = ObdTelemetry(this@MainActivity,prefs.accountKey).use { it.views(id).lastOrNull()?.optString("session_id") }
-                                navigate("metrics")
-                            }
+                            "obd-connection", "adapters" -> ObdSettings(prefs, ::goBack, { navigate("vehicles") },
+                                openBluetooth = if (phoneActivities) ({ navigate("obd-bluetooth") }) else null)
                             "obd-bluetooth" -> PhoneBluetoothPage(prefs, ::goBack, { navigate("obd-connection") })
                             "voice-check", "camera-recovery", "storage", "connections" -> SettingSheet(page, state, ::goBack)
                             "devices" -> DevicesScreen(state)
@@ -763,14 +762,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (key == "obd") {
-            ObdSettings(prefs, dismiss = { setting = null }, openVehicles = { setting = "vehicle-picker" }, readStarted = { id ->
-                setting = null
-                GarageAidRuntime.state.update { it.copy(selectedDialog = id) }
-                refreshFiles()
-                navigate("dialog")
-                metricSession = ObdMonitoringService.active.value ?: ObdTelemetry(this@MainActivity,prefs.accountKey).use { store -> store.views(id).lastOrNull()?.optString("session_id") }
-                setting = "obd-metrics"
-            })
+            ObdSettings(prefs, dismiss = { setting = null }, openVehicles = { setting = "vehicle-picker" })
             return
         }
         if (key == "vehicle-picker") {

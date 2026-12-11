@@ -62,7 +62,7 @@ internal enum class AccessStatus(val label: String) {
     } else PermissionAccessRow("Camera", "One permission for photos, video and VIN scanning.", Manifest.permission.CAMERA, R.drawable.ui_photo, enabled)
 }
 
-@Composable internal fun BluetoothAccessRow(enabled: Boolean = true) {
+@Composable internal fun BluetoothAccessRow(enabled: Boolean = true, onAccess: (() -> Unit)? = null) {
     val context = LocalContext.current
     val revision = readinessRevision()
     val phone = remember(revision) { TaskReadiness.bluetooth(context, "") }
@@ -72,7 +72,7 @@ internal enum class AccessStatus(val label: String) {
         else -> AccessStatus.NEEDED
     }
     DeviceAccessRow("Bluetooth", "Nearby-device access and radio availability. Pairing and vehicle communication are separate.", status, R.drawable.ui_bluetooth, enabled) {
-        openRecoverySettings(context, when {
+        if (onAccess != null) onAccess() else openRecoverySettings(context, when {
             phone.power == BluetoothPower.PERMISSION_REQUIRED || !phone.scanPermission -> Settings.ACTION_APPLICATION_DETAILS_SETTINGS
             phone.locationEnabled == false -> Settings.ACTION_LOCATION_SOURCE_SETTINGS
             else -> Settings.ACTION_BLUETOOTH_SETTINGS

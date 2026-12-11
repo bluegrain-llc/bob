@@ -31,6 +31,8 @@ class SavedReadingsModelTest {
         assertEquals(before,raw.toString())
         assertEquals("Unassigned car",SavedReadingsModel.snapshot("two",capture(emptyList(),"unassigned")).carName)
         assertNull(SavedReadingsModel.snapshot("three",capture(emptyList())).time)
+        assertEquals("",SavedReadingsModel.date(null))
+        assertEquals("",SavedReadingsModel.group(null))
     }
     @Test fun corruptAndLegacyCapturesRemainVisibleWithUnknownState() {
         assertEquals("unavailable",SavedReadingsModel.snapshot("bad",null).state)

@@ -26,6 +26,6 @@ import kotlinx.coroutines.withContext
         SettingRow(R.drawable.ui_metrics_graph, "Metrics", "Live signals, graphs and recording", { navigate("obd-metrics") }, enabled = loaded)
         HorizontalDivider()
         WorkbenchRow("Saved readings", "Signals, fault evidence, readiness and comparisons") { navigate("saved-scans") }
-        WorkbenchRow("Adapter", "Connect a dongle, test the connection and save a snapshot") { navigate("obd-connection") }
+        WorkbenchRow(if (prefs.appView == AppView.WORKSHOP) "Adapters" else "Adapter", "Connection settings and vehicle test") { navigate(if (prefs.appView == AppView.WORKSHOP) "adapters" else "obd-connection") }
     }
 }

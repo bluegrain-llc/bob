@@ -249,7 +249,7 @@ internal object UiFilesystem {
         val result = JSONObject().put("path", target).put("current_path", now.path).put("revision", now.revision)
         val static = definitions(checkNotNull(activity.get())).filter { entry ->
             val openPath = entry.getString("open_path")
-            prefs.appView == AppView.WORKSHOP || !openPath.startsWith("/clients")
+            prefs.appView == AppView.WORKSHOP || listOf("/clients", "/worklog", "/adapters").none { openPath == it || openPath.startsWith("$it/") }
         }
         val directories = pages.map { pageJson(it, it.path == now.path) } + locations.values.filter { it.first.startsWith(now.path.substringBeforeLast('/', "")) }
             .map { (p,d) -> JSONObject().put("path",p).put("name",p.substringAfterLast('/')).put("type","directory").put("description",d).put("mounted",p == now.path).put("can_open",false) }

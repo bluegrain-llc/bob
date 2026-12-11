@@ -77,7 +77,7 @@ class ObdVehicleContextDeviceTest {
             VehicleStore(context,account).saveVehicles(listOf(vehicle))
             prefs.workingVehicleId = vehicle.id
             val receipt=DongleReceipt("tcp","Saved test adapter","","127.0.0.1","35000",115200)
-            prefs.saveObdConnection(DongleDraft(transport="tcp",adapter=receipt.adapter,host=receipt.host,port=receipt.port,wifiAcknowledged=true,receipt=receipt))
+            prefs.applyObdConnection(DongleDraft(transport="tcp",adapter=receipt.adapter,host=receipt.host,port=receipt.port,wifiAcknowledged=true,receipt=receipt))
             LocalLibrary(context,prefs).use { library ->
                 val dialog=library.newSession("Native evidence preview"); prefs.selectedDialog=dialog.id
                 ObdTelemetry(context,account).use { store ->

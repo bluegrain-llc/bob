@@ -131,12 +131,14 @@ internal object ObdTelemetryActions {
             if(ObdMonitoringService.active.value==null) {
                 // Resolve only for an explicit read. Keep a saved device selected;
                 // the CX-profile correction uses Classic on that same address.
-                val automatic = if (ObdBluetooth.permitted(context)) ObdDrivers.classicReadCandidate(
+                val automatic = if (ObdBluetooth.permitted(context) && (prefs.appView != AppView.WORKSHOP || prefs.obdBluetoothAddress.isNotBlank())) ObdDrivers.classicReadCandidate(
                     prefs.obdTransport, prefs.obdBluetoothAddress, prefs.obdHost, prefs.obdPairingPending.isNotBlank(),
                     runCatching { ObdBluetooth.paired(context) }.getOrDefault(emptyList()), ObdDrivers.catalog(context)) else null
                 val needsSetup=automatic == null && when(prefs.obdTransport) {
                     "classic","ble" -> !ObdBluetooth.permitted(context) || prefs.obdBluetoothAddress.isBlank()
-                    "usb" -> ObdUsb.inventory(context).count { it.profile!=null && it.permitted }!=1
+                    "usb" -> ObdUsb.inventory(context).filter { it.profile!=null && it.permitted }.let { rows ->
+                        if (prefs.appView == AppView.WORKSHOP || prefs.obdUsbIdentity != null) rows.none { it.identity == prefs.obdUsbIdentity } else rows.size != 1
+                    }
                     "tcp" -> prefs.obdPort !in 1..65535 || !Regex("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}").matches(prefs.obdHost) || prefs.obdHost.split('.').any { it.toIntOrNull() !in 0..255 }
                     else -> true
                 }
