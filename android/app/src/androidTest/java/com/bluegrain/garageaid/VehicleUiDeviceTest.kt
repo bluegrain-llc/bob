@@ -175,8 +175,10 @@ class VehicleUiDeviceTest {
         }
         find(By.desc("Select Toyota Camry"))
         assertEquals("Recreation retains selection", second.id, prefs.workingVehicleId)
-        top(); find(By.desc("Car actions")).click(); tap("Sync cars")
-        find(By.text("Sync cars?")); shot("sync-consent"); tap("Cancel")
+        top()
+        assertFalse(device.hasObject(By.desc("Car actions")))
+        assertFalse(device.hasObject(By.text("Sync cars")))
+        shot("cars-without-sync")
         find(By.desc("Select Toyota Camry")).click()
         assertEquals("Tapping the active car clears selection", "", prefs.workingVehicleId)
         assertFalse(device.hasObject(By.text("No car")))

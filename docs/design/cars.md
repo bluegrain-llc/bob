@@ -25,7 +25,7 @@ English-first product and design records; that unrelated prose drift is unchange
 
 ## Roster and knowledge
 
-The Cars bar exposes **Add car** and a menu for **Sync cars**. Each nonexpandable
+The Cars bar exposes **Add car** at the far right, without a sync action or overflow menu. Each nonexpandable
 row has a 64dp minimum height, an identity selection toggle, a 48dp Edit icon
 and a 48dp knowledge status icon. Identity shows make/model and year followed by
 the full VIN when present; metadata wraps rather than truncating the VIN.

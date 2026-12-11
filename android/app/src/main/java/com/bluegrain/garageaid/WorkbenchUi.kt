@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 import java.util.UUID
@@ -39,7 +40,10 @@ import java.util.UUID
     var error by remember(account) { mutableStateOf("") }
     var route by rememberSaveable(account, root) { mutableStateOf("") }
     var selected by rememberSaveable(account, root) { mutableStateOf("") }
-    var search by rememberSaveable(account, root) { mutableStateOf("") }
+    var clientNameFilter by rememberSaveable(account, root) { mutableStateOf("") }
+    var clientPhoneFilter by rememberSaveable(account, root) { mutableStateOf("") }
+    var clientEmailFilter by rememberSaveable(account, root) { mutableStateOf("") }
+    var showClientFilters by rememberSaveable(account, root) { mutableStateOf(false) }
     var filter by rememberSaveable(account, root) { mutableStateOf("All") }
     DisposableEffect(account, root, route) { onTaskChanged(route); onDispose { onTaskChanged("") } }
     if(route.isNotEmpty()) UiLocation("${UiFilesystem.basePath()}/$route", when(route) {
@@ -60,7 +64,7 @@ import java.util.UUID
         "client-form" -> if(doc.clients.any { it.id == selected }) "client" else ""
         "job-status", "entry", "job-form" -> if(doc.jobs.any { it.id == selected }) "job" else ""
         else -> ""
-    }; search = "" }
+    } }
     androidx.activity.compose.BackHandler(route.isNotEmpty()) { back() }
     fun openJob(id: String) { selected = id; route = "job" }
     fun save(changeDocument: (WorkshopDocument) -> WorkshopDocument) { try { check(prefs.accountKey == account); doc = store.update(changeDocument); error = ""; route = "" } catch (_: Exception) { error = "Could not save. Check the fields and try again. Your draft is kept." } }
@@ -69,9 +73,25 @@ import java.util.UUID
     fun carLabel(id: String) = cars.firstOrNull { it.id == id }?.let { "${it.year} ${it.name}" } ?: "No car assigned"
     fun clientLabel(id: String) = doc.clients.firstOrNull { it.id == id }?.name ?: "No client assigned"
     @Composable fun JobRow(j: WorkshopJob) = WorkbenchRow(j.title, "${j.status} · ${carLabel(j.carId)}${if (workshop) " · ${clientLabel(j.clientId)}" else ""}") { openJob(j.id) }
+    val activeClientFilters = listOf(clientNameFilter, clientPhoneFilter, clientEmailFilter).count { it.isNotBlank() }
+    if (showClientFilters && root == "clients" && route.isEmpty()) ClientFiltersDialog(
+        clientNameFilter, clientPhoneFilter, clientEmailFilter,
+        onDismiss = { showClientFilters = false },
+        onApply = { name, phone, email ->
+            clientNameFilter = name.trim(); clientPhoneFilter = phone.trim(); clientEmailFilter = email.trim()
+            showClientFilters = false
+        },
+    )
     Column(Modifier.fillMaxSize()) {
         if (route.isNotEmpty()) PageBar(when(route) { "client" -> "Client"; "client-cars" -> "Linked cars"; "client-history" -> "Client work history"; "job-status" -> "Job status"; "client-form" -> "Client details"; "job" -> if(workshop) "Job" else "Maintenance record"; "job-form" -> if(workshop) "Job details" else "Maintenance record"; else -> "Work entry" }, ::back)
-        else if(root != "home") PageBar(if(root == "clients") "Clients" else if(workshop) "Worklog" else "Maintenance history", onBack)
+        else if(root == "clients") PageBar("Clients", onBack) {
+            TaskAction({ showClientFilters = true }, Modifier.semantics {
+                stateDescription = if (activeClientFilters == 0) "No filters applied" else "$activeClientFilters filters applied"
+            }, label = "Filter clients", icon = R.drawable.ui_filter)
+            Spacer(Modifier.width(8.dp))
+            TaskAction({ selected = ""; route = "client-form" }, label = "Add client", primary = true)
+        }
+        else if(root != "home") PageBar(if(workshop) "Worklog" else "Maintenance history", onBack)
         Column(Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (error.isNotBlank()) { Text(error, color = MaterialTheme.colorScheme.error); TaskAction(::reload, label = "Try again", primary = false) }
             when (route) {
@@ -143,10 +163,15 @@ import java.util.UUID
                 }
                 else -> when(root) {
                     "clients" -> {
-                        TaskAction({ selected = ""; route = "client-form" }, label = "Add client", primary = true)
-                        OutlinedTextField(search, { search = it }, label = { Text("Search clients") }, modifier = Modifier.fillMaxWidth())
-                        val matches = doc.clients.filter { it.name.contains(search, true) }
-                        if(matches.isEmpty()) Text("No clients found. Add a client or try another name.")
+                        if (activeClientFilters > 0) Text("Filters applied: " + listOfNotNull(
+                            clientNameFilter.takeIf { it.isNotBlank() }?.let { "Name: $it" },
+                            clientPhoneFilter.takeIf { it.isNotBlank() }?.let { "Phone: $it" },
+                            clientEmailFilter.takeIf { it.isNotBlank() }?.let { "Email: $it" },
+                        ).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                        val matches = doc.clients.filter {
+                            it.name.contains(clientNameFilter, true) && it.phone.contains(clientPhoneFilter, true) && it.email.contains(clientEmailFilter, true)
+                        }
+                        if(matches.isEmpty()) Text(if (activeClientFilters > 0) "No clients match these filters. Change or clear the filters to see more clients." else "No clients yet. Add a client to get started.")
                         matches.forEach { c -> WorkbenchRow(c.name, "${doc.carClients.values.count { it == c.id }} cars · ${c.phone.ifBlank { "No phone saved" }}") { selected = c.id; route = "client" } }
                     }
                     "worklog" -> {
@@ -170,6 +195,27 @@ import java.util.UUID
             }
         }
     }
+}
+
+@Composable private fun ClientFiltersDialog(name: String, phone: String, email: String, onDismiss: () -> Unit, onApply: (String, String, String) -> Unit) {
+    var draftName by rememberSaveable { mutableStateOf(name) }
+    var draftPhone by rememberSaveable { mutableStateOf(phone) }
+    var draftEmail by rememberSaveable { mutableStateOf(email) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Filter clients") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Match all filled fields. Leave a field empty to include any value.")
+                OutlinedTextField(draftName, { draftName = it.take(160) }, label = { Text("Name contains") }, singleLine = true, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Name contains" })
+                OutlinedTextField(draftPhone, { draftPhone = it.take(160) }, label = { Text("Phone contains") }, singleLine = true, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Phone contains" })
+                OutlinedTextField(draftEmail, { draftEmail = it.take(160) }, label = { Text("Email contains") }, singleLine = true, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Email contains" })
+                TaskAction({ onApply("", "", "") }, label = "Clear filters", icon = R.drawable.ui_close)
+            }
+        },
+        confirmButton = { TaskAction({ onApply(draftName, draftPhone, draftEmail) }, label = "Apply filters", primary = true, icon = R.drawable.ui_check) },
+        dismissButton = { TaskAction(onDismiss, label = "Cancel") },
+    )
 }
 
 @Composable internal fun WorkbenchRow(title: String, detail: String, onClick: () -> Unit) {

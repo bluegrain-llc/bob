@@ -17,7 +17,15 @@ OWN-WORLD: Inherit GarageAid's Material cobalt/slate roles, native type, 48dp ta
 
 STORY: Choose and reorder metrics, toggle individual Current/Graph presentations, inspect history with one shared cursor, and open source/sample details. A single recording button/icon identifies OBD recording state and starts or stops acquisition explicitly.
 
-FIRST VIEWPORT: Compact native app bar with Back and the persistent recording control; view and Live/History selectors; selected readings immediately below. No Read once or Start monitoring buttons. Signature interaction: a historical cursor updates every widget together without filling missing evidence; drag handles and accessible move actions persist widget order.
+FIRST VIEWPORT: Compact native app bar with Back and the persistent recording control; full-width Diagnostics-style SettingRow buttons for Selected metrics, Warm-up, Fuel & air and Electrical, followed by live readings. Read and monitor always opens Live without Live/History selectors; explicit saved-recording links retain inspection access. Type rows have the same leading icon, title, supporting text, trailing arrow and separator as Diagnostics; they grow with text scale and scroll with content. Each widget reserves its Current/Graph geometry, labels and source notices even without data or during decoder holds. No Read once or Start monitoring buttons. Signature interaction: a historical cursor updates every widget together without filling missing evidence; drag handles and accessible move actions persist widget order.
+
+Owner refinement verification: regular buttons and stable widget dimensions pass
+native layout checks in light/phone and dark/tablet emulator configurations,
+including 280/400/720dp widths and 100/130/200% text. Text-fitting assertions cover
+large pressure values and long metric names. The complete phone metrics flow,
+six JVM projection tests, debug builds and lint pass. Rendered captures and test
+logs are retained locally under `artifacts/metrics-stable-layout/`. This
+refinement was not installed on the physical phone.
 
 FORM: seed: none (pinned). Owner approved the browser draft, then requested “minimal gap and border between widgets”, “move widgets around”, and a “separate single simple widget that shows status of recording and allows to stop/start it”, “like a button or icon”.
 

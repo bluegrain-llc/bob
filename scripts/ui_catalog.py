@@ -18,6 +18,7 @@ PAGES = {
     'DialogNavigation.kt': '/shared', 'GarageAidUi.kt': '/shared', 'MainActivity.kt': '/shared',
     'ObdDataView.kt': '/diagnostics', 'ObdDongleSetup.kt': '/diagnostics/adapter',
     'ObdEvidence.kt': '/diagnostics/saved-readings', 'ObdMetricsWorkspace.kt': '/diagnostics/metrics',
+    'SavedReadingsWorkspace.kt': '/diagnostics/saved-readings', 'SavedCaptureTransfer.kt': '/diagnostics/saved-readings',
     'ObdObservations.kt': '/diagnostics/saved-readings', 'ObdReports.kt': '/diagnostics/saved-readings',
     'ObdSettings.kt': '/diagnostics/adapter', 'ObdSetupHelp.kt': '/diagnostics/adapter',
     'RecoveryUi.kt': '/shared', 'SettingsUi.kt': '/settings', 'SetupGuide.kt': '/setup', 'UiFilesystem.kt': None,

@@ -12,6 +12,12 @@ import java.util.UUID
 internal class ObdCaptureStore(private val directory: File, private val vehicleStore: VehicleStore = VehicleStore(directory)) {
     constructor(context: Context, account: String) : this(File(context.filesDir, "obd/${digest(account.toByteArray())}"), VehicleStore(context, account))
     private val pending get() = AtomicFile(File(directory, "pending.json"))
+    /** Enumerate immutable captures only; pending/upload/retry files are not additional readings. */
+    fun savedCaptures(): List<Pair<String, JSONObject?>> = directory.listFiles().orEmpty()
+        .map { it.name.removeSuffix(".bak") }.filter { Regex("[a-f0-9]{64}\\.json").matches(it) }.distinct()
+        .map { name -> name.removeSuffix(".json") to runCatching {
+            JSONObject(AtomicFile(File(directory, name)).openRead().use { it.readBytes().toString(Charsets.UTF_8) })
+        }.getOrNull() }
     // Compatibility entry points; vehicle management owns its independent store.
     fun vehicles(): List<ObdVehicle> = vehicleStore.vehicles()
     fun saveVehicles(vehicles: List<ObdVehicle>) = vehicleStore.saveVehicles(vehicles)

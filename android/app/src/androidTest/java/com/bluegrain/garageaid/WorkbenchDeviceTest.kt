@@ -19,16 +19,16 @@ class WorkbenchDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
     private val device get() = UiDevice.getInstance(instrumentation)
-    private fun node(selector: BySelector): UiObject2 {
+    private fun node(vararg selectors: BySelector): UiObject2 {
         val end = SystemClock.elapsedRealtime() + 8000
         do {
-            device.wait(Until.findObject(selector), 250)?.let { return it }
+            for(selector in selectors) device.wait(Until.findObject(selector), 250)?.let { return it }
             device.findObjects(By.scrollable(true)).firstOrNull()?.scroll(Direction.DOWN, .7f)
         } while(SystemClock.elapsedRealtime() < end)
-        error("Missing native workbench control: $selector")
+        error("Missing native workbench control: ${selectors.toList()}")
     }
     private fun tap(text: String) {
-        val item = node(By.text(text))
+        val item = node(By.text(text), By.desc(text))
         val target = generateSequence(item) { it.parent }.firstOrNull { it.isClickable } ?: item
         assertTrue("Control must be enabled: $text", target.wait(Until.enabled(true), 8000))
         target.click(); device.waitForIdle()
@@ -101,6 +101,52 @@ class WorkbenchDeviceTest {
         }
     }
 
+    @Test fun clientFiltersApplyCancelClearAndKeepAddAtTheRight() = fixture { prefs ->
+        tap("Workshop")
+        val clients = listOf(
+            WorkshopClient(UUID.randomUUID().toString(), "Avery Example", phone = "555 0100", email = "avery@example.com"),
+            WorkshopClient(UUID.randomUUID().toString(), "Jordan Example", phone = "555 0200", email = "jordan@workshop.com"),
+            WorkshopClient(UUID.randomUUID().toString(), "Morgan Sample", phone = "555 0300", email = "morgan@example.com"),
+        )
+        WorkshopStore(context, prefs.accountKey).update { it.copy(clients = clients) }
+        fun action(label: String) {
+            val item = node(By.desc(label))
+            val target = generateSequence(item) { it.parent }.firstOrNull { it.isClickable } ?: item
+            target.click(); device.waitForIdle()
+        }
+        navigate("clients"); node(By.text("Avery Example"))
+        assertFalse(device.hasObject(By.text("Search clients")))
+        val add = node(By.desc("Add client")).visibleBounds
+        val filters = node(By.desc("Filter clients")).visibleBounds
+        assertTrue("Add belongs at the far right", add.centerX() > device.displayWidth * .8)
+        assertTrue("Filters precede Add", filters.right <= add.left)
+        shot("clients-filters-clear")
+        action("Filter clients")
+        field("Name contains", "EXAMPLE")
+        field("Phone contains", "0100")
+        field("Email contains", "EXAMPLE.COM")
+        shot("clients-filter-dialog")
+        action("Apply filters"); node(By.text("Avery Example"))
+        assertFalse(device.hasObject(By.text("Jordan Example")))
+        assertFalse(device.hasObject(By.text("Morgan Sample")))
+        shot("clients-filtered")
+        tap("Avery Example"); node(By.text("Linked cars")); device.pressBack(); device.waitForIdle()
+        node(By.text("Avery Example")); assertFalse(device.hasObject(By.text("Jordan Example")))
+        action("Filter clients"); field("Name contains", "missing"); action("Cancel")
+        node(By.text("Avery Example"))
+        action("Filter clients"); field("Name contains", "missing"); action("Apply filters")
+        node(By.textStartsWith("No clients match these filters.")); shot("clients-filter-empty")
+        action("Filter clients"); action("Clear filters")
+        clients.forEach { node(By.text(it.name)) }
+        action("Add client"); node(By.desc("Save client")); device.pressBack(); device.waitForIdle()
+        navigate("vehicles"); node(By.text("Add car"), By.desc("Add car"))
+        assertFalse(device.hasObject(By.desc("Car actions")))
+        assertFalse(device.hasObject(By.text("Sync cars"))); shot("cars-without-sync")
+        navigate("diagnostics"); node(By.text("Read and monitor"))
+        assertFalse(device.hasObject(By.desc("Choose a car (recommended)")))
+        assertFalse(device.hasObject(By.desc("Change car for next session"))); shot("diagnostics-without-car-picker")
+    }
+
     @Test fun personalAndWorkshopUseRealFormsAndKeepDataAcrossViewSwitches() = fixture { prefs ->
         node(By.text("How will you use GarageAid?")); shot("choose-view")
         tap("Personal"); node(By.text("Cars")); shot("personal-home")
@@ -111,7 +157,7 @@ class WorkbenchDeviceTest {
         node(By.text("Read VIN from image")); shot("car-form")
         navigate("configuration"); tap("App view"); tap("Workshop")
         node(By.text("Clients")); shot("workshop-home")
-        navigate("vehicles"); node(By.text("Add car")); tap("Save car")
+        navigate("vehicles"); node(By.text("Add car"), By.desc("Add car")); tap("Save car")
         assertEquals("Civic", VehicleStore(context,prefs.accountKey).vehicles().single().model)
         navigate("clients"); tap("Add client"); field("Name", "Avery"); tap("Save client")
         node(By.text("Avery")); shot("client")
@@ -127,7 +173,7 @@ class WorkbenchDeviceTest {
         navigate("library"); node(By.text("Conversations")); shot("library")
     }
     @Test fun assistantUsesTheSameFormAndRespectsProtectedReadingAndDraftRevisions() = fixture(true) { prefs ->
-        tap("Personal"); node(By.text("Talk")); prefs.aiAccess = true
+        tap("Personal"); node(By.desc("Talk")); prefs.aiAccess = true
         navigate("diagnostics"); node(By.text("Read and monitor"))
         val draftStore = VinEntryStore(context,prefs.accountKey)
         val initial = draftStore.revision
@@ -138,7 +184,7 @@ class WorkbenchDeviceTest {
         assertEquals(1,WorkbenchActions.execute(context,prefs,"vehicles.list",JSONObject(),"List my cars").getLong("draft_revision") - initial)
         assertThrows(IllegalStateException::class.java) { WorkbenchActions.execute(context,prefs,"vehicles.save",JSONObject().put("draft_revision",initial),"Save car") }
         WorkbenchActions.execute(context,prefs,"app.navigate",JSONObject().put("destination","vehicles"),"Open Cars")
-        node(By.text("Add car"))
+        node(By.text("Add car"), By.desc("Add car"))
         repeat(4) { device.findObjects(By.scrollable(true)).firstOrNull()?.scroll(Direction.UP,.8f) }
         node(By.text("Toyota")); shot("assisted-car-form")
         assertFalse(device.hasObject(By.text("Assistant"))); assertFalse(device.hasObject(By.text("Paste")))
@@ -184,7 +230,7 @@ class WorkbenchDeviceTest {
     @Test fun focusedHomeKeepsEveryTaskReachableWithoutBottomNavigation() = fixture { prefs ->
         tap("Workshop")
         node(By.text("Clients"))
-        assertFalse(device.hasObject(By.text("GarageAid")))
+        assertFalse(device.hasObject(By.text("GarageAid").pkg(context.packageName)))
         assertFalse(device.hasObject(By.text("Home")))
         assertFalse(device.hasObject(By.text("Your workshop.")))
         assertFalse(device.hasObject(By.text("New job")))
@@ -197,7 +243,7 @@ class WorkbenchDeviceTest {
             assertSharedToolbar(back = true)
             assertFalse(device.hasObject(By.text("Home")))
             if(title == "Diagnostics") {
-                tap("Saved readings"); node(By.text("OBD evidence"))
+                tap("Saved readings"); node(By.text("Saved readings"))
                 node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
                 node(By.text("Read and monitor"))
             }
@@ -240,7 +286,7 @@ class WorkbenchDeviceTest {
         navigate("library", explicit = false)
         node(By.text("Library")); node(By.desc("Pin UI")).click(); device.waitForIdle()
         navigate("vehicles")
-        node(By.text("Add car")); node(By.desc("Pin UI"))
+        node(By.text("Add car"), By.desc("Add car")); node(By.desc("Pin UI"))
         assertFalse(device.hasObject(By.text("Stay here")))
         assertFalse(device.hasObject(By.text("Staying here")))
         node(By.desc("Configuration")).click(); node(By.text("Configuration")); node(By.desc("Pin UI"))
@@ -291,7 +337,7 @@ class WorkbenchDeviceTest {
         val kept = WorkbenchActions.execute(context,prefs,"app.navigate",JSONObject().put("destination","vehicles"),"List my cars in the background")
         assertFalse(kept.getBoolean("opened")); node(By.text("Protected worklog draft"))
         WorkbenchActions.execute(context,prefs,"app.navigate",JSONObject().put("destination","vehicles"),"Open Cars")
-        node(By.text("Add car"))
+        node(By.text("Add car"), By.desc("Add car"))
         assertEquals("Protected worklog draft",WorkshopStore(context,prefs.accountKey).load().draft("job:new").getString("title"))
     }
 

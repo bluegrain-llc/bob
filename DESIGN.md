@@ -337,6 +337,26 @@ Latest readings resumes the current window. Decoder disagreements appear as
 explicit notices while preserving original observations.
 See [the shared-view contract](docs/design/obd-shared-views.md).
 
+Saved readings lists retained snapshots and metric recordings newest first,
+grouped by collection date, with original car, time and ECU context. Its filter
+dialog combines car, reading type, date and collection state; Apply, Cancel and
+Clear preserve predictable list navigation. Record pages expose fault evidence,
+freeze frames, readiness, signals, source-compatible comparisons, coverage and
+honest running-cost input limits. Opening a record never acquires or uploads.
+Interpretation requires explicit upload consent for that exact snapshot, with
+status reconciliation after an uncertain result. Existing captures remain in
+place. See [Saved readings](docs/design/saved-readings.md).
+
+The native Read and monitor workspace exposes Selected metrics, Warm-up,
+Fuel & air and Electrical using the same full-width SettingRow navigation
+buttons as Diagnostics: leading icon, title, supporting text, trailing arrow
+and separator. Read and monitor opens Live without Live/History selectors.
+Rows grow for enlarged text and scroll with the metrics;
+recording remains in the app bar. Each
+metric reserves its value/units, graph area, captions, metadata and source-status
+space for every data state at the current width and text scale. Missing or held
+data never collapses the widget. See [native metrics](docs/design/obd-metrics.md).
+
 
 ## Independent car profiles
 
@@ -346,8 +366,8 @@ and check, and stays first. Tapping its identity selects it; tapping it again
 clears selection. Edit, car files and a single knowledge-status icon remain separate 48dp
 actions. There is no pseudo-car row, selection chip or extra readings heading.
 Main Cars stays open after selection; the OBD picker returns to its caller.
-Add car stays in the page bar, and Sync cars confirms sharing details, VINs and
-notes. The editor contains Make, Model, Year, VIN and Notes, with native outlined
+Add car stays at the far right of the page bar; there is no sync action or overflow menu.
+The editor contains Make, Model, Year, VIN and Notes, with native outlined
 fields and fixed Cancel/Save controls above the keyboard. Model and Year share
 space when it is sufficient and stack with narrow layouts or larger text.
 The VIN field offers a single Scan action. Tapping it opens the working shared
@@ -387,6 +407,12 @@ the left side of this same bar. The former Tools route opens
 Configuration.
 Configuration → App view switches the account preference while keeping saved records
 and unfinished drafts. Clients and worklogs use full-page native forms and lists.
+Clients places Add client at the far right of its page bar, with Filter clients
+beside it. The filter dialog replaces the inline search field: name, phone and
+email use case-insensitive substring matching, combined across filled fields.
+Apply commits the filters, Cancel keeps the previous filters, and Clear filters
+restores the complete list. Applied criteria remain visible above the list and
+survive opening a client's details and returning.
 
 Paid Talk/Stop stays in the app bar and reserves layout space. Manual navigation
 and assistant navigation open exactly the same task screens. There is no
@@ -406,7 +432,8 @@ owns job creation and review. Each task page has its own title and actions.
 Back is rendered only in the shared top bar and dispatches the innermost Android
 Back handler, preserving nested editors, drafts and recovery navigation.
 Configuration owns app preferences and local voice activation; Diagnostics has
-one metrics entry and links only to diagnostic work. Permission, camera, upload
+one metrics entry and links only to diagnostic work, without a car picker on its
+landing page. Permission, camera, upload
 and evidence explanations remain where they support a decision. VIN image import
 goes directly to Android’s picker, then the
 existing explicit character review; no Paste or Dictate action appears in the car

@@ -28,78 +28,7 @@ internal enum class ObdLens(val label: String) {
 }
 
 @Composable internal fun ObdEvidenceWorkspace(prefs: GarageAidPreferences, vehicle: ObdVehicle?, openVehicles: () -> Unit, dismiss: () -> Unit) {
-    val context = LocalContext.current
-    val account = prefs.accountKey
-    val store = remember(account) { ObdTelemetry(context, account) }
-    val scope = rememberCoroutineScope()
-    val active by ObdMonitoringService.active.collectAsState()
-    DisposableEffect(store) { onDispose { store.close() } }
-    var view by remember(vehicle?.id) { mutableStateOf<JSONObject?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("") }
-    LaunchedEffect(vehicle?.id, active) {
-        while (true) {
-            val sessions = store.sessions(all = true).let { rows -> (0 until rows.length()).map(rows::getJSONObject) }
-            val focused = if (active == null && vehicle != null) store.focusedVehicleView(vehicle) else null
-            val session = active?.let(store::session) ?: focused?.let { store.session(it.getString("session_id")) } ?: sessions.firstOrNull {
-                if (vehicle == null) it.isNull("vehicle") else it.optJSONObject("vehicle")?.optString("id") == vehicle.id
-            }
-            view = session?.let { saved ->
-                val id = saved.getString("id")
-                focused ?: store.views(saved.getString("dialog")).filter { it.getString("session_id") == id }.maxByOrNull { ObdTelemetry.focusOrder(it) }
-                    ?: store.view(saved.getString("dialog"), id, "summary", emptyList()).put("lens", ObdLens.OVERVIEW.name).also(store::focus)
-            }
-            delay(1_000)
-        }
-    }
-    fun acquire(once: Boolean) {
-        if (busy) return
-        busy = true
-        scope.launch {
-            try {
-                check(prefs.accountKey == account) { "Account changed. Reopen OBD to continue." }
-                val dialog = withContext(Dispatchers.IO) {
-                    LocalLibrary(context, prefs).use { library ->
-                        prefs.selectedDialog?.let { library.index.session(it) }?.takeIf { !it.closed && !it.configuration }?.id
-                            ?: library.newSession("${vehicle?.name ?: "Unassigned"} · OBD evidence").id
-                    }
-                }
-                val result = ObdTelemetryActions.execute(context, prefs, dialog, if (once) "obd.read" else "obd.monitor",
-                    JSONObject().put("session_id", "").put("requests", org.json.JSONArray()).put("format", "summary").also { if (!once) it.put("operation", "start") })
-                view = result.getJSONObject("view")
-                if (!GarageAidRuntime.state.value.running) {
-                    prefs.selectedDialog = dialog
-                    LocalLibrary(context,prefs).use { library ->
-                        GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(selectedDialog = dialog, sessions = library.index.sessions(), history = library.index.messages(dialog))
-                    }
-                }
-                val savedCar = store.vehicle(view!!.getString("session_id"))
-                status = "Readings are saved ${savedCar?.let { "for ${it.name}" } ?: "without a car"}. Leave this page freely; use Stop to end monitoring."
-            } catch (e: Exception) { currentCoroutineContext().ensureActive(); status = e.obdMessage("Could not start readings. Review adapter access and try again.") }
-            finally { busy = false }
-        }
-    }
-    RecoveryPage(dismiss) {
-        Column(Modifier.fillMaxSize()) {
-            PageBar("OBD evidence", onBack = dismiss, subtitle = "Saved readings and ECU evidence")
-            if(active!=null) TaskAction(onClick={ObdMonitoringService.stop(context)},modifier=Modifier.heightIn(min=48.dp), label = "Stop monitoring", primary = false)
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp).widthIn(max = 840.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodyMedium)
-                if (active == null) ObdCarRecommendation(vehicle, openVehicles)
-                else {
-                    val original = store.vehicle(active!!)
-                    Text("Monitoring ${original?.let { "${it.name} · ${it.year}" } ?: "without a car"}. Stop before starting a new session. The selected car applies to your next session.", style = MaterialTheme.typography.bodyMedium)
-                }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TaskAction(onClick = { acquire(true) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp), label = "Read once", primary = false)
-                    TaskAction(onClick = { acquire(false) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp), label = if (active == null) "Monitor readings" else "Continue monitoring", primary = false)
-                }
-                Text("Standard readings from responding ECUs. Knowing the car does not verify every module or signal.", style = MaterialTheme.typography.bodySmall)
-                key(view?.optString("id")) { ObdDataContent(store, view, compact = false, knownVehicle = vehicle) }
-            }
-        }
-    }
+    SavedReadingsWorkspace(prefs,dismiss)
 }
 
 @Composable internal fun ObdEvidenceSummary(lens: ObdLens, mechanic: Boolean, store: ObdTelemetry, view: JSONObject?, vehicle: ObdVehicle?, rows: List<JSONObject>, mismatch: Boolean) {
@@ -193,7 +122,10 @@ internal object ObdEvidenceComparison {
     }
 }
 
-@Composable private fun ObdCapturedEvidence(prefs: GarageAidPreferences, store: ObdCaptureStore, capture: JSONObject, readiness: Boolean, mechanic: Boolean, focus: (JSONObject) -> Unit) {
+@Composable internal fun ObdCapturedEvidence(prefs: GarageAidPreferences, store: ObdCaptureStore, capture: JSONObject, readiness: Boolean, mechanic: Boolean,
+    requests: Set<String>? = null,
+    uploadHint: String = "Interpretation requires this exact capture to be uploaded. Return to Saved capture and review Send capture to GarageAid. Nothing is uploaded by opening this view.",
+    focus: (JSONObject) -> Unit) {
     val account = prefs.accountKey
     val scope = rememberCoroutineScope()
     var uploaded by remember(capture.toString()) { mutableStateOf<JSONObject?>(null) }
@@ -204,11 +136,11 @@ internal object ObdEvidenceComparison {
     val events = capture.getJSONArray("events")
     val eligible = (0 until events.length()).filter { index ->
         val request = events.getJSONObject(index).getString("request")
-        if (readiness) request == "0101" else request in setOf("03", "07", "0A") || request.startsWith("02")
+        if(requests != null) request in requests else if (readiness) request == "0101" else request in setOf("03", "07", "0A") || request.startsWith("02")
     }
     Text("Snapshot · ${capture.optJSONObject("acquisition")?.optString("ecu") ?: "ECU unrecorded"}", style = MaterialTheme.typography.titleMedium)
     if (eligible.isEmpty()) Text("This saved capture contains no ${if(readiness) "readiness" else "fault or freeze-frame"} requests. No-data does not mean no faults or completed monitors.")
-    if (uploaded?.optString("status") != "complete") Text("Interpretation requires this exact capture to be uploaded. Return to Saved capture and review Send capture to GarageAid. Nothing is uploaded by opening this view.")
+    if (uploaded?.optString("status") != "complete") Text(uploadHint)
     eligible.forEach { index ->
         val event = events.getJSONObject(index)
         val request = event.getString("request")
