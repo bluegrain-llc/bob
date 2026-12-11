@@ -72,7 +72,7 @@ import androidx.compose.ui.unit.Dp
     }
 }
 @Composable internal fun DongleAction(label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    TaskAction(onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(16.dp), label = label, primary = true)
+    TaskAction(onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(16.dp), label = label, primary = true, icon = if (label == "Done") R.drawable.ui_check else taskActionIcon(label))
 }
 @Composable private fun Identity(title: String, detail: String) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
@@ -178,14 +178,23 @@ import androidx.compose.ui.unit.Dp
 
 @Composable internal fun ObdDongleSetup(
     prefs: GarageAidPreferences, connection: ObdConnectionState, close: () -> Unit, readings: () -> Unit,
-    quickAdapter: String? = null, readStarting: Boolean = false, readNow: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val d = connection.draft
     UiLocation("${UiFilesystem.basePath()}/${d.page.name.lowercase()}", "Dongle setup: ${d.page.name.lowercase().replace('_', ' ')}. Android permission, pairing, connection and read consent remain separate.")
-    val available = connection.busy.isBlank() && !readStarting
+    val available = connection.busy.isBlank()
     var denied by rememberSaveable(prefs.accountKey) { mutableStateOf(false) }
     var validation by rememberSaveable(d.page) { mutableStateOf("") }
+    var hostText by remember(d.page) { mutableStateOf(d.host) }
+    var portText by remember(d.page) { mutableStateOf(d.port) }
+    var addressText by remember(d.page) { mutableStateOf(d.address) }
+    LaunchedEffect(d.host, d.port, d.address) { hostText = d.host; portText = d.port; addressText = d.address }
+    fun endpoint(host: String, port: String) {
+        hostText = host; portText = port
+        if (TaskReadiness.tcpConfigured(host, port.toIntOrNull() ?: 0)) {
+            validation = ""; connection.change { it.copy(host = host, port = port, adapter = it.adapter.ifBlank { "Wi-Fi OBD adapter" }) }
+        }
+    }
     var networkOpened by rememberSaveable(prefs.accountKey) { mutableStateOf(false) }
     LaunchedEffect(connection.phone.power, connection.phone.scanPermission) {
         if (denied && connection.phone.canScan) {
@@ -229,8 +238,6 @@ import androidx.compose.ui.unit.Dp
             "check_usb" -> connection.checkUsbAccess()
             "wifi_settings" -> { networkOpened = settings(Settings.ACTION_WIFI_SETTINGS) }
             "confirm_network" -> confirmNetwork()
-            "confirm_baud" -> { connection.change { it.copy(rateConfirmed = true) }; go(DonglePage.REVIEW) }
-            "save" -> connection.save()
         }
     }
     fun confirmGuide() {
@@ -239,26 +246,22 @@ import androidx.compose.ui.unit.Dp
         }
     }
     fun back() { if (!connection.back()) close() }
-    val fresh = d.receipt == null && d.adapter.isBlank()
-    val quickOverview = d.page == DonglePage.OVERVIEW && quickAdapter != null
-    val choicePage = d.page == DonglePage.TYPE || d.page == DonglePage.OVERVIEW && fresh && !quickOverview
+    val fresh = d.adapter.isBlank()
+    val choicePage = d.page == DonglePage.TYPE || d.page == DonglePage.OVERVIEW && fresh
     val pages = when (d.transport) {
-        "tcp" -> listOf(DonglePage.TYPE, DonglePage.PHYSICAL, DonglePage.NETWORK, DonglePage.ENDPOINT, DonglePage.REVIEW)
-        "usb" -> listOf(DonglePage.TYPE, DonglePage.PHYSICAL, DonglePage.DEVICES, DonglePage.USB_ACCESS, DonglePage.SERIAL, DonglePage.REVIEW)
-        else -> listOf(DonglePage.TYPE, DonglePage.PHYSICAL, DonglePage.ACCESS, DonglePage.DEVICES, DonglePage.PAIR, DonglePage.REVIEW)
+        "tcp" -> listOf(DonglePage.TYPE, DonglePage.PHYSICAL, DonglePage.NETWORK, DonglePage.ENDPOINT)
+        "usb" -> listOf(DonglePage.TYPE, DonglePage.PHYSICAL, DonglePage.DEVICES, DonglePage.USB_ACCESS, DonglePage.SERIAL)
+        else -> listOf(DonglePage.TYPE, DonglePage.PHYSICAL, DonglePage.ACCESS, DonglePage.DEVICES, DonglePage.PAIR)
     }
     val stage = if (choicePage) 0 else pages.indexOf(d.page)
     val savedOverview = d.page == DonglePage.OVERVIEW && !fresh
     RecoveryPage(::back) {
-        DongleScaffold("OBD setup", ::back, help = { connection.guideExpanded = true }, scrollKey = d.page, contentTopPadding = 24.dp,
-            progress = if (quickOverview) null else if (stage >= 0) (stage + 1).toFloat() / pages.size else if (savedOverview) 1f else null,
+        DongleScaffold(if (d.page == DonglePage.OVERVIEW) "Adapter" else d.page.title, ::back, help = { connection.guideExpanded = true }, scrollKey = d.page, contentTopPadding = 24.dp,
+            progress = if (stage >= 0) (stage + 1).toFloat() / pages.size else null,
             stepLabel = if (stage >= 0) "Step ${stage + 1} of ${pages.size} · ${DongleTransport.from(d.transport).title}" else null,
             footer = {
                 val proposal = connection.guideProposal
-                if (readStarting) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Text("Connecting to the dongle…", style = MaterialTheme.typography.bodyMedium)
-                } else if (!available) {
+                if (!available) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text(connection.busy, style = MaterialTheme.typography.bodyMedium)
                     TaskAction(onClick = connection::cancel, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Cancel waiting; keep progress", primary = false)
@@ -267,14 +270,8 @@ import androidx.compose.ui.unit.Dp
                     DongleAction("Confirm: ${proposal.label}", onClick = ::confirmGuide)
                     TaskAction(onClick = connection::dismissGuideProposal, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Dismiss suggestion", primary = false)
                 } else when {
-                    quickOverview -> {
-                        DongleAction("Read $quickAdapter", onClick = readNow)
-                        TaskAction(onClick = { go(DonglePage.TYPE) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Connection settings", primary = false)
-                    }
                     choicePage -> DongleAction("Continue") { go(DonglePage.PHYSICAL) }
-                    savedOverview -> DongleAction(if (connection.savedCurrent && connection.ready) "Continue to vehicle test" else "Check connection") {
-                        if (connection.savedCurrent && connection.ready) readings() else go(if (connection.ready) DonglePage.REVIEW else connection.unfinishedPage())
-                    }
+                    savedOverview -> Unit
                     else -> when (d.page) {
                         DonglePage.PHYSICAL -> DongleAction("Adapter is plugged in") { go(when { d.bluetooth -> DonglePage.ACCESS; d.transport == "usb" -> DonglePage.DEVICES; else -> DonglePage.NETWORK }) }
                         DonglePage.ACCESS -> DongleAction("Continue to adapters", connection.phone.canScan) { go(DonglePage.DEVICES) }
@@ -286,39 +283,33 @@ import androidx.compose.ui.unit.Dp
                             }
                         }
                         DonglePage.USB_ACCESS -> DongleAction("Continue to serial speed", connection.usbAllowed && d.usbPending == null) { go(DonglePage.SERIAL) }
-                        DonglePage.SERIAL -> DongleAction("Use ${d.baud} baud") { connection.change { it.copy(rateConfirmed = true) }; go(DonglePage.REVIEW) }
+                        DonglePage.SERIAL -> DongleAction("Done") { go(DonglePage.OVERVIEW) }
                         DonglePage.PAIR -> when {
                             connection.pairUnknown -> DongleAction("Check pairing status", onClick = connection::checkPairing)
                             !BluetoothReadiness.validAddress(d.address) -> DongleAction("Choose your adapter") { go(DonglePage.DEVICES) }
                             connection.phone.power != BluetoothPower.ON -> DongleAction("Check phone access") { go(DonglePage.ACCESS) }
-                            connection.ready -> DongleAction("Review settings") { go(DonglePage.REVIEW) }
+                            connection.ready -> DongleAction("Done") { go(DonglePage.OVERVIEW) }
                             else -> DongleAction(if (d.transport == "ble") "Connect selected CX" else "Pair selected adapter", onClick = connection::pairOrCheckCx)
                         }
                         DonglePage.NETWORK -> DongleAction(if (networkOpened || d.wifiAcknowledged) "I’ve selected the adapter network" else "Open Android Wi-Fi settings") {
                             if (networkOpened || d.wifiAcknowledged) confirmNetwork() else networkOpened = settings(Settings.ACTION_WIFI_SETTINGS)
                         }
-                        DonglePage.ENDPOINT -> DongleAction("Review settings") {
-                            if (TaskReadiness.tcpConfigured(d.host, d.port.toIntOrNull() ?: 0)) go(DonglePage.REVIEW)
+                        DonglePage.ENDPOINT -> DongleAction("Done") {
+                            if (TaskReadiness.tcpConfigured(hostText, portText.toIntOrNull() ?: 0)) go(DonglePage.OVERVIEW)
                             else validation = "Check the IPv4 address and port against your adapter’s manual."
                         }
-                        DonglePage.REVIEW -> if (connection.ready) DongleAction("Save connection settings", onClick = connection::save)
-                            else DongleAction("Continue unfinished setup") { go(connection.unfinishedPage()) }
                         DonglePage.ADDRESS -> DongleAction("Use this address") {
-                            if (!BluetoothReadiness.validAddress(d.address)) validation = "Enter six pairs, such as AA:BB:CC:DD:EE:FF."
-                            else { connection.change { it.copy(adapter = "Manually entered adapter") }; connection.refresh(); go(DonglePage.PAIR) }
+                            if (!BluetoothReadiness.validAddress(addressText)) validation = "Enter six pairs, such as AA:BB:CC:DD:EE:FF."
+                            else { connection.refresh(); go(DonglePage.PAIR) }
                         }
-                        DonglePage.HELP, DonglePage.DETAILS -> DongleAction("Return to setup", onClick = ::back)
+                        DonglePage.HELP, DonglePage.DETAILS -> Unit
                         else -> Unit
                     }
                 }
             }) {
             when {
-                quickOverview -> {
-                    SetupHeading("$quickAdapter is paired", "Switch the ignition on, then read vehicle data. GarageAid will find the vehicle protocol automatically.")
-                    Detail("Readings and fault codes are saved on this phone. No car profile is required. This does not clear faults.")
-                }
                 choicePage -> {
-                    SetupHeading("How does it connect?", "Choose your adapter’s connection. I’ll take you through the rest.")
+                    if (fresh && d.page == DonglePage.OVERVIEW) SetupHeading("Connect an adapter")
                     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         DongleTransport.entries.forEach { transport ->
                             DongleChoice(transport.title, when (transport) {
@@ -335,15 +326,14 @@ import androidx.compose.ui.unit.Dp
                     }
                 }
                 savedOverview -> {
-                    SetupHeading(if (connection.savedCurrent) "Adapter settings saved" else "Continue your setup",
-                        if (connection.savedCurrent && connection.ready) "Next, check whether your vehicle responds. Start that test when you’re ready." else "Your choices are kept. Check access before continuing.")
-                    Identity(d.adapter.ifBlank { DongleTransport.from(d.transport).title }, DongleTransport.from(d.transport).title)
-                    Detail("No vehicle readings have been taken by setup.")
-                    DongleDisclosure("Connection details") {
-                        SettingRow(R.drawable.ui_devices, "Connection type", DongleTransport.from(d.transport).title, { go(DonglePage.TYPE) })
-                        SettingRow(R.drawable.ui_settings, "Adapter settings", "Address, serial speed and supported profiles", { go(DonglePage.DETAILS) })
-                        SettingRow(R.drawable.ui_obd, "OBD readings", "Test ECU support or review saved captures", readings)
-                    }
+                    SetupHeading(if (prefs.appView == AppView.WORKSHOP) prefs.workshopAdapters.firstOrNull { it.id == prefs.selectedWorkshopAdapter }?.name ?: d.adapter else d.adapter)
+                    Detail(when (d.transport) {
+                        "tcp" -> "${d.host}:${d.port}"
+                        "usb" -> "${d.adapter} · ${d.baud} baud"
+                        else -> d.address
+                    })
+                    SettingRow(R.drawable.ui_settings, "Connection", DongleTransport.from(d.transport).title, { go(DonglePage.DETAILS) })
+                    SettingRow(R.drawable.ui_obd, "Test vehicle connection", "", { if (connection.ready) readings() else go(connection.unfinishedPage()) })
                 }
                 else -> when (d.page) {
                     DonglePage.PHYSICAL -> {
@@ -392,7 +382,7 @@ import androidx.compose.ui.unit.Dp
                     DonglePage.USB_ACCESS -> {
                         SetupHeading("Selected USB access", "Access belongs to this exact attachment and ends when it disconnects.")
                         val status = if(d.usbPending != null || connection.selectedUsb == null) AccessStatus.UNKNOWN else AccessStatus.from(connection.usbAllowed)
-                        DeviceAccessRow(connection.selectedUsb?.label ?: "USB adapter", "Android owns device consent. Access does not start a vehicle read.", status, R.drawable.ui_devices, available && connection.selectedUsb != null) {
+                        DeviceAccessRow(connection.selectedUsb?.label ?: "USB adapter", "Android owns device consent. Access does not start a vehicle read.", status, R.drawable.ui_devices, available && (connection.selectedUsb != null || d.usbPending != null)) {
                             when {
                                 d.usbPending != null -> { connection.checkUsbAccess(); settings("android.settings.USB_SETTINGS") }
                                 connection.usbAllowed -> settings("android.settings.USB_SETTINGS")
@@ -408,10 +398,10 @@ import androidx.compose.ui.unit.Dp
                         Box {
                             SettingRow(R.drawable.ui_settings, "Serial speed", "${d.baud} baud", { menu = true }, available)
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                ObdUsbProfiles.baudRates.forEach { baud -> DropdownMenuItem(text = { Text("$baud baud") }, onClick = { connection.change { it.copy(baud = baud, rateConfirmed = false) }; menu = false }) }
+                                ObdUsbProfiles.baudRates.forEach { baud -> DropdownMenuItem(text = { Text("$baud baud") }, onClick = { connection.change { it.copy(baud = baud, rateConfirmed = true) }; menu = false }) }
                             }
                         }
-                        DongleDisclosure("About this setting") { Detail("The app starts at 115200 baud. Confirm against the adapter manual; this is the phone-to-adapter speed. USB uses 8N1 without flow control. Change it later in OBD settings.") }
+                        DongleDisclosure("About this setting") { Detail("The app starts at 115200 baud. Check against the adapter manual; this is the phone-to-adapter speed. USB uses 8N1 without flow control. Change it later in OBD settings.") }
                     }
                     DonglePage.PAIR -> {
                         SetupHeading(if (connection.pairUnknown) "Check what happened" else if (d.transport == "ble") "Connect your CX" else "Pair with your adapter",
@@ -434,37 +424,22 @@ import androidx.compose.ui.unit.Dp
                     }
                     DonglePage.ENDPOINT -> {
                         SetupHeading("Add its network address", "Use the IPv4 address and TCP port in your adapter’s manual.")
-                        OutlinedTextField(d.host, { value -> connection.change { it.copy(host = value.take(15)) } }, label = { Text("Adapter IPv4 address") }, singleLine = true, enabled = available, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(d.port, { value -> connection.change { it.copy(port = value.take(5)) } }, label = { Text("TCP port") }, singleLine = true, enabled = available, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(hostText, { value -> endpoint(value.take(15), portText) }, label = { Text("Adapter IPv4 address") }, singleLine = true, enabled = available, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(portText, { value -> endpoint(hostText, value.take(5)) }, label = { Text("TCP port") }, singleLine = true, enabled = available, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                         DongleDisclosure("About these settings") { Detail("There is no universal adapter address. The initial port is 35000; your adapter may differ. IPv4 has four numbers from 0 to 255, and the port must be 1–65535. Change these later in OBD settings.") }
                     }
-                    DonglePage.REVIEW -> {
-                        SetupHeading("Everything look right?", "Save these settings on your phone. Change them later in OBD settings.")
-                        ReviewValue("Connection", DongleTransport.from(d.transport).title)
-                        ReviewValue("Adapter", d.adapter.ifBlank { "Not selected" })
-                        when (d.transport) {
-                            "usb" -> ReviewValue("Serial speed", "${d.baud} baud · ${if (d.rateConfirmed) "Confirmed by you" else "Not confirmed"}")
-                            "tcp" -> ReviewValue("Network address", "${d.host}:${d.port}")
-                            else -> ReviewValue("Bluetooth address", d.address.ifBlank { "Not selected" })
-                        }
-                        Detail(if (connection.ready) "Vehicle communication hasn’t been tested. Saving won’t start a reading." else "Connection access needs attention before saving. Your choices are kept.")
-                        DongleDisclosure("Edit connection details") {
-                            SettingRow(R.drawable.ui_devices, "Connection type", DongleTransport.from(d.transport).title, { go(DonglePage.TYPE) })
-                            SettingRow(R.drawable.ui_settings, "Connection details", "Address, speed and access", { go(DonglePage.DETAILS) })
-                        }
-                    }
                     DonglePage.DETAILS -> {
-                        SetupHeading("Connection details", "Use only values documented for your adapter.")
+
                         SettingRow(R.drawable.ui_devices, "Connection type", DongleTransport.from(d.transport).title, { go(DonglePage.TYPE) })
                         when (d.transport) {
                             "usb" -> {
                                 SettingRow(R.drawable.ui_settings, "Serial speed", "${d.baud} baud", { go(DonglePage.SERIAL) })
-                                SettingRow(R.drawable.ui_devices, "USB access", if (connection.usbAllowed) "Allowed" else "Needs attention", { go(DonglePage.USB_ACCESS) })
+                                SettingRow(R.drawable.ui_devices, "USB adapter", d.adapter, { go(DonglePage.DEVICES) })
                             }
                             "tcp" -> SettingRow(R.drawable.ui_wifi, "IPv4 address & TCP port", "${d.host}:${d.port}", { go(DonglePage.ENDPOINT) })
                             else -> {
                                 SettingRow(R.drawable.ui_bluetooth, "Bluetooth address", d.address.ifBlank { "Not selected" }, { go(DonglePage.ADDRESS) })
-                                SettingRow(R.drawable.ui_bluetooth, "Device access", if (connection.ready) "Checked" else "Needs attention", { go(connection.unfinishedPage()) })
+                                SettingRow(R.drawable.ui_bluetooth, "Bluetooth access", "", { go(DonglePage.ACCESS) })
                             }
                         }
                         DongleDisclosure("Supported profile") { Detail(when (d.transport) {
@@ -476,7 +451,10 @@ import androidx.compose.ui.unit.Dp
                     }
                     DonglePage.ADDRESS -> {
                         SetupHeading("Enter the Bluetooth address", "Manual entry does not verify proximity or compatibility.")
-                        OutlinedTextField(d.address, { value -> connection.change { it.copy(address = value.uppercase().take(17)) } }, label = { Text("Bluetooth MAC address") }, supportingText = { Text("Six pairs: AA:BB:CC:DD:EE:FF") }, singleLine = true, enabled = available, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(addressText, { value ->
+                            addressText = value.uppercase().take(17)
+                            if (BluetoothReadiness.validAddress(addressText)) connection.change { it.copy(address = addressText, adapter = "Manually entered adapter") }
+                        }, label = { Text("Bluetooth MAC address") }, supportingText = { Text("Six pairs: AA:BB:CC:DD:EE:FF") }, singleLine = true, enabled = available, modifier = Modifier.fillMaxWidth())
                     }
                     DonglePage.HELP -> {
                         SetupHeading("A hand with this step", "Local instructions work without AI.")

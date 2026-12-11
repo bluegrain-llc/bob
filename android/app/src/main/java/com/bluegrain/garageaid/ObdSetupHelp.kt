@@ -38,7 +38,7 @@ import org.json.JSONObject
             try {
                 reply = client.askContext(asked, client.available(), JSONObject()
                     .put("step_title", if (state.has("saved_capture")) "Understand a saved vehicle snapshot" else "Connect and pair an OBD dongle").put("obd", state)
-                    .put("explanation", "Choose an adapter profile. Classic Bluetooth: allow access, find the adapter, select it, then Pair selected adapter and respond in Android using the documented PIN if required. OBDLink CX BLE has no physical Pair button: choose the CX in app and Connect selected CX; Android may ask to pair when its service is opened. Wi-Fi: Open Android Wi-Fi settings, join the adapter network and enter its documented IPv4 address and TCP port. USB: select a supported FTDI device, allow Android USB access and explicitly confirm the documented serial rate. Pairing/access does not establish a vehicle connection. The working vehicle is already set before OBD; never offer a car picker in OBD. After connection setup, explicitly Test vehicle connection, select an ECU, review the read plan, then Read and save on phone. Sending a capture is separate. Never guess a PIN or unsupported profile. Explain the actual operation_status and a specific recovery step. You cannot apply settings or invoke actions in this read-only guide."))
+                    .put("explanation", "Choose an adapter profile. Classic Bluetooth: allow access, find the adapter, select it, then Pair selected adapter and respond in Android using the documented PIN if required. OBDLink CX BLE has no physical Pair button: choose the CX in app and Connect selected CX; Android may ask to pair when its service is opened. Wi-Fi: Open Android Wi-Fi settings, join the adapter network and enter its documented IPv4 address and TCP port. USB: select a supported FTDI device, allow Android USB access and choose the documented serial rate. Pairing/access does not establish a vehicle connection. The working vehicle is already set before OBD; never offer a car picker in OBD. After connection setup, explicitly Test vehicle connection, select an ECU, review the read plan, then Read and save on phone. Sending a capture is separate. Never guess a PIN or unsupported profile. Explain the actual operation_status and a specific recovery step. You cannot apply settings or invoke actions in this read-only guide."))
             } catch (_: Exception) {
                 currentCoroutineContext().ensureActive()
                 reply = "AI help is unavailable. ${localRecovery ?: "Use the local vehicle setup instructions and adapter connection controls."} Your choices and saved evidence are kept; nothing was retried."
@@ -60,7 +60,7 @@ import org.json.JSONObject
         Text("Check power, the correct USB data cable or the supported wireless profile. Follow model-specific pairing instructions just before scanning. Another OBD app may be using the adapter. Never guess a PIN.", style = MaterialTheme.typography.bodyMedium)
     }
     DongleDisclosure("Will I lose my progress?") {
-        Text("Your accepted choices stay on this phone. Back and Help preserve them. Returning never repeats scans, pairing, permission requests or saving. Vehicle testing and sending readings are separate actions.", style = MaterialTheme.typography.bodyMedium)
+        Text("Your accepted choices stay on this phone. Back and Help preserve them. Returning never repeats scans, pairing, permission requests or vehicle reads. Vehicle testing and sending readings are separate actions.", style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -99,7 +99,7 @@ import org.json.JSONObject
             TaskAction(onClick = { askExpanded = !askExpanded }, modifier = Modifier.heightIn(min = 48.dp), label = if (askExpanded) "Hide assistant" else "Ask the assistant", primary = false)
             if (askExpanded) {
                 Text("Your setup assistant", style = MaterialTheme.typography.titleSmall)
-                Text("Sends your question and adapter settings to AI. You confirm device actions and saving; Android asks for its own permissions.", style = MaterialTheme.typography.bodyMedium)
+                Text("Sends your question and adapter settings to AI. You confirm device actions; Android asks for its own permissions.", style = MaterialTheme.typography.bodyMedium)
                 OutlinedTextField(connection.guideQuestion, { connection.guideQuestion = it.take(2000) }, enabled = !busy,
                     label = { Text("Ask about this step") }, modifier = Modifier.fillMaxWidth())
                 DongleAction(if (busy) "Asking AI…" else "Ask AI to help me continue", enabled = !busy && connection.busy.isBlank()) {

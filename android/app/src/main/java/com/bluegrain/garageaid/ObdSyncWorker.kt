@@ -26,10 +26,11 @@ internal class ObdSyncWorker(context: Context, parameters: WorkerParameters) : C
                     val remote=JSONObject(client.json("/v1/obd/sessions")).getJSONArray("sessions")
                     val sessions=(0 until remote.length()).associate { r ->
                         val session=remote.getJSONObject(r); session.getString("id") to session
-                    }
+                    }.filterKeys { !store.isDeleted(it) }
                     syncObdRound(sessions.keys.toList(),checkpoints.getString("history-next-session",null),canContinue,
                         checkpoint={ id -> check(checkpoints.edit().putString("history-next-session",id).commit()) },sync={ id ->
                             check(prefs.accountKey==account)
+                            if(store.isDeleted(id)) return@syncObdRound true
                             val remoteSession=sessions.getValue(id)
                             val cursorKey="history-before-$id"
                             syncObdHistory(checkpoints.getLong(cursorKey,0).takeIf { it>0 },checkpoints.getBoolean("history-complete-$id",false),
@@ -55,6 +56,7 @@ internal class ObdSyncWorker(context: Context, parameters: WorkerParameters) : C
                     syncObdRound(sessions.keys.toList(),checkpoints.getString("upload-next-session",null),canContinue,
                         checkpoint={ id -> check(checkpoints.edit().putString("upload-next-session",id).commit()) },sync={ id ->
                             check(prefs.accountKey==account)
+                            if(store.isDeleted(id)) return@syncObdRound true
                             val session=sessions.getValue(id)
                             // Manual OBD acquisition can create a local dialog before voice is started.
                             val dialog = LocalLibrary(applicationContext,prefs).use { it.index.session(session.getString("dialog")) }
@@ -63,6 +65,7 @@ internal class ObdSyncWorker(context: Context, parameters: WorkerParameters) : C
                             for(batch in 0 until 2000) {
                                 if(!canContinue()) break
                                 check(prefs.accountKey==account)
+                                if(store.isDeleted(id)) return@syncObdRound true
                                 val rows=store.batch(id,checkpoints.getLong(id,0))
                                 val receipt=JSONObject(client.json("/v1/obd/sessions/$id",JSONObject().put("schema_version",1).put("dialog",session.getString("dialog")).put("state",session.getString("state")).put("update_state",store.ownsState(id)).put("vehicle",session.optJSONObject("vehicle") ?: JSONObject.NULL).put("samples",rows).put("views",store.allViews(id))))
                                 check(receipt.getBoolean("accepted"))

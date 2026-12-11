@@ -7,7 +7,7 @@ class ObdSetupStateTest {
     private val mac = "AA:BB:CC:DD:EE:FF"
     @Test fun retainedChoicesAndUnknownIntentsSurviveRoundTripWithoutEstablishingReadiness() {
         val draft = DongleDraft(transport = "usb", adapter = "FTDI adapter", baud = 38400,
-            rateConfirmed = true, usbPending = ObdUsbIdentity("/dev/bus/usb/001/002", 2, 0x0403, 0x6001))
+            rateConfirmed = false, usbSelected = ObdUsbIdentity("/dev/bus/usb/001/002", 2, 0x0403, 0x6001), usbPending = ObdUsbIdentity("/dev/bus/usb/001/002", 2, 0x0403, 0x6001))
             .navigate(DonglePage.PHYSICAL).navigate(DonglePage.USB_ACCESS)
         val restored = DongleDraft.from(draft.json().toString())
         assertEquals(draft, restored)
@@ -42,6 +42,12 @@ class ObdSetupStateTest {
         assertEquals(DonglePage.OVERVIEW, restored.page)
         assertEquals(fallback.host, restored.host)
         assertEquals(115200, restored.baud)
+    }
+    @Test fun obsoleteConnectionReviewReturnsToOverviewWithoutLosingValidSettings() {
+        val current = DongleDraft(transport = "tcp", host = "192.168.0.10", port = "35001")
+        val restored = DongleDraft.from(current.json().put("page", "REVIEW").toString())
+        assertEquals(DonglePage.OVERVIEW, restored.page)
+        assertEquals(current.host, restored.host); assertEquals(current.port, restored.port)
     }
     private fun ready(d: DongleDraft, phone: Boolean = true, paired: Boolean = false,
         pending: Boolean = false, usb: Boolean = false, cx: Boolean = false) =

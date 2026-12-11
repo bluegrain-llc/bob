@@ -104,7 +104,7 @@ class VehicleUiDeviceTest {
             prefs.appView = AppView.PERSONAL
             prefs.finishSetup(); prefs.helperName = "Sam"; prefs.setConfiguredCamera("camera:0")
             val receipt = DongleReceipt("tcp", "Saved test adapter", "", "127.0.0.1", "35000", 115200)
-            prefs.saveObdConnection(DongleDraft(transport = "tcp", adapter = receipt.adapter, host = receipt.host,
+            prefs.applyObdConnection(DongleDraft(transport = "tcp", adapter = receipt.adapter, host = receipt.host,
                 port = receipt.port, wifiAcknowledged = true, receipt = receipt))
             GarageAidRuntime.state.value = GarageAidState(needsResume = true)
             activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))

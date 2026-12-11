@@ -88,6 +88,10 @@ speech/hardware behavior were not verified.
 
 ## Personal and Workshop views
 
+The binding [app-view specification](app-views.md) supersedes earlier Personal
+maintenance-history descriptions below. Personal has no clients or worklog;
+Workshop adds reusable Adapters alongside cars, clients and Worklog.
+
 On first launch the draft offers Personal or Workshop. Settings → App view opens
 the same full-screen choice later; switching preserves cars, clients, jobs,
 work entries, media, conversations and unfinished drafts in browser storage.

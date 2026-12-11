@@ -15,8 +15,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 
-@Composable internal fun ObdSettings(prefs: GarageAidPreferences, dismiss: () -> Unit, openVehicles: () -> Unit,
-    readStarted: (String) -> Unit = {}) {
+@Composable internal fun ObdSettings(prefs: GarageAidPreferences, dismiss: () -> Unit, openVehicles: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val account = prefs.accountKey
@@ -27,14 +26,22 @@ import org.json.JSONObject
         catch (e: Exception) { currentCoroutineContext().ensureActive(); GarageAidRuntime.status("Saved cars could not be loaded. OBD remains available without a car.") }
         finally { selectionLoaded = true }
     }
-    val connection = remember(account) { ObdConnectionState(context, prefs, scope) }
-    val catalog = remember { ObdDrivers.catalog(context) }
-    var readStarting by remember { mutableStateOf(false) }
-    val quickAdapter = if (connection.phone.power != BluetoothPower.ON) null else ObdDrivers.classicReadCandidate(
-        prefs.obdTransport, prefs.obdBluetoothAddress, prefs.obdHost, connection.pairUnknown, connection.pairedDevices, catalog)?.name
+    var adapterRevision by remember(account) { mutableIntStateOf(0) }
+    val workshop = prefs.appView == AppView.WORKSHOP
+    var adapterOpen by rememberSaveable(account, workshop) { mutableStateOf(!workshop) }
+    LaunchedEffect(account, ObdGuide.invitationRevision) {
+        if (workshop && ObdGuide.requested(account) && prefs.selectedWorkshopAdapter.isNotBlank()) adapterOpen = true
+    }
+    if (workshop) remember(account) { prefs.migrateWorkshopAdapter(); true }
+    if (workshop && !adapterOpen) {
+        WorkshopAdapters(prefs, dismiss) { adapterRevision++; adapterOpen = true }
+        return
+    }
+    val adapterScope = prefs.obdScope
+    val connection = remember(adapterScope, adapterRevision) { ObdConnectionState(context, prefs, scope) }
     val tick = readinessRevision()
-    var evidence by rememberSaveable(account) { mutableStateOf(false) }
-    var readings by rememberSaveable(account) { mutableStateOf(false) }
+    var evidence by rememberSaveable(adapterScope) { mutableStateOf(false) }
+    var readings by rememberSaveable(adapterScope) { mutableStateOf(false) }
     val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     LaunchedEffect(connection, ObdGuide.invitationRevision) {
         if (ObdGuide.requested(account)) { readings = false; evidence = false }
@@ -57,17 +64,7 @@ import org.json.JSONObject
     if (evidence) { ObdEvidenceWorkspace(prefs, vehicle, openVehicles) { evidence = false }; return }
     if (readings) pages.SaveableStateProvider("readings:$account") {
         ObdReadings(prefs, vehicle, connection, { evidence = true }, openVehicles) { readings = false }
-    } else ObdDongleSetup(prefs, connection, { connection.cancel(); dismiss() }, { if (selectionLoaded) readings = true },
-        quickAdapter = quickAdapter, readStarting = readStarting, readNow = {
-            if (!readStarting) {
-                readStarting = true
-                scope.launch {
-                    try { readStarted(ObdTelemetryActions.readFromPhone(context, prefs)) }
-                    catch (e: Exception) { currentCoroutineContext().ensureActive(); connection.message(e.obdMessage("Could not start the read. Check the dongle and try again."), true) }
-                    finally { readStarting = false }
-                }
-            }
-        })
+    } else ObdDongleSetup(prefs, connection, { connection.cancel(); if (workshop) adapterOpen = false else dismiss() }, { if (selectionLoaded) readings = true })
 }
 
 private enum class ReadingPage(val title: String) {
@@ -99,7 +96,7 @@ private enum class ReadingPage(val title: String) {
     var error by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val selected = vehicle
-    val adapterReady = connection.ready && connection.savedCurrent
+    val adapterReady = connection.ready
     val recovery = pending?.let { ObdCaptureRecovery(it) }
     val retryTarget = retryContext?.takeIf { it.first == pending?.toString() }?.second
     val retryEcu = pending?.let { obdRetryEcu(it, retryTarget, connection.retryIdentity, selected) }
@@ -146,7 +143,7 @@ private enum class ReadingPage(val title: String) {
         val car = selected
         connection.refresh()
         val selectedEcu = (if (retry) pending?.let { obdRetryEcu(it, retryTarget, connection.retryIdentity, car) } else ecu) ?: return
-        if (!connection.ready || !connection.savedCurrent || busy || prefs.accountKey != account) return
+        if (!connection.ready || busy || prefs.accountKey != account) return
         val target = connection.fingerprint
         val retryIdentity = connection.retryIdentity
         busy = true; error = false; status = "Connecting to the adapter…"
@@ -192,7 +189,7 @@ private enum class ReadingPage(val title: String) {
                     if (busy) TaskAction(onClick = { job?.cancel(); status = "Stopped waiting. Received evidence is kept." }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Cancel waiting; keep evidence", primary = false)
                 } else when (page) {
                     ReadingPage.PREPARE -> if (adapterReady) DongleAction("Test vehicle connection", loaded, ::discover)
-                        else DongleAction("Review adapter connection", onClick = dismiss)
+                        else DongleAction("Connection settings", onClick = dismiss)
                     ReadingPage.RESULTS -> if (discovered != null && discovered!!.ecus.isNotEmpty()) DongleAction("Review read plan", ecu != null) { status = ""; page = ReadingPage.PLAN }
                         else DongleAction("Return to vehicle test") { page = ReadingPage.PREPARE }
                     ReadingPage.PLAN -> if (ecu != null && adapterReady) DongleAction("Read and save on phone", loaded) { read(false) }
@@ -203,7 +200,7 @@ private enum class ReadingPage(val title: String) {
                                 DongleAction("Retry snapshot", loaded) { read(true) }
                                 TaskAction(onClick = { status = ""; page = ReadingPage.PREPARE }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Test vehicle connection again", primary = false)
                             }
-                            else DongleAction(if (adapterReady) "Test vehicle connection again" else "Review adapter connection", loaded) {
+                            else DongleAction(if (adapterReady) "Test vehicle connection again" else "Connection settings", loaded) {
                                 if (adapterReady) { status = ""; page = ReadingPage.PREPARE } else dismiss()
                             }
                         }

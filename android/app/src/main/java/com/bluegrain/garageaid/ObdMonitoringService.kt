@@ -42,6 +42,7 @@ internal class ObdMonitoringService : Service() {
             store.state(id,"interrupted"); stopSelf(); return START_NOT_STICKY
         }
         active.value = id
+        if (starting.value == id) starting.value = null
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("obd-monitor", "OBD monitoring", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -55,6 +56,7 @@ internal class ObdMonitoringService : Service() {
         val automaticAddress = intent.getStringExtra("automatic_classic_address")
         val transport=if (automaticAddress != null) "classic" else prefs.obdTransport
         val host=prefs.obdHost; val port=prefs.obdPort; val address=automaticAddress ?: prefs.obdBluetoothAddress; val baud=prefs.obdUsbBaud
+        val registeredUsb = prefs.obdUsbIdentity
         ObdSyncWorker.schedule(this,account)
         val current = scope.launch(start=CoroutineStart.LAZY) {
             var knowledge: CarKnowledgeSnapshot? = null
@@ -92,8 +94,9 @@ internal class ObdMonitoringService : Service() {
                             "classic", "ble" -> ObdDrivers.connector(this@ObdMonitoringService,ObdDriverTarget(if(transport=="ble") ObdCxProfile.ID else "elm_spp",address=address,automaticCandidate=automaticAddress!=null))
                             "usb" -> {
                                 val rows = ObdUsb.inventory(this@ObdMonitoringService).filter { it.profile!=null && it.permitted }
-                                check(rows.size==1) { "Select and grant access to one supported USB adapter" }
-                                val chosen=rows.single()
+                                val chosen = if (registeredUsb != null) rows.singleOrNull { it.identity == registeredUsb }
+                                    else rows.singleOrNull()
+                                check(chosen != null) { "Select the registered USB attachment and grant access before monitoring" }
                                 if(usbIdentity==null) usbIdentity=chosen.identity.toString()
                                 check(usbIdentity==chosen.identity.toString()) { "The selected USB attachment changed. Stop monitoring and select it again" }
                                 ObdDrivers.connector(this@ObdMonitoringService,ObdDriverTarget("elm_ftdi",usb=chosen.identity,baud=baud))
@@ -146,15 +149,21 @@ internal class ObdMonitoringService : Service() {
         return START_NOT_STICKY
     }
     private fun stopMonitoring() { handoff.clearPending(); stopRequested=true; work?.cancel(); if(work==null) stopSelfResult(latestStartId) }
-    override fun onDestroy() { work?.cancel(); scope.cancel(); if(wake?.isHeld==true)wake?.release(); active.value=null; knowledgeSnapshot.value=null; knowledgeAccount=""; revision.value++; super.onDestroy() }
+    override fun onDestroy() { work?.cancel(); scope.cancel(); if(wake?.isHeld==true)wake?.release(); active.value=null; starting.value=null; knowledgeSnapshot.value=null; knowledgeAccount=""; revision.value++; super.onDestroy() }
     companion object {
         val active = MutableStateFlow<String?>(null)
+        val starting = MutableStateFlow<String?>(null)
+        val sourceBusy get() = active.value != null || starting.value != null
         val knowledgeSnapshot = MutableStateFlow<CarKnowledgeSnapshot?>(null)
         @Volatile var knowledgeAccount: String = ""
         val revision = MutableStateFlow(0L)
         val defaultMetrics = ObdPlan.metrics.filter { it.request in setOf("010C","0105","0104","0142") }
         val selectedMetrics = MutableStateFlow(defaultMetrics)
-        fun start(context: Context, dialog: String, session: String, once: Boolean=false, automaticClassicAddress: String? = null) { androidx.core.content.ContextCompat.startForegroundService(context,Intent(context,ObdMonitoringService::class.java).putExtra("dialog",dialog).putExtra("session",session).putExtra("once",once).putExtra("automatic_classic_address",automaticClassicAddress)) }
+        fun start(context: Context, dialog: String, session: String, once: Boolean=false, automaticClassicAddress: String? = null) {
+            if (active.value == null) starting.value = session
+            try { androidx.core.content.ContextCompat.startForegroundService(context,Intent(context,ObdMonitoringService::class.java).putExtra("dialog",dialog).putExtra("session",session).putExtra("once",once).putExtra("automatic_classic_address",automaticClassicAddress)) }
+            catch (e: Exception) { if (starting.value == session) starting.value = null; throw e }
+        }
         fun stop(context: Context) { context.startService(Intent(context,ObdMonitoringService::class.java).setAction("stop")) }
     }
 }

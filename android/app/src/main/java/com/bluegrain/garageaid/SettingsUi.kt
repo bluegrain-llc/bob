@@ -112,9 +112,11 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
 
 @Composable internal fun SettingsWorkspacePage(prefs: GarageAidPreferences, onBack: () -> Unit, onSaved: () -> Unit) {
     var chosen by rememberSaveable { mutableStateOf(prefs.appView?.name ?: AppView.PERSONAL.name) }
-    PreferenceEditor("App view", onBack, { TaskAction({ prefs.appView = AppView.valueOf(chosen); onSaved() }, label = "Save changes", primary = true) }, { TaskAction(onBack, label = "Cancel", primary = false) }) {
+    var error by remember { mutableStateOf("") }
+    PreferenceEditor("App view", onBack, { TaskAction({ runCatching { prefs.appView = AppView.valueOf(chosen); onSaved() }.onFailure { error = it.message.orEmpty() } }, label = "Save changes", primary = true) }, { TaskAction(onBack, label = "Cancel", primary = false) }) {
+        if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         Text("Choose the tools you see first. Both views keep your cars, saved work and conversations.")
-        AppView.entries.forEach { view -> PreferenceChoice(view.label, if(view == AppView.PERSONAL) "Your cars, diagnostics and maintenance history." else "Clients, linked cars, jobs and a detailed worklog.", chosen == view.name) { chosen = view.name } }
+        AppView.entries.forEach { view -> PreferenceChoice(view.label, if(view == AppView.PERSONAL) "Your own cars and garage tools." else "Adapters, cars, clients and a worklog.", chosen == view.name) { chosen = view.name } }
         Text("Your app view and AI access are separate. Switching views does not move or delete data.", style = MaterialTheme.typography.bodySmall)
     }
 }

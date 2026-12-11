@@ -53,10 +53,9 @@ internal fun dongleGuideExplanation(page: DonglePage, transport: String): String
     DonglePage.DEVICES -> "Identify your own adapter by its name and address or attached USB identity. Names do not prove compatibility. AI must use an exact listed identity, never choose a guessed device."
     DonglePage.PAIR -> if (transport == "ble") "Confirm opening the selected CX service. Android may ask to pair. The service check sends no diagnostic commands and closes its connection." else "Confirm pairing only the selected adapter and respond to Android using its documented PIN if requested. Pairing does not test the vehicle."
     DonglePage.USB_ACCESS -> "Allow Android access only to the selected USB attachment. If a previous prompt has an unknown outcome, dismiss it and check status before another request."
-    DonglePage.SERIAL -> "Use the serial speed documented for this adapter: 115200, 38400 or 9600 baud. Confirm it before review. USB uses fixed 8N1 and no flow control."
+    DonglePage.SERIAL -> "Use the serial speed documented for this adapter: 115200, 38400 or 9600 baud. The selected speed takes effect directly. USB uses fixed 8N1 and no flow control."
     DonglePage.NETWORK -> "Join the adapter’s network in Android Wi-Fi settings, then explicitly confirm you selected it. A network without internet may interrupt AI; local controls and progress remain available."
-    DonglePage.ENDPOINT -> "Copy the documented IPv4 address and TCP port. There is no universal adapter address. Editing these fields changes a draft until you save."
-    DonglePage.REVIEW -> "Review the adapter and connection values. Confirm saving to make them active. Saving does not discover ECUs, read the vehicle or send captures."
+    DonglePage.ENDPOINT -> "Copy the documented IPv4 address and TCP port. There is no universal adapter address. Valid values take effect as entered; there is no separate Save step."
     DonglePage.ADDRESS -> "Enter the full Bluetooth MAC address from your adapter or Android settings. Manual entry does not prove proximity or compatibility."
     DonglePage.DETAILS -> "These are the current connection details. You can return to the guide to edit them."
     DonglePage.HELP -> "The illustrated local instructions and controls work without AI. Return to the current setup step when ready."
@@ -71,7 +70,5 @@ internal fun guideRequestLabel(action: String, transport: String): Pair<String, 
     "check_usb" -> "Check USB access" to "Dismiss any old Android USB prompt first. Check its result without requesting access again."
     "wifi_settings" -> "Open Android Wi-Fi settings" to "Choose the network documented for your adapter, then return to this guide."
     "confirm_network" -> "I’ve selected the adapter network" to "Confirm only after you selected the adapter’s network in Android. Network selection is not a vehicle connection test."
-    "confirm_baud" -> "Use this serial speed" to "Confirm the displayed speed matches your adapter’s instructions. The setting remains a draft until Save."
-    "save" -> "Save connection settings" to "Make the displayed connection settings active. This does not test the vehicle, read diagnostics or upload anything."
     else -> error("Unknown guide control")
 }
