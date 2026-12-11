@@ -7,6 +7,7 @@ import android.view.MotionEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.json.JSONObject
@@ -41,7 +42,14 @@ class ObdMetricsDeviceTest {
         }
         fun find(selector: androidx.test.uiautomator.BySelector): androidx.test.uiautomator.UiObject2 {
             repeat(16) { attempt ->
-                device.wait(Until.findObject(selector),1000)?.takeIf { !it.visibleBounds.isEmpty }?.let { return it }
+                val node = device.wait(Until.findObject(selector),1000)
+                if(node != null) {
+                    try {
+                        if(!node.visibleBounds.isEmpty) return node
+                    } catch(_: StaleObjectException) {
+                        return@repeat
+                    }
+                }
                 runCatching { device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }?.scroll(
                     if(attempt < 8) androidx.test.uiautomator.Direction.DOWN else androidx.test.uiautomator.Direction.UP,.55f) }
                 Thread.sleep(200)
@@ -99,12 +107,32 @@ class ObdMetricsDeviceTest {
             assertFalse(device.hasObject(By.text("Live")))
             assertFalse(device.hasObject(By.text("History")))
             assertFalse("The Metrics menu must not show readings",device.hasObject(By.descStartsWith("Metric widget ")))
+            val recording = find(By.desc("Recording"))
+            val menuRowWidth = recording.visibleBounds.width()
+            assertTrue(recording.visibleBounds.bottom <= find(By.text("Selected metrics")).visibleBounds.top)
+            assertFalse(device.hasObject(By.desc("Start OBD recording")))
+            assertFalse(device.hasObject(By.textStartsWith("OBD Stopped")))
             capture("menu")
+            click(By.desc("Recording"))
+            await { device.hasObject(By.desc("Start OBD recording")) }
+            val actionBounds = find(By.desc("Start OBD recording")).visibleBounds
+            assertTrue("Recording uses the menu row width",kotlin.math.abs(menuRowWidth - actionBounds.width()) <= 1)
+            assertTrue(actionBounds.height() >= (80 * context.resources.displayMetrics.density).toInt())
+            assertTrue(device.hasObject(By.text("Not recording")))
+            assertFalse(device.hasObject(By.text("Warm-up")))
+            assertEquals("Opening the Recording page must not contact an adapter",0,fake.commands.get())
+            capture("recording-idle")
+            device.pressBack()
+            await { device.hasObject(By.text("Warm-up")) }
             instrumentation.runOnMainSync { activity!!.recreate() }
             await { device.hasObject(By.text("Warm-up")) }
             assertFalse("Recreation must keep the Metrics menu",device.hasObject(By.descStartsWith("Metric widget ")))
             click(By.text("Selected metrics"))
             await { device.hasObject(By.desc("Show Engine speed as current value")) }
+            assertFalse(device.hasObject(By.desc("Start OBD recording")))
+            assertFalse(device.hasObject(By.textStartsWith("Current · PID")))
+            assertFalse(device.hasObject(By.textStartsWith("Graph · PID")))
+            assertFalse(device.hasObject(By.textContains("· 23 samples")))
             capture("selected")
             click(By.desc("Show Engine speed as time graph"))
             assertTrue(choices.graphs().contains("010C"))
@@ -128,6 +156,13 @@ class ObdMetricsDeviceTest {
                 await { choices.selection().indexOf("010C") > choices.selection().indexOf("0104") }
             }
             click(By.desc("Choose metrics"))
+            val apply = find(By.descStartsWith("Apply (")).visibleBounds
+            assertFalse(device.hasObject(By.desc("Start OBD recording")))
+            val choicesGrid = device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }!!
+            choicesGrid.scroll(androidx.test.uiautomator.Direction.DOWN,.65f)
+            assertEquals(apply, device.findObject(By.descStartsWith("Apply (")).visibleBounds)
+            choicesGrid.scroll(androidx.test.uiautomator.Direction.UP,.95f)
+            device.waitForIdle(1000)
             val search = find(By.clazz("android.widget.EditText"))
             search.text = "Intake air"
             click(By.desc("Select Intake air temperature"))
@@ -154,10 +189,14 @@ class ObdMetricsDeviceTest {
             capture("detail")
             device.pressBack()
             instrumentation.runOnMainSync { activity!!.recreate() }
-            await { device.hasObject(By.desc("Start OBD recording")) && device.hasObject(By.text("Electrical")) }
+            await { device.hasObject(By.text("Electrical")) && device.hasObject(By.descStartsWith("Inspect Control module voltage")) }
             assertTrue(choices.graphs().contains("010C"))
             assertTrue(choices.selection().contains("010F"))
             assertEquals(0,fake.commands.get())
+            assertFalse(device.hasObject(By.desc("Start OBD recording")))
+            device.pressBack()
+            await { device.hasObject(By.desc("Recording")) }
+            click(By.desc("Recording"))
             // The adapter can report support without returning a usable metric.
             prefs.selectedDialog = null
             fake.sendMetrics.set(false)
@@ -174,6 +213,18 @@ class ObdMetricsDeviceTest {
             await { ObdMonitoringService.active.value?.let { active -> ObdTelemetry(context,account).use { it.isSaved(active) } } == true }
             val recorded = checkNotNull(ObdMonitoringService.active.value)
             assertFalse(device.hasObject(By.textContains("Viewing saved data")))
+            await { device.hasObject(By.textStartsWith("Recording ·")) }
+            capture("recording-active")
+            click(By.desc("Back"))
+            await { device.hasObject(By.text("Warm-up")) }
+            assertFalse(device.hasObject(By.desc("Stop OBD recording")))
+            click(By.text("Warm-up"))
+            await { device.hasObject(By.textStartsWith("Temperatures together")) }
+            assertNotNull(ObdMonitoringService.active.value)
+            assertFalse(device.hasObject(By.desc("Stop OBD recording")))
+            device.pressBack()
+            await { device.hasObject(By.desc("Recording")) }
+            click(By.desc("Recording"))
             click(By.desc("Stop OBD recording"))
             await { ObdMonitoringService.active.value == null }
             ObdTelemetry(context,account).use { store ->

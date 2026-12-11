@@ -385,13 +385,13 @@ Stopped recordings can be deleted with their samples and views, and a local
 tombstone prevents sync from restoring them. Browsing preserves existing captures.
 See [Saved readings](docs/design/saved-readings.md).
 
-The native Metrics menu exposes Selected metrics, Warm-up,
+The native Metrics menu exposes Recording, Selected metrics, Warm-up,
 Fuel & air and Electrical using the same full-width SettingRow navigation
 buttons as Diagnostics: leading icon, title, supporting text, trailing arrow
 and separator. The menu contains no readings; selecting a category opens its
 metrics, and Back returns to the menu. Metrics opens Live without Live/History
-selectors. Rows grow for enlarged text and scroll;
-recording remains in the app bar. Each
+selectors. Rows grow for enlarged text and scroll. Recording is the first menu
+item and opens its own page with the Start and Stop control. Each
 metric reserves its value/units, graph area, captions, metadata and source-status
 space for every data state at the current width and text scale. Missing or held
 data never collapses the widget. See [native metrics](docs/design/obd-metrics.md).

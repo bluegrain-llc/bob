@@ -181,11 +181,25 @@ internal val LocalWorkspaceUp = staticCompositionLocalOf<WorkspaceUp?> { null }
 }
 
 @Composable internal fun SettingRow(@DrawableRes icon:Int,title:String,value:String,onClick:()->Unit,enabled:Boolean=true,modifier:Modifier=Modifier) {
-    Row(modifier.fillMaxWidth().heightIn(min=80.dp).uiLink(title,"Open the $title setting. $value").clickable(enabled=enabled,onClick=onClick).padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-        GarageAidIcon(icon,modifier=Modifier.width(32.dp)); Column(Modifier.weight(1f)) {
-            Text(title,style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.Medium)
-            Text(value,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=4.dp))
-        }; GarageAidIcon(R.drawable.ui_arrow,modifier=Modifier.size(18.dp))
+    SettingRowContent(icon,title,value,
+        modifier.uiLink(title,"Open the $title setting. $value").clickable(enabled=enabled,onClick=onClick)) {
+        GarageAidIcon(R.drawable.ui_arrow,modifier=Modifier.size(18.dp))
+    }
+}
+
+@Composable internal fun SettingRowContent(
+    @DrawableRes icon: Int, title: String, value: String, modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit,
+) {
+    Row(modifier.fillMaxWidth().heightIn(min = 80.dp).padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        GarageAidIcon(icon, modifier = Modifier.width(32.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(value, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp))
+        }
+        trailing()
     }
 }
 @Composable internal fun SectionTitle(text:String) { Text(text,style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(bottom=8.dp)) }

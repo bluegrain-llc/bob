@@ -17,16 +17,17 @@ Order and presentation persist per account. Focused Warm-up, Fuel & air and
 Electrical pages arrange the same observations around a task, with an explicit
 Add action for collecting their metrics.
 
-The four metric types use the same full-width `SettingRow` component as the
-Diagnostics page: Selected metrics, Warm-up, Fuel & air and Electrical. Each has
+The Metrics menu uses the same full-width `SettingRow` component as the
+Diagnostics page. Recording comes first, followed by Selected metrics, Warm-up,
+Fuel & air and Electrical. Each row has
 a leading icon, title, supporting text, trailing arrow and separator, with an
 80dp minimum height that grows for enlarged text. The Metrics landing page is
 a category menu: it shows no metric values, graphs or sample cursor. Selecting
 a type opens its readings on a separate view, and Back returns to the menu.
 The selected type and menu survive activity recreation. Metrics opens Live,
 with no Live/History selector; explicit saved-session links still open readings
-directly. The menu scrolls for enlarged text; the recording control stays in
-the app bar on both the menu and reading views.
+directly. Tapping Recording opens a dedicated page. Opening the page does
+not start acquisition.
 
 Each metric keeps its dimensions at a given width, font scale and Current/Graph
 presentation as readings arrive, disappear or are held. Units are always shown.
@@ -35,13 +36,17 @@ states. Graphs always reserve their 136dp plotting area, range, time labels and
 caption, including with zero or one sample. Empty plots show no invented values;
 decoder holds hide plotted values without collapsing the plot. Changing the
 presentation or available width can resize a widget deliberately.
+Graph ranges omit sample counts. The Current and Graph controls indicate the
+presentation, and metric details show the PID and ECU. When multiple ECUs report
+the same metric, its dashboard labels include the ECU.
 
-The app bar has one persistent recording toggle: circle to start, square to stop.
-Its accessible description and the status line distinguish stopped, starting,
-connecting, recording, reconnecting and stopping. Acquisition uses the existing
-serialized foreground reader and notification. Recording can continue while
-inspecting history; Stop remains available. The metrics workspace has no Read
-once or Start monitoring controls.
+The Recording page uses the same row layout as the Metrics menu for its Start
+and Stop control. The status is shown beneath the action and by the trailing icon.
+Its accessible description distinguishes stopped, starting, connecting,
+recording, reconnecting and stopping. Acquisition uses the
+serialized foreground reader and notification. Recording continues when users
+browse other metric pages. Return to Recording to stop. The metrics workspace has no
+Read once or Start monitoring controls.
 
 Live follows the active session or shows a retained snapshot when stopped.
 Explicit links to a saved recording still open that recording for inspection.
