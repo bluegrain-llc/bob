@@ -55,7 +55,10 @@ class UiFilesystemDeviceTest {
         var cursor = ""
         repeat(20) {
             val result = call(prefs,request("list",UiFilesystem.summary(prefs).getString("current_path"),cursor=cursor))
-            entries(result).firstOrNull { it.getString("name") == name && (type == null || it.getString("type") == type) }?.let { return result to it }
+            entries(result).firstOrNull {
+                it.optBoolean("mounted") && it.has("actions") && it.getString("name") == name &&
+                    (type == null || it.getString("type") == type)
+            }?.let { return result to it }
             if(result.isNull("next_cursor")) error("No native widget $name in $result")
             cursor = result.getString("next_cursor")
         }
@@ -332,9 +335,9 @@ class UiFilesystemDeviceTest {
         assertFalse(UiCatalog.available(workshop = true).any { it.path == "/adapters" })
         assertTrue(call(prefs,request("open","/diagnostics")).getBoolean("opened"))
         assertTrue(clickWhenReady("Adapters").getBoolean("accepted"))
-        await { device.hasObject(By.text("In use").pkg(context.packageName)) }
+        await { entries(listing(prefs)).any { it.optString("name") == "Trolley Bluetooth" && it.optString("state") == "In use" } }
         assertEquals(trolley, prefs.selectedWorkshopAdapter)
-        checkNotNull(device.wait(Until.findObject(By.desc("Bench Wi-Fi").pkg(context.packageName)), 5000)).click()
+        assertTrue(clickWhenReady("Bench Wi-Fi", "choice").getBoolean("accepted"))
         await { prefs.selectedWorkshopAdapter == bench }
         assertEquals("192.168.0.10", prefs.obdHost)
         assertFalse(DongleDraft.from(prefs.obdSetupDraft).wifiAcknowledged)
