@@ -87,13 +87,24 @@ class ObdMetricsDeviceTest {
             choices.saveSession(id)
             GarageAidRuntime.state.value = GarageAidState(needsResume = true)
             activity = instrumentation.startActivitySync(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            instrumentation.runOnMainSync { GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("obd-metrics")) }
-            await { device.hasObject(By.desc("Show Engine speed as current value")) }
+            instrumentation.runOnMainSync { GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("diagnostics")) }
+            await { device.hasObject(By.text("Metrics")) }
+            assertFalse(device.hasObject(By.text("Read and monitor")))
+            capture("diagnostics")
+            click(By.text("Metrics"))
+            await { device.hasObject(By.text("Warm-up")) }
             assertNull(ObdMonitoringService.active.value)
             assertEquals("Opening the UI must not contact an adapter",0,fake.commands.get())
             Thread.sleep(6500) // Let the isolated account's offline notice finish before visual captures.
             assertFalse(device.hasObject(By.text("Live")))
             assertFalse(device.hasObject(By.text("History")))
+            assertFalse("The Metrics menu must not show readings",device.hasObject(By.descStartsWith("Metric widget ")))
+            capture("menu")
+            instrumentation.runOnMainSync { activity!!.recreate() }
+            await { device.hasObject(By.text("Warm-up")) }
+            assertFalse("Recreation must keep the Metrics menu",device.hasObject(By.descStartsWith("Metric widget ")))
+            click(By.text("Selected metrics"))
+            await { device.hasObject(By.desc("Show Engine speed as current value")) }
             capture("selected")
             click(By.desc("Show Engine speed as time graph"))
             assertTrue(choices.graphs().contains("010C"))
@@ -132,6 +143,9 @@ class ObdMetricsDeviceTest {
             capture("inspected-sample")
             device.pressBack()
             for((label,name) in listOf("Warm-up" to "warmup","Fuel & air" to "fuel","Electrical" to "electrical")) {
+                device.pressBack()
+                await { device.hasObject(By.text("Selected metrics")) }
+                assertFalse("Back must return to the menu without readings",device.hasObject(By.descStartsWith("Metric widget ")))
                 click(By.text(label)); capture(name)
             }
             click(By.desc("Inspect Control module voltage ECU 7E8"))
@@ -153,6 +167,18 @@ class ObdMetricsDeviceTest {
             val stopped = fake.commands.get(); Thread.sleep(1200)
             assertEquals("Stop must end acquisition",stopped,fake.commands.get())
             assertNull(fake.failure)
+            // Explicit retained-session links bypass the menu and keep inspection access.
+            instrumentation.runOnMainSync { GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("diagnostics")) }
+            await { device.hasObject(By.text("Saved readings")) }
+            capture("diagnostics")
+            instrumentation.runOnMainSync { GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("obd-metrics:$id")) }
+            await { device.hasObject(By.textContains("Viewing saved data")) }
+            find(By.desc("Inspect Engine speed ECU 7E8"))
+            capture("history")
+            device.pressBack()
+            await { device.hasObject(By.text("Warm-up")) }
+            assertFalse(device.hasObject(By.descStartsWith("Metric widget ")))
+            assertEquals("Opening retained history must not acquire",stopped,fake.commands.get())
         } catch(error: Throwable) {
             runCatching { capture("failure") }
             throw error

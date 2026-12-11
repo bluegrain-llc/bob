@@ -1,6 +1,6 @@
 # Native OBD metrics
 
-The native metrics workspace opens from **Diagnostics → Read and monitor**, Devices,
+The native metrics workspace opens from **Diagnostics → Metrics**, Devices,
 or **Metrics** on a saved OBD conversation view. The browser flow in
 `design/obd-metrics/` remains a prototype.
 
@@ -20,11 +20,13 @@ Add action for collecting their metrics.
 The four metric types use the same full-width `SettingRow` component as the
 Diagnostics page: Selected metrics, Warm-up, Fuel & air and Electrical. Each has
 a leading icon, title, supporting text, trailing arrow and separator, with an
-80dp minimum height that grows for enlarged text. The active type says Current
-view and exposes its selected state. Read and monitor always opens Live, with
-no Live/History selector. This navigation scrolls with the workspace so enlarged
-controls cannot consume the entire viewport; the recording control stays in the
-app bar.
+80dp minimum height that grows for enlarged text. The Metrics landing page is
+a category menu: it shows no metric values, graphs or sample cursor. Selecting
+a type opens its readings on a separate view, and Back returns to the menu.
+The selected type and menu survive activity recreation. Metrics opens Live,
+with no Live/History selector; explicit saved-session links still open readings
+directly. The menu scrolls for enlarged text; the recording control stays in
+the app bar on both the menu and reading views.
 
 Each metric keeps its dimensions at a given width, font scale and Current/Graph
 presentation as readings arrive, disappear or are held. Units are always shown.
@@ -89,3 +91,12 @@ selected-state semantics and fitting labels at 100/130/200% text in light and
 dark themes; the complete metrics flow also passes. Corrected native captures
 are retained under `artifacts/metrics-diagnostics-rows/`. Diagnostics now labels
 its connection destination **Adapter**.
+
+The Metrics-menu refinement passes the six metrics model tests, debug app/test
+builds and lint, plus the full native metrics flow on phone/light and a tablet-size
+emulator in dark mode with 130% text. The flow checks the renamed Diagnostics
+entry, no widgets on the menu (including after recreation and Back), explicit
+category opening, recording start/stop and direct saved-session links. Live and
+explicit saved-session navigation use separate saved UI state. Native captures
+and logs are retained under `artifacts/metrics-menu-navigation/`; this change
+was not installed on a physical phone.

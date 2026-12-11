@@ -347,11 +347,12 @@ Interpretation requires explicit upload consent for that exact snapshot, with
 status reconciliation after an uncertain result. Existing captures remain in
 place. See [Saved readings](docs/design/saved-readings.md).
 
-The native Read and monitor workspace exposes Selected metrics, Warm-up,
+The native Metrics menu exposes Selected metrics, Warm-up,
 Fuel & air and Electrical using the same full-width SettingRow navigation
 buttons as Diagnostics: leading icon, title, supporting text, trailing arrow
-and separator. Read and monitor opens Live without Live/History selectors.
-Rows grow for enlarged text and scroll with the metrics;
+and separator. The menu contains no readings; selecting a category opens its
+metrics, and Back returns to the menu. Metrics opens Live without Live/History
+selectors. Rows grow for enlarged text and scroll;
 recording remains in the app bar. Each
 metric reserves its value/units, graph area, captions, metadata and source-status
 space for every data state at the current width and text scale. Missing or held

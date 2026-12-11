@@ -69,7 +69,7 @@
     {
       "source": "ObdMetricsWorkspace.kt",
       "page": "/diagnostics/metrics",
-      "widgets": 64
+      "widgets": 65
     },
     {
       "source": "ObdObservations.kt",
@@ -1134,15 +1134,15 @@
       "definition_id": "78944487c8d0"
     },
     {
-      "path": "/diagnostics/definitions/diagnosticsworkspace/read-and-monitor-live-signals-graphs-and-recording~4bdf62d762e0",
-      "name": "Read and monitor / Live signals, graphs and recording",
+      "path": "/diagnostics/definitions/diagnosticsworkspace/metrics-live-signals-graphs-and-recording~73c57aa30d68",
+      "name": "Metrics / Live signals, graphs and recording",
       "type": "definition",
       "widget_type": "button",
-      "description": "Read and monitor / Live signals, graphs and recording. Native button in DiagnosticsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "description": "Metrics / Live signals, graphs and recording. Native button in DiagnosticsWorkspace; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics",
       "mounted": false,
       "source": "DiagnosticsWorkspace.kt",
-      "definition_id": "4bdf62d762e0"
+      "definition_id": "73c57aa30d68"
     },
     {
       "path": "/diagnostics/definitions/diagnosticsworkspace/saved-readings-signals-fault-evidence-readiness-and-comparisons~ee0df5140fbe",
@@ -1948,7 +1948,7 @@
       "definition_id": "cb3c600388fc"
     },
     {
-      "path": "/home/definitions/garageaidscreen/finish-type-a-question-attach-files~c31b834f1a10",
+      "path": "/home/definitions/garageaidscreen/finish-type-a-question-attach-files~e7d105b748e8",
       "name": "Finish / Type a question / Attach files",
       "type": "definition",
       "widget_type": "container",
@@ -1956,7 +1956,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "c31b834f1a10"
+      "definition_id": "e7d105b748e8"
     },
     {
       "path": "/home/definitions/garageaidscreen/stop-talk~160934561e7d",
@@ -5204,6 +5204,17 @@
       "definition_id": "cab642b55ca7"
     },
     {
+      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/choose-metrics~62e273cc11e4",
+      "name": "Choose metrics",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Choose metrics. Native button in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/metrics",
+      "mounted": false,
+      "source": "ObdMetricsWorkspace.kt",
+      "definition_id": "62e273cc11e4"
+    },
+    {
       "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/takeif-string-isnotblank~475c7878ba3c",
       "name": ")?.takeIf(String::isNotBlank) ?: ",
       "type": "definition",
@@ -5259,7 +5270,7 @@
       "definition_id": "d390b820784b"
     },
     {
-      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/readings-held-for-decoder-review-original-samples-remain-saved-find-a-~fbf59ded3da4",
+      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/readings-held-for-decoder-review-original-samples-remain-saved-find-a-~8d8ab409bf5c",
       "name": "Readings held for decoder review. Original samples remain saved. / Find a metric or PID / Available",
       "type": "definition",
       "widget_type": "scroll",
@@ -5267,7 +5278,7 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "fbf59ded3da4"
+      "definition_id": "8d8ab409bf5c"
     },
     {
       "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/text~92768424680a",
@@ -5413,7 +5424,7 @@
       "definition_id": "5cceca854915"
     },
     {
-      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/add-focused-metrics-to-recording~e06a5ca02070",
+      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/add-focused-metrics-to-recording~872abb0fcaef",
       "name": "Add focused metrics to recording",
       "type": "definition",
       "widget_type": "button",
@@ -5421,7 +5432,7 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "e06a5ca02070"
+      "definition_id": "872abb0fcaef"
     },
     {
       "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/choose-metrics-then-use-the-record-icon-above-opening-a-view-does-not-~094fcc10e638",
