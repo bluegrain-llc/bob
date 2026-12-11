@@ -329,6 +329,7 @@ class GarageAidService : LifecycleService() {
         if (interaction.mode == ListeningMode.AWAKE) acceptAsk(text, clip, composerDraft = composerDraft)
     }
     private fun acceptAsk(text: String, clip: VoiceClip? = null, resolveCamera: Boolean = true, composerDraft: String? = null) {
+        if (composerDraft != null && interaction.activity == InteractionActivity.IDLE && openLocalRecovery(commandWords(text))) return
         if (!prefs.aiAccess) { idle("AI assistance is not enabled for this account. Use touch tools or local commands."); return }
         cancelCameraLookup()
         if (resolveCamera && CameraInventory.requestedCamera(text, prefs.helperName) != null) { acceptText(text, clip, composerDraft); return }
@@ -775,14 +776,26 @@ class GarageAidService : LifecycleService() {
         Regex("\\b(?:third|three)\\b").containsMatchIn(text) -> 2
         else -> Regex("\\d+").find(text)?.value?.toIntOrNull()?.minus(1)
     }
+    private fun commandWords(text: String) =
+        CommandRouter.normalized(text).removePrefix("${CommandRouter.normalized(prefs.helperName)} ")
+
+    private fun openLocalRecovery(words: String): Boolean {
+        val destination = when (words) {
+            "check voice", "check microphone", "test microphone" -> "voice-check"
+            "check recording space", "check storage" -> "storage"
+            "check connections", "check internet" -> "connections"
+            "recover camera", "check camera" -> "camera-recovery"
+            else -> return false
+        }
+        GarageAidRuntime.state.update { it.copy(navigationRequest = NavigationRequest(destination)) }
+        return true
+    }
+
     private suspend fun localOperation(text: String, composerDraft: String? = null): Boolean {
-        val words = CommandRouter.normalized(text).removePrefix("${CommandRouter.normalized(prefs.helperName)} ")
+        val words = commandWords(text)
         val selected = interaction.selected
         when {
-            words in setOf("check voice", "check microphone", "test microphone") -> GarageAidRuntime.state.update { it.copy(navigationRequest = NavigationRequest("voice-check")) }
-            words in setOf("check recording space", "check storage") -> GarageAidRuntime.state.update { it.copy(navigationRequest = NavigationRequest("storage")) }
-            words in setOf("check connections", "check internet") -> GarageAidRuntime.state.update { it.copy(navigationRequest = NavigationRequest("connections")) }
-            words in setOf("recover camera", "check camera") -> GarageAidRuntime.state.update { it.copy(navigationRequest = NavigationRequest("camera-recovery")) }
+            openLocalRecovery(words) -> Unit
             words.startsWith("find a conversation") || words.startsWith("find a dialog") -> {
                 val query = words.substringAfter("about ", "").trim()
                 val remoteMatches = runCatching { synchronizeSessions(query) }.getOrDefault(emptyList())
