@@ -8,6 +8,7 @@ import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.TimeZone
 
 class SavedReadingsModelTest {
     private fun event(request: String, text: String, at: String = "2026-12-10T14:00:00Z") = JSONObject()
@@ -88,5 +89,24 @@ class SavedReadingsModelTest {
         session.put("state","stopped")
         val saved = SavedReadingsModel.recording(session,null)
         assertEquals("saved",saved.state); assertEquals("Original name",saved.carName); assertEquals("vehicle:one",saved.car)
+    }
+
+    @Test fun recordingUsesSessionBoundsAndFormatsBothInTheLocalZone() {
+        val session = JSONObject().put("id", "stream").put("state", "stopped")
+            .put("started_at", "2026-12-11T03:58:00Z").put("ended_at", "2026-12-11T04:01:00Z")
+            .put("first", event("010C", "", "2026-12-11T03:59:00Z"))
+            .put("last", event("010C", "", "2026-12-11T04:00:00Z"))
+        val originalZone = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("America/Santo_Domingo"))
+            val record = SavedReadingsModel.recording(session, null)
+            assertEquals("Dec 10, 2026 · 23:58:00", SavedReadingsModel.date(record.time))
+            assertEquals("Dec 11, 2026 · 00:01:00", SavedReadingsModel.date(record.end))
+            val legacy = SavedReadingsModel.recording(session.apply { remove("started_at"); remove("ended_at") }, null)
+            assertEquals("Dec 10, 2026 · 23:59:00", SavedReadingsModel.date(legacy.time))
+            assertEquals("Dec 11, 2026 · 00:00:00", SavedReadingsModel.date(legacy.end))
+        } finally {
+            TimeZone.setDefault(originalZone)
+        }
     }
 }

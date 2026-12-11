@@ -31,12 +31,14 @@ import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 import kotlin.math.abs
 
 private data class MetricWindow(
     val loaded: Boolean = false, val session: JSONObject? = null, val rows: List<JSONObject> = emptyList(),
     val support: Map<String, Map<String, Boolean?>> = emptyMap(), val held: Boolean = false,
-    val activeState: String = "", val viewId: String? = null, val supportEvidence: List<JSONObject> = emptyList()
+    val activeState: String = "", val viewId: String? = null, val supportEvidence: List<JSONObject> = emptyList(),
+    val start: Long? = null, val end: Long? = null,
 )
 private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.let(ObdMetricsModel::time)?.let {
     DateTimeFormatter.ofPattern(if(date) "MMM d · HH:mm:ss" else "HH:mm:ss").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(it))
@@ -93,24 +95,28 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
                 val result = withContext(Dispatchers.IO) {
                     check(prefs.accountKey == account) { "Account changed. Reopen metrics." }
                     val all = store.sessions(all = true).let { a -> (0 until a.length()).map(a::getJSONObject) }
-                    val session = all.firstOrNull { it.getString("id") == sessionId }
+                    val session = all.firstOrNull { it.getString("id") == sessionId } ?: active?.takeIf { it == sessionId }?.let(store::session)
                     val rows = session?.let { store.page(sessionId, before).let { a -> (0 until a.length()).map(a::getJSONObject) } }.orEmpty()
                     val view = session?.let {
                         store.views(it.getString("dialog")).lastOrNull { v -> v.getString("session_id") == sessionId && v.optString("signal_group").startsWith("Metrics") }
                             ?: store.view(it.getString("dialog"), sessionId, "summary", selected).put("lens", ObdLens.SIGNALS.name).put("signal_group", "Metrics").also(store::focus)
                     }
-                    val labeled = all.map { saved -> JSONObject(saved.toString()).also { label ->
-                        label.put("metrics_time",store.samples(saved.getString("id"),limit = 1).optJSONObject(0)?.let { metricTime(it,true) } ?: "No samples")
-                    } }
+                    val labeled = all.map { saved -> saved.put("metrics_time",
+                        SavedReadingsModel.recordingStart(saved) { store.firstSample(saved.getString("id")) }?.let { SavedReadingsModel.date(it) }) }
+                    val start = session?.let { SavedReadingsModel.recordingStart(it) { store.firstSample(sessionId) } }
+                    val end = session?.takeUnless { sessionId == active }?.let {
+                        SavedReadingsModel.recordingEnd(it) { store.samples(sessionId, limit = 1).optJSONObject(0) }
+                    }
                     val supportRows = session?.let { store.supportSamples(sessionId,rows.lastOrNull()?.optLong("seq") ?: Long.MAX_VALUE) }.orEmpty()
                     labeled to MetricWindow(true,session,rows,ObdMetricsModel.support(supportRows),
                         rows.isNotEmpty() && ObdPresentation.hasMismatch(store.checks(sessionId,rows.first().getLong("seq"),rows.last().getLong("seq"))),
-                        active?.let(store::session)?.optString("state").orEmpty(), view?.getString("id"),supportRows)
+                        active?.let(store::session)?.optString("state").orEmpty(), view?.getString("id"),supportRows,start,end)
                 }
                 sessions = result.first
                 window = result.second
-                if(sessionId.isBlank() || sessions.none { it.getString("id") == sessionId }) {
-                    val id = active?.takeIf { candidate -> sessions.any { it.getString("id") == candidate } } ?: sessions.firstOrNull()?.getString("id").orEmpty()
+                if (!history && liveSession != choices.lastSession() && sessions.any { it.getString("id") == liveSession }) choices.saveSession(liveSession)
+                if(sessionId != active && sessions.none { it.getString("id") == sessionId }) {
+                    val id = sessions.firstOrNull()?.getString("id").orEmpty()
                     if(history) savedSession = id else liveSession = id
                 }
                 if(active == null) stopping = false
@@ -170,19 +176,12 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
                 check(prefs.accountKey == account) { "Account changed. Reopen metrics." }
                 val dialog = withContext(Dispatchers.IO) { LocalLibrary(context,prefs,account).use { library ->
                     prefs.selectedDialog?.let { library.index.session(it) }?.takeIf { !it.closed && !it.configuration }?.id
-                        ?: library.newSession("OBD recording").id
                 } }
-                val result = ObdTelemetryActions.execute(context,prefs,dialog,"obd.monitor",JSONObject().put("operation","start")
-                    .put("session_id", "").put("requests",JSONArray(selected)).put("format","summary"))
+                val result = ObdTelemetryActions.execute(context,prefs,dialog ?: UUID.randomUUID().toString(),"obd.monitor",JSONObject().put("operation","start")
+                    .put("session_id", "").put("requests",JSONArray(selected)).put("format","summary"), createRecordingDialog = dialog == null)
                 val id = result.getJSONObject("view").getString("session_id")
-                liveSession = id; choices.saveSession(id)
+                liveSession = id
                 if(!history) { cursorSeq = 0; before = Long.MAX_VALUE }
-                check(prefs.accountKey == account) { "Account changed. Reopen metrics." }
-                prefs.selectedDialog = dialog
-                if(!GarageAidRuntime.state.value.running) {
-                    val libraryState = withContext(Dispatchers.IO) { LocalLibrary(context,prefs,account).use { it.index.sessions() to it.index.messages(dialog) } }
-                    GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(selectedDialog = dialog,sessions = libraryState.first,history = libraryState.second)
-                }
             } catch(e: Exception) { currentCoroutineContext().ensureActive(); message = e.obdMessage("Could not start OBD recording. Check the adapter and try again.") }
             finally { busy = false }
         }
@@ -235,10 +234,15 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
             if(history && !choosing && page != null) {
                 var sessionMenu by remember { mutableStateOf(false) }
                 Box(Modifier.padding(horizontal = 12.dp)) {
-                    TaskAction(onClick = { sessionMenu = true }, enabled = sessions.isNotEmpty(), shape = RectangleShape, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = window.rows.firstOrNull()?.let { "${metricTime(it,true)} · ${window.session?.optJSONObject("vehicle")?.optString("name")?.takeIf(String::isNotBlank) ?: "Unassigned"} · ${sessionId.take(8)}" } ?: "Choose a saved session", primary = false)
+                    TaskAction(onClick = { sessionMenu = true }, enabled = sessions.isNotEmpty(), shape = RectangleShape, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = window.session?.let {
+                        listOfNotNull(window.start?.let { start -> SavedReadingsModel.date(start) },
+                            it.optJSONObject("vehicle")?.optString("name")?.takeIf(String::isNotBlank) ?: "Unassigned", sessionId.take(8)).joinToString(" · ")
+                    } ?: "Choose a saved session", primary = false)
                     DropdownMenu(sessionMenu,{sessionMenu = false}) { sessions.forEach { session ->
                         val id = session.getString("id")
-                        DropdownMenuItem(text = { Text("${session.optString("metrics_time")} · ${session.optJSONObject("vehicle")?.optString("name")?.takeIf(String::isNotBlank) ?: "Unassigned"} · ${id.take(8)} · ${session.getString("state")}") },onClick = { savedSession = id; choices.saveSession(id); before = Long.MAX_VALUE; cursorSeq = 0; sessionMenu = false })
+                        DropdownMenuItem(text = { Text(listOfNotNull(session.opt("metrics_time") as? String,
+                            session.optJSONObject("vehicle")?.optString("name")?.takeIf(String::isNotBlank) ?: "Unassigned",
+                            id.take(8), session.getString("state")).joinToString(" · ")) },onClick = { savedSession = id; choices.saveSession(id); before = Long.MAX_VALUE; cursorSeq = 0; sessionMenu = false })
                     } }
                 }
             }
@@ -249,6 +253,11 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
                 else if(window.session != null) append(" · ${window.session!!.getString("state").replace('_',' ')}")
                 if(window.rows.any { it.optString("origin") == "simulator" }) append(" · Simulator data")
             },modifier = Modifier.padding(horizontal = 16.dp,vertical = 2.dp).semantics { liveRegion = LiveRegionMode.Polite },style = MaterialTheme.typography.labelSmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!choosing && page != null && window.session != null) {
+                val dates = listOfNotNull(window.start?.takeUnless { history }?.let { "Started ${SavedReadingsModel.date(it)}" },
+                    window.end?.let { "Ended ${SavedReadingsModel.date(it)}" })
+                if (dates.isNotEmpty()) Text(dates.joinToString("\n"), modifier = Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelSmall)
+            }
             if((history || detailKey != null || cursor != null) && !choosing && page != null && timeline.isNotEmpty()) {
                 MetricTimeCursor(timeline,cursorSeq,onSelect = ::inspect,earlier = window.rows.firstOrNull()?.optLong("seq")?.takeIf { it > 1 }?.let { first -> { before = first; cursorSeq = 0 } },latest = { before = Long.MAX_VALUE; cursorSeq = 0 })
             }

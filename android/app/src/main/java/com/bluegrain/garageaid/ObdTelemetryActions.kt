@@ -84,10 +84,11 @@ internal object ObdTelemetryActions {
             .put("car_knowledge", CarKnowledgeActions.context(context, prefs))
             .put("metric_dashboard", ObdMetricPreferences(context,prefs.accountKey).context())
     }
-    suspend fun execute(context: Context,prefs: GarageAidPreferences,dialog: String,name: String,args: JSONObject): JSONObject = ObdTelemetry(context,prefs.accountKey).use { store ->
+    suspend fun execute(context: Context,prefs: GarageAidPreferences,dialog: String,name: String,args: JSONObject,
+        createRecordingDialog: Boolean = false): JSONObject = ObdTelemetry(context,prefs.accountKey).use { store ->
         if (name == "obd.query") {
             val id = args.getString("session_id")
-            check(store.session(id) != null) { "No saved OBD session with this ID" }
+            check(store.isSaved(id)) { "No saved OBD session with this ID" }
             val before = if (args.isNull("before_seq") || args.getLong("before_seq") == 0L) Long.MAX_VALUE else args.getLong("before_seq")
             require(before > 0)
             val limit = args.getInt("limit").also { require(it in 1..100) }
@@ -145,8 +146,14 @@ internal object ObdTelemetryActions {
                     GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(navigationRequest=NavigationRequest("obd", explicit = false))
                     throw ObdTransportException("Select your adapter and allow Android access in OBD setup. Your conversation stays open.")
                 }
-                stream=store.create(dialog,car)
-                ObdMonitoringService.start(context,dialog,stream,once=name=="obd.read",automaticClassicAddress=automatic?.address)
+                stream=store.create(dialog,car,requireMetric=name=="obd.monitor")
+                try {
+                    ObdMonitoringService.start(context,dialog,stream,once=name=="obd.read",automaticClassicAddress=automatic?.address,
+                        createDialog=createRecordingDialog)
+                } catch (e: Exception) {
+                    store.finish(stream,"interrupted")
+                    throw e
+                }
                 repeat(15) { if(ObdMonitoringService.active.value==null) delay(100) }
             } else {
                 stream=ObdMonitoringService.active.value

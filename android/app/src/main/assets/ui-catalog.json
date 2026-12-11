@@ -69,7 +69,7 @@
     {
       "source": "ObdMetricsWorkspace.kt",
       "page": "/diagnostics/metrics",
-      "widgets": 65
+      "widgets": 66
     },
     {
       "source": "ObdObservations.kt",
@@ -5335,48 +5335,48 @@
       "definition_id": "62e273cc11e4"
     },
     {
-      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/takeif-string-isnotblank~475c7878ba3c",
-      "name": ")?.takeIf(String::isNotBlank) ?: ",
+      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/vehicle-name~370b5a3887f7",
+      "name": "vehicle / name",
       "type": "definition",
       "widget_type": "button",
-      "description": ")?.takeIf(String::isNotBlank) ?: . Native button in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "description": "vehicle / name. Native button in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "475c7878ba3c"
+      "definition_id": "370b5a3887f7"
     },
     {
-      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/session-optstring-takeif-string-isnotblank~e6c252866542",
-      "name": "${session.optString( / )?.takeIf(String::isNotBlank) ?: ",
+      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/metrics_time~72750cdaa8b3",
+      "name": "metrics_time",
       "type": "definition",
       "widget_type": "page",
-      "description": "${session.optString( / )?.takeIf(String::isNotBlank) ?: . Native page in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "description": "metrics_time. Native page in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "e6c252866542"
+      "definition_id": "72750cdaa8b3"
     },
     {
-      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/session-optstring-takeif-string-isnotblank~3ea94b10987c",
-      "name": "${session.optString( / )?.takeIf(String::isNotBlank) ?: ",
+      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/metrics_time~cabe7b0b7ed6",
+      "name": "metrics_time",
       "type": "definition",
       "widget_type": "choice",
-      "description": "${session.optString( / )?.takeIf(String::isNotBlank) ?: . Native choice in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "description": "metrics_time. Native choice in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "3ea94b10987c"
+      "definition_id": "cabe7b0b7ed6"
     },
     {
-      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/session-optstring-takeif-string-isnotblank~b9a5a615bb0c",
-      "name": "${session.optString( / )?.takeIf(String::isNotBlank) ?: ",
+      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/metrics_time-vehicle~13515ce24af3",
+      "name": "metrics_time / vehicle",
       "type": "definition",
       "widget_type": "text",
-      "description": "${session.optString( / )?.takeIf(String::isNotBlank) ?: . Native text in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "description": "metrics_time / vehicle. Native text in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "b9a5a615bb0c"
+      "definition_id": "13515ce24af3"
     },
     {
       "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/obd-dynamic-dynamic-live-metrics~d390b820784b",
@@ -5388,6 +5388,17 @@
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
       "definition_id": "d390b820784b"
+    },
+    {
+      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/n~ea8e994143c2",
+      "name": "\\n",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "\\n. Native text in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/metrics",
+      "mounted": false,
+      "source": "ObdMetricsWorkspace.kt",
+      "definition_id": "ea8e994143c2"
     },
     {
       "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/readings-held-for-decoder-review-original-samples-remain-saved-find-a-~8d8ab409bf5c",
@@ -8998,15 +9009,15 @@
       "definition_id": "baeeb552f9ae"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/savedreadingcontext/text~7fbfd8a39261",
-      "name": "Text",
+      "path": "/diagnostics/saved-readings/definitions/savedreadingcontext/n~0af67edc3620",
+      "name": "\\n",
       "type": "definition",
       "widget_type": "text",
-      "description": "Text. Native text in SavedReadingContext; inspect the mounted page for its current state and exact instance.",
+      "description": "\\n. Native text in SavedReadingContext; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "SavedReadingsWorkspace.kt",
-      "definition_id": "7fbfd8a39261"
+      "definition_id": "0af67edc3620"
     },
     {
       "path": "/diagnostics/saved-readings/definitions/savedreadingcontext/dynamic-dynamic~3f43fb72ffcc",

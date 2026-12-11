@@ -18,12 +18,14 @@ internal class ObdSyncWorker(context: Context, parameters: WorkerParameters) : C
         try {
             ObdTelemetry(applicationContext,account).use { store ->
                 val canContinue = { android.os.SystemClock.elapsedRealtime()<=deadline }
+                var remoteIndex: JSONObject? = null
+                suspend fun remoteSessions(): JSONObject = remoteIndex ?: JSONObject(client.json("/v1/obd/sessions")).also { remoteIndex = it }
                 val uploadFirst=checkpoints.getBoolean("upload-first",false)
                 val complete=syncObdDirections(uploadFirst,checkpoint={ first ->
                     check(checkpoints.edit().putBoolean("upload-first",first).commit())
                 },download={
                     if(!canContinue()) return@syncObdDirections false
-                    val remote=JSONObject(client.json("/v1/obd/sessions")).getJSONArray("sessions")
+                    val remote=remoteSessions().getJSONArray("sessions")
                     val sessions=(0 until remote.length()).associate { r ->
                         val session=remote.getJSONObject(r); session.getString("id") to session
                     }.filterKeys { !store.isDeleted(it) }
@@ -40,6 +42,7 @@ internal class ObdSyncWorker(context: Context, parameters: WorkerParameters) : C
                                 }, known={ seq -> store.sample(id,seq)!=null },
                                 retain={ detail ->
                                     val session=JSONObject(remoteSession.toString()).put("state",detail.getString("state"))
+                                    for (key in listOf("started_at", "ended_at")) if (detail.has(key)) session.put(key, detail.get(key))
                                     store.importSession(session,detail.getJSONArray("samples"),detail.optJSONArray("views") ?: org.json.JSONArray())
                                     store.saveChecks(id,detail.optJSONArray("checks") ?: org.json.JSONArray())
                                 }, checkpoint={ next ->
@@ -53,6 +56,7 @@ internal class ObdSyncWorker(context: Context, parameters: WorkerParameters) : C
                     val sessions=(0 until local.length()).associate { i ->
                         val session=obdSessionTransport(local.getJSONObject(i)); session.getString("id") to session
                     }
+                    val syncTimes = sessions.isNotEmpty() && remoteSessions().optBoolean("recording_timestamps")
                     syncObdRound(sessions.keys.toList(),checkpoints.getString("upload-next-session",null),canContinue,
                         checkpoint={ id -> check(checkpoints.edit().putString("upload-next-session",id).commit()) },sync={ id ->
                             check(prefs.accountKey==account)
@@ -67,7 +71,12 @@ internal class ObdSyncWorker(context: Context, parameters: WorkerParameters) : C
                                 check(prefs.accountKey==account)
                                 if(store.isDeleted(id)) return@syncObdRound true
                                 val rows=store.batch(id,checkpoints.getLong(id,0))
-                                val receipt=JSONObject(client.json("/v1/obd/sessions/$id",JSONObject().put("schema_version",1).put("dialog",session.getString("dialog")).put("state",session.getString("state")).put("update_state",store.ownsState(id)).put("vehicle",session.optJSONObject("vehicle") ?: JSONObject.NULL).put("samples",rows).put("views",store.allViews(id))))
+                                val current = store.session(id) ?: return@syncObdRound true
+                                val payload = JSONObject().put("schema_version",1).put("dialog",session.getString("dialog"))
+                                    .put("state",current.getString("state")).put("update_state",store.ownsState(id))
+                                    .put("vehicle",session.optJSONObject("vehicle") ?: JSONObject.NULL).put("samples",rows).put("views",store.allViews(id))
+                                if (syncTimes) payload.put("started_at",current.opt("started_at")).put("ended_at",current.opt("ended_at"))
+                                val receipt=JSONObject(client.json("/v1/obd/sessions/$id",payload))
                                 check(receipt.getBoolean("accepted"))
                                 store.saveChecks(id,receipt.optJSONArray("checks") ?: org.json.JSONArray())
                                 if(rows.length()>0) check(checkpoints.edit().putLong(id,rows.getJSONObject(rows.length()-1).getLong("seq")).commit())
