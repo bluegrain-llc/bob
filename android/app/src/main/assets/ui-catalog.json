@@ -69,7 +69,7 @@
     {
       "source": "ObdMetricsWorkspace.kt",
       "page": "/diagnostics/metrics",
-      "widgets": 66
+      "widgets": 70
     },
     {
       "source": "ObdObservations.kt",
@@ -1386,26 +1386,26 @@
       "definition_id": "7b41b6d16efb"
     },
     {
-      "path": "/home/definitions/settingrow/text~81026467d7b5",
+      "path": "/home/definitions/settingrowcontent/text~5d1a5c1abe63",
       "name": "Text",
       "type": "definition",
       "widget_type": "text",
-      "description": "Text. Native text in SettingRow; inspect the mounted page for its current state and exact instance.",
+      "description": "Text. Native text in SettingRowContent; inspect the mounted page for its current state and exact instance.",
       "open_path": "/home",
       "mounted": false,
       "source": "GarageAidUi.kt",
-      "definition_id": "81026467d7b5"
+      "definition_id": "5d1a5c1abe63"
     },
     {
-      "path": "/home/definitions/settingrow/text~746a6c5f799a",
+      "path": "/home/definitions/settingrowcontent/text~3120da747ee1",
       "name": "Text",
       "type": "definition",
       "widget_type": "text",
-      "description": "Text. Native text in SettingRow; inspect the mounted page for its current state and exact instance.",
+      "description": "Text. Native text in SettingRowContent; inspect the mounted page for its current state and exact instance.",
       "open_path": "/home",
       "mounted": false,
       "source": "GarageAidUi.kt",
-      "definition_id": "746a6c5f799a"
+      "definition_id": "3120da747ee1"
     },
     {
       "path": "/home/definitions/sectiontitle/text~c308e13fb434",
@@ -5302,26 +5302,48 @@
       "definition_id": "e9737156e13b"
     },
     {
-      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/apply-dynamic~aa3acc0d6604",
-      "name": "Apply ({dynamic})",
+      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/vertical-scroll~9d32762b560c",
+      "name": "vertical Scroll",
       "type": "definition",
-      "widget_type": "button",
-      "description": "Apply ({dynamic}). Native button in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "widget_type": "scroll",
+      "description": "vertical Scroll. Native scroll in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "aa3acc0d6604"
+      "definition_id": "9d32762b560c"
     },
     {
-      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/stop-obd-recording-start-obd-recording~cab642b55ca7",
-      "name": "Stop OBD recording / Start OBD recording",
+      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/clickable~cc0e5e5274ba",
+      "name": "clickable",
       "type": "definition",
       "widget_type": "button",
-      "description": "Stop OBD recording / Start OBD recording. Native button in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "description": "clickable. Native button in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "cab642b55ca7"
+      "definition_id": "cc0e5e5274ba"
+    },
+    {
+      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/text~8edcad93cfd2",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/metrics",
+      "mounted": false,
+      "source": "ObdMetricsWorkspace.kt",
+      "definition_id": "8edcad93cfd2"
+    },
+    {
+      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/recording-start-or-stop-collecting-obd-metrics~235f9f452ade",
+      "name": "Recording / Start or stop collecting OBD metrics",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Recording / Start or stop collecting OBD metrics. Native button in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/metrics",
+      "mounted": false,
+      "source": "ObdMetricsWorkspace.kt",
+      "definition_id": "235f9f452ade"
     },
     {
       "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/choose-metrics~62e273cc11e4",
@@ -5379,15 +5401,15 @@
       "definition_id": "13515ce24af3"
     },
     {
-      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/obd-dynamic-dynamic-live-metrics~d390b820784b",
-      "name": "OBD {dynamic} /  · {dynamic} live metrics",
+      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/widget~9f311039a3ff",
+      "name": " · ",
       "type": "definition",
       "widget_type": "text",
-      "description": "OBD {dynamic} /  · {dynamic} live metrics. Native text in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "description": " · . Native text in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "d390b820784b"
+      "definition_id": "9f311039a3ff"
     },
     {
       "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/n~ea8e994143c2",
@@ -5401,7 +5423,7 @@
       "definition_id": "ea8e994143c2"
     },
     {
-      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/readings-held-for-decoder-review-original-samples-remain-saved-find-a-~8d8ab409bf5c",
+      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/readings-held-for-decoder-review-original-samples-remain-saved-find-a-~1280bfe60d60",
       "name": "Readings held for decoder review. Original samples remain saved. / Find a metric or PID / Available",
       "type": "definition",
       "widget_type": "scroll",
@@ -5409,7 +5431,7 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "8d8ab409bf5c"
+      "definition_id": "1280bfe60d60"
     },
     {
       "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/text~92768424680a",
@@ -5566,15 +5588,15 @@
       "definition_id": "872abb0fcaef"
     },
     {
-      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/choose-metrics-then-use-the-record-icon-above-opening-a-view-does-not-~094fcc10e638",
-      "name": "Choose metrics, then use the Record icon above. Opening a view does not start recording.",
+      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/choose-metrics-before-starting-a-recording~61a7d91fef0d",
+      "name": "Choose metrics before starting a recording.",
       "type": "definition",
       "widget_type": "text",
-      "description": "Choose metrics, then use the Record icon above. Opening a view does not start recording.. Native text in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "description": "Choose metrics before starting a recording.. Native text in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "094fcc10e638"
+      "definition_id": "61a7d91fef0d"
     },
     {
       "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/metric-dynamic~3608dc61c83d",
@@ -5630,6 +5652,28 @@
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
       "definition_id": "390de44ae85a"
+    },
+    {
+      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/apply-dynamic-apply~c02c8b9c0a8c",
+      "name": "Apply ({dynamic}) / Apply",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Apply ({dynamic}) / Apply. Native button in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/metrics",
+      "mounted": false,
+      "source": "ObdMetricsWorkspace.kt",
+      "definition_id": "c02c8b9c0a8c"
+    },
+    {
+      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/apply~a5cef5b01cc6",
+      "name": "Apply",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Apply. Native text in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/metrics",
+      "mounted": false,
+      "source": "ObdMetricsWorkspace.kt",
+      "definition_id": "a5cef5b01cc6"
     },
     {
       "path": "/diagnostics/metrics/definitions/metricnavigation/current-view-dynamic~9a8372386fd9",
@@ -5808,26 +5852,26 @@
       "definition_id": "a804c1862760"
     },
     {
-      "path": "/diagnostics/metrics/definitions/metricwidget/inspect-dynamic-ecu-trace-ecu-ifblank~ab5350d8f66d",
-      "name": "Inspect {dynamic} ECU ${trace.ecu.ifBlank { ",
+      "path": "/diagnostics/metrics/definitions/metricwidget/inspect-dynamic-ecu-dynamic-dynamic-ecu-dynamic~c27b14b3dbb3",
+      "name": "Inspect {dynamic} ECU {dynamic} / {dynamic} · ECU {dynamic}",
       "type": "definition",
       "widget_type": "button",
-      "description": "Inspect {dynamic} ECU ${trace.ecu.ifBlank { . Native button in MetricWidget; inspect the mounted page for its current state and exact instance.",
+      "description": "Inspect {dynamic} ECU {dynamic} / {dynamic} · ECU {dynamic}. Native button in MetricWidget; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "ab5350d8f66d"
+      "definition_id": "c27b14b3dbb3"
     },
     {
-      "path": "/diagnostics/metrics/definitions/metricwidget/text~d5ccd43f39b2",
-      "name": "Text",
+      "path": "/diagnostics/metrics/definitions/metricwidget/dynamic-ecu-dynamic~d26dd5090ab9",
+      "name": "{dynamic} · ECU {dynamic}",
       "type": "definition",
       "widget_type": "text",
-      "description": "Text. Native text in MetricWidget; inspect the mounted page for its current state and exact instance.",
+      "description": "{dynamic} · ECU {dynamic}. Native text in MetricWidget; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "d5ccd43f39b2"
+      "definition_id": "d26dd5090ab9"
     },
     {
       "path": "/diagnostics/metrics/definitions/metricwidget/text~8bfc6cb0c912",
@@ -8481,7 +8525,7 @@
       "definition_id": "9dd328ae7208"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/try-again-all-clear~b24dce689fb5",
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/try-again-all-clear~33beb952cc5b",
       "name": "Try again / all / Clear",
       "type": "definition",
       "widget_type": "scroll",
@@ -8489,7 +8533,7 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "SavedReadingsWorkspace.kt",
-      "definition_id": "b24dce689fb5"
+      "definition_id": "33beb952cc5b"
     },
     {
       "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/text~f798afbc579b",

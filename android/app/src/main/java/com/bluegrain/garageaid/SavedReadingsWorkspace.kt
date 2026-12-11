@@ -216,7 +216,7 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
                             if(trace != null) item { var graph by rememberSaveable(record.key,trace.key) { mutableStateOf(record.kind == SavedReadingKind.RECORDING) }
                                 var selectedSeq by rememberSaveable(record.key,trace.key) { mutableLongStateOf(0L) }
                                 MetricWidget(trace,window.rows,emptyMap(),window.rows.firstOrNull { it.optLong("seq") == selectedSeq },window.held,true,graph,
-                                    { graph = it },{}, { selectedSeq = it },null)
+                                    { graph = it },{}, { selectedSeq = it },null, showEcu = true)
                             }
                         }
                         if(record.kind == SavedReadingKind.RECORDING && window.rows.isNotEmpty()) item { Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(8.dp)) {
