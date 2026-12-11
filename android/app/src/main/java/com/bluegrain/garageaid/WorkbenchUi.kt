@@ -211,7 +211,6 @@ import java.util.UUID
                         WorkbenchRow("Diagnostics", "Connect an adapter, read and review") { navigate("diagnostics") }
                         WorkbenchRow("Capture media", "Photos and video") { navigate("capture") }
                         if(workshop) {
-                            WorkbenchRow("Adapters", "Registered connections") { navigate("adapters") }
                             WorkbenchRow("Worklog", "Record findings, completed work and parts") { navigate("worklog") }
                         }
                         WorkbenchRow("Library", "Saved files and conversations") { navigate("library") }

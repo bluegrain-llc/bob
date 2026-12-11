@@ -19,7 +19,9 @@ not paid tiers or separate accounts.
 
 ## Workshop adapters
 
-Adapters is a first-class Workshop destination. Register a named adapter using
+Diagnostics owns Adapter management in both views. Personal opens one Adapter
+from Diagnostics. Workshop opens the Adapters registry at the same entry.
+Register a named adapter using
 the same supported Bluetooth, Bluetooth LE, Wi-Fi or USB connection flow. Keep
 its connection type, exact Bluetooth identity or supported USB identity, and
 valid endpoint or serial values. Values take effect directly; do not introduce

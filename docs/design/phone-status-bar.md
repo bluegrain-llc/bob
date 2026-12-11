@@ -170,8 +170,9 @@ were inspected. These are browser mockup checks, not Android device validation.
 ## Android implementation
 
 The phone shell uses the existing Diagnostics → Metrics workspace for OBD data.
-Settings → OBD adapter → Bluetooth connection controls the selected adapter.
-The Bluetooth item follows GarageAid's actual link. A paired device alone does
+Diagnostics → Adapter → Connection → Bluetooth connection controls the selected adapter.
+In Workshop, open a registration from Diagnostics → Adapters first. The Bluetooth
+item appears inside Diagnostics and follows GarageAid's actual link. A paired device alone does
 not show Connected. The adapter page can open an idle link without requesting
 vehicle data. Diagnostic reads take ownership of the transport and release it
 when the read ends. A phone Bluetooth recording interrupted after its link opens

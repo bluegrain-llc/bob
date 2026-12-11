@@ -49,7 +49,10 @@ import androidx.compose.ui.unit.Dp
         footer()
     }
     Column(Modifier.fillMaxSize()) {
-        PageBar(title, back, actions = { if (help != null) TaskAction(onClick = help, modifier = Modifier.heightIn(min = 48.dp), label = "Help", primary = false) })
+        if (help == null) PageBar(title, back)
+        else PageBar(title, back, actions = {
+            TaskAction(onClick = help, modifier = Modifier.heightIn(min = 48.dp), label = "Help", primary = false)
+        })
         if (progress != null) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(3.dp))
         Column(Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally).verticalScroll(scroll).padding(horizontal = 24.dp).padding(top = contentTopPadding, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -71,8 +74,18 @@ import androidx.compose.ui.unit.Dp
             style = MaterialTheme.typography.bodyMedium, color = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
-@Composable internal fun DongleAction(label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    TaskAction(onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(16.dp), label = label, primary = true, icon = if (label == "Done") R.drawable.ui_check else taskActionIcon(label))
+@Composable internal fun DongleAction(
+    label: String, enabled: Boolean = true, icon: Int = if (label == "Done") R.drawable.ui_check else taskActionIcon(label).let { if (it == R.drawable.ui_settings) R.drawable.ui_arrow else it },
+    onClick: () -> Unit,
+) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+        Button(onClick, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)
+            .uiHelp(label, name = label)) {
+            GarageAidIcon(icon, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(label)
+        }
+    }
 }
 @Composable private fun Identity(title: String, detail: String) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
@@ -138,7 +151,7 @@ import androidx.compose.ui.unit.Dp
     HorizontalDivider()
 }
 /** Geometric connection diagram, with complete labels/text instead of product artwork. */
-@Composable private fun ConnectionDiagram(usb: Boolean) {
+@Composable internal fun ConnectionDiagram(usb: Boolean) {
     val ink = MaterialTheme.colorScheme.primary
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -225,7 +238,6 @@ import androidx.compose.ui.unit.Dp
             phone.power == BluetoothPower.PERMISSION_REQUIRED || !phone.scanPermission -> if (denied) settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) else permission.launch(ObdBluetoothPolicy.permissions(Build.VERSION.SDK_INT, true))
             phone.power == BluetoothPower.OFF -> runCatching { enable.launch(android.content.Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }.onFailure { settings(Settings.ACTION_BLUETOOTH_SETTINGS) }
             phone.locationEnabled == false -> settings(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
-            phone.canScan -> go(DonglePage.DEVICES)
             else -> settings(Settings.ACTION_BLUETOOTH_SETTINGS)
         }
     }
@@ -247,6 +259,21 @@ import androidx.compose.ui.unit.Dp
             connection.message((it as? Exception)?.userMessage("The guide changed. Review this page and ask again.") ?: "Review this page and ask again.", true)
         }
     }
+    @Composable fun UsbAccess() {
+        val selected = connection.selectedUsb
+        val pending = d.usbPending != null
+        val status = if (pending || selected == null) AccessStatus.UNKNOWN else AccessStatus.from(connection.usbAllowed)
+        DeviceAccessRow("Selected USB device", selected?.label.orEmpty(), status, R.drawable.ui_devices,
+            available && (selected != null || pending)) {
+            if (connection.guideProposal?.action in setOf("usb_access", "check_usb")) confirmGuide()
+            else when {
+                pending -> { connection.checkUsbAccess(); settings("android.settings.USB_SETTINGS") }
+                connection.usbAllowed -> settings("android.settings.USB_SETTINGS")
+                else -> connection.grantUsb()
+            }
+        }
+        if (pending) Detail("Review the previous Android decision with this control before requesting access again.")
+    }
     fun back() { if (!connection.back()) close() }
     val fresh = d.adapter.isBlank()
     val choicePage = d.page == DonglePage.TYPE || d.page == DonglePage.OVERVIEW && fresh
@@ -259,7 +286,7 @@ import androidx.compose.ui.unit.Dp
     val savedOverview = d.page == DonglePage.OVERVIEW && !fresh
     val insideAdapter = workshop || d.page != DonglePage.OVERVIEW || !available || connection.guideExpanded
     RecoveryPage(::back, onUp = if (insideAdapter) ::back else null) {
-        DongleScaffold(if (d.page == DonglePage.OVERVIEW) "Adapter" else d.page.title, ::back, help = { connection.guideExpanded = true }, scrollKey = d.page, contentTopPadding = 24.dp,
+        DongleScaffold(if (d.page == DonglePage.OVERVIEW) "Adapter" else d.page.title, ::back, help = if (savedOverview || d.page == DonglePage.DETAILS) null else ({ connection.guideExpanded = true }), scrollKey = d.page, contentTopPadding = 24.dp,
             progress = if (stage >= 0) (stage + 1).toFloat() / pages.size else null,
             stepLabel = if (stage >= 0) "Step ${stage + 1} of ${pages.size} · ${DongleTransport.from(d.transport).title}" else null,
             footer = {
@@ -330,14 +357,13 @@ import androidx.compose.ui.unit.Dp
                     }
                 }
                 savedOverview -> {
-                    SetupHeading(if (prefs.appView == AppView.WORKSHOP) prefs.workshopAdapters.firstOrNull { it.id == prefs.selectedWorkshopAdapter }?.name ?: d.adapter else d.adapter)
-                    Detail(when (d.transport) {
-                        "tcp" -> "${d.host}:${d.port}"
-                        "usb" -> "${d.adapter} · ${d.baud} baud"
-                        else -> d.address
-                    })
-                    SettingRow(R.drawable.ui_settings, "Connection", DongleTransport.from(d.transport).title, { go(DonglePage.DETAILS) })
-                    SettingRow(R.drawable.ui_obd, "Test vehicle connection", "", { if (connection.ready) readings() else go(connection.unfinishedPage()) })
+                    val registration = if (workshop) prefs.workshopAdapters.firstOrNull { it.id == prefs.selectedWorkshopAdapter } else null
+                    AdapterIdentity(registration?.name ?: d.adapter,
+                        listOfNotNull(d.adapter.takeIf { registration != null && d.transport != "usb" && it != registration.name },
+                            d.connectionIdentity().takeIf(String::isNotBlank)).joinToString(" · "), d.transport)
+                    SettingRow(adapterTransportIcon(d.transport), "Connection", DongleTransport.from(d.transport).title, { go(DonglePage.DETAILS) })
+                    HorizontalDivider()
+                    SettingRow(R.drawable.ui_car, "Test vehicle connection", "", readings)
                 }
                 else -> when (d.page) {
                     DonglePage.PHYSICAL -> {
@@ -385,16 +411,7 @@ import androidx.compose.ui.unit.Dp
                     }
                     DonglePage.USB_ACCESS -> {
                         SetupHeading("Selected USB access", "Access belongs to this exact attachment and ends when it disconnects.")
-                        val status = if(d.usbPending != null || connection.selectedUsb == null) AccessStatus.UNKNOWN else AccessStatus.from(connection.usbAllowed)
-                        DeviceAccessRow(connection.selectedUsb?.label ?: "USB adapter", "Android owns device consent. Access does not start a vehicle read.", status, R.drawable.ui_devices, available && (connection.selectedUsb != null || d.usbPending != null)) {
-                            if (connection.guideProposal?.action in setOf("usb_access", "check_usb")) confirmGuide()
-                            else when {
-                                d.usbPending != null -> { connection.checkUsbAccess(); settings("android.settings.USB_SETTINGS") }
-                                connection.usbAllowed -> settings("android.settings.USB_SETTINGS")
-                                else -> connection.grantUsb()
-                            }
-                        }
-                        if(d.usbPending != null) Detail("An earlier Android decision is unresolved. The same button reviews its result without requesting access again.")
+                        UsbAccess()
                         SettingRow(R.drawable.ui_devices, "Selected attachment", connection.selectedUsb?.label ?: "Choose an attached adapter", { go(DonglePage.DEVICES) })
                     }
                     DonglePage.SERIAL -> {
@@ -434,18 +451,23 @@ import androidx.compose.ui.unit.Dp
                         DongleDisclosure("About these settings") { Detail("There is no universal adapter address. The initial port is 35000; your adapter may differ. IPv4 has four numbers from 0 to 255, and the port must be 1–65535. Change these later in OBD settings.") }
                     }
                     DonglePage.DETAILS -> {
-                        if (d.bluetooth && openBluetooth != null) SettingRow(R.drawable.ui_bluetooth, "Bluetooth connection", "", openBluetooth, available)
-
-                        SettingRow(R.drawable.ui_devices, "Connection type", DongleTransport.from(d.transport).title, { go(DonglePage.TYPE) })
+                        SettingRow(adapterTransportIcon(d.transport), "Connection type", DongleTransport.from(d.transport).title, { go(DonglePage.TYPE) })
+                        HorizontalDivider()
                         when (d.transport) {
                             "usb" -> {
+                                SettingRow(R.drawable.ui_devices, "USB adapter", connection.selectedUsb?.label.orEmpty(), { go(DonglePage.DEVICES) })
                                 SettingRow(R.drawable.ui_settings, "Serial speed", "${d.baud} baud", { go(DonglePage.SERIAL) })
-                                SettingRow(R.drawable.ui_devices, "USB adapter", d.adapter, { go(DonglePage.DEVICES) })
+                                UsbAccess()
                             }
-                            "tcp" -> SettingRow(R.drawable.ui_wifi, "IPv4 address & TCP port", "${d.host}:${d.port}", { go(DonglePage.ENDPOINT) })
+                            "tcp" -> {
+                                SettingRow(R.drawable.ui_wifi, "Adapter Wi-Fi network", "", { go(DonglePage.NETWORK) })
+                                SettingRow(R.drawable.ui_edit, "IPv4 address and TCP port", d.connectionIdentity(), { go(DonglePage.ENDPOINT) })
+                            }
                             else -> {
-                                SettingRow(R.drawable.ui_bluetooth, "Bluetooth address", d.address.ifBlank { "Not selected" }, { go(DonglePage.ADDRESS) })
-                                SettingRow(R.drawable.ui_bluetooth, "Bluetooth access", "", { go(DonglePage.ACCESS) })
+                                SettingRow(R.drawable.ui_bluetooth, "Selected adapter", d.adapter, { go(DonglePage.DEVICES) })
+                                SettingRow(R.drawable.ui_edit, "Bluetooth address", d.address, { go(DonglePage.ADDRESS) })
+                                BluetoothAccessRow(available)
+                                if (openBluetooth != null) SettingRow(R.drawable.ui_bluetooth, "Bluetooth connection", "", openBluetooth, available)
                             }
                         }
                         DongleDisclosure("Supported profile") { Detail(when (d.transport) {

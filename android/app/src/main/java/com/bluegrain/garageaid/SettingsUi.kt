@@ -32,9 +32,8 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
         PreferenceItem("limits", R.drawable.ui_video, "Recording limits", "${prefs.recordingSeconds} seconds · ${prefs.recordingMiB} MiB", "duration file size video")
     ),
     "Devices & access" to listOf(
-        PreferenceItem("obd", R.drawable.ui_obd, "OBD adapter", "Connect Bluetooth, Wi-Fi or USB", "dongle pairing"),
         PreferenceItem("permissions", R.drawable.ui_devices, "Permissions", "Microphone, camera and device access", "allow deny android"),
-        PreferenceItem("connections", R.drawable.ui_devices, "Connection status", "Server, AI and device checks", "network offline internet")
+        PreferenceItem("connections", R.drawable.ui_devices, "Connection status", "Network and AI availability", "network offline internet")
     ),
     "Storage & app" to listOf(
         PreferenceItem("storage", R.drawable.ui_devices, "App storage", "Saved media, downloads and cache", "recording space files library free space"),
@@ -142,14 +141,10 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
     }
 }
 
-@Composable internal fun SettingsPermissionsPage(onBack: () -> Unit, openUsb: () -> Unit) {
+@Composable internal fun SettingsPermissionsPage(onBack: () -> Unit) {
     WorkspacePage("Permissions", onBack) {
-        Text("Review access without starting listening, capture, pairing or vehicle reads.")
         PermissionAccessRow("Microphone", "Voice questions and narrated video.", Manifest.permission.RECORD_AUDIO, R.drawable.ui_mic)
         CameraAccessRow("")
-        // USB grants are per selected attachment; there is no app-wide USB grant.
-        DeviceAccessRow("USB", "Choose an adapter in device setup to inspect that attachment's access.", AccessStatus.UNKNOWN, R.drawable.ui_devices, onAccess = openUsb)
-        BluetoothAccessRow()
         if(Build.VERSION.SDK_INT >= 33) PermissionAccessRow("Notifications", "Ongoing activity and recording status.", Manifest.permission.POST_NOTIFICATIONS, R.drawable.ui_chat)
     }
 }
@@ -190,7 +185,7 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
 }
 
 @Composable internal fun SettingsAdaptivePane(prefs: GarageAidPreferences, page: String, editor: String?, open: (String) -> Unit, overview: () -> Unit, content: @Composable () -> Unit) {
-    val settingsPage = editor != null || page.startsWith("storage-") || page in setOf("app-view", "appearance", "permissions", "voice-settings", "advanced", "settings-help", "about", "devices", "connections", "storage", "voice-check", "camera-recovery", "obd-connection")
+    val settingsPage = editor != null || page.startsWith("storage-") || page in setOf("app-view", "appearance", "permissions", "voice-settings", "advanced", "settings-help", "about", "devices", "connections", "storage", "voice-check", "camera-recovery")
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if(maxWidth >= 840.dp && settingsPage) {
             Row(Modifier.fillMaxSize()) {
@@ -199,7 +194,7 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
                     preferenceGroups(prefs).forEach { (title, items) ->
                         Spacer(Modifier.height(20.dp)); PreferenceSection(title)
                         items.forEach { item ->
-                            val selected = item.key == (editor ?: page) || item.key == "obd" && page == "obd-connection" ||
+                            val selected = item.key == (editor ?: page) ||
                                 item.key == "storage" && page.startsWith("storage-")
                             Surface(onClick = { open(item.key) }, shape = MaterialTheme.shapes.medium, color = if(selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                                 Row(Modifier.heightIn(min = 48.dp).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -452,7 +452,8 @@ monitoring. No car is a valid selection for finite reads and monitoring.
 
 This navigation replaces the conversation-first action strip described in earlier
 sections. Home is a task directory: Personal links to Cars, Diagnostics, Capture,
-Library and Settings; Workshop adds Clients, Adapters and Worklog.
+Library and Settings. Workshop adds Clients and Worklog. Diagnostics is the
+entry for the single Personal Adapter and the Workshop Adapters registry.
 The binding view specification is [docs/design/app-views.md](docs/design/app-views.md).
 Personal has no clients, worklog, jobs or renamed maintenance-history surface.
 There is no persistent bottom navigation or rail. The shared top bar provides
