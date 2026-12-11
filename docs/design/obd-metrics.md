@@ -1,6 +1,6 @@
 # Native OBD metrics
 
-The native metrics workspace opens from **OBD metrics** in navigation, Devices,
+The native metrics workspace opens from **Diagnostics → Read and monitor**, Devices,
 or **Metrics** on a saved OBD conversation view. The browser flow in
 `design/obd-metrics/` remains a prototype.
 
@@ -17,6 +17,23 @@ Order and presentation persist per account. Focused Warm-up, Fuel & air and
 Electrical pages arrange the same observations around a task, with an explicit
 Add action for collecting their metrics.
 
+The four metric types use the same full-width `SettingRow` component as the
+Diagnostics page: Selected metrics, Warm-up, Fuel & air and Electrical. Each has
+a leading icon, title, supporting text, trailing arrow and separator, with an
+80dp minimum height that grows for enlarged text. The active type says Current
+view and exposes its selected state. Read and monitor always opens Live, with
+no Live/History selector. This navigation scrolls with the workspace so enlarged
+controls cannot consume the entire viewport; the recording control stays in the
+app bar.
+
+Each metric keeps its dimensions at a given width, font scale and Current/Graph
+presentation as readings arrive, disappear or are held. Units are always shown.
+Status, source notes and metadata reserve space measured from their known
+states. Graphs always reserve their 136dp plotting area, range, time labels and
+caption, including with zero or one sample. Empty plots show no invented values;
+decoder holds hide plotted values without collapsing the plot. Changing the
+presentation or available width can resize a widget deliberately.
+
 The app bar has one persistent recording toggle: circle to start, square to stop.
 Its accessible description and the status line distinguish stopped, starting,
 connecting, recording, reconnecting and stopping. Acquisition uses the existing
@@ -25,7 +42,8 @@ inspecting history; Stop remains available. The metrics workspace has no Read
 once or Start monitoring controls.
 
 Live follows the active session or shows a retained snapshot when stopped.
-History selects a saved session. The shared time cursor, graph selection and
+Explicit links to a saved recording still open that recording for inspection.
+The shared time cursor, graph selection and
 sample details inspect the same time across widgets and update the retained
 view used by the assistant. Inspecting freezes the page boundary while recording
 continues; Latest resumes the current window. Earlier loads the preceding page.
@@ -52,3 +70,22 @@ adapter traffic before explicit Record, actual acquisition after Record and no
 traffic after Stop, together with drag/menu ordering, persisted presentations,
 selection, focused views, history and activity recreation. This does not replace
 a physical Bluetooth/dongle check.
+
+The regular-button and stable-size refinement passed six metrics model JVM tests,
+debug build and lint, and five emulator tests: two standalone layout tests on
+phone/light and tablet/dark configurations, plus the complete phone metrics flow
+against the local TCP fixture. Layout assertions compare empty, single-sample,
+populated, missing-value, source-warning, connection-loss and held historical
+states for engine speed, fuel rail pressure and long-term fuel trim. They check
+unchanged dimensions and fitting text at 280/400/720dp widths and 100/130/200%
+text scales, in Current and Graph modes. The layout fixtures do not change an
+account or acquire data. Local development captures and test logs are under
+`artifacts/metrics-stable-layout/`; no physical-phone installation was performed
+for this refinement.
+
+The owner's Diagnostics-style correction reuses `SettingRow` directly for all
+four metric types. Native checks confirm full-width rows, at least 80dp targets,
+selected-state semantics and fitting labels at 100/130/200% text in light and
+dark themes; the complete metrics flow also passes. Corrected native captures
+are retained under `artifacts/metrics-diagnostics-rows/`. Diagnostics now labels
+its connection destination **Adapter**.

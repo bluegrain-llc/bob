@@ -69,8 +69,6 @@ import java.util.UUID
             delay(2_000)
         }
     }
-    var carsMenu by remember { mutableStateOf(false) }
-    var confirmSync by rememberSaveable(account) { mutableStateOf(false) }
     var loaded by remember(account) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
@@ -153,25 +151,6 @@ import java.util.UUID
         }
     }
 
-    fun sync() {
-        busy = true
-        scope.launch {
-            val client = BackendClient(prefs)
-            try {
-                suspend fun metadata(path: String, body: JSONObject? = null) = withTimeout(5_000) { client.json(path, body) }
-                val pending = withContext(Dispatchers.IO) { store.pendingSyncIds() }
-                val merged = synchronizeCarProfiles(cars, pending) { path, body ->
-                    check(prefs.accountKey == account)
-                    metadata(path, body)
-                }
-                check(prefs.accountKey == account)
-                withContext(Dispatchers.IO) { store.saveSynchronizedVehicles(merged) }
-                cars = merged; error = false; status = "Cars synchronized with your account."
-                context.contentResolver.notifyChange(android.provider.DocumentsContract.buildRootsUri(CarFilesDocumentsProvider.AUTHORITY), null)
-            } catch (e: Exception) { currentCoroutineContext().ensureActive(); error = true; status = e.userMessage("Could not sync cars. Saved cars and edits remain on this phone; try again when connected.") }
-            finally { client.close(); busy = false }
-        }
-    }
     fun back() { if (!busy) when { editorId != null -> onBack(); knowledgeId != null -> knowledgeId = null; else -> onBack() } }
     // Retain the editor and any save in progress, but dispose acquisition while another screen covers Cars.
     if (!foreground) return
@@ -190,25 +169,11 @@ import java.util.UUID
         return
     }
     androidx.activity.compose.BackHandler { back() }
-    if (confirmSync) AlertDialog(
-        onDismissRequest = { confirmSync = false },
-        title = { Text("Sync cars?") },
-        text = { Text("Send saved car details, VINs and notes to your GarageAid account and retrieve its cars. Local edits are kept if sync fails.") },
-        confirmButton = { TaskAction(onClick = { confirmSync = false; sync() }, label = "Sync cars", primary = false) },
-        dismissButton = { TaskAction(onClick = { confirmSync = false }, label = "Cancel", primary = false) },
-    )
     val knowledgeCar = cars.firstOrNull { it.id == knowledgeId }
     Column(Modifier.fillMaxSize()) {
         PageBar(if (editorId != null) if (cars.any { it.id == editorId }) "Edit car" else "Add car" else if (knowledgeCar != null) "Car knowledge" else "Cars", ::back) {
             if (editorId == null && knowledgeCar == null) {
                 TaskAction({ edit(null) }, enabled = loaded && !busy, label = "Add car", primary = true, icon = R.drawable.ui_plus)
-                Box {
-                    GarageAidIconButton(R.drawable.ui_more, "Car actions", { carsMenu = true }, loaded && !busy)
-                    DropdownMenu(expanded = carsMenu, onDismissRequest = { carsMenu = false }) {
-                        DropdownMenuItem(text = { Text("Sync cars") }, onClick = { carsMenu = false; confirmSync = true },
-                            enabled = prefs.serverUrl.isNotBlank() && prefs.token.isNotBlank())
-                    }
-                }
             }
         }
         Column(Modifier.weight(1f).widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).verticalScroll(if (editorId != null) editorScroll else scroll).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

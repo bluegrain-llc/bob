@@ -1,11 +1,8 @@
 package com.bluegrain.garageaid
 
-import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -26,9 +23,9 @@ import kotlinx.coroutines.withContext
     }
     WorkspacePage("Diagnostics", onBack) {
         if(status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.error)
-        ObdCarRecommendation(car) { navigate("vehicles") }
-        TaskAction({ navigate("obd-metrics") }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = loaded, label = "Read and monitor", primary = true)
+        SettingRow(R.drawable.ui_metrics_graph, "Read and monitor", "Live signals, graphs and recording", { navigate("obd-metrics") }, enabled = loaded)
+        HorizontalDivider()
         WorkbenchRow("Saved readings", "Signals, fault evidence, readiness and comparisons") { navigate("saved-scans") }
-        WorkbenchRow("Adapter and vehicle setup", "Connect a dongle, test the connection and save a snapshot") { navigate("obd-connection") }
+        WorkbenchRow("Adapter", "Connect a dongle, test the connection and save a snapshot") { navigate("obd-connection") }
     }
 }

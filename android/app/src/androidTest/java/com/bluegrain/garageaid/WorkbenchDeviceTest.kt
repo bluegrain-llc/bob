@@ -101,6 +101,52 @@ class WorkbenchDeviceTest {
         }
     }
 
+    @Test fun clientFiltersApplyCancelClearAndKeepAddAtTheRight() = fixture { prefs ->
+        prefs.appView = AppView.WORKSHOP
+        val clients = listOf(
+            WorkshopClient("filters-avery", "Avery Example", phone = "555 0100", email = "avery@example.com"),
+            WorkshopClient("filters-jordan", "Jordan Example", phone = "555 0200", email = "jordan@workshop.com"),
+            WorkshopClient("filters-morgan", "Morgan Sample", phone = "555 0300", email = "morgan@example.com"),
+        )
+        WorkshopStore(context, prefs.accountKey).update { it.copy(clients = clients) }
+        fun action(label: String) {
+            val item = node(By.desc(label))
+            val target = generateSequence(item) { it.parent }.firstOrNull { it.isClickable } ?: item
+            target.click(); device.waitForIdle()
+        }
+        navigate("clients"); node(By.text("Avery Example"))
+        assertFalse(device.hasObject(By.text("Search clients")))
+        val add = node(By.desc("Add client")).visibleBounds
+        val filters = node(By.desc("Filter clients")).visibleBounds
+        assertTrue("Add belongs at the far right", add.centerX() > device.displayWidth * .8)
+        assertTrue("Filters precede Add", filters.right <= add.left)
+        shot("clients-filters-clear")
+        action("Filter clients")
+        field("Name contains", "EXAMPLE")
+        field("Phone contains", "0100")
+        field("Email contains", "EXAMPLE.COM")
+        shot("clients-filter-dialog")
+        action("Apply filters"); node(By.text("Avery Example"))
+        assertFalse(device.hasObject(By.text("Jordan Example")))
+        assertFalse(device.hasObject(By.text("Morgan Sample")))
+        shot("clients-filtered")
+        tap("Avery Example"); node(By.text("Linked cars")); device.pressBack(); device.waitForIdle()
+        node(By.text("Avery Example")); assertFalse(device.hasObject(By.text("Jordan Example")))
+        action("Filter clients"); field("Name contains", "missing"); action("Cancel")
+        node(By.text("Avery Example"))
+        action("Filter clients"); field("Name contains", "missing"); action("Apply filters")
+        node(By.textStartsWith("No clients match these filters.")); shot("clients-filter-empty")
+        action("Filter clients"); action("Clear filters")
+        clients.forEach { node(By.text(it.name)) }
+        action("Add client"); node(By.desc("Save client")); device.pressBack(); device.waitForIdle()
+        navigate("vehicles"); node(By.desc("Add car"))
+        assertFalse(device.hasObject(By.desc("Car actions")))
+        assertFalse(device.hasObject(By.text("Sync cars"))); shot("cars-without-sync")
+        navigate("diagnostics"); node(By.text("Read and monitor"))
+        assertFalse(device.hasObject(By.desc("Choose a car (recommended)")))
+        assertFalse(device.hasObject(By.desc("Change car for next session"))); shot("diagnostics-without-car-picker")
+    }
+
     @Test fun personalAndWorkshopUseRealFormsAndKeepDataAcrossViewSwitches() = fixture { prefs ->
         node(By.text("How will you use GarageAid?")); shot("choose-view")
         tap("Personal"); node(By.text("Cars")); shot("personal-home")
@@ -197,7 +243,7 @@ class WorkbenchDeviceTest {
             assertSharedToolbar(back = true)
             assertFalse(device.hasObject(By.text("Home")))
             if(title == "Diagnostics") {
-                tap("Saved readings"); node(By.text("OBD evidence"))
+                tap("Saved readings"); node(By.text("Saved readings"))
                 node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
                 node(By.text("Read and monitor"))
             }

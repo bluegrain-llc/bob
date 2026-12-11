@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
 class ObdMetricsDeviceTest {
-    @Test fun compactMetricViewsReorderHistoryAndRecordingControl() {
+    @Test fun compactMetricViewsReorderLiveReadingsAndRecordingControl() {
         org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidMetricsE2E") == "true")
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -90,6 +90,9 @@ class ObdMetricsDeviceTest {
             await { device.hasObject(By.desc("Show Engine speed as current value")) }
             assertNull(ObdMonitoringService.active.value)
             assertEquals("Opening the UI must not contact an adapter",0,fake.commands.get())
+            Thread.sleep(6500) // Let the isolated account's offline notice finish before visual captures.
+            assertFalse(device.hasObject(By.text("Live")))
+            assertFalse(device.hasObject(By.text("History")))
             capture("selected")
             click(By.desc("Show Engine speed as time graph"))
             assertTrue(choices.graphs().contains("010C"))
@@ -115,19 +118,19 @@ class ObdMetricsDeviceTest {
             val search = find(By.clazz("android.widget.EditText"))
             search.text = "Intake air"
             click(By.desc("Select Intake air temperature"))
-            click(By.textStartsWith("Apply"))
+            click(By.descStartsWith("Apply ("))
             await { choices.selection().contains("010F") }
             assertEquals(0,fake.commands.get())
-            click(By.text("History"))
+            click(By.desc("Inspect Engine speed ECU 7E8"))
             val slider = find(By.desc("Shared metric time cursor"))
             assertNotNull(slider)
             val bounds = slider.visibleBounds
             device.click(bounds.left+bounds.width()/3,bounds.centerY())
             await { ObdTelemetry(context,account).use { store -> store.views(dialog).any { it.optLong("selected_seq") > 0 } } }
-            capture("history")
+            capture("inspected-sample")
+            device.pressBack()
             for((label,name) in listOf("Warm-up" to "warmup","Fuel & air" to "fuel","Electrical" to "electrical")) {
-                val current = when(name) { "warmup" -> "Selected metrics"; "fuel" -> "Warm-up"; else -> "Fuel & air" }
-                click(By.text(current)); click(By.text(label)); capture(name)
+                click(By.text(label)); capture(name)
             }
             click(By.desc("Inspect Control module voltage ECU 7E8"))
             assertTrue(device.wait(Until.hasObject(By.desc("Shared metric time cursor")),5000))
@@ -141,7 +144,7 @@ class ObdMetricsDeviceTest {
             // A single explicit button starts the real foreground service through TCP fixture.
             click(By.desc("Start OBD recording"))
             await { ObdMonitoringService.active.value != null && fake.commands.get() > 6 }
-            assertTrue(device.hasObject(By.textContains("Viewing saved data")))
+            assertFalse(device.hasObject(By.textContains("Viewing saved data")))
             click(By.desc("Stop OBD recording"))
             await { ObdMonitoringService.active.value == null }
             Thread.sleep(300)

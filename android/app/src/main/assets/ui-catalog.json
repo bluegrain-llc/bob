@@ -64,12 +64,12 @@
     {
       "source": "ObdEvidence.kt",
       "page": "/diagnostics/saved-readings",
-      "widgets": 69
+      "widgets": 61
     },
     {
       "source": "ObdMetricsWorkspace.kt",
       "page": "/diagnostics/metrics",
-      "widgets": 77
+      "widgets": 64
     },
     {
       "source": "ObdObservations.kt",
@@ -97,6 +97,16 @@
       "widgets": 21
     },
     {
+      "source": "SavedCaptureTransfer.kt",
+      "page": "/diagnostics/saved-readings",
+      "widgets": 11
+    },
+    {
+      "source": "SavedReadingsWorkspace.kt",
+      "page": "/diagnostics/saved-readings",
+      "widgets": 77
+    },
+    {
       "source": "SettingsUi.kt",
       "page": "/settings",
       "widgets": 56
@@ -114,7 +124,7 @@
     {
       "source": "VehiclesScreen.kt",
       "page": "/cars",
-      "widgets": 33
+      "widgets": 24
     },
     {
       "source": "VinEntryScreen.kt",
@@ -129,7 +139,7 @@
     {
       "source": "WorkbenchUi.kt",
       "page": "/worklog",
-      "widgets": 58
+      "widgets": 71
     }
   ],
   "definitions": [
@@ -1124,15 +1134,15 @@
       "definition_id": "78944487c8d0"
     },
     {
-      "path": "/diagnostics/definitions/diagnosticsworkspace/read-and-monitor~26bdccae8850",
-      "name": "Read and monitor",
+      "path": "/diagnostics/definitions/diagnosticsworkspace/read-and-monitor-live-signals-graphs-and-recording~4bdf62d762e0",
+      "name": "Read and monitor / Live signals, graphs and recording",
       "type": "definition",
       "widget_type": "button",
-      "description": "Read and monitor. Native button in DiagnosticsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "description": "Read and monitor / Live signals, graphs and recording. Native button in DiagnosticsWorkspace; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics",
       "mounted": false,
       "source": "DiagnosticsWorkspace.kt",
-      "definition_id": "26bdccae8850"
+      "definition_id": "4bdf62d762e0"
     },
     {
       "path": "/diagnostics/definitions/diagnosticsworkspace/saved-readings-signals-fault-evidence-readiness-and-comparisons~ee0df5140fbe",
@@ -1146,15 +1156,15 @@
       "definition_id": "ee0df5140fbe"
     },
     {
-      "path": "/diagnostics/definitions/diagnosticsworkspace/adapter-and-vehicle-setup-connect-a-dongle-test-the-connection-and-sav~58e9d848f252",
-      "name": "Adapter and vehicle setup / Connect a dongle, test the connection and save a snapshot",
+      "path": "/diagnostics/definitions/diagnosticsworkspace/adapter-connect-a-dongle-test-the-connection-and-save-a-snapshot~8e7ce58960a1",
+      "name": "Adapter / Connect a dongle, test the connection and save a snapshot",
       "type": "definition",
       "widget_type": "button",
-      "description": "Adapter and vehicle setup / Connect a dongle, test the connection and save a snapshot. Native button in DiagnosticsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "description": "Adapter / Connect a dongle, test the connection and save a snapshot. Native button in DiagnosticsWorkspace; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics",
       "mounted": false,
       "source": "DiagnosticsWorkspace.kt",
-      "definition_id": "58e9d848f252"
+      "definition_id": "8e7ce58960a1"
     },
     {
       "path": "/home/definitions/dialognavigation/pointer-input~dff6873b42f8",
@@ -4556,94 +4566,6 @@
       "definition_id": "31ab5215dfca"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/obdevidenceworkspace/stop-monitoring~8b963aa1e284",
-      "name": "Stop monitoring",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Stop monitoring. Native button in ObdEvidenceWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ObdEvidence.kt",
-      "definition_id": "8b963aa1e284"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/obdevidenceworkspace/vertical-scroll~221786011de4",
-      "name": "vertical Scroll",
-      "type": "definition",
-      "widget_type": "scroll",
-      "description": "vertical Scroll. Native scroll in ObdEvidenceWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ObdEvidence.kt",
-      "definition_id": "221786011de4"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/obdevidenceworkspace/text~f3b37d51f719",
-      "name": "Text",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Text. Native text in ObdEvidenceWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ObdEvidence.kt",
-      "definition_id": "f3b37d51f719"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/obdevidenceworkspace/monitoring-original-let~a9d0e51be816",
-      "name": "Monitoring ${original?.let { ",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Monitoring ${original?.let { . Native text in ObdEvidenceWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ObdEvidence.kt",
-      "definition_id": "a9d0e51be816"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/obdevidenceworkspace/horizontal-scroll~d90f5b99b9b3",
-      "name": "horizontal Scroll",
-      "type": "definition",
-      "widget_type": "scroll",
-      "description": "horizontal Scroll. Native scroll in ObdEvidenceWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ObdEvidence.kt",
-      "definition_id": "d90f5b99b9b3"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/obdevidenceworkspace/read-once~addd9bd55dee",
-      "name": "Read once",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Read once. Native button in ObdEvidenceWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ObdEvidence.kt",
-      "definition_id": "addd9bd55dee"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/obdevidenceworkspace/monitor-readings-continue-monitoring~d3846235f446",
-      "name": "Monitor readings / Continue monitoring",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Monitor readings / Continue monitoring. Native button in ObdEvidenceWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ObdEvidence.kt",
-      "definition_id": "d3846235f446"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/obdevidenceworkspace/standard-readings-from-responding-ecus-knowing-the-car-does-not-verify~ef654d377bfa",
-      "name": "Standard readings from responding ECUs. Knowing the car does not verify every module or signal.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Standard readings from responding ECUs. Knowing the car does not verify every module or signal.. Native text in ObdEvidenceWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ObdEvidence.kt",
-      "definition_id": "ef654d377bfa"
-    },
-    {
       "path": "/diagnostics/saved-readings/definitions/obdevidencesummary/what-did-the-car-report~10f0035fe5cb",
       "name": "What did the car report?",
       "type": "definition",
@@ -5029,15 +4951,15 @@
       "definition_id": "fa3f055caed0"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/obdcapturedevidence/interpretation-requires-this-exact-capture-to-be-uploaded-return-to-sa~c3cc85aa4a81",
-      "name": "Interpretation requires this exact capture to be uploaded. Return to Saved capture and review Send capture to GarageAid. Nothing is uploaded by opening this view.",
+      "path": "/diagnostics/saved-readings/definitions/obdcapturedevidence/text~1c3ebbdd8544",
+      "name": "Text",
       "type": "definition",
       "widget_type": "text",
-      "description": "Interpretation requires this exact capture to be uploaded. Return to Saved capture and review Send capture to GarageAid. Nothing is uploaded by opening this view.. Native text in ObdCapturedEvidence; inspect the mounted page for its current state and exact instance.",
+      "description": "Text. Native text in ObdCapturedEvidence; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ObdEvidence.kt",
-      "definition_id": "c3cc85aa4a81"
+      "definition_id": "1c3ebbdd8544"
     },
     {
       "path": "/diagnostics/saved-readings/definitions/obdcapturedevidence/dynamic-event-getstring~f2ded5d15c68",
@@ -5590,106 +5512,18 @@
       "definition_id": "390de44ae85a"
     },
     {
-      "path": "/diagnostics/metrics/definitions/metricnavigation/text-button~f14e15bae44f",
-      "name": "Text Button",
+      "path": "/diagnostics/metrics/definitions/metricnavigation/current-view-dynamic~9a8372386fd9",
+      "name": "Current view · {dynamic}",
       "type": "definition",
       "widget_type": "button",
-      "description": "Text Button. Native button in MetricNavigation; inspect the mounted page for its current state and exact instance.",
+      "description": "Current view · {dynamic}. Native button in MetricNavigation; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "f14e15bae44f"
+      "definition_id": "9a8372386fd9"
     },
     {
-      "path": "/diagnostics/metrics/definitions/metricnavigation/text~54a883a1652e",
-      "name": "Text",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Text. Native text in MetricNavigation; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/metrics",
-      "mounted": false,
-      "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "54a883a1652e"
-    },
-    {
-      "path": "/diagnostics/metrics/definitions/metricnavigation/dropdown-menu~c715a6a1919c",
-      "name": "Dropdown Menu",
-      "type": "definition",
-      "widget_type": "page",
-      "description": "Dropdown Menu. Native page in MetricNavigation; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/metrics",
-      "mounted": false,
-      "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "c715a6a1919c"
-    },
-    {
-      "path": "/diagnostics/metrics/definitions/metricnavigation/dropdown-menu-item~54a10a7acd31",
-      "name": "Dropdown Menu Item",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "Dropdown Menu Item. Native choice in MetricNavigation; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/metrics",
-      "mounted": false,
-      "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "54a10a7acd31"
-    },
-    {
-      "path": "/diagnostics/metrics/definitions/metricnavigation/text~932d70409b37",
-      "name": "Text",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Text. Native text in MetricNavigation; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/metrics",
-      "mounted": false,
-      "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "932d70409b37"
-    },
-    {
-      "path": "/diagnostics/metrics/definitions/metricnavigation/live~b055fc479260",
-      "name": "Live",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "Live. Native choice in MetricNavigation; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/metrics",
-      "mounted": false,
-      "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "b055fc479260"
-    },
-    {
-      "path": "/diagnostics/metrics/definitions/metricnavigation/live~0202e3a3f827",
-      "name": "Live",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Live. Native text in MetricNavigation; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/metrics",
-      "mounted": false,
-      "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "0202e3a3f827"
-    },
-    {
-      "path": "/diagnostics/metrics/definitions/metricnavigation/history~416640d58278",
-      "name": "History",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "History. Native choice in MetricNavigation; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/metrics",
-      "mounted": false,
-      "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "416640d58278"
-    },
-    {
-      "path": "/diagnostics/metrics/definitions/metricnavigation/history~29ae5ce04e85",
-      "name": "History",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "History. Native text in MetricNavigation; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/metrics",
-      "mounted": false,
-      "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "29ae5ce04e85"
-    },
-    {
-      "path": "/diagnostics/metrics/definitions/metricnavigation/choose-metrics~baad4a7a0ae3",
+      "path": "/diagnostics/metrics/definitions/metricnavigation/choose-metrics~ef23deb2d0c4",
       "name": "Choose metrics",
       "type": "definition",
       "widget_type": "button",
@@ -5697,18 +5531,7 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "baad4a7a0ae3"
-    },
-    {
-      "path": "/diagnostics/metrics/definitions/metricnavigation/choose-metrics~baad4a7a0ae3-1",
-      "name": "Choose metrics",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Choose metrics. Native button in MetricNavigation; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/metrics",
-      "mounted": false,
-      "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "baad4a7a0ae3"
+      "definition_id": "ef23deb2d0c4"
     },
     {
       "path": "/diagnostics/metrics/definitions/metricarrangehandle/arrange-dynamic-hold-and-drag-or-tap-for-move-actions~344b1995b2d5",
@@ -5832,6 +5655,17 @@
       "definition_id": "9117af59897a"
     },
     {
+      "path": "/diagnostics/metrics/definitions/metrictextslot/text~af0b7ec59332",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in MetricTextSlot; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/metrics",
+      "mounted": false,
+      "source": "ObdMetricsWorkspace.kt",
+      "definition_id": "af0b7ec59332"
+    },
+    {
       "path": "/diagnostics/metrics/definitions/metricwidget/show-dynamic-as-current-value~3fc71b950edb",
       "name": "Show {dynamic} as current value",
       "type": "definition",
@@ -5854,7 +5688,7 @@
       "definition_id": "a804c1862760"
     },
     {
-      "path": "/diagnostics/metrics/definitions/metricwidget/inspect-dynamic-ecu-trace-ecu-ifblank~2b80cef9be4d",
+      "path": "/diagnostics/metrics/definitions/metricwidget/inspect-dynamic-ecu-trace-ecu-ifblank~ab5350d8f66d",
       "name": "Inspect {dynamic} ECU ${trace.ecu.ifBlank { ",
       "type": "definition",
       "widget_type": "button",
@@ -5862,21 +5696,10 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "2b80cef9be4d"
+      "definition_id": "ab5350d8f66d"
     },
     {
-      "path": "/diagnostics/metrics/definitions/metricwidget/dynamic-dynamic-sample-dynamic~5153ac1972af",
-      "name": "{dynamic} {dynamic} · Sample {dynamic}",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "{dynamic} {dynamic} · Sample {dynamic}. Native text in MetricWidget; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/metrics",
-      "mounted": false,
-      "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "5153ac1972af"
-    },
-    {
-      "path": "/diagnostics/metrics/definitions/metricwidget/text~435f7517ff32",
+      "path": "/diagnostics/metrics/definitions/metricwidget/text~d5ccd43f39b2",
       "name": "Text",
       "type": "definition",
       "widget_type": "text",
@@ -5884,10 +5707,10 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "435f7517ff32"
+      "definition_id": "d5ccd43f39b2"
     },
     {
-      "path": "/diagnostics/metrics/definitions/metricwidget/text~c306d6a7e669",
+      "path": "/diagnostics/metrics/definitions/metricwidget/text~8bfc6cb0c912",
       "name": "Text",
       "type": "definition",
       "widget_type": "text",
@@ -5895,43 +5718,10 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "c306d6a7e669"
+      "definition_id": "8bfc6cb0c912"
     },
     {
-      "path": "/diagnostics/metrics/definitions/metricwidget/sample-dynamic~902a0c3c9a2f",
-      "name": "Sample {dynamic}",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Sample {dynamic}. Native text in MetricWidget; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/metrics",
-      "mounted": false,
-      "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "902a0c3c9a2f"
-    },
-    {
-      "path": "/diagnostics/metrics/definitions/metricwidget/if-graph~da81f6d09bd5",
-      "name": "${if(graph) ",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "${if(graph) . Native text in MetricWidget; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/metrics",
-      "mounted": false,
-      "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "da81f6d09bd5"
-    },
-    {
-      "path": "/diagnostics/metrics/definitions/metricwidget/source-policies-differ-bundled-definition-used~864de49bf1a9",
-      "name": "Source policies differ; bundled definition used.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Source policies differ; bundled definition used.. Native text in MetricWidget; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/metrics",
-      "mounted": false,
-      "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "864de49bf1a9"
-    },
-    {
-      "path": "/diagnostics/metrics/definitions/metricwidget/text~a8e63edf1ac2",
+      "path": "/diagnostics/metrics/definitions/metricwidget/text~7d024e9ff7fc",
       "name": "Text",
       "type": "definition",
       "widget_type": "text",
@@ -5939,32 +5729,32 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "a8e63edf1ac2"
+      "definition_id": "7d024e9ff7fc"
     },
     {
-      "path": "/diagnostics/metrics/definitions/metricplot/no-samples-to-graph-missing-readings-are-never-zero~c6d99bab3223",
-      "name": "No samples to graph. Missing readings are never zero.",
+      "path": "/diagnostics/metrics/definitions/metricwidget/text~7244c8c5321c",
+      "name": "Text",
       "type": "definition",
       "widget_type": "text",
-      "description": "No samples to graph. Missing readings are never zero.. Native text in MetricPlot; inspect the mounted page for its current state and exact instance.",
+      "description": "Text. Native text in MetricWidget; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "c6d99bab3223"
+      "definition_id": "7244c8c5321c"
     },
     {
-      "path": "/diagnostics/metrics/definitions/metricplot/dynamic-dynamic-dynamic-dynamic-samples~e106e2aa4ea3",
-      "name": "{dynamic}–{dynamic} {dynamic} · {dynamic} samples",
+      "path": "/diagnostics/metrics/definitions/metricwidget/text~7d024e9ff7fc-1",
+      "name": "Text",
       "type": "definition",
       "widget_type": "text",
-      "description": "{dynamic}–{dynamic} {dynamic} · {dynamic} samples. Native text in MetricPlot; inspect the mounted page for its current state and exact instance.",
+      "description": "Text. Native text in MetricWidget; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "e106e2aa4ea3"
+      "definition_id": "7d024e9ff7fc"
     },
     {
-      "path": "/diagnostics/metrics/definitions/metricplot/ecu~85b94caa90ac",
+      "path": "/diagnostics/metrics/definitions/metricplot/ecu~1a8fd461939d",
       "name": " ECU ",
       "type": "definition",
       "widget_type": "graph",
@@ -5972,7 +5762,7 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "85b94caa90ac"
+      "definition_id": "1a8fd461939d"
     },
     {
       "path": "/diagnostics/metrics/definitions/metricplot/seq-seq~222951a8cd56",
@@ -5986,7 +5776,7 @@
       "definition_id": "222951a8cd56"
     },
     {
-      "path": "/diagnostics/metrics/definitions/metricplot/text~5ab04d9199da",
+      "path": "/diagnostics/metrics/definitions/metricplot/text~74cf98ed24b0",
       "name": "Text",
       "type": "definition",
       "widget_type": "text",
@@ -5994,10 +5784,10 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "5ab04d9199da"
+      "definition_id": "74cf98ed24b0"
     },
     {
-      "path": "/diagnostics/metrics/definitions/metricplot/text~6a84fa7914e6",
+      "path": "/diagnostics/metrics/definitions/metricplot/text~c6f8680b000d",
       "name": "Text",
       "type": "definition",
       "widget_type": "text",
@@ -6005,18 +5795,7 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "6a84fa7914e6"
-    },
-    {
-      "path": "/diagnostics/metrics/definitions/metricplot/one-captured-sample-a-trend-needs-more-readings~869192418a2c",
-      "name": "One captured sample; a trend needs more readings.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "One captured sample; a trend needs more readings.. Native text in MetricPlot; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/metrics",
-      "mounted": false,
-      "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "869192418a2c"
+      "definition_id": "c6f8680b000d"
     },
     {
       "path": "/diagnostics/metrics/definitions/focusedmetricintro/temperatures-together-c~0053b24038e2",
@@ -8076,6 +7855,974 @@
       "definition_id": "47e8b47ec9ea"
     },
     {
+      "path": "/diagnostics/saved-readings/definitions/savedcapturetransfer/text~f96d583f2c31",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in SavedCaptureTransfer; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedCaptureTransfer.kt",
+      "definition_id": "f96d583f2c31"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedcapturetransfer/upload-confirmed-for-this-exact-capture~48ddd6bcf372",
+      "name": "Upload confirmed for this exact capture.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Upload confirmed for this exact capture.. Native text in SavedCaptureTransfer; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedCaptureTransfer.kt",
+      "definition_id": "48ddd6bcf372"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedcapturetransfer/status-not_found~4488fef29b1e",
+      "name": "status / not_found",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "status / not_found. Native button in SavedCaptureTransfer; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedCaptureTransfer.kt",
+      "definition_id": "4488fef29b1e"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedcapturetransfer/status-not_found~5a88bcbe2b4f",
+      "name": "status / not_found",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "status / not_found. Native text in SavedCaptureTransfer; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedCaptureTransfer.kt",
+      "definition_id": "5a88bcbe2b4f"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedcapturetransfer/send-this-saved-capture-send-the-original-car-identity-adapter-details~d909a19e3663",
+      "name": "Send this saved capture? / Send the original car identity, adapter details and raw ECU replies to your configured GarageAid backend. Replies may include vehicle identification. Only this selected capture is sent; no vehicle read is started.",
+      "type": "definition",
+      "widget_type": "page",
+      "description": "Send this saved capture? / Send the original car identity, adapter details and raw ECU replies to your configured GarageAid backend. Replies may include vehicle identification. Only this selected capture is sent; no vehicle read is started.. Native page in SavedCaptureTransfer; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedCaptureTransfer.kt",
+      "definition_id": "d909a19e3663"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedcapturetransfer/send-this-saved-capture~25d290fff807",
+      "name": "Send this saved capture?",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Send this saved capture?. Native text in SavedCaptureTransfer; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedCaptureTransfer.kt",
+      "definition_id": "25d290fff807"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedcapturetransfer/send-the-original-car-identity-adapter-details-and-raw-ecu-replies-to-~d27b0490a481",
+      "name": "Send the original car identity, adapter details and raw ECU replies to your configured GarageAid backend. Replies may include vehicle identification. Only this selected capture is sent; no vehicle read is started.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Send the original car identity, adapter details and raw ECU replies to your configured GarageAid backend. Replies may include vehicle identification. Only this selected capture is sent; no vehicle read is started.. Native text in SavedCaptureTransfer; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedCaptureTransfer.kt",
+      "definition_id": "d27b0490a481"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedcapturetransfer/send-capture~2640ed9c947a",
+      "name": "Send capture",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Send capture. Native button in SavedCaptureTransfer; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedCaptureTransfer.kt",
+      "definition_id": "2640ed9c947a"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedcapturetransfer/send-capture~9c95b7c8b512",
+      "name": "Send capture",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Send capture. Native text in SavedCaptureTransfer; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedCaptureTransfer.kt",
+      "definition_id": "9c95b7c8b512"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedcapturetransfer/cancel~e88124d2e67b",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in SavedCaptureTransfer; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedCaptureTransfer.kt",
+      "definition_id": "e88124d2e67b"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedcapturetransfer/cancel~bc0ca557f15a",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Cancel. Native text in SavedCaptureTransfer; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedCaptureTransfer.kt",
+      "definition_id": "bc0ca557f15a"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/filter-saved-readings-filters-applied-filter-saved-readings~3ade3d2ee59b",
+      "name": "Filter saved readings, filters applied / Filter saved readings",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Filter saved readings, filters applied / Filter saved readings. Native button in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "3ade3d2ee59b"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/try-again-dynamic-saved-if-visible-size-1-newest-first~96c0db9aa7f6",
+      "name": "Try again / {dynamic} saved ${if(visible.size == 1)  / Newest first",
+      "type": "definition",
+      "widget_type": "scroll",
+      "description": "Try again / {dynamic} saved ${if(visible.size == 1)  / Newest first. Native scroll in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "96c0db9aa7f6"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/text~f798afbc579b",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "f798afbc579b"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/try-again~8361336f2747",
+      "name": "Try again",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Try again. Native button in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "8361336f2747"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/try-again~ad36322337b2",
+      "name": "Try again",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Try again. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "ad36322337b2"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/dynamic-saved-if-visible-size-1~06fa00934bbf",
+      "name": "{dynamic} saved ${if(visible.size == 1) ",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "{dynamic} saved ${if(visible.size == 1) . Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "06fa00934bbf"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/newest-first~265ac48c770c",
+      "name": "Newest first",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Newest first. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "265ac48c770c"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/all-clear~6033bcb89f5b",
+      "name": "all / Clear",
+      "type": "definition",
+      "widget_type": "container",
+      "description": "all / Clear. Native container in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "6033bcb89f5b"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/all~5ae53be7cad0",
+      "name": "all",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "all. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "5ae53be7cad0"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/clear~9d89e0aea3ae",
+      "name": "Clear",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Clear. Native button in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "9d89e0aea3ae"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/clear~bd45d67be55a",
+      "name": "Clear",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Clear. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "bd45d67be55a"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/no-saved-readings-yet-no-readings-match~88696a5ddd10",
+      "name": "No saved readings yet / No readings match",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No saved readings yet / No readings match. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "88696a5ddd10"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/snapshots-and-metric-recordings-appear-here-with-the-car-and-time-they~97d04a842ecf",
+      "name": "Snapshots and metric recordings appear here with the car and time they were saved. Collect readings from Diagnostics. / Try another car, reading type or date. Your saved records are still here.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Snapshots and metric recordings appear here with the car and time they were saved. Collect readings from Diagnostics. / Try another car, reading type or date. Your saved records are still here.. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "97d04a842ecf"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/clear-filters~ff020ac53f24",
+      "name": "Clear filters",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Clear filters. Native button in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "ff020ac53f24"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/clear-filters~e0e172fc69ee",
+      "name": "Clear filters",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Clear filters. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "e0e172fc69ee"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/text~fff94d90e55e",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "fff94d90e55e"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/clickable~9b217581a64d",
+      "name": "clickable",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "clickable. Native button in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "9b217581a64d"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/text~5abbc924895b",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "5abbc924895b"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/widget~032d65aad79a",
+      "name": " · ",
+      "type": "definition",
+      "widget_type": "text",
+      "description": " · . Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "032d65aad79a"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/simulator-data-interrupted~3b901142e2d5",
+      "name": " · Simulator data / interrupted",
+      "type": "definition",
+      "widget_type": "text",
+      "description": " · Simulator data / interrupted. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "3b901142e2d5"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/recording~ce6efd4bf75f",
+      "name": "Recording",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Recording. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "ce6efd4bf75f"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/each-record-keeps-its-original-car-time-and-ecu-source~82fa97b9a601",
+      "name": "Each record keeps its original car, time and ECU source.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Each record keeps its original car, time and ECU source.. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "82fa97b9a601"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/this-record-is-not-available-in-the-current-account-return-to-saved-re~173f40f2552f",
+      "name": "This record is not available in the current account. Return to Saved readings.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "This record is not available in the current account. Return to Saved readings.. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "173f40f2552f"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/text~0d795c12513a",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "0d795c12513a"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/collection-was-interrupted-missing-replies-remain-unknown-the-received~a2abfd6e88ed",
+      "name": "Collection was interrupted. Missing replies remain unknown; the received evidence is kept.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Collection was interrupted. Missing replies remain unknown; the received evidence is kept.. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "a2abfd6e88ed"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/signals-readiness~e9e3f627046c",
+      "name": "signals / readiness",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "signals / readiness. Native button in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "e9e3f627046c"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/fault-codes-freeze-frames-and-readiness-are-captured-in-separate-snaps~b6861525b593",
+      "name": "Fault codes, freeze frames and readiness are captured in separate snapshots.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Fault codes, freeze frames and readiness are captured in separate snapshots.. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "b6861525b593"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/no-decoded-standard-metrics-were-saved-in-this-window-missing-readings~4ac478fbf1a1",
+      "name": "No decoded standard metrics were saved in this window. Missing readings are not zero.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No decoded standard metrics were saved in this window. Missing readings are not zero.. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "4ac478fbf1a1"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/ecu-trace-ecu-ifblank~d576f103e070",
+      "name": " · ECU ${trace.ecu.ifBlank { ",
+      "type": "definition",
+      "widget_type": "button",
+      "description": " · ECU ${trace.ecu.ifBlank { . Native button in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "d576f103e070"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/earlier-readings~d0e92586da74",
+      "name": "Earlier readings",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Earlier readings. Native button in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "d0e92586da74"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/earlier-readings~e781ddec0a4a",
+      "name": "Earlier readings",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Earlier readings. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "e781ddec0a4a"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/latest-saved-window~6ecbc11286d4",
+      "name": "Latest saved window",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Latest saved window. Native button in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "6ecbc11286d4"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/latest-saved-window~df1523cd2799",
+      "name": "Latest saved window",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Latest saved window. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "df1523cd2799"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/compare-the-same-car-and-reading-type-original-ecu-protocol-decoder-an~ccbf5c28a939",
+      "name": "Compare the same car and reading type. Original ECU, protocol, decoder and units must match.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Compare the same car and reading type. Original ECU, protocol, decoder and units must match.. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "ccbf5c28a939"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/unassigned-the-original-car-was-not-recorded-unassigned-records-may-be~cc7b96fd38dc",
+      "name": "unassigned / The original car was not recorded. Unassigned records may be from different cars and are not paired automatically.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "unassigned / The original car was not recorded. Unassigned records may be from different cars and are not paired automatically.. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "cc7b96fd38dc"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/no-compatible-decoded-measurements-in-these-saved-windows-source-misma~1823c4038a9f",
+      "name": "No compatible decoded measurements in these saved windows. Source mismatches and missing values are kept separate.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No compatible decoded measurements in these saved windows. Source mismatches and missing values are kept separate.. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "1823c4038a9f"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/text~eadd4a7b8d95",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "eadd4a7b8d95"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/earlier-earlier-getjsonobject~5c48ba0120fe",
+      "name": "Earlier: ${earlier.getJSONObject(",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Earlier: ${earlier.getJSONObject(. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "5c48ba0120fe"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/ecu-now-optstring~b84cf8ea411b",
+      "name": "ECU ${now.optString(",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "ECU ${now.optString(. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "b84cf8ea411b"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/operating-conditions-have-not-been-matched-a-numerical-difference-does~bfaa33e85185",
+      "name": "Operating conditions have not been matched. A numerical difference does not establish repair improvement.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Operating conditions have not been matched. A numerical difference does not establish repair improvement.. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "bfaa33e85185"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/no-supported-running-cost-calculation-is-available-from-this-record~9405284365d4",
+      "name": "No supported running-cost calculation is available from this record.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No supported running-cost calculation is available from this record.. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "9405284365d4"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/a-defensible-estimate-needs-these-inputs-in-compatible-units-missing-d~1a24d2c19e84",
+      "name": "A defensible estimate needs these inputs in compatible units. Missing data is never shown as zero cost.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "A defensible estimate needs these inputs in compatible units. Missing data is never shown as zero cost.. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "1a24d2c19e84"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/historical-freeze-frames-are-separate-from-current-signals-the-time-th~f2356a3185c3",
+      "name": "Historical freeze frames are separate from current signals. The time the fault event occurred is not established.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Historical freeze frames are separate from current signals. The time the fault event occurred is not established.. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "f2356a3185c3"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsworkspace/unsupported-incomplete-and-unknown-remain-separate-monitor-completion-~187b43a1a0d3",
+      "name": "Unsupported, incomplete and unknown remain separate. Monitor completion does not establish inspection eligibility.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Unsupported, incomplete and unknown remain separate. Monitor completion does not establish inspection eligibility.. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "187b43a1a0d3"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingcontext/text~baeeb552f9ae",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in SavedReadingContext; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "baeeb552f9ae"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingcontext/text~a90fb99dbcfd",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in SavedReadingContext; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "a90fb99dbcfd"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingcontext/dynamic-dynamic~3f43fb72ffcc",
+      "name": "{dynamic} · {dynamic}",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "{dynamic} · {dynamic}. Native text in SavedReadingContext; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "3f43fb72ffcc"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingcontext/original-saved-record-dynamic~6f3cb12e2f6b",
+      "name": "Original saved record · {dynamic}",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Original saved record · {dynamic}. Native text in SavedReadingContext; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "6f3cb12e2f6b"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingfacts/text~c1ceb38302c3",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in SavedReadingFacts; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "c1ceb38302c3"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingfacts/text~ea3d306c60d1",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in SavedReadingFacts; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "ea3d306c60d1"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedcapturereplies/no-matching-reply-was-captured-this-does-not-establish-a-zero-value-or~8c747534c9ff",
+      "name": "No matching reply was captured. This does not establish a zero value or a completed monitor.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No matching reply was captured. This does not establish a zero value or a completed monitor.. Native text in SavedCaptureReplies; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "8c747534c9ff"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedcapturereplies/hide-original-replies~462fd3314c42",
+      "name": "Hide original replies",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Hide original replies. Native button in SavedCaptureReplies; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "462fd3314c42"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedcapturereplies/hide-original-replies-show-original-replies-dynamic~d121362c8337",
+      "name": "Hide original replies / Show original replies ({dynamic})",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Hide original replies / Show original replies ({dynamic}). Native text in SavedCaptureReplies; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "d121362c8337"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedcapturereplies/row-optstring~1fa669ab7996",
+      "name": "${row.optString(",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "${row.optString(. Native text in SavedCaptureReplies; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "1fa669ab7996"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedcapturereplies/text-no-response-received~d8ad221b86d1",
+      "name": "text / No response received",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "text / No response received. Native text in SavedCaptureReplies; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "d8ad221b86d1"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedfaultcodes/when-event-request~2d8b95faa520",
+      "name": "${when(event.request) { ",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "${when(event.request) { . Native text in SavedFaultCodes; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "2d8b95faa520"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedfaultcodes/no-complete-interpreted-reply-decoded-optstring~1998d8eb0aab",
+      "name": "No complete interpreted reply · ${decoded?.optString(",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No complete interpreted reply · ${decoded?.optString(. Native text in SavedFaultCodes; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "1998d8eb0aab"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedfaultcodes/none-reported-in-this-saved-reply~40adf8c957e0",
+      "name": "None reported in this saved reply",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "None reported in this saved reply. Native text in SavedFaultCodes; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "40adf8c957e0"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedfaultcodes/no-codes-in-this-retained-fragment-the-reply-is-incomplete~2d2700ed4dff",
+      "name": "No codes in this retained fragment; the reply is incomplete.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No codes in this retained fragment; the reply is incomplete.. Native text in SavedFaultCodes; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "2d2700ed4dff"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedfaultcodes/text~219e03130e82",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in SavedFaultCodes; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "219e03130e82"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedfaultcodes/retained-fragment-completeness-not-established~2ef4010fceab",
+      "name": "Retained fragment · completeness not established",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Retained fragment · completeness not established. Native text in SavedFaultCodes; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "2ef4010fceab"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedfaultcodes/text~f4e4fec5ae36",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in SavedFaultCodes; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "f4e4fec5ae36"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedfaultcodes/a-code-alone-does-not-identify-a-failed-part-these-replies-are-not-a-c~531c946eda65",
+      "name": "A code alone does not identify a failed part. These replies are not a complete vehicle fault inventory.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "A code alone does not identify a failed part. These replies are not a complete vehicle fault inventory.. Native text in SavedFaultCodes; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "531c946eda65"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingchoice/dynamic-dynamic-second~201ecf64434a",
+      "name": "{dynamic}: {dynamic}?.second ?: ",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "{dynamic}: {dynamic}?.second ?: . Native button in SavedReadingChoice; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "201ecf64434a"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingchoice/dynamic-dynamic-second~ee2166eba85e",
+      "name": "{dynamic}: {dynamic}?.second ?: ",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "{dynamic}: {dynamic}?.second ?: . Native text in SavedReadingChoice; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "ee2166eba85e"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingchoice/dropdown-menu~b75c0816e07a",
+      "name": "Dropdown Menu",
+      "type": "definition",
+      "widget_type": "page",
+      "description": "Dropdown Menu. Native page in SavedReadingChoice; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "b75c0816e07a"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingchoice/dropdown-menu-item~79abc3545a35",
+      "name": "Dropdown Menu Item",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "Dropdown Menu Item. Native choice in SavedReadingChoice; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "79abc3545a35"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingchoice/text~3435568765af",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in SavedReadingChoice; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "3435568765af"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsfilterdialog/filter-saved-readings-clear-filters-apply~400b0e7c25d5",
+      "name": "Filter saved readings / Clear filters / Apply",
+      "type": "definition",
+      "widget_type": "page",
+      "description": "Filter saved readings / Clear filters / Apply. Native page in SavedReadingsFilterDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "400b0e7c25d5"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsfilterdialog/filter-saved-readings~cdb182656994",
+      "name": "Filter saved readings",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Filter saved readings. Native text in SavedReadingsFilterDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "cdb182656994"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsfilterdialog/vertical-scroll~88258de93cf9",
+      "name": "vertical Scroll",
+      "type": "definition",
+      "widget_type": "scroll",
+      "description": "vertical Scroll. Native scroll in SavedReadingsFilterDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "88258de93cf9"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsfilterdialog/clear-filters~39390d68dec2",
+      "name": "Clear filters",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Clear filters. Native button in SavedReadingsFilterDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "39390d68dec2"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsfilterdialog/clear-filters~f39ab51e9d81",
+      "name": "Clear filters",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Clear filters. Native text in SavedReadingsFilterDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "f39ab51e9d81"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsfilterdialog/apply~16c26a43ab7c",
+      "name": "Apply",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Apply. Native button in SavedReadingsFilterDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "16c26a43ab7c"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsfilterdialog/apply~b68ed61b4bae",
+      "name": "Apply",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Apply. Native text in SavedReadingsFilterDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "b68ed61b4bae"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsfilterdialog/cancel~ebbf22ebd792",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in SavedReadingsFilterDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "ebbf22ebd792"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/savedreadingsfilterdialog/cancel~cf58b6a68fb1",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Cancel. Native text in SavedReadingsFilterDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "SavedReadingsWorkspace.kt",
+      "definition_id": "cf58b6a68fb1"
+    },
+    {
       "path": "/settings/definitions/settingsoverview/vertical-scroll~b3c645d102f4",
       "name": "vertical Scroll",
       "type": "definition",
@@ -9209,61 +9956,6 @@
       "definition_id": "51690d9233bb"
     },
     {
-      "path": "/cars/definitions/vehiclesscreen/sync-cars-send-saved-car-details-vins-and-notes-to-your-garageaid-acco~822b10f53f60",
-      "name": "Sync cars? / Send saved car details, VINs and notes to your GarageAid account and retrieve its cars. Local edits are kept if sync fails. / Sync cars",
-      "type": "definition",
-      "widget_type": "page",
-      "description": "Sync cars? / Send saved car details, VINs and notes to your GarageAid account and retrieve its cars. Local edits are kept if sync fails. / Sync cars. Native page in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "VehiclesScreen.kt",
-      "definition_id": "822b10f53f60"
-    },
-    {
-      "path": "/cars/definitions/vehiclesscreen/sync-cars~717b669f0816",
-      "name": "Sync cars?",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Sync cars?. Native text in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "VehiclesScreen.kt",
-      "definition_id": "717b669f0816"
-    },
-    {
-      "path": "/cars/definitions/vehiclesscreen/send-saved-car-details-vins-and-notes-to-your-garageaid-account-and-re~e01d0eadc133",
-      "name": "Send saved car details, VINs and notes to your GarageAid account and retrieve its cars. Local edits are kept if sync fails.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Send saved car details, VINs and notes to your GarageAid account and retrieve its cars. Local edits are kept if sync fails.. Native text in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "VehiclesScreen.kt",
-      "definition_id": "e01d0eadc133"
-    },
-    {
-      "path": "/cars/definitions/vehiclesscreen/sync-cars~53779f7bc45c",
-      "name": "Sync cars",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Sync cars. Native button in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "VehiclesScreen.kt",
-      "definition_id": "53779f7bc45c"
-    },
-    {
-      "path": "/cars/definitions/vehiclesscreen/cancel~0c69344e70a6",
-      "name": "Cancel",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Cancel. Native button in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "VehiclesScreen.kt",
-      "definition_id": "0c69344e70a6"
-    },
-    {
       "path": "/cars/definitions/vehiclesscreen/add-car~595d167b3857",
       "name": "Add car",
       "type": "definition",
@@ -9273,50 +9965,6 @@
       "mounted": false,
       "source": "VehiclesScreen.kt",
       "definition_id": "595d167b3857"
-    },
-    {
-      "path": "/cars/definitions/vehiclesscreen/car-actions~77fc7cb7960b",
-      "name": "Car actions",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Car actions. Native button in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "VehiclesScreen.kt",
-      "definition_id": "77fc7cb7960b"
-    },
-    {
-      "path": "/cars/definitions/vehiclesscreen/sync-cars~0882f6aeaa17",
-      "name": "Sync cars",
-      "type": "definition",
-      "widget_type": "page",
-      "description": "Sync cars. Native page in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "VehiclesScreen.kt",
-      "definition_id": "0882f6aeaa17"
-    },
-    {
-      "path": "/cars/definitions/vehiclesscreen/sync-cars~a43976f5ab5c",
-      "name": "Sync cars",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "Sync cars. Native choice in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "VehiclesScreen.kt",
-      "definition_id": "a43976f5ab5c"
-    },
-    {
-      "path": "/cars/definitions/vehiclesscreen/sync-cars~c19f30bf02a1",
-      "name": "Sync cars",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Sync cars. Native text in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "VehiclesScreen.kt",
-      "definition_id": "c19f30bf02a1"
     },
     {
       "path": "/cars/definitions/vehiclesscreen/vertical-scroll~7edf57eedceb",
@@ -10023,6 +10671,28 @@
       "definition_id": "65cc3e08a5f8"
     },
     {
+      "path": "/clients/definitions/workbenchscreen/filter-clients~089d6bb5eb74",
+      "name": "Filter clients",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Filter clients. Native button in WorkbenchScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/clients",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "089d6bb5eb74"
+    },
+    {
+      "path": "/clients/definitions/workbenchscreen/add-client~74da8ff47b51",
+      "name": "Add client",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Add client. Native button in WorkbenchScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/clients",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "74da8ff47b51"
+    },
+    {
       "path": "/worklog/definitions/workbenchscreen/vertical-scroll~2a31b0cd77ff",
       "name": "vertical Scroll",
       "type": "definition",
@@ -10353,48 +11023,26 @@
       "definition_id": "f68fc985c0f6"
     },
     {
-      "path": "/clients/definitions/workbenchscreen/add-client~74da8ff47b51",
-      "name": "Add client",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Add client. Native button in WorkbenchScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/clients",
-      "mounted": false,
-      "source": "WorkbenchUi.kt",
-      "definition_id": "74da8ff47b51"
-    },
-    {
-      "path": "/clients/definitions/workbenchscreen/search-clients~955d120cc557",
-      "name": "Search clients",
-      "type": "definition",
-      "widget_type": "field",
-      "description": "Search clients. Native field in WorkbenchScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/clients",
-      "mounted": false,
-      "source": "WorkbenchUi.kt",
-      "definition_id": "955d120cc557"
-    },
-    {
-      "path": "/clients/definitions/workbenchscreen/search-clients~25173da8fd69",
-      "name": "Search clients",
+      "path": "/worklog/definitions/workbenchscreen/filters-applied~641581c67126",
+      "name": "Filters applied: ",
       "type": "definition",
       "widget_type": "text",
-      "description": "Search clients. Native text in WorkbenchScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/clients",
+      "description": "Filters applied: . Native text in WorkbenchScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
       "mounted": false,
       "source": "WorkbenchUi.kt",
-      "definition_id": "25173da8fd69"
+      "definition_id": "641581c67126"
     },
     {
-      "path": "/clients/definitions/workbenchscreen/no-clients-found-add-a-client-or-try-another-name~472e5c86ca36",
-      "name": "No clients found. Add a client or try another name.",
+      "path": "/clients/definitions/workbenchscreen/no-clients-match-these-filters-change-or-clear-the-filters-to-see-more~f7e4df726a1f",
+      "name": "No clients match these filters. Change or clear the filters to see more clients. / No clients yet. Add a client to get started.",
       "type": "definition",
       "widget_type": "text",
-      "description": "No clients found. Add a client or try another name.. Native text in WorkbenchScreen; inspect the mounted page for its current state and exact instance.",
+      "description": "No clients match these filters. Change or clear the filters to see more clients. / No clients yet. Add a client to get started.. Native text in WorkbenchScreen; inspect the mounted page for its current state and exact instance.",
       "open_path": "/clients",
       "mounted": false,
       "source": "WorkbenchUi.kt",
-      "definition_id": "472e5c86ca36"
+      "definition_id": "f7e4df726a1f"
     },
     {
       "path": "/worklog/definitions/workbenchscreen/dynamic-cars-c-phone-ifblank~9019b842acd4",
@@ -10494,6 +11142,149 @@
       "mounted": false,
       "source": "WorkbenchUi.kt",
       "definition_id": "1c773c54af72"
+    },
+    {
+      "path": "/worklog/definitions/clientfiltersdialog/filter-clients-match-all-filled-fields-leave-a-field-empty-to-include-~f811139dd277",
+      "name": "Filter clients / Match all filled fields. Leave a field empty to include any value. / Name contains",
+      "type": "definition",
+      "widget_type": "page",
+      "description": "Filter clients / Match all filled fields. Leave a field empty to include any value. / Name contains. Native page in ClientFiltersDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "f811139dd277"
+    },
+    {
+      "path": "/worklog/definitions/clientfiltersdialog/filter-clients~4c06787130b0",
+      "name": "Filter clients",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Filter clients. Native text in ClientFiltersDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "4c06787130b0"
+    },
+    {
+      "path": "/worklog/definitions/clientfiltersdialog/vertical-scroll~58ec16ec8721",
+      "name": "vertical Scroll",
+      "type": "definition",
+      "widget_type": "scroll",
+      "description": "vertical Scroll. Native scroll in ClientFiltersDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "58ec16ec8721"
+    },
+    {
+      "path": "/worklog/definitions/clientfiltersdialog/match-all-filled-fields-leave-a-field-empty-to-include-any-value~8de4bb605b95",
+      "name": "Match all filled fields. Leave a field empty to include any value.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Match all filled fields. Leave a field empty to include any value.. Native text in ClientFiltersDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "8de4bb605b95"
+    },
+    {
+      "path": "/worklog/definitions/clientfiltersdialog/name-contains~ccab9afe9263",
+      "name": "Name contains",
+      "type": "definition",
+      "widget_type": "field",
+      "description": "Name contains. Native field in ClientFiltersDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "ccab9afe9263"
+    },
+    {
+      "path": "/worklog/definitions/clientfiltersdialog/name-contains~8cda92a014b5",
+      "name": "Name contains",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Name contains. Native text in ClientFiltersDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "8cda92a014b5"
+    },
+    {
+      "path": "/worklog/definitions/clientfiltersdialog/phone-contains~dcea60e7cdd9",
+      "name": "Phone contains",
+      "type": "definition",
+      "widget_type": "field",
+      "description": "Phone contains. Native field in ClientFiltersDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "dcea60e7cdd9"
+    },
+    {
+      "path": "/worklog/definitions/clientfiltersdialog/phone-contains~c42835369133",
+      "name": "Phone contains",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Phone contains. Native text in ClientFiltersDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "c42835369133"
+    },
+    {
+      "path": "/worklog/definitions/clientfiltersdialog/email-contains~a49809354036",
+      "name": "Email contains",
+      "type": "definition",
+      "widget_type": "field",
+      "description": "Email contains. Native field in ClientFiltersDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "a49809354036"
+    },
+    {
+      "path": "/worklog/definitions/clientfiltersdialog/email-contains~51763f2386e5",
+      "name": "Email contains",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Email contains. Native text in ClientFiltersDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "51763f2386e5"
+    },
+    {
+      "path": "/worklog/definitions/clientfiltersdialog/clear-filters~5e8c5aba26fb",
+      "name": "Clear filters",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Clear filters. Native button in ClientFiltersDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "5e8c5aba26fb"
+    },
+    {
+      "path": "/worklog/definitions/clientfiltersdialog/apply-filters~ec8bd17ac9e6",
+      "name": "Apply filters",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Apply filters. Native button in ClientFiltersDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "ec8bd17ac9e6"
+    },
+    {
+      "path": "/worklog/definitions/clientfiltersdialog/cancel~2b469fe32338",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in ClientFiltersDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "2b469fe32338"
     },
     {
       "path": "/worklog/definitions/workbenchrow/car-diagnos-capture~3a18d22abc95",

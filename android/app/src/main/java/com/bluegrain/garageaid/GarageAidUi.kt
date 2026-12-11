@@ -136,8 +136,8 @@ internal val LocalWorkspaceTitles = staticCompositionLocalOf<WorkspaceTitles?> {
     }
 }
 
-@Composable internal fun SettingRow(@DrawableRes icon:Int,title:String,value:String,onClick:()->Unit,enabled:Boolean=true) {
-    Row(Modifier.fillMaxWidth().heightIn(min=80.dp).uiLink(title,"Open the $title setting. $value").clickable(enabled=enabled,onClick=onClick).padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+@Composable internal fun SettingRow(@DrawableRes icon:Int,title:String,value:String,onClick:()->Unit,enabled:Boolean=true,modifier:Modifier=Modifier) {
+    Row(modifier.fillMaxWidth().heightIn(min=80.dp).uiLink(title,"Open the $title setting. $value").clickable(enabled=enabled,onClick=onClick).padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
         GarageAidIcon(icon,modifier=Modifier.width(32.dp)); Column(Modifier.weight(1f)) {
             Text(title,style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.Medium)
             Text(value,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=4.dp))

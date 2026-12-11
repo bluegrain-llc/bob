@@ -38,6 +38,19 @@ internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelpe
     }
     @Synchronized fun sessions(all: Boolean=false): JSONArray = readableDatabase.rawQuery("SELECT id,dialog,state,vehicle FROM sessions ORDER BY rowid DESC"+if(all) "" else " LIMIT 50", null).use { c -> JSONArray().also { rows -> while(c.moveToNext()) rows.put(JSONObject().put("id",c.getString(0)).put("dialog",c.getString(1)).put("state",c.getString(2)).put("vehicle",if(c.isNull(3)) JSONObject.NULL else JSONObject(c.getString(3)))) } }
     @Synchronized fun session(id: String): JSONObject? = readableDatabase.rawQuery("SELECT dialog,state,vehicle FROM sessions WHERE id=?",arrayOf(id)).use { c -> if(c.moveToFirst()) JSONObject().put("id",id).put("dialog",c.getString(0)).put("state",c.getString(1)).put("vehicle",if(c.isNull(2)) JSONObject.NULL else JSONObject(c.getString(2))) else null }
+    /** Bounded documents for the saved-record list, without loading every retained sample. */
+    @Synchronized fun savedReadingSummaries(): List<JSONObject> = readableDatabase.rawQuery("""
+        SELECT s.id,s.dialog,s.state,s.vehicle,
+          (SELECT document FROM samples WHERE session=s.id ORDER BY seq LIMIT 1),
+          (SELECT document FROM samples WHERE session=s.id ORDER BY seq DESC LIMIT 1),
+          (SELECT COUNT(*) FROM samples WHERE session=s.id)
+        FROM sessions s ORDER BY s.rowid DESC
+    """.trimIndent(), null).use { c -> buildList {
+        while(c.moveToNext()) add(JSONObject().put("id",c.getString(0)).put("dialog",c.getString(1))
+            .put("state",c.getString(2)).put("vehicle",if(c.isNull(3)) JSONObject.NULL else JSONObject(c.getString(3)))
+            .put("first",if(c.isNull(4)) JSONObject.NULL else JSONObject(c.getString(4)))
+            .put("last",if(c.isNull(5)) JSONObject.NULL else JSONObject(c.getString(5))).put("observations",c.getLong(6)))
+    } }
     @Synchronized fun batch(id: String, after: Long): JSONArray = readableDatabase.rawQuery("SELECT seq,document FROM samples WHERE session=? AND seq>? ORDER BY seq LIMIT 50", arrayOf(id,after.toString())).use { c -> ObdSyncPayload.rows(sequence { while(c.moveToNext()) yield(JSONObject(c.getString(1)).put("seq",c.getLong(0))) }) }
     @Synchronized fun hasSamplesAfter(id: String, after: Long): Boolean = readableDatabase.rawQuery("SELECT 1 FROM samples WHERE session=? AND seq>? LIMIT 1",arrayOf(id,after.toString())).use { it.moveToFirst() }
     @Synchronized fun ownsState(id: String): Boolean = readableDatabase.rawQuery("SELECT local_state FROM sessions WHERE id=?",arrayOf(id)).use { it.moveToFirst() && it.getInt(0)==1 }
