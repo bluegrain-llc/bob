@@ -142,17 +142,18 @@ internal object ObdReader {
         val target = idle ?: connector.phoneBluetooth
         if (idle == null) PhoneObdLink.releaseIdle()
         check(access.tryLock()) { "The OBD adapter is already in use" }
-        val observation = target?.let { PhoneObdLink.begin(it, context[kotlinx.coroutines.Job]) }
+        var observation: PhoneObdLink.Observation? = null
         var connected = false
         try {
+            observation = target?.let { PhoneObdLink.begin(it, context[kotlinx.coroutines.Job]) }
             connector.open().use { link ->
                 connected = true
                 observation?.connected()
                 block(Session(link, { context.ensureActive() }, commandMillis, connector.protocols))
             }
         } finally {
-            observation?.ended(connected, !context.isActive)
-            access.unlock()
+            try { observation?.ended(connected, !context.isActive) }
+            finally { access.unlock() }
         }
     }
 

@@ -146,7 +146,9 @@ private fun PhoneVideoViewfinder(
                 // A labeled full-width button is the only active recording control.
                 val label = if (recording) "Stop recording" else "Start recording"
                 Button(onClick = { if (recording) capture?.stopVideo() else capture?.startVideo() },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = label },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .uiHelp("$label on this phone.", localConsent = true, name = label)
+                        .semantics { contentDescription = label },
                     enabled = capture != null && !busy && (recording || capture.ready),
                     colors = if (recording) ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer,

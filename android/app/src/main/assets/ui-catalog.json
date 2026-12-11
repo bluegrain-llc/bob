@@ -3086,15 +3086,15 @@
       "definition_id": "22ee5c54c9e7"
     },
     {
-      "path": "/capture/video/definitions/phonevideoviewfinder/button~b1c24e29503e",
-      "name": "Button",
+      "path": "/capture/video/definitions/phonevideoviewfinder/dynamic-on-this-phone~9e2a130c1aed",
+      "name": "{dynamic} on this phone.",
       "type": "definition",
       "widget_type": "button",
-      "description": "Button. Native button in PhoneVideoViewfinder; inspect the mounted page for its current state and exact instance.",
+      "description": "{dynamic} on this phone.",
       "open_path": "/capture/video",
       "mounted": false,
       "source": "MediaCaptureUi.kt",
-      "definition_id": "b1c24e29503e"
+      "definition_id": "9e2a130c1aed"
     },
     {
       "path": "/capture/video/definitions/phonevideoviewfinder/text~fb617f986cdb",

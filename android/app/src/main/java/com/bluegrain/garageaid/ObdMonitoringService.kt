@@ -34,6 +34,7 @@ internal class ObdMonitoringService : Service() {
         if (intent?.action == "stop") {
             val expected = intent.getStringExtra("session")
             if (expected == null || active.value == expected) stopMonitoring()
+            else if (work == null) stopSelfResult(startId)
             return START_NOT_STICKY
         }
         if (intent != null && handoff.defer(Triple(Intent(intent),flags,startId))) {
@@ -187,7 +188,12 @@ internal class ObdMonitoringService : Service() {
         work?.cancel()
         if (work == null) stopSelfResult(latestStartId)
     }
-    override fun onDestroy() { work?.cancel(); scope.cancel(); if(wake?.isHeld==true)wake?.release(); active.value=null; knowledgeSnapshot.value=null; knowledgeAccount=""; revision.value++; super.onDestroy() }
+    override fun onDestroy() {
+        active.value?.let { report(it, if (stopRequested) ActivityPhase.STOPPED else ActivityPhase.INTERRUPTED) }
+        work?.cancel(); scope.cancel(); if (wake?.isHeld == true) wake?.release()
+        active.value = null; knowledgeSnapshot.value = null; knowledgeAccount = ""; revision.value++
+        super.onDestroy()
+    }
     companion object {
         val active = MutableStateFlow<String?>(null)
         val knowledgeSnapshot = MutableStateFlow<CarKnowledgeSnapshot?>(null)

@@ -88,7 +88,7 @@ class GarageAidService : LifecycleService() {
             FINISH_VIDEO -> {
                 if (recording != null && intent.getStringExtra("video") == recording?.activityId) {
                     command(RoutedCommand(LocalCommand.VIDEO_STOP), null)
-                }
+                } else if (!starting && !GarageAidRuntime.state.value.running) stopSelfResult(startId)
                 return START_NOT_STICKY
             }
             CAPTURE_SOURCES -> {
