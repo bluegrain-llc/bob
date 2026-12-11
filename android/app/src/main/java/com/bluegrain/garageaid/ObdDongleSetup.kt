@@ -84,7 +84,7 @@ import androidx.compose.ui.unit.Dp
 }
 /** Shared readings choices retain their existing card presentation. */
 @Composable internal fun DeviceChoice(title: String, detail: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
-    OutlinedCard(onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(),
+    OutlinedCard(modifier = Modifier.fillMaxWidth().selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
         colors = CardDefaults.outlinedCardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(12.dp)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

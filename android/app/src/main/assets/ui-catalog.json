@@ -59,7 +59,7 @@
     {
       "source": "ObdDongleSetup.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 84
+      "widgets": 85
     },
     {
       "source": "ObdEvidence.kt",
@@ -3815,6 +3815,17 @@
       "mounted": false,
       "source": "ObdDongleSetup.kt",
       "definition_id": "fe4e17e2c89e"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/devicechoice/selectable~cc36b1294e04",
+      "name": "selectable",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "selectable. Native choice in DeviceChoice; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ObdDongleSetup.kt",
+      "definition_id": "cc36b1294e04"
     },
     {
       "path": "/diagnostics/adapter/definitions/devicechoice/text~a7f1e63668e0",
