@@ -197,7 +197,6 @@ import java.time.Instant
             GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(selectedDialog=dialog,navigationRequest=NavigationRequest("obd-ask:$dialog"))
         }
     },modifier=Modifier.heightIn(min=48.dp), label = "Ask about this evidence", primary = false)
-    TaskAction(onClick={GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(navigationRequest=NavigationRequest("obd"))}, label = "OBD connection settings", primary = false)
 }
 
 @Composable internal fun ObdMonitoringIndicator(prefs: GarageAidPreferences, onOpen: (String)->Unit) {

@@ -98,12 +98,7 @@ internal fun openRecoverySettings(context: android.content.Context, action: Stri
     context.startActivity(intent)
 }.isSuccess
 
-@Composable internal fun BluetoothAccessCard(prefs: GarageAidPreferences, continueSetup: () -> Unit) {
-    BluetoothAccessRow()
-    SettingRow(R.drawable.ui_obd, "Adapter setup", "Choose and pair your adapter separately. Vehicle communication is not implied.", continueSetup)
-}
-
-@Composable internal fun ConnectionHealth(prefs: GarageAidPreferences, adapterStatus: String = "Adapter communication not checked") {
+@Composable internal fun ConnectionHealth(prefs: GarageAidPreferences) {
     val context = LocalContext.current
     val revision = readinessRevision()
     var ai by rememberSaveable { mutableStateOf("Not checked") }
@@ -118,7 +113,7 @@ internal fun openRecoverySettings(context: android.content.Context, action: Stri
             else -> "Network selected · Internet not verified"
         }
     }.getOrDefault("Network state unavailable") }
-    Text("$adapterStatus\n$network\nAI service: $ai", style = MaterialTheme.typography.bodyMedium)
+    Text("$network\nAI service: $ai", style = MaterialTheme.typography.bodyMedium)
     Text("Local capture, saved media and supported readings remain available without AI. Vosk recognizes local commands; it cannot answer AI questions offline.", style = MaterialTheme.typography.bodySmall)
     TaskAction(enabled = !checking, onClick = {
         checking = true
@@ -132,5 +127,4 @@ internal fun openRecoverySettings(context: android.content.Context, action: Stri
         }
     }, modifier = Modifier.heightIn(min = 48.dp), label = if (checking) "Checking AI connection…" else "Check AI connection", primary = false)
     TaskAction(onClick = { openRecoverySettings(context, Settings.ACTION_WIFI_SETTINGS) }, modifier = Modifier.heightIn(min = 48.dp), label = "Review Wi-Fi connection", primary = false)
-    Text("Changing Wi-Fi may interrupt your dongle. GarageAid does not change networks or enable mobile data automatically.", style = MaterialTheme.typography.bodySmall)
 }

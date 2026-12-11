@@ -36,8 +36,8 @@ internal object WorkbenchActions {
         return when(name) {
             "app.navigate" -> {
                 val destination = args.getString("destination")
-                require(destination in setOf("home","vehicles","diagnostics","metrics","saved-scans","obd-connection","library","sessions","capture","configuration","clients","worklog","adapters","tools"))
-                require(prefs.appView == AppView.WORKSHOP || destination !in setOf("clients","worklog","adapters","tools"))
+                require(destination in setOf("home","vehicles","diagnostics","metrics","saved-scans","obd-connection","library","sessions","capture","configuration","clients","worklog","tools"))
+                require(prefs.appView == AppView.WORKSHOP || destination !in setOf("clients","worklog","tools"))
                 val explicit = WorkbenchIntent.explicitNavigation(userText)
                 val allowed = explicit || !WorkbenchFocus.context(prefs.accountKey).optBoolean("protected",true)
                 if(allowed) navigate(destination,explicit)

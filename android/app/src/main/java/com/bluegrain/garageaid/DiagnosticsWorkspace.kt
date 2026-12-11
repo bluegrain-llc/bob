@@ -1,6 +1,9 @@
 package com.bluegrain.garageaid
 
 import androidx.compose.material3.*
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
@@ -23,9 +26,18 @@ import kotlinx.coroutines.withContext
     }
     WorkspacePage("Diagnostics", onBack) {
         if(status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.error)
+        val workshop = prefs.appView == AppView.WORKSHOP
+        val adapterName = if (workshop) runCatching {
+            prefs.workshopAdapters.firstOrNull { it.id == prefs.selectedWorkshopAdapter }?.name
+        }.getOrNull() else DongleDraft.from(prefs.obdSetupDraft).adapter
+        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+            SettingRow(R.drawable.ui_obd, if (workshop) "Adapters" else "Adapter",
+                adapterName?.takeIf(String::isNotBlank)
+                    ?: if (workshop) "Register and switch adapters" else "Connection settings and vehicle test",
+                { navigate("obd-connection") }, modifier = Modifier.padding(horizontal = 12.dp))
+        }
         SettingRow(R.drawable.ui_metrics_graph, "Metrics", "Live signals, graphs and recording", { navigate("obd-metrics") }, enabled = loaded)
         HorizontalDivider()
-        WorkbenchRow("Saved readings", "Signals, fault evidence, readiness and comparisons") { navigate("saved-scans") }
-        WorkbenchRow(if (prefs.appView == AppView.WORKSHOP) "Adapters" else "Adapter", "Connection settings and vehicle test") { navigate(if (prefs.appView == AppView.WORKSHOP) "adapters" else "obd-connection") }
+        SettingRow(R.drawable.ui_history, "Saved readings", "", { navigate("saved-scans") })
     }
 }

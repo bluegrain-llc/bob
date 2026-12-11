@@ -4,6 +4,8 @@ Owner scope: the complete Adapter flow with simpler screens. The interactive
 proposal is in `design/adapter/`. All devices, Android dialogs, AI text and ECU
 readings are synthetic. The browser remains a simulation; the native implementation is described below.
 
+Start in Diagnostics. Workshop shows the adapter in use above other registered
+adapters and offers Register adapter. Personal opens its single Adapter directly.
 The overview shows the selected adapter, Connection and Test vehicle connection.
 There is no “Read once” action or snapshot-save explanation. All transports lead to
 vehicle preparation, an explicit support test, reported ECU selection and a
@@ -46,7 +48,11 @@ registry and switching behavior specified in [app-views.md](app-views.md).
 
 ## Native implementation
 
-Android uses the approved direct-setting flow. The overview contains the current
+Android implements the Diagnostics layout with a single assistant UI path,
+`/diagnostics/adapter`. Workshop groups the adapter in use above the other
+registrations and opens their connection settings from the same registry.
+Personal opens its own Adapter directly. The vehicle-test page shows the
+preparation diagram and keeps saved evidence and reports within reach. The overview contains the current
 adapter identity, Connection and Test vehicle connection. Valid settings persist
 as they are entered or selected; incomplete input stays in the field and does
 not replace the last valid active value. Serial speed applies on selection.

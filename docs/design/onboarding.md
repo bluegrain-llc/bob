@@ -208,8 +208,8 @@ only its bounded guide operations, without camera, read or upload authority.
 
 ## Contextual OBD setup
 
-Devices and Settings expose separate Camera and OBD sections with a direct
-“Connect OBD dongle” entry. OBD connection controls precede car registration and
+Camera setup is available from Settings. Diagnostics opens Adapter in Personal
+and the Adapters registry in Workshop. OBD connection controls precede car registration and
 ECU reads. The guide explains supported Bluetooth Classic SPP, OBDLink CX BLE,
 Wi-Fi TCP and FTDI USB profiles; pairing, permissions, discovery, reads and sending
 remain separate actions. The foreground configuration guide shares its actual

@@ -101,7 +101,7 @@ class ObdVehicleContextDeviceTest {
                     GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(navigationRequest=NavigationRequest("obd"))
                     find("Your adapter is configured")
                     assertFalse(device.hasObject(By.text("Choose a vehicle")))
-                    tap("OBD readings"); find("Check the vehicle before reading")
+                    tap("OBD readings"); find("What the test does")
                     assertFalse(device.hasObject(By.text("Add a vehicle")))
                     assertFalse(device.hasObject(By.text("Continue with this vehicle")))
                     top(); shot("known-vehicle-test")
