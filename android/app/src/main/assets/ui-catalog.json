@@ -139,7 +139,7 @@
     {
       "source": "VoiceCheck.kt",
       "page": "/settings/check-voice",
-      "widgets": 11
+      "widgets": 24
     },
     {
       "source": "WorkbenchUi.kt",
@@ -1562,37 +1562,37 @@
       "definition_id": "ba84f20b3efd"
     },
     {
-      "path": "/library/conversation/definitions/composer/ask-garageaid~aa7431ff13b1",
-      "name": "Ask GarageAid…",
+      "path": "/library/conversation/definitions/composer/surface~d948db07a94d",
+      "name": "Surface",
       "type": "definition",
       "widget_type": "container",
-      "description": "Ask GarageAid…. Native container in Composer; inspect the mounted page for its current state and exact instance.",
+      "description": "Surface. Native container in Composer; inspect the mounted page for its current state and exact instance.",
       "open_path": "/library/conversation",
       "mounted": false,
       "source": "GarageAidUi.kt",
-      "definition_id": "aa7431ff13b1"
+      "definition_id": "d948db07a94d"
     },
     {
-      "path": "/library/conversation/definitions/composer/ask-garageaid~bce4f258e274",
-      "name": "Ask GarageAid…",
+      "path": "/library/conversation/definitions/composer/basic-text-field~0d98ca8a71f0",
+      "name": "Basic Text Field",
       "type": "definition",
       "widget_type": "field",
-      "description": "Ask GarageAid…. Native field in Composer; inspect the mounted page for its current state and exact instance.",
+      "description": "Basic Text Field. Native field in Composer; inspect the mounted page for its current state and exact instance.",
       "open_path": "/library/conversation",
       "mounted": false,
       "source": "GarageAidUi.kt",
-      "definition_id": "bce4f258e274"
+      "definition_id": "0d98ca8a71f0"
     },
     {
-      "path": "/library/conversation/definitions/composer/ask-garageaid~770be07b32fe",
-      "name": "Ask GarageAid…",
+      "path": "/library/conversation/definitions/composer/text~08cbcb8b2ae2",
+      "name": "Text",
       "type": "definition",
       "widget_type": "text",
-      "description": "Ask GarageAid…. Native text in Composer; inspect the mounted page for its current state and exact instance.",
+      "description": "Text. Native text in Composer; inspect the mounted page for its current state and exact instance.",
       "open_path": "/library/conversation",
       "mounted": false,
       "source": "GarageAidUi.kt",
-      "definition_id": "770be07b32fe"
+      "definition_id": "08cbcb8b2ae2"
     },
     {
       "path": "/library/conversation/definitions/composer/send-question~0e3b7c8f81b2",
@@ -2013,7 +2013,7 @@
       "definition_id": "cb3c600388fc"
     },
     {
-      "path": "/home/definitions/garageaidscreen/finish-browse-saved-files-type-a-question~feb80e7a191f",
+      "path": "/home/definitions/garageaidscreen/finish-browse-saved-files-type-a-question~0f4b53dbc25c",
       "name": "Finish / Browse saved files / Type a question",
       "type": "definition",
       "widget_type": "container",
@@ -2021,7 +2021,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "feb80e7a191f"
+      "definition_id": "0f4b53dbc25c"
     },
     {
       "path": "/home/definitions/garageaidscreen/dynamic-sleep-dynamic-wake-up~28f20ec399a8",
@@ -11110,62 +11110,106 @@
       "definition_id": "556d251df280"
     },
     {
-      "path": "/settings/check-voice/definitions/voicecheck/test-input-and-speech-separately-a-short-microphone-test-stays-on-this~244c3586b009",
-      "name": "Test input and speech separately. A short microphone test stays on this phone and uploads no audio.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Test input and speech separately. A short microphone test stays on this phone and uploads no audio.. Native text in VoiceCheck; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/check-voice",
-      "mounted": false,
-      "source": "VoiceCheck.kt",
-      "definition_id": "244c3586b009"
-    },
-    {
-      "path": "/settings/check-voice/definitions/voicecheck/microphone-permission-if-allowed~e9819de9e77d",
-      "name": "Microphone permission: ${if (allowed) ",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Microphone permission: ${if (allowed) . Native text in VoiceCheck; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/check-voice",
-      "mounted": false,
-      "source": "VoiceCheck.kt",
-      "definition_id": "e9819de9e77d"
-    },
-    {
-      "path": "/settings/check-voice/definitions/voicecheck/vosk-local-commands-are-active-while-gemini-is-unavailable-vosk-cannot~e03eaff30d49",
-      "name": "Vosk local commands are active while Gemini is unavailable. Vosk cannot provide offline AI answers. Your Gemini preference and accepted work are kept.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Vosk local commands are active while Gemini is unavailable. Vosk cannot provide offline AI answers. Your Gemini preference and accepted work are kept.. Native text in VoiceCheck; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/check-voice",
-      "mounted": false,
-      "source": "VoiceCheck.kt",
-      "definition_id": "e03eaff30d49"
-    },
-    {
-      "path": "/settings/check-voice/definitions/voicecheck/microphone-a-permission-grant-does-not-start-the-microphone-test~b3befb1cd811",
-      "name": "Microphone / A permission grant does not start the microphone test.",
+      "path": "/settings/check-voice/definitions/voicecheck/microphone-access~ebc54dc6e662",
+      "name": "Microphone access",
       "type": "definition",
       "widget_type": "button",
-      "description": "Microphone / A permission grant does not start the microphone test.. Native button in VoiceCheck; inspect the mounted page for its current state and exact instance.",
+      "description": "Microphone access. Native button in VoiceCheck; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/check-voice",
       "mounted": false,
       "source": "VoiceCheck.kt",
-      "definition_id": "b3befb1cd811"
+      "definition_id": "ebc54dc6e662"
     },
     {
-      "path": "/settings/check-voice/definitions/voicecheck/listening-for-input-up-to-5-seconds~e9250d7413ed",
-      "name": "Listening for input · Up to 5 seconds",
+      "path": "/settings/check-voice/definitions/voicecheck/microphone-test-speak-for-up-to-5-seconds-no-audio-is-uploaded-input-l~09eaa7a488af",
+      "name": "Microphone test / Speak for up to 5 seconds. No audio is uploaded. / Input level",
+      "type": "definition",
+      "widget_type": "container",
+      "description": "Microphone test / Speak for up to 5 seconds. No audio is uploaded. / Input level. Native container in VoiceCheck; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/check-voice",
+      "mounted": false,
+      "source": "VoiceCheck.kt",
+      "definition_id": "09eaa7a488af"
+    },
+    {
+      "path": "/settings/check-voice/definitions/voicecheck/microphone-test~32048a1788bd",
+      "name": "Microphone test",
       "type": "definition",
       "widget_type": "text",
-      "description": "Listening for input · Up to 5 seconds. Native text in VoiceCheck; inspect the mounted page for its current state and exact instance.",
+      "description": "Microphone test. Native text in VoiceCheck; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/check-voice",
       "mounted": false,
       "source": "VoiceCheck.kt",
-      "definition_id": "e9250d7413ed"
+      "definition_id": "32048a1788bd"
     },
     {
-      "path": "/settings/check-voice/definitions/voicecheck/stop-test~1470a93afa51",
+      "path": "/settings/check-voice/definitions/voicecheck/speak-for-up-to-5-seconds-no-audio-is-uploaded~22d3186f3e3a",
+      "name": "Speak for up to 5 seconds. No audio is uploaded.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Speak for up to 5 seconds. No audio is uploaded.. Native text in VoiceCheck; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/check-voice",
+      "mounted": false,
+      "source": "VoiceCheck.kt",
+      "definition_id": "22d3186f3e3a"
+    },
+    {
+      "path": "/settings/check-voice/definitions/voicecheck/input-level~5c7e02a438ae",
+      "name": "Input level",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Input level. Native text in VoiceCheck; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/check-voice",
+      "mounted": false,
+      "source": "VoiceCheck.kt",
+      "definition_id": "5c7e02a438ae"
+    },
+    {
+      "path": "/settings/check-voice/definitions/voicecheck/dynamic-s~e16d7d2b1a0a",
+      "name": "{dynamic} s",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "{dynamic} s. Native text in VoiceCheck; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/check-voice",
+      "mounted": false,
+      "source": "VoiceCheck.kt",
+      "definition_id": "e16d7d2b1a0a"
+    },
+    {
+      "path": "/settings/check-voice/definitions/voicecheck/text~1195fdf95516",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in VoiceCheck; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/check-voice",
+      "mounted": false,
+      "source": "VoiceCheck.kt",
+      "definition_id": "1195fdf95516"
+    },
+    {
+      "path": "/settings/check-voice/definitions/voicecheck/text~30c3a2bf4b2e",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in VoiceCheck; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/check-voice",
+      "mounted": false,
+      "source": "VoiceCheck.kt",
+      "definition_id": "30c3a2bf4b2e"
+    },
+    {
+      "path": "/settings/check-voice/definitions/voicecheck/finish-recording-to-test-the-microphone~ea2071507470",
+      "name": "Finish recording to test the microphone.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Finish recording to test the microphone.. Native text in VoiceCheck; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/check-voice",
+      "mounted": false,
+      "source": "VoiceCheck.kt",
+      "definition_id": "ea2071507470"
+    },
+    {
+      "path": "/settings/check-voice/definitions/voicecheck/stop-test~168a34a5b09e",
       "name": "Stop test",
       "type": "definition",
       "widget_type": "button",
@@ -11173,32 +11217,43 @@
       "open_path": "/settings/check-voice",
       "mounted": false,
       "source": "VoiceCheck.kt",
-      "definition_id": "1470a93afa51"
+      "definition_id": "168a34a5b09e"
     },
     {
-      "path": "/settings/check-voice/definitions/voicecheck/test-microphone~9d8dab48438e",
-      "name": "Test microphone",
+      "path": "/settings/check-voice/definitions/voicecheck/stop-test-test-microphone~b97c2dcf0421",
+      "name": "Stop test / Test microphone",
       "type": "definition",
-      "widget_type": "button",
-      "description": "Test microphone. Native button in VoiceCheck; inspect the mounted page for its current state and exact instance.",
+      "widget_type": "text",
+      "description": "Stop test / Test microphone. Native text in VoiceCheck; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/check-voice",
       "mounted": false,
       "source": "VoiceCheck.kt",
-      "definition_id": "9d8dab48438e"
+      "definition_id": "b97c2dcf0421"
     },
     {
-      "path": "/settings/check-voice/definitions/voicecheck/playing-test-voice~dd4913d94322",
-      "name": "Playing test voice…",
+      "path": "/settings/check-voice/definitions/voicecheck/speech-output~d8aba1f2e258",
+      "name": "Speech output",
       "type": "definition",
-      "widget_type": "button",
-      "description": "Playing test voice…. Native button in VoiceCheck; inspect the mounted page for its current state and exact instance.",
+      "widget_type": "text",
+      "description": "Speech output. Native text in VoiceCheck; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/check-voice",
       "mounted": false,
       "source": "VoiceCheck.kt",
-      "definition_id": "dd4913d94322"
+      "definition_id": "d8aba1f2e258"
     },
     {
-      "path": "/settings/check-voice/definitions/voicecheck/open-sound-settings~3fd270ef1920",
+      "path": "/settings/check-voice/definitions/voicecheck/speech-volume-is-muted~89c1bf9c54a9",
+      "name": "Speech volume is muted.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Speech volume is muted.. Native text in VoiceCheck; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/check-voice",
+      "mounted": false,
+      "source": "VoiceCheck.kt",
+      "definition_id": "89c1bf9c54a9"
+    },
+    {
+      "path": "/settings/check-voice/definitions/voicecheck/open-sound-settings~9eeb07943d0f",
       "name": "Open sound settings",
       "type": "definition",
       "widget_type": "button",
@@ -11206,10 +11261,76 @@
       "open_path": "/settings/check-voice",
       "mounted": false,
       "source": "VoiceCheck.kt",
-      "definition_id": "3fd270ef1920"
+      "definition_id": "9eeb07943d0f"
     },
     {
-      "path": "/settings/check-voice/definitions/voicecheck/type-instead~7faad22d9f25",
+      "path": "/settings/check-voice/definitions/voicecheck/open-sound-settings~af61a7cd2dd0",
+      "name": "Open sound settings",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Open sound settings. Native text in VoiceCheck; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/check-voice",
+      "mounted": false,
+      "source": "VoiceCheck.kt",
+      "definition_id": "af61a7cd2dd0"
+    },
+    {
+      "path": "/settings/check-voice/definitions/voicecheck/playing-sample~764403ad6ffb",
+      "name": "Playing sample…",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Playing sample…. Native button in VoiceCheck; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/check-voice",
+      "mounted": false,
+      "source": "VoiceCheck.kt",
+      "definition_id": "764403ad6ffb"
+    },
+    {
+      "path": "/settings/check-voice/definitions/voicecheck/playing-sample-play-again~c2450955aa4d",
+      "name": "Playing sample… / Play again",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Playing sample… / Play again. Native text in VoiceCheck; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/check-voice",
+      "mounted": false,
+      "source": "VoiceCheck.kt",
+      "definition_id": "c2450955aa4d"
+    },
+    {
+      "path": "/settings/check-voice/definitions/voicecheck/wait-for-the-current-voice-or-recording-activity-to-finish~7ea34c994172",
+      "name": "Wait for the current voice or recording activity to finish.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Wait for the current voice or recording activity to finish.. Native text in VoiceCheck; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/check-voice",
+      "mounted": false,
+      "source": "VoiceCheck.kt",
+      "definition_id": "7ea34c994172"
+    },
+    {
+      "path": "/settings/check-voice/definitions/voicecheck/local-voice-commands~365feb79e82b",
+      "name": "Local voice commands",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Local voice commands. Native text in VoiceCheck; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/check-voice",
+      "mounted": false,
+      "source": "VoiceCheck.kt",
+      "definition_id": "365feb79e82b"
+    },
+    {
+      "path": "/settings/check-voice/definitions/voicecheck/gemini-is-unavailable-vosk-can-run-local-commands-ai-answers-resume-wh~7387108d0a34",
+      "name": "Gemini is unavailable. Vosk can run local commands. AI answers resume when Gemini reconnects.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Gemini is unavailable. Vosk can run local commands. AI answers resume when Gemini reconnects.. Native text in VoiceCheck; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/check-voice",
+      "mounted": false,
+      "source": "VoiceCheck.kt",
+      "definition_id": "7387108d0a34"
+    },
+    {
+      "path": "/settings/check-voice/definitions/voicecheck/type-instead~eac42154077c",
       "name": "Type instead",
       "type": "definition",
       "widget_type": "button",
@@ -11217,7 +11338,29 @@
       "open_path": "/settings/check-voice",
       "mounted": false,
       "source": "VoiceCheck.kt",
-      "definition_id": "7faad22d9f25"
+      "definition_id": "eac42154077c"
+    },
+    {
+      "path": "/settings/check-voice/definitions/voicecheck/type-instead~703ce60366af",
+      "name": "Type instead",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Type instead. Native text in VoiceCheck; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/check-voice",
+      "mounted": false,
+      "source": "VoiceCheck.kt",
+      "definition_id": "703ce60366af"
+    },
+    {
+      "path": "/settings/check-voice/definitions/voiceinputmeter/canvas~05a2341791f6",
+      "name": "Canvas",
+      "type": "definition",
+      "widget_type": "graph",
+      "description": "Canvas. Native graph in VoiceInputMeter; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/check-voice",
+      "mounted": false,
+      "source": "VoiceCheck.kt",
+      "definition_id": "05a2341791f6"
     },
     {
       "path": "/settings/app-view/definitions/appviewchooser/vertical-scroll~d7bc2c2445b9",

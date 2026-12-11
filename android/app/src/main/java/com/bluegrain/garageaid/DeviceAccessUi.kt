@@ -26,7 +26,7 @@ internal enum class AccessStatus(val label: String) {
         GarageAidIcon(icon)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(status.label, style = MaterialTheme.typography.labelMedium)
         }
         TaskAction(onAccess, modifier = Modifier.uiHelp("Open Android settings or device consent. Only the user can authorize access.", localConsent = true), enabled = enabled, label = "$title: ${status.label}. Open Android access settings",

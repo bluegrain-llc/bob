@@ -317,7 +317,7 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
     }
 }
 
-@Composable internal fun Composer(state:GarageAidState,prefs:GarageAidPreferences,onSend:(String)->Unit) {
+@Composable internal fun Composer(state:GarageAidState,prefs:GarageAidPreferences,onSend:(String)->Unit,placeholder:String = "Ask GarageAid…") {
     // Preferences already persist each edit under its account and dialog.
     // Saved Compose state cannot safely restore text without that identity.
     var text by remember(prefs.accountKey, state.selectedDialog) { mutableStateOf(prefs.draft(state.selectedDialog)) }
@@ -329,7 +329,7 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
     Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         Surface(shape=RoundedCornerShape(28.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.weight(1f)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
-                androidx.compose.foundation.text.BasicTextField(text,{text=it;prefs.draft(state.selectedDialog,it)},modifier=Modifier.weight(1f).focusRequester(focus).padding(horizontal=16.dp,vertical=14.dp).heightIn(max=140.dp),textStyle=MaterialTheme.typography.bodyLarge.copy(color=MaterialTheme.colorScheme.onSurface),cursorBrush=SolidColor(MaterialTheme.colorScheme.onSurface),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={send()}),decorationBox={inner->if(text.isEmpty())Text("Ask GarageAid…",color=MaterialTheme.colorScheme.onSurfaceVariant);inner()})
+                androidx.compose.foundation.text.BasicTextField(text,{text=it;prefs.draft(state.selectedDialog,it)},modifier=Modifier.weight(1f).focusRequester(focus).padding(horizontal=16.dp,vertical=14.dp).heightIn(max=140.dp),textStyle=MaterialTheme.typography.bodyLarge.copy(color=MaterialTheme.colorScheme.onSurface),cursorBrush=SolidColor(MaterialTheme.colorScheme.onSurface),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={send()}),decorationBox={inner->if(text.isEmpty())Text(placeholder,color=MaterialTheme.colorScheme.onSurfaceVariant);inner()})
             }
         }
         FilledIconButton(onClick={send()},enabled=canSend&&text.isNotBlank(),modifier=Modifier.size(48.dp)){GarageAidIcon(R.drawable.ui_send,"Send question")}

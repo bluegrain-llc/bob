@@ -659,7 +659,12 @@ class MainActivity : ComponentActivity() {
                                 PageBar("Conversation", ::goBack, onUp = if (typing) ({ typing = false }) else null)
                                 Box(Modifier.weight(1f)) { Conversation(state) { request -> RecoveryCard("Review access", "Your accepted work and conversation are kept.", "Open recovery", onAction = { navigate(when(request.task) { RecoveryTask.CAMERA -> "camera-recovery"; RecoveryTask.STORAGE -> "storage"; RecoveryTask.VOICE -> "voice-check"; else -> "connections" }) }) } }
                                 AttachmentTray(state, state.importingAttachments, ::detachFile)
-                                if(aiEnabled) { if(typing) Composer(state,prefs,::awakeCommand) else Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { TaskAction({ typing = true }, label = "Type a question", primary = false); TaskAction(::pickFiles, label = "Attach files", primary = false) } }
+                                if (typing) {
+                                    Composer(state, prefs, ::awakeCommand, if (aiEnabled) "Ask GarageAid…" else "Enter a local command…")
+                                } else if (aiEnabled) Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    TaskAction({ typing = true }, label = "Type a question", primary = false)
+                                    TaskAction(::pickFiles, label = "Attach files", primary = false)
+                                }
                             }
                             else -> WorkbenchScreen(prefs,"home",::navigate,::goBack) { workbenchTask = it }
                         }
