@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
     androidx.activity.compose.BackHandler(adding, ::cancelRegistration)
     WorkspaceUpHandler(if (adding) ::cancelRegistration else null)
     if (adding) {
-        UiLocation("${UiFilesystem.basePath()}/register", "Name a workshop adapter, then configure its connection.")
+        UiLocation("${UiFilesystem.basePath()}/register", "Register adapter", "Name a workshop adapter, then configure its connection.")
         DongleScaffold("Register adapter", ::cancelRegistration, contentTopPadding = 24.dp, footer = {
             DongleAction("Register adapter", name.isNotBlank() && !busy, icon = R.drawable.ui_check) {
                 select { prefs.registerWorkshopAdapter(name) }
@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.dp
             if (busy) DongleNote("Stop the active vehicle recording before registering an adapter.")
             if (error.isNotBlank()) DongleNote(error, error = true)
         }
-    } else DongleScaffold("Adapters", dismiss, contentTopPadding = 24.dp, footer = {
+    } else DongleScaffold(UiCatalog.ADAPTERS, dismiss, contentTopPadding = 24.dp, footer = {
         DongleAction("Register adapter", !busy, icon = R.drawable.ui_plus) {
             adding = true; name = ""; error = ""
         }
@@ -59,7 +59,7 @@ import androidx.compose.ui.unit.dp
             if (selected != null) {
                 AdapterIdentity(selected.name, selected.settings.connectionSummary(), selected.settings.transport,
                     modifier = Modifier
-                        .uiHelp("Open the adapter in use: ${selected.name}", "active-adapter", name = selected.name)
+                        .uiNavigates().uiHelp("Open the adapter in use: ${selected.name}", "active-adapter", name = selected.name)
                         .selectable(selected = true, enabled = !busy, role = Role.RadioButton, onClick = open)
                         .semantics { stateDescription = "In use" }, inUse = true)
             }
@@ -67,7 +67,7 @@ import androidx.compose.ui.unit.dp
                 SectionTitle(if (selected != null) "Other adapters" else "Registered adapters")
                 others.forEach { adapter ->
                     SettingRowContent(adapterTransportIcon(adapter.settings.transport), adapter.name, adapter.settings.connectionSummary(),
-                        Modifier.uiHelp("Select and open ${adapter.name}", adapter.id, name = adapter.name)
+                        Modifier.uiNavigates().uiHelp("Select and open ${adapter.name}", adapter.id, name = adapter.name)
                             .selectable(selected = false, enabled = !busy, role = Role.RadioButton) {
                                 select { prefs.selectWorkshopAdapter(adapter.id) }
                             }) {

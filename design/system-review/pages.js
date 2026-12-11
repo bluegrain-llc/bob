@@ -17,8 +17,8 @@ page('home','Start','GarageAid','Choose the next task.',
 page('app-view','Start','App view','Choose Personal or Workshop.',
   'The chooser explains both views and uses text actions. The settings editor adds Save changes and Cancel.',
   'Use the same full-width choice rows as Camera. One explicit icon confirms the selected view; both views keep existing data.',
-  'AI access stays separate. Personal hides client navigation and calls Worklog “Maintenance history”.',
-  {file:bench,capture:'app-view',kind:'choices',choices:[['Personal','Your cars, diagnostics and maintenance history.'],['Workshop','Clients, linked cars, jobs and a detailed worklog.']],selected:'Workshop',save:'Save app view',oldActions:['Personal','Workshop','Save changes','Cancel']});
+  'AI access stays separate. Clients and Worklog are available in Workshop.',
+  {file:bench,capture:'app-view',kind:'choices',choices:[['Personal','Your own cars and garage tools.'],['Workshop','Clients, linked cars, jobs and a detailed worklog.']],selected:'Workshop',save:'Save app view',oldActions:['Personal','Workshop','Save changes','Cancel']});
 const setupBase={file:'SetupGuide',kind:'guide'};
 page('setup-welcome','Onboarding','Meet your helper','Understand what setup will establish.',
   'An illustrated assistant-led six-step guide explains automatic voice, asks contextual questions and retains progress.',
@@ -122,7 +122,7 @@ page('client-editor','Workshop','Client details','Create or edit one client.',
   'Use the same fields and bottom icon actions as Car details. Only the client name is required.',
   'Car linking and job creation stay out of this contact form. A failed save retains the draft.',
   {file:bench,kind:'form',fields:[f('Name','Maya Rivera','text',{required:true}),f('Phone · optional','+1 555 0101','tel'),f('Email · optional','maya@example.com','email'),f('Notes · optional','Call before additional work.','textarea')],save:'Save client',returnTo:'client',oldActions:['Save client']});
-page('client-cars','Workshop','Client cars','Review and assign this client’s cars.',
+page('client-cars','Workshop','Linked cars','Review and assign this client’s cars.',
   'Linked cars and Add or link a car currently live within Client details.',
   'Move the existing association task here. Reuse Cars records and the standard add/link icon.',
   'This is a new focused destination. Editing contact details and creating jobs stay elsewhere.',
@@ -133,9 +133,9 @@ page('client-history','Workshop','Client work history','Find this client’s rec
   'Contact editing and car assignment return to their own pages. Opening a record never changes its status.',
   {file:bench,newPage:true,kind:'rows',context:'Maya Rivera',filter:true,rows:[r('clipboard','Investigate lean code','Open · Montero · Dec 10','job'),r('clipboard','Replace front brake pads','Completed · Camry · Dec 8','job')],oldActions:['New job']});
 page('worklog','Workshop','Worklog','Find or create a work record.',
-  'Native Worklog has a text New job button, a status choice and a list of jobs. Personal uses the same data as Maintenance history.',
+  'Native Worklog has a text New job button, a status choice and a list of jobs.',
   'Use one add icon, one labeled status filter and the same record-row anatomy as Cars and Clients.',
-  'Work entry composition and job status changes stay in their own task pages. Personal retains the Maintenance history title.',
+  'Work entry composition and job status changes stay in their own task pages.',
   {file:bench,kind:'rows',filter:true,rows:[r('clipboard','Investigate lean code','Open · Montero · Maya Rivera','job'),r('clipboard','Replace front brake pads','Completed · Camry · Maya Rivera','job')],actions:[['plus','Create work record','job-editor','primary']],oldActions:['New job']});
 page('job','Workshop','Job','Review the findings and work recorded for one job.',
   'The current job screen combines details, Edit details, Add work entry, the work-entry list and a button for every other status.',
@@ -159,10 +159,10 @@ page('work-entry','Workshop','Work entry','Record one finding or piece of comple
   {file:bench,kind:'form',context:'Investigate lean code · Montero',fields:[f('Entry type','Inspection','select',{options:['Inspection','Work','Part','Note']}),f('What happened?','','textarea',{required:true}),f('Time spent · hours, optional','','number',{min:0,max:999,step:'0.25'})],save:'Save work entry',returnTo:'job',oldActions:['Save entry']});
 
 page('diagnostics','Diagnostics','Diagnostics','Choose the diagnostic task.',
-  'Diagnostics mixes a car recommendation, Read and monitor, Saved readings and Adapter and vehicle setup.',
+  'Diagnostics mixes a car recommendation, Metrics, Saved readings and Adapter and vehicle setup.',
   'Keep a compact optional-car context and three standard destination rows: connection, metrics and saved evidence.',
   'No acquisition on navigation. Pairing, connection tests and vehicle reads remain separate explicit actions.',
-  {file:'DiagnosticsWorkspace',kind:'rows',rows:[r('car','Car context','Montero · Optional for new readings','cars'),r('connection','Adapter connection','Configure and check the adapter','adapter'),r('activity','Live metrics','Choose signals and explicitly start recording','metrics'),r('folder','Saved readings','Inspect retained ECU evidence','saved-scans')],oldActions:['Change car for next session','Read and monitor']});
+  {file:'DiagnosticsWorkspace',kind:'rows',rows:[r('car','Car context','Montero · Optional for new readings','cars'),r('connection','Adapter connection','Configure and check the adapter','adapter'),r('activity','Metrics','Choose signals and explicitly start recording','metrics'),r('folder','Saved readings','Inspect retained ECU evidence','saved-scans')],oldActions:['Change car for next session','Metrics']});
 page('adapter','Diagnostics','Adapter connection','Review the configured OBD connection.',
   'OBD settings combines adapter configuration, car setup, connection testing, snapshots, monitoring and guided help.',
   'Keep the adapter identity and connection state, with separate setup and test actions. Saved-car identity remains optional context.',

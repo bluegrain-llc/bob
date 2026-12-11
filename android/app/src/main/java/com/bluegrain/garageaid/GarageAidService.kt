@@ -670,7 +670,10 @@ class GarageAidService : LifecycleService() {
                 "obd.guide" -> ObdGuide.execute(prefs, id, arguments)
                 "obd.status" -> (ObdGuide.snapshot(prefs) ?: ObdAssistant.status(this, prefs)).put("telemetry",ObdTelemetryActions.context(this,prefs,session))
                 "obd.setup" -> {
-                    GarageAidRuntime.state.update { it.copy(navigationRequest = NavigationRequest("obd-guide")) }
+                    check(WorkbenchIntent.requestsAdapterSetup(action.optString("confirmed_user_text", message.text))) {
+                        "Ask the user before opening Adapter setup."
+                    }
+                    GarageAidRuntime.state.update { it.copy(navigationRequest = NavigationRequest("obd-guide", explicit = true)) }
                     var guide: JSONObject? = null
                     repeat(20) { if (guide == null) { delay(100); guide = ObdGuide.snapshot(prefs) } }
                     (guide ?: ObdAssistant.status(this, prefs)).put("message", if (guide == null)
@@ -679,7 +682,6 @@ class GarageAidService : LifecycleService() {
                 }
                 "obd.pair" -> {
                     check(recording == null) { "Stop and save the video before pairing an OBD adapter" }
-                    GarageAidRuntime.state.update { it.copy(navigationRequest = NavigationRequest("obd")) }
                     ObdAssistant.pairSelected(this, prefs, action.getString("confirmed_user_text"))
                 }
                 "cameras.list" -> cameraContext()

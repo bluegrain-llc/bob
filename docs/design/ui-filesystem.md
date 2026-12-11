@@ -15,8 +15,11 @@ backend returns the native failure and preserves earlier accepted work. Gemini
 speech after that failure is withheld until an action actually recovers, so an
 invented spoken success cannot precede the corrected final text.
 
-Pages are directories. Widgets have extensionless full paths and separate type,
-name, description, enabled state and supported actions. For example, opening
+Pages are directories. Their discovery names use the native titles in the current
+app view. Paths are stable addresses. Widget entries have a separate name,
+description, type, enabled state and set of supported actions. Visible labels,
+or accessibility labels for icon-only actions, supply the names. Descriptions
+carry details such as a choice's explanatory text. For example, opening
 `/cars` and choosing Add car reveals `/cars/editor`. Listing that directory
 reveals the current fields and Save car button. Instance paths must be obtained
 from discovery; the assistant must not construct them from labels.
@@ -54,13 +57,22 @@ scrolling discovers lazy content. Password values are omitted. Private server
 fields, setup consent, permissions, uploads, destructive actions and other
 locally reviewed actions are pointed out for the user to review on the phone.
 The bridge does not accept these confirmations on their behalf. Explicit native
-navigation links remain navigable. Existing camera and diagnostic tools retain
-their domain-specific consent and execution rules.
+navigation links remain navigable. On a protected screen, a navigation request
+must name its destination or the native action that leads there. Back follows
+the same rule. Opening a conversation always requires an explicit request.
+Pin and unpin require a touch on the phone. The Adapter setup shortcut requires
+an explicit setup request. Existing camera and diagnostic tools retain their
+domain-specific consent and execution rules.
 
-The generated source definition index makes controls searchable before a page
-has been visited. These entries have `type: definition`, `mounted: false` and an
-`open_path`. They are references, not executable widget instances: open the
-ordinary page and inspect it. Shared components have a shared definitions
+Personal discovery excludes Workshop-only pages and controls, including cached
+widgets and source definitions under the shared Adapter path.
+
+The generated source definition index makes controls with known labels
+searchable before a page has been visited. Names determined by runtime content
+appear in mounted discovery. Source entries have `type: definition`, `mounted: false` and an
+`open_path`. They are references. Open the ordinary parent page and inspect its native controls.
+Where the destination is a viewfinder or nested editor, use the parent’s
+visible entry action. Shared definitions can be matched against the current page. Shared components have a shared definitions
 directory. Newly introduced Compose source files must be classified by the index
 generator. Custom interactions also need native semantics or explicit custom
 actions to become operable; a source reference alone does not implement one.

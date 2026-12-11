@@ -898,9 +898,8 @@ pub(super) async fn run_turn(
             )?;
             if capture_capability.is_some() {
                 let mut action = result["device_action"].clone();
-                if output.tool == "obd.pair" {
-                    // Live voice's phone-side transcript is only a hint. Forward the
-                    // actual user text whose explicit pairing consent we checked.
+                if matches!(output.tool.as_str(), "obd.setup" | "obd.pair") {
+                    // Preserve the request used to authorize adapter setup or pairing.
                     action["confirmed_user_text"] = json!(text);
                 }
                 // Headset Bluetooth setup and photo transfer can outlast 30 seconds.
@@ -1482,7 +1481,11 @@ fn execute_tool(
                     "Select your adapter in OBD setup, then say: Pair selected adapter",
                 ));
             }
-            Ok(device_action(name, args, revision))
+            let mut result = device_action(name, args, revision);
+            if matches!(name, "obd.setup" | "obd.pair") {
+                result["device_action"]["confirmed_user_text"] = json!(user_text);
+            }
+            Ok(result)
         }
         "diagnostics.query" if !is_config && args["operation"] == "vehicles" => {
             vehicles::query(&s.store, owner, args)

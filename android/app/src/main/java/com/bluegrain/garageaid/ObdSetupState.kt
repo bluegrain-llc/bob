@@ -5,7 +5,7 @@ import org.json.JSONObject
 
 /** Only settings, navigation and uncertain intents persist. Hardware access is always reobserved. */
 internal enum class DonglePage(val title: String) {
-    OVERVIEW("Adapter"), TYPE("Connection type"), PHYSICAL("Connect the hardware"),
+    OVERVIEW(UiCatalog.ADAPTER), TYPE("Connection type"), PHYSICAL("Connect the hardware"),
     ACCESS("Phone access"), DEVICES("Choose your dongle"), PAIR("Pair selected adapter"),
     USB_ACCESS("USB access"), SERIAL("USB serial speed"), NETWORK("Adapter Wi-Fi"),
     ENDPOINT("Wi-Fi connection"), DETAILS("Connection"),

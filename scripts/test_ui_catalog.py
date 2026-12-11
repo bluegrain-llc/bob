@@ -44,13 +44,26 @@ class UiCatalogTest(unittest.TestCase):
         self.assertTrue(all(r['open_path']=='/settings' and '/configuration/' in r['path'] for r in rows))
         catalog = ui_catalog.catalog()['definitions']
         self.assertTrue(any(r['name']=='Add client' and r['open_path']=='/clients' for r in catalog))
-        self.assertTrue(any(r['name']=='Duration' and r['open_path']=='/settings/video-limits' for r in catalog))
+        self.assertTrue(any(r['name']=='Maximum duration' and r['open_path']=='/settings/video-limits' for r in catalog))
         self.assertFalse(any(r['source']=='MainActivity.kt' and '/settingsheet/' in r['path'] and r['open_path']=='/home' for r in catalog))
+
+    def test_source_names_and_parent_pages_match_native_controls(self):
+        catalog = ui_catalog.catalog()['definitions']
+        for name, parent in (
+            ('Voice assistance', '/settings/voice-helper'),
+            ('Server access', '/settings/advanced'),
+            ('Linked cars', '/clients'),
+            ('Take photo', '/capture'),
+        ):
+            self.assertTrue(any(row['name'] == name and row['open_path'] == parent for row in catalog), name)
+        self.assertTrue(any(row['name'] == 'Register adapter' and row['workshop_only'] for row in catalog))
+        self.assertTrue(any(row['open_path'] == '/shared' for row in catalog))
+        self.assertTrue(all(row['open_path'] != '/capture/video' for row in catalog))
 
     def test_page_and_setting_routes_cannot_silently_escape_discovery(self):
         source = ui_catalog.ROOT/ui_catalog.SOURCE
         catalog = (source/'UiCatalog.kt').read_text()
-        routes = set(re.findall(r'UiPage\("[^"\n]+", "[^"\n]+", "[^"\n]+", "([^"\n]+)"',catalog))
+        routes = set(re.findall(r'UiPage\("[^"\n]+", (?:"[^"\n]+"|[A-Z_]+), "[^"\n]+", "([^"\n]+)"',catalog))
         settings = set(re.findall(r'setting = "([^"]+)"',catalog))
         aliases = {'typing','obd','obd-metrics','media','voice-config','local-voice','tools','activity-metrics','video-status'}
         for filename in ui_catalog.PAGES:

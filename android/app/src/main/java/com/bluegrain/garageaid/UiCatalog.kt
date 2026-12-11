@@ -5,16 +5,27 @@ internal data class UiPage(val path: String, val name: String, val description: 
     val route: String = "", val setting: String = "", val workshop: Boolean = false, val phoneOnly: Boolean = false)
 
 internal object UiCatalog {
+    const val HOME = "GarageAid"
+    const val METRICS = "Metrics"
+    const val ADAPTER = "Adapter"
+    const val ADAPTERS = "Adapters"
+    const val VOICE_ASSISTANCE = "Voice assistance"
+    const val CONNECTION_STATUS = "Connection status"
+    const val SERVER_ACCESS = "Server access"
+
+    fun visibleInView(path: String, workshop: Boolean): Boolean = workshop ||
+        listOf("/clients", "/worklog", "/diagnostics/adapter/register").none { path == it || path.startsWith("$it/") }
+
     val pages = listOf(
-        UiPage("/home", "Home", "Resume work and open cars, diagnostics, capture and saved work.", "home"),
+        UiPage("/home", HOME, "Home. Resume work and open cars, diagnostics, capture and saved work.", "home"),
         UiPage("/cars", "Cars", "Choose a car, add or edit its profile, review VIN, files and knowledge.", "vehicles"),
         UiPage("/diagnostics", "Diagnostics", "Read, monitor and review vehicle evidence. Opening starts no vehicle read.", "diagnostics"),
-        UiPage("/diagnostics/metrics", "OBD metrics", "Select measurements, inspect live graphs and retained history, and manage recording.", "metrics"),
+        UiPage("/diagnostics/metrics", METRICS, "Select measurements, inspect live graphs and retained history, and manage recording.", "metrics"),
         UiPage("/diagnostics/saved-readings", "Saved readings", "Inspect retained signals, faults, freeze frames and readiness without a fresh read.", "saved-scans"),
-        UiPage("/diagnostics/adapter", "Adapter", "Personal adapter connection, or Workshop registered Adapters. Pairing, connection tests and reads stay separate.", "obd-connection"),
+        UiPage("/diagnostics/adapter", ADAPTER, "Personal adapter connection, or Workshop registered Adapters. Pairing, connection tests and reads stay separate.", "obd-connection"),
         UiPage("/diagnostics/adapter/bluetooth", "Bluetooth connection", "Review and control the phone's connection to an OBD adapter.", "obd-bluetooth", phoneOnly = true),
         UiPage("/capture", "Capture media", "Open a local photo or video viewfinder with one shared camera. Capture and recording require explicit touch; files stay on this phone.", "capture"),
-        UiPage("/library", "Library", "Open saved scans, files and conversations.", "library"),
+        UiPage("/library", "Library", "Open files and conversations.", "library"),
         UiPage("/library/conversations", "Conversations", "Find and open saved conversations without sending a question.", "sessions"),
         UiPage("/library/conversation", "Conversation", "Read the selected conversation and continue by voice or text.", "dialog"),
         UiPage("/clients", "Clients", "Contact information, linked cars and work history.", "clients", workshop = true),
@@ -32,20 +43,21 @@ internal object UiCatalog {
         UiPage("/settings/playback", "Local playback", "Configure Android speech voice and local answer speed.", setting = "playback"),
         UiPage("/settings/helper-name", "Helper name", "Change the name used in the wake phrase.", setting = "helper-name"),
         UiPage("/settings/speech-recognition", "Speech recognition", "Configure recognition for local voice input.", setting = "recognition"),
-        UiPage("/settings/voice", "GarageAid voice", "Review automatic Gemini voice and local fallback. Local playback is separate.", setting = "tts"),
+        UiPage("/settings/voice", VOICE_ASSISTANCE, "Review automatic Gemini voice and local fallback. Local playback is separate.", setting = "tts"),
         UiPage("/settings/check-voice", "Check voice", "Inspect microphone permission, audio input, speech volume and local fallback.", "voice-check"),
         UiPage("/settings/video-limits", "Recording limits", "Set the maximum recording duration and file size, and review estimated working space.", setting = "limits"),
         UiPage("/settings/recover-camera", "Recover camera", "Recover camera access and inspect supported sources without selecting a different default.", "camera-recovery"),
         UiPage("/settings/app-storage", "App storage", "Review app usage, phone free space, saved media, offline downloads, and cache.", "storage"),
         UiPage("/settings/app-storage/downloads", "Offline downloads", "Review downloaded car knowledge for this account.", "storage-downloads"),
         UiPage("/settings/app-storage/cache", "Cache", "Review temporary files. Clearing cache requires local confirmation.", "storage-cache"),
-        UiPage("/settings/connections", "Check connections", "Review network and AI service availability.", "connections"),
-        UiPage("/settings/server", "Server", "Review the preconfigured server. Access tokens remain private and require local editing.", setting = "server"),
-        UiPage("/settings/add-device", "Add device", "Connect a supported camera.", setting = "add-device"),
+        UiPage("/settings/connections", CONNECTION_STATUS, "Review network and AI service availability.", "connections"),
+        UiPage("/settings/server", SERVER_ACCESS, "Review the preconfigured server. Access tokens remain private and require local editing.", setting = "server"),
         UiPage("/shared", "Shared controls", "Definitions of native controls reused across pages. Open the relevant ordinary page to resolve a widget."),
         UiPage("/setup", "Setup guide", "Illustrated, resumable first-run guide. Local permission and setup consent remain required."),
     )
-    fun available(workshop: Boolean, phone: Boolean = false) = pages.filter { (workshop || !it.workshop) && (phone || !it.phoneOnly) }
+    fun available(workshop: Boolean, phone: Boolean = false) = pages
+        .filter { (workshop || !it.workshop) && (phone || !it.phoneOnly) }
+        .map { if (workshop && it.path == "/diagnostics/adapter") it.copy(name = ADAPTERS) else it }
     fun forRoute(route: String, setting: String? = null): UiPage? = if (setting != null)
         pages.firstOrNull { it.setting == setting && it.setting.isNotEmpty() }
         else pages.firstOrNull { it.route == (if (route == "activity-metrics") "metrics" else route) && it.route.isNotEmpty() }

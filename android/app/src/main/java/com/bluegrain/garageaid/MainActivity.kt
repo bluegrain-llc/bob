@@ -350,6 +350,7 @@ class MainActivity : ComponentActivity() {
 
     private fun navigate(destination: String) {
         if (prefs.appView != AppView.WORKSHOP && destination in setOf("clients", "worklog")) return
+        UiFilesystem.checkActionRoute(prefs, destination)
         if(destination in setOf("helper-name", "tts", "playback", "limits", "recognition", "server")) { setting = destination; return }
         if (destination == "media" || destination == "files") { openFiles(); return }
         if (destination.startsWith("obd-ask:")) {
@@ -503,7 +504,7 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun VideoStatusPage(item: ActivityStatus) {
-        UiLocation("/capture/video", "Control or open the current video recording.")
+        UiLocation("/capture/video", "Video", "Control or open the current video recording.")
         val revision by PhoneActivities.revision.collectAsStateWithLifecycle()
         val status = remember(revision, item, prefs.accountKey) {
             PhoneActivities.snapshot(this, prefs.accountKey).firstOrNull { it.kind == item.kind && it.id == item.id }
@@ -516,8 +517,8 @@ class MainActivity : ComponentActivity() {
                 }, label = "Stop recording", primary = true)
                 ActivityPhase.SAVING -> CircularProgressIndicator()
                 ActivityPhase.SAVED -> {
-                    TaskAction({ openSavedVideo(item.id) }, label = "Open saved video", primary = true)
-                    TaskAction(::openFiles, label = "Browse saved files", primary = false)
+                    TaskAction({ openSavedVideo(item.id) }, navigates = true, label = "Open saved video", primary = true)
+                    TaskAction(::openFiles, navigates = true, label = "Browse saved files", primary = false)
                 }
                 else -> Text("The recording ended before a video could be saved.")
             }
@@ -665,7 +666,7 @@ class MainActivity : ComponentActivity() {
                             "capture" -> CaptureWorkspace()
                             "video-status" -> openedVideoStatus?.let { VideoStatusPage(it) }
                                 ?: WorkspacePage("Video", ::goBack) {
-                                    TaskAction(::openFiles, label = "Browse saved files", primary = false)
+                                    TaskAction(::openFiles, navigates = true, label = "Browse saved files", primary = false)
                                 }
                             "dialog" -> Column {
                                 PageBar("Conversation", ::goBack, onUp = if (typing) ({ typing = false }) else null)
@@ -687,7 +688,7 @@ class MainActivity : ComponentActivity() {
                                 if (typing) {
                                     Composer(state, prefs, ::awakeCommand, if (aiEnabled) "Ask GarageAid…" else "Enter a local command…")
                                 } else if (aiEnabled) Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    TaskAction({ typing = true }, label = "Type a question", primary = false)
+                                    TaskAction({ typing = true }, navigates = true, label = "Type a question", primary = false)
                                     TaskAction(::pickFiles, label = "Attach files", primary = false)
                                 }
                             }
@@ -750,7 +751,7 @@ class MainActivity : ComponentActivity() {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
                     onClick = { railAction("photo") },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).uiNavigates(),
                 ) {
                     GarageAidIcon(R.drawable.ui_photo, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
@@ -758,7 +759,7 @@ class MainActivity : ComponentActivity() {
                 }
                 OutlinedButton(
                     onClick = { railAction("video") },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).uiNavigates(),
                 ) {
                     GarageAidIcon(R.drawable.ui_video, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
@@ -859,7 +860,7 @@ class MainActivity : ComponentActivity() {
                 when (key) {
                     "voice-check" -> VoiceCheck(prefs, state, { prefs.reviewRecoveries(RecoveryTask.VOICE, state.selectedDialog); finishRecovery(); navigate("typing") }, ::finishRecovery)
                     "camera-recovery" -> CameraRecovery(prefs, state, ::finishRecovery)
-                    else -> Column(Modifier.fillMaxSize()) { PageBar("Connections", ::finishRecovery); Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { ConnectionHealth(prefs) } }
+                    else -> Column(Modifier.fillMaxSize()) { PageBar(UiCatalog.CONNECTION_STATUS, ::finishRecovery); Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { ConnectionHealth(prefs) } }
                 }
             }
             return
@@ -882,7 +883,7 @@ class MainActivity : ComponentActivity() {
         var rate by rememberSaveable { mutableFloatStateOf(prefs.ttsRate) }
         var seconds by rememberSaveable { mutableIntStateOf(prefs.recordingSeconds) }
         var mib by rememberSaveable { mutableIntStateOf(prefs.recordingMiB) }
-        val title = when(key) { "tts" -> "Voice assistance"; "playback" -> "Local playback"; "limits" -> "Recording limits"; else -> "Add device" }
+        val title = when(key) { "tts" -> UiCatalog.VOICE_ASSISTANCE; "playback" -> "Local playback"; else -> "Recording limits" }
         PreferenceEditor(title = title, onBack = ::closePreference, text={
             Column(verticalArrangement=Arrangement.spacedBy(16.dp)) {
                 when(key) {
@@ -907,16 +908,13 @@ class MainActivity : ComponentActivity() {
                         Text("Recording stops when either limit is reached.")
                         Text("Maximum duration · $seconds seconds")
                         Slider(seconds.toFloat(),{seconds=it.toInt()},valueRange=5f..120f,steps=114,
-                            modifier=Modifier.uiHelp("Set maximum video recording duration from 5 to 120 seconds. Save changes keeps the change.", "duration", name="Duration"))
+                            modifier=Modifier.uiHelp("Set maximum video recording duration from 5 to 120 seconds. Save changes keeps the change.", "duration", name = "Maximum duration"))
                         Text("Maximum file size · $mib MiB")
                         Slider(mib.toFloat(),{mib=it.toInt()},valueRange=5f..200f,steps=194,
-                            modifier=Modifier.uiHelp("Set maximum video recording size from 5 to 200 MiB. Save changes keeps the change.", "file-size", name="File size"))
+                            modifier=Modifier.uiHelp("Set maximum video recording size from 5 to 200 MiB. Save changes keeps the change.", "file-size", name = "Maximum file size"))
                         Text("Estimated space needed · ${recordingHeadroom(RecordingSpace.required(seconds, mib))}")
                         Text("Recording needs room for temporary audio and video files while it saves the final video.", style = MaterialTheme.typography.bodyMedium)
                         if(state.activity!=InteractionActivity.IDLE)Text("Wait for the current action to finish.",style=MaterialTheme.typography.bodySmall)
-                    }
-                    else -> {
-                        SettingRow(R.drawable.ui_video,"Connect camera","USB or phone camera",{setting=null;requestCameras()})
                     }
                 }
             }
@@ -963,7 +961,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         var error by remember { mutableStateOf("") }
-        PreferenceEditor(onBack = ::closePreference, title = if (kind == "server") "Server access" else if (kind == "recognition") "Speech recognition" else "Settings", text = {
+        PreferenceEditor(onBack = ::closePreference, title = if (kind == "server") UiCatalog.SERVER_ACCESS else if (kind == "recognition") "Speech recognition" else "Settings", text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (kind != "server") {
                 Text("These choices apply to Local commands only. Automatic assistance sends audio through the server to Gemini and uses bundled Vosk when AI is unavailable, regardless of this choice.")

@@ -102,7 +102,7 @@ function settingContent(id) {
   if (id === 'workspace') {
     const d = settingsDraft(id, {view: s.view || 'personal'});
     return settingsDescription('Choose the tools you see first. Both views keep your cars, saved work and conversations.') + settingsForm(id,
-      choice('view','personal','Personal','Your cars, diagnostics and maintenance history.',d.view) + choice('view','workshop','Workshop','Clients, linked cars, jobs and a detailed worklog.',d.view) + settingsInfo('Your view and AI plan are separate. Switching views does not move or delete your data.'));
+      choice('view','personal','Personal','Your own cars and garage tools.',d.view) + choice('view','workshop','Workshop','Clients, linked cars, jobs and a detailed worklog.',d.view) + settingsInfo('Your view and AI plan are separate. Switching views does not move or delete your data.'));
   }
   if (id === 'appearance') {
     const d = settingsDraft(id, {theme: settingsPrefs.theme, text: settingsPrefs.text});

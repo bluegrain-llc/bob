@@ -36,7 +36,16 @@ class UiFilesystemDeviceTest {
         revision: String = "", action: String = "", value: String = "", cursor: String = "") = JSONObject()
         .put("operation",operation).put("path",path).put("query",query).put("search_by",by).put("cursor",cursor)
         .put("limit",50).put("revision",revision).put("action",action).put("value",value)
-    private fun call(prefs: GarageAidPreferences, args: JSONObject) = runBlocking { UiFilesystem.execute(prefs,args,"Open the requested screen and use the requested control") }
+    private fun call(prefs: GarageAidPreferences, args: JSONObject, userText: String? = null) = runBlocking {
+        val text = userText ?: if (args.getString("operation") == "open") {
+            val target = args.getString("path")
+            val page = if (target == "/settings/recording-space") "App storage" else
+                UiCatalog.available(prefs.appView == AppView.WORKSHOP, context.usesPhoneActivities())
+                    .firstOrNull { it.path == target }?.name
+            "Open ${page.orEmpty()}"
+        } else "Use this control"
+        UiFilesystem.execute(prefs, args, text)
+    }
     private fun entries(result: JSONObject) = result.getJSONArray("entries").let { a -> (0 until a.length()).map(a::getJSONObject) }
     private fun listing(prefs: GarageAidPreferences): JSONObject {
         val path = UiFilesystem.summary(prefs).getString("current_path")
@@ -52,9 +61,9 @@ class UiFilesystemDeviceTest {
         }
         error("Too many UI pages")
     }
-    private fun act(prefs: GarageAidPreferences, name: String, action: String = "click", value: String = "", type: String? = null): JSONObject {
+    private fun act(prefs: GarageAidPreferences, name: String, action: String = "click", value: String = "", type: String? = null, userText: String = name): JSONObject {
         val (page,widget) = widget(prefs,name,type)
-        return call(prefs,request("act",widget.getString("path"),revision=page.getString("revision"),action=action,value=value))
+        return call(prefs,request("act",widget.getString("path"),revision=page.getString("revision"),action=action,value=value), userText)
     }
     private fun await(test: () -> Boolean) {
         val end = SystemClock.uptimeMillis()+8000
@@ -267,7 +276,7 @@ class UiFilesystemDeviceTest {
         assertFalse(entries(call(prefs,request("search",query="maximum recording duration",by="name"))).any { it.getString("path") == "/settings/video-limits" })
         assertTrue(entries(call(prefs,request("search",query="Save car",by="name"))).any { it.getString("type") == "definition" })
         val cold = call(prefs,request("search",query="Duration",by="name"))
-        val definition = entries(cold).first { it.getString("type") == "definition" && it.getString("name") == "Duration" }
+        val definition = entries(cold).first { it.getString("type") == "definition" && it.getString("name") == "Maximum duration" }
         val unmounted = call(prefs,request("point",definition.getString("path"),revision=cold.getString("revision")))
         assertFalse(unmounted.getBoolean("highlighted")); assertFalse(unmounted.getBoolean("changed"))
         assertEquals("/settings/video-limits",unmounted.getString("open_path"))
@@ -286,7 +295,7 @@ class UiFilesystemDeviceTest {
         val ecus = entries(matches).filter { it.optBoolean("dynamic") }
         assertEquals(setOf("7E8","7E9"),ecus.map { it.getJSONObject("context").getString("ecu") }.toSet())
         assertTrue(ecus.all { it.getString("path").contains(id) && it.getJSONObject("context").getString("session_id") == id })
-        val opened = call(prefs,request("open",ecus.first().getString("path"),revision=matches.getString("revision")))
+        val opened = call(prefs,request("open",ecus.first().getString("path"),revision=matches.getString("revision")), "Open ${ecus.first().getString("name")}")
         assertTrue(opened.toString(),opened.getBoolean("opened"))
         assertNull("Discovering and opening metrics must never start acquisition",ObdMonitoringService.active.value)
     }
@@ -296,11 +305,13 @@ class UiFilesystemDeviceTest {
             assertTrue("${page.path}: $result",result.getBoolean("opened"))
             val children = entries(listing(prefs)).filter { it.optBoolean("mounted") }
             assertTrue("Empty native page ${page.path}",children.isNotEmpty())
+            assertTrue("Missing native heading ${page.name} on ${page.path}: $children",
+                children.any { it.getString("name") == page.name })
             assertTrue(children.all { it.getString("path").startsWith('/') && it.getString("description").isNotBlank() })
         }
         call(prefs,request("open","/settings/app-view"))
         val chooser = listing(prefs)
-        val workshop = entries(chooser).first { it.getString("type") == "choice" && it.getString("name").startsWith("Workshop") }
+        val workshop = entries(chooser).first { it.getString("type") == "choice" && it.getString("name") == "Workshop" }
         call(prefs,request("act",workshop.getString("path"),revision=chooser.getString("revision"),action="click"))
         assertEquals("Selecting a view must remain a draft until Save", AppView.PERSONAL, prefs.appView)
         assertTrue(act(prefs,"Save changes").getBoolean("accepted"))
@@ -320,6 +331,53 @@ class UiFilesystemDeviceTest {
         assertTrue(call(prefs,request("open","/clients")).getBoolean("opened"))
         assertTrue(entries(listing(prefs)).any { it.getString("name") == "Add client" })
         assertNull(ObdMonitoringService.active.value)
+    }
+
+    @Test fun uiFilesystemUsesNativeNamesAndFiltersPreviousViewResults() = fixture { prefs, _ ->
+        val names = mapOf(
+            "/diagnostics/metrics" to "Metrics",
+            "/settings/voice" to "Voice assistance",
+            "/settings/connections" to "Connection status",
+            "/settings/server" to "Server access",
+        )
+        for ((path, name) in names) {
+            assertEquals(name, call(prefs, request("read", path)).getJSONObject("entry").getString("name"))
+        }
+        assertTrue(entries(call(prefs, request("search", query = "Register adapter", by = "name"))).isEmpty())
+        call(prefs, request("open", "/settings/app-view"))
+        act(prefs, "Workshop")
+        assertTrue(act(prefs, "Save changes").getBoolean("accepted"))
+        assertEquals(AppView.WORKSHOP, prefs.appView)
+        call(prefs, request("open", "/clients"))
+        await { entries(listing(prefs)).any { it.getString("name") == "Add client" } }
+        val adapter = call(prefs, request("read", "/diagnostics/adapter")).getJSONObject("entry")
+        assertEquals("Adapters", adapter.getString("name"))
+        act(prefs, "Add client")
+        assertEquals("Client details", call(prefs, request("read", "/clients/client-form")).getJSONObject("entry").getString("name"))
+        call(prefs, request("open", "/settings/app-view"))
+        act(prefs, "Personal")
+        assertTrue(act(prefs, "Save changes").getBoolean("accepted"))
+        for (query in listOf("Add client", "Register adapter")) {
+            assertTrue(entries(call(prefs, request("search", query = query, by = "name"))).isEmpty())
+        }
+    }
+
+    @Test fun protectedNavigationRequiresTheRequestedDestination() = fixture { prefs, _ ->
+        assertThrows(IllegalStateException::class.java) {
+            call(prefs, request("open", "/library/conversation"), "Tell me what's here")
+        }
+        call(prefs, request("open", "/cars"))
+        await { entries(listing(prefs)).any { it.optString("name") == "Add car" && it.optBoolean("enabled") } }
+        val refused = assertThrows(IllegalStateException::class.java) {
+            call(prefs, request("open", "/home"), "Show me a summary")
+        }
+        assertTrue(refused.message.orEmpty().contains("Ask the user"))
+        val back = assertThrows(IllegalStateException::class.java) { act(prefs, "Back", userText = "Tell me what's here") }
+        assertTrue(back.message.orEmpty().contains("Ask the user"))
+        val pin = act(prefs, "Pin UI")
+        assertTrue(pin.getBoolean("requires_local_confirmation"))
+        assertTrue(act(prefs, "Back", userText = "Go back").getBoolean("accepted"))
+        assertEquals("/home", UiFilesystem.summary(prefs).getString("current_path"))
     }
 
     @Test fun phoneStatusOpensBluetoothControlsAndShowsTheTerminalState() = fixture { prefs,_ ->
