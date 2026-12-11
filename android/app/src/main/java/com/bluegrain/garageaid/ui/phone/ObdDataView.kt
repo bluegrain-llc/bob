@@ -143,7 +143,7 @@ import java.time.Instant
         val value=if(mismatch || reading.isNull("value")) "—" else "${"%.2f".format(reading.getDouble("value"))} $unit".trimEnd()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(listOfNotNull(label, ecuLabel(last)).joinToString(" · "),modifier=Modifier.weight(1f),style=MaterialTheme.typography.labelLarge)
-            if(format=="graph") ObdGraphHelp(label, listOf(ObdTimeGraphHelp, "Tap a point to inspect the closest reading. Open Table for exact values and timestamps."))
+            if(format=="graph") ObdGraphHelp(label, listOf(ObdTimeGraphHelp, "Tap the graph to select the nearest recorded time. Open Table for exact values and timestamps."))
         }
         Text(value,style=MaterialTheme.typography.titleLarge)
         val status = reading.getString("status").takeUnless { it == "decoded" || mismatch }?.replace('_',' ')
@@ -162,10 +162,8 @@ import java.time.Instant
                 if (min != max) Text("${"%.2f".format(min)}–${"%.2f".format(max)} $unit",style=MaterialTheme.typography.bodySmall)
                 Canvas(Modifier.fillMaxWidth().height(if(compact)100.dp else 180.dp).semantics { contentDescription="$label over time" }
                     .pointerInput(view.toString(),valid.map { it.getLong("seq") }) { detectTapGestures { point ->
-                        val inset = 6.dp.toPx()
-                        val fraction = ((point.x-inset)/(size.width-2*inset).coerceAtLeast(1f)).coerceIn(0f,1f)
-                        val target = firstTime+fraction*(lastTime-firstTime)
-                        val index = times.indices.minBy { kotlin.math.abs(times[it]-target) }
+                        val index = checkNotNull(ObdPresentation.nearestTimestampIndex(
+                            times, firstTime, lastTime, point.x, size.width.toFloat(), 6.dp.toPx()))
                         view.put("selected_seq",valid[index].getLong("seq"))
                         view.put("cutoff_seq",valid.last().getLong("seq"))
                         store.focus(view); tick++

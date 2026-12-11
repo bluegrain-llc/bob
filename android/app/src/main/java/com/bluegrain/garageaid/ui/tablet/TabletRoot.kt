@@ -73,7 +73,7 @@ internal fun TabletRoot(host: MainActivity) = with(host) {
     val viewRevision = remember(prefs.accountKey, viewChange) { prefs.appViewRevision }
     SideEffect {
         enforceAppView()
-        UiFilesystem.markMounted(this@GarageAidScreen, prefs.accountKey, viewRevision)
+        UiFilesystem.markMounted(this@GarageAidScreen, prefs.accountKey, viewRevision, phone = false)
     }
     val highlight = MaterialTheme.colorScheme.primary.toArgb()
     val highlightSurface = MaterialTheme.colorScheme.surface.toArgb()

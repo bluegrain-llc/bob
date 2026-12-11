@@ -1,8 +1,10 @@
+import hashlib
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from check_native_ui import violations
+from check_native_ui import NATIVE_ATLAS, violations
 
 
 class NativeSurfaceTest(unittest.TestCase):
@@ -20,6 +22,19 @@ class NativeSurfaceTest(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(content)
             self.assertEqual(4, len(list(violations(root, map(Path, samples)))))
+
+    def test_relocated_browser_image_is_rejected_but_native_atlas_is_kept(self):
+        image = b"retired browser atlas fixture"
+        relocated = Path("docs/previews/renamed.png")
+        digest = hashlib.sha256(image).hexdigest()
+        with tempfile.TemporaryDirectory() as directory, patch("check_native_ui.RETIRED_IMAGE_DIGESTS", {digest}):
+            root = Path(directory)
+            for name in (relocated, NATIVE_ATLAS):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(image)
+            self.assertEqual([f"{relocated}: remove the relocated browser review image."],
+                             list(violations(root, (relocated, NATIVE_ATLAS))))
 
     def test_keeps_native_sources_and_product_documents(self):
         with tempfile.TemporaryDirectory() as directory:

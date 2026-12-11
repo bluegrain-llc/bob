@@ -156,7 +156,8 @@ def definitions(text, page, filename):
         if not token.string and token.value == 'if' and i + 1 < len(ts) and ts[i + 1].value == '(':
             condition_end = paired(ts, i + 1)
             condition = [t.value for t in ts[i + 2:condition_end]]
-            if condition[:5] == ['UiAvailability', '.', 'WORKSHOP_ONLY', '.', 'allows']:
+            if (condition[:6] == ['UiAvailability', '.', 'WORKSHOP_ONLY', '.', 'allows', '(']
+                    and paired(ts, i + 7) == condition_end - 1):
                 start = condition_end + 1
                 end = paired(ts, start) if ts[start].value == '{' else next(
                     (j for j in range(start, len(ts) - 1) if ts[j + 1].start >= text.find('\n', ts[start].start)),

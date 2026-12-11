@@ -58,6 +58,10 @@ public final class NativeUiBoundaryDetector extends Detector implements Detector
             public void visitCallExpression(UCallExpression node) {
                 PsiMethod target = node.resolve();
                 PsiClass owner = target == null ? null : target.getContainingClass();
+                if (shared && target != null && owner != null && isLayoutCall(target.getName(), owner)) {
+                    report(node, "Install or inflate Android layouts inside a device family.");
+                    return;
+                }
                 if (shared && target != null && target.isConstructor() && owner != null
                     && ("android.view.View".equals(owner.getQualifiedName())
                         || context.getEvaluator().extendsClass(owner, "android.view.View", true))) {
@@ -65,6 +69,20 @@ public final class NativeUiBoundaryDetector extends Detector implements Detector
                     return;
                 }
                 checkResolved(node, target);
+            }
+
+            private boolean isLayoutCall(String method, PsiClass owner) {
+                String name = owner.getQualifiedName();
+                if ("inflate".equals(method)) {
+                    return "android.view.LayoutInflater".equals(name) || "android.view.View".equals(name)
+                        || context.getEvaluator().extendsClass(owner, "android.view.LayoutInflater", true);
+                }
+                return ("setContentView".equals(method) || "addContentView".equals(method))
+                    && ("android.app.Activity".equals(name) || "android.app.Dialog".equals(name)
+                        || "android.view.Window".equals(name)
+                        || context.getEvaluator().extendsClass(owner, "android.app.Activity", true)
+                        || context.getEvaluator().extendsClass(owner, "android.app.Dialog", true)
+                        || context.getEvaluator().extendsClass(owner, "android.view.Window", true));
             }
 
             @Override

@@ -156,7 +156,7 @@ class ObdMetricsLayoutDeviceTest {
         }
         assertHeader()
         toggle.assertIsOff().performClick().assertIsOn()
-        compose.onNodeWithContentDescription("${trace.name} time graph").assertIsDisplayed()
+        compose.onNodeWithContentDescription("${trace.name} time graph", substring = true).assertIsDisplayed()
         capture("header-graph")
         help.performClick()
         compose.onNodeWithText(ObdTimeGraphHelp).assertIsDisplayed()

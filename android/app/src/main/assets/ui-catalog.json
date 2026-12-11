@@ -3920,7 +3920,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/definitions/phone/obddatabody/dynamic-over-time~b0ab7ab68cc4",
+      "path": "/diagnostics/definitions/phone/obddatabody/dynamic-over-time~028cc2be049c",
       "name": "{dynamic} over time",
       "type": "definition",
       "widget_type": "graph",
@@ -3928,12 +3928,12 @@
       "open_path": "/diagnostics",
       "mounted": false,
       "source": "ui/phone/ObdDataView.kt",
-      "definition_id": "b0ab7ab68cc4",
+      "definition_id": "028cc2be049c",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/diagnostics/definitions/phone/obddatabody/seq-selected_seq~8dd02bea85ab",
+      "path": "/diagnostics/definitions/phone/obddatabody/seq-selected_seq~9dcd43e78a36",
       "name": "seq / selected_seq",
       "type": "definition",
       "widget_type": "gesture",
@@ -3941,7 +3941,7 @@
       "open_path": "/diagnostics",
       "mounted": false,
       "source": "ui/phone/ObdDataView.kt",
-      "definition_id": "8dd02bea85ab",
+      "definition_id": "9dcd43e78a36",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -6897,7 +6897,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/metrics/definitions/phone/metricplot/dynamic-time-graph~df2d0eb2fb3b",
+      "path": "/diagnostics/metrics/definitions/phone/metricplot/dynamic-time-graph~aaa1bc1487b5",
       "name": "{dynamic} time graph",
       "type": "definition",
       "widget_type": "graph",
@@ -6905,12 +6905,12 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/phone/ObdMetricsWorkspace.kt",
-      "definition_id": "df2d0eb2fb3b",
+      "definition_id": "aaa1bc1487b5",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/diagnostics/metrics/definitions/phone/metricplot/seq-seq~222951a8cd56",
+      "path": "/diagnostics/metrics/definitions/phone/metricplot/seq-seq~c93068e97bce",
       "name": "seq / seq",
       "type": "definition",
       "widget_type": "gesture",
@@ -6918,7 +6918,7 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/phone/ObdMetricsWorkspace.kt",
-      "definition_id": "222951a8cd56",
+      "definition_id": "c93068e97bce",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -8717,7 +8717,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/adapter/definitions/phone/obdreadings/checking-the-existing-upload-sending-the-saved-capture~716237b4021f",
+      "path": "/diagnostics/adapter/definitions/phone/obdreadings/checking-the-existing-upload-sending-the-saved-capture~b84fc6f55454",
       "name": "Checking the existing upload… / Sending the saved capture…",
       "type": "definition",
       "widget_type": "button",
@@ -8725,7 +8725,7 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ui/phone/ObdSettings.kt",
-      "definition_id": "716237b4021f",
+      "definition_id": "b84fc6f55454",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -9601,7 +9601,7 @@
       "family": "phone"
     },
     {
-      "path": "/home/definitions/phone/garageaidscreen/finish-browse-saved-files-type-a-question~6ea13bf7ffc8",
+      "path": "/home/definitions/phone/garageaidscreen/finish-browse-saved-files-type-a-question~816d5bbb585b",
       "name": "Finish / Browse saved files / Type a question",
       "type": "definition",
       "widget_type": "container",
@@ -9609,7 +9609,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "6ea13bf7ffc8",
+      "definition_id": "816d5bbb585b",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -19065,7 +19065,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/definitions/tablet/obddatabody/dynamic-over-time~b0ab7ab68cc4",
+      "path": "/diagnostics/definitions/tablet/obddatabody/dynamic-over-time~028cc2be049c",
       "name": "{dynamic} over time",
       "type": "definition",
       "widget_type": "graph",
@@ -19073,12 +19073,12 @@
       "open_path": "/diagnostics",
       "mounted": false,
       "source": "ui/tablet/ObdDataView.kt",
-      "definition_id": "b0ab7ab68cc4",
+      "definition_id": "028cc2be049c",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/definitions/tablet/obddatabody/seq-selected_seq~8dd02bea85ab",
+      "path": "/diagnostics/definitions/tablet/obddatabody/seq-selected_seq~9dcd43e78a36",
       "name": "seq / selected_seq",
       "type": "definition",
       "widget_type": "gesture",
@@ -19086,7 +19086,7 @@
       "open_path": "/diagnostics",
       "mounted": false,
       "source": "ui/tablet/ObdDataView.kt",
-      "definition_id": "8dd02bea85ab",
+      "definition_id": "9dcd43e78a36",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -22042,7 +22042,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/metrics/definitions/tablet/metricplot/dynamic-time-graph~df2d0eb2fb3b",
+      "path": "/diagnostics/metrics/definitions/tablet/metricplot/dynamic-time-graph~aaa1bc1487b5",
       "name": "{dynamic} time graph",
       "type": "definition",
       "widget_type": "graph",
@@ -22050,12 +22050,12 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/tablet/ObdMetricsWorkspace.kt",
-      "definition_id": "df2d0eb2fb3b",
+      "definition_id": "aaa1bc1487b5",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/metrics/definitions/tablet/metricplot/seq-seq~222951a8cd56",
+      "path": "/diagnostics/metrics/definitions/tablet/metricplot/seq-seq~c93068e97bce",
       "name": "seq / seq",
       "type": "definition",
       "widget_type": "gesture",
@@ -22063,7 +22063,7 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/tablet/ObdMetricsWorkspace.kt",
-      "definition_id": "222951a8cd56",
+      "definition_id": "c93068e97bce",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -23862,7 +23862,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/adapter/definitions/tablet/obdreadings/checking-the-existing-upload-sending-the-saved-capture~716237b4021f",
+      "path": "/diagnostics/adapter/definitions/tablet/obdreadings/checking-the-existing-upload-sending-the-saved-capture~b84fc6f55454",
       "name": "Checking the existing upload… / Sending the saved capture…",
       "type": "definition",
       "widget_type": "button",
@@ -23870,7 +23870,7 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ui/tablet/ObdSettings.kt",
-      "definition_id": "716237b4021f",
+      "definition_id": "b84fc6f55454",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },

@@ -6,6 +6,12 @@ import java.time.Duration
 import java.time.Instant
 
 internal object ObdPresentation {
+    fun nearestTimestampIndex(times: List<Long>, first: Long, last: Long, x: Float, width: Float, inset: Float): Int? {
+        val fraction = ((x - inset) / (width - 2 * inset).coerceAtLeast(1f)).coerceIn(0f, 1f)
+        val offset = fraction.toDouble() * (last - first)
+        return times.indices.minByOrNull { kotlin.math.abs((times[it] - first) - offset) }
+    }
+
     fun hasMismatch(checks: JSONArray): Boolean = (0 until checks.length()).any {
         checks.getJSONObject(it).optString("status") == "decoder_mismatch"
     }

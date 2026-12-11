@@ -675,7 +675,8 @@ class GarageAidService : LifecycleService() {
                 "app.ui" -> UiFilesystem.execute(prefs, arguments, action.optString("confirmed_user_text", message.text), viewRevision)
                 in WorkbenchActions.tools -> WorkbenchActions.execute(this,prefs,name,arguments,action.optString("confirmed_user_text", message.text))
                 "knowledge.query", "knowledge.report" -> CarKnowledgeActions.execute(this, prefs, name, arguments)
-                "obd.read", "obd.monitor", "obd.present", "obd.query" -> ObdTelemetryActions.execute(this,prefs,session,name,arguments)
+                "obd.read", "obd.monitor", "obd.present", "obd.query" ->
+                    ObdTelemetryActions.execute(this,prefs,session,name,arguments,viewRevision = viewRevision)
                 "obd.guide" -> ObdGuide.execute(prefs, id, arguments)
                 "obd.status" -> (ObdGuide.snapshot(prefs) ?: ObdAssistant.status(this, prefs)).put("telemetry",ObdTelemetryActions.context(this,prefs,session))
                 "obd.setup" -> {

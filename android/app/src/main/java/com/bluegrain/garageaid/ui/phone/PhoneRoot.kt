@@ -96,7 +96,7 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
     val viewRevision = remember(prefs.accountKey, viewChange) { prefs.appViewRevision }
     SideEffect {
         enforceAppView()
-        UiFilesystem.markMounted(this@GarageAidScreen, prefs.accountKey, viewRevision)
+        UiFilesystem.markMounted(this@GarageAidScreen, prefs.accountKey, viewRevision, phone = true)
     }
     val highlight = MaterialTheme.colorScheme.primary.toArgb()
     val highlightSurface = MaterialTheme.colorScheme.surface.toArgb()
@@ -263,7 +263,7 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                 PhoneActivityBar(activities.filter {
                     when (it.kind) {
                         PhoneActivity.BLUETOOTH -> inDiagnostics || inMetrics
-                        PhoneActivity.VIDEO -> !inMetrics
+                        PhoneActivity.VIDEO -> !inMetrics || !it.phase.terminal
                         PhoneActivity.OBD -> true
                     }
                 }, ::openActivity)

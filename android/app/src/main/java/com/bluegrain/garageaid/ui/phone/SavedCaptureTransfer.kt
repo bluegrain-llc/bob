@@ -28,29 +28,16 @@ import org.json.JSONObject
         val previous = prior
         confirm = false; busy = true; message = ""
         scope.launch {
-            val client = BackendClient(prefs)
             try {
-                check(prefs.accountKey == account) { "Account changed. Reopen this record." }
-                if(previous != null && previous.optString("status") != "not_found") {
-                    val result = JSONObject(withTimeout(5000) { client.json("/v1/diagnostics/capture-uploads/${previous.getString("id")}") })
-                    check(prefs.accountKey == account) { "Account changed. Reopen this record." }
-                    when(result.optString("status")) {
-                        "complete" -> { withContext(Dispatchers.IO) { store.uploadAccepted(capture,previous,result.getJSONObject("receipt")) }; message = "Original upload confirmed. No second upload was sent." }
-                        "not_found" -> { withContext(Dispatchers.IO) { store.uploadMissing(capture,previous) }; message = "No accepted upload was found. You can explicitly retry this saved capture." }
-                        else -> message = "The upload outcome is not confirmed. No upload was repeated."
-                    }
-                } else {
-                    registerObdCaptureVehicle(client,capture)
-                    check(prefs.accountKey == account) { "Account changed. Reopen this record." }
-                    val operation = withContext(Dispatchers.IO) { if(previous == null) store.beginUpload(capture) else store.resumeUpload(capture,previous) }
-                    prior = operation
-                    val receipt = JSONObject(client.json("/v1/diagnostics/captures?upload_id=${operation.getString("id")}",capture))
-                    withContext(Dispatchers.IO) { store.uploadAccepted(capture,operation,receipt) }
-                    message = "This exact saved capture is available for interpretation. Its local copy is kept."
+                message = when (sendSavedObdCapture(prefs, account, store, capture, previous)) {
+                    ObdCaptureUploadResult.Confirmed -> "Original upload confirmed. No second upload was sent."
+                    ObdCaptureUploadResult.Missing -> "No accepted upload was found. You can explicitly retry this saved capture."
+                    ObdCaptureUploadResult.Unconfirmed -> "The upload outcome is not confirmed. No upload was repeated."
+                    is ObdCaptureUploadResult.Sent -> "This exact saved capture is available for interpretation. Its local copy is kept."
                 }
             } catch(e: Exception) { currentCoroutineContext().ensureActive(); message = e.obdMessage("The upload result is not confirmed. Check its status before another attempt. The local capture is kept.") }
             finally {
-                client.close(); loaded = false
+                loaded = false
                 try { reconcileObdUploadState({ store.uploadState(capture) }) { prior = it; loaded = true }; changed() }
                 catch(e: Exception) { message = "Saved upload status could not be checked. Reopen this record to recover it." }
                 busy = false

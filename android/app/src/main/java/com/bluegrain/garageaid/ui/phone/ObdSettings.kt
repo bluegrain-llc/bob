@@ -318,34 +318,16 @@ private enum class ReadingPage(val title: String) {
                             val prior = uploadState
                             busy = true; error = false; status = if (prior != null) "Checking the existing upload…" else "Sending the saved capture…"
                             job = scope.launch {
-                                val client = BackendClient(prefs)
                                 try {
-                                    check(prefs.accountKey == account) { "The account changed. Open OBD-II again." }
-                                    if (prior != null && prior.optString("status") != "not_found") {
-                                        val checked = JSONObject(withTimeout(5000) { client.json("/v1/diagnostics/capture-uploads/${prior.getString("id")}") })
-                                        if (checked.optString("status") == "complete") {
-                                            withContext(Dispatchers.IO) { store.uploadAccepted(capture, prior, checked.getJSONObject("receipt")) }
-                                            uploadState = withContext(Dispatchers.IO) { store.uploadState(capture) }
-                                            status = "Original upload confirmed. No second upload was sent."
-                                        } else if (checked.optString("status") == "not_found") {
-                                            withContext(Dispatchers.IO) { store.uploadMissing(capture, prior) }
-                                            uploadState = withContext(Dispatchers.IO) { store.uploadState(capture) }
-                                            status = "The server has no accepted upload for this request. You can explicitly retry the saved capture; its original request ID is kept."
-                                        } else status = "Upload outcome is not confirmed. The capture is saved locally; no upload was repeated."
-                                        return@launch
+                                    status = when (val upload = sendSavedObdCapture(prefs, account, store, capture, prior)) {
+                                        ObdCaptureUploadResult.Confirmed -> "Original upload confirmed. No second upload was sent."
+                                        ObdCaptureUploadResult.Missing -> "The server has no accepted upload for this request. You can explicitly retry the saved capture; its original request ID is kept."
+                                        ObdCaptureUploadResult.Unconfirmed -> "Upload outcome is not confirmed. The capture is saved locally; no upload was repeated."
+                                        is ObdCaptureUploadResult.Sent -> "The capture is available to GarageAid for analysis. ID: ${upload.receipt.getString("capture_id")}. The local copy is retained."
                                     }
-                                    registerObdCaptureVehicle(client, capture)
-                                    check(prefs.accountKey == account) { "The account changed. Open OBD-II again." }
-                                    val operation = withContext(Dispatchers.IO) { if (prior != null) store.resumeUpload(capture, prior) else store.beginUpload(capture) }
-                                    uploadState = operation
-                                    val receipt = JSONObject(client.json("/v1/diagnostics/captures?upload_id=${operation.getString("id")}", capture))
-                                    withContext(Dispatchers.IO) { store.uploadAccepted(capture, operation, receipt) }
-                                    uploadState = withContext(Dispatchers.IO) { store.uploadState(capture) }
-                                    status = "The capture is available to GarageAid for analysis. ID: ${receipt.getString("capture_id")}. The local copy is retained."
                                 } catch (e: Exception) {
                                     currentCoroutineContext().ensureActive(); error = true; status = e.obdMessage("The result is not confirmed. Check upload status before another attempt. The local capture is safe.")
                                 } finally {
-                                    client.close()
                                     // IO may have saved an intent even when dispatcher return was cancelled.
                                     // Reconcile that durable record before another Send can become available.
                                     uploadLoaded = false

@@ -534,7 +534,7 @@ private val voltageGraphHelp = listOf(
 )
 
 @Composable private fun MetricGraphHelp(title: String, details: List<String>) {
-    ObdGraphHelp(title, details + listOf(ObdTimeGraphHelp, "Tap a point to inspect its reading. The vertical marker shows the selected time."))
+    ObdGraphHelp(title, details + listOf(ObdTimeGraphHelp, "Tap the graph to select the nearest recorded time. The vertical marker shows the selected time."))
 }
 
 @Composable private fun MetricPlot(traces: List<ObdMetricTrace>, rows: List<JSONObject>, cursor: JSONObject?, onSelect: (Long) -> Unit,
@@ -569,14 +569,23 @@ private val voltageGraphHelp = listOf(
     }
     MetricTextSlot(range, listOf("−999,999.99–999,999.99 $unit"), Modifier.padding(horizontal = 4.dp))
     Canvas(Modifier.fillMaxWidth().height(136.dp).semantics {
-        contentDescription = "${heading ?: firstTrace.name} time graph"
+        val sources = traces.joinToString { trace ->
+            listOfNotNull(trace.name.takeIf { heading != null || traces.size > 1 }, trace.source).joinToString(" · ")
+        }.trim(' ', ',').takeIf(String::isNotEmpty)
+        val status = when {
+            held -> "Readings held for decoder review"
+            points.isEmpty() -> "No samples"
+            else -> null
+        }
+        contentDescription = listOfNotNull("${heading ?: firstTrace.name} time graph", sources, status).joinToString(". ")
         customActions = if(points.isEmpty()) emptyList() else listOf(
             CustomAccessibilityAction("Inspect earliest sample") { onSelect(points.minBy { it.getLong("seq") }.getLong("seq")); true },
             CustomAccessibilityAction("Inspect latest sample") { onSelect(points.maxBy { it.getLong("seq") }.getLong("seq")); true },
         )
     }.pointerInput(points.map { it.optLong("seq") }) { detectTapGestures { tap ->
-        val target = first + (tap.x/size.width).coerceIn(0f,1f)*(last-first)
-        points.minByOrNull { abs(ObdMetricsModel.time(it)!!-target) }?.let { onSelect(it.getLong("seq")) }
+        val times = points.map { checkNotNull(ObdMetricsModel.time(it)) }
+        val index = ObdPresentation.nearestTimestampIndex(times, first, last, tap.x, size.width.toFloat(), 5.dp.toPx())
+        if (index != null) onSelect(points[index].getLong("seq"))
     } }) {
         val inset = 5.dp.toPx()
         fun point(row: JSONObject) = Offset(inset+((ObdMetricsModel.time(row)!!-first).toDouble()/(last-first).coerceAtLeast(1)*(size.width-2*inset)).toFloat(),

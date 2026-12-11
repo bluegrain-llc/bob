@@ -6,6 +6,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ObdPresentationTest {
+    @Test fun graphSelectionUsesTheInsetAndKeepsNearbyTimestampsDistinct() {
+        val first = 1_800_000_000_000L
+        val last = first + 120_000
+        val times = listOf(first, first + 3_000, last)
+        assertEquals(0, ObdPresentation.nearestTimestampIndex(times, first, last, 5f, 300f, 5f))
+        assertEquals(1, ObdPresentation.nearestTimestampIndex(times, first, last, 12.25f, 300f, 5f))
+        assertEquals(2, ObdPresentation.nearestTimestampIndex(times, first, last, 295f, 300f, 5f))
+    }
+
     private fun row(time: Int) = JSONObject().put("observed_at","2026-12-08T12:00:%02dZ".format(time))
         .put("reading",JSONObject().put("value",90))
 

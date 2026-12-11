@@ -26,10 +26,11 @@ registry and switching behavior specified in [app-views.md](app-views.md).
 
 ## Native implementation
 
-The assistant opens Adapter at `/diagnostics/adapter` in either view. Only
-Workshop can open the registry directly at `/diagnostics/adapter/registered`.
-It groups the adapter in use above the other registrations and opens their
-connection settings. Personal opens its own Adapter directly. The vehicle-test page shows the
+The assistant opens the adapter task at `/diagnostics/adapter` in either view.
+Personal opens its own Adapter directly. Workshop can resume a registration's
+connection settings or open its registry at `/diagnostics/adapter/registered`.
+The registry groups the adapter in use above the other registrations.
+The vehicle-test page shows the
 preparation diagram and keeps saved evidence and reports within reach. The overview contains the current
 adapter identity, Connection and Test vehicle connection. Valid settings persist
 as they are entered or selected; incomplete input stays in the field and does

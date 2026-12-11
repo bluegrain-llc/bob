@@ -647,7 +647,13 @@ pub(super) async fn run_turn(
         }
         let previous_results = {
             let db = s.store.0.lock().unwrap();
-            let mut statement=db.prepare("SELECT t.name,t.result,t.turn_id FROM tools t JOIN turns r ON t.owner=r.owner AND t.turn_id=r.id WHERE r.owner=?1 AND r.session=?2 AND r.status='complete' AND t.name!='app.ui' ORDER BY t.rowid DESC LIMIT 12").map_err(storage)?;
+            // Live UI and adapter discovery belongs to the current view and turn.
+            let mut statement = db.prepare(
+                "SELECT t.name,t.result,t.turn_id FROM tools t JOIN turns r ON t.owner=r.owner AND t.turn_id=r.id
+                 WHERE r.owner=?1 AND r.session=?2 AND r.status='complete'
+                 AND t.name NOT IN ('app.ui','obd.setup','obd.guide','obd.status','obd.pair')
+                 ORDER BY t.rowid DESC LIMIT 12"
+            ).map_err(storage)?;
             let mut rows = statement
                 .query_map(params![u.0, session], |r| {
                     Ok((

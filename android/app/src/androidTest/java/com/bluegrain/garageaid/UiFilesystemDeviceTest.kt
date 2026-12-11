@@ -626,4 +626,24 @@ class UiFilesystemDeviceTest {
             PhoneActivities.report(context, prefs.accountKey, PhoneActivity.BLUETOOTH, id, ActivityPhase.DISCONNECTED)
         }
     }
+
+    @Test fun phoneMetricsKeepsTheActiveVideoStopControlReachable() = fixture { prefs, _ ->
+        org.junit.Assume.assumeTrue(context.usesPhoneActivities())
+        assertTrue(call(prefs, request("open", "/diagnostics/metrics")).getBoolean("opened"))
+        val id = UUID.randomUUID().toString()
+        val video = By.desc("Video").pkg(context.packageName)
+        try {
+            PhoneActivities.report(context, prefs.accountKey, PhoneActivity.VIDEO, id, ActivityPhase.RECORDING, assistant = true)
+            checkNotNull(device.wait(Until.findObject(video), 5_000)).click()
+            await { device.hasObject(By.desc("Stop recording").pkg(context.packageName)) }
+            device.pressBack()
+            await { UiFilesystem.summary(prefs).getString("current_path") == "/diagnostics/metrics" }
+            PhoneActivities.report(context, prefs.accountKey, PhoneActivity.VIDEO, id, ActivityPhase.SAVED)
+            await { !device.hasObject(video) }
+        } finally {
+            PhoneActivities.report(context, prefs.accountKey, PhoneActivity.VIDEO, id, ActivityPhase.SAVED)
+            context.getSharedPreferences("activity_status", Context.MODE_PRIVATE).edit()
+                .remove("${prefs.accountKey}:VIDEO").commit()
+        }
+    }
 }

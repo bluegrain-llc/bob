@@ -77,16 +77,17 @@ internal object UiFilesystem {
     private var epoch = UUID.randomUUID().toString()
     private var spotlight: AutoCloseable? = null
     var showSpotlight: ((View, () -> RectF?, String) -> AutoCloseable)? = null
-    private data class ViewScope(val owner: String, val revision: Long)
+    private data class ViewScope(val owner: String, val revision: Long, val phone: Boolean)
     private var rememberedScope: ViewScope? = null
     private var remembered = emptyMap<String, JSONObject>()
     private var mountedHost = WeakReference<Activity>(null)
     private var mountedScope: ViewScope? = null
 
-    fun markMounted(host: Activity, account: String, revision: Long) {
+    fun markMounted(host: Activity, account: String, revision: Long, phone: Boolean) {
         mountedHost = WeakReference(host)
-        mountedScope = ViewScope(account, revision)
-        updateScope(mountedScope!!)
+        val scope = ViewScope(account, revision, phone)
+        mountedScope = scope
+        updateScope(scope)
     }
 
     private fun updateScope(scope: ViewScope) {
@@ -119,7 +120,8 @@ internal object UiFilesystem {
     fun basePath() = current?.invoke() ?: "/background"
     fun summary(prefs: GarageAidPreferences): JSONObject {
         val view = prefs.appView
-        val currentPath = if (owner == prefs.accountKey && mountedScope == ViewScope(owner, prefs.appViewRevision)) path() else "/background"
+        val currentScope = activity.get()?.let { ViewScope(prefs.accountKey, prefs.appViewRevision, it.usesPhoneActivities()) }
+        val currentPath = if (owner == prefs.accountKey && currentScope != null && mountedScope == currentScope) path() else "/background"
         return JSONObject().put("tool", "app.ui")
             .put("current_path", currentPath.takeIf { AppViewPolicy.pathAllowed(view, it) } ?: "/background")
             .put("roots", JSONArray(UiCatalog.available(view).filter { it.path.count { c -> c == '/' } == 1 }.map { it.path }))
@@ -127,9 +129,10 @@ internal object UiFilesystem {
     }
 
     private fun requireMounted(prefs: GarageAidPreferences): ViewScope {
-        val scope = ViewScope(prefs.accountKey, prefs.appViewRevision)
+        val host = activity.get() ?: error("Open GarageAid and rediscover the UI in the current app view.")
+        val scope = ViewScope(prefs.accountKey, prefs.appViewRevision, host.usesPhoneActivities())
         updateScope(scope)
-        check(owner == scope.owner && activity.get() != null && activity.get() === mountedHost.get() && mountedScope == scope) {
+        check(owner == scope.owner && host === mountedHost.get() && mountedScope == scope) {
             "Open GarageAid and rediscover the UI in the current app view."
         }
         return scope
@@ -264,7 +267,7 @@ internal object UiFilesystem {
         val target = if (requestedPath == "/settings/recording-space") "/settings/app-storage" else requestedPath
         require(UiCatalog.validPath(target)) { "Use a full UI path without traversal or empty segments." }
         require(AppViewPolicy.pathAllowed(view, target)) { "This UI path is unavailable in the current app view." }
-        val phone = activity.get()?.usesPhoneActivities() == true
+        val phone = initialScope.phone
         val pages = UiCatalog.available(view, phone)
         val availableCollections = collections.values.filter { AppViewPolicy.pathAllowed(view, it.path) }
         if (operation == "open") {
