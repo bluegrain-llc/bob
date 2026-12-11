@@ -7,8 +7,6 @@ on:
       - 'scripts/fetch-model.sh'
       - 'scripts/build-apk.sh'
       - 'scripts/build-distribution-apk.sh'
-      - 'scripts/ci_gradle.py'
-      - 'scripts/test_ci_gradle.py'
       - '.github/workflows/android.yml'
       - 'scripts/ui_catalog.py'
       - 'scripts/test_ui_catalog.py'
@@ -23,8 +21,6 @@ on:
       - 'scripts/fetch-model.sh'
       - 'scripts/build-apk.sh'
       - 'scripts/build-distribution-apk.sh'
-      - 'scripts/ci_gradle.py'
-      - 'scripts/test_ci_gradle.py'
       - '.github/workflows/android.yml'
       - 'scripts/ui_catalog.py'
       - 'scripts/test_ui_catalog.py'
@@ -87,7 +83,7 @@ jobs:
         run: python3 scripts/check-obd-sdk.py
       - name: Build APKs, run JVM tests and lint
         run: >-
-          python3 scripts/ci_gradle.py android/gradlew -p android
+          android/gradlew -p android
           assembleDebug assembleDebugAndroidTest testDebugUnitTest lintDebug
           -PgarageaidDistribution=true --max-workers=2 --console=plain
       - name: Enable emulator acceleration
