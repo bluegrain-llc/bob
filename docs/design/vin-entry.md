@@ -63,6 +63,10 @@ an already-visible Cars picker. Only the foreground Cars screen consumes an
 invitation. Invitations wait for an in-flight car save to finish. Scan is disabled
 during saving. AI invitations do not start the camera or request permission without a
 local Start tap; foregrounding a previously covered scanner also requires Start.
+While inactive, the preview says Camera is off and the scanner explains that
+Start scanning turns on the shared camera. The fixed Start action pairs the
+shared filled icon button with a visible caption, so an AI invitation does not
+look like a failed live preview. Error and pause messages remain visible.
 
 ## Verification boundary
 
@@ -75,6 +79,8 @@ permission denial and activity recreation. Authenticated backend
 fixtures cover capability/setup rejection, stale receipts and turn replay.
 
 Run `VinOcrDeviceTest`, the `vin*` methods,
+`aiVinInvitationStartsLiveCameraOnlyAfterLocalConsent`,
+`aiVinToolStartsPreviewWhileAssistantTurnIsStillActive`,
 `savingDisablesVinAcquisitionAndDefersScannerInvitations`,
 `onlyTheVisibleCarsPickerConsumesScannerInvitations`,
 `coveringTheScannerWithObdReleasesCameraAndRequiresExplicitRestart` and

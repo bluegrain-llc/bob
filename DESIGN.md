@@ -373,7 +373,9 @@ space when it is sufficient and stack with narrow layouts or larger text.
 The VIN field offers a single Scan action. Tapping it opens the working shared
 camera scanner, requesting Android permission in context if needed. Choose photo
 reads an existing image locally through the Android image picker. Back and manual
-entry stop scanning. AI invitations still require a local Start tap. Paste and
+entry stop scanning. AI invitations still require a local Start tap. The inactive
+preview says Camera is off; Start scanning has a visible caption beside its shared
+filled play icon, and the screen explains that it turns on the shared camera. Paste and
 Dictate buttons are removed at the owner's request; editable VIN text and reviewed
 replacement remain. Camera recovery controls appear only after a camera error.
 The file action opens a separate Car files screen. Add files accepts any file

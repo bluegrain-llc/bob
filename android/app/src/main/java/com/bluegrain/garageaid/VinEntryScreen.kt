@@ -72,7 +72,7 @@ import kotlinx.coroutines.*
     var running by remember { mutableStateOf(false) }
     var readingPhoto by remember { mutableStateOf(false) }
     var frame by remember { mutableStateOf<Bitmap?>(null) }
-    var message by remember { mutableStateOf("Keep all 17 characters inside the frame.") }
+    var message by remember { mutableStateOf("Start scanning turns on the shared camera. Keep all 17 VIN characters inside the frame.") }
     var session by remember { mutableStateOf<VinCamera?>(null) }
     var opening by remember { mutableStateOf<Job?>(null) }
     var photoJob by remember { mutableStateOf<Job?>(null) }
@@ -160,7 +160,7 @@ import kotlinx.coroutines.*
                         drawRect(guideColor, Offset(guide.left, guide.top), Size(guide.width, guide.height), style = Stroke(2.dp.toPx()))
                     }
                 }
-                if (frame == null) Text(if (running) "Opening camera…" else "Frame the VIN", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (frame == null) Text(if (running) "Opening camera…" else "Camera is off", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(message, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             if (readingPhoto) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -171,7 +171,10 @@ import kotlinx.coroutines.*
             }
         }
         Column(Modifier.widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!photoOnly && !running && !readingPhoto) TaskAction(::requestScan, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Start scanning", primary = true)
+            if (!photoOnly && !running && !readingPhoto) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TaskAction(::requestScan, label = "Start scanning", primary = true, icon = R.drawable.ui_play)
+                Text("Start scanning", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            }
             TaskAction({ resumeAfterPicker = running; stop(); photo.launch(arrayOf("image/*")) }, enabled = !readingPhoto, label = "Choose photo", icon = R.drawable.ui_photo)
             TaskAction({ stop(); manual() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Enter VIN manually", primary = false)
         }

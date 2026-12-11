@@ -129,7 +129,7 @@
     {
       "source": "VinEntryScreen.kt",
       "page": "/cars",
-      "widgets": 25
+      "widgets": 26
     },
     {
       "source": "VoiceCheck.kt",
@@ -10363,15 +10363,15 @@
       "definition_id": "c754273f154d"
     },
     {
-      "path": "/cars/definitions/vinscannerscreen/opening-camera-frame-the-vin~e1139b35e9fe",
-      "name": "Opening camera… / Frame the VIN",
+      "path": "/cars/definitions/vinscannerscreen/opening-camera-camera-is-off~fb2050fafcf5",
+      "name": "Opening camera… / Camera is off",
       "type": "definition",
       "widget_type": "text",
-      "description": "Opening camera… / Frame the VIN. Native text in VinScannerScreen; inspect the mounted page for its current state and exact instance.",
+      "description": "Opening camera… / Camera is off. Native text in VinScannerScreen; inspect the mounted page for its current state and exact instance.",
       "open_path": "/cars",
       "mounted": false,
       "source": "VinEntryScreen.kt",
-      "definition_id": "e1139b35e9fe"
+      "definition_id": "fb2050fafcf5"
     },
     {
       "path": "/cars/definitions/vinscannerscreen/text~1c9110aa901e",
@@ -10418,7 +10418,7 @@
       "definition_id": "5827939766a8"
     },
     {
-      "path": "/cars/definitions/vinscannerscreen/start-scanning~4b7c2f61d9ee",
+      "path": "/cars/definitions/vinscannerscreen/start-scanning~2a98b4c62626",
       "name": "Start scanning",
       "type": "definition",
       "widget_type": "button",
@@ -10426,7 +10426,18 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "VinEntryScreen.kt",
-      "definition_id": "4b7c2f61d9ee"
+      "definition_id": "2a98b4c62626"
+    },
+    {
+      "path": "/cars/definitions/vinscannerscreen/start-scanning~387b04dec63d",
+      "name": "Start scanning",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Start scanning. Native text in VinScannerScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "VinEntryScreen.kt",
+      "definition_id": "387b04dec63d"
     },
     {
       "path": "/cars/definitions/vinscannerscreen/choose-photo~44abfeebd51c",
