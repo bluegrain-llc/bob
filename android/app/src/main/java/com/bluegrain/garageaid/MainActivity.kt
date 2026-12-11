@@ -739,13 +739,35 @@ class MainActivity : ComponentActivity() {
             return
         }
         WorkspacePage("Capture media", ::goBack) {
-            Text("Photo and video camera: ${sourceLabel(prefs.source)}")
-            SettingRow(R.drawable.ui_photo, "Camera", sourceLabel(prefs.configuredCamera), { navigate("devices") })
-            Text("Frame your shot in the live preview. Captures stay on your phone; sending is a separate action.")
-            Text("Voice pauses while the camera is open.", style = MaterialTheme.typography.bodyMedium)
-            TaskAction({ railAction("photo") }, label = "Take photo", primary = true, icon = R.drawable.ui_photo)
-            TaskAction({ railAction("video") }, label = "Record video", icon = R.drawable.ui_video)
-
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(
+                    onClick = { railAction("photo") },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    GarageAidIcon(R.drawable.ui_photo, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Take photo")
+                }
+                OutlinedButton(
+                    onClick = { railAction("video") },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    GarageAidIcon(R.drawable.ui_video, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Record video")
+                }
+            }
+            Column(Modifier.padding(top = 8.dp)) {
+                SettingRow(R.drawable.ui_photo, "Camera", sourceLabel(prefs.configuredCamera), { navigate("devices") })
+                Spacer(Modifier.height(8.dp))
+                HorizontalDivider()
+                Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val style = MaterialTheme.typography.bodyMedium
+                    val color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Text("Captures stay on this phone. Sending is a separate action.", color = color, style = style)
+                    Text("Voice pauses while the camera is open.", color = color, style = style)
+                }
+            }
         }
     }
 

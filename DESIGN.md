@@ -227,6 +227,10 @@ Speech playback has a separate action and reports its own result. Microphone
 access uses the shared stateful control. Type instead stays reachable below the
 scrolling test content.
 
+Capture media uses full-width labeled Material buttons at the same minimum
+height to open the photo and video viewfinders. The shared Camera row follows
+the buttons and shows the configured source once. Saved files are in Library.
+
 ### Focused task destinations
 
 Configuration and Cars supply the shared row and record language. `SettingRow`, `PreferenceChoice` and device-access rows retain readable titles, current values and supporting text, with content growth for native text scaling. Compact Cars keeps its full identity, selected-first behavior and distinct select/edit actions.

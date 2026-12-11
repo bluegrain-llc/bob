@@ -290,9 +290,10 @@ control remains available. No extra page-level Back icon is rendered.
 
 ### Direct native media capture
 
-Capture media provides Take photo, Record video and a full-width Browse saved
-files button. Photo and video open local, source-labeled camera viewfinders;
-explicit Capture photo and Start/Stop recording controls save to the existing
+Capture media opens with full-width Take photo and Record video buttons, followed
+by one Camera row for the shared source. Browse saved files from Library.
+Photo and video open local camera viewfinders. Explicit Capture photo and
+Start/Stop recording controls save to the existing
 private Library. Touch capture does not route through assistant commands, AI
 turns, transcription or uploads. Video includes local microphone audio, elapsed
 time and the configured limits; leaving, backgrounding or recreating the screen
