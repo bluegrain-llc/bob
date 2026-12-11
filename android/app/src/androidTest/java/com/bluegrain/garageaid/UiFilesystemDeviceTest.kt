@@ -307,7 +307,8 @@ class UiFilesystemDeviceTest {
             assertTrue("Empty native page ${page.path}",children.isNotEmpty())
             assertTrue("Missing native heading ${page.name} on ${page.path}: $children",
                 children.any { it.getString("name") == page.name })
-            assertTrue(children.all { it.getString("path").startsWith('/') && it.getString("description").isNotBlank() })
+            val incomplete = children.filterNot { it.getString("path").startsWith('/') && it.getString("description").isNotBlank() }
+            assertTrue("Incomplete widgets on ${page.path}: $incomplete", incomplete.isEmpty())
         }
         call(prefs,request("open","/settings/app-view"))
         val chooser = listing(prefs)
