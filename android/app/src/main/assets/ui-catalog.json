@@ -49,7 +49,7 @@
     {
       "source": "MainActivity.kt",
       "page": "/shared",
-      "widgets": 85
+      "widgets": 86
     },
     {
       "source": "MediaCaptureUi.kt",
@@ -2744,15 +2744,48 @@
       "definition_id": "da3f9de4a2d0"
     },
     {
-      "path": "/capture/definitions/captureworkspace/photo-and-video-camera-dynamic~d4d7b643eafd",
-      "name": "Photo and video camera: {dynamic}",
+      "path": "/capture/definitions/captureworkspace/take-photo~cb862178a1c0",
+      "name": "Take photo",
       "type": "definition",
-      "widget_type": "text",
-      "description": "Photo and video camera: {dynamic}. Native text in CaptureWorkspace; inspect the mounted page for its current state and exact instance.",
+      "widget_type": "button",
+      "description": "Take photo. Native button in CaptureWorkspace; inspect the mounted page for its current state and exact instance.",
       "open_path": "/capture",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "d4d7b643eafd"
+      "definition_id": "cb862178a1c0"
+    },
+    {
+      "path": "/capture/definitions/captureworkspace/take-photo~800b6b65d3bd",
+      "name": "Take photo",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Take photo. Native text in CaptureWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "800b6b65d3bd"
+    },
+    {
+      "path": "/capture/definitions/captureworkspace/record-video~0e63a5a47d31",
+      "name": "Record video",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Record video. Native button in CaptureWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "0e63a5a47d31"
+    },
+    {
+      "path": "/capture/definitions/captureworkspace/record-video~aa81386a591f",
+      "name": "Record video",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Record video. Native text in CaptureWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "aa81386a591f"
     },
     {
       "path": "/capture/definitions/captureworkspace/camera-devices~55c54fde04cf",
@@ -2766,18 +2799,18 @@
       "definition_id": "55c54fde04cf"
     },
     {
-      "path": "/capture/definitions/captureworkspace/frame-your-shot-in-the-live-preview-captures-stay-on-your-phone-sendin~32614bdecf85",
-      "name": "Frame your shot in the live preview. Captures stay on your phone; sending is a separate action.",
+      "path": "/capture/definitions/captureworkspace/captures-stay-on-this-phone-sending-is-a-separate-action~406808889cdd",
+      "name": "Captures stay on this phone. Sending is a separate action.",
       "type": "definition",
       "widget_type": "text",
-      "description": "Frame your shot in the live preview. Captures stay on your phone; sending is a separate action.. Native text in CaptureWorkspace; inspect the mounted page for its current state and exact instance.",
+      "description": "Captures stay on this phone. Sending is a separate action.. Native text in CaptureWorkspace; inspect the mounted page for its current state and exact instance.",
       "open_path": "/capture",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "32614bdecf85"
+      "definition_id": "406808889cdd"
     },
     {
-      "path": "/capture/definitions/captureworkspace/voice-pauses-while-the-camera-is-open~441512ce1225",
+      "path": "/capture/definitions/captureworkspace/voice-pauses-while-the-camera-is-open~ad4cd6f7950b",
       "name": "Voice pauses while the camera is open.",
       "type": "definition",
       "widget_type": "text",
@@ -2785,29 +2818,7 @@
       "open_path": "/capture",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "441512ce1225"
-    },
-    {
-      "path": "/capture/definitions/captureworkspace/take-photo~288ba6c635cd",
-      "name": "Take photo",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Take photo. Native button in CaptureWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/capture",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "288ba6c635cd"
-    },
-    {
-      "path": "/capture/definitions/captureworkspace/record-video~a35b41b21e4d",
-      "name": "Record video",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Record video. Native button in CaptureWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/capture",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "a35b41b21e4d"
+      "definition_id": "ad4cd6f7950b"
     },
     {
       "path": "/settings/helper-name/definitions/helpernamedialog/stop-and-save-the-video-before-changing-the-helper-name~65bd8fce6faa",

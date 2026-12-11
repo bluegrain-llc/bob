@@ -123,6 +123,14 @@ class LocalMediaCaptureDeviceTest {
     }
     @Test fun previewPhotoAndVideoSaveWithoutAssistantRequests() = fixture { prefs, library, _ ->
         tap("Capture media")
+        val photoAction = node(By.text("Take photo")).visibleBounds
+        val videoAction = node(By.text("Record video")).visibleBounds
+        val camera = node(By.text("Camera")).visibleBounds
+        assertTrue(
+            "Both labeled actions appear above camera settings",
+            photoAction.bottom <= videoAction.top && videoAction.bottom <= camera.top,
+        )
+        assertFalse(device.hasObject(By.textStartsWith("Photo and video camera:")))
         assertFalse(device.hasObject(By.text("Record narrated video")))
         assertFalse("File browsing belongs in Library", device.hasObject(By.text("Browse saved files")))
         shot("capture")
