@@ -54,10 +54,11 @@ pub(super) async fn run(
         // The forced function is an output channel, never an executable tool.
         // Non-streaming avoids exposing incomplete JSON and permits HTTP pool
         // reuse without a second CLI process or native conversation state.
+        let schema = model_output::schema_for_prompt(prompt)?;
         let mut body = json!({
             "model":model,
             "messages":[
-                {"role":"system","content":format!("{}\nJSON Schema:\n{}",include_str!("garageaid_instructions.txt"),include_str!("answer_schema.json"))},
+                {"role":"system","content":format!("{}\nJSON Schema:\n{}",include_str!("garageaid_instructions.txt"),schema)},
                 {"role":"user","content":content}
             ],
             "thinking":{"type":"disabled"},
@@ -71,7 +72,7 @@ pub(super) async fn run(
                 return Err(failed());
             }
             body["messages"][0]["content"] = json!(rules.replacen(ENVELOPE_RULE, SPLIT_RULE, 1));
-            body["tools"] = split_tools()?;
+            body["tools"] = split_tools(&schema)?;
             body["tool_choice"] = json!("required");
             body["parallel_tool_calls"] = json!(false);
         } else if model == MODEL {
@@ -79,7 +80,7 @@ pub(super) async fn run(
                 "name":"garageaid_response",
                 "description":"Return GarageAid's answer or requested app action.",
                 "strict":true,
-                "parameters":serde_json::from_str::<Value>(include_str!("answer_schema.json")).map_err(|_|failed())?
+                "parameters":schema
             }}]);
             body["tool_choice"] =
                 json!({"type":"function","function":{"name":"garageaid_response"}});
@@ -130,9 +131,7 @@ pub(super) async fn run(
         })?
 }
 
-fn split_tools() -> Result<Value, ApiError> {
-    let schema: Value =
-        serde_json::from_str(include_str!("answer_schema.json")).map_err(|_| failed())?;
+fn split_tools(schema: &Value) -> Result<Value, ApiError> {
     let actions = schema["properties"]["tool"]["enum"]
         .as_array()
         .ok_or_else(failed)?
@@ -261,7 +260,9 @@ mod tests {
                 .count(),
             1
         );
-        let tools = split_tools().unwrap();
+        let workshop = json!({"device_context":{"app_ui":{"view":"WORKSHOP"},"capabilities":{"workshop":true}}});
+        let tools =
+            split_tools(&model_output::schema_for_prompt(&workshop.to_string()).unwrap()).unwrap();
         assert_eq!(tools.as_array().unwrap().len(), 2);
         let mut actions: Vec<Value> = serde_json::from_str::<Value>(include_str!(
             "answer_schema.json"

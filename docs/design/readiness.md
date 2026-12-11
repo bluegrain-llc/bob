@@ -1,15 +1,11 @@
 # Task readiness and recovery
 
-Status: native implementation with an interactive design reference.
-`design/readiness/` remains a browser simulation, separate from native functionality. All device names, observations, storage values,
-system prompts and AI responses in the preview are illustrative. No real device,
-permission, recording, network check or upload is performed.
+Status: implemented in native Android.
 
 ## Scope and direction contract
 
 Operate mode. Extend the current native conversation, device settings and media
-surfaces for English-speaking mechanics. The approved preview and specification cover all nine improvements; the native
-implementation extends the existing Android workflows.
+surfaces for English-speaking mechanics. The native implementation covers nine readiness and recovery workflows.
 
 THESIS: Put the next useful action beside the blocked task, with the mechanic's
 conversation and accepted work still present.
@@ -213,17 +209,6 @@ action after an OS return. Icons always have text; errors never depend on color.
 Text scales to 200%; controls wrap and content scrolls. Back never discards drafts
 or replays tasks. Honor Remove animations and light/dark semantic roles.
 
-## Preview operation
-
-Run `python3 -m http.server 19081 --bind 0.0.0.0 --directory design/readiness`.
-Open `http://<workstation-IP>:19081`. The public directory contains only the
-simulation's HTML, CSS and JavaScript, no credentials or private device data.
-Reviewer scenario/state controls, reset and theme are outside the app preview.
-Simulated Android dialogs explicitly state that they do not change the phone.
-Scenario choices are retained locally and Reset restores illustrative defaults.
-The interactive staged guide demonstrates Classic SPP; BLE, Wi-Fi and USB
-adaptations are specified above rather than presented as complete native flows.
-
 ## Native implementation and acceptance
 
 Implement readiness observation in a dedicated module rather than scattering OS
@@ -240,43 +225,6 @@ single microphone use, camera expiry boundary, USB detach, storage failure durin
 recording/finalization, partial captures and unknown upload outcomes. Explicitly
 assert no side effects after passive return, denied consent, stale cards or provider
 fallback. Hardware validation is required separately from simulator/browser checks.
-
-## Preview verification
-
-Browser checks cover 43 illustrative states at 320, 390 and 1440 pixels (129
-state/width combinations), with no horizontal page/content overflow, app action
-targets below 48 pixels or JavaScript errors. Integration checks cover permission
-denial/settings return, enable cancellation/acceptance, scan cancellation/retry,
-explicit adapter selection/pairing, ECU discovery, AI recovery, microphone-test
-stop/timeout, typed-draft persistence, camera selection persistence, deletion
-consent and upload-status reconciliation. A separate check confirms uncertain
-pairing offers status reconciliation before another pairing attempt.
-
-Desktop and phone snapshots cover the nine categories, system consent, uncertain
-pairing, semantic dark theme and doubled browser app text. This is browser design
-evidence; it does not establish native TalkBack, Android font scaling, actual OS
-prompts, hardware compatibility or physical vehicle behavior.
-
-Independent review requested three state corrections: speaker playback must not
-pass microphone input, video must retain the shared selected camera, and storage
-cleanup must retain coherent capacity. The preview now tracks playback separately,
-carries a selected Front camera through video readiness/consent/recording, and
-rechecks 86 + 184 = 270 MiB after deletion while retaining the 650 MiB block.
-Regression checks cover those three cases explicitly. Review captures and browser
-results are retained under `.impeccable/review/readiness/` as working evidence.
-The independent verdict pass scored all three fixes resolved, with disposition
-`ship` at the three-finding scope. The reviewer inspected corrected source and
-five focused captures; it did not independently rerun the browser checks.
-
-The existing DESIGN.md and native tokens are preserved. The review uses their
-cobalt/light/dark colors, system type, quiet rows, 16px card geometry and 48px
-action targets as preview equivalents, not replacement Android token values.
-The older Russian-first prose remains pre-existing drift and is superseded for
-this flow by PRODUCT.md and the binding English setup contract.
-
-The server remains running on port 19081 at the owner's request; stop the specific
-preview server process when finished.
-
 
 ## Native delivery
 

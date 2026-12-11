@@ -30,8 +30,10 @@ internal data class ActivityStatus(
         endedAt?.let { now >= it && now < requireNotNull(expiresAt(minutes)) } ?: true
 }
 
+internal const val TABLET_MIN_WIDTH_DP = 600
+
 internal fun Context.usesPhoneActivities() =
-    resources.configuration.smallestScreenWidthDp in 1 until 600
+    resources.configuration.smallestScreenWidthDp < TABLET_MIN_WIDTH_DP
 
 /** Live states come from their owners. Only terminal events survive a process restart. */
 internal object PhoneActivities {

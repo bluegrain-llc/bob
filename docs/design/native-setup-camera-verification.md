@@ -1,7 +1,7 @@
 # Native setup and camera verification
 
 The binding requirements are in [onboarding.md](onboarding.md) and the repository
-AGENTS.md. The browser preview is simulated and is not native acceptance evidence.
+AGENTS.md.
 
 The native guide retains its current step, helper-name draft, camera draft,
 recording choices, unsent question and complete local question/answer history.

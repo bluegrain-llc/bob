@@ -1,7 +1,7 @@
 # OBD data: availability, user questions and representation
 
 Research and interactive design draft, 2026-12-08. Audience: equal emphasis on
-car owners and workshop mechanics. The browser draft in `design/obd-data/` uses
+car owners and workshop mechanics. The documented examples use
 synthetic observations. It does not connect to a dongle, diagnose a vehicle,
 execute commands, upload data or establish native feature delivery.
 
@@ -176,66 +176,6 @@ design proposals here. Broad catalog counts are not available-signal counts.
 
 These are product recommendations, not an implementation commitment.
 
-## Preview and verification
-
-Serve only the public draft directory:
-
-```sh
-python3 -m http.server 19086 --bind 0.0.0.0 --directory design/obd-data
-```
-
-Open `http://localhost:19086/`. The review controls switch audience and evidence
-state. This older prototype supplies a car before OBD opens and shows it read-only;
-it does not model the current native optional-car flow. Developer
-fixture URLs (`?vehicle=petrol`, `diesel` or `ev`) exercise different known cars;
-there is no car selector on the OBD screen. All profiles and observations are
-illustrative and do not establish live compatibility. Screens use the
-existing cobalt/slate roles and system type. The browser is a responsive design
-reference; native Android dp/sp, system Back, TalkBack, hardware access and actual
-vehicle behavior require native implementation and verification.
-
-Browser verification of the known-car revision covered 1,008 combinations of
-view, audience, known car, evidence state and viewport width (320, 390, 840 and
-1440 pixels), with no document overflow or runtime errors. Its 3,102 assertions
-checked retained car identity, absence of anonymous flows, direct same-car
-comparison, distinct car/session context and applicable source controls.
-Earlier interaction checks also exercised shared graph/table selection, missing
-samples, conversation return, monitoring/Stop, fault statuses, matched/mismatched
-conditions, editable fuel price and missing-input totals. Syntax and whitespace
-checks passed. These results validate the browser proposal only.
-
-Impeccable first-viewport checks passed at 1440×1000, 390×844 and 320×800 after
-one compact-header correction. Captures cover all seven views on desktop and
-phone, plus a dark signal workbench. The review artifacts live under
-`.impeccable/review/obd-data/`. Existing DESIGN.md roles, system type, quiet rows
-and graph/table evidence semantics were checked against the native source and
-committed device screenshot. Browser pixels are illustrative, not Android dp/sp.
-The existing system files were preserved; pre-existing Russian-first copy in
-DESIGN.md was not rewritten. Raster assets are not used by this draft.
-
-The independent finish review requested readable phone chart axes and a corrected
-inherited-direction citation in the surface brief. The correction uses the actual
-plot width as its SVG coordinate width, preserving 12-pixel annotations, shared
-time positions and missing intervals across viewport changes. The review had no
-QUALITY BAR catalog card for independent ceiling calibration; no approved image
-comp was required for this extension of the existing evidence surface.
-
-The reviewer scored both requested corrections **resolved**, with disposition
-**ship** for that correction list. Six updated light/dark plot captures were
-reviewed at desktop, 390px and 320px; this verdict is scoped to the fixes, not a
-new whole-surface approval. Browser measurements also confirmed 12px rendered
-axes at 320, 390, 840 and 1440px, preserved graph/table gap selection after resize
-and a working persistent Stop action from the overview.
-
-The subsequent known-car review requested clearing and gating an opened source
-detail when switching cars. The draft now clears that detail on every car change
-and independently guards the Explorer-specific panel by its applicable fixture.
-Focused transition checks cover Explorer → Golf and Explorer → Leaf, including
-returning to Explorer without restoring the previous open panel.
-The reviewer scored this car-context correction **resolved**, with disposition
-**ship** scoped to that fix after checking all seven recaptures.
-
-
 ## Native implementation
 
 Cars manages account-scoped profiles independently of OBD. Adapter setup always
@@ -288,8 +228,6 @@ Verification for this implementation:
   View menu keeps every lens directly reachable with enlarged text.
 - Backend stream identity/idempotence tests and clippy passed. Legacy unbound
   streams cannot acquire the current car through a retry or synchronization.
-- The corrected browser preview passed 1,008 combinations without a car
-  selector, identity loss, page overflow or runtime errors.
 
 These are emulator and retained-evidence checks; physical adapter/vehicle
 compatibility and availability of deployment-specific source files are separate.
@@ -300,8 +238,7 @@ vehicle: explicit connection test, ECU choice, reviewed read plan and local
 capture; recreation sent no duplicate commands or upload. An uncertain upload
 used its existing status request rather than resending the capture.
 
-The independent Impeccable full finish review returned **ship** for the browser
-proposal and native implementation at this emulator/source-inspection scope.
+The independent finish review approved the native implementation at emulator and source-inspection scope.
 It validated all 20 required captures and identified no material findings.
 
 PR integration: rebased onto the snapshot-recovery fix in main (#97), preserving

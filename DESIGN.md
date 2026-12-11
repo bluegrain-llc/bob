@@ -111,7 +111,7 @@ The owner selected this direction as «На ходу» in the original Russian-l
 
 GarageAid places English task views on a quiet native Android canvas. Cobalt identifies primary actions and selection; white space, readable rows and restrained tonal containers keep records and choices clear. Personal and Workshop share focused pages, a stable top bar and consistent icon actions.
 
-This system records the Compose implementation in `android/app/src/main/java/com/bluegrain/garageaid/GarageAidUi.kt`, `TaskAction.kt`, `DeviceAccessUi.kt`, `SettingsUi.kt`, `WorkbenchUi.kt` and `MainActivity.kt`. Approved browser prototypes establish the direction; native source establishes these tokens. Dimensions use Android dp and type uses sp through Material 3, not browser pixels.
+The native device families in `android/app/src/main/java/com/bluegrain/garageaid/ui/phone` and `ui/tablet` own their Compose designs. The Android host selects the family by smallest screen width. Each family follows the GarageAid design rules below.
 
 **Key Characteristics:**
 - One task per page, with readable information and explicit actions.
@@ -237,7 +237,7 @@ Configuration and Cars supply the shared row and record language. `SettingRow`, 
 
 Client contact details, linked cars and client work history have separate destinations. Jobs keep their work entries together and open a separate status editor with a choice and explicit save. Help owns guidance and recovery; About owns version/platform information. Voice assistance owns AI preference and availability, while Local playback owns Android voice speed/settings. These destinations retain the existing data and drafts; opening them does not apply a change.
 
-The ordinary `WorkspaceTopBar` keeps its current title, Back, Talk/Stop and Pin behavior. Settings is a regular Home section in both app views. Native recording-limit and playback editors retain their labeled sliders; browser field proposals are not new native tokens.
+The ordinary `WorkspaceTopBar` keeps its current title, Back, Talk/Stop and Pin behavior. Settings is a regular Home section in both app views. Native recording-limit and playback editors use labeled sliders.
 
 ### Onboarding is a separate flow — binding owner rule
 
@@ -288,7 +288,7 @@ there is no app-wide USB grant. A settings return refreshes observed status and
 retains the current draft; a grant never starts listening, capture or vehicle reads.
 Capture and access changes stay locked during recording/finalization as applicable.
 These source behaviors do not establish physical-device permission or hardware
-qualification. Browser access states remain explicitly simulated.
+qualification.
 
 ### Chips
 
@@ -363,7 +363,6 @@ See [file support and limits](docs/dialogs-and-media.md#system-files-and-documen
 
 - **Don't** execute an action merely because it receives focus, an explanatory long press or AI pointing.
 - **Don't** add another permanent management toolbar to the main conversation.
-- **Don't** replace native dimensions with browser prototype pixels.
 - **Don't** present generated preview media as a user's saved capture.
 
 Source limitations: this record describes native source with scoped emulator verification recorded in [UI unification](docs/design/ui-unification.md#native-adoption), not complete device qualification. Full TalkBack, exhaustive large-font/dark-theme coverage, physical hardware and workshop acoustic performance require separate checks. Inherited Material defaults are intentionally not recast as custom app tokens.
@@ -510,5 +509,5 @@ landing page. Permission, camera, upload
 and evidence explanations remain where they support a decision. VIN image import
 goes directly to Android’s picker, then the
 existing explicit character review; no Paste or Dictate action appears in the car
-form. Browser reference and native behavior are distinguished in
+form. See
 `docs/design/workbench.md`.

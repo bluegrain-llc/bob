@@ -47,15 +47,32 @@ class UiCatalogTest(unittest.TestCase):
         self.assertTrue(any(r['name']=='Duration' and r['open_path']=='/settings/video-limits' for r in catalog))
         self.assertFalse(any(r['source']=='MainActivity.kt' and '/settingsheet/' in r['path'] and r['open_path']=='/home' for r in catalog))
 
+    def test_workshop_control_on_shared_page_requires_a_mode_guard(self):
+        source = """
+            @Composable fun VehiclesScreen(view: AppView) {
+                WorkshopChoice("Client (optional)", "", emptyList()) {}
+            }
+        """
+        rows = ui_catalog.definitions(source, '/cars', 'VehiclesScreen.kt')
+        with self.assertRaisesRegex(ValueError, 'Workshop control exposed in Personal'):
+            ui_catalog.check_availability(rows)
+
+        gated = source.replace('WorkshopChoice', 'if (UiAvailability.WORKSHOP_ONLY.allows(view)) { WorkshopChoice')
+        gated = gated.replace('emptyList()) {}', 'emptyList()) {} }')
+        rows = ui_catalog.definitions(gated, '/cars', 'VehiclesScreen.kt')
+        ui_catalog.check_availability(rows)
+        self.assertEqual('WORKSHOP_ONLY', rows[0]['availability'])
+
     def test_page_and_setting_routes_cannot_silently_escape_discovery(self):
         source = ui_catalog.ROOT/ui_catalog.SOURCE
         catalog = (source/'UiCatalog.kt').read_text()
         routes = set(re.findall(r'UiPage\("[^"\n]+", "[^"\n]+", "[^"\n]+", "([^"\n]+)"',catalog))
         settings = set(re.findall(r'setting = "([^"]+)"',catalog))
         aliases = {'typing','obd','obd-metrics','media','voice-config','local-voice','tools','activity-metrics','video-status'}
-        for filename in ui_catalog.PAGES:
-            path = source/filename
-            if not path.exists(): continue
+        for path in sorted(source.rglob('*.kt')):
+            filename = path.relative_to(source)
+            if path.name not in ui_catalog.PAGES and path.name != 'MainActivity.kt':
+                continue
             text = path.read_text()
             for route in re.findall(r'\b(?:navigate|onSetting)\("([a-z][a-z-]+)"\)',text):
                 self.assertIn(route,routes|settings|aliases,f'{filename}: {route} needs a UI directory')

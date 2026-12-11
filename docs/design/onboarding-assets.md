@@ -2,7 +2,7 @@
 
 Generated using the built-in image-generation tool on 2026-12-07.
 
-Asset: `design/onboarding/assets/guide-atlas.png`. The four panels illustrate
+Asset: `android/app/src/main/res/drawable-nodpi/setup_atlas.png`. The four panels illustrate
 the helper, spoken name, shared camera, and permissions/private media. The PNG
 also embeds the original prompt as metadata. It is illustrative artwork, not
 a photograph of a real device or user capture.

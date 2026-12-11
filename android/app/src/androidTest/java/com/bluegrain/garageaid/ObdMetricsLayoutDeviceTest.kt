@@ -1,4 +1,10 @@
 package com.bluegrain.garageaid
+import com.bluegrain.garageaid.ui.phone.GarageAidTheme
+
+import com.bluegrain.garageaid.ui.phone.GarageAidIconButton
+import com.bluegrain.garageaid.ui.phone.MetricNavigation
+import com.bluegrain.garageaid.ui.phone.MetricWidget
+import com.bluegrain.garageaid.ui.phone.ObdTimeGraphHelp
 
 import android.os.Build
 import android.os.SystemClock
@@ -20,6 +26,7 @@ import androidx.test.uiautomator.UiDevice
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -47,15 +54,16 @@ class ObdMetricsLayoutDeviceTest {
         check(device.takeScreenshot(File(directory, "$appearance-$name.png")))
     }
 
-    private fun assertTextFits() {
+    private fun assertTextFits(ellipsizedTitle: String? = null) {
         compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
             .fetchSemanticsNodes().forEach { node ->
                 val layouts = mutableListOf<TextLayoutResult>()
                 node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
                 // Native paragraph dimensions can exceed their rounded pixel size by a fraction of a pixel.
                 val clipped = layouts.filter { layout ->
-                    layout.multiParagraph.didExceedMaxLines || (0 until layout.lineCount).any { line ->
-                        layout.isLineEllipsized(line) || layout.getLineRight(line) - layout.getLineLeft(line) > layout.size.width + 1f ||
+                    val truncated = layout.multiParagraph.didExceedMaxLines || (0 until layout.lineCount).any(layout::isLineEllipsized)
+                    (truncated && layout.layoutInput.text.text != ellipsizedTitle) || (0 until layout.lineCount).any { line ->
+                        layout.getLineRight(line) - layout.getLineLeft(line) > layout.size.width + 1f ||
                             layout.getLineBottom(line) > layout.size.height + 1f
                     }
                 }
@@ -107,14 +115,59 @@ class ObdMetricsLayoutDeviceTest {
                 "missing" to listOf(first, second, missing), "warning" to listOf(warning), "gap" to listOf(first, gap))) {
                 compose.runOnIdle { rows = samples }
                 assertEquals("$name: width=$testWidth font=$testScale graph=$showGraph", expected, widget.fetchSemanticsNode().size)
-                assertTextFits()
+                assertTextFits(trace.name)
                 if (testRequest == "010C" && name == "several" && testWidth == 400 && testScale == 1f) capture(if (showGraph) "graph-data" else "current-data")
             }
             compose.runOnIdle { rows = listOf(warning); held = true; historical = true }
             assertEquals("Held historical data: width=$testWidth font=$testScale graph=$showGraph", expected, widget.fetchSemanticsNode().size)
-            assertTextFits()
+            assertTextFits(trace.name)
         }
         }
+    }
+
+    @Test fun metricHeaderKeepsHelpAndOneModeToggleBesideTheName() {
+        val trace = ObdMetricTrace("0107", "7E8")
+        val readings = listOf(sample(1, 2.0, trace.request), sample(2, 3.5, trace.request))
+        var fontScale by mutableStateOf(1f)
+        var width by mutableStateOf(400.dp)
+        var graph by mutableStateOf(false)
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                GarageAidTheme(appearance) { Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
+                        Column(Modifier.requiredWidth(width)) {
+                            MetricWidget(trace, readings, emptyMap(), null, false, false, graph,
+                                { graph = it }, {}, {}, { GarageAidIconButton(R.drawable.ui_metrics_drag, "Arrange", {}) }, showEcu = true)
+                        }
+                    }
+                } }
+            }
+        }
+        val title = compose.onNodeWithContentDescription("Inspect ${trace.name} ECU 7E8")
+        val help = compose.onNodeWithContentDescription("Graph help for ${trace.name}")
+        val toggle = compose.onNodeWithContentDescription("Display mode for ${trace.name} ECU 7E8")
+        fun assertHeader() {
+            val (name, question, mode) = listOf(title, help, toggle).map { it.fetchSemanticsNode().boundsInRoot }
+            assertTrue(name.right <= question.left && question.right <= mode.left)
+            assertEquals(name.center.y, question.center.y, 1f)
+            assertEquals(question.center.y, mode.center.y, 1f)
+            compose.onAllNodes(isToggleable()).assertCountEquals(1)
+        }
+        assertHeader()
+        toggle.assertIsOff().performClick().assertIsOn()
+        compose.onNodeWithContentDescription("${trace.name} time graph").assertIsDisplayed()
+        capture("header-graph")
+        help.performClick()
+        compose.onNodeWithText(ObdTimeGraphHelp).assertIsDisplayed()
+        compose.onNodeWithText("Close").performClick()
+        toggle.performClick().assertIsOff()
+        capture("header-current")
+        compose.runOnIdle { fontScale = 2f; width = 280.dp }
+        assertHeader()
+        toggle.performClick().assertIsOn()
+        assertHeader()
+        capture("header-narrow-large-text")
     }
 
     @Test fun metricTypesUseFullWidthDiagnosticRowsWithScalableLabels() {

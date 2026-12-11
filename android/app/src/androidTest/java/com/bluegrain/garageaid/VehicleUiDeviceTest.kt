@@ -221,7 +221,7 @@ class VehicleUiDeviceTest {
                 .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single().recreate()
         }
         find(action("Save car"), scrolling = false)
-        assertEquals("Toyota", VinEntryStore(context, prefs.accountKey).load().getString("make"))
+        assertEquals("Toyota", VinEntryStore(context, prefs).load().getString("make"))
         assertTrue(VehicleStore(context, prefs.accountKey).vehicles().isEmpty())
         tap("Save car")
         find(By.desc("Edit Toyota Camry"))
@@ -383,7 +383,7 @@ class VehicleUiDeviceTest {
     @Test fun directImageVinUsesLocalOcrAndReturnsToTheSameCarForm() = fixture { prefs ->
         navigate("vehicles"); tap("Add car")
         field("Make", "Toyota"); field("Model", "Camry"); field("Year", "2020")
-        val store = VinEntryStore(context,prefs.accountKey)
+        val store = VinEntryStore(context, prefs)
         val original = store.load().toString()
         tap("Read VIN from image"); find(By.desc("Show roots"), scrolling = false)
         device.pressBack(); find(action("Save car"))
@@ -405,7 +405,7 @@ class VehicleUiDeviceTest {
         selectSyntheticVinPhoto(); shot("vin-photo-review")
         assertTrue(VehicleStore(context, prefs.accountKey).vehicles().isEmpty())
         tap("Cancel")
-        assertEquals("4T1G11AK0LU000001", VinEntryStore(context, prefs.accountKey).load().getString("vin"))
+        assertEquals("4T1G11AK0LU000001", VinEntryStore(context, prefs).load().getString("vin"))
         selectSyntheticVinPhoto(); tap("Replace VIN in draft")
         assertTrue(VehicleStore(context, prefs.accountKey).vehicles().isEmpty())
         tap("Save car")
@@ -420,7 +420,7 @@ class VehicleUiDeviceTest {
         find(By.textContains("Camera access denied")); shot("vin-camera-denied")
         device.pressBack()
         selectSyntheticVinPhoto(); tap("Cancel")
-        assertEquals("Toyota", VinEntryStore(context, prefs.accountKey).load().getString("make"))
+        assertEquals("Toyota", VinEntryStore(context, prefs).load().getString("make"))
     }
 
     @Test fun vinScannerDoesNotRestartAfterActivityRecreation() = fixture { prefs ->
@@ -437,7 +437,7 @@ class VehicleUiDeviceTest {
         }
         find(action("Save car"))
         assertFalse(device.hasObject(action("Start scanning")))
-        assertEquals("Toyota", VinEntryStore(context, prefs.accountKey).load().getString("make"))
+        assertEquals("Toyota", VinEntryStore(context, prefs).load().getString("make"))
         shot("vin-recovered-draft")
     }
 
@@ -477,7 +477,7 @@ class VehicleUiDeviceTest {
         device.pressBack()
         find(action("Save car"))
         assertFalse(device.hasObject(By.desc("Live camera preview")))
-        assertEquals("Toyota", VinEntryStore(context, prefs.accountKey).load().getString("make"))
+        assertEquals("Toyota", VinEntryStore(context, prefs).load().getString("make"))
         tap("Scan VIN with camera")
         find(By.desc("Live camera preview"), scrolling = false)
         device.pressBack()
@@ -614,7 +614,7 @@ class VehicleUiDeviceTest {
                 device.pressBack()
                 val released = CameraAccess.acquire(); released()
                 assertTrue(VehicleStore(context, prefs.accountKey).vehicles().isEmpty())
-                assertEquals("", VinEntryStore(context, prefs.accountKey).load().optString("vin"))
+                assertEquals("", VinEntryStore(context, prefs).load().optString("vin"))
             } finally {
                 context.stopService(Intent(context, GarageAidService::class.java))
                 waitState { !GarageAidRuntime.state.value.running }
@@ -624,13 +624,13 @@ class VehicleUiDeviceTest {
 
     @Test fun cancellingTheVinImagePickerKeepsCameraClosedAndDraftIntact() = fixture { prefs ->
         navigate("vehicles"); tap("Add car"); field("Make", "Toyota")
-        val original = VinEntryStore(context,prefs.accountKey).load().toString()
+        val original = VinEntryStore(context, prefs).load().toString()
         tap("Read VIN from image"); find(By.desc("Show roots"), scrolling = false)
         val released = CameraAccess.acquire(); released()
         device.pressBack()
         find(action("Save car"))
         assertFalse(device.hasObject(By.desc("Live camera preview")))
-        assertEquals(original,VinEntryStore(context,prefs.accountKey).load().toString())
+        assertEquals(original,VinEntryStore(context, prefs).load().toString())
     }
 
     @Test fun carFilesAcceptArbitraryAttachmentsKeepNotesAndOpenTheirNativeFolder() = fixture { prefs ->

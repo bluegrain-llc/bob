@@ -1,25 +1,6 @@
 # Settings as ordinary app pages
 
-Status: implemented in native Android, with an interactive browser design draft
-in `design/workbench/`. The browser preview extends the existing workbench
-prototype and simulates device behavior; native rollout details follow below.
-The owner requested all settings as a regular part of the UI and confirmed
-GarageAid’s existing Android style.
-
-## Browser draft navigation and visual treatment
-
-Settings opens from the normal GarageAid app bar. The app bar, Talk control,
-main navigation, semantic cobalt/slate palette, system typography and 48-pixel
-minimum controls match the surrounding browser draft. Preferences use grouped
-rows, clear current-value summaries and normal detail pages. There are no
-settings dialogs or assistant panels. Wide layouts add an in-app category list;
-compact layouts open one detail page at a time.
-
-Search filters setting names, current values and related terms. An empty result
-offers Clear search. Save accepts edits and updates the row summaries. Cancel
-discards that page’s edits. Unsaved form drafts survive navigation within the
-open tab and AI availability changes; accepted choices persist in browser storage.
-Appearance and text-size controls are proposed preferences for this design.
+Settings is part of the regular Android task navigation.
 
 ## Screen coverage
 
@@ -57,62 +38,13 @@ Photos and video share one default camera. The draft explains the 120-second
 successful-use rule, explicit selection precedence and recording pin. It does
 not exercise native timing or real camera inventory. The USB source is shown as
 unavailable, not as a connected camera. Permission decisions remain explicit;
-this draft simulates them without requesting browser access.
+access is handled by native Android controls.
 
 OBD pairing, vehicle testing, reading and sending remain separate actions. A
 saved car is optional. Custom server controls are advanced and optional; normal
 installations use preconfigured access. The draft validates example connection
 input without connecting anywhere or persisting an access token. AI provider
 keys remain backend-managed.
-
-## Preview
-
-Run from the repository root:
-
-```sh
-python3 -m http.server 19090 --bind 0.0.0.0 --directory design/workbench
-```
-
-On the same network, open:
-
-`http://<workstation-LAN-IP>:19090/?view=personal&screen=settings`
-
-Detail links use `screen=settings-voice`, `settings-camera`, `settings-recording`,
-`settings-permissions`, `settings-obd`, etc. Use Preview options for all main
-categories, availability, plan and appearance. `&theme=dark&large` demonstrates
-dark surfaces and enlarged text. Only the public prototype directory is served.
-No real microphone, camera, storage, Bluetooth device, vehicle or AI service is
-accessed. Browser samples and connection checks are labeled outside the app.
-
-## Verification
-
-JavaScript syntax checks and `git diff --check` pass. Browser interaction checks
-cover search and empty results; helper-name validation; accepted preference
-persistence; shared camera selection; permission denial; Wi-Fi adapter fields;
-server-address and token validation without token persistence; Android English
-availability gating; view switching; draft retention through fallback and
-navigation; and Cancel.
-
-Overflow checks pass for all seventeen screens at 320, 390, 768 and 1440 pixels,
-plus all seventeen screens in dark theme with larger text. First-viewport checks
-pass for the overview’s automatic-voice status and working navigation action at
-390 and 1440 pixels. Visual evidence includes overview, voice, camera, recording
-limits, and dark/larger-text permissions at phone/tablet/desktop sizes.
-
-The detector reports inherited Roboto typography and radius advisories against
-the native design metadata. Roboto is the requested Android system face; browser
-pixel radii follow the incumbent workbench, while native dimensions remain dp.
-No raster assets were introduced. Existing `DESIGN.md` and its sidecar remain the
-system authority and are preserved. Real Android permissions, hardware, native
-camera timing and assistive-technology behavior require native verification.
-
-Independent finish-review disposition: **ship** at browser-prototype scope. A
-fresh standard reviewer substituted for the unavailable specialized impeccable
-finish-reviewer agent. It inspected the visual evidence and found one keyboard
-focus issue. The correction restores selected-radio focus during recognition
-changes and focuses the heading when opening a settings detail page. The reviewer
-independently scored both corrections resolved; the complete interaction and
-overflow checks passed again. No native functionality is claimed by this verdict.
 
 ## Native Android rollout
 
@@ -121,7 +53,7 @@ existing activity. Settings uses ordinary task pages within the shared native
 toolbar; helper name, voice assistance, recognition, server access, recording
 limits and the shared camera no longer use preference dialogs. Wide windows add
 a category pane. The established native app navigation remains authoritative;
-the browser preview’s outer review controls and sample data are not installed.
+settings use the ordinary task navigation.
 
 The overview searches setting names, summaries and related words. Current helper
 name, camera default, limits, view and appearance come from real preferences.
@@ -131,7 +63,7 @@ active camera, while the Camera page configures the single shared default.
 Successful-use timing and recording pin logic remain unchanged.
 
 Appearance has system/light/dark modes. Text size opens Android display settings
-and follows native font scaling rather than substituting browser sizing.
+and follows native font scaling.
 Permission requests are explicit, with Android Settings recovery. No app permission
 is granted during installation or merely by opening these pages. First-run setup
 remains the illustrated assistant guide; server access and provider controls are
@@ -160,7 +92,7 @@ the same compact viewport with dark theme and 1.3× Android font scaling, and
 1600×2560/240dpi tablet. Capture tests use an isolated local account and restore
 the original emulator preferences. PNGs are decoded before accepting evidence;
 the initial invalid tablet OBD capture was replaced. These are real Compose
-screens, not browser renders. TalkBack traversal remains unverified.
+screens. TalkBack traversal remains unverified.
 
 The release update uses the phone's existing production signing certificate and
 an in-place install, preserving its application data. The actual installed phone

@@ -1,9 +1,7 @@
 # Saved readings
 
 Diagnostics → Saved readings opens an account-private library of immutable
-snapshots and retained metric recordings. It uses the approved browser draft's
-car/time hierarchy with native Material rows, dialogs and semantic colors.
-`design/saved-readings/` remains a synthetic browser prototype.
+snapshots and retained metric recordings. Records follow a car and time hierarchy with native Material rows, dialogs and semantic colors.
 
 The library groups records by local collection date, newest first, with original
 car/year, reading type, useful reply/observation summary and collection state.

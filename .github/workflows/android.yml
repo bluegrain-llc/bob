@@ -2,32 +2,8 @@ name: Android checks
 
 on:
   pull_request:
-    paths:
-      - 'android/**'
-      - 'scripts/fetch-model.sh'
-      - 'scripts/build-apk.sh'
-      - 'scripts/build-distribution-apk.sh'
-      - '.github/workflows/android.yml'
-      - 'scripts/ui_catalog.py'
-      - 'scripts/test_ui_catalog.py'
-      - 'scripts/check_ui_service.py'
-      - 'scripts/test_ui_service.py'
-      - 'backend/src/ui_filesystem.rs'
-      - 'backend/src/openai_tools.json'
   push:
     branches: [main]
-    paths:
-      - 'android/**'
-      - 'scripts/fetch-model.sh'
-      - 'scripts/build-apk.sh'
-      - 'scripts/build-distribution-apk.sh'
-      - '.github/workflows/android.yml'
-      - 'scripts/ui_catalog.py'
-      - 'scripts/test_ui_catalog.py'
-      - 'scripts/check_ui_service.py'
-      - 'scripts/test_ui_service.py'
-      - 'backend/src/ui_filesystem.rs'
-      - 'backend/src/openai_tools.json'
   workflow_dispatch:
   workflow_call:
 
@@ -41,7 +17,16 @@ concurrency:
 jobs:
   android:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - family: phone
+            profile: pixel_6
+          - family: tablet
+            profile: pixel_tablet
+    name: Android (${{ matrix.family }})
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -77,32 +62,38 @@ jobs:
         run: scripts/fetch-model.sh
       - name: Verify complete native UI discovery coverage
         run: |
+          python3 scripts/check_native_ui.py
           python3 scripts/ui_catalog.py --check
+          python3 -m unittest discover -s scripts -p 'test_native_ui.py' -v
           python3 -m unittest discover -s scripts -p 'test_ui*.py' -v
       - name: Verify pinned OBD SDK snapshot
         run: python3 scripts/check-obd-sdk.py
       - name: Build APKs, run JVM tests and lint
         run: >-
           android/gradlew -p android
-          assembleDebug assembleDebugAndroidTest testDebugUnitTest lintDebug
+          assembleDebug assembleDebugAndroidTest testDebugUnitTest lintDebug :ui-boundary-lint:test
           -PgarageaidDistribution=true --max-workers=2 --console=plain
       - name: Enable emulator acceleration
         run: |
           if [[ -e /dev/kvm ]]; then sudo chmod a+rw /dev/kvm; fi
-      - name: Verify actual assistant navigation and widget interaction
+      - name: Verify native navigation and AI availability in Personal and Workshop
         uses: ReactiveCircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
         with:
           api-level: 35
           arch: x86_64
-          profile: pixel_6
+          profile: ${{ matrix.profile }}
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: android/gradlew -p android connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.bluegrain.garageaid.UiFilesystemDeviceTest --max-workers=2 --console=plain
+          script: >-
+            android/gradlew -p android connectedDebugAndroidTest
+            -Pandroid.testInstrumentationRunnerArguments.class=com.bluegrain.garageaid.UiFilesystemDeviceTest,com.bluegrain.garageaid.WorkshopAdapterDeviceTest
+            -Pandroid.testInstrumentationRunnerArguments.nativeUiFamily=${{ matrix.family }}
+            -PgarageaidDistribution=true --max-workers=2 --console=plain
       - name: Retain failure reports
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: android-failure-reports
+          name: android-${{ matrix.family }}-failure-reports
           path: |
             android/app/build/reports/androidTests/
             android/app/build/outputs/androidTest-results/

@@ -2,7 +2,7 @@ package com.bluegrain.garageaid
 
 /** Page addresses, not a second copy of the widgets. Widgets come from native semantics. */
 internal data class UiPage(val path: String, val name: String, val description: String,
-    val route: String = "", val setting: String = "", val workshop: Boolean = false, val phoneOnly: Boolean = false)
+    val route: String = "", val setting: String = "", val availability: UiAvailability = UiAvailability.EVERY_VIEW, val phoneOnly: Boolean = false)
 
 internal object UiCatalog {
     val pages = listOf(
@@ -11,14 +11,15 @@ internal object UiCatalog {
         UiPage("/diagnostics", "Diagnostics", "Read, monitor and review vehicle evidence. Opening starts no vehicle read.", "diagnostics"),
         UiPage("/diagnostics/metrics", "OBD metrics", "Select measurements, inspect live graphs and retained history, and manage recording.", "metrics"),
         UiPage("/diagnostics/saved-readings", "Saved readings", "Inspect retained signals, faults, freeze frames and readiness without a fresh read.", "saved-scans"),
-        UiPage("/diagnostics/adapter", "Adapter", "Personal adapter connection, or Workshop registered Adapters. Pairing, connection tests and reads stay separate.", "obd-connection"),
+        UiPage("/diagnostics/adapter", "Adapter", "Adapter connection settings and vehicle test. Pairing, connection tests and reads stay separate.", "obd-connection"),
+        UiPage("/diagnostics/adapter/registered", "Adapters", "Register, select and configure Workshop adapters.", "adapters", availability = UiAvailability.WORKSHOP_ONLY),
         UiPage("/diagnostics/adapter/bluetooth", "Bluetooth connection", "Review and control the phone's connection to an OBD adapter.", "obd-bluetooth", phoneOnly = true),
         UiPage("/capture", "Capture media", "Open a local photo or video viewfinder with one shared camera. Capture and recording require explicit touch; files stay on this phone.", "capture"),
         UiPage("/library", "Library", "Open saved scans, files and conversations.", "library"),
         UiPage("/library/conversations", "Conversations", "Find and open saved conversations without sending a question.", "sessions"),
         UiPage("/library/conversation", "Conversation", "Read the selected conversation and continue by voice or text.", "dialog"),
-        UiPage("/clients", "Clients", "Contact information, linked cars and work history.", "clients", workshop = true),
-        UiPage("/worklog", "Worklog", "Create jobs and record work, parts and time.", "worklog", workshop = true),
+        UiPage("/clients", "Clients", "Contact information, linked cars and work history.", "clients", availability = UiAvailability.WORKSHOP_ONLY),
+        UiPage("/worklog", "Worklog", "Create jobs and record work, parts and time.", "worklog", availability = UiAvailability.WORKSHOP_ONLY),
         UiPage("/devices", "Camera", "Choose one shared default camera for photos and video and inspect access.", "devices"),
         UiPage("/settings", "Settings", "App view, helper, speech, shared camera, recording, recovery and server settings.", "configuration"),
         UiPage("/settings/app-view", "App view", "Switch Personal or Workshop while keeping records and unfinished drafts.", "app-view"),
@@ -45,7 +46,7 @@ internal object UiCatalog {
         UiPage("/shared", "Shared controls", "Definitions of native controls reused across pages. Open the relevant ordinary page to resolve a widget."),
         UiPage("/setup", "Setup guide", "Illustrated, resumable first-run guide. Local permission and setup consent remain required."),
     )
-    fun available(workshop: Boolean, phone: Boolean = false) = pages.filter { (workshop || !it.workshop) && (phone || !it.phoneOnly) }
+    fun available(view: AppView?, phone: Boolean = false) = pages.filter { it.availability.allows(view) && (phone || !it.phoneOnly) }
     fun forRoute(route: String, setting: String? = null): UiPage? = if (setting != null)
         pages.firstOrNull { it.setting == setting && it.setting.isNotEmpty() }
         else pages.firstOrNull { it.route == (if (route == "activity-metrics") "metrics" else route) && it.route.isNotEmpty() }

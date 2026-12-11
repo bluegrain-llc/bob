@@ -143,7 +143,8 @@ def build(root):
         inputs[name] = sha(catalog.PACKAGE / name)
     for name in ('android/app/src/main/java/com/bluegrain/garageaid/ObdReader.kt',
                  'android/app/src/main/java/com/bluegrain/garageaid/ObdCaptureStore.kt',
-                 'android/app/src/main/java/com/bluegrain/garageaid/ObdSettings.kt',
+                 'android/app/src/main/java/com/bluegrain/garageaid/ui/phone/ObdSettings.kt',
+                 'android/app/src/main/java/com/bluegrain/garageaid/ui/tablet/ObdSettings.kt',
                  'backend/src/honda_read.rs', 'backend/src/honda_suite_read.rs', 'backend/src/phone_diagnostics.rs', 'backend/src/toyota_did.rs', 'backend/src/toyota_legacy_read.rs',
                  'backend/src/openai_tools.json', 'backend/src/answer_schema.json',
                  'backend/src/conversation.rs', 'backend/src/openai.rs', 'backend/Cargo.toml',

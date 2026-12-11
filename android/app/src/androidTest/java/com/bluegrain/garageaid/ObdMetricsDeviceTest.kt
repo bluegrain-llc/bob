@@ -71,6 +71,8 @@ class ObdMetricsDeviceTest {
             prefs.appView = AppView.PERSONAL
             prefs.finishSetup(); prefs.workingVehicleId = ""
             prefs.obdTransport = "tcp"; prefs.obdHost = "127.0.0.1"; prefs.obdPort = fake.port
+            PhoneActivities.report(context, account, PhoneActivity.VIDEO, "metrics-fixture", ActivityPhase.RECORDING)
+            PhoneActivities.report(context, account, PhoneActivity.VIDEO, "metrics-fixture", ActivityPhase.SAVED)
             val dialog = LocalLibrary(context,prefs,account).use { it.newSession("Metrics fixture").id }
             prefs.selectedDialog = dialog
             val selected = listOf("010C","0105","0104","0142","0106","010D")
@@ -99,8 +101,10 @@ class ObdMetricsDeviceTest {
             await { device.hasObject(By.text("Metrics")) }
             assertFalse(device.hasObject(By.text("Read and monitor")))
             capture("diagnostics")
+            if (context.usesPhoneActivities()) find(By.desc("Video"))
             click(By.text("Metrics"))
             await { device.hasObject(By.text("Warm-up")) }
+            assertFalse(device.hasObject(By.desc("Video")))
             assertNull(ObdMonitoringService.active.value)
             assertEquals("Opening the UI must not contact an adapter",0,fake.commands.get())
             Thread.sleep(6500) // Let the isolated account's offline notice finish before visual captures.
@@ -128,13 +132,14 @@ class ObdMetricsDeviceTest {
             await { device.hasObject(By.text("Warm-up")) }
             assertFalse("Recreation must keep the Metrics menu",device.hasObject(By.descStartsWith("Metric widget ")))
             click(By.text("Selected metrics"))
-            await { device.hasObject(By.desc("Show Engine speed as current value")) }
+            val engineMode = By.desc("Display mode for Engine speed ECU 7E8")
+            await { device.hasObject(engineMode) }
             assertFalse(device.hasObject(By.desc("Start OBD recording")))
             assertFalse(device.hasObject(By.textStartsWith("Current · PID")))
             assertFalse(device.hasObject(By.textStartsWith("Graph · PID")))
             assertFalse(device.hasObject(By.textContains("· 23 samples")))
             capture("selected")
-            click(By.desc("Show Engine speed as time graph"))
+            click(engineMode)
             assertTrue(choices.graphs().contains("010C"))
             click(By.descStartsWith("Arrange Engine speed"))
             click(By.text("Move down"))
@@ -156,6 +161,7 @@ class ObdMetricsDeviceTest {
                 await { choices.selection().indexOf("010C") > choices.selection().indexOf("0104") }
             }
             click(By.desc("Choose metrics"))
+            capture("choose")
             val apply = find(By.descStartsWith("Apply (")).visibleBounds
             assertFalse(device.hasObject(By.desc("Start OBD recording")))
             val choicesGrid = device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }!!
@@ -182,7 +188,27 @@ class ObdMetricsDeviceTest {
                 device.pressBack()
                 await { device.hasObject(By.text("Selected metrics")) && device.hasObject(By.text("Warm-up")) &&
                     !device.hasObject(By.descStartsWith("Metric widget ")) }
-                click(By.text(label)); capture(name)
+                click(By.text(label))
+                val graph = when (name) {
+                    "warmup" -> "Temperatures"
+                    "fuel" -> "Fuel trim"
+                    else -> "Control module voltage"
+                }
+                find(By.desc("Graph help for $graph"))
+                assertFalse(device.hasObject(By.desc("Video")))
+                assertFalse(device.hasObject(By.desc("OBD connection settings")))
+                assertFalse(device.hasObject(By.textContains("A bar to the right")))
+                capture(name)
+                click(By.desc("Graph help for $graph"))
+                val help = when (name) {
+                    "warmup" -> "Coolant temperature uses the solid line."
+                    "fuel" -> "The center line is 0%."
+                    else -> "The ECU reports its own voltage."
+                }
+                assertTrue(device.wait(Until.hasObject(By.textStartsWith(help)),5000))
+                capture("$name-help")
+                if (name == "warmup") device.pressBack() else click(By.text("Close"))
+                await { !device.hasObject(By.textStartsWith(help)) }
             }
             click(By.desc("Inspect Control module voltage ECU 7E8"))
             assertTrue(device.wait(Until.hasObject(By.desc("Shared metric time cursor")),5000))
@@ -213,13 +239,13 @@ class ObdMetricsDeviceTest {
             await { ObdMonitoringService.active.value?.let { active -> ObdTelemetry(context,account).use { it.isSaved(active) } } == true }
             val recorded = checkNotNull(ObdMonitoringService.active.value)
             assertFalse(device.hasObject(By.textContains("Viewing saved data")))
-            await { device.hasObject(By.textStartsWith("Recording ·")) }
+            await { device.hasObject(By.text("Recording")) }
             capture("recording-active")
             click(By.desc("Back").pkg(context.packageName))
             await { device.hasObject(By.text("Warm-up")) }
             assertFalse(device.hasObject(By.desc("Stop OBD recording")))
             click(By.text("Warm-up"))
-            await { device.hasObject(By.textStartsWith("Temperatures together")) }
+            await { device.hasObject(By.desc("Graph help for Temperatures")) }
             assertNotNull(ObdMonitoringService.active.value)
             assertFalse(device.hasObject(By.desc("Stop OBD recording")))
             device.pressBack()
@@ -270,6 +296,8 @@ class ObdMetricsDeviceTest {
                 for(name in listOf("obd-upload-$account","obd-periodic-$account")) runCatching { manager.cancelUniqueWork(name).result.get(5,java.util.concurrent.TimeUnit.SECONDS) }
                 context.deleteDatabase("obd-stream-${account.take(24)}.db")
                 context.deleteSharedPreferences("obd-metrics-${account.take(24)}")
+                context.getSharedPreferences("activity_status", Context.MODE_PRIVATE).edit()
+                    .remove("$account:${PhoneActivity.VIDEO.name}").apply()
             }
             val edit = settings.edit().clear()
             original.forEach { (key,value) -> when(value) { is String -> edit.putString(key,value); is Boolean -> edit.putBoolean(key,value); is Int -> edit.putInt(key,value); is Long -> edit.putLong(key,value); is Float -> edit.putFloat(key,value) } }

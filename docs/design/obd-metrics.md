@@ -1,8 +1,7 @@
 # Native OBD metrics
 
 The native metrics workspace opens from **Diagnostics → Metrics**, Devices,
-or **Metrics** on a saved OBD conversation view. The browser flow in
-`design/obd-metrics/` remains a prototype.
+or **Metrics** on a saved OBD conversation view.
 
 Selected metrics is an account-private ordered dashboard. Choose metrics opens
 the 24 standard OBD metrics currently decoded by GarageAid; a vehicle may support
@@ -11,7 +10,9 @@ connection and ECU. It is not an exhaustive list of manufacturer-specific signal
 or a fresh adapter probe. Apply explicitly updates active collection. Merely
 opening a page, changing its presentation or reordering it never starts a read.
 
-Each metric has Current and Graph controls. Hold its arrangement handle and drag,
+Each metric has one display toggle. Its icon shows the current mode and tapping
+it switches between a value and a graph. The name, help and display toggle share
+one line. Hold its arrangement handle and drag,
 or tap the handle for Move up/down; equivalent accessibility actions are exposed.
 Order and presentation persist per account. Focused Warm-up, Fuel & air and
 Electrical pages arrange the same observations around a task, with an explicit
@@ -32,12 +33,12 @@ not start acquisition.
 Each metric keeps its dimensions at a given width, font scale and Current/Graph
 presentation as readings arrive, disappear or are held. Units are always shown.
 Status, source notes and metadata reserve space measured from their known
-states. Graphs always reserve their 136dp plotting area, range, time labels and
-caption, including with zero or one sample. Empty plots show no invented values;
-decoder holds hide plotted values without collapsing the plot. Changing the
+states. Graphs reserve their 136dp plotting area, range and time labels,
+including with zero or one sample. The question-mark button opens a popup with
+the graph's legend, controls and interpretation. Empty plots show only the unit
+and grid. A decoder hold is shown once above the readings. Changing the
 presentation or available width can resize a widget deliberately.
-Graph ranges omit sample counts. The Current and Graph controls indicate the
-presentation, and metric details show the PID and ECU. When multiple ECUs report
+Graph ranges omit sample counts. Metric details show the PID and ECU. When multiple ECUs report
 the same metric, its dashboard labels include the ECU.
 
 The Recording page uses the same row layout as the Metrics menu for its Start
@@ -55,7 +56,8 @@ sample details inspect the same time across widgets and update the retained
 view used by the assistant. Inspecting freezes the page boundary while recording
 continues; Latest resumes the current window. Earlier loads the preceding page.
 Values use the most recent actual observation at or before the inspected sample,
-with explicit timestamps. Missing, unsupported and held readings remain explicit.
+with explicit timestamps. Missing values appear as a dash or a gap in the graph.
+Unsupported readings and decoder holds have concise status labels.
 Graphs use actual time coordinates, preserve gaps and separate ECU identities.
 Historical availability never uses future support evidence.
 
@@ -67,7 +69,8 @@ Vehicle identity is the session snapshot, including an unassigned vehicle.
 The workspace inherits `DESIGN.md`: Material semantic colors in both themes,
 system type and native controls. Phone widgets are flat rows with thin separators,
 4dp vertical padding and 48dp actions. The grid adapts to larger windows; enlarged
-text stacks navigation, cursor labels and widget controls. No raster assets ship
+text can stack navigation and cursor labels. A long metric name can shorten to
+fit its row, with the full name available to accessibility services. No raster assets ship
 with this extension; its icons are authored Android vectors.
 
 Verification covers projection tests for historical values, gaps, ECU separation,

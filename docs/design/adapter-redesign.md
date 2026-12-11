@@ -1,9 +1,5 @@
 # Adapter flow
 
-Owner scope: the complete Adapter flow with simpler screens. The interactive
-proposal is in `design/adapter/`. All devices, Android dialogs, AI text and ECU
-readings are synthetic. The browser remains a simulation; the native implementation is described below.
-
 Start in Diagnostics. Workshop shows the adapter in use above other registered
 adapters and offers Register adapter. Personal opens its single Adapter directly.
 The overview shows the selected adapter, Connection and Test vehicle connection.
@@ -22,24 +18,6 @@ already established. Connection details and supported profiles remain available.
 Bluetooth and the selected USB attachment each have one stateful access button.
 Wi-Fi acknowledgement does not claim a verified association. The serial-speed
 choices follow the native FTDI implementation. A saved car remains optional.
-
-Preview controls expose denied access, no devices, uncertain pairing, missing
-vehicle replies, interrupted reads, unavailable AI, dark mode and 200% text.
-Returning from a simulated Android screen does not trigger another operation.
-Navigation preserves an ongoing sample operation; Stop retains received replies.
-The local instructions remain usable without AI.
-
-The earlier browser checks exercised all four connection/save/test/ECU/read paths,
-recovery, keyboard choices and 54 screen/width combinations at 200% text. They
-precede the owner's direct-setting and no-shortcut correction. Captures cover
-desktop, phone, tablet and 320px layouts. These checks do not establish native
-Android, physical-adapter or TalkBack behavior. The inherited native tokens and
-components remain authoritative in root `DESIGN.md` and its existing sidecar.
-
-After the correction, browser checks pass all four direct-setting setup/test/
-ECU/read paths, validation of partial input, retention on Back and 15 dark/200%
-layout checks for the changed screens. The mandatory first-run onboarding review
-remains separate and unchanged.
 
 ## App-view scope
 

@@ -85,7 +85,7 @@ class WorkbenchDeviceTest {
             } }
             editor.commit(); GarageAidRuntime.state.value = runtime
             if(account.isNotEmpty()) {
-                VinEntryStore(context,account).clear()
+                AppView.entries.forEach { VinEntryStore(context, account, it).clear() }
                 File(context.filesDir,"workshop/${CarKnowledgeStore.sha(account.toByteArray())}.json").delete()
             }
         }
@@ -179,7 +179,7 @@ class WorkbenchDeviceTest {
     @Test fun assistantUsesTheSameFormAndRespectsProtectedReadingAndDraftRevisions() = fixture(true) { prefs ->
         tap("Personal"); node(By.desc("Talk")); prefs.aiAccess = true
         navigate("diagnostics"); node(By.text("Metrics"))
-        val draftStore = VinEntryStore(context,prefs.accountKey)
+        val draftStore = VinEntryStore(context, prefs)
         val initial = draftStore.revision
         val result = WorkbenchActions.execute(context,prefs,"vehicles.draft",JSONObject().put("id", "").put("draft_revision",initial).put("fields", "{\"make\":\"Toyota\",\"model\":\"Camry\",\"year\":\"2021\"}"),"Add a Toyota Camry car")
         device.waitForIdle()
@@ -400,7 +400,7 @@ class WorkbenchDeviceTest {
         store.update { it.copy(clients = listOf(client), jobs = listOf(job)) }
         navigate("home"); node(By.text("Cars"))
         for (label in listOf("Clients", "Worklog", "Maintenance history", "Adapters")) assertFalse(device.hasObject(By.text(label)))
-        assertFalse(UiCatalog.available(false).any { it.route in setOf("clients", "worklog", "adapters") })
+        assertFalse(UiCatalog.available(AppView.PERSONAL).any { it.route in setOf("clients", "worklog", "adapters") })
         navigate("worklog"); node(By.text("Cars")); assertFalse(device.hasObject(By.text(job.title)))
         assertEquals(client.id, store.load().jobs.single().clientId)
         prefs.aiAccess = true

@@ -270,7 +270,10 @@ class ObdTelemetryDeviceTest {
                             .put("session_id",stream).put("requests",JSONObject.NULL).put("format","graph")
                             .put("focus",JSONObject().put("lens","SIGNALS").put("audience","mechanic")))
                     }
-                    assertTrue(device.wait(Until.hasObject(By.text("Keep each request, responding ECU and time window separate. Gaps remain gaps.")),5000))
+                    repeat(8) { if(!device.hasObject(By.desc("Graph help for Coolant temperature"))) scrollVertical(device,androidx.test.uiautomator.Direction.DOWN,0.25f) }
+                    device.wait(Until.findObject(By.desc("Graph help for Coolant temperature")),5000).click()
+                    assertTrue(device.wait(Until.hasObject(By.textStartsWith("The horizontal axis shows")),5000))
+                    device.pressBack()
                     repeat(8) { if(!device.hasObject(By.descStartsWith("Coolant temperature over time"))) scrollVertical(device,androidx.test.uiautomator.Direction.DOWN,0.25f) }
                     device.wait(Until.findObject(By.descStartsWith("Coolant temperature over time")),5000).click()
                     val graphSelection = store.views(dialog.id).last()
@@ -279,9 +282,9 @@ class ObdTelemetryDeviceTest {
                     assertEquals("SIGNALS",graphSelection.getString("lens"))
                     repeat(8) { if(!device.hasObject(By.text("Table"))) scrollVertical(device,androidx.test.uiautomator.Direction.UP,0.25f) }
                     device.findObject(By.text("Table")).click()
-                    repeat(4) { if(!device.hasObject(By.textContains("2026-12-08T12:00:20Z   90"))) scrollVertical(device,androidx.test.uiautomator.Direction.DOWN,0.4f) }
-                    assertTrue(device.wait(Until.hasObject(By.textContains("2026-12-08T12:00:20Z   90")),5000))
-                    device.findObject(By.textContains("2026-12-08T12:00:20Z   90")).click()
+                    repeat(4) { if(!device.hasObject(By.textContains("2026-12-08T12:00:20Z · 90"))) scrollVertical(device,androidx.test.uiautomator.Direction.DOWN,0.4f) }
+                    assertTrue(device.wait(Until.hasObject(By.textContains("2026-12-08T12:00:20Z · 90")),5000))
+                    device.findObject(By.textContains("2026-12-08T12:00:20Z · 90")).click()
                     repeat(8) { if(!device.hasObject(By.textContains("Selected: Coolant temperature"))) scrollVertical(device,androidx.test.uiautomator.Direction.UP,0.3f) }
                     assertTrue(device.wait(Until.hasObject(By.textContains("Selected: Coolant temperature")),5000))
                     // A selected window remains identical for user and AI even after the live
@@ -308,8 +311,8 @@ class ObdTelemetryDeviceTest {
                     // Bring the entire bounded table into the outer viewport, then scroll its rows.
                     repeat(4) { scrollVertical(device,androidx.test.uiautomator.Direction.DOWN,1f) }
                     repeat(4) { runCatching { device.findObject(By.desc("Readings table"))?.scroll(androidx.test.uiautomator.Direction.UP,1f) } }
-                    if(!device.hasObject(By.textContains("2026-12-08T12:00:00Z   70"))) device.takeScreenshot(File(out,"expanded-table-failure.png"))
-                    assertTrue(device.wait(Until.hasObject(By.textContains("2026-12-08T12:00:00Z   70")),5000))
+                    if(!device.hasObject(By.textContains("2026-12-08T12:00:00Z · 70"))) device.takeScreenshot(File(out,"expanded-table-failure.png"))
+                    assertTrue(device.wait(Until.hasObject(By.textContains("2026-12-08T12:00:00Z · 70")),5000))
                     device.takeScreenshot(File(out,"expanded.png"))
                     device.pressBack()
                     instrumentation.runOnMainSync { activity.recreate() }

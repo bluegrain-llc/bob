@@ -42,10 +42,7 @@ and nine focused backend capture tests pass. Local diagnostic evidence stays in
 
 Status: **implemented in native Android**, 2026-12-08, including the active AI
 guide extension and its reviewed pairing/foreground-ownership corrections. The
-owner approved the Bluetooth-first browser design, requested native delivery, then required AI to
-open the configuration guide and accompany the user page by page. `design/dongle/`
-remains a simulated reference; its dialogs, adapters and ECU replies are not
-native or physical-hardware evidence. This flow preserves [the binding setup
+owner requested a Bluetooth-first native guide and AI assistance on each page. This flow preserves [the binding setup
 rules](onboarding.md). The initial guide delivery did not include physical dongle testing.
 
 The dedicated guide replaces the former combined connection-and-diagnostics
@@ -295,16 +292,6 @@ and supported profiles, not additional platform setup requirements.
 
 ## Native visual system and accessibility
 
-The implementation extends [DESIGN.md](../../DESIGN.md) and the existing
-`.impeccable/design.json` rather than replacing either authority. It uses native
-Material 3 buttons, outlined fields/cards, radio selection, app bars and progress
-components, with the existing system sans type and inherited sp-based roles.
-Semantic `MaterialTheme.colorScheme` roles retain cobalt focus, pale selected
-surfaces and slate text in light and dark themes; no browser hex values become
-new Android tokens. Quiet rows and restrained tonal containers preserve the
-incumbent hierarchy. New control artwork is native vector/Canvas geometry with
-text equivalents; no generated raster assets are introduced.
-
 Pages use 24dp horizontal padding and 48dp minimum action targets. The existing
 `RecoveryPage` handles system-bar and IME insets and bounds content to 640dp
 inside the available window. At font scale ≥1.4 the footer joins the
@@ -337,15 +324,6 @@ endpoint, verifies no automatic backend request, and checks that unknown upload
 reconciliation only GETs the original request ID. This is real native application
 execution against test fixtures, not a physical vehicle/dongle compatibility test.
 `ObdSetupStateTest` covers persisted draft/readiness contracts.
-
-Three normal-phone cases, two dark-theme/font-1.3 cases, two tablet cases and
-one narrow-screen/font-2 case pass. Three additional integration/recovery cases
-also pass, for eleven executed emulator cases. These include the voice pairing
-guard/CX handoff and existing recovery navigation/upload-receipt checks.
-Captures and reports are under `.impeccable/review/dongle/native/`, in `phone`,
-`dark-130`, `tablet` and `narrow-200`. The narrow 320dp/font-2 reachability rerun
-after the wrapping-legend fix passes across all four connection guides, draft
-restoration and uncertain-request recovery.
 
 The earlier independent native finish review returned `disposition: ship` for the
 inspected implementation and 17 required device captures plus the approved entry
@@ -381,27 +359,6 @@ vehicle run timed out while a screenshot held the fake adapter's reply; removing
 the screenshot from the held-I/O interval made the final case pass. Product
 timeouts and test assertions were unchanged. The final app/instrumentation build,
 134 JVM tests and lint checks pass with the counts recorded above.
-
-The 16 required PNG frames are under
-`.impeccable/review/dongle/ai-guide/{phone,dark-130,tablet,narrow-200}/`, each with
-`confirm-network`, `confirm-save`, `ai-reply` and `ai-unavailable` states and XML
-captures. Phone is 1080×2400 at 420dpi/font 1; dark uses font 1.3; tablet is
-1600×2560 at 240dpi; narrow is 840×1800 at 420dpi/font 2 (320dp wide).
-The frames retain the incumbent native color, type, field, app-bar and tonal-note
-system. At font scale ≥1.4 the confirmation footer scrolls with content, with no
-overlapping pinned control. Narrow titles may ellipsize; their page content and
-controls remain reachable. The first narrow test helper stopped scrolling too
-early; a rerun using bounded real touch scrolling passes. Compose has no applicable
-browser detector, and this extension introduces no raster assets.
-
-The first extension finish verdict was **fix**. After the two corrections, the
-fresh review returns **ship**: both identified source issues are resolved against
-the inspected code and passing focused regression logs. The reviewer inspected
-the logs rather than rerunning the tests. This final pass covers the pairing and
-foreground-ownership fixes plus the retained approval of the 16 native frames;
-no layout or paint changed, so no visual recapture was required. It is not
-whole-app, physical-hardware or deployment approval. The report is
-`.impeccable/review/dongle/ai-guide/finish-review.md`.
 
 Physical adapters, workshop conditions, real Gemini and TalkBack certification
 remain unverified. The narrow network-confirmation PNG/XML scroll-position
@@ -450,42 +407,3 @@ upload request ID. Separate recovery executions passed at 320dp width with dark
 changed adapter target. Rendered captures are retained under
 `artifacts/obd-snapshot-recovery/`. The changed UI was not installed or retested
 against the physical vehicle; the vehicle communication failure remains unresolved.
-
-## Browser reference and historical review
-
-The browser proposal addressed an earlier combined `ObdSettings.kt`: driver
-details, access, rate, vehicle registration and diagnostics shared one scrolling
-form. Its approved response was the separate guide above. Statements in the
-proposal about a future native change are now superseded by this implementation;
-physical research remains bounded by the cited profiles and manuals.
-
-Serve only its public prototype files:
-
-```sh
-python3 -m http.server 19082 --bind 0.0.0.0 --directory design/dongle
-```
-
-Open `http://localhost:19082/`, or the workstation's reachable LAN address on
-another device. Reviewer tabs/page index select every transport and stage;
-Recovery states exposes error variants. Dark theme, doubled app text and AI
-unavailability are simulated reviewer controls. `?profile=usb&page=prepare`
-opens the USB physical guide; `?profile=classic&page=pair&state=unknown` opens
-uncertain-pairing recovery. All identities, vehicles, Android dialogs, scan results
-and ECU replies are synthetic. Local storage holds preview choices only. There
-is no real device API, backend call, microphone, camera, recording or upload.
-
-The browser pass covered four transport paths, manual-address/endpoint validation,
-USB denial/grant/rate/save/detach, unknown pairing reconciliation, local vehicles,
-explicit discovery, persistence and AI fallback. Its 123 route/width layouts at
-320, 390 and 1440px recorded no JavaScript errors, horizontal overflow or targets
-below 48px. Revised Bluetooth-first entry checks verified each visible connection
-opens its branch at all three widths. Seven configured-state recovery scenarios
-checked retained blockers and saved configuration independent of live readiness,
-including Back → Review → USB access before another prompt. These recorded checks
-and the independent `disposition: ship` concern the browser proposal only.
-
-Browser working captures/reports remain under `.impeccable/review/dongle/`,
-including `browser-results.json`, outside the public preview directory. The
-review accepted native-target system typography, indeterminate progress and
-preview radii as contextual detector differences. None of those checks establishes
-native permissions, accessibility or physical hardware support.

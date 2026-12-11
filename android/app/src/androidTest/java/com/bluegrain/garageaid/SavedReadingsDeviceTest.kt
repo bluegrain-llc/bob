@@ -1,4 +1,8 @@
 package com.bluegrain.garageaid
+import com.bluegrain.garageaid.ui.phone.GarageAidTheme
+
+import com.bluegrain.garageaid.ui.phone.LocalTaskWorkspace
+import com.bluegrain.garageaid.ui.phone.SavedReadingsWorkspace
 
 import android.content.Context
 import android.os.Build
@@ -141,7 +145,7 @@ class SavedReadingsDeviceTest {
         compose.onAllNodesWithText("Mitsubishi Montero")[1].performScrollTo().performClick()
         click("Signals")
         compose.waitUntil(20000) { compose.onAllNodesWithText("Engine speed").fetchSemanticsNodes().isNotEmpty() }
-        click("Engine speed"); compose.onNodeWithContentDescription("Show Engine speed as current value").assertExists(); capture("signal")
+        click("Engine speed"); compose.onNodeWithContentDescription("Display mode for Engine speed ECU 7E8").assertIsOn(); capture("signal")
         assertNull(ObdMonitoringService.active.value)
     }
     @Test fun deletionRequiresConfirmationAndRemovesOnlyTheSelectedLocalReading() {

@@ -1,11 +1,6 @@
 # Phone activity status bar — design draft
 
-Proposed Android phone UI only. This document and `design/phone-status-bar/`
-are a review draft, not shipped native functionality. The browser uses synthetic
-OBD, Bluetooth, video and time values. No hardware, recording or permission APIs
-are invoked. Existing native colors, typography, top bar and task pages remain
-the design authority. Visitor mode: Operate, for a mechanic checking and controlling
-ongoing work without losing the current task.
+Native Android phone activity status bar.
 
 ## Placement and appearance
 
@@ -33,9 +28,7 @@ The initial scope has three stable slots: OBD data, Video, Bluetooth. Omit empty
 slots; preserve relative order. Typically one or two are present. Three fit a
 compact phone with two-line labels. At extreme text scaling, use two items and a
 labeled More button to a full Activity list, never inaccessible clipped icons.
-The Video slot keeps its camera icon through Recording, Saving and Saved. The
-browser draft opens on the video viewfinder with all three slots visible.
-Do not add every configured capability to the strip. Later activities must have
+The Video slot keeps its camera icon through Recording, Saving and Saved. Do not add every configured capability to the strip. Later activities must have
 a real running state, a control destination and a defined terminal event.
 
 ## Visibility and retention
@@ -49,7 +42,7 @@ This does not keep recording or Bluetooth running.”
 
 An activity that never ran has no item. Each actual terminal event has its own
 timestamp. Hide that item at `terminal time + configured delay`, including the
-exact boundary. The browser's time controls demonstrate this without waiting.
+exact boundary.
 
 | Item | Visible active states | Visible recent states | Opens |
 | --- | --- | --- | --- |
@@ -154,18 +147,7 @@ system privacy indicators; it never substitutes for them.
   not change it. Font scaling, dark mode, keyboard, snackbars and compact phones
   retain legible labels, 48dp targets and unobscured task controls.
 
-Native implementation, physical Bluetooth/camera verification, Android consent,
-TalkBack and native layout validation remain future work. The interactive
-browser draft demonstrates the proposed states and navigation only.
-
-## Draft verification
-
-Browser checks passed for idle-window expiry, normal navigation with the strip
-hidden, timeout Save/Cancel, disconnect confirmation, reconnect without recording
-restart, saving without expiry, and video save when leaving Capture. All eight
-sample states and the four control destinations were checked for horizontal
-overflow at 320, 390 and 1440px review widths. Rendered light and dark previews
-were inspected. These are browser mockup checks, not Android device validation.
+Physical Bluetooth and camera verification and TalkBack qualification remain separate from the native emulator checks.
 
 ## Android implementation
 

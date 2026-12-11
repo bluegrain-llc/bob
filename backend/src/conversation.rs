@@ -664,6 +664,22 @@ pub(super) async fn run_turn(
                 .filter_map(|(name, result, turn_id)| {
                     serde_json::from_str::<Value>(&result)
                         .ok()
+                        .filter(|result| match name.as_str() {
+                            "workshop.query" => model_output::workshop_available(&b.device_context),
+                            "app.navigate" => {
+                                result["destination"].as_str().is_none_or(|destination| {
+                                    model_output::destination_available(
+                                        &b.device_context,
+                                        destination,
+                                    )
+                                })
+                            }
+                            "vehicles.draft" => {
+                                model_output::workshop_available(&b.device_context)
+                                    || result["draft"].get("client_id").is_none()
+                            }
+                            _ => true,
+                        })
                         .map(|v| json!({"turn_id":turn_id,"tool":name,"result":v}))
                 })
                 .collect::<Vec<_>>()
@@ -835,6 +851,19 @@ pub(super) async fn run_turn(
             {
                 results.push(json!({"tool":"app.ui","operation":args["operation"],"result":{"error":"First use app_ui list, read or search in THIS question. Historical UI paths, definitions and revisions are stale. Discover the current page, then open the returned ordinary directory and inspect its mounted widgets."}}));
                 continue;
+            }
+            if output.tool == "workshop.query"
+                && !model_output::workshop_available(&b.device_context)
+                || output.tool == "app.navigate"
+                    && args["destination"].as_str().is_some_and(|destination| {
+                        !model_output::destination_available(&b.device_context, destination)
+                    })
+            {
+                return Err(ApiError::new(
+                    StatusCode::BAD_REQUEST,
+                    "tool_not_allowed",
+                    "This task is unavailable in the current app view",
+                ));
             }
             if capture_capability.is_some_and(|cap| b.device_context["capabilities"][cap] != true)
                 || output.tool == "obd.present"

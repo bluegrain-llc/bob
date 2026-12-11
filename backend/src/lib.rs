@@ -814,9 +814,12 @@ async fn run_codex_output(
             .map_err(|_| failure())?;
     }
     if structured {
-        tokio::fs::write(&schema_path, include_str!("answer_schema.json"))
-            .await
-            .map_err(|_| failure())?;
+        tokio::fs::write(
+            &schema_path,
+            model_output::schema_for_prompt(transcript)?.to_string(),
+        )
+        .await
+        .map_err(|_| failure())?;
     }
     let mut command = Command::new(&config.codex_bin);
     command
