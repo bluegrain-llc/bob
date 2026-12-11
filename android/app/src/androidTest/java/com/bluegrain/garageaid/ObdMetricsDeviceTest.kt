@@ -157,12 +157,30 @@ class ObdMetricsDeviceTest {
             assertTrue(choices.graphs().contains("010C"))
             assertTrue(choices.selection().contains("010F"))
             assertEquals(0,fake.commands.get())
-            // A single explicit button starts the real foreground service through TCP fixture.
+            // The adapter can report support without returning a usable metric.
+            prefs.selectedDialog = null
+            fake.sendMetrics.set(false)
             click(By.desc("Start OBD recording"))
             await { ObdMonitoringService.active.value != null && fake.commands.get() > 6 }
+            val empty = checkNotNull(ObdMonitoringService.active.value)
+            click(By.desc("Stop OBD recording"))
+            await { ObdMonitoringService.active.value == null }
+            ObdTelemetry(context,account).use { assertNull(it.session(empty)) }
+            LocalLibrary(context,prefs,account).use { assertTrue(it.index.sessions().none { session -> session.title == "OBD recording" }) }
+
+            fake.sendMetrics.set(true)
+            click(By.desc("Start OBD recording"))
+            await { ObdMonitoringService.active.value?.let { active -> ObdTelemetry(context,account).use { it.isSaved(active) } } == true }
+            val recorded = checkNotNull(ObdMonitoringService.active.value)
             assertFalse(device.hasObject(By.textContains("Viewing saved data")))
             click(By.desc("Stop OBD recording"))
             await { ObdMonitoringService.active.value == null }
+            ObdTelemetry(context,account).use { store ->
+                val saved = checkNotNull(store.session(recorded))
+                assertEquals("stopped", saved.getString("state"))
+                assertTrue(Instant.parse(saved.getString("ended_at")) >= Instant.parse(saved.getString("started_at")))
+                LocalLibrary(context,prefs,account).use { assertEquals("OBD recording", it.index.session(saved.getString("dialog"))?.title) }
+            }
             Thread.sleep(300)
             val stopped = fake.commands.get(); Thread.sleep(1200)
             assertEquals("Stop must end acquisition",stopped,fake.commands.get())
@@ -208,6 +226,7 @@ class ObdMetricsDeviceTest {
 
     private class MetricAdapter : AutoCloseable {
         val commands = AtomicInteger()
+        val sendMetrics = AtomicBoolean(true)
         private val running = AtomicBoolean(true)
         private val server = java.net.ServerSocket(0).apply { soTimeout = 1000 }
         val port get() = server.localPort
@@ -220,7 +239,9 @@ class ObdMetricsDeviceTest {
                     val command = StringBuilder()
                     while(true) { val byte = client.getInputStream().read(); if(byte < 0) return@use; if(byte == 13) break; command.append(byte.toChar()) }
                     commands.incrementAndGet()
-                    client.getOutputStream().write((reply(command.toString())+"\r>").toByteArray());client.getOutputStream().flush()
+                    val request = command.toString()
+                    val response = if (!sendMetrics.get() && ObdPlan.metrics.any { it.request == request }) "NO DATA" else reply(request)
+                    client.getOutputStream().write((response+"\r>").toByteArray());client.getOutputStream().flush()
                 }
             } } catch(_: java.net.SocketTimeoutException) { } catch(error: java.io.IOException) { if(running.get() && error !is java.net.SocketException) failure = error }
         }

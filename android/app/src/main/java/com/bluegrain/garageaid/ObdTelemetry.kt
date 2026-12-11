@@ -1,18 +1,27 @@
 package com.bluegrain.garageaid
 
 import android.content.Context
+import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import androidx.core.database.sqlite.transaction
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.Instant
 import java.util.UUID
 
 /** Append-only samples; presentation state belongs to the same private account as its dialog. */
-internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelper(context, "obd-stream-${account.take(24)}.db", null, 5) {
+internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelper(context, "obd-stream-${account.take(24)}.db", null, 6) {
     companion object {
         fun focusOrder(view: JSONObject): Long = view.optLong("focused_at",view.optLong("revision"))
     }
-    override fun onCreate(db: SQLiteDatabase) { db.execSQL("CREATE TABLE sessions(id TEXT PRIMARY KEY, dialog TEXT NOT NULL, state TEXT NOT NULL, vehicle TEXT,local_state INTEGER NOT NULL DEFAULT 0)"); db.execSQL("CREATE TABLE samples(seq INTEGER NOT NULL, session TEXT NOT NULL, document TEXT NOT NULL, PRIMARY KEY(session,seq))"); db.execSQL("CREATE INDEX samples_session ON samples(session,seq)"); db.execSQL("CREATE TABLE views(id TEXT PRIMARY KEY, dialog TEXT NOT NULL, document TEXT NOT NULL)"); createChecks(db) }
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE sessions(id TEXT PRIMARY KEY, dialog TEXT NOT NULL, state TEXT NOT NULL, vehicle TEXT, local_state INTEGER NOT NULL DEFAULT 0, started_at TEXT, ended_at TEXT, awaiting_metrics INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("CREATE TABLE samples(seq INTEGER NOT NULL, session TEXT NOT NULL, document TEXT NOT NULL, PRIMARY KEY(session,seq))")
+        db.execSQL("CREATE INDEX samples_session ON samples(session,seq)")
+        db.execSQL("CREATE TABLE views(id TEXT PRIMARY KEY, dialog TEXT NOT NULL, document TEXT NOT NULL, stream TEXT)")
+        createChecks(db)
+    }
     private fun createChecks(db: SQLiteDatabase) { db.execSQL("CREATE TABLE checks(session TEXT NOT NULL,seq INTEGER NOT NULL,version TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(session,seq,version))") }
     override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) {
         if(old<2) {
@@ -25,31 +34,84 @@ internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelpe
         if(old<3) createChecks(db)
         if(old<4) db.execSQL("ALTER TABLE sessions ADD COLUMN vehicle TEXT")
         if(old<5) db.execSQL("ALTER TABLE sessions ADD COLUMN local_state INTEGER NOT NULL DEFAULT 0")
+        if(old<6) {
+            db.execSQL("ALTER TABLE sessions ADD COLUMN started_at TEXT")
+            db.execSQL("ALTER TABLE sessions ADD COLUMN ended_at TEXT")
+            db.execSQL("ALTER TABLE sessions ADD COLUMN awaiting_metrics INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE views ADD COLUMN stream TEXT")
+        }
     }
-    @Synchronized fun create(dialog: String, vehicle: ObdVehicle? = null): String = UUID.randomUUID().toString().also { writableDatabase.execSQL("INSERT INTO sessions(id,dialog,state,vehicle,local_state) VALUES(?,?,'starting',?,1)", arrayOf(it, dialog, vehicle?.json()?.toString())) }
+    @Synchronized fun create(dialog: String, vehicle: ObdVehicle? = null, requireMetric: Boolean = false, startedAt: Instant = Instant.now()): String =
+        UUID.randomUUID().toString().also { id ->
+            writableDatabase.execSQL("INSERT INTO sessions(id,dialog,state,vehicle,local_state,started_at,awaiting_metrics) VALUES(?,?,'starting',?,1,?,?)",
+                arrayOf(id, dialog, vehicle?.json()?.toString(), startedAt.toString(), if (requireMetric) 1 else 0))
+        }
     fun vehicle(id: String): ObdVehicle? = session(id)?.optJSONObject("vehicle")?.let { ObdVehicle.from(it) }
     fun sessionsFor(vehicle: ObdVehicle): List<JSONObject> = sessions(all=true).let { rows ->
         (0 until rows.length()).map { rows.getJSONObject(it) }.filter { it.optJSONObject("vehicle")?.optString("id") == vehicle.id }
     }
     @Synchronized fun state(id: String, state: String) { writableDatabase.execSQL("UPDATE sessions SET state=?,local_state=1 WHERE id=?", arrayOf(state, id)) }
-    @Synchronized fun recover() { writableDatabase.execSQL("UPDATE sessions SET state='interrupted' WHERE local_state=1 AND state NOT IN ('stopped','complete','interrupted')") }
-    @Synchronized fun append(id: String, sample: JSONObject) {
-        writableDatabase.execSQL("INSERT INTO samples(seq,session,document) VALUES((SELECT COALESCE(MAX(seq),0)+1 FROM samples WHERE session=?),?,?)", arrayOf(id,id, sample.toString()))
+    @Synchronized fun finish(id: String, state: String, endedAt: Instant = Instant.now()) = writableDatabase.transaction {
+        val pending = rawQuery("SELECT awaiting_metrics FROM sessions WHERE id=?", arrayOf(id)).use { it.moveToFirst() && it.getInt(0) == 1 }
+        if (pending) discardPending(id)
+        else execSQL("UPDATE sessions SET state=?,ended_at=? WHERE id=? AND ended_at IS NULL", arrayOf(state, endedAt.toString(), id))
     }
-    @Synchronized fun sessions(all: Boolean=false): JSONArray = readableDatabase.rawQuery("SELECT id,dialog,state,vehicle FROM sessions ORDER BY rowid DESC"+if(all) "" else " LIMIT 50", null).use { c -> JSONArray().also { rows -> while(c.moveToNext()) rows.put(JSONObject().put("id",c.getString(0)).put("dialog",c.getString(1)).put("state",c.getString(2)).put("vehicle",if(c.isNull(3)) JSONObject.NULL else JSONObject(c.getString(3)))) } }
-    @Synchronized fun session(id: String): JSONObject? = readableDatabase.rawQuery("SELECT dialog,state,vehicle FROM sessions WHERE id=?",arrayOf(id)).use { c -> if(c.moveToFirst()) JSONObject().put("id",id).put("dialog",c.getString(0)).put("state",c.getString(1)).put("vehicle",if(c.isNull(2)) JSONObject.NULL else JSONObject(c.getString(2))) else null }
+    @Synchronized fun recover(except: String? = null) = writableDatabase.transaction {
+        val unfinished = rawQuery("""
+            SELECT id,awaiting_metrics FROM sessions WHERE local_state=1 AND id!=?
+              AND (awaiting_metrics=1 OR state NOT IN ('stopped','complete','interrupted'))
+        """.trimIndent(), arrayOf(except.orEmpty())).use { cursor -> buildList {
+            while (cursor.moveToNext()) add(cursor.getString(0) to (cursor.getInt(1) == 1))
+        } }
+        for ((id, pending) in unfinished) {
+            if (pending) discardPending(id)
+            else execSQL("UPDATE sessions SET state='interrupted',ended_at=COALESCE(ended_at,?) WHERE id=?",
+                arrayOf(samples(id, limit = 1).optJSONObject(0)?.optString("observed_at")?.takeIf(String::isNotBlank), id))
+        }
+    }
+    private fun SQLiteDatabase.discardPending(id: String) {
+        val args = arrayOf(id)
+        execSQL("DELETE FROM samples WHERE session=?", args)
+        execSQL("DELETE FROM views WHERE stream=?", args)
+        execSQL("DELETE FROM sessions WHERE id=?", args)
+    }
+    @Synchronized fun append(id: String, sample: JSONObject, beforeFirstMetric: () -> Unit = {}) {
+        writableDatabase.transaction {
+            execSQL("INSERT INTO samples(seq,session,document) SELECT (SELECT COALESCE(MAX(seq),0)+1 FROM samples WHERE session=?),id,? FROM sessions WHERE id=?",
+                arrayOf(id, sample.toString(), id))
+            if (ObdPlan.metrics.any { it.request == sample.optString("request") } && ObdMetricsModel.number(sample) != null) {
+                val pending = compileStatement("UPDATE sessions SET awaiting_metrics=0 WHERE id=? AND awaiting_metrics=1").use {
+                    it.bindString(1, id)
+                    it.executeUpdateDelete() == 1
+                }
+                if (pending) beforeFirstMetric()
+            }
+        }
+    }
+    private fun Cursor.sessionDocument() = JSONObject().put("id",getString(0)).put("dialog",getString(1)).put("state",getString(2))
+        .put("vehicle",getString(3)?.let(::JSONObject) ?: JSONObject.NULL).put("started_at",getString(4)).put("ended_at",getString(5))
+    @Synchronized fun sessions(all: Boolean=false): JSONArray = readableDatabase.rawQuery(
+        "SELECT id,dialog,state,vehicle,started_at,ended_at FROM sessions WHERE awaiting_metrics=0 ORDER BY rowid DESC" + if(all) "" else " LIMIT 50", null
+    ).use { c -> JSONArray().also { rows -> while(c.moveToNext()) rows.put(c.sessionDocument()) } }
+    @Synchronized fun session(id: String): JSONObject? = readableDatabase.rawQuery(
+        "SELECT id,dialog,state,vehicle,started_at,ended_at FROM sessions WHERE id=?",arrayOf(id)
+    ).use { c -> if(c.moveToFirst()) c.sessionDocument() else null }
+    @Synchronized fun isSaved(id: String): Boolean = readableDatabase.rawQuery(
+        "SELECT 1 FROM sessions WHERE id=? AND awaiting_metrics=0", arrayOf(id)
+    ).use { it.moveToFirst() }
+    @Synchronized fun firstSample(id: String): JSONObject? = readableDatabase.rawQuery(
+        "SELECT document FROM samples WHERE session=? ORDER BY seq LIMIT 1", arrayOf(id)
+    ).use { c -> if (c.moveToFirst()) JSONObject(c.getString(0)) else null }
     /** Bounded documents for the saved-record list, without loading every retained sample. */
     @Synchronized fun savedReadingSummaries(): List<JSONObject> = readableDatabase.rawQuery("""
-        SELECT s.id,s.dialog,s.state,s.vehicle,
+        SELECT s.id,s.dialog,s.state,s.vehicle,s.started_at,s.ended_at,
           (SELECT document FROM samples WHERE session=s.id ORDER BY seq LIMIT 1),
           (SELECT document FROM samples WHERE session=s.id ORDER BY seq DESC LIMIT 1),
           (SELECT COUNT(*) FROM samples WHERE session=s.id)
-        FROM sessions s ORDER BY s.rowid DESC
+        FROM sessions s WHERE s.awaiting_metrics=0 ORDER BY s.rowid DESC
     """.trimIndent(), null).use { c -> buildList {
-        while(c.moveToNext()) add(JSONObject().put("id",c.getString(0)).put("dialog",c.getString(1))
-            .put("state",c.getString(2)).put("vehicle",if(c.isNull(3)) JSONObject.NULL else JSONObject(c.getString(3)))
-            .put("first",if(c.isNull(4)) JSONObject.NULL else JSONObject(c.getString(4)))
-            .put("last",if(c.isNull(5)) JSONObject.NULL else JSONObject(c.getString(5))).put("observations",c.getLong(6)))
+        while(c.moveToNext()) add(c.sessionDocument().put("first",c.getString(6)?.let(::JSONObject) ?: JSONObject.NULL)
+            .put("last",c.getString(7)?.let(::JSONObject) ?: JSONObject.NULL).put("observations",c.getLong(8)))
     } }
     @Synchronized fun batch(id: String, after: Long): JSONArray = readableDatabase.rawQuery("SELECT seq,document FROM samples WHERE session=? AND seq>? ORDER BY seq LIMIT 50", arrayOf(id,after.toString())).use { c -> ObdSyncPayload.rows(sequence { while(c.moveToNext()) yield(JSONObject(c.getString(1)).put("seq",c.getLong(0))) }) }
     @Synchronized fun hasSamplesAfter(id: String, after: Long): Boolean = readableDatabase.rawQuery("SELECT 1 FROM samples WHERE session=? AND seq>? LIMIT 1",arrayOf(id,after.toString())).use { it.moveToFirst() }
@@ -72,8 +134,13 @@ internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelpe
             }
             // Remote data must never relabel local evidence, including legacy unbound sessions.
             check(old == null || old.getString("dialog") == session.getString("dialog") && sameVehicle) { "OBD session identity conflicts with saved evidence" }
-            writableDatabase.execSQL("INSERT OR IGNORE INTO sessions(id,dialog,state,vehicle) VALUES(?,?,?,?)",arrayOf(id,session.getString("dialog"),session.getString("state"),vehicle?.toString()))
-            if (old != null && !ownsState(id)) writableDatabase.execSQL("UPDATE sessions SET state=? WHERE id=?",arrayOf(session.getString("state"),id))
+            val startedAt = session.opt("started_at") as? String
+            val endedAt = session.opt("ended_at") as? String
+            writableDatabase.execSQL("INSERT OR IGNORE INTO sessions(id,dialog,state,vehicle,started_at,ended_at) VALUES(?,?,?,?,?,?)",
+                arrayOf(id,session.getString("dialog"),session.getString("state"),vehicle?.toString(),startedAt,endedAt))
+            if (old != null && !ownsState(id)) writableDatabase.execSQL(
+                "UPDATE sessions SET state=?,started_at=COALESCE(started_at,?),ended_at=COALESCE(ended_at,?) WHERE id=?",
+                arrayOf(session.getString("state"),startedAt,endedAt,id))
             for(i in 0 until samples.length()) {
                 val row=JSONObject(samples.getJSONObject(i).toString()); val seq=row.getLong("seq"); row.remove("seq")
                 writableDatabase.execSQL("INSERT OR IGNORE INTO samples VALUES(?,?,?)",arrayOf(seq,id,row.toString()))
@@ -81,7 +148,7 @@ internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelpe
             for(i in 0 until views.length()) {
                 val v=views.getJSONObject(i)
                 val previous=readableDatabase.rawQuery("SELECT document FROM views WHERE id=?",arrayOf(v.getString("id"))).use { c -> if(c.moveToFirst()) JSONObject(c.getString(0)) else null }
-                if(previous==null || previous.optLong("revision")<v.optLong("revision")) writableDatabase.execSQL("INSERT OR REPLACE INTO views VALUES(?,?,?)",arrayOf(v.getString("id"),v.optString("dialog",session.getString("dialog")),v.toString()))
+                if(previous==null || previous.optLong("revision")<v.optLong("revision")) writableDatabase.execSQL("INSERT OR REPLACE INTO views(id,dialog,document,stream) VALUES(?,?,?,?)",arrayOf(v.getString("id"),v.optString("dialog",session.getString("dialog")),v.toString(),id))
             }
             writableDatabase.setTransactionSuccessful()
         } finally { writableDatabase.endTransaction() }
@@ -105,7 +172,8 @@ internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelpe
     @Synchronized fun allViews(stream: String): JSONArray = readableDatabase.rawQuery("SELECT dialog,document FROM views ORDER BY rowid DESC",null).use { c -> JSONArray().also { a -> while(c.moveToNext()) { val v=JSONObject(c.getString(1)); if(v.getString("session_id")==stream) { a.put(ObdAiEvidence.syncedView(v.put("dialog",c.getString(0)))); if(a.length()==100)break } } } }
     @Synchronized fun view(dialog: String, stream: String, format: String, requests: List<String>): JSONObject {
         val view = JSONObject().put("id",UUID.randomUUID().toString()).put("session_id",stream).put("format",format).put("requests",JSONArray(requests)).put("revision",System.currentTimeMillis())
-        writableDatabase.execSQL("INSERT INTO views VALUES(?,?,?)",arrayOf(view.getString("id"), dialog, view.toString())); return view
+        writableDatabase.execSQL("INSERT INTO views(id,dialog,document,stream) SELECT ?,?,?,id FROM sessions WHERE id=?",
+            arrayOf(view.getString("id"), dialog, view.toString(),stream)); return view
     }
     @Synchronized fun focus(view: JSONObject) {
         val saved = savedView(view.getString("id"))

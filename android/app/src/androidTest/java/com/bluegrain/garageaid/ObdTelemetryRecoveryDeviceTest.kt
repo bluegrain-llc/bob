@@ -8,6 +8,7 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
 import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
@@ -47,6 +48,53 @@ class ObdTelemetryRecoveryDeviceTest {
         assertEquals(1,synced.length())
         assertEquals(view.getString("id"),synced.getJSONObject(0).getString("id"))
         assertEquals("table",synced.getJSONObject(0).getString("format"))
+    }
+
+    @Test fun recordingRequiresAMeasuredMetricAndKeepsOriginalUtcBounds() = withStore { store ->
+        val start = Instant.parse("2026-12-11T03:58:00Z")
+        val observed = "2026-12-11T03:59:00Z"
+        val end = Instant.parse("2026-12-11T04:01:00Z")
+        val dialog = UUID.randomUUID().toString()
+        val empty = store.create(dialog, requireMetric = true, startedAt = start)
+        val view = store.view(dialog, empty, "summary", listOf("010C"))
+        store.append(empty, JSONObject().put("observed_at", observed).put("status", "connection_gap"))
+        store.append(empty, JSONObject().put("observed_at", observed).put("request", "0100").put("status", "support_evidence"))
+        store.append(empty, JSONObject().put("observed_at", observed).put("request", "010C")
+            .put("reading", JSONObject().put("value", JSONObject.NULL)))
+        assertEquals(0, store.sessions().length())
+        assertTrue(store.savedReadingSummaries().isEmpty())
+        store.finish(empty, "stopped", end)
+        assertNull(store.session(empty))
+        assertEquals(0, store.page(empty).length())
+        assertNull(store.savedView(view.getString("id")))
+
+        val recorded = store.create(dialog, requireMetric = true, startedAt = start)
+        store.append(recorded, JSONObject().put("observed_at", observed).put("request", "010C")
+            .put("reading", JSONObject().put("value", 0)))
+        assertEquals(recorded, store.sessions().getJSONObject(0).getString("id"))
+        assertTrue(store.session(recorded)!!.isNull("ended_at"))
+        store.finish(recorded, "stopped", end)
+        store.finish(recorded, "interrupted", end.plusSeconds(10))
+        val saved = store.savedReadingSummaries().single()
+        assertEquals("stopped", saved.getString("state"))
+        assertEquals(start.toString(), saved.getString("started_at"))
+        assertEquals(end.toString(), saved.getString("ended_at"))
+        assertEquals(observed, saved.getJSONObject("first").getString("observed_at"))
+    }
+
+    @Test fun recoveryDiscardsEmptyAttemptsAndUsesLastObservationForInterruptedRecordings() = withStore { store ->
+        val empty = store.create("empty", requireMetric = true)
+        val interrupted = store.create("interrupted", requireMetric = true, startedAt = Instant.parse("2026-12-11T03:58:00Z"))
+        val current = store.create("current", requireMetric = true)
+        val observed = "2026-12-11T03:59:00Z"
+        store.append(interrupted, JSONObject().put("observed_at", observed).put("request", "010C")
+            .put("reading", JSONObject().put("value", 100)))
+        store.recover(except = current)
+        assertNull(store.session(empty))
+        assertEquals("starting", store.session(current)!!.getString("state"))
+        val saved = store.session(interrupted)!!
+        assertEquals("interrupted", saved.getString("state"))
+        assertEquals(observed, saved.getString("ended_at"))
     }
 
     @Test fun legacyMigrationNeverClaimsOwnershipOfAnImportedSession() {

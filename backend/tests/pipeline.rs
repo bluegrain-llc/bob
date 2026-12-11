@@ -8045,6 +8045,46 @@ async fn continuous_obd_large_wire_failures_page_without_loss_and_importers_pres
     }).await.expect("bounded telemetry regression exceeded its deadline");
 }
 
+#[tokio::test]
+async fn obd_recording_bounds_sync_as_utc_and_survive_stale_replays() {
+    use serde_json::{Value, json};
+    let f = Fixture::with_key("", Duration::ZERO, StatusCode::OK, "").await;
+    let dialog = uuid::Uuid::new_v4();
+    f.session(dialog, false).await;
+    let path = format!("/v1/obd/sessions/{}", uuid::Uuid::new_v4());
+    let active = json!({"schema_version":1,"dialog":dialog,"state":"monitoring","samples":[],
+        "started_at":"2026-12-10T23:58:00-04:00"});
+    let mut stopped = active.clone();
+    stopped["state"] = json!("stopped");
+    stopped["ended_at"] = json!("2026-12-11T00:01:00-04:00");
+    for body in [active.clone(), stopped, active] {
+        assert_eq!(f.post_json(&path, body).await.status(), StatusCode::OK);
+    }
+    let client = reqwest::Client::new();
+    for endpoint in [path.as_str(), "/v1/obd/sessions"] {
+        let body: Value = client
+            .get(format!("{}{endpoint}", f.url))
+            .bearer_auth(&f.config.bearer_token)
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let saved = if endpoint == path {
+            &body
+        } else {
+            assert_eq!(body["recording_timestamps"], true);
+            &body["sessions"][0]
+        };
+        assert_eq!(saved["state"], "stopped");
+        assert_eq!(saved["started_at"], "2026-12-11T03:58:00Z");
+        assert_eq!(saved["ended_at"], "2026-12-11T04:01:00Z");
+    }
+}
+
 const VIN_SCANNER_TOOL: &str = r#"
 import json
 args=sys.argv

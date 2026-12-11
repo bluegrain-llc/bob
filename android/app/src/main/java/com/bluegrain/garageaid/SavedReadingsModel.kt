@@ -30,7 +30,13 @@ internal data class SavedReadingsFilter(val car: String = "all", val kind: Strin
 /** Projection of retained evidence only. No adapter access, uploads, or current car lookup. */
 internal object SavedReadingsModel {
     fun rows(array: JSONArray?): List<JSONObject> = (0 until (array?.length() ?: 0)).mapNotNull { array?.optJSONObject(it) }
-    fun time(row: JSONObject?) = row?.optString("observed_at")?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+    private fun timestamp(row: JSONObject?, field: String) = (row?.opt(field) as? String)?.let {
+        runCatching { Instant.parse(it).toEpochMilli() }.getOrNull()
+    }
+    fun time(row: JSONObject?) = timestamp(row, "observed_at")
+    fun recordingStart(session: JSONObject, first: () -> JSONObject?) = timestamp(session, "started_at") ?: time(first())
+    fun recordingEnd(session: JSONObject, last: () -> JSONObject?) = timestamp(session, "ended_at")
+        ?: if (timestamp(session, "started_at") == null) time(last()) else null
     fun date(time: Long?, pattern: String = "MMM d, yyyy · HH:mm:ss"): String = time?.let {
         DateTimeFormatter.ofPattern(pattern,Locale.US).withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(it))
     } ?: "Time not recorded"
@@ -79,7 +85,8 @@ internal object SavedReadingsModel {
         val sources = listOfNotNull(first,last).mapNotNull { it.optString("ecu").takeIf { ecu -> ecu.isNotBlank() && ecu != "null" } }.distinct()
         return SavedReading(session.getString("id"),SavedReadingKind.RECORDING,car?.optString("id")?.let { "vehicle:$it" } ?: "unassigned",
             car?.optString("name")?.takeIf { it.isNotBlank() } ?: "Unassigned car",car?.optInt("year")?.takeIf { it in 1886..2099 },
-            time(first),time(last),state,sources.takeIf { it.isNotEmpty() }?.joinToString(", ","ECU ") ?: "ECU details in saved signals",
+            recordingStart(session) { first },if (state == "recording") null else recordingEnd(session) { last },
+            state,sources.takeIf { it.isNotEmpty() }?.joinToString(", ","ECU ") ?: "ECU details in saved signals",
             "${session.optLong("observations")} saved observations",session,listOfNotNull(first,last).any { it.optString("origin") == "simulator" })
     }
     fun event(row: JSONObject) = ObdEvent(row.optString("observed_at"),row.optInt("protocol"),row.optString("request"),row.optString("text"))

@@ -256,7 +256,11 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
 @Composable private fun SavedReadingContext(record: SavedReading, compact: Boolean) {
     Column(Modifier.fillMaxWidth().padding(vertical = 16.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(record.carLabel,style = MaterialTheme.typography.titleLarge)
-        Text(SavedReadingsModel.date(record.time),style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val dates = if (record.kind == SavedReadingKind.RECORDING) buildString {
+            append("Started ${SavedReadingsModel.date(record.time)}")
+            if (record.state != "recording") append("\nEnded ${SavedReadingsModel.date(record.end)}")
+        } else SavedReadingsModel.date(record.time)
+        Text(dates,style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
         if(!compact) Text("${record.kind.label} · ${record.state.replaceFirstChar(Char::uppercase)}",style = MaterialTheme.typography.bodyMedium)
         Text("Original saved record · ${record.source}" + if(record.simulator) " · Simulator data" else "",style = MaterialTheme.typography.labelMedium,color = MaterialTheme.colorScheme.onSurfaceVariant)
     }; HorizontalDivider()

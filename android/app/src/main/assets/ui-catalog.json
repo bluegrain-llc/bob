@@ -69,7 +69,7 @@
     {
       "source": "ObdMetricsWorkspace.kt",
       "page": "/diagnostics/metrics",
-      "widgets": 65
+      "widgets": 66
     },
     {
       "source": "ObdObservations.kt",
@@ -5429,7 +5429,7 @@
       "definition_id": "62e273cc11e4"
     },
     {
-      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/takeif-string-isnotblank~475c7878ba3c",
+      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/takeif-string-isnotblank~0ad04941a4ac",
       "name": ")?.takeIf(String::isNotBlank) ?: ",
       "type": "definition",
       "widget_type": "button",
@@ -5437,7 +5437,7 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
-      "definition_id": "475c7878ba3c"
+      "definition_id": "0ad04941a4ac"
     },
     {
       "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/session-optstring-takeif-string-isnotblank~e6c252866542",
@@ -5482,6 +5482,17 @@
       "mounted": false,
       "source": "ObdMetricsWorkspace.kt",
       "definition_id": "d390b820784b"
+    },
+    {
+      "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/text~1c2e0922dc5a",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/metrics",
+      "mounted": false,
+      "source": "ObdMetricsWorkspace.kt",
+      "definition_id": "1c2e0922dc5a"
     },
     {
       "path": "/diagnostics/metrics/definitions/obdmetricsworkspace/readings-held-for-decoder-review-original-samples-remain-saved-find-a-~8d8ab409bf5c",
@@ -9037,7 +9048,7 @@
       "definition_id": "baeeb552f9ae"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/savedreadingcontext/text~a90fb99dbcfd",
+      "path": "/diagnostics/saved-readings/definitions/savedreadingcontext/text~e496ac2be37e",
       "name": "Text",
       "type": "definition",
       "widget_type": "text",
@@ -9045,7 +9056,7 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "SavedReadingsWorkspace.kt",
-      "definition_id": "a90fb99dbcfd"
+      "definition_id": "e496ac2be37e"
     },
     {
       "path": "/diagnostics/saved-readings/definitions/savedreadingcontext/dynamic-dynamic~3f43fb72ffcc",

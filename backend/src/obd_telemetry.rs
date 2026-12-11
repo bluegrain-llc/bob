@@ -110,6 +110,7 @@ fn database(s: &AppState) -> Result<std::sync::MutexGuard<'_, rusqlite::Connecti
     db.execute_batch("CREATE TABLE IF NOT EXISTS obd_views(owner TEXT NOT NULL,id TEXT NOT NULL,session TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(owner,id));").map_err(|_|ApiError::invalid())?;
     db.execute_batch("CREATE TABLE IF NOT EXISTS obd_checks(owner TEXT NOT NULL,session TEXT NOT NULL,seq INTEGER NOT NULL,version TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(owner,session,seq,version));").map_err(|_|ApiError::invalid())?;
     db.execute_batch("CREATE TABLE IF NOT EXISTS obd_stream_vehicles(owner TEXT NOT NULL,session TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(owner,session));").map_err(|_|ApiError::invalid())?;
+    db.execute_batch("CREATE TABLE IF NOT EXISTS obd_stream_times(owner TEXT NOT NULL,session TEXT NOT NULL,started_at TEXT,ended_at TEXT,PRIMARY KEY(owner,session));").map_err(|_|ApiError::invalid())?;
     Ok(db)
 }
 
@@ -225,11 +226,21 @@ async fn list(
     let db = database(&s)?;
     let mut stmt = db
         .prepare(
-            "SELECT s.id,s.dialog,s.state,v.document FROM obd_streams s LEFT JOIN obd_stream_vehicles v ON s.owner=v.owner AND s.id=v.session WHERE s.owner=?1 ORDER BY s.rowid DESC LIMIT 50",
+            "SELECT s.id,s.dialog,s.state,v.document,t.started_at,t.ended_at FROM obd_streams s LEFT JOIN obd_stream_vehicles v ON s.owner=v.owner AND s.id=v.session LEFT JOIN obd_stream_times t ON s.owner=t.owner AND s.id=t.session WHERE s.owner=?1 ORDER BY s.rowid DESC LIMIT 50",
         )
         .map_err(|_| ApiError::invalid())?;
-    let rows=stmt.query_map([owner.0],|r|Ok(json!({"id":r.get::<_,String>(0)?,"dialog":r.get::<_,String>(1)?,"state":r.get::<_,String>(2)?,"vehicle":r.get::<_,Option<String>>(3)?.and_then(|v|serde_json::from_str::<Value>(&v).ok())}))).map_err(|_|ApiError::invalid())?.collect::<Result<Vec<_>,_>>().map_err(|_|ApiError::invalid())?;
-    Ok(Json(json!({"schema_version":1,"sessions":rows})))
+    let rows = stmt
+        .query_map([owner.0], |r| {
+            Ok(json!({"id":r.get::<_,String>(0)?, "dialog":r.get::<_,String>(1)?, "state":r.get::<_,String>(2)?,
+                "vehicle":r.get::<_,Option<String>>(3)?.and_then(|v|serde_json::from_str::<Value>(&v).ok()),
+                "started_at":r.get::<_,Option<String>>(4)?, "ended_at":r.get::<_,Option<String>>(5)?}))
+        })
+        .map_err(|_| ApiError::invalid())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| ApiError::invalid())?;
+    Ok(Json(
+        json!({"schema_version":1,"recording_timestamps":true,"sessions":rows}),
+    ))
 }
 // A retained 64 KiB wire reply can require six JSON bytes per raw byte plus
 // its base64 copy. 512 KiB includes that worst case and bounded provenance.
@@ -247,6 +258,8 @@ struct Batch {
     state: String,
     #[serde(default = "default_update_state")]
     update_state: bool,
+    started_at: Option<String>,
+    ended_at: Option<String>,
     samples: Vec<Value>,
     #[serde(default)]
     views: Vec<Value>,
@@ -329,12 +342,26 @@ impl StreamVehicle {
             })
     }
 }
+fn stream_time(time: Option<&str>) -> Result<Option<String>, ApiError> {
+    time.map(|time| {
+        chrono::DateTime::parse_from_rfc3339(time)
+            .map(|time| {
+                time.to_utc()
+                    .to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true)
+            })
+            .map_err(|_| ApiError::invalid())
+    })
+    .transpose()
+}
+
 async fn append(
     State(s): State<AppState>,
     Extension(owner): Extension<Identity>,
     Path(id): Path<Uuid>,
     Json(batch): Json<Batch>,
 ) -> Result<Json<Value>, ApiError> {
+    let started_at = stream_time(batch.started_at.as_deref())?;
+    let ended_at = stream_time(batch.ended_at.as_deref())?;
     if batch.vehicle.as_ref().is_some_and(|v| !v.valid())
         || batch.schema_version != 1
         || batch.samples.len() > 100
@@ -512,8 +539,18 @@ async fn append(
     }
     if batch.update_state {
         tx.execute(
-            "UPDATE obd_streams SET state=?1 WHERE owner=?2 AND id=?3",
+            "UPDATE obd_streams SET state=?1 WHERE owner=?2 AND id=?3 AND NOT EXISTS
+             (SELECT 1 FROM obd_stream_times WHERE owner=?2 AND session=?3 AND ended_at IS NOT NULL)",
             params![batch.state, owner.0, id.to_string()],
+        )
+        .map_err(|_| ApiError::invalid())?;
+    }
+    if (batch.update_state || !existing) && (started_at.is_some() || ended_at.is_some()) {
+        tx.execute(
+            "INSERT INTO obd_stream_times(owner,session,started_at,ended_at) VALUES(?1,?2,?3,?4)
+             ON CONFLICT(owner,session) DO UPDATE SET started_at=COALESCE(obd_stream_times.started_at,excluded.started_at),
+             ended_at=COALESCE(obd_stream_times.ended_at,excluded.ended_at)",
+            params![owner.0, id.to_string(), started_at, ended_at],
         )
         .map_err(|_| ApiError::invalid())?;
     }
@@ -577,15 +614,16 @@ async fn read(
     Query(page): Query<Page>,
 ) -> Result<Json<Value>, ApiError> {
     let db = database(&s)?;
-    let stream: Option<(String, String)> = db
+    let stream: Option<(String, String, Option<String>, Option<String>)> = db
         .query_row(
-            "SELECT dialog,state FROM obd_streams WHERE owner=?1 AND id=?2",
+            "SELECT s.dialog,s.state,t.started_at,t.ended_at FROM obd_streams s LEFT JOIN obd_stream_times t
+             ON s.owner=t.owner AND s.id=t.session WHERE s.owner=?1 AND s.id=?2",
             params![owner.0, id.to_string()],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )
         .optional()
         .map_err(|_| ApiError::invalid())?;
-    let Some((dialog, state)) = stream else {
+    let Some((dialog, state, started_at, ended_at)) = stream else {
         return Err(ApiError::invalid());
     };
     let vehicle: Option<String> = db
@@ -646,7 +684,7 @@ async fn read(
         })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Json(
-        json!({"views":views,"schema_version":1,"session_id":id,"dialog":dialog,"state":state,"vehicle":vehicle,"samples":samples,"checks":checks,"phone_values_verified":false,"next_before_seq":if more { Some(first) } else { None }}),
+        json!({"views":views,"schema_version":1,"session_id":id,"dialog":dialog,"state":state,"started_at":started_at,"ended_at":ended_at,"vehicle":vehicle,"samples":samples,"checks":checks,"phone_values_verified":false,"next_before_seq":if more { Some(first) } else { None }}),
     ))
 }
 
