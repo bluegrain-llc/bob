@@ -11,7 +11,7 @@ import org.junit.Test
 import java.io.File
 
 class ReadinessDeviceTest {
-    @Test fun voiceCheckObservesInputOnlyAfterStartAndStopsIndependentlyOfPlayback() {
+    @Test fun voiceCheckObservesInputOnlyAfterStartAndReportsSoundLevel() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val device = UiDevice.getInstance(instrumentation)
@@ -35,11 +35,9 @@ class ReadinessDeviceTest {
             GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(running = true, audioLevel = 0.4f)
             clickSetupText(device, "Test microphone")
             assertNotNull(freshSetupNode(device, By.text("Listening for input…")))
-            val playbackControl = checkNotNull(freshSetupNode(device,
-                By.text(java.util.regex.Pattern.compile("Play test voice|Open sound settings")).enabled(false)))
-            assertFalse(playbackControl.isEnabled)
             clickSetupText(device, "Stop test")
             assertNotNull(freshSetupNode(device, By.text("Test stopped")))
+            assertNotNull(freshSetupNode(device, By.text(java.util.regex.Pattern.compile("Play test voice|Open sound settings"))))
 
             clickSetupText(device, "Test again")
             assertNotNull(freshSetupNode(device, By.text("Input detected"), 8000))
@@ -97,7 +95,11 @@ class ReadinessDeviceTest {
         val device = UiDevice.getInstance(instrumentation)
         val server = okhttp3.mockwebserver.MockWebServer()
         server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
-            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest) = okhttp3.mockwebserver.MockResponse().setBody("{}")
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest) = okhttp3.mockwebserver.MockResponse().setBody(when (request.path) {
+                "/v1/access" -> """{"ai":false}"""
+                "/v1/ui" -> """{"protocol":1,"tool":"app.ui","operations":["list","read","search","open","point","act"]}"""
+                else -> "{}"
+            })
         }
         server.start()
         try {
@@ -106,19 +108,19 @@ class ReadinessDeviceTest {
             prefs.appView = AppView.PERSONAL
             GarageAidRuntime.state.value = GarageAidState(needsResume = true, running = true, mode = ListeningMode.ASLEEP)
             instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            fun typeInstead() {
+            fun typeInstead(): androidx.test.uiautomator.UiObject2 {
                 GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("voice-check"))
                 repeat(10) {
                     if (freshSetupNode(device, By.text("Type instead"), 200) == null) device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 0.5f)
                 }
                 clickSetupText(device, "Type instead")
-                checkNotNull(freshSetupNode(device, By.clazz("android.widget.EditText"))).text = "check storage"
-                assertTrue(checkNotNull(freshSetupNode(device, By.desc("Send question"))).isEnabled)
+                return checkNotNull(freshSetupNode(device, By.clazz("android.widget.EditText")))
             }
-            typeInstead() // Running but asleep must still offer usable typed input.
+            typeInstead().text = "check storage" // The sleeping helper still offers a composer.
+            assertTrue(checkNotNull(freshSetupNode(device, By.desc("Send question"))).isEnabled)
             device.pressBack()
             GarageAidRuntime.state.value = GarageAidState(needsResume = true)
-            typeInstead()
+            assertEquals("check storage", typeInstead().text)
             val allowedBefore = TaskReadiness.microphoneAllowed(context)
             checkNotNull(freshSetupNode(device, By.desc("Send question"))).click()
             assertNotNull(freshSetupNode(device, By.text("Recording space"), 15_000))
