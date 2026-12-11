@@ -52,6 +52,29 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
     var window by remember(account,recordKey,before) { mutableStateOf(SavedReadingWindow()) }
     var comparison by remember(account,recordKey,comparisonKey) { mutableStateOf(SavedReadingWindow()) }
     var uploadRevision by remember(account,recordKey) { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    var deleteTarget by remember(account) { mutableStateOf<SavedReading?>(null) }
+    var deleting by remember(account) { mutableStateOf(false) }
+
+    fun deleteRecord(record: SavedReading) {
+        if(deleting || prefs.accountKey != account) return
+        deleting = true
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    check(prefs.accountKey == account) { "Account changed. Reopen this reading." }
+                    if(record.kind == SavedReadingKind.SNAPSHOT) captures.deleteSavedCapture(record.id)
+                    else telemetry.deleteSavedSession(record.id)
+                }
+                records = records.filter { it.key != record.key }
+                recordKey = null; section = ""; traceKey = null; comparisonKey = null
+                error = ""; retry++
+            } catch(e: Exception) {
+                currentCoroutineContext().ensureActive()
+                error = e.obdMessage("The reading could not be deleted. Try again.")
+            } finally { deleting = false; deleteTarget = null }
+        }
+    }
 
     LaunchedEffect(account,recordKey,active,retry) {
         try {
@@ -92,9 +115,9 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
     }
     val uiBase = UiFilesystem.basePath()
     UiLocation(if(recordKey == null) uiBase else "$uiBase/records/${recordKey!!.replace(':','-')}/${section.ifBlank { "summary" }}",
-        selected?.let { "${it.carLabel}; ${SavedReadingsModel.date(it.time)}; ${it.source}; ${it.kind.label}; saved evidence only." } ?: "Browse saved snapshots and recordings without acquisition.")
+        selected?.let { listOfNotNull(it.carLabel,it.time?.let { at -> SavedReadingsModel.date(at) },it.source,it.kind.label,"saved evidence only.").joinToString("; ") } ?: "Browse saved snapshots and recordings without acquisition.")
     UiDynamicDirectory("$uiBase/records","Saved records with their original car, time and source",records.map { record ->
-        UiDynamicEntry(record.key.replace(':','-'),"${record.carLabel} · ${SavedReadingsModel.date(record.time)}",record.summary,
+        UiDynamicEntry(record.key.replace(':','-'),listOfNotNull(record.carLabel,record.time?.let { SavedReadingsModel.date(it) }).joinToString(" · "),record.summary,
             JSONObject().put("key",record.key).put("kind",record.kind.name).put("source",record.source)) {
             recordKey = record.key; section = ""; traceKey = null
         }
@@ -102,9 +125,10 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
 
     RecoveryPage(::back,maxWidth = 840.dp) {
         Column(Modifier.fillMaxSize()) {
-            PageBar(pageTitle,::back,actions = if(recordKey == null) ({
-                GarageAidIconButton(R.drawable.ui_filter,if(filter.active) "Filter saved readings, filters applied" else "Filter saved readings",{ filtering = true })
-            }) else null)
+            PageBar(pageTitle,::back,actions = {
+                if(recordKey == null) GarageAidIconButton(R.drawable.ui_filter,if(filter.active) "Filter saved readings, filters applied" else "Filter saved readings",{ filtering = true })
+                else if(selected != null && section.isBlank()) TaskAction({ deleteTarget = selected },label = "Delete saved reading",enabled = !deleting && selected.state != "recording")
+            })
             LazyColumn(Modifier.weight(1f).fillMaxWidth(),state = if(recordKey == null) listState else detailState,
                 contentPadding = PaddingValues(horizontal = 24.dp,vertical = 16.dp),verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 if(error.isNotBlank()) item { Column(Modifier.padding(vertical = 12.dp)) {
@@ -114,10 +138,6 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
                 if(!loaded) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 if(recordKey == null) {
                     val visible = records.filter { filter.matches(it) }
-                    item { Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("${visible.size} saved ${if(visible.size == 1) "record" else "records"}",style = MaterialTheme.typography.labelLarge)
-                        Text("Newest first",style = MaterialTheme.typography.labelMedium,color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } }
                     if(filter.active) item { Surface(color = MaterialTheme.colorScheme.primaryContainer,shape = MaterialTheme.shapes.small) {
                         Row(Modifier.fillMaxWidth().padding(start = 12.dp),verticalAlignment = Alignment.CenterVertically) {
                             Text(listOfNotNull(records.firstOrNull { it.car == filterCar }?.carLabel?.takeIf { filterCar != "all" },
@@ -136,14 +156,14 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
                         if(filter.active) OutlinedButton(onClick = ::clearFilters) { Text("Clear filters") }
                     } }
                     visible.groupBy { SavedReadingsModel.group(it.time) }.forEach { (day,group) ->
-                        item(key = "day:$day") { Text(day,Modifier.padding(top = 24.dp,bottom = 8.dp),style = MaterialTheme.typography.labelLarge,color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        if(group.first().time != null) item(key = "day:$day") { Text(day,Modifier.padding(top = 24.dp,bottom = 8.dp),style = MaterialTheme.typography.labelLarge,color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         items(group,key = { it.key }) { record ->
                             Row(Modifier.fillMaxWidth().heightIn(min = 108.dp).clickable { recordKey = record.key; section = "" }
                                 .padding(vertical = 18.dp),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 GarageAidIcon(if(record.kind == SavedReadingKind.SNAPSHOT) R.drawable.ui_obd else R.drawable.ui_metrics_graph,modifier = Modifier.width(24.dp))
                                 Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(record.carName,style = MaterialTheme.typography.bodyLarge,fontWeight = FontWeight.Medium)
-                                    Text(listOfNotNull(record.year?.toString(),SavedReadingsModel.date(record.time,"HH:mm"),record.kind.label).joinToString(" · "),style = MaterialTheme.typography.labelMedium,color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(listOfNotNull(record.year?.toString(),record.time?.let { SavedReadingsModel.date(it,"HH:mm") },record.kind.label).joinToString(" · "),style = MaterialTheme.typography.labelMedium,color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(record.summary + if(record.simulator) " · Simulator data" else "",style = MaterialTheme.typography.labelMedium,
                                         color = if(record.state in setOf("interrupted","unavailable")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                                     if(record.state == "recording") Text("Recording",style = MaterialTheme.typography.labelMedium,color = MaterialTheme.colorScheme.primary)
@@ -153,12 +173,12 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
                             HorizontalDivider()
                         }
                     }
-                    if(visible.isNotEmpty()) item { Text("Each record keeps its original car, time and ECU source.",Modifier.padding(top = 24.dp),style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 } else if(selected == null) {
                     if(loaded) item { Text("This record is not available in the current account. Return to Saved readings.") }
                 } else {
                     val record = selected
                     item { SavedReadingContext(record,section.isNotBlank()) }
+                    if(record.state == "recording" && section.isBlank()) item { Text("Stop recording in Live metrics before deleting this reading.",style = MaterialTheme.typography.bodySmall) }
                     if(record.document == null) item { Text(record.summary,Modifier.padding(vertical = 16.dp)) }
                     else if(section.isBlank()) {
                         if(record.state == "interrupted") item { Text("Collection was interrupted. Missing replies remain unknown; the received evidence is kept.",Modifier.padding(vertical = 16.dp),color = MaterialTheme.colorScheme.error) }
@@ -187,8 +207,8 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
                             items(traces,key = { it.key }) { trace ->
                                 val value = ObdMetricsModel.current(trace,window.rows,null,window.held,emptyMap())
                                 SettingRow(R.drawable.ui_metrics_graph,trace.name,
-                                    (value.value?.let { "${ObdMetricsModel.formatted(trace.request,it)} ${ObdMetricsModel.unit(trace.request)}" } ?: value.label) +
-                                        " · ECU ${trace.ecu.ifBlank { "not recorded" }} · ${SavedReadingsModel.date(SavedReadingsModel.time(value.row),"HH:mm:ss")}",{ traceKey = trace.key })
+                                    listOfNotNull(value.value?.let { "${ObdMetricsModel.formatted(trace.request,it)} ${ObdMetricsModel.unit(trace.request)}" } ?: value.label,
+                                        "ECU ${trace.ecu.ifBlank { "not recorded" }}",SavedReadingsModel.time(value.row)?.let { SavedReadingsModel.date(it,"HH:mm:ss") }).joinToString(" · "),{ traceKey = trace.key })
                                 HorizontalDivider()
                             }
                         } else {
@@ -208,7 +228,7 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
                         item { Text("Compare the same car and reading type. Original ECU, protocol, decoder and units must match.",Modifier.padding(vertical = 16.dp),style = MaterialTheme.typography.bodyMedium) }
                         if(options.isEmpty()) item { Text(if(record.car == "unassigned") "The original car was not recorded. Unassigned records may be from different cars and are not paired automatically." else "No earlier record of this type is saved for this car.") }
                         else {
-                            item { SavedReadingChoice("Earlier reading",comparisonKey ?: "none",listOf("none" to "Choose an earlier reading") + options.map { it.key to "${it.carLabel} · ${SavedReadingsModel.date(it.time)}" }) { comparisonKey = it.takeIf { key -> key != "none" } } }
+                            item { SavedReadingChoice("Earlier reading",comparisonKey ?: "none",listOf("none" to "Choose an earlier reading") + options.map { it.key to listOfNotNull(it.carLabel,it.time?.let { at -> SavedReadingsModel.date(at) }).joinToString(" · ") }) { comparisonKey = it.takeIf { key -> key != "none" } } }
                             if(comparisonKey != null && !comparison.loaded) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                             if(comparison.loaded) {
                                 val pairs = if(window.held || comparison.held) emptyList() else ObdEvidenceComparison.pairs(comparison.rows,window.rows)
@@ -218,7 +238,7 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
                                         val request = now.optString("request")
                                         Text(ObdPlan.metrics.firstOrNull { it.request == request }?.name ?: request,style = MaterialTheme.typography.titleSmall)
                                         Text("Earlier: ${earlier.getJSONObject("reading").opt("value")} · Selected: ${now.getJSONObject("reading").opt("value")} ${ObdMetricsModel.unit(request)}")
-                                        Text("ECU ${now.optString("ecu")} · ${SavedReadingsModel.date(SavedReadingsModel.time(earlier))} → ${SavedReadingsModel.date(SavedReadingsModel.time(now))}",style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(listOfNotNull("ECU ${now.optString("ecu")}",SavedReadingsModel.time(earlier)?.let { "Earlier ${SavedReadingsModel.date(it)}" },SavedReadingsModel.time(now)?.let { "Selected ${SavedReadingsModel.date(it)}" }).joinToString(" · "),style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }; HorizontalDivider()
                                 }
                             }
@@ -251,12 +271,23 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
     if(filtering) SavedReadingsFilterDialog(filter,records,{ filtering = false },{ applied ->
         filterCar = applied.car; filterKind = applied.kind; filterPeriod = applied.period; filterState = applied.state; filtering = false
     })
+    deleteTarget?.let { record ->
+        AlertDialog(onDismissRequest = { if(!deleting) deleteTarget = null },title = { Text("Delete saved reading?") },text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(listOfNotNull(record.carLabel,record.time?.let { SavedReadingsModel.date(it) },record.kind.label,record.source).joinToString("\n"))
+                Text(if(record.kind == SavedReadingKind.SNAPSHOT) "Delete this snapshot from this device? This cannot be undone. Any uploaded server copy remains."
+                    else "Delete this recording, its samples and saved views from this device? This cannot be undone. Any server copy remains and will not be downloaded again on this device.")
+                if(deleting) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        },confirmButton = { TaskAction({ deleteRecord(record) },label = "Delete reading from device",enabled = !deleting) },
+            dismissButton = { TaskAction({ deleteTarget = null },label = "Cancel",enabled = !deleting) })
+    }
 }
 
 @Composable private fun SavedReadingContext(record: SavedReading, compact: Boolean) {
     Column(Modifier.fillMaxWidth().padding(vertical = 16.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(record.carLabel,style = MaterialTheme.typography.titleLarge)
-        Text(SavedReadingsModel.date(record.time),style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+        record.time?.let { Text(SavedReadingsModel.date(it),style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if(!compact) Text("${record.kind.label} · ${record.state.replaceFirstChar(Char::uppercase)}",style = MaterialTheme.typography.bodyMedium)
         Text("Original saved record · ${record.source}" + if(record.simulator) " · Simulator data" else "",style = MaterialTheme.typography.labelMedium,color = MaterialTheme.colorScheme.onSurfaceVariant)
     }; HorizontalDivider()

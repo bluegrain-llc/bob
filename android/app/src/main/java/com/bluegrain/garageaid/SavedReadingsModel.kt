@@ -33,9 +33,9 @@ internal object SavedReadingsModel {
     fun time(row: JSONObject?) = row?.optString("observed_at")?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
     fun date(time: Long?, pattern: String = "MMM d, yyyy · HH:mm:ss"): String = time?.let {
         DateTimeFormatter.ofPattern(pattern,Locale.US).withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(it))
-    } ?: "Time not recorded"
+    } ?: ""
     fun group(time: Long?, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): String {
-        val day = time?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() } ?: return "Time not recorded"
+        val day = time?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() } ?: return ""
         val label = DateTimeFormatter.ofPattern("MMM d, yyyy",Locale.US).format(day)
         return when(day) { today -> "Today · $label"; today.minusDays(1) -> "Yesterday · $label"; else -> label }
     }

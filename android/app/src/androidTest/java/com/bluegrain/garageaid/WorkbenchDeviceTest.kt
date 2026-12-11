@@ -171,7 +171,8 @@ class WorkbenchDeviceTest {
         assertEquals("Oil and filter replaced",store.load().jobs.single().entries.single().text)
         shot("job")
         navigate("configuration"); tap("App view"); tap("Personal")
-        navigate("worklog"); node(By.text("Annual service")); assertEquals(1,store.load().clients.size)
+        navigate("home"); node(By.text("Cars")); navigate("worklog")
+        assertFalse(device.hasObject(By.text("Annual service"))); assertEquals(1,store.load().clients.size)
         navigate("diagnostics"); node(By.text("Metrics")); shot("diagnostics")
         navigate("library"); node(By.text("Conversations")); shot("library")
     }
@@ -307,14 +308,14 @@ class WorkbenchDeviceTest {
         tap("Cars"); tap("Add car"); field("Make", "Honda")
         assertSharedToolbar(back = true); shot("toolbar-car-editor")
         node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
-        node(By.text("Maintenance history")); assertSharedToolbar(back = false)
+        node(By.text("Diagnostics")); assertSharedToolbar(back = false)
         tap("Cars"); node(By.text("Honda")); assertSharedToolbar(back = true)
-        device.pressBack(); node(By.text("Maintenance history"))
-        tap("Maintenance history"); tap("New record")
+        device.pressBack(); node(By.text("Diagnostics"))
+        prefs.appView = AppView.WORKSHOP; navigate("worklog"); tap("New job")
         field("Title / concern", "Retained toolbar draft")
         assertSharedToolbar(back = true)
         node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
-        node(By.text("Maintenance history"))
+        node(By.text("Worklog"))
         assertEquals("Retained toolbar draft", WorkshopStore(context,prefs.accountKey).load().draft("job:new").getString("title"))
         navigate("home"); tap("Settings"); tap("Voice & helper"); tap("Check voice")
         node(By.text("Check voice")); assertSharedToolbar(back = true); shot("toolbar-voice-check")
@@ -389,24 +390,22 @@ class WorkbenchDeviceTest {
         assertEquals(client.id, store.load().jobs.first { it.id == job.id }.clientId)
     }
 
-    @Test fun maintenanceCardsKeepWorkshopAssociationsAndUsePersonalActions() = fixture { prefs ->
-        tap("Personal"); navigate("worklog")
-        node(By.text("No maintenance records yet")); SystemClock.sleep(4500); shot("maintenance-empty")
+    @Test fun personalHidesWorkshopTasksWithoutDeletingWorkshopRecords() = fixture { prefs ->
+        tap("Personal")
         val store = WorkshopStore(context, prefs.accountKey)
         val client = WorkshopClient(UUID.randomUUID().toString(), "Avery Example")
         val job = WorkshopJob(UUID.randomUUID().toString(), "Annual service", client.id, "", "Completed")
         store.update { it.copy(clients = listOf(client), jobs = listOf(job)) }
-        node(By.text(job.title)); node(By.text("Completed · 0 entries"))
-        assertFalse(device.hasObject(By.textContains(client.name))); shot("maintenance-cards")
-        tap("Edit ${job.title}"); node(By.desc("Save record"))
-        assertFalse(device.hasObject(By.text("Client (optional)")))
-        field("Notes (optional)", "Service completed"); tap("Save record")
+        navigate("home"); node(By.text("Cars"))
+        for (label in listOf("Clients", "Worklog", "Maintenance history", "Adapters")) assertFalse(device.hasObject(By.text(label)))
+        assertFalse(UiCatalog.available(false).any { it.route in setOf("clients", "worklog", "adapters") })
+        navigate("worklog"); node(By.text("Cars")); assertFalse(device.hasObject(By.text(job.title)))
         assertEquals(client.id, store.load().jobs.single().clientId)
-        device.pressBack(); device.waitForIdle()
-        tap("Filter maintenance history"); tap("Open"); tap("Apply filters")
-        node(By.text("No records with this status"))
-        tap("New record"); field("Title / concern", "Next oil change"); tap("Save record")
-        assertEquals(2, store.load().jobs.size)
+        prefs.aiAccess = true
+        assertTrue(runCatching { WorkbenchActions.execute(context, prefs, "workshop.query", JSONObject().put("kind", "jobs"), "Show jobs") }.isFailure)
+        prefs.appView = AppView.WORKSHOP; navigate("worklog"); node(By.text(job.title))
+        assertEquals(1, store.load().clients.size); assertEquals(1, store.load().jobs.size)
+        shot("workshop-retained-after-personal")
     }
 
 }

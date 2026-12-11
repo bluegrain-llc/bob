@@ -136,6 +136,41 @@ The `dark-*` entries are the explicit dark scheme selected by the app appearance
 
 **The Semantic Color Rule.** Use `MaterialTheme.colorScheme` roles so both source schemes remain connected to the same components.
 
+## UI copy — binding owner rule
+
+Routine task screens show the content and actions needed for the task. Do not
+add redundant record totals, captions for a fixed default sort, boilerplate
+footers that repeat visible metadata, or an explanatory sentence when the title
+and content already establish the purpose. Show helper text only when it helps
+the user decide, act or recover.
+
+Do not add passive status-summary blocks for conditions that require no action
+on the current screen. The Adapter overview has no “Adapter access / Needs
+attention” or “Vehicle replies / Not tested this visit” block and no generic
+“Connection needs attention. Your saved settings are kept.” notice. Put specific
+failures and their recovery beside the affected control or operation. The
+required state on the single device-access button remains visible.
+
+Adapter settings take effect on selection or valid entry. There is no pending
+connection-change model, unsaved-changes notice, review of connection settings
+or separate Save/Apply step. Invalid partial text does not replace the last
+valid setting. Back retains settings already established. The Adapter overview
+contains Connection and Test vehicle connection; it has no direct “Read once”
+action or “Save a snapshot on this phone” explanation. A running operation can
+still expose its resume control. Android consent, pairing, tests and reads
+remain explicit; the mandatory first-run onboarding review is unchanged.
+
+Omit absent optional metadata from list summaries, including missing collection
+times, without substituting a fabricated value or leaving empty separators or
+headings. Keep available timestamps and original source labels. Preserve
+diagnostic unknown/incomplete states, actionable errors, consent, consequences
+and the mandatory illustrated setup explanations.
+
+Saved readings starts with filters when applied and the grouped records. It has
+no record-count row, “Newest first” caption, “Time not recorded” list heading or
+row placeholder, or “Each record keeps…” footer. Records without timestamps
+remain visible after dated records, without a date heading.
+
 ## Typography
 
 **Display Font:** No custom display face.
@@ -344,8 +379,11 @@ Clear preserve predictable list navigation. Record pages expose fault evidence,
 freeze frames, readiness, signals, source-compatible comparisons, coverage and
 honest running-cost input limits. Opening a record never acquires or uploads.
 Interpretation requires explicit upload consent for that exact snapshot, with
-status reconciliation after an uncertain result. Existing captures remain in
-place. See [Saved readings](docs/design/saved-readings.md).
+status reconciliation after an uncertain result. A trash action on the record
+summary opens confirmation for that exact local reading; server copies remain.
+Stopped recordings can be deleted with their samples and views, and a local
+tombstone prevents sync from restoring them. Browsing preserves existing captures.
+See [Saved readings](docs/design/saved-readings.md).
 
 The native Metrics menu exposes Selected metrics, Warm-up,
 Fuel & air and Electrical using the same full-width SettingRow navigation
@@ -408,7 +446,9 @@ monitoring. No car is a valid selection for finite reads and monitoring.
 
 This navigation replaces the conversation-first action strip described in earlier
 sections. Home is a task directory: Personal links to Cars, Diagnostics, Capture,
-Maintenance history, Library and Settings; Workshop adds Clients and uses Worklog.
+Library and Settings; Workshop adds Clients, Adapters and Worklog.
+The binding view specification is [docs/design/app-views.md](docs/design/app-views.md).
+Personal has no clients, worklog, jobs or renamed maintenance-history surface.
 There is no persistent bottom navigation or rail. The shared top bar provides
 the current title, Talk/Stop and a right-aligned Pin UI toggle. Back occupies
 the left side of this same bar. Settings uses the same Home row style as the
@@ -443,7 +483,7 @@ fields, light/dark themes and compact car roster remain the native visual system
 Workbench links use flat full-width rows with a title, supporting text and a
 trailing arrow. Home has no greeting, active-job list or New job action; Worklog
 owns job creation and review. Each task page has its own title and actions.
-Worklog and Personal maintenance history use compact outlined cards matching
+Workshop Worklog uses compact outlined cards matching
 Cars. A card opens the record; its pencil opens the existing editor. The action
 bar places the status filter before New job or New record on the right. Status
 changes apply only after Apply filters; Cancel keeps the current list filter.

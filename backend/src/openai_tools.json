@@ -1037,7 +1037,7 @@
     "function": {
       "type": "function",
       "name": "obd_guide",
-      "description": "Control the foreground dongle configuration guide one page per user question. Read current status for its exact token, page, allowed operations and listed device IDs. Navigation and edits affect only the draft. request_action proposes a visible control that the person must confirm; it never runs hardware operations or saves. No vehicle reads or uploads.",
+      "description": "Control the foreground dongle configuration guide one page per user question. Read current status for its exact token, page, allowed operations and listed device IDs. Explicitly requested valid settings take effect directly; there is no connection review or Save step. request_action proposes a visible hardware control that the person must confirm; it never runs hardware operations. No vehicle reads or uploads.",
       "strict": true,
       "parameters": {
         "type": "object",
@@ -1594,6 +1594,7 @@
               "configuration",
               "clients",
               "worklog",
+              "adapters",
               "tools",
               "metrics",
               "saved-scans",
@@ -1701,7 +1702,7 @@
     "function": {
       "type": "function",
       "name": "workshop_query",
-      "description": "Read local clients, jobs or a job\u2019s work entries without changing the visible screen. Clients are Workshop-only; id identifies job for entries.",
+      "description": "Read local clients, jobs or a job\u2019s work entries without changing the visible screen. Clients, jobs and entries are Workshop-only; id identifies job for entries.",
       "strict": true,
       "parameters": {
         "type": "object",

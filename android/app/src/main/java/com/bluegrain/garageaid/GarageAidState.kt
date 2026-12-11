@@ -166,7 +166,18 @@ class GarageAidPreferences(context: Context) {
     }
     internal var appView: AppView?
         get() = AppView.entries.firstOrNull { it.name == data.getString("app_view:$accountKey", null) }
-        set(value) { check(data.edit().putString("app_view:$accountKey", value?.name).commit()) }
+        set(value) {
+            if (value == appView) return
+            check(!ObdMonitoringService.sourceBusy) { "Stop the active vehicle recording before switching app views." }
+            check(currentAdapterSettings().usbPending == null) { "Review unresolved USB access before switching app views." }
+            val edit = data.edit()
+            retainAdapterSettings(edit)
+            val incoming = if (value == AppView.WORKSHOP) workshopAdapters.firstOrNull { it.id == selectedWorkshopAdapter }?.settings else
+                data.getString("obd_personal:$accountKey", null)?.let { DongleDraft.from(it) }
+            writeAdapterSettings(edit, (incoming ?: if (appView == null) currentAdapterSettings() else DongleDraft()).copy(wifiAcknowledged = false))
+            check(edit.putString("app_view:$accountKey", value?.name).commit())
+            releasePreviousAdapter(currentAdapterSettings())
+        }
     internal var aiAccess: Boolean
         get() = data.getBoolean("ai_access:$accountKey", false)
         set(value) { check(data.edit().putBoolean("ai_access:$accountKey", value).commit()) }
@@ -258,12 +269,89 @@ class GarageAidPreferences(context: Context) {
     internal var obdSetupDraft: String
         get() = data.getString("obd_setup:$accountKey", "").orEmpty()
         set(value) { check(data.edit().putString("obd_setup:$accountKey", value).commit()) }
-    internal fun saveObdConnection(draft: DongleDraft) {
-        val receipt = requireNotNull(draft.receipt)
-        check(data.edit().putString("obd_transport", receipt.transport)
-            .putString("obd_bluetooth_address", receipt.address).putString("obd_host", receipt.host)
-            .putInt("obd_port", receipt.port.toIntOrNull() ?: 35000).putInt("obd_usb_baud", receipt.baud)
-            .putString("obd_setup:$accountKey", draft.json().toString()).commit())
+    internal val obdUsbIdentity get() = DongleDraft.from(obdSetupDraft).usbSelected
+    internal val workshopAdapters: List<ObdAdapterRegistration>
+        get() = org.json.JSONArray(data.getString("obd_adapters:$accountKey", "[]")).let { rows ->
+            (0 until rows.length()).map { ObdAdapterRegistration.from(rows.getJSONObject(it)) }
+        }
+    internal val selectedWorkshopAdapter: String get() = data.getString("obd_adapter:$accountKey", "").orEmpty()
+    internal val obdScope: String get() = "$accountKey:${appView}:${if (appView == AppView.WORKSHOP) selectedWorkshopAdapter else "personal"}"
+    private fun currentAdapterSettings(): DongleDraft {
+        val active = DongleDraft(transport = if (obdTransport == "tcp" && obdHost.isBlank() && obdBluetoothAddress.isBlank()) "classic" else obdTransport, address = obdBluetoothAddress, host = obdHost,
+            port = obdPort.toString(), baud = obdUsbBaud)
+        val restored = DongleDraft.from(obdSetupDraft, active)
+        return if (runCatching { org.json.JSONObject(obdSetupDraft).optBoolean("direct_settings") }.getOrDefault(false)) restored
+        else restored.copy(transport = active.transport, address = active.address, host = active.host, port = active.port,
+            baud = active.baud, adapter = restored.receipt?.adapter.orEmpty(), receipt = null)
+    }
+    private fun releasePreviousAdapter(settings: DongleDraft) {
+        PhoneObdLink.releaseIfChanged(accountKey, if (settings.bluetooth) settings.address else "")
+    }
+    private fun writeAdapterSettings(edit: android.content.SharedPreferences.Editor, settings: DongleDraft) {
+        edit.putString("obd_transport", settings.transport).putString("obd_bluetooth_address", settings.address)
+            .putString("obd_host", settings.host).putInt("obd_port", settings.port.toIntOrNull() ?: 35000)
+            .putInt("obd_usb_baud", settings.baud).putString("obd_setup:$accountKey", settings.json().toString())
+    }
+    private fun retainAdapterSettings(edit: android.content.SharedPreferences.Editor, settings: DongleDraft = currentAdapterSettings()) {
+        if (appView == AppView.WORKSHOP) {
+            val rows = workshopAdapters.map { if (it.id == selectedWorkshopAdapter) it.copy(settings = settings) else it }
+            edit.putString("obd_adapters:$accountKey", org.json.JSONArray(rows.map { it.json() }).toString())
+        } else edit.putString("obd_personal:$accountKey", settings.json().toString())
+    }
+    internal fun applyObdConnection(settings: DongleDraft) {
+        val edit = data.edit()
+        writeAdapterSettings(edit, settings)
+        retainAdapterSettings(edit, settings)
+        check(edit.commit())
+        releasePreviousAdapter(settings)
+    }
+    internal fun migrateWorkshopAdapter() {
+        if (appView != AppView.WORKSHOP || data.contains("obd_adapters:$accountKey")) return
+        val current = currentAdapterSettings()
+        val configured = when (current.transport) {
+            "tcp" -> current.host.isNotBlank()
+            "usb" -> current.adapter.isNotBlank() || obdTransport == "usb"
+            else -> current.address.isNotBlank()
+        }
+        val edit = data.edit()
+        if (configured) {
+            val id = java.util.UUID.randomUUID().toString()
+            val row = ObdAdapterRegistration(id, current.adapter.ifBlank { DongleTransport.from(current.transport).title + " adapter" }, current)
+            edit.putString("obd_adapters:$accountKey", org.json.JSONArray().put(row.json()).toString()).putString("obd_adapter:$accountKey", id)
+            writeAdapterSettings(edit, current)
+        } else edit.putString("obd_adapters:$accountKey", "[]")
+        check(edit.commit())
+    }
+    internal fun registerWorkshopAdapter(name: String): String {
+        check(appView == AppView.WORKSHOP)
+        check(!ObdMonitoringService.sourceBusy) { "Stop the active vehicle recording before adding an adapter." }
+        check(currentAdapterSettings().usbPending == null) { "Review unresolved USB access before adding an adapter." }
+        require(name.trim().isNotEmpty() && name.trim().length <= 80)
+        val edit = data.edit()
+        retainAdapterSettings(edit)
+        // Use the retained current settings when assembling the new registry in the same commit.
+        val rows = workshopAdapters.map { if (it.id == selectedWorkshopAdapter) it.copy(settings = currentAdapterSettings()) else it }
+        val id = java.util.UUID.randomUUID().toString()
+        val fresh = DongleDraft()
+        edit.putString("obd_adapters:$accountKey", org.json.JSONArray((rows + ObdAdapterRegistration(id, name.trim(), fresh)).map { it.json() }).toString())
+            .putString("obd_adapter:$accountKey", id)
+        writeAdapterSettings(edit, fresh)
+        check(edit.commit())
+        releasePreviousAdapter(fresh)
+        return id
+    }
+    internal fun selectWorkshopAdapter(id: String) {
+        check(appView == AppView.WORKSHOP)
+        check(!ObdMonitoringService.sourceBusy) { "Stop the active vehicle recording before switching adapters." }
+        check(currentAdapterSettings().usbPending == null) { "Review unresolved USB access before switching adapters." }
+        val target = requireNotNull(workshopAdapters.firstOrNull { it.id == id })
+        if (id == selectedWorkshopAdapter) return
+        val edit = data.edit()
+        retainAdapterSettings(edit)
+        edit.putString("obd_adapter:$accountKey", id)
+        writeAdapterSettings(edit, target.settings.copy(wifiAcknowledged = false, page = DonglePage.OVERVIEW, backStack = emptyList(), status = "", error = false))
+        check(edit.commit())
+        releasePreviousAdapter(target.settings)
     }
     var obdTransport: String
         get() = data.getString("obd_transport", "tcp")?.takeIf { it in listOf("tcp", "classic", "ble", "usb") } ?: "tcp"

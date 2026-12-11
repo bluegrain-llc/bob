@@ -91,3 +91,11 @@ There is no confirmed customer testimonial, repair-accuracy benchmark, pricing c
 Hands-free operation and English speech/text are established product needs. Written answers and on-screen controls supplement spoken interaction; recovery instructions must remain understandable when audio is unavailable.
 
 A formal accessibility conformance target, additional interface languages and tablet-specific product requirements remain open decisions. Do not claim TalkBack, large-font or tablet coverage without checking the relevant build on those configurations.
+
+## App views
+
+Personal serves people working alone in their garage on their own cars, without
+clients or a worklog. Workshop serves workshops with varied cars and adapters,
+clients and a worklog. Workshop registers adapters once and switches between
+them; Personal keeps one Adapter flow. The binding capability matrix and
+acceptance requirements are in [docs/design/app-views.md](docs/design/app-views.md).

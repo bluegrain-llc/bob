@@ -21,11 +21,14 @@ STORY: Browse newest first, configure and apply car/type/date/state filters, ope
 one record, inspect its source-bounded evidence, and return to the filtered list.
 Opening retained data never starts collection or changes the original car.
 
-FIRST VIEWPORT: Saved readings app bar with Back and Filter; compact record count,
-then dated groups of flat rows with original car/year, time, type, useful content
+FIRST VIEWPORT: Saved readings app bar with Back and Filter, then dated groups
+of flat rows with original car/year, available time, type, useful content
 summary and an explicit interrupted state. No current-car picker or acquisition
 controls. The signature is the unchanged car/time/source context carried from a
 record into every evidence page. Small windows stack metadata, not swipe columns.
+Follow DESIGN.md's binding UI copy rule: no record-count row, fixed-sort caption,
+missing-time list placeholder or metadata-explanation footer. Undated records
+remain visible after dated groups without a date heading.
 
 FORM: Local extension of the established saved-session list and summary proposed
 in design/system-review. Keep its native component language; no new visual world.

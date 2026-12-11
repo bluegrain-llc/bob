@@ -33,6 +33,12 @@
       <div class="dialog-actions"><button type="button" id="reset-filters" class="text-button">Clear filters</button><div><button type="button" id="cancel-filters" class="text-button">Cancel</button><button type="submit" class="filled-button">Apply</button></div></div>
     </form>
   </dialog>
+  <dialog id="delete-reading" aria-labelledby="delete-title">
+    <h2 id="delete-title">Delete saved reading?</h2>
+    <p id="delete-context"></p>
+    <p>Delete this reading from this device? This cannot be undone. Any server copy remains.</p>
+    <div class="dialog-actions"><button type="button" id="cancel-delete" class="text-button">Cancel</button><button type="button" id="confirm-delete" class="filled-button">Delete reading</button></div>
+  </dialog>
   <div id="announcement" class="sr-only" role="status" aria-live="polite"></div>
 </body>
 </html>

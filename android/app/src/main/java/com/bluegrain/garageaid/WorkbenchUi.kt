@@ -28,7 +28,7 @@ import java.util.UUID
         else Text("How will you use GarageAid?", style = MaterialTheme.typography.headlineSmall)
         Text("Switch later in Settings → App view. Your saved data stays with you.")
         AppView.entries.forEach { view ->
-            PreferenceChoice(view.label, if(view == AppView.PERSONAL) "Your cars, diagnostics and maintenance history." else "Clients, their cars, jobs and detailed worklogs.", current == view) { choose(view) }
+            PreferenceChoice(view.label, if(view == AppView.PERSONAL) "Your own cars and garage tools." else "Adapters, cars, clients and a worklog.", current == view) { choose(view) }
         }
     }
     }
@@ -209,7 +209,10 @@ import java.util.UUID
                         WorkbenchRow("Cars", cars.firstOrNull { it.id == prefs.workingVehicleId }?.name ?: "Choose a car, or work without one") { navigate("vehicles") }
                         WorkbenchRow("Diagnostics", "Connect an adapter, read and review") { navigate("diagnostics") }
                         WorkbenchRow("Capture media", "Photos and video") { navigate("capture") }
-                        WorkbenchRow(if(workshop) "Worklog" else "Maintenance history", "Record findings, completed work and parts") { navigate("worklog") }
+                        if(workshop) {
+                            WorkbenchRow("Adapters", "Registered connections") { navigate("adapters") }
+                            WorkbenchRow("Worklog", "Record findings, completed work and parts") { navigate("worklog") }
+                        }
                         WorkbenchRow("Library", "Saved files and conversations") { navigate("library") }
                         WorkbenchRow("Settings", "App view, voice, camera and device access") { navigate("configuration") }
                     }
