@@ -8,12 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.ComposeUiTest
-import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.click
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.runEmptyComposeUiTest
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -74,10 +68,20 @@ class UiFilesystemDeviceTest {
         val (page,widget) = widget(prefs,name,type)
         return call(prefs,request("act",widget.getString("path"),revision=page.getString("revision"),action=action,value=value), userText)
     }
-    private fun await(test: () -> Boolean) {
+    private fun clickWhenReady(prefs: GarageAidPreferences, name: String, type: String? = null): JSONObject {
+        repeat(3) { attempt ->
+            try {
+                return act(prefs, name, type = type)
+            } catch (failure: IllegalStateException) {
+                if (attempt == 2 || failure.message?.startsWith("The UI changed.") != true) throw failure
+            }
+        }
+        error("Could not activate $name")
+    }
+    private fun await(message: String = "Native UI did not reach the expected state", test: () -> Boolean) {
         val end = SystemClock.uptimeMillis()+8000
         while(!test() && SystemClock.uptimeMillis()<end) Thread.sleep(50)
-        assertTrue("Native UI did not reach the expected state",test())
+        assertTrue(message, test())
     }
     private fun fixture(test: (GarageAidPreferences,MainActivity) -> Unit) {
         val storage = context.getSharedPreferences("garageaid",Context.MODE_PRIVATE)
@@ -199,15 +203,15 @@ class UiFilesystemDeviceTest {
         act(prefs,"Make","set_text","Honda","field")
         act(prefs,"Model","set_text","Civic","field")
         act(prefs,"Year","set_text","2020","field")
-        val (page,save) = widget(prefs,"Save car","button")
         val before = VehicleStore(context,prefs.accountKey).vehicles().size
+        val (page,save) = widget(prefs,"Save car","button")
         val point = call(prefs,request("point",save.getString("path"),revision=page.getString("revision")))
         assertTrue(point.getBoolean("highlighted")); assertFalse(point.getBoolean("changed"))
         assertEquals(before,VehicleStore(context,prefs.accountKey).vehicles().size)
         Thread.sleep(250)
         val dir = File(context.getExternalFilesDir(null),"ui-filesystem").apply { mkdirs() }
         assertTrue(device.takeScreenshot(File(dir,"point-save-car.png")))
-        val accepted = call(prefs,request("act",save.getString("path"),revision=page.getString("revision"),action="click"))
+        val accepted = clickWhenReady(prefs, "Save car", "button")
         assertTrue(accepted.getBoolean("accepted"))
         await { VehicleStore(context,prefs.accountKey).vehicles().size == before+1 }
         assertEquals("Civic",VehicleStore(context,prefs.accountKey).vehicles().last().model)
@@ -308,59 +312,45 @@ class UiFilesystemDeviceTest {
         assertTrue(opened.toString(),opened.getBoolean("opened"))
         assertNull("Discovering and opening metrics must never start acquisition",ObdMonitoringService.active.value)
     }
-    @OptIn(ExperimentalTestApi::class)
-    @Test fun uiFilesystemEveryOpenablePageAndSettingHasAWorkingNativeDestination() = runEmptyComposeUiTest {
-        fixture { prefs, _ -> checkNativeDestinations(prefs) }
-    }
-
-    @OptIn(ExperimentalTestApi::class)
-    private fun ComposeUiTest.checkNativeDestinations(prefs: GarageAidPreferences) {
-        fun clickWhenReady(name: String, type: String? = null): JSONObject {
-            repeat(3) { attempt ->
-                waitForIdle()
-                try {
-                    return act(prefs, name, type = type)
-                } catch (failure: IllegalStateException) {
-                    if (attempt == 2 || failure.message?.startsWith("The UI changed.") != true) throw failure
-                }
-            }
-            error("Could not activate $name")
-        }
+    @Test fun uiFilesystemEveryOpenablePageAndSettingHasAWorkingNativeDestination() = fixture { prefs, _ ->
         for(page in UiCatalog.available(false, context.usesPhoneActivities()).filter { (it.route.isNotEmpty() || it.setting.isNotEmpty()) && it.route != "app-view" }) {
             val result = call(prefs,request("open",page.path))
             assertTrue("${page.path}: $result",result.getBoolean("opened"))
-            waitForIdle()
+            val path = result.getString("current_path")
+            await("Missing native heading ${page.name} on ${page.path}") {
+                entries(call(prefs, request("search", path, query = page.name, by = "name"))).any {
+                    it.getString("name") == page.name && it.optBoolean("mounted") && it.optBoolean("visible")
+                }
+            }
             val children = entries(listing(prefs)).filter { it.optBoolean("mounted") }
-            assertTrue("Empty native page ${page.path}",children.isNotEmpty())
-            assertTrue("Missing native heading ${page.name} on ${page.path}: $children",
-                children.any { it.getString("name") == page.name })
+            assertTrue("Empty native page ${page.path}", children.isNotEmpty())
             val incomplete = children.filterNot { it.getString("path").startsWith('/') && it.getString("description").isNotBlank() }
             assertTrue("Incomplete widgets on ${page.path}: $incomplete", incomplete.isEmpty())
         }
         call(prefs,request("open","/settings/app-view"))
-        assertTrue(clickWhenReady("Workshop", "choice").getBoolean("accepted"))
+        assertTrue(clickWhenReady(prefs, "Workshop", "choice").getBoolean("accepted"))
         assertEquals("Selecting a view must remain a draft until Save", AppView.PERSONAL, prefs.appView)
-        assertTrue(clickWhenReady("Save changes").getBoolean("accepted"))
+        assertTrue(clickWhenReady(prefs, "Save changes").getBoolean("accepted"))
         assertEquals(AppView.WORKSHOP,prefs.appView)
         val bench = prefs.registerWorkshopAdapter("Bench Wi-Fi")
         prefs.applyObdConnection(DongleDraft(transport = "tcp", host = "192.168.0.10", port = "35001", adapter = "Wi-Fi OBD adapter"))
         val trolley = prefs.registerWorkshopAdapter("Trolley Bluetooth")
         assertFalse(UiCatalog.available(workshop = true).any { it.path == "/adapters" })
         assertTrue(call(prefs,request("open","/diagnostics")).getBoolean("opened"))
-        assertTrue(clickWhenReady("Adapters").getBoolean("accepted"))
-        waitForIdle()
+        assertTrue(clickWhenReady(prefs, "Adapters").getBoolean("accepted"))
         await { entries(listing(prefs)).any { it.optString("name") == "Trolley Bluetooth" && it.optString("state") == "In use" } }
         assertEquals(trolley, prefs.selectedWorkshopAdapter)
-        val selection = clickWhenReady("Bench Wi-Fi", "choice")
+        val selection = clickWhenReady(prefs, "Bench Wi-Fi", "choice")
         assertFalse(selection.getBoolean("accepted"))
         assertTrue(selection.getBoolean("requires_local_confirmation"))
-        onNodeWithText("Bench Wi-Fi").performTouchInput { click() }
+        val row = device.wait(Until.findObject(By.textContains("Bench Wi-Fi").pkg(context.packageName)), 8000)
+        assertNotNull("The registered adapter should be available to tap", row)
+        row.click()
         await { prefs.selectedWorkshopAdapter == bench }
         assertEquals("192.168.0.10", prefs.obdHost)
         assertFalse(DongleDraft.from(prefs.obdSetupDraft).wifiAcknowledged)
         assertTrue(call(prefs,request("open","/clients")).getBoolean("opened"))
-        waitForIdle()
-        assertTrue(entries(listing(prefs)).any { it.getString("name") == "Add client" })
+        await { entries(listing(prefs)).any { it.getString("name") == "Add client" } }
         assertNull(ObdMonitoringService.active.value)
     }
 
