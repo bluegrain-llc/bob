@@ -92,8 +92,9 @@ import java.time.format.FormatStyle
             confirmRemoval = false
             run {
                 check(ObdMonitoringService.active.value == null) { "Stop monitoring before removing knowledge." }
-                withContext(Dispatchers.IO) { store.remove(car) }
-                state.status = "Download removed. Saved readings and car details are kept."
+                val cleared = withContext(Dispatchers.IO) { store.remove(car) }
+                state.status = if (cleared) "Download removed. Saved readings and car details are kept."
+                    else "Download removed. Some offline files could not be cleared."
             }
         }, label = "Remove download", primary = false) },
         dismissButton = { TaskAction(onClick = { confirmRemoval = false }, label = "Cancel", primary = false) },

@@ -127,6 +127,12 @@ internal class LocalMediaCapture(
                 mic.start()
                 prefs.pinRecordingCamera(camera)
                 recording = true; startedAt = SystemClock.elapsedRealtime()
+                runCatching {
+                    val session = prefs.selectedDialog
+                    if (prefs.recoveries().any { it.task == RecoveryTask.STORAGE && it.session == session && !it.reviewed }) {
+                        prefs.reviewRecoveries(RecoveryTask.STORAGE, session)
+                    }
+                }
                 next.reportRecording(assistant = false)
                 message = "Recording video with audio"
                 audio = scope.launch(Dispatchers.IO) {

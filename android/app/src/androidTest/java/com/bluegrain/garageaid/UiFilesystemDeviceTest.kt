@@ -86,6 +86,7 @@ class UiFilesystemDeviceTest {
             account = prefs.accountKey
             prefs.aiAccess = true; prefs.appView = AppView.PERSONAL; prefs.helperName = "Sam"
             prefs.setConfiguredCamera("camera:0"); prefs.finishSetup()
+            InstrumentationRegistry.getArguments().getString("appStorageScreenshot")?.let { prefs.appearance = it }
             GarageAidRuntime.state.value = GarageAidState(needsResume=true)
             activity = instrumentation.startActivitySync(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as MainActivity
             await { UiFilesystem.summary(prefs).getString("current_path") == "/home" }
@@ -101,6 +102,35 @@ class UiFilesystemDeviceTest {
             server.shutdown()
         }
     }
+    @Test fun appStorageReportsUsageAndKeepsCleanupAndRecordingSeparate() = fixture { prefs, _ ->
+        fun expect(path: String) = await { UiFilesystem.summary(prefs).getString("current_path") == path }
+        fun click(selector: BySelector) = checkNotNull(device.wait(Until.findObject(selector.pkg(context.packageName)), 5000)).click()
+        val file = File.createTempFile("app-storage-fixture-", ".tmp", context.cacheDir).apply { writeText("temporary file") }
+        try {
+            assertTrue((appStorageUsage(context, prefs, prefs.accountKey).total ?: 0) > 0)
+            assertTrue(call(prefs, request("open", "/settings/recording-space")).getBoolean("opened"))
+            expect("/settings/app-storage")
+            await { device.hasObject(By.text("Used by GarageAid")) }
+            assertFalse(device.hasObject(By.desc("Start recording")))
+            InstrumentationRegistry.getArguments().getString("appStorageScreenshot")?.let { theme ->
+                device.waitForIdle()
+                device.takeScreenshot(File(context.getExternalFilesDir(null), "app-storage-$theme.png"))
+            }
+            click(By.desc("Cache"))
+            expect("/settings/app-storage/cache")
+            click(By.text("Clear cache"))
+            await { device.hasObject(By.text("Clear cache?")) }
+            click(By.text("Cancel"))
+            assertTrue(file.exists())
+            device.pressBack()
+            expect("/settings/app-storage")
+            click(By.desc("Recording limits"))
+            expect("/settings/video-limits")
+            click(By.desc("Back"))
+            expect("/settings/app-storage")
+        } finally { file.delete() }
+    }
+
     @Test fun toolbarOpensTheParentWhileAndroidBackReturnsToThePreviousScreen() = fixture { prefs, _ ->
         fun expect(path: String) = await { UiFilesystem.summary(prefs).getString("current_path") == path }
         fun open(path: String) {

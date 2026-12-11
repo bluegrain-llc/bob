@@ -49,7 +49,7 @@ internal class HeadsetSource(private val context: Context, override val id: Stri
             check(bounds.outWidth > 0 && bounds.outHeight > 0 && bounds.outWidth.toLong() * bounds.outHeight <= 6_000_000) { "The headset sent an invalid photo" }
             return VisualFrame(bytes, Instant.now().toString(), id, bounds.outWidth, bounds.outHeight)
         }
-        val temp = File.createTempFile("headset-photo-", ".jpg", context.cacheDir)
+        val temp = AppCache.createTemporaryFile(context.cacheDir, "headset-photo-", ".jpg")
         try {
             camera.connection.connect()
             val before = camera.inventory()
@@ -63,7 +63,7 @@ internal class HeadsetSource(private val context: Context, override val id: Stri
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
             check(bounds.outWidth > 0 && bounds.outHeight > 0 && bounds.outWidth.toLong() * bounds.outHeight <= 64_000_000) { "The headset sent an invalid photo" }
             return VisualFrame(bytes, instant, id, bounds.outWidth, bounds.outHeight)
-        } finally { temp.delete() }
+        } finally { AppCache.release(temp) }
     }
     override fun close() = camera.close()
 }

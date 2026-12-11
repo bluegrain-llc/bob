@@ -5,7 +5,6 @@ import android.os.*
 import com.bluegrain.obdscript.Json
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
-import java.io.File
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.security.MessageDigest
@@ -106,14 +105,14 @@ internal class ObdScriptLink(private val context: Context, private val connector
                 "obd" + UUID.randomUUID().toString().replace("-", ""), context.mainExecutor, connection)
             check(bound) { "Script service could not bind" }
             val remote = withTimeout(5000) { connected.await() }
-            val file = File.createTempFile("obd-script-", ".json", context.cacheDir)
+            val file = AppCache.createTemporaryFile(context.cacheDir, "obd-script-", ".json")
             try {
                 file.outputStream().use { it.write(payload); it.fd.sync() }
                 ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
                     remote.start(fd, digest, generation, callback)
                 }
                 withTimeout(5000) { check(signals.receive() == "[]") }
-            } finally { file.delete() }
+            } finally { AppCache.release(file) }
         } catch (error: Throwable) { close(); throw error }
     }
     private fun turn(method: String, data: Map<String, Any?>) {

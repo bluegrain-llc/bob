@@ -2,6 +2,11 @@
   "schema_version": 1,
   "files": [
     {
+      "source": "AppStorageUi.kt",
+      "page": "/settings/app-storage",
+      "widgets": 46
+    },
+    {
       "source": "AssistantNameInput.kt",
       "page": "/settings/helper-name",
       "widgets": 10
@@ -44,7 +49,7 @@
     {
       "source": "MainActivity.kt",
       "page": "/shared",
-      "widgets": 84
+      "widgets": 86
     },
     {
       "source": "MediaCaptureUi.kt",
@@ -99,7 +104,7 @@
     {
       "source": "RecoveryUi.kt",
       "page": "/shared",
-      "widgets": 21
+      "widgets": 13
     },
     {
       "source": "SavedCaptureTransfer.kt",
@@ -153,6 +158,512 @@
     }
   ],
   "definitions": [
+    {
+      "path": "/settings/app-storage/definitions/appstoragepage/used-by-garageaid~f6d94ce03978",
+      "name": "Used by GarageAid",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Used by GarageAid. Native text in AppStoragePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "f6d94ce03978"
+    },
+    {
+      "path": "/settings/app-storage/definitions/appstoragepage/checking-unavailable~3d344d25dba8",
+      "name": "Checking… / Unavailable",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Checking… / Unavailable. Native text in AppStoragePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "3d344d25dba8"
+    },
+    {
+      "path": "/settings/app-storage/definitions/appstoragepage/free-on-this-phone~b432b9fc7bf5",
+      "name": "Free on this phone",
+      "type": "definition",
+      "widget_type": "container",
+      "description": "Free on this phone. Native container in AppStoragePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "b432b9fc7bf5"
+    },
+    {
+      "path": "/settings/app-storage/definitions/appstoragepage/open-storage-in-android-settings-to-check-phone-space~acb7ede53515",
+      "name": "Open Storage in Android Settings to check phone space.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Open Storage in Android Settings to check phone space.. Native text in AppStoragePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "acb7ede53515"
+    },
+    {
+      "path": "/settings/app-storage/definitions/appstoragepage/recording-limits-dynamic-sec-dynamic-mib-per-video~ea61fe952a56",
+      "name": "Recording limits / {dynamic} sec · {dynamic} MiB per video",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Recording limits / {dynamic} sec · {dynamic} MiB per video. Native button in AppStoragePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "ea61fe952a56"
+    },
+    {
+      "path": "/settings/app-storage/definitions/storagebreakdown/canvas~04b4ecdf6bae",
+      "name": "Canvas",
+      "type": "definition",
+      "widget_type": "graph",
+      "description": "Canvas. Native graph in StorageBreakdown; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "04b4ecdf6bae"
+    },
+    {
+      "path": "/settings/app-storage/definitions/storagerow/clickable~3f75f4a53812",
+      "name": "clickable",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "clickable. Native button in StorageRow; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "3f75f4a53812"
+    },
+    {
+      "path": "/settings/app-storage/definitions/storagerow/canvas~c50e525dc4df",
+      "name": "Canvas",
+      "type": "definition",
+      "widget_type": "graph",
+      "description": "Canvas. Native graph in StorageRow; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "c50e525dc4df"
+    },
+    {
+      "path": "/settings/app-storage/definitions/storagerow/text~b3c70c148206",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in StorageRow; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "b3c70c148206"
+    },
+    {
+      "path": "/settings/app-storage/definitions/storagerow/text~86e03a48f2dc",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in StorageRow; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "86e03a48f2dc"
+    },
+    {
+      "path": "/settings/app-storage/definitions/storagerow/text~b765c9fe6a13",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in StorageRow; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "b765c9fe6a13"
+    },
+    {
+      "path": "/settings/app-storage/definitions/storagewarning/surface~4e2a609ccd4d",
+      "name": "Surface",
+      "type": "definition",
+      "widget_type": "container",
+      "description": "Surface. Native container in StorageWarning; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "4e2a609ccd4d"
+    },
+    {
+      "path": "/settings/app-storage/definitions/storagewarning/text~7a451aaaae5d",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in StorageWarning; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "7a451aaaae5d"
+    },
+    {
+      "path": "/capture/definitions/recordingstoragepage/free-on-this-phone-space-available-let-storagesize~a62d96334896",
+      "name": "Free on this phone · ${space.available?.let(::storageSize) ?: ",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Free on this phone · ${space.available?.let(::storageSize) ?: . Native text in RecordingStoragePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "a62d96334896"
+    },
+    {
+      "path": "/capture/definitions/recordingstoragepage/estimated-space-to-record-dynamic~ceb7158d1e4f",
+      "name": "Estimated space to record · {dynamic}",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Estimated space to record · {dynamic}. Native text in RecordingStoragePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "ceb7158d1e4f"
+    },
+    {
+      "path": "/capture/definitions/recordingstoragepage/app-storage-manage-space-used-by-garageaid~1356569a8dbf",
+      "name": "App storage / Manage space used by GarageAid",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "App storage / Manage space used by GarageAid. Native button in RecordingStoragePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "1356569a8dbf"
+    },
+    {
+      "path": "/capture/definitions/recordingstoragepage/review-saved-media-open-android-files~e0c4baf21987",
+      "name": "Review saved media / Open Android Files",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Review saved media / Open Android Files. Native button in RecordingStoragePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "e0c4baf21987"
+    },
+    {
+      "path": "/capture/definitions/recordingstoragepage/check-space-again~362ced81c437",
+      "name": "Check space again",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Check space again. Native button in RecordingStoragePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "362ced81c437"
+    },
+    {
+      "path": "/capture/definitions/recordingstoragepage/check-space-again~6e21351ff50d",
+      "name": "Check space again",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Check space again. Native text in RecordingStoragePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "6e21351ff50d"
+    },
+    {
+      "path": "/capture/definitions/recordingstoragepage/open-video-viewfinder~3a09adc6be82",
+      "name": "Open video viewfinder",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Open video viewfinder. Native button in RecordingStoragePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "3a09adc6be82"
+    },
+    {
+      "path": "/capture/definitions/recordingstoragepage/open-video-viewfinder~bb171c956b59",
+      "name": "Open video viewfinder",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Open video viewfinder. Native text in RecordingStoragePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "bb171c956b59"
+    },
+    {
+      "path": "/settings/app-storage/cache/definitions/storagecachepage/clear-cache-clear-temporary-files-saved-work-and-offline-downloads-sta~30870773cd3f",
+      "name": "Clear cache? / Clear temporary files. Saved work and offline downloads stay on this phone. / Clear cache",
+      "type": "definition",
+      "widget_type": "page",
+      "description": "Clear temporary files on this phone.",
+      "open_path": "/settings/app-storage/cache",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "30870773cd3f"
+    },
+    {
+      "path": "/settings/app-storage/cache/definitions/storagecachepage/clear-cache~20cb761738ae",
+      "name": "Clear cache?",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Clear cache?. Native text in StorageCachePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/cache",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "20cb761738ae"
+    },
+    {
+      "path": "/settings/app-storage/cache/definitions/storagecachepage/clear-temporary-files-saved-work-and-offline-downloads-stay-on-this-ph~9f00408abf0f",
+      "name": "Clear temporary files. Saved work and offline downloads stay on this phone.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Clear temporary files. Saved work and offline downloads stay on this phone.. Native text in StorageCachePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/cache",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "9f00408abf0f"
+    },
+    {
+      "path": "/settings/app-storage/cache/definitions/storagecachepage/clear-cache~ac948be587ec",
+      "name": "Clear cache",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Clear temporary files on this phone.",
+      "open_path": "/settings/app-storage/cache",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "ac948be587ec"
+    },
+    {
+      "path": "/settings/app-storage/cache/definitions/storagecachepage/clear-cache~b80e8f0804f0",
+      "name": "Clear cache",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Clear cache. Native text in StorageCachePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/cache",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "b80e8f0804f0"
+    },
+    {
+      "path": "/settings/app-storage/cache/definitions/storagecachepage/cancel~df15ec638719",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in StorageCachePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/cache",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "df15ec638719"
+    },
+    {
+      "path": "/settings/app-storage/cache/definitions/storagecachepage/cancel~894af59a9086",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Cancel. Native text in StorageCachePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/cache",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "894af59a9086"
+    },
+    {
+      "path": "/settings/app-storage/cache/definitions/storagecachepage/could-not-check-temporary-files~db9cddb95e6f",
+      "name": "Could not check temporary files.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Could not check temporary files.. Native text in StorageCachePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/cache",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "db9cddb95e6f"
+    },
+    {
+      "path": "/settings/app-storage/cache/definitions/storagecachepage/clear-cache~78f877c8157a",
+      "name": "Clear cache",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Clear cache. Native button in StorageCachePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/cache",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "78f877c8157a"
+    },
+    {
+      "path": "/settings/app-storage/cache/definitions/storagecachepage/clear-cache~b80e8f0804f0-1",
+      "name": "Clear cache",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Clear cache. Native text in StorageCachePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/cache",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "b80e8f0804f0"
+    },
+    {
+      "path": "/settings/app-storage/cache/definitions/storagecachepage/text~0649ae185e50",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in StorageCachePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/cache",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "0649ae185e50"
+    },
+    {
+      "path": "/settings/app-storage/downloads/definitions/storagedownloadspage/remove-download-for-dynamic-dynamic-this-removes-the-offline-package-a~8fe455e5bca0",
+      "name": "Remove download for {dynamic} {dynamic}? / This removes the offline package and stops its automatic updates. Your car and saved readings stay available. / Remove download",
+      "type": "definition",
+      "widget_type": "page",
+      "description": "Remove this car’s offline package.",
+      "open_path": "/settings/app-storage/downloads",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "8fe455e5bca0"
+    },
+    {
+      "path": "/settings/app-storage/downloads/definitions/storagedownloadspage/remove-download-for-dynamic-dynamic~ef4bced01d98",
+      "name": "Remove download for {dynamic} {dynamic}?",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Remove download for {dynamic} {dynamic}?. Native text in StorageDownloadsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/downloads",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "ef4bced01d98"
+    },
+    {
+      "path": "/settings/app-storage/downloads/definitions/storagedownloadspage/this-removes-the-offline-package-and-stops-its-automatic-updates-your-~f975c661b8c5",
+      "name": "This removes the offline package and stops its automatic updates. Your car and saved readings stay available.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "This removes the offline package and stops its automatic updates. Your car and saved readings stay available.. Native text in StorageDownloadsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/downloads",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "f975c661b8c5"
+    },
+    {
+      "path": "/settings/app-storage/downloads/definitions/storagedownloadspage/remove-download~f1e0efcc57c0",
+      "name": "Remove download",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Remove this car’s offline package.",
+      "open_path": "/settings/app-storage/downloads",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "f1e0efcc57c0"
+    },
+    {
+      "path": "/settings/app-storage/downloads/definitions/storagedownloadspage/remove-download~759c564bcf85",
+      "name": "Remove download",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Remove download. Native text in StorageDownloadsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/downloads",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "759c564bcf85"
+    },
+    {
+      "path": "/settings/app-storage/downloads/definitions/storagedownloadspage/cancel~1b483addcd0d",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in StorageDownloadsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/downloads",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "1b483addcd0d"
+    },
+    {
+      "path": "/settings/app-storage/downloads/definitions/storagedownloadspage/cancel~94272ceee185",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Cancel. Native text in StorageDownloadsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/downloads",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "94272ceee185"
+    },
+    {
+      "path": "/settings/app-storage/downloads/definitions/storagedownloadspage/could-not-read-offline-downloads~b093c902881e",
+      "name": "Could not read offline downloads.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Could not read offline downloads.. Native text in StorageDownloadsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/downloads",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "b093c902881e"
+    },
+    {
+      "path": "/settings/app-storage/downloads/definitions/storagedownloadspage/no-offline-downloads-for-this-account~5ee2901be8b4",
+      "name": "No offline downloads for this account.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No offline downloads for this account.. Native text in StorageDownloadsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/downloads",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "5ee2901be8b4"
+    },
+    {
+      "path": "/settings/app-storage/downloads/definitions/storagedownloadspage/dynamic-dynamic~9820c69c92b8",
+      "name": "{dynamic} {dynamic}",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "{dynamic} {dynamic}. Native text in StorageDownloadsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/downloads",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "9820c69c92b8"
+    },
+    {
+      "path": "/settings/app-storage/downloads/definitions/storagedownloadspage/dynamic-can-be-freed~be3b1d515d35",
+      "name": "{dynamic} can be freed",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "{dynamic} can be freed. Native text in StorageDownloadsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/downloads",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "be3b1d515d35"
+    },
+    {
+      "path": "/settings/app-storage/downloads/definitions/storagedownloadspage/remove-download-for-dynamic-dynamic~00f6910c036f",
+      "name": "Remove download for {dynamic} {dynamic}",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Remove download for {dynamic} {dynamic}. Native button in StorageDownloadsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/downloads",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "00f6910c036f"
+    },
+    {
+      "path": "/settings/app-storage/downloads/definitions/storagedownloadspage/stop-monitoring-before-removing-downloads~98fe1f6224c3",
+      "name": "Stop monitoring before removing downloads.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Stop monitoring before removing downloads.. Native text in StorageDownloadsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/downloads",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "98fe1f6224c3"
+    },
+    {
+      "path": "/settings/app-storage/downloads/definitions/storagedownloadspage/text~68cc0edd44b0",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in StorageDownloadsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/downloads",
+      "mounted": false,
+      "source": "AppStorageUi.kt",
+      "definition_id": "68cc0edd44b0"
+    },
     {
       "path": "/settings/helper-name/definitions/assistantnameinput/you-ll-say-this-name-before-voice-commands-one-or-two-syllables-are-qu~f4277e13ba02",
       "name": "You’ll say this name before voice commands. One or two syllables are quicker to say and easier to repeat while you work.",
@@ -583,7 +1094,7 @@
       "definition_id": "82e9667f1e9d"
     },
     {
-      "path": "/cars/definitions/carknowledgepanel/remove-knowledge-for-dynamic-remove-this-car-s-download-and-automatic-~7bf3e523c9e9",
+      "path": "/cars/definitions/carknowledgepanel/remove-knowledge-for-dynamic-remove-this-car-s-download-and-automatic-~fc9b180f31ed",
       "name": "Remove knowledge for {dynamic}? / Remove this car's download and automatic update subscription. Your car, readings and issue drafts stay saved. Later diagnostic use can download knowledge again. / Remove download",
       "type": "definition",
       "widget_type": "page",
@@ -591,7 +1102,7 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "CarKnowledgeUi.kt",
-      "definition_id": "7bf3e523c9e9"
+      "definition_id": "fc9b180f31ed"
     },
     {
       "path": "/cars/definitions/carknowledgepanel/remove-knowledge-for-dynamic~5bd50147ce12",
@@ -616,7 +1127,7 @@
       "definition_id": "966f7c88cc96"
     },
     {
-      "path": "/cars/definitions/carknowledgepanel/remove-download~b24ef1da138b",
+      "path": "/cars/definitions/carknowledgepanel/remove-download~ae1117980fc5",
       "name": "Remove download",
       "type": "definition",
       "widget_type": "button",
@@ -624,7 +1135,7 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "CarKnowledgeUi.kt",
-      "definition_id": "b24ef1da138b"
+      "definition_id": "ae1117980fc5"
     },
     {
       "path": "/cars/definitions/carknowledgepanel/cancel~6741ff5d2d2f",
@@ -2013,7 +2524,7 @@
       "definition_id": "cb3c600388fc"
     },
     {
-      "path": "/home/definitions/garageaidscreen/finish-browse-saved-files-type-a-question~0f4b53dbc25c",
+      "path": "/home/definitions/garageaidscreen/finish-browse-saved-files-type-a-question~a47633ec4126",
       "name": "Finish / Browse saved files / Type a question",
       "type": "definition",
       "widget_type": "container",
@@ -2021,7 +2532,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "0f4b53dbc25c"
+      "definition_id": "a47633ec4126"
     },
     {
       "path": "/home/definitions/garageaidscreen/dynamic-sleep-dynamic-wake-up~28f20ec399a8",
@@ -2574,15 +3085,15 @@
       "definition_id": "38476ba97f29"
     },
     {
-      "path": "/settings/video-limits/definitions/settingsheet/duration-dynamic-seconds~37560f51ba3a",
-      "name": "Duration: {dynamic} seconds",
+      "path": "/settings/video-limits/definitions/settingsheet/maximum-duration-dynamic-seconds~ce31733b94b4",
+      "name": "Maximum duration · {dynamic} seconds",
       "type": "definition",
       "widget_type": "text",
-      "description": "Duration: {dynamic} seconds. Native text in SettingSheet; inspect the mounted page for its current state and exact instance.",
+      "description": "Maximum duration · {dynamic} seconds. Native text in SettingSheet; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/video-limits",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "37560f51ba3a"
+      "definition_id": "ce31733b94b4"
     },
     {
       "path": "/settings/video-limits/definitions/settingsheet/duration~39cae062aed9",
@@ -2596,26 +3107,48 @@
       "definition_id": "39cae062aed9"
     },
     {
-      "path": "/settings/video-limits/definitions/settingsheet/file-size-dynamic-mb~ea9b8819b8b5",
-      "name": "File size: {dynamic} MB",
+      "path": "/settings/video-limits/definitions/settingsheet/maximum-file-size-dynamic-mib~763f79cd9220",
+      "name": "Maximum file size · {dynamic} MiB",
       "type": "definition",
       "widget_type": "text",
-      "description": "File size: {dynamic} MB. Native text in SettingSheet; inspect the mounted page for its current state and exact instance.",
+      "description": "Maximum file size · {dynamic} MiB. Native text in SettingSheet; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/video-limits",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "ea9b8819b8b5"
+      "definition_id": "763f79cd9220"
     },
     {
-      "path": "/settings/video-limits/definitions/settingsheet/file-size~f85eeb5f9339",
+      "path": "/settings/video-limits/definitions/settingsheet/file-size~0f3192b6e736",
       "name": "File size",
       "type": "definition",
       "widget_type": "slider",
-      "description": "Set maximum video recording size from 5 to 200 megabytes. Save changes keeps the change.",
+      "description": "Set maximum video recording size from 5 to 200 MiB. Save changes keeps the change.",
       "open_path": "/settings/video-limits",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "f85eeb5f9339"
+      "definition_id": "0f3192b6e736"
+    },
+    {
+      "path": "/settings/definitions/settingsheet/estimated-space-needed-dynamic~06d2a30ef450",
+      "name": "Estimated space needed · {dynamic}",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Estimated space needed · {dynamic}. Native text in SettingSheet; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "06d2a30ef450"
+    },
+    {
+      "path": "/settings/definitions/settingsheet/recording-needs-room-for-temporary-audio-and-video-files-while-it-save~2617a17d134b",
+      "name": "Recording needs room for temporary audio and video files while it saves the final video.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Recording needs room for temporary audio and video files while it saves the final video.. Native text in SettingSheet; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "2617a17d134b"
     },
     {
       "path": "/settings/definitions/settingsheet/wait-for-the-current-action-to-finish~a55ad7d6cd04",
@@ -2651,7 +3184,7 @@
       "definition_id": "bd66f6325e8b"
     },
     {
-      "path": "/settings/definitions/settingsheet/tts~299848a48320",
+      "path": "/settings/definitions/settingsheet/tts~b88c097e1e19",
       "name": "tts",
       "type": "definition",
       "widget_type": "button",
@@ -2659,7 +3192,7 @@
       "open_path": "/settings",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "299848a48320"
+      "definition_id": "b88c097e1e19"
     },
     {
       "path": "/settings/definitions/settingsheet/cancel~e76cec16c785",
@@ -2937,7 +3470,7 @@
       "definition_id": "925865814fa3"
     },
     {
-      "path": "/capture/definitions/mediacapturescreen/stop-recording-start-recording~3b99fbaa6949",
+      "path": "/capture/definitions/mediacapturescreen/stop-recording-start-recording~49b788e62b3e",
       "name": "Stop recording / Start recording",
       "type": "definition",
       "widget_type": "button",
@@ -2945,7 +3478,7 @@
       "open_path": "/capture",
       "mounted": false,
       "source": "MediaCaptureUi.kt",
-      "definition_id": "3b99fbaa6949"
+      "definition_id": "49b788e62b3e"
     },
     {
       "path": "/capture/definitions/mediacapturescreen/video-includes-microphone-audio-leaving-this-screen-stops-and-saves-th~4eecb1af1805",
@@ -3091,7 +3624,7 @@
       "definition_id": "22ee5c54c9e7"
     },
     {
-      "path": "/capture/video/definitions/phonevideoviewfinder/dynamic-on-this-phone~9e2a130c1aed",
+      "path": "/capture/video/definitions/phonevideoviewfinder/dynamic-on-this-phone~05a5ff19a27e",
       "name": "{dynamic} on this phone.",
       "type": "definition",
       "widget_type": "button",
@@ -3099,7 +3632,7 @@
       "open_path": "/capture/video",
       "mounted": false,
       "source": "MediaCaptureUi.kt",
-      "definition_id": "9e2a130c1aed"
+      "definition_id": "05a5ff19a27e"
     },
     {
       "path": "/capture/video/definitions/phonevideoviewfinder/text~fb617f986cdb",
@@ -8292,94 +8825,6 @@
       "mounted": false,
       "source": "RecoveryUi.kt",
       "definition_id": "027b3c5a6028"
-    },
-    {
-      "path": "/home/definitions/storagerecovery/vertical-scroll~249e07dbe80a",
-      "name": "vertical Scroll",
-      "type": "definition",
-      "widget_type": "scroll",
-      "description": "vertical Scroll. Native scroll in StorageRecovery; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/home",
-      "mounted": false,
-      "source": "RecoveryUi.kt",
-      "definition_id": "249e07dbe80a"
-    },
-    {
-      "path": "/home/definitions/storagerecovery/available-space-available-let~0e2e23c03d65",
-      "name": "Available: ${space.available?.let { ",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Available: ${space.available?.let { . Native text in StorageRecovery; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/home",
-      "mounted": false,
-      "source": "RecoveryUi.kt",
-      "definition_id": "0e2e23c03d65"
-    },
-    {
-      "path": "/home/definitions/storagerecovery/recording-limits-dynamic-seconds-dynamic-mib-saved-file-limit~df0db401cb5a",
-      "name": "Recording limits: {dynamic} seconds · {dynamic} MiB saved-file limit",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Recording limits: {dynamic} seconds · {dynamic} MiB saved-file limit. Native text in StorageRecovery; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/home",
-      "mounted": false,
-      "source": "RecoveryUi.kt",
-      "definition_id": "df0db401cb5a"
-    },
-    {
-      "path": "/home/definitions/storagerecovery/review-saved-media~508c0bfb5cae",
-      "name": "Review saved media",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Review saved media. Native button in StorageRecovery; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/home",
-      "mounted": false,
-      "source": "RecoveryUi.kt",
-      "definition_id": "508c0bfb5cae"
-    },
-    {
-      "path": "/home/definitions/storagerecovery/review-saved-media~ac570a2943ac",
-      "name": "Review saved media",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Review saved media. Native button in StorageRecovery; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/home",
-      "mounted": false,
-      "source": "RecoveryUi.kt",
-      "definition_id": "ac570a2943ac"
-    },
-    {
-      "path": "/home/definitions/storagerecovery/nothing-is-selected-for-deletion-deletion-identifies-the-file-and-requ~36753da7e7df",
-      "name": "Nothing is selected for deletion. Deletion identifies the file and requires confirmation. Cleanup never starts a recording automatically.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Nothing is selected for deletion. Deletion identifies the file and requires confirmation. Cleanup never starts a recording automatically.. Native text in StorageRecovery; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/home",
-      "mounted": false,
-      "source": "RecoveryUi.kt",
-      "definition_id": "36753da7e7df"
-    },
-    {
-      "path": "/home/definitions/storagerecovery/start-recording~a47e49b5c824",
-      "name": "Start recording",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Start recording. Native button in StorageRecovery; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/home",
-      "mounted": false,
-      "source": "RecoveryUi.kt",
-      "definition_id": "a47e49b5c824"
-    },
-    {
-      "path": "/home/definitions/storagerecovery/return-to-conversation~47e8b47ec9ea",
-      "name": "Return to conversation",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Return to conversation. Native button in StorageRecovery; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/home",
-      "mounted": false,
-      "source": "RecoveryUi.kt",
-      "definition_id": "47e8b47ec9ea"
     },
     {
       "path": "/diagnostics/saved-readings/definitions/savedcapturetransfer/text~f96d583f2c31",

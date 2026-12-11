@@ -29,7 +29,7 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
     "Voice & capture" to listOf(
         PreferenceItem("voice-settings", R.drawable.ui_mic, "Voice & helper", "${prefs.helperName} · ${if(prefs.voiceProvider == VoiceProvider.GEMINI_LIVE) "Automatic AI with local fallback" else "Local commands"}", "gemini vosk name sound speech"),
         PreferenceItem("devices", R.drawable.ui_photo, "Camera", "One default for photos and video", "rear front usb source recover"),
-        PreferenceItem("limits", R.drawable.ui_video, "Recording limits", "${prefs.recordingSeconds} seconds · ${prefs.recordingMiB} MB", "duration file size video")
+        PreferenceItem("limits", R.drawable.ui_video, "Recording limits", "${prefs.recordingSeconds} seconds · ${prefs.recordingMiB} MiB", "duration file size video")
     ),
     "Devices & access" to listOf(
         PreferenceItem("obd", R.drawable.ui_obd, "OBD adapter", "Connect Bluetooth, Wi-Fi or USB", "dongle pairing"),
@@ -37,7 +37,7 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
         PreferenceItem("connections", R.drawable.ui_devices, "Connection status", "Server, AI and device checks", "network offline internet")
     ),
     "Storage & app" to listOf(
-        PreferenceItem("storage", R.drawable.ui_media, "Storage & saved work", "Recording space and saved media", "files downloads library"),
+        PreferenceItem("storage", R.drawable.ui_devices, "App storage", "Saved media, downloads and cache", "recording space files library free space"),
         PreferenceItem("advanced", R.drawable.ui_settings, "Advanced", "Speech recognition and server access", "transcription provider token https"),
         PreferenceItem("settings-help", R.drawable.ui_chat, "Help", "Onboarding guide and recovery", "help guide"),
         PreferenceItem("about", R.drawable.ui_chat, "About GarageAid", "App version and Android compatibility", "version")
@@ -190,7 +190,7 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
 }
 
 @Composable internal fun SettingsAdaptivePane(prefs: GarageAidPreferences, page: String, editor: String?, open: (String) -> Unit, overview: () -> Unit, content: @Composable () -> Unit) {
-    val settingsPage = editor != null || page in setOf("app-view", "appearance", "permissions", "voice-settings", "advanced", "settings-help", "about", "devices", "connections", "storage", "voice-check", "camera-recovery", "obd-connection")
+    val settingsPage = editor != null || page.startsWith("storage-") || page in setOf("app-view", "appearance", "permissions", "voice-settings", "advanced", "settings-help", "about", "devices", "connections", "storage", "voice-check", "camera-recovery", "obd-connection")
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if(maxWidth >= 840.dp && settingsPage) {
             Row(Modifier.fillMaxSize()) {
@@ -199,7 +199,8 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
                     preferenceGroups(prefs).forEach { (title, items) ->
                         Spacer(Modifier.height(20.dp)); PreferenceSection(title)
                         items.forEach { item ->
-                            val selected = item.key == (editor ?: page) || item.key == "obd" && page == "obd-connection"
+                            val selected = item.key == (editor ?: page) || item.key == "obd" && page == "obd-connection" ||
+                                item.key == "storage" && page.startsWith("storage-")
                             Surface(onClick = { open(item.key) }, shape = MaterialTheme.shapes.medium, color = if(selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                                 Row(Modifier.heightIn(min = 48.dp).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     GarageAidIcon(item.icon, modifier = Modifier.size(20.dp)); Text(item.title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
