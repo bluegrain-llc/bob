@@ -403,21 +403,16 @@ page('storage','Settings','Recording space','Review local space and recover bloc
   'Keep readable storage facts and a destination for managing files. Show whether there is enough space for another recording.',
   'Starting a recording moves to Capture media. Opening storage or returning from cleanup does not start recording.',
   {file:'RecoveryUi',capture:'storage',kind:'facts',facts:[['Free space','Sample · 8.4 GB'],['Recording limit','200 MB'],['Next recording','Review camera and microphone access']],actions:[['folder','Manage files in Android','@android-files']],oldActions:['Open saved media','Start recording']});
-page('advanced','Settings','Advanced','Find deployment and recognition controls.',
-  'Advanced links to speech recognition and server access, with a note about normal preconfigured installs.',
-  'Keep it as a small navigation page, using exactly the same row family as the Settings overview.',
-  'No credentials or provider-key prompts on this page or in normal setup. Keys stay on the backend.',
-  {file:settings,capture:'advanced',kind:'rows',rows:[r('mic','Speech recognition','Local input and managed transcription','recognition'),r('connection','Server access','Preconfigured app connection','server')],info:'Most people can leave these as they are. Normal installations are ready without entering an address, token or AI key.',oldActions:[]});
+page('advanced','Settings','Advanced','Open speech recognition settings.',
+  'Use the Settings row for speech recognition.',
+  'Keep the current recognition engine under its entry.',
+  'Server access is built into the app. Connection status provides the service check.',
+  {file:settings,kind:'rows',rows:[r('mic','Speech recognition','Local input and managed transcription','recognition')],oldActions:[]});
 page('recognition','Settings','Speech recognition','Configure the local input path.',
   'The existing focused settings page exposes recognition options and saved selection using native choice rows.',
   'Keep supported local/server input choices and explain their scope. Standardize save/cancel icons and truthful availability.',
   'This setting does not replace automatic Gemini/Vosk behavior in the assistant or become a first-run provider question.',
   {file:main,capture:'recognition',kind:'choices',choices:[['Vosk','Bundled English recognition for local commands.'],['Android recognition','Availability depends on the installed Android service.'],['Server transcription','Managed service; requires a working connection.']],selected:'Vosk',save:'Save recognition preference',info:'These choices concern the local input path. Gemini remains the preferred assistant with automatic local fallback when unavailable.',oldActions:['Save changes','Cancel']});
-page('server','Settings','Server access','Inspect managed server access.',
-  'The Android app uses its built-in server address. The private access token can be updated locally.',
-  'Explain the preconfigured connection first. Keep any exceptional deployment editing in a local native review; never expose real tokens in this preview.',
-  'No AI key field. Normal setup remains ready without credentials. UI assistance cannot confirm private credential edits.',
-  {file:main,kind:'external',body:'Normal installs use the built-in GarageAid server access. Provider keys stay on the backend. Change the access token only if your administrator gives you a new one.',actions:[['lock','Review access token on Android','@server-local']],oldActions:['Save','Cancel']});
 page('help','Settings','Help','Find the guide or a recovery task.',
   'Help & about currently combines voice/camera recovery, setup guidance and version information.',
   'Keep only guidance and recovery destinations, in the same quiet grouped rows used by Settings.',
@@ -448,5 +443,5 @@ const settingGroups=[
   ['Your workspace',[r('home','App view','Workshop','app-view'),r('appearance','Appearance','Use device theme','appearance')]],
   ['Voice & capture',[r('mic','Voice & helper','Bob · Automatic AI with local fallback','voice'),r('camera','Camera','Rear camera · Photos and video','camera'),r('video','Recording limits','120 seconds · 200 MB','recording-limits')]],
   ['Devices & access',[r('scan','OBD adapter','Configure and test a supported adapter','adapter'),r('shield','Permissions','Microphone, camera and device access','permissions'),r('connection','Connection status','Server, AI and independent device checks','connections')]],
-  ['Storage & app',[r('folder','Recording space','Local storage and capture recovery','storage'),r('settings','Advanced','Recognition and managed server access','advanced'),r('chat','Help','Guidance and recovery','help'),r('info','About GarageAid','App and platform information','about')]]
+  ['Storage & app',[r('folder','Recording space','Local storage and capture recovery','storage'),r('settings','Advanced','Speech recognition','advanced'),r('chat','Help','Guidance and recovery','help'),r('info','About GarageAid','App and platform information','about')]]
 ];

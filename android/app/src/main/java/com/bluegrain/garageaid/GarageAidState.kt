@@ -66,7 +66,7 @@ class GarageAidPreferences(context: Context) {
     init {
         if (!data.contains("setup_complete")) data.edit().putBoolean("setup_complete", data.contains("helper_name")).commit()
         ServerAddress.migrate(data, BuildConfig.DEFAULT_SERVER_URL, BuildConfig.PREVIOUS_SERVER_URLS.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()) { previous ->
-            val owner = ServerAddress.accountKey(data, previous, data.getString("token", BuildConfig.DEFAULT_BEARER_TOKEN).orEmpty()).take(24)
+            val owner = ServerAddress.accountKey(data, previous, BuildConfig.DEFAULT_BEARER_TOKEN).take(24)
             context.getDatabasePath("library-$owner.db").exists() || java.io.File(context.filesDir, "library/$owner").exists()
         }
         if (!data.contains("video_source")) {
@@ -143,13 +143,8 @@ class GarageAidPreferences(context: Context) {
     internal fun completeStopAction(action: PendingStopAction): Boolean = synchronized(stopActionLock) {
         if (pendingStopAction?.id != action.id) return@synchronized false
         val edit = data.edit().remove("pending_stop_action")
-        val active = connection
-        val sameServer = action.server.isBlank() || action.server.trim().trimEnd('/') == active.url.trimEnd('/')
-        val current = ServerAddress.accountKey(data, active.url, active.token) == action.account && sameServer
-        if (current && action.kind != "voice") {
-            if (action.kind != "recognition") edit.putString("server", active.url).putString("token", action.token.trim())
-            if (action.kind != "server") edit.putString("transcription_engine", action.recognition.name)
-        }
+        val current = accountKey == action.account
+        if (current && action.kind == "recognition") edit.putString("transcription_engine", action.recognition.name)
         check(edit.commit())
         current
     }

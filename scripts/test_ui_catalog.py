@@ -51,7 +51,6 @@ class UiCatalogTest(unittest.TestCase):
         catalog = ui_catalog.catalog()['definitions']
         for name, parent in (
             ('Voice assistance', '/settings/voice-helper'),
-            ('Server access', '/settings/advanced'),
             ('Linked cars', '/clients'),
             ('Take photo', '/capture'),
         ):

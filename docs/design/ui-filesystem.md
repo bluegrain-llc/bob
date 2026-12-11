@@ -52,10 +52,11 @@ editing; other domain actions retain their six-call limit.
 
 Native merged Compose semantics provide the current widgets and their original
 handlers, including dialogs and popup windows. Only the topmost owned native
-window accepts tool actions. Disabled and offscreen controls cannot be activated;
-scrolling discovers lazy content. Password values are omitted. Private server
-fields, setup consent, permissions, uploads, destructive actions and other
-locally reviewed actions are pointed out for the user to review on the phone.
+window accepts tool actions. Disabled and offscreen controls cannot be activated.
+Scrolling discovers lazy content. Password values are omitted. The app uses
+build-time server credentials. The bridge points to setup consent, permissions,
+uploads, destructive actions and other local confirmations for the user to
+review on the phone.
 The bridge does not accept these confirmations on their behalf. Explicit native
 navigation links remain navigable. On a protected screen, a navigation request
 must name its destination or the native action that leads there. Back follows

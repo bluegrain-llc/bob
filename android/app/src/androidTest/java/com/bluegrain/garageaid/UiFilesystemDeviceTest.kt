@@ -369,11 +369,13 @@ class UiFilesystemDeviceTest {
             "/diagnostics/metrics" to "Metrics",
             "/settings/voice" to "Voice assistance",
             "/settings/connections" to "Connection status",
-            "/settings/server" to "Server access",
         )
         for ((path, name) in names) {
             assertEquals(name, call(prefs, request("read", path)).getJSONObject("entry").getString("name"))
         }
+        assertTrue(entries(call(prefs, request("search", query = "Server access", by = "name"))).isEmpty())
+        assertTrue(entries(call(prefs, request("search", query = "Access token", by = "name"))).isEmpty())
+        assertThrows(IllegalArgumentException::class.java) { call(prefs, request("open", "/settings/server"), "Open Server access") }
         assertTrue(entries(call(prefs, request("search", query = "Register adapter", by = "name"))).isEmpty())
         call(prefs, request("open", "/settings/app-view"))
         act(prefs, "Workshop")

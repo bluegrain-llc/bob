@@ -37,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -56,7 +55,6 @@ class MainActivity : ComponentActivity() {
     private var headsetPermissionPending = false
     private var selected by mutableStateOf("")
     private var showHelperSetup by mutableStateOf(false)
-    private var showSettings by mutableStateOf(false)
     private var selectedVideo by mutableStateOf("")
     private var cameraPermissionPending = false
     private var initialLaunch = true
@@ -172,7 +170,7 @@ class MainActivity : ComponentActivity() {
         }
         typing = savedInstanceState?.getBoolean("garageaid-typing") ?: false
         preferenceEditorRevision = savedInstanceState?.getInt("preference-editor-revision") ?: 0
-        setting = savedInstanceState?.getString("garageaid-setting")
+        setting = savedInstanceState?.getString("garageaid-setting")?.takeUnless { it == "server" }
         metricSession = savedInstanceState?.getString("garageaid-metric-session")
         if (savedInstanceState?.getString("activity-account") == prefs.accountKey) {
             openedObdSession = savedInstanceState.getString("activity-obd-session")
@@ -181,12 +179,11 @@ class MainActivity : ComponentActivity() {
                 .firstOrNull { it.kind == PhoneActivity.VIDEO && it.id == videoId }
             for (depth in savedInstanceState.getIntegerArrayList("activity-origins").orEmpty()) {
                 savedInstanceState.getBundle("activity-origin-$depth")?.let { data ->
-                    pageOrigins[depth] = PageOrigin(data.getString("setting"), data.getBoolean("typing"),
+                    pageOrigins[depth] = PageOrigin(data.getString("setting")?.takeUnless { it == "server" }, data.getBoolean("typing"),
                         data.getString("capture").orEmpty(), data.getString("metrics"))
                 }
             }
         }
-        showSettings = prefs.serverUrl.isBlank() || prefs.token.isBlank()
         enableEdgeToEdge()
         setContent {
             @Suppress("UNUSED_VARIABLE") val revision = settingsRevision
@@ -243,7 +240,7 @@ class MainActivity : ComponentActivity() {
         if (initialLaunch) {
             initialLaunch = false
             val state = GarageAidRuntime.state.value
-            if (prefs.wanted && !state.running && selected.isNotEmpty() && !showHelperSetup && !showSettings && !state.needsResume) requestStart()
+            if (prefs.wanted && !state.running && selected.isNotEmpty() && !showHelperSetup && !state.needsResume) requestStart()
         }
     }
     override fun onPause() {
@@ -254,7 +251,11 @@ class MainActivity : ComponentActivity() {
         (!prefs.source.startsWith("headset:") || headsetPermissions().all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED })
     private fun requestStart() {
         if (!prefs.setupComplete) { showHelperSetup = true; return }
-        if (prefs.serverUrl.isBlank() || prefs.token.isBlank()) { queuedCommand = null; showSettings = true; return }
+        if (prefs.serverUrl.isBlank() || prefs.token.isBlank()) {
+            queuedCommand = null
+            GarageAidRuntime.status("Install a configured GarageAid build to use voice assistance.")
+            return
+        }
         if (selected.isEmpty()) { queuedCommand = null; navigate("devices"); return }
         prefs.wanted = true
         val needed = mutableListOf(Manifest.permission.RECORD_AUDIO)
@@ -306,18 +307,12 @@ class MainActivity : ComponentActivity() {
             GarageAidRuntime.state.first { !it.running }
             if (!prefs.completeStopAction(action)) return@launch
             if (action.kind == "voice") requestStart()
-            else {
-                settingsRevision++
-                if (action.kind == "server" || action.kind == "all") {
-                    refreshFiles()
-                    GarageAidRuntime.state.update { it.copy(answer = "", transcript = "") }
-                }
-            }
+            else settingsRevision++
         }
     }
-    private fun saveSettings(kind: String, token: String, recognition: TranscriptionEngine) {
+    private fun saveRecognition(recognition: TranscriptionEngine) {
         closePreference()
-        stopThen(PendingStopAction(prefs.accountKey, kind, token = token, recognition = recognition))
+        stopThen(PendingStopAction(prefs.accountKey, "recognition", recognition = recognition))
     }
     private fun headsetPermissions(): List<String> = buildList {
         if (BuildConfig.HEADSET_ENABLED && Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)
@@ -349,7 +344,7 @@ class MainActivity : ComponentActivity() {
     private fun navigate(destination: String) {
         if (prefs.appView != AppView.WORKSHOP && destination in setOf("clients", "worklog")) return
         UiFilesystem.checkActionRoute(prefs, destination)
-        if(destination in setOf("helper-name", "tts", "playback", "limits", "recognition", "server")) { setting = destination; return }
+        if(destination in setOf("helper-name", "tts", "playback", "limits", "recognition")) { setting = destination; return }
         if (destination == "media" || destination == "files") { openFiles(); return }
         if (destination.startsWith("obd-ask:")) {
             val id = destination.substringAfter(':')
@@ -382,7 +377,7 @@ class MainActivity : ComponentActivity() {
         typing = destination == "typing"
         if (destination == "devices") { listCameras(); listHeadsets() }
     }
-    private fun closePreference() { showSettings = false; setting = null; preferenceEditorRevision++ }
+    private fun closePreference() { setting = null; preferenceEditorRevision++ }
     private fun openPreference(key: String) {
         if (key == "voice-config") { showHelperSetup = true; return }
         if (key == "local-voice") {
@@ -392,7 +387,7 @@ class MainActivity : ComponentActivity() {
             else if(state.textOnly) stopThen(PendingStopAction(prefs.accountKey, "voice")) else requestStart()
             return
         }
-        if(key in setOf("helper-name", "recognition", "server", "tts", "playback", "limits")) { setting = key; return }
+        if(key in setOf("helper-name", "recognition", "tts", "playback", "limits")) { setting = key; return }
         navigate(key)
     }
     private fun goBack() {
@@ -413,15 +408,14 @@ class MainActivity : ComponentActivity() {
         pageHistory = pageHistory.take(size)
         pageOrigins.keys.removeAll { it > size }
     }
-    private fun workspaceStateKey(route: String, editor: String? = null, serverEditor: Boolean = false, session: String? = null): String {
-        val revision = if (editor != null || serverEditor || route in setOf("app-view", "appearance", "devices")) preferenceEditorRevision else 0
+    private fun workspaceStateKey(route: String, editor: String? = null, session: String? = null): String {
+        val revision = if (editor != null || route in setOf("app-view", "appearance", "devices")) preferenceEditorRevision else 0
         // Preserve Workshop's registry navigation separately from Personal's single adapter.
         val stateRoute = if (route == "obd-connection" && prefs.appView == AppView.WORKSHOP) "adapters" else route
-        return "${prefs.accountKey}:$stateRoute:${editor.orEmpty()}:$revision:${if (serverEditor) "server" else ""}:${session.orEmpty()}"
+        return "${prefs.accountKey}:$stateRoute:${editor.orEmpty()}:$revision::${session.orEmpty()}"
     }
 
     private fun navigateUp(savedPages: SaveableStateHolder) {
-        if (showSettings) { closePreference(); return }
         if (setting == "limits") { closePreference(); return }
         val parent = if (setting == null && page == "metrics" && metricSession != null) "metrics"
             else workspaceParent(setting ?: page) ?: return
@@ -553,7 +547,7 @@ class MainActivity : ComponentActivity() {
                 if(prefs.accountKey == account) GarageAidRuntime.state.update { it.copy(uiProtocolAvailable = true, uiProtocolAccount = account) }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (_: Exception) {
-                if(prefs.accountKey == account) GarageAidRuntime.status("UI assistance could not verify the server. Check the connection or update the server, then reopen GarageAid. Your saved work and touch controls are available.")
+                if(prefs.accountKey == account) GarageAidRuntime.status("UI assistance could not verify the server. Check Connection status or contact your administrator. Your saved work and touch controls are available.")
             }
             finally { client.close() }
         }
@@ -571,7 +565,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(state.running, state.status) { if(state.running && (state.status.startsWith("Asleep") || state.status.startsWith("Listening"))) queuedCommand?.let { queuedCommand = null; awakeCommand(it) } }
         var pinned by rememberSaveable(page) { mutableStateOf(false) }
         var workbenchTask by remember(prefs.accountKey, page) { mutableStateOf("") }
-        val protected = page == "configuration" || page.startsWith("settings-") || page.startsWith("storage-") || workbenchTask.isNotBlank() || pinned || setting != null || showSettings || page in setOf("capture", "video-status", "app-view", "appearance", "permissions", "voice-settings", "advanced", "devices", "vehicles", "diagnostics", "saved-scans", "metrics", "activity-metrics", "obd-connection", "obd-bluetooth", "voice-check", "camera-recovery", "storage", "connections", "clients", "worklog")
+        val protected = page == "configuration" || page.startsWith("settings-") || page.startsWith("storage-") || workbenchTask.isNotBlank() || pinned || setting != null || page in setOf("capture", "video-status", "app-view", "appearance", "permissions", "voice-settings", "advanced", "devices", "vehicles", "diagnostics", "saved-scans", "metrics", "activity-metrics", "obd-connection", "obd-bluetooth", "voice-check", "camera-recovery", "storage", "connections", "clients", "worklog")
         val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
         DisposableEffect(page, protected, workbenchTask, lifecycle, prefs.accountKey) {
             val owner = prefs.accountKey
@@ -581,7 +575,7 @@ class MainActivity : ComponentActivity() {
             onDispose { lifecycle.removeObserver(observer); WorkbenchFocus.clear(owner) }
         }
         var deleteDialog by remember { mutableStateOf<LibraryDatabase.Session?>(null) }
-        androidx.activity.compose.BackHandler(pageHistory.isNotEmpty() || page != "home" || setting != null || showSettings || typing) { if(showSettings || setting != null) closePreference() else goBack() }
+        androidx.activity.compose.BackHandler(pageHistory.isNotEmpty() || page != "home" || setting != null || typing) { if(setting != null) closePreference() else goBack() }
         LaunchedEffect(state.navigationRequest) {
             state.navigationRequest?.let { request ->
                 if (request.explicit || !protected) {
@@ -603,13 +597,13 @@ class MainActivity : ComponentActivity() {
             }
         }
         val savedPages = rememberSaveableStateHolder()
-        val workspaceTitles = remember(prefs.accountKey, page, setting, showSettings, metricSession) { WorkspaceTitles() }
+        val workspaceTitles = remember(prefs.accountKey, page, setting, metricSession) { WorkspaceTitles() }
         val workspaceUp = remember(workspaceTitles) { WorkspaceUp() }
         Surface(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             Column(Modifier.fillMaxSize()) {
                 WorkspaceTopBar(
-                    onBack = workspaceUp.action ?: if(page != "home" || setting != null || showSettings) ({ navigateUp(savedPages) }) else null,
+                    onBack = workspaceUp.action ?: if(page != "home" || setting != null) ({ navigateUp(savedPages) }) else null,
                     pinned = pinned.takeUnless { focusedVideo }, onPin = { pinned = it },
                     title = workspaceTitles.title,
                 ) {
@@ -622,17 +616,16 @@ class MainActivity : ComponentActivity() {
                     // Each workspace retains its own scroll, forms and selected evidence across navigation.
                     CompositionLocalProvider(LocalTaskWorkspace provides true, LocalWorkspaceTitles provides workspaceTitles, LocalWorkspaceUp provides workspaceUp) {
                     SettingsAdaptivePane(prefs, page, setting, ::openPreference, { closePreference(); navigate("configuration") }) {
-                    savedPages.SaveableStateProvider(workspaceStateKey(page, setting, showSettings, metricSession)) {
-                        if (showSettings) SettingsDialog("server")
-                        else if (setting != null) {
+                    savedPages.SaveableStateProvider(workspaceStateKey(page, setting, metricSession)) {
+                        if (setting != null) {
                             when(val key = setting!!) {
                                 "helper-name" -> HelperNameDialog()
-                                "recognition", "server" -> FocusedSettings(key)
+                                "recognition" -> RecognitionSettings()
                                 else -> SettingSheet(key, state)
                             }
                         } else when(page) {
                             "home", "clients", "worklog" -> WorkbenchScreen(prefs, page, ::navigate, ::goBack) { workbenchTask = it }
-                            "vehicles" -> VehiclesScreen(prefs, ::goBack, {}, foreground = setting == null && !showSettings)
+                            "vehicles" -> VehiclesScreen(prefs, ::goBack, {}, foreground = setting == null)
                             "diagnostics", "saved-scans" -> DiagnosticsWorkspace(prefs, page == "saved-scans", ::navigate, ::goBack)
                             // A retained-session link has separate saved state from the live Metrics menu.
                             "metrics" -> key(metricSession) {
@@ -697,10 +690,8 @@ class MainActivity : ComponentActivity() {
                     }
                     SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(8.dp))
                 }
-                if (!showSettings) {
-                    val inDiagnostics = setting == null && page in setOf("diagnostics", "obd-connection", "obd-bluetooth", "metrics", "activity-metrics", "saved-scans")
-                    PhoneActivityBar(activities.filter { inDiagnostics || it.kind != PhoneActivity.BLUETOOTH }, ::openActivity)
-                }
+                val inDiagnostics = setting == null && page in setOf("diagnostics", "obd-connection", "obd-bluetooth", "metrics", "activity-metrics", "saved-scans")
+                PhoneActivityBar(activities.filter { inDiagnostics || it.kind != PhoneActivity.BLUETOOTH }, ::openActivity)
             }
         }
         }
@@ -850,7 +841,6 @@ class MainActivity : ComponentActivity() {
             GarageAidRuntime.state.update { it.copy(photoSource = photo, videoSource = video, status = "Photo and video sources saved") }
         }
     }
-    @Composable private fun FocusedSettings(kind: String) { SettingsDialog(kind) }
     @Composable private fun SettingSheet(key: String, state: GarageAidState, dismissTask: (() -> Unit)? = null) {
         if (key in setOf("voice-check", "camera-recovery", "connections")) {
             fun finishRecovery() { if(dismissTask != null) dismissTask() else setting = null }
@@ -926,10 +916,8 @@ class MainActivity : ComponentActivity() {
         },dismissButton={if(key in listOf("tts","playback","limits"))TaskAction(onClick=::closePreference, label = "Cancel", primary = false)})
     }
 
-    @Composable private fun SettingsDialog(kind: String) {
+    @Composable private fun RecognitionSettings() {
         val liveState by GarageAidRuntime.state.collectAsStateWithLifecycle()
-        val serverConfigured = prefs.serverUrl.isNotBlank()
-        var token by remember { mutableStateOf(prefs.token) }
         var transcriptionEngine by rememberSaveable { mutableStateOf(prefs.transcriptionEngine) }
         var androidAvailability by remember { mutableStateOf<AndroidSpeechAvailability?>(null) }
         var androidBusy by remember { mutableStateOf(false) }
@@ -959,9 +947,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         var error by remember { mutableStateOf("") }
-        PreferenceEditor(onBack = ::closePreference, title = if (kind == "server") UiCatalog.SERVER_ACCESS else "Speech recognition", text = {
+        PreferenceEditor(onBack = ::closePreference, title = "Speech recognition", text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (kind != "server") {
                 Text("These choices apply to Local commands only. Automatic assistance sends audio through the server to Gemini and uses bundled Vosk when AI is unavailable, regardless of this choice.")
                 TranscriptionEngine.entries.forEach { engine ->
                     val enabled = engine != TranscriptionEngine.ANDROID || androidAvailability?.let { it.ready || it.canDownload } == true
@@ -982,32 +969,16 @@ class MainActivity : ComponentActivity() {
                     TranscriptionEngine.ANDROID -> "In Local commands mode, Android keeps audio on your phone; your question and photo go to the server for an answer."
                     TranscriptionEngine.OPENAI -> "In Local commands mode, your audio question goes to OpenAI through the server. Transcription is paid; the API key stays on the server."
                 })
-                }
-                if (kind == "server") {
-                    if (serverConfigured) {
-                        Text("GarageAid uses the server built into this app. Change the access token only if your administrator gives you a new one.")
-                        OutlinedTextField(token, { token = it }, label = { Text("Access token") }, singleLine = true,
-                            visualTransformation = PasswordVisualTransformation())
-                        Text("Changing the token can switch accounts. Saved work stays with its original account.", style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        Text("Install a configured GarageAid build to connect to the server.")
-                    }
-                }
-                if (kind != "server" || serverConfigured) {
-                    if (liveState.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) Text("Stop and save the video first.", style = MaterialTheme.typography.bodySmall)
-                    else if (liveState.running) Text("GarageAid will stop before applying changes.", style = MaterialTheme.typography.bodySmall)
-                }
+                if (liveState.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) Text("Stop and save the video first.", style = MaterialTheme.typography.bodySmall)
+                else if (liveState.running) Text("GarageAid will stop before applying changes.", style = MaterialTheme.typography.bodySmall)
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             }
         }, confirmButton = {
-            if (kind != "server" || serverConfigured) {
-                TaskAction(enabled = liveState.activity !in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING), onClick = {
-                    if (GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@TaskAction
-                    if (kind == "recognition" && transcriptionEngine == TranscriptionEngine.ANDROID && androidAvailability?.ready != true) error = androidAvailability?.message ?: "Wait for the Android English check to finish"
-                    else if (kind == "server" && token.trim().length < 32) error = "The token must contain at least 32 characters"
-                    else saveSettings(kind, token, transcriptionEngine)
-                }, label = if (liveState.running) "Stop and save" else "Save", primary = false)
-            }
+            TaskAction(enabled = liveState.activity !in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING), onClick = {
+                if (GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@TaskAction
+                if (transcriptionEngine == TranscriptionEngine.ANDROID && androidAvailability?.ready != true) error = androidAvailability?.message ?: "Wait for the Android English check to finish"
+                else saveRecognition(transcriptionEngine)
+            }, label = if (liveState.running) "Stop and save" else "Save", primary = false)
         }, dismissButton = { TaskAction(onClick = ::closePreference, label = "Cancel", primary = false) })
     }
 }

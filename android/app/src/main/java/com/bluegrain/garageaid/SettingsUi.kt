@@ -37,7 +37,7 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
     ),
     "Storage & app" to listOf(
         PreferenceItem("storage", R.drawable.ui_devices, "App storage", "Saved media, downloads and cache", "recording space files library free space"),
-        PreferenceItem("advanced", R.drawable.ui_settings, "Advanced", "Speech recognition and server access", "transcription provider token https"),
+        PreferenceItem("advanced", R.drawable.ui_settings, "Advanced", "Speech recognition", "transcription provider android vosk"),
         PreferenceItem("settings-help", R.drawable.ui_chat, "Help", "Onboarding guide and recovery", "help guide"),
         PreferenceItem("about", R.drawable.ui_chat, "About GarageAid", "App version and Android compatibility", "version")
     )
@@ -162,12 +162,7 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
                 SettingRow(R.drawable.ui_play, "Local playback", "Voice and speech speed on this phone", { open("playback") })
             }
             "advanced" -> {
-                Text("Additional controls for speech and managed installations. Most people can leave these as they are.")
-                PreferenceSection("Speech")
                 SettingRow(R.drawable.ui_mic, "Speech recognition", prefs.transcriptionEngine.label, { open("recognition") })
-                PreferenceSection("Deployment")
-                SettingRow(R.drawable.ui_settings, UiCatalog.SERVER_ACCESS, "Preconfigured app connection", { open("server") })
-                Text("Normal installs are ready without entering an address or AI key. Provider keys stay on the backend.", style = MaterialTheme.typography.bodySmall)
             }
             "about" -> {
                 Text("GarageAid ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)

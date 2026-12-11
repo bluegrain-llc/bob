@@ -48,7 +48,7 @@ FUNCTION_PAGES = {
     'LibraryWorkspace': '/library', 'CaptureWorkspace': '/capture', 'DevicesScreen': '/devices',
     'HelperNameDialog': '/settings/helper-name', 'AppViewChooser': '/settings/app-view',
     'GarageAidScreen': '/home',
-    'SettingSheet': '/settings', 'SettingsDialog': '/settings/speech-recognition',
+    'SettingSheet': '/settings', 'RecognitionSettings': '/settings/speech-recognition',
     'SettingsOverview': '/settings', 'SettingsWorkspacePage': '/settings/app-view',
     'SettingsAppearancePage': '/settings/appearance', 'SettingsPermissionsPage': '/settings/permissions',
     'StorageCachePage': '/settings/app-storage/cache', 'StorageDownloadsPage': '/settings/app-storage/downloads',
@@ -137,7 +137,7 @@ def slug(value):
 SETTING_LINK_PAGES = {
     'Helper name': '/settings/voice-helper', 'Voice assistance': '/settings/voice-helper',
     'Local playback': '/settings/voice-helper', 'Check voice': '/settings/voice-helper',
-    'Speech recognition': '/settings/advanced', 'Server access': '/settings/advanced',
+    'Speech recognition': '/settings/advanced',
     'Recover camera': '/settings/help', 'Open onboarding guide': '/settings/help',
 }
 CLIENT_CONTROLS = {'Clients', 'Add client', 'Edit client', 'Filter clients', 'Linked cars', 'Work history', 'Add or link a car'}

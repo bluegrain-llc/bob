@@ -11,7 +11,6 @@ internal object UiCatalog {
     const val ADAPTERS = "Adapters"
     const val VOICE_ASSISTANCE = "Voice assistance"
     const val CONNECTION_STATUS = "Connection status"
-    const val SERVER_ACCESS = "Server access"
 
     fun visibleInView(path: String, workshop: Boolean): Boolean = workshop ||
         listOf("/clients", "/worklog", "/diagnostics/adapter/register").none { path == it || path.startsWith("$it/") }
@@ -31,13 +30,13 @@ internal object UiCatalog {
         UiPage("/clients", "Clients", "Contact information, linked cars and work history.", "clients", workshop = true),
         UiPage("/worklog", "Worklog", "Create jobs and record work, parts and time.", "worklog", workshop = true),
         UiPage("/devices", "Camera", "Choose one shared default camera for photos and video and inspect access.", "devices"),
-        UiPage("/settings", "Settings", "App view, helper, speech, shared camera, recording, recovery and server settings.", "configuration"),
+        UiPage("/settings", "Settings", "App view, helper, speech, shared camera, recording, recovery and connection status.", "configuration"),
         UiPage("/settings/app-view", "App view", "Switch Personal or Workshop while keeping records and unfinished drafts.", "app-view"),
         UiPage("/settings/appearance", "Appearance", "Follow the device theme or choose light or dark; open Android text size settings.", "appearance"),
         UiPage("/settings/appearance/activity-status", "Activity status bar", "Set how long stopped activities stay visible on this phone.", "settings-activities", phoneOnly = true),
         UiPage("/settings/permissions", "Permissions", "Inspect microphone, camera and device access. Permission requests require local consent.", "permissions"),
         UiPage("/settings/voice-helper", "Voice & helper", "Review helper name, automatic voice assistance and local recovery.", "voice-settings"),
-        UiPage("/settings/advanced", "Advanced", "Open local speech recognition and managed server settings.", "advanced"),
+        UiPage("/settings/advanced", "Advanced", "Configure recognition for local voice input.", "advanced"),
         UiPage("/settings/help", "Help", "Open recovery or explicitly enter the separate onboarding guide.", "settings-help"),
         UiPage("/settings/about", "About GarageAid", "Read the app version and Android compatibility.", "about"),
         UiPage("/settings/playback", "Local playback", "Configure Android speech voice and local answer speed.", setting = "playback"),
@@ -51,7 +50,6 @@ internal object UiCatalog {
         UiPage("/settings/app-storage/downloads", "Offline downloads", "Review downloaded car knowledge for this account.", "storage-downloads"),
         UiPage("/settings/app-storage/cache", "Cache", "Review temporary files. Clearing cache requires local confirmation.", "storage-cache"),
         UiPage("/settings/connections", CONNECTION_STATUS, "Review network and AI service availability.", "connections"),
-        UiPage("/settings/server", SERVER_ACCESS, "Manage the private access token for the built-in GarageAid server.", setting = "server"),
         UiPage("/shared", "Shared controls", "Definitions of native controls reused across pages. Open the relevant ordinary page to resolve a widget."),
         UiPage("/setup", "Setup guide", "Illustrated, resumable first-run guide. Local permission and setup consent remain required."),
     )

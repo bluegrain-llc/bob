@@ -11,7 +11,7 @@ internal fun workspaceParent(page: String): String? = when (page) {
     "video-status" -> "capture"
     "settings-activities" -> "appearance"
     "voice-check", "helper-name", "tts", "playback" -> "voice-settings"
-    "recognition", "server" -> "advanced"
+    "recognition" -> "advanced"
     "camera-recovery" -> "settings-help"
     "storage-downloads", "storage-cache" -> "storage"
     "app-view", "appearance", "permissions", "voice-settings", "advanced",

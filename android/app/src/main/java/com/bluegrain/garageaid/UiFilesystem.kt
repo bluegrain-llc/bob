@@ -179,10 +179,10 @@ internal object UiFilesystem {
                 if(c.contains(SemanticsActions.ScrollBy)) actions += "scroll"
                 if(c.contains(SemanticsActions.OnLongClick)) actions += "long_click"
                 if(c.contains(SemanticsActions.CustomActions)) actions += "custom"
-                val private = secret || path.startsWith("/settings/server") && type == "field"
+                val private = secret
                 val navigation = c.getOrNull(UiNavigationAction)?.safeLink == true || name in setOf("Back", "Close", "Cancel")
                 val vinScan = c.getOrNull(UiVinScan) == true
-                val local = consent || private || (!vinScan && !navigation && (path.startsWith("/setup") || path.startsWith("/settings/server") || path.contains("/vin-") || path.startsWith("/diagnostics/adapter") || Regex("\\b(confirm|delete|remove|reset|erase|grant|allow|permission|pair|send|upload|sync|record|capture|scan|take photo|start camera|start listening)\\b", RegexOption.IGNORE_CASE).containsMatchIn(name)))
+                val local = consent || private || (!vinScan && !navigation && (path.startsWith("/setup") || path.contains("/vin-") || path.startsWith("/diagnostics/adapter") || Regex("\\b(confirm|delete|remove|reset|erase|grant|allow|permission|pair|send|upload|sync|record|capture|scan|take photo|start camera|start listening)\\b", RegexOption.IGNORE_CASE).containsMatchIn(name)))
                 val explanation = c.getOrNull(UiExplanation)?.takeIf(String::isNotBlank) ?: when(type) {
                     "field" -> "Enter ${name.lowercase(Locale.ROOT)} in the current native form; this alone does not submit it."
                     "switch", "choice" -> "Choose ${name.lowercase(Locale.ROOT)} in the current native page."

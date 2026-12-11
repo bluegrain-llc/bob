@@ -49,7 +49,7 @@
     {
       "source": "MainActivity.kt",
       "page": "/shared",
-      "widgets": 60
+      "widgets": 55
     },
     {
       "source": "MediaCaptureUi.kt",
@@ -119,7 +119,7 @@
     {
       "source": "SettingsUi.kt",
       "page": "/settings",
-      "widgets": 34
+      "widgets": 31
     },
     {
       "source": "SetupGuide.kt",
@@ -1270,7 +1270,7 @@
       "definition_id": "27324b6faf1d"
     },
     {
-      "path": "/home/definitions/garageaidscreen/finish~03fdbb8f5b9b",
+      "path": "/home/definitions/garageaidscreen/finish~ca5a599a0812",
       "name": "Finish",
       "type": "definition",
       "widget_type": "container",
@@ -1278,7 +1278,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "03fdbb8f5b9b"
+      "definition_id": "ca5a599a0812"
     },
     {
       "path": "/home/definitions/garageaidscreen/finish~7ffc4b0cb0eb",
@@ -1765,125 +1765,70 @@
       "definition_id": "e76cec16c785"
     },
     {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/these-choices-apply-to-local-commands-only-automatic-assistance-sends-~b9fc6a74176f",
+      "path": "/settings/speech-recognition/definitions/recognitionsettings/these-choices-apply-to-local-commands-only-automatic-assistance-sends-~39fe23c3eac7",
       "name": "These choices apply to Local commands only. Automatic assistance sends audio through the server to Gemini and uses bundled Vosk when AI is unavailable, regardless of this choice.",
       "type": "definition",
       "widget_type": "text",
-      "description": "These choices apply to Local commands only. Automatic assistance sends audio through the server to Gemini and uses bundled Vosk when AI is unavailable, regardless of this choice.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
+      "description": "These choices apply to Local commands only. Automatic assistance sends audio through the server to Gemini and uses bundled Vosk when AI is unavailable, regardless of this choice.. Native text in RecognitionSettings; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "b9fc6a74176f"
+      "definition_id": "39fe23c3eac7"
     },
     {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/download-android-english~b7b4af087ebd",
+      "path": "/settings/speech-recognition/definitions/recognitionsettings/download-android-english~c60da97aed24",
       "name": "Download Android English",
       "type": "definition",
       "widget_type": "button",
-      "description": "Download Android English. Native button in SettingsDialog; inspect the mounted page for its current state and exact instance.",
+      "description": "Download Android English. Native button in RecognitionSettings; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "b7b4af087ebd"
+      "definition_id": "c60da97aed24"
     },
     {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/check-android~b632a61ac920",
+      "path": "/settings/speech-recognition/definitions/recognitionsettings/check-android~741dec94d469",
       "name": "Check Android",
       "type": "definition",
       "widget_type": "button",
-      "description": "Check Android. Native button in SettingsDialog; inspect the mounted page for its current state and exact instance.",
+      "description": "Check Android. Native button in RecognitionSettings; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "b632a61ac920"
+      "definition_id": "741dec94d469"
     },
     {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/garageaid-uses-the-server-built-into-this-app-change-the-access-token-~c638d0ce5b65",
-      "name": "GarageAid uses the server built into this app. Change the access token only if your administrator gives you a new one.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "GarageAid uses the server built into this app. Change the access token only if your administrator gives you a new one.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/speech-recognition",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "c638d0ce5b65"
-    },
-    {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/access-token~5e163566c485",
-      "name": "Access token",
-      "type": "definition",
-      "widget_type": "field",
-      "description": "Access token. Native field in SettingsDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/speech-recognition",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "5e163566c485"
-    },
-    {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/access-token~a3c28054dd90",
-      "name": "Access token",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Access token. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/speech-recognition",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "a3c28054dd90"
-    },
-    {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/changing-the-token-can-switch-accounts-saved-work-stays-with-its-origi~0bbef4c35087",
-      "name": "Changing the token can switch accounts. Saved work stays with its original account.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Changing the token can switch accounts. Saved work stays with its original account.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/speech-recognition",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "0bbef4c35087"
-    },
-    {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/install-a-configured-garageaid-build-to-connect-to-the-server~3df569110ef3",
-      "name": "Install a configured GarageAid build to connect to the server.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Install a configured GarageAid build to connect to the server.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/speech-recognition",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "3df569110ef3"
-    },
-    {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/stop-and-save-the-video-first~b2e9e1895103",
+      "path": "/settings/speech-recognition/definitions/recognitionsettings/stop-and-save-the-video-first~a9a9d6e6a10b",
       "name": "Stop and save the video first.",
       "type": "definition",
       "widget_type": "text",
-      "description": "Stop and save the video first.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
+      "description": "Stop and save the video first.. Native text in RecognitionSettings; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "b2e9e1895103"
+      "definition_id": "a9a9d6e6a10b"
     },
     {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/garageaid-will-stop-before-applying-changes~f5d3a51f356e",
+      "path": "/settings/speech-recognition/definitions/recognitionsettings/garageaid-will-stop-before-applying-changes~e1ee99b88e2a",
       "name": "GarageAid will stop before applying changes.",
       "type": "definition",
       "widget_type": "text",
-      "description": "GarageAid will stop before applying changes.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
+      "description": "GarageAid will stop before applying changes.. Native text in RecognitionSettings; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "f5d3a51f356e"
+      "definition_id": "e1ee99b88e2a"
     },
     {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/cancel~f168e4fe83d6",
+      "path": "/settings/speech-recognition/definitions/recognitionsettings/cancel~0b34daae9e15",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
-      "description": "Cancel. Native button in SettingsDialog; inspect the mounted page for its current state and exact instance.",
+      "description": "Cancel. Native button in RecognitionSettings; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "f168e4fe83d6"
+      "definition_id": "0b34daae9e15"
     },
     {
       "path": "/capture/definitions/mediacapturescreen/microphone~d5ec7deace21",
@@ -5472,17 +5417,6 @@
       "definition_id": "aced61f2a58f"
     },
     {
-      "path": "/settings/definitions/settingslinkspage/additional-controls-for-speech-and-managed-installations-most-people-c~32bdbc94d677",
-      "name": "Additional controls for speech and managed installations. Most people can leave these as they are.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Additional controls for speech and managed installations. Most people can leave these as they are.. Native text in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "SettingsUi.kt",
-      "definition_id": "32bdbc94d677"
-    },
-    {
       "path": "/settings/advanced/definitions/settingslinkspage/speech-recognition~36cbfbdedc75",
       "name": "Speech recognition",
       "type": "definition",
@@ -5492,28 +5426,6 @@
       "mounted": false,
       "source": "SettingsUi.kt",
       "definition_id": "36cbfbdedc75"
-    },
-    {
-      "path": "/settings/advanced/definitions/settingslinkspage/server-access~68585270184c",
-      "name": "Server access",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Server access. Native button in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/advanced",
-      "mounted": false,
-      "source": "SettingsUi.kt",
-      "definition_id": "68585270184c"
-    },
-    {
-      "path": "/settings/definitions/settingslinkspage/normal-installs-are-ready-without-entering-an-address-or-ai-key-provid~7c602c08fc2b",
-      "name": "Normal installs are ready without entering an address or AI key. Provider keys stay on the backend.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Normal installs are ready without entering an address or AI key. Provider keys stay on the backend.. Native text in SettingsLinksPage; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "SettingsUi.kt",
-      "definition_id": "7c602c08fc2b"
     },
     {
       "path": "/settings/definitions/settingslinkspage/android-11-and-later-your-saved-work-remains-available-without-ai~dc4171b1d315",

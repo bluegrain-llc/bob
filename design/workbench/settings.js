@@ -29,7 +29,7 @@ const settingGroups = [
   ]},
   {title: 'Storage & app', items: [
     ['storage', 'folder', 'Storage & saved work', () => 'Recording space, media & downloads', 'files free space cleanup library'],
-    ['advanced', 'settings', 'Advanced', () => 'Speech recognition & server access', 'provider transcription android openai token https'],
+    ['advanced', 'settings', 'Advanced', () => 'Speech recognition', 'provider transcription android openai'],
     ['help', 'info', 'Help & about', () => 'Setup guide, recovery & app information', 'version support help guide']
   ]}
 ];
@@ -81,7 +81,7 @@ function settingsHome() {
 function settingsDetail() {
   const id = settingsPageId();
   const item = settingGroups.flatMap(g => g.items).find(item => item[0] === id);
-  const title = item?.[2] || ({'name':'Helper name','recognition':'Speech recognition','server':'Server access','voice-check':'Check voice','camera-recovery':'Recover camera'})[id] || 'Settings';
+  const title = item?.[2] || ({'name':'Helper name','recognition':'Speech recognition','voice-check':'Check voice','camera-recovery':'Recover camera'})[id] || 'Settings';
   return `<div class="settings-layout"><nav class="settings-sidebar" aria-label="Settings categories"><button class="settings-overview" data-setting-action="overview">${icon('back')} All settings</button>${settingGroups.map(group => `<div class="sidebar-group"><h3>${group.title}</h3>${group.items.map(item => settingsRow(item, true)).join('')}</div>`).join('')}</nav><section class="settings-detail"><button class="settings-breadcrumb" data-setting-action="overview">Settings ${icon('next')}</button><h2 tabindex="-1" id="settings-title">${title}</h2>${settingsUi.error ? `<p class="settings-error" role="alert">${esc(settingsUi.error)}</p>` : ''}${settingContent(id)}</section></div>`;
 }
 function settingsRender() { return s.page === 'settings' ? settingsHome() : settingsDetail(); }
@@ -152,7 +152,7 @@ function settingContent(id) {
     return settingsDescription('Check the server, AI assistance and devices separately. An available server does not mean a vehicle is connected.') +
       `<div class="connection-list">${connectionRow('connection','GarageAid server',s.online?'Available':'Unavailable',s.online?'Preconfigured app connection':'Check your network and try again.')}${connectionRow('mic','AI assistance',s.tier!=='paid'?'Not in this plan':s.online?'Available':'Local fallback',s.tier!=='paid'?'Local commands remain available.':s.online?'Gemini · Backend-managed access':'Vosk local commands ready. No offline AI answers.')}${connectionRow('camera','Camera',permissionLabel(settingsPrefs.permissions.camera),settingsPrefs.camera)}${connectionRow('scan','OBD adapter',settingsPrefs.adapter.name?'Saved':'Not configured',settingsPrefs.adapter.name||'No vehicle connection established.')}</div>` +
       settingButton(settingsUi.busy?'Checking…':'Check again','check-connections','primary',settingsUi.busy?'disabled':'') + (settingsUi.checks?`<p class="settings-result" role="status">${esc(settingsUi.checks)}</p>`:'') +
-      settingsSection('Need a hand?', settingsLink('camera','Recover camera','Access and available views','camera-recovery') + settingsLink('mic','Check voice','Microphone and local fallback','voice-check') + settingsLink('settings','Server access','Advanced deployment settings','server'));
+      settingsSection('Need a hand?', settingsLink('camera','Recover camera','Access and available views','camera-recovery') + settingsLink('mic','Check voice','Microphone and local fallback','voice-check'));
   }
   if (id === 'storage') {
     return settingsDescription('Keep enough working space for your next capture. Your library remains available without AI.') +
@@ -161,9 +161,7 @@ function settingContent(id) {
       settingsLink('video','Recording limits','Manage maximum duration and file size','recording') +
       `<div class="task-actions">${settingButton('Open saved media','media-library','primary')}${settingButton('Review working files','review-cleanup','outline')}</div>${settingsUi.cleanup?`<section class="permission-decision"><h3>No removable working files</h3><p>This preview has no unfinished capture files. Saved photos, scans and conversations are kept.</p>${settingButton('Done','cleanup-close')}</section>`:''}` + settingsInfo('If a recording cannot finish, keep the working file and use the recovery screen. Never delete saved work to retry a failed upload.');
   }
-  if (id === 'advanced') return settingsDescription('Additional controls for speech and managed installations. Most people can leave these as they are.') +
-    settingsSection('Speech',settingsLink('mic','Speech recognition',({vosk:'Vosk · Bundled local English',android:'Android · On-device English',openai:'OpenAI · Through the server'})[settingsPrefs.recognition],'recognition')) +
-    settingsSection('Deployment',settingsLink('connection','Server access','Use the preconfigured GarageAid service','server') + settingsInfo('Normal installs are ready without entering an address or key. Provider keys stay on the backend.'));
+  if (id === 'advanced') return settingsLink('mic','Speech recognition',({vosk:'Vosk · Bundled local English',android:'Android · On-device English',openai:'OpenAI · Through the server'})[settingsPrefs.recognition],'recognition');
   if (id === 'recognition') {
     const d = settingsDraft(id,{recognition:settingsPrefs.recognition});
     return settingsDescription('These options apply to question transcription in local voice mode. Automatic AI assistance still prefers Gemini and falls back to bundled Vosk for local commands.') + settingsForm(id,
@@ -171,11 +169,6 @@ function settingContent(id) {
       choice('recognition','android','Android on-device','Requires an available English speech model on your phone.',d.recognition) +
       choice('recognition','openai','OpenAI transcription','Paid audio transcription through the server. The API key stays on the backend.',d.recognition) +
       (d.recognition==='android'?`<div class="permission-decision"><h3>English speech model</h3><p>${settingsUi.androidReady?'Example English model ready.':'Check Android speech support before applying this option.'}</p>${settingButton('Check Android English','check-android','outline')}</div>`:''));
-  }
-  if (id === 'server') {
-    return settingsDescription('GarageAid uses the server built into this app. Change the access token only if your administrator gives you a new one.') + settingsForm(id,
-      `<label class="settings-field">Access token<input name="token" type="password" autocomplete="off"><small>Use sample text in this preview.</small></label>` +
-      settingsInfo('Changing the token can switch accounts. Saved work stays with its original account.'));
   }
   if (id === 'voice-check') return settingsDescription('Work through each check without losing your current task.') +
     `<ol class="settings-checklist"><li><strong>Check microphone access</strong><p>${permissionLabel(settingsPrefs.permissions.microphone)}. Android permission is required before listening.</p>${settingButton('Manage microphone','permission-route:microphone','outline')}</li><li><strong>Check speech volume</strong><p>Use your phone’s media volume and check the selected audio output.</p>${settingButton('Preview speech','preview-voice','outline')}</li><li><strong>Try local commands</strong><p>Say “${esc(settingsPrefs.name)}, wake up”, then “open cars”. Bundled Vosk works without AI.</p>${settingButton('Try a sample command','sample-command','primary')}</li></ol>` + settingsInfo('If voice is unavailable, every task still has touch controls. No microphone is activated by this draft.');
@@ -238,11 +231,8 @@ document.addEventListener('submit', e => {
   } else if(id==='recognition'){
     if(d.recognition==='android'&&!settingsUi.androidReady){settingsUi.error='Check Android English availability before saving.';render();return;}
     settingsPrefs.recognition=d.recognition;
-  } else if(id==='server'){
-    if((d.token||'').trim().length<32){settingsUi.error='An access token needs at least 32 characters. Use sample text in this preview.';render();return;}
-    delete d.token;
   }
-  saveSettingsPrefs();delete settingsUi.drafts[id];settingsUi.error='';render();notify(id==='server'?'Sample token accepted for this preview.':'Settings saved.');
+  saveSettingsPrefs();delete settingsUi.drafts[id];settingsUi.error='';render();notify('Settings saved.');
 },true);
 document.addEventListener('click', async e => {
   const el=e.target.closest('[data-setting-action]');if(!el)return;

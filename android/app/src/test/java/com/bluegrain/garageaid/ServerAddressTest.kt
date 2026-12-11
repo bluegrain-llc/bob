@@ -10,15 +10,18 @@ class ServerAddressTest {
         assertEquals("http://100.83.203.0:18787", ServerAddress.normalize("http://100.83.203.0:18787"))
         assertEquals("http://127.0.0.1:18790/bob", ServerAddress.normalize("http://127.0.0.1:18790/bob"))
     }
-    @Test fun configuredAppUsesItsEmbeddedEndpointAndOnlyItsOwnSavedToken() {
+    @Test fun configuredAppIgnoresOldAddressesAndTokens() {
         val embedded = ServerConnection("https://garage.example/api", "built-in")
         assertEquals(embedded, ServerAddress.connection(embedded, null, null, false))
-        assertEquals(embedded.copy(token = "replacement"),
-            ServerAddress.connection(embedded, null, "replacement", false))
-        assertEquals(embedded.copy(token = "replacement"),
-            ServerAddress.connection(embedded, "https://garage.example/api/", "replacement", false))
-        assertEquals(embedded,
-            ServerAddress.connection(embedded, "https://old.example/api", "old-account", false))
+        for (address in listOf(null, embedded.url, "https://old.example/api")) {
+            assertEquals(embedded, ServerAddress.connection(embedded, address, "old-token", false))
+        }
+    }
+    @Test fun pendingCredentialEditsFromAnOlderInstallAreRejected() {
+        for (kind in listOf("server", "all")) {
+            val legacy = """{"id":"old","account":"account","kind":"$kind","server":"https://old.example","token":"old-token","recognition":"VOSK"}"""
+            assertThrows(IllegalArgumentException::class.java) { PendingStopAction.decode(legacy) }
+        }
     }
     @Test fun testFixturesCanConnectToALocalEndpoint() {
         val embedded = ServerConnection("https://garage.example/api", "built-in")
