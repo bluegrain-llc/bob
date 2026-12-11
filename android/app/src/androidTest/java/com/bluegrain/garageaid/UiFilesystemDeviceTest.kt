@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.runEmptyComposeUiTest
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -24,7 +26,6 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.Assert.*
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -34,7 +35,6 @@ import java.util.UUID
 /** The real production bridge drives real native pages. No accessibility service or model is mocked in it. */
 @RunWith(AndroidJUnit4::class)
 class UiFilesystemDeviceTest {
-    @get:Rule val compose = createEmptyComposeRule()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
     private val device get() = UiDevice.getInstance(instrumentation)
@@ -308,10 +308,16 @@ class UiFilesystemDeviceTest {
         assertTrue(opened.toString(),opened.getBoolean("opened"))
         assertNull("Discovering and opening metrics must never start acquisition",ObdMonitoringService.active.value)
     }
-    @Test fun uiFilesystemEveryOpenablePageAndSettingHasAWorkingNativeDestination() = fixture { prefs,_ ->
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun uiFilesystemEveryOpenablePageAndSettingHasAWorkingNativeDestination() = runEmptyComposeUiTest {
+        fixture { prefs, _ -> checkNativeDestinations(prefs) }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun ComposeUiTest.checkNativeDestinations(prefs: GarageAidPreferences) {
         fun clickWhenReady(name: String, type: String? = null): JSONObject {
             repeat(3) { attempt ->
-                compose.waitForIdle()
+                waitForIdle()
                 try {
                     return act(prefs, name, type = type)
                 } catch (failure: IllegalStateException) {
@@ -323,7 +329,7 @@ class UiFilesystemDeviceTest {
         for(page in UiCatalog.available(false, context.usesPhoneActivities()).filter { (it.route.isNotEmpty() || it.setting.isNotEmpty()) && it.route != "app-view" }) {
             val result = call(prefs,request("open",page.path))
             assertTrue("${page.path}: $result",result.getBoolean("opened"))
-            compose.waitForIdle()
+            waitForIdle()
             val children = entries(listing(prefs)).filter { it.optBoolean("mounted") }
             assertTrue("Empty native page ${page.path}",children.isNotEmpty())
             assertTrue("Missing native heading ${page.name} on ${page.path}: $children",
@@ -342,18 +348,18 @@ class UiFilesystemDeviceTest {
         assertFalse(UiCatalog.available(workshop = true).any { it.path == "/adapters" })
         assertTrue(call(prefs,request("open","/diagnostics")).getBoolean("opened"))
         assertTrue(clickWhenReady("Adapters").getBoolean("accepted"))
-        compose.waitForIdle()
+        waitForIdle()
         await { entries(listing(prefs)).any { it.optString("name") == "Trolley Bluetooth" && it.optString("state") == "In use" } }
         assertEquals(trolley, prefs.selectedWorkshopAdapter)
         val selection = clickWhenReady("Bench Wi-Fi", "choice")
         assertFalse(selection.getBoolean("accepted"))
         assertTrue(selection.getBoolean("requires_local_confirmation"))
-        compose.onNodeWithText("Bench Wi-Fi").performTouchInput { click() }
+        onNodeWithText("Bench Wi-Fi").performTouchInput { click() }
         await { prefs.selectedWorkshopAdapter == bench }
         assertEquals("192.168.0.10", prefs.obdHost)
         assertFalse(DongleDraft.from(prefs.obdSetupDraft).wifiAcknowledged)
         assertTrue(call(prefs,request("open","/clients")).getBoolean("opened"))
-        compose.waitForIdle()
+        waitForIdle()
         assertTrue(entries(listing(prefs)).any { it.getString("name") == "Add client" })
         assertNull(ObdMonitoringService.active.value)
     }
