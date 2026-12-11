@@ -1,6 +1,7 @@
 package com.bluegrain.garageaid
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -68,7 +69,10 @@ import org.json.JSONObject
         return
     }
     if (readings) pages.SaveableStateProvider("readings:$account") {
-        ObdReadings(prefs, vehicle, connection, { evidence = true }, openVehicles) { readings = false }
+        ObdReadings(prefs, vehicle, connection, { evidence = true }, openVehicles, openConnection = {
+            connection.navigate(connection.unfinishedPage())
+            readings = false
+        }) { readings = false }
     } else ObdDongleSetup(prefs, connection, { connection.cancel(); if (workshop) adapterOpen = false else dismiss() }, { if (selectionLoaded) readings = true }, openBluetooth = openBluetooth, workshop = workshop)
 }
 
@@ -77,7 +81,7 @@ private enum class ReadingPage(val title: String) {
     RESULTS("Vehicle test results"), PLAN("Review read plan"), CAPTURE("Saved capture"), HELP("Vehicle setup help")
 }
 
-@Composable private fun ObdReadings(prefs: GarageAidPreferences, vehicle: ObdVehicle?, connection: ObdConnectionState, openEvidence: () -> Unit, openVehicles: () -> Unit, dismiss: () -> Unit) {
+@Composable private fun ObdReadings(prefs: GarageAidPreferences, vehicle: ObdVehicle?, connection: ObdConnectionState, openEvidence: () -> Unit, openVehicles: () -> Unit, openConnection: () -> Unit, dismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val account = prefs.accountKey
@@ -136,7 +140,7 @@ private enum class ReadingPage(val title: String) {
                 check(connection.fingerprint == target && prefs.accountKey == account) { "The adapter changed. Run a new vehicle test." }
                 discovered = found
                 status = if (found.ecus.isEmpty()) "No complete ECU support replies. Check vehicle power and the adapter, then test again."
-                    else "ECU support replies received. Select the ECU to read."
+                    else ""
                 page = ReadingPage.RESULTS
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive(); error = true
@@ -197,8 +201,8 @@ private enum class ReadingPage(val title: String) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (busy) TaskAction(onClick = { job?.cancel(); status = "Stopped waiting. Received evidence is kept." }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Cancel waiting; keep evidence", primary = false)
                 } else when (page) {
-                    ReadingPage.PREPARE -> if (adapterReady) DongleAction("Test vehicle connection", loaded, ::discover)
-                        else DongleAction("Connection settings", onClick = dismiss)
+                    ReadingPage.PREPARE -> if (adapterReady) DongleAction("Test vehicle connection", loaded, onClick = ::discover)
+                        else DongleAction("Connection settings", onClick = openConnection)
                     ReadingPage.RESULTS -> if (discovered != null && discovered!!.ecus.isNotEmpty()) DongleAction("Review read plan", ecu != null) { status = ""; page = ReadingPage.PLAN }
                         else DongleAction("Return to vehicle test") { page = ReadingPage.PREPARE }
                     ReadingPage.PLAN -> if (ecu != null && adapterReady) DongleAction("Read and save on phone", loaded) { read(false) }
@@ -210,7 +214,7 @@ private enum class ReadingPage(val title: String) {
                                 TaskAction(onClick = { status = ""; page = ReadingPage.PREPARE }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Test vehicle connection again", primary = false)
                             }
                             else DongleAction(if (adapterReady) "Test vehicle connection again" else "Connection settings", loaded) {
-                                if (adapterReady) { status = ""; page = ReadingPage.PREPARE } else dismiss()
+                                if (adapterReady) { status = ""; page = ReadingPage.PREPARE } else openConnection()
                             }
                         }
                         TaskAction(onClick = { status = ""; page = ReadingPage.PREPARE }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Return to vehicle test", primary = false)
@@ -218,38 +222,54 @@ private enum class ReadingPage(val title: String) {
                     ReadingPage.HELP -> TaskAction(onClick = ::back, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Return to vehicle setup", primary = false)
                 }
             }) {
-            Text(if (page == ReadingPage.CAPTURE && pending != null) obdCaptureVehicleLabel(pending!!.getJSONObject("vehicle"))
-                else vehicle?.let { "${it.name} · ${it.year}" } ?: "No car selected", style = MaterialTheme.typography.titleMedium)
+            if (page == ReadingPage.CAPTURE) pending?.let {
+                Text(obdCaptureVehicleLabel(it.getJSONObject("vehicle")), style = MaterialTheme.typography.titleMedium)
+            }
             if (status.isNotBlank()) DongleNote(status, error)
             when (page) {
                 ReadingPage.PREPARE -> {
-                    DongleHeading("Check the vehicle before reading", "This test opens a fresh adapter connection and requests ECU support. Pairing or saved settings alone do not confirm vehicle communication.")
-                    ObdCarRecommendation(vehicle, openVehicles)
-                    SettingRow(R.drawable.ui_obd, "Explore OBD evidence", "Overview, signals, faults, readiness and coverage", openEvidence)
-                    if (pending != null) SettingRow(R.drawable.ui_obd, "Latest saved capture", obdCaptureVehicleLabel(pending!!.getJSONObject("vehicle")), { page = ReadingPage.CAPTURE })
-                    SettingRow(R.drawable.ui_devices, "Problem reports", "Review existing reports", { reportsOpen = true }, loaded && !busy)
-                    Text("1. Park safely and keep the vehicle stationary.")
-                    Text("2. Plug the adapter firmly into the vehicle’s OBD port and check its power light.")
-                    Text("3. Switch the ignition on as the adapter and vehicle instructions require. The engine usually does not need to run for this test.")
-                    DongleNote(if (adapterReady) "Adapter setup is ready for a test. Vehicle communication has not been verified." else "Adapter access needs attention. Your vehicle and captures are kept.", !adapterReady)
-                    Text("Raw setup attempts are retained locally, including interrupted attempts. No capture is uploaded by this test.", style = MaterialTheme.typography.bodySmall)
+                    SettingRow(R.drawable.ui_car, "Car", vehicle?.let { "${it.name} · ${it.year}" } ?: "Optional", openVehicles, !busy)
+                    ConnectionDiagram(connection.draft.transport == "usb")
+                    Text("Park safely, power the adapter and follow the vehicle and adapter instructions for ignition.")
+                    DongleDisclosure("What the test does") {
+                        Text("Opens a fresh adapter connection and requests ECU support. Received setup replies, including interrupted attempts, are saved on this phone.")
+                        Text("The test does not clear faults or upload data.")
+                    }
+                    DongleDisclosure("Saved evidence and reports") {
+                        SettingRow(R.drawable.ui_obd, "Explore OBD evidence", "Overview, signals, faults, readiness and coverage", openEvidence, !busy)
+                        if (pending != null) SettingRow(R.drawable.ui_obd, "Latest saved capture", obdCaptureVehicleLabel(pending!!.getJSONObject("vehicle")), { page = ReadingPage.CAPTURE }, !busy)
+                        SettingRow(R.drawable.ui_devices, "Problem reports", "Review existing reports", { reportsOpen = true }, loaded && !busy)
+                    }
                 }
                 ReadingPage.RESULTS -> {
-                    DongleHeading("Choose an ECU", "ECU means the vehicle’s electronic control unit. These addresses come from support replies; they do not verify model fitment.")
+                    DongleHeading("Choose an ECU")
                     val result = discovered
                     if (result == null) DongleNote("This session’s vehicle test is no longer current. Run a new test; nothing restarts automatically.", true)
                     else {
                         Text("Reported protocol: ${result.protocol}", style = MaterialTheme.typography.titleMedium)
                         if (result.ecus.isEmpty()) DongleNote("No complete ECU support replies received. Check ignition, adapter power and connection.", true)
-                        result.ecus.forEach { candidate -> DeviceChoice("ECU ${candidate.address}", "Protocol ${candidate.protocol}", ecu == candidate, !busy) { ecu = candidate } }
+                        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            result.ecus.forEach { candidate ->
+                                DeviceChoice("ECU ${candidate.address}", "Protocol ${candidate.protocol}", ecu == candidate, !busy) { ecu = candidate }
+                            }
+                        }
+                        DongleDisclosure("About this result") {
+                            Text("These addresses come from support replies. They do not identify an installed controller or verify vehicle fitment.")
+                        }
                     }
                 }
                 ReadingPage.PLAN -> {
-                    DongleHeading("A bounded diagnostic snapshot", "Read the supported parameters below once and save the replies on your phone. Unsupported or unfinished requests remain labeled in the capture.")
-                    ecu?.let { DongleNote("ECU ${it.address} · protocol ${it.protocol}") }
-                    Text("Fault-code status, stored/pending codes, vehicle identification and calibration, supported freeze-frame data, and the parameters below:", style = MaterialTheme.typography.bodyMedium)
-                    ObdPlan.metrics.forEach { Text(it.name, style = MaterialTheme.typography.bodyMedium) }
-                    Text("This action does not clear fault codes or upload data. Sending the saved capture requires another action.", style = MaterialTheme.typography.bodySmall)
+                    if (ecu == null) DongleNote("Select an ECU from a current vehicle test first.", error = true)
+                    else {
+                        Text(vehicle?.let { "${it.name} · ${it.year}" } ?: "Unassigned car", style = MaterialTheme.typography.titleMedium)
+                        Text("ECU ${ecu!!.address} · Protocol ${ecu!!.protocol}", style = MaterialTheme.typography.bodyMedium)
+                        Text("One read, saved on this phone. Missing or unfinished replies remain labeled in the capture.")
+                        DongleDisclosure("What will be read") {
+                            Text("Supported live signals, fault and readiness replies, freeze-frame data, vehicle identification and calibration.")
+                            ObdPlan.metrics.forEach { Text(it.name, style = MaterialTheme.typography.bodyMedium) }
+                        }
+                        Text("The read does not clear faults or upload data.", style = MaterialTheme.typography.bodySmall)
+                    }
                 }
                 ReadingPage.CAPTURE -> {
                     if (pending == null) DongleNote("No local capture is available.")

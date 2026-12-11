@@ -305,6 +305,18 @@ class UiFilesystemDeviceTest {
         assertEquals("Selecting a view must remain a draft until Save", AppView.PERSONAL, prefs.appView)
         assertTrue(act(prefs,"Save changes").getBoolean("accepted"))
         assertEquals(AppView.WORKSHOP,prefs.appView)
+        val bench = prefs.registerWorkshopAdapter("Bench Wi-Fi")
+        prefs.applyObdConnection(DongleDraft(transport = "tcp", host = "192.168.0.10", port = "35001", adapter = "Wi-Fi OBD adapter"))
+        val trolley = prefs.registerWorkshopAdapter("Trolley Bluetooth")
+        assertFalse(UiCatalog.available(workshop = true).any { it.path == "/adapters" })
+        assertTrue(call(prefs,request("open","/diagnostics")).getBoolean("opened"))
+        assertTrue(act(prefs,"Adapters").getBoolean("accepted"))
+        await { device.hasObject(By.text("In use").pkg(context.packageName)) }
+        assertEquals(trolley, prefs.selectedWorkshopAdapter)
+        checkNotNull(device.wait(Until.findObject(By.desc("Bench Wi-Fi").pkg(context.packageName)), 5000)).click()
+        await { prefs.selectedWorkshopAdapter == bench }
+        assertEquals("192.168.0.10", prefs.obdHost)
+        assertFalse(DongleDraft.from(prefs.obdSetupDraft).wifiAcknowledged)
         assertTrue(call(prefs,request("open","/clients")).getBoolean("opened"))
         assertTrue(entries(listing(prefs)).any { it.getString("name") == "Add client" })
         assertNull(ObdMonitoringService.active.value)
@@ -316,11 +328,13 @@ class UiFilesystemDeviceTest {
         val id = UUID.randomUUID().toString()
         try {
             PhoneActivities.report(context, prefs.accountKey, PhoneActivity.BLUETOOTH, id, ActivityPhase.CONNECTED)
+            assertFalse(entries(listing(prefs)).any { it.optString("name") == "Bluetooth" })
+            assertTrue(call(prefs, request("open", "/diagnostics")).getBoolean("opened"))
             await { entries(listing(prefs)).any { it.optString("name") == "Bluetooth" && it.optString("state") == "Connected" } }
             assertTrue(act(prefs, "Bluetooth", type = "button").getBoolean("accepted"))
             await { UiFilesystem.summary(prefs).getString("current_path") == "/diagnostics/adapter/bluetooth" }
             device.pressBack()
-            await { UiFilesystem.summary(prefs).getString("current_path") == "/home" }
+            await { UiFilesystem.summary(prefs).getString("current_path") == "/diagnostics" }
 
             PhoneActivities.report(context, prefs.accountKey, PhoneActivity.BLUETOOTH, id, ActivityPhase.DISCONNECTED)
             await { entries(listing(prefs)).any { it.optString("name") == "Bluetooth" && it.optString("state") == "Disconnected" } }

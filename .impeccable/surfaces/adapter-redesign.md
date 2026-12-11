@@ -78,3 +78,35 @@ flow. The binding capability matrix is `docs/design/app-views.md`. Personal
 has no Clients, Worklog or renamed Maintenance history. Android captures are
 real emulator output with synthetic registered devices and socket replies;
 never present these as physical adapter validation.
+
+## Direction contract for the Diagnostics draft
+
+THESIS: Diagnostics is the entry point. A Workshop mechanic can distinguish
+the adapter in use from the other registered units before opening a connection.
+
+OWN-WORLD: GarageAid's Material shape, light and dark roles, and native-sized
+actions. A tinted identity block uses the transport icon and a short hardware
+identifier. Routine destinations are divided rows on the page surface.
+
+STORY: Diagnostics leads to one Adapter in Personal and a registry in Workshop.
+The registry leads to a shared adapter overview. Connection settings apply
+directly and vehicle communication starts with a deliberate test.
+
+FIRST VIEWPORT: The review controls sit beside the Android canvas at wide
+widths and above it on phones. In Workshop the canvas starts with the active
+registration, then other available adapters and Register adapter.
+
+FORM: Code-led redesign of the existing Adapter preview. Changing the active
+registration visibly moves its identity to the top and requires new test
+evidence. In-progress operations keep the source with which they started.
+
+FINISH: Run all transports, both app views, registration and switching,
+recovery, keyboard access, dark mode and scaled text. Android navigation and
+browser simulations have separate verification.
+
+Chrome checks for this draft exercised the four transports, direct setting
+application, Workshop registration and switching, Personal isolation, the
+vehicle-test and snapshot sequence, permission recovery, unknown pairing,
+empty discovery, interrupted reads, local help and keyboard choices. Layout
+checks covered 36 dark-mode and 200% text combinations at 320, 390 and 840px.
+The published browser viewer was exercised in both app views.

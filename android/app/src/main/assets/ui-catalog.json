@@ -34,7 +34,7 @@
     {
       "source": "DiagnosticsWorkspace.kt",
       "page": "/diagnostics",
-      "widgets": 4
+      "widgets": 5
     },
     {
       "source": "DialogNavigation.kt",
@@ -49,7 +49,7 @@
     {
       "source": "MainActivity.kt",
       "page": "/shared",
-      "widgets": 86
+      "widgets": 85
     },
     {
       "source": "MediaCaptureUi.kt",
@@ -59,12 +59,12 @@
     {
       "source": "ObdDataView.kt",
       "page": "/diagnostics",
-      "widgets": 52
+      "widgets": 51
     },
     {
       "source": "ObdDongleSetup.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 85
+      "widgets": 88
     },
     {
       "source": "ObdEvidence.kt",
@@ -89,7 +89,7 @@
     {
       "source": "ObdSettings.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 41
+      "widgets": 45
     },
     {
       "source": "ObdSetupHelp.kt",
@@ -104,7 +104,7 @@
     {
       "source": "RecoveryUi.kt",
       "page": "/shared",
-      "widgets": 13
+      "widgets": 10
     },
     {
       "source": "SavedCaptureTransfer.kt",
@@ -119,7 +119,7 @@
     {
       "source": "SettingsUi.kt",
       "page": "/settings",
-      "widgets": 58
+      "widgets": 55
     },
     {
       "source": "SetupGuide.kt",
@@ -149,12 +149,12 @@
     {
       "source": "WorkbenchUi.kt",
       "page": "/worklog",
-      "widgets": 85
+      "widgets": 84
     },
     {
       "source": "WorkshopAdapters.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 11
+      "widgets": 15
     }
   ],
   "definitions": [
@@ -1655,6 +1655,28 @@
       "definition_id": "78944487c8d0"
     },
     {
+      "path": "/diagnostics/definitions/diagnosticsworkspace/adapters-adapter~8b3d6f3bce59",
+      "name": "Adapters / Adapter",
+      "type": "definition",
+      "widget_type": "container",
+      "description": "Adapters / Adapter. Native container in DiagnosticsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics",
+      "mounted": false,
+      "source": "DiagnosticsWorkspace.kt",
+      "definition_id": "8b3d6f3bce59"
+    },
+    {
+      "path": "/diagnostics/definitions/diagnosticsworkspace/adapters-adapter~e51d840fa627",
+      "name": "Adapters / Adapter",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Adapters / Adapter. Native button in DiagnosticsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics",
+      "mounted": false,
+      "source": "DiagnosticsWorkspace.kt",
+      "definition_id": "e51d840fa627"
+    },
+    {
       "path": "/diagnostics/definitions/diagnosticsworkspace/metrics-live-signals-graphs-and-recording~73c57aa30d68",
       "name": "Metrics / Live signals, graphs and recording",
       "type": "definition",
@@ -1666,26 +1688,15 @@
       "definition_id": "73c57aa30d68"
     },
     {
-      "path": "/diagnostics/definitions/diagnosticsworkspace/saved-readings-signals-fault-evidence-readiness-and-comparisons~ee0df5140fbe",
-      "name": "Saved readings / Signals, fault evidence, readiness and comparisons",
+      "path": "/diagnostics/definitions/diagnosticsworkspace/saved-readings-saved-scans~1a2f4e04712b",
+      "name": "Saved readings / saved-scans",
       "type": "definition",
       "widget_type": "button",
-      "description": "Saved readings / Signals, fault evidence, readiness and comparisons. Native button in DiagnosticsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "description": "Saved readings / saved-scans. Native button in DiagnosticsWorkspace; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics",
       "mounted": false,
       "source": "DiagnosticsWorkspace.kt",
-      "definition_id": "ee0df5140fbe"
-    },
-    {
-      "path": "/diagnostics/definitions/diagnosticsworkspace/adapters-adapter~756d22c8ff46",
-      "name": "Adapters / Adapter",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Adapters / Adapter. Native button in DiagnosticsWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics",
-      "mounted": false,
-      "source": "DiagnosticsWorkspace.kt",
-      "definition_id": "756d22c8ff46"
+      "definition_id": "1a2f4e04712b"
     },
     {
       "path": "/home/definitions/dialognavigation/pointer-input~dff6873b42f8",
@@ -2524,7 +2535,7 @@
       "definition_id": "cb3c600388fc"
     },
     {
-      "path": "/home/definitions/garageaidscreen/finish-browse-saved-files-type-a-question~a47633ec4126",
+      "path": "/home/definitions/garageaidscreen/finish-browse-saved-files-type-a-question~f4f1a1cfbfee",
       "name": "Finish / Browse saved files / Type a question",
       "type": "definition",
       "widget_type": "container",
@@ -2532,7 +2543,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "a47633ec4126"
+      "definition_id": "f4f1a1cfbfee"
     },
     {
       "path": "/home/definitions/garageaidscreen/dynamic-sleep-dynamic-wake-up~28f20ec399a8",
@@ -3171,17 +3182,6 @@
       "mounted": false,
       "source": "MainActivity.kt",
       "definition_id": "ec8521723e41"
-    },
-    {
-      "path": "/settings/definitions/settingsheet/connect-obd-dongle-bluetooth-wi-fi-or-usb-pairing-help~bd66f6325e8b",
-      "name": "Connect OBD dongle / Bluetooth, Wi-Fi or USB · Pairing help",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Connect OBD dongle / Bluetooth, Wi-Fi or USB · Pairing help. Native button in SettingSheet; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "bd66f6325e8b"
     },
     {
       "path": "/settings/definitions/settingsheet/tts~b88c097e1e19",
@@ -4174,17 +4174,6 @@
       "definition_id": "ce103e374342"
     },
     {
-      "path": "/diagnostics/definitions/obddatabody/obd-connection-settings~467c7898c945",
-      "name": "OBD connection settings",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "OBD connection settings. Native button in ObdDataBody; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics",
-      "mounted": false,
-      "source": "ObdDataView.kt",
-      "definition_id": "467c7898c945"
-    },
-    {
       "path": "/diagnostics/definitions/obdmonitoringindicator/obd-monitoring-enabled-open-stop~87d1fcf0cee6",
       "name": "OBD monitoring enabled / Open / Stop",
       "type": "definition",
@@ -4306,15 +4295,26 @@
       "definition_id": "e8954ed8fbec"
     },
     {
-      "path": "/diagnostics/adapter/definitions/dongleaction/done~b7094a2b77bd",
-      "name": "Done",
+      "path": "/diagnostics/adapter/definitions/dongleaction/button~f2e47287fa9a",
+      "name": "Button",
       "type": "definition",
       "widget_type": "button",
-      "description": "Done. Native button in DongleAction; inspect the mounted page for its current state and exact instance.",
+      "description": "Button. Native button in DongleAction; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ObdDongleSetup.kt",
-      "definition_id": "b7094a2b77bd"
+      "definition_id": "f2e47287fa9a"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/dongleaction/text~45e4a99a4310",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in DongleAction; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ObdDongleSetup.kt",
+      "definition_id": "45e4a99a4310"
     },
     {
       "path": "/diagnostics/adapter/definitions/identity/surface~6810c2b9062e",
@@ -4581,6 +4581,17 @@
       "definition_id": "baa2d0ce61d8"
     },
     {
+      "path": "/diagnostics/adapter/definitions/usbaccess/selected-usb-device-usb_access~265367b33a0f",
+      "name": "Selected USB device / usb_access",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Selected USB device / usb_access. Native button in UsbAccess; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ObdDongleSetup.kt",
+      "definition_id": "265367b33a0f"
+    },
+    {
       "path": "/diagnostics/adapter/definitions/obddonglesetup/text~faa702889619",
       "name": "Text",
       "type": "definition",
@@ -4790,7 +4801,7 @@
       "definition_id": "d387ab82f818"
     },
     {
-      "path": "/diagnostics/adapter/definitions/obddonglesetup/connection~472bd379142b",
+      "path": "/diagnostics/adapter/definitions/obddonglesetup/connection~07f17be4c50b",
       "name": "Connection",
       "type": "definition",
       "widget_type": "button",
@@ -4798,10 +4809,10 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ObdDongleSetup.kt",
-      "definition_id": "472bd379142b"
+      "definition_id": "07f17be4c50b"
     },
     {
-      "path": "/diagnostics/adapter/definitions/obddonglesetup/test-vehicle-connection~5ddc138b872d",
+      "path": "/diagnostics/adapter/definitions/obddonglesetup/test-vehicle-connection~725f216e8e08",
       "name": "Test vehicle connection",
       "type": "definition",
       "widget_type": "button",
@@ -4809,7 +4820,7 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ObdDongleSetup.kt",
-      "definition_id": "5ddc138b872d"
+      "definition_id": "725f216e8e08"
     },
     {
       "path": "/diagnostics/adapter/definitions/obddonglesetup/phone_access~ca3358ce0cd4",
@@ -4898,17 +4909,6 @@
       "mounted": false,
       "source": "ObdDongleSetup.kt",
       "definition_id": "7268da130e9d"
-    },
-    {
-      "path": "/diagnostics/adapter/definitions/obddonglesetup/usb-adapter~668fdcea1785",
-      "name": "USB adapter",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "USB adapter. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "ObdDongleSetup.kt",
-      "definition_id": "668fdcea1785"
     },
     {
       "path": "/diagnostics/adapter/definitions/obddonglesetup/choose-an-attached-adapter~cfe40921843f",
@@ -5043,18 +5043,7 @@
       "definition_id": "d215f3c07602"
     },
     {
-      "path": "/diagnostics/adapter/definitions/obddonglesetup/bluetooth-connection~e84b409bfe4f",
-      "name": "Bluetooth connection",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Bluetooth connection. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "ObdDongleSetup.kt",
-      "definition_id": "e84b409bfe4f"
-    },
-    {
-      "path": "/diagnostics/adapter/definitions/obddonglesetup/connection-type~2c93a5420eae",
+      "path": "/diagnostics/adapter/definitions/obddonglesetup/connection-type~0101d5e54e75",
       "name": "Connection type",
       "type": "definition",
       "widget_type": "button",
@@ -5062,7 +5051,18 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ObdDongleSetup.kt",
-      "definition_id": "2c93a5420eae"
+      "definition_id": "0101d5e54e75"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/obddonglesetup/usb-adapter~bb3d690d9463",
+      "name": "USB adapter",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "USB adapter. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ObdDongleSetup.kt",
+      "definition_id": "bb3d690d9463"
     },
     {
       "path": "/diagnostics/adapter/definitions/obddonglesetup/serial-speed-dynamic-baud~04bf3d889fe6",
@@ -5076,48 +5076,70 @@
       "definition_id": "04bf3d889fe6"
     },
     {
-      "path": "/diagnostics/adapter/definitions/obddonglesetup/usb-adapter~9ea3246e8bde",
-      "name": "USB adapter",
+      "path": "/diagnostics/adapter/definitions/obddonglesetup/adapter-wi-fi-network~d303c88d7bf6",
+      "name": "Adapter Wi-Fi network",
       "type": "definition",
       "widget_type": "button",
-      "description": "USB adapter. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "description": "Adapter Wi-Fi network. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ObdDongleSetup.kt",
-      "definition_id": "9ea3246e8bde"
+      "definition_id": "d303c88d7bf6"
     },
     {
-      "path": "/diagnostics/adapter/definitions/obddonglesetup/ipv4-address-tcp-port-dynamic-dynamic~3dfad76469f9",
-      "name": "IPv4 address & TCP port / {dynamic}:{dynamic}",
+      "path": "/diagnostics/adapter/definitions/obddonglesetup/ipv4-address-and-tcp-port~05b557e940da",
+      "name": "IPv4 address and TCP port",
       "type": "definition",
       "widget_type": "button",
-      "description": "IPv4 address & TCP port / {dynamic}:{dynamic}. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "description": "IPv4 address and TCP port. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ObdDongleSetup.kt",
-      "definition_id": "3dfad76469f9"
+      "definition_id": "05b557e940da"
     },
     {
-      "path": "/diagnostics/adapter/definitions/obddonglesetup/bluetooth-address-not-selected~5f8f2bbc4e30",
-      "name": "Bluetooth address / Not selected",
+      "path": "/diagnostics/adapter/definitions/obddonglesetup/selected-adapter~606d8fdf7803",
+      "name": "Selected adapter",
       "type": "definition",
       "widget_type": "button",
-      "description": "Bluetooth address / Not selected. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "description": "Selected adapter. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ObdDongleSetup.kt",
-      "definition_id": "5f8f2bbc4e30"
+      "definition_id": "606d8fdf7803"
     },
     {
-      "path": "/diagnostics/adapter/definitions/obddonglesetup/bluetooth-access~5fee22340bdd",
-      "name": "Bluetooth access",
+      "path": "/diagnostics/adapter/definitions/obddonglesetup/bluetooth-address~64b1dd662292",
+      "name": "Bluetooth address",
       "type": "definition",
       "widget_type": "button",
-      "description": "Bluetooth access. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "description": "Bluetooth address. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ObdDongleSetup.kt",
-      "definition_id": "5fee22340bdd"
+      "definition_id": "64b1dd662292"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/obddonglesetup/bluetooth-access-row~8425bb541875",
+      "name": "Bluetooth Access Row",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Bluetooth Access Row. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ObdDongleSetup.kt",
+      "definition_id": "8425bb541875"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/obddonglesetup/bluetooth-connection~e84b409bfe4f",
+      "name": "Bluetooth connection",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Bluetooth connection. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ObdDongleSetup.kt",
+      "definition_id": "e84b409bfe4f"
     },
     {
       "path": "/diagnostics/adapter/definitions/obddonglesetup/bluetooth-mac-address-six-pairs-aa-bb-cc-dd-ee-ff~1574828213c4",
@@ -7595,7 +7617,7 @@
       "definition_id": "ef7dcab91d06"
     },
     {
-      "path": "/diagnostics/adapter/definitions/obdreadings/test-vehicle-connection~be68ec4bb7f8",
+      "path": "/diagnostics/adapter/definitions/obdreadings/test-vehicle-connection~d6eb01e27b69",
       "name": "Test vehicle connection",
       "type": "definition",
       "widget_type": "button",
@@ -7603,10 +7625,10 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ObdSettings.kt",
-      "definition_id": "be68ec4bb7f8"
+      "definition_id": "d6eb01e27b69"
     },
     {
-      "path": "/diagnostics/adapter/definitions/obdreadings/connection-settings~f6ccf6788fea",
+      "path": "/diagnostics/adapter/definitions/obdreadings/connection-settings~f7d56f76b40b",
       "name": "Connection settings",
       "type": "definition",
       "widget_type": "button",
@@ -7614,7 +7636,7 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ObdSettings.kt",
-      "definition_id": "f6ccf6788fea"
+      "definition_id": "f7d56f76b40b"
     },
     {
       "path": "/diagnostics/adapter/definitions/obdreadings/review-read-plan~9c01d292799d",
@@ -7683,7 +7705,7 @@
       "definition_id": "c6cbdedc656b"
     },
     {
-      "path": "/diagnostics/adapter/definitions/obdreadings/test-vehicle-connection-again-connection-settings~2c14b9fb1c9a",
+      "path": "/diagnostics/adapter/definitions/obdreadings/test-vehicle-connection-again-connection-settings~9e3a43d05499",
       "name": "Test vehicle connection again / Connection settings",
       "type": "definition",
       "widget_type": "button",
@@ -7691,7 +7713,7 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ObdSettings.kt",
-      "definition_id": "2c14b9fb1c9a"
+      "definition_id": "9e3a43d05499"
     },
     {
       "path": "/diagnostics/adapter/definitions/obdreadings/return-to-vehicle-test~7bd1c20cc12d",
@@ -7716,18 +7738,62 @@
       "definition_id": "99c3cba97901"
     },
     {
-      "path": "/diagnostics/adapter/definitions/obdreadings/vehicle-dynamic-dynamic~92efa7cc4e5e",
-      "name": "vehicle / {dynamic} · {dynamic}",
+      "path": "/diagnostics/adapter/definitions/obdreadings/vehicle~3ff6956d79fa",
+      "name": "vehicle",
       "type": "definition",
       "widget_type": "text",
-      "description": "vehicle / {dynamic} · {dynamic}. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
+      "description": "vehicle. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ObdSettings.kt",
-      "definition_id": "92efa7cc4e5e"
+      "definition_id": "3ff6956d79fa"
     },
     {
-      "path": "/diagnostics/adapter/definitions/obdreadings/explore-obd-evidence-overview-signals-faults-readiness-and-coverage~1278baeab527",
+      "path": "/diagnostics/adapter/definitions/obdreadings/car-dynamic-dynamic~1e178e6163c0",
+      "name": "Car / {dynamic} · {dynamic}",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Car / {dynamic} · {dynamic}. Native button in ObdReadings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ObdSettings.kt",
+      "definition_id": "1e178e6163c0"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/obdreadings/park-safely-power-the-adapter-and-follow-the-vehicle-and-adapter-instr~cc74946a4df1",
+      "name": "Park safely, power the adapter and follow the vehicle and adapter instructions for ignition.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Park safely, power the adapter and follow the vehicle and adapter instructions for ignition.. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ObdSettings.kt",
+      "definition_id": "cc74946a4df1"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/obdreadings/opens-a-fresh-adapter-connection-and-requests-ecu-support-received-set~fc43acc84087",
+      "name": "Opens a fresh adapter connection and requests ECU support. Received setup replies, including interrupted attempts, are saved on this phone.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Opens a fresh adapter connection and requests ECU support. Received setup replies, including interrupted attempts, are saved on this phone.. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ObdSettings.kt",
+      "definition_id": "fc43acc84087"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/obdreadings/the-test-does-not-clear-faults-or-upload-data~74e9868f79e3",
+      "name": "The test does not clear faults or upload data.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "The test does not clear faults or upload data.. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ObdSettings.kt",
+      "definition_id": "74e9868f79e3"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/obdreadings/explore-obd-evidence-overview-signals-faults-readiness-and-coverage~9546e4bb03f0",
       "name": "Explore OBD evidence / Overview, signals, faults, readiness and coverage",
       "type": "definition",
       "widget_type": "button",
@@ -7735,10 +7801,10 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ObdSettings.kt",
-      "definition_id": "1278baeab527"
+      "definition_id": "9546e4bb03f0"
     },
     {
-      "path": "/diagnostics/adapter/definitions/obdreadings/latest-saved-capture-vehicle~8e90b08913dc",
+      "path": "/diagnostics/adapter/definitions/obdreadings/latest-saved-capture-vehicle~d5899bbfc117",
       "name": "Latest saved capture / vehicle",
       "type": "definition",
       "widget_type": "button",
@@ -7746,7 +7812,7 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ObdSettings.kt",
-      "definition_id": "8e90b08913dc"
+      "definition_id": "d5899bbfc117"
     },
     {
       "path": "/diagnostics/adapter/definitions/obdreadings/problem-reports-review-existing-reports~0a39c66293cb",
@@ -7758,50 +7824,6 @@
       "mounted": false,
       "source": "ObdSettings.kt",
       "definition_id": "0a39c66293cb"
-    },
-    {
-      "path": "/diagnostics/adapter/definitions/obdreadings/1-park-safely-and-keep-the-vehicle-stationary~0ca4b1f4c5a5",
-      "name": "1. Park safely and keep the vehicle stationary.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "1. Park safely and keep the vehicle stationary.. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "ObdSettings.kt",
-      "definition_id": "0ca4b1f4c5a5"
-    },
-    {
-      "path": "/diagnostics/adapter/definitions/obdreadings/2-plug-the-adapter-firmly-into-the-vehicle-s-obd-port-and-check-its-po~8d8975371149",
-      "name": "2. Plug the adapter firmly into the vehicle’s OBD port and check its power light.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "2. Plug the adapter firmly into the vehicle’s OBD port and check its power light.. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "ObdSettings.kt",
-      "definition_id": "8d8975371149"
-    },
-    {
-      "path": "/diagnostics/adapter/definitions/obdreadings/3-switch-the-ignition-on-as-the-adapter-and-vehicle-instructions-requi~e53663fd7190",
-      "name": "3. Switch the ignition on as the adapter and vehicle instructions require. The engine usually does not need to run for this test.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "3. Switch the ignition on as the adapter and vehicle instructions require. The engine usually does not need to run for this test.. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "ObdSettings.kt",
-      "definition_id": "e53663fd7190"
-    },
-    {
-      "path": "/diagnostics/adapter/definitions/obdreadings/raw-setup-attempts-are-retained-locally-including-interrupted-attempts~e1544b9f0abd",
-      "name": "Raw setup attempts are retained locally, including interrupted attempts. No capture is uploaded by this test.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Raw setup attempts are retained locally, including interrupted attempts. No capture is uploaded by this test.. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "ObdSettings.kt",
-      "definition_id": "e1544b9f0abd"
     },
     {
       "path": "/diagnostics/adapter/definitions/obdreadings/reported-protocol-dynamic~362ceb7479e4",
@@ -7826,15 +7848,59 @@
       "definition_id": "8b01fb16fbe5"
     },
     {
-      "path": "/diagnostics/adapter/definitions/obdreadings/fault-code-status-stored-pending-codes-vehicle-identification-and-cali~798840fabade",
-      "name": "Fault-code status, stored/pending codes, vehicle identification and calibration, supported freeze-frame data, and the parameters below:",
+      "path": "/diagnostics/adapter/definitions/obdreadings/these-addresses-come-from-support-replies-they-do-not-identify-an-inst~594fdf1de168",
+      "name": "These addresses come from support replies. They do not identify an installed controller or verify vehicle fitment.",
       "type": "definition",
       "widget_type": "text",
-      "description": "Fault-code status, stored/pending codes, vehicle identification and calibration, supported freeze-frame data, and the parameters below:. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
+      "description": "These addresses come from support replies. They do not identify an installed controller or verify vehicle fitment.. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ObdSettings.kt",
-      "definition_id": "798840fabade"
+      "definition_id": "594fdf1de168"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/obdreadings/dynamic-dynamic-unassigned-car~f605350e2b1f",
+      "name": "{dynamic} · {dynamic} / Unassigned car",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "{dynamic} · {dynamic} / Unassigned car. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ObdSettings.kt",
+      "definition_id": "f605350e2b1f"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/obdreadings/ecu-dynamic-protocol-dynamic~113893c968c6",
+      "name": "ECU {dynamic} · Protocol {dynamic}",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "ECU {dynamic} · Protocol {dynamic}. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ObdSettings.kt",
+      "definition_id": "113893c968c6"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/obdreadings/one-read-saved-on-this-phone-missing-or-unfinished-replies-remain-labe~933b3b6f9dd4",
+      "name": "One read, saved on this phone. Missing or unfinished replies remain labeled in the capture.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "One read, saved on this phone. Missing or unfinished replies remain labeled in the capture.. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ObdSettings.kt",
+      "definition_id": "933b3b6f9dd4"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/obdreadings/supported-live-signals-fault-and-readiness-replies-freeze-frame-data-v~e6056a06540f",
+      "name": "Supported live signals, fault and readiness replies, freeze-frame data, vehicle identification and calibration.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Supported live signals, fault and readiness replies, freeze-frame data, vehicle identification and calibration.. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ObdSettings.kt",
+      "definition_id": "e6056a06540f"
     },
     {
       "path": "/diagnostics/adapter/definitions/obdreadings/text~7a7c15d5f06a",
@@ -7848,15 +7914,15 @@
       "definition_id": "7a7c15d5f06a"
     },
     {
-      "path": "/diagnostics/adapter/definitions/obdreadings/this-action-does-not-clear-fault-codes-or-upload-data-sending-the-save~ae8d501022ba",
-      "name": "This action does not clear fault codes or upload data. Sending the saved capture requires another action.",
+      "path": "/diagnostics/adapter/definitions/obdreadings/the-read-does-not-clear-faults-or-upload-data~041813d3d6b3",
+      "name": "The read does not clear faults or upload data.",
       "type": "definition",
       "widget_type": "text",
-      "description": "This action does not clear fault codes or upload data. Sending the saved capture requires another action.. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
+      "description": "The read does not clear faults or upload data.. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ObdSettings.kt",
-      "definition_id": "ae8d501022ba"
+      "definition_id": "041813d3d6b3"
     },
     {
       "path": "/diagnostics/adapter/definitions/obdreadings/retry-uses-the-same-vehicle-and-previously-selected-ecu-it-opens-a-fre~15ce1477ad40",
@@ -8750,37 +8816,15 @@
       "definition_id": "4b94527e0b4f"
     },
     {
-      "path": "/home/definitions/bluetoothaccesscard/bluetooth-access-row~24ee6a876973",
-      "name": "Bluetooth Access Row",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Bluetooth Access Row. Native button in BluetoothAccessCard; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/home",
-      "mounted": false,
-      "source": "RecoveryUi.kt",
-      "definition_id": "24ee6a876973"
-    },
-    {
-      "path": "/home/definitions/bluetoothaccesscard/adapter-setup-choose-and-pair-your-adapter-separately-vehicle-communic~b6a4556e58e7",
-      "name": "Adapter setup / Choose and pair your adapter separately. Vehicle communication is not implied.",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Adapter setup / Choose and pair your adapter separately. Vehicle communication is not implied.. Native button in BluetoothAccessCard; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/home",
-      "mounted": false,
-      "source": "RecoveryUi.kt",
-      "definition_id": "b6a4556e58e7"
-    },
-    {
-      "path": "/home/definitions/connectionhealth/dynamic-n-dynamic-nai-service-dynamic~e8bc48cd0f87",
-      "name": "{dynamic}\\n{dynamic}\\nAI service: {dynamic}",
+      "path": "/home/definitions/connectionhealth/dynamic-nai-service-dynamic~7dd27b05ca0c",
+      "name": "{dynamic}\\nAI service: {dynamic}",
       "type": "definition",
       "widget_type": "text",
-      "description": "{dynamic}\\n{dynamic}\\nAI service: {dynamic}. Native text in ConnectionHealth; inspect the mounted page for its current state and exact instance.",
+      "description": "{dynamic}\\nAI service: {dynamic}. Native text in ConnectionHealth; inspect the mounted page for its current state and exact instance.",
       "open_path": "/home",
       "mounted": false,
       "source": "RecoveryUi.kt",
-      "definition_id": "e8bc48cd0f87"
+      "definition_id": "7dd27b05ca0c"
     },
     {
       "path": "/home/definitions/connectionhealth/local-capture-saved-media-and-supported-readings-remain-available-with~1f7b69f3f628",
@@ -8814,17 +8858,6 @@
       "mounted": false,
       "source": "RecoveryUi.kt",
       "definition_id": "9cd655aadd11"
-    },
-    {
-      "path": "/home/definitions/connectionhealth/changing-wi-fi-may-interrupt-your-dongle-garageaid-does-not-change-net~027b3c5a6028",
-      "name": "Changing Wi-Fi may interrupt your dongle. GarageAid does not change networks or enable mobile data automatically.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Changing Wi-Fi may interrupt your dongle. GarageAid does not change networks or enable mobile data automatically.. Native text in ConnectionHealth; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/home",
-      "mounted": false,
-      "source": "RecoveryUi.kt",
-      "definition_id": "027b3c5a6028"
     },
     {
       "path": "/diagnostics/saved-readings/definitions/savedcapturetransfer/text~f96d583f2c31",
@@ -10202,17 +10235,6 @@
       "definition_id": "2864a49113d1"
     },
     {
-      "path": "/settings/permissions/definitions/settingspermissionspage/review-access-without-starting-listening-capture-pairing-or-vehicle-re~2495fd03e4a0",
-      "name": "Review access without starting listening, capture, pairing or vehicle reads.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Review access without starting listening, capture, pairing or vehicle reads.. Native text in SettingsPermissionsPage; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/permissions",
-      "mounted": false,
-      "source": "SettingsUi.kt",
-      "definition_id": "2495fd03e4a0"
-    },
-    {
       "path": "/settings/permissions/definitions/settingspermissionspage/microphone-voice-questions-and-narrated-video~cbc8c6459adb",
       "name": "Microphone / Voice questions and narrated video.",
       "type": "definition",
@@ -10233,28 +10255,6 @@
       "mounted": false,
       "source": "SettingsUi.kt",
       "definition_id": "9146c23a7ff1"
-    },
-    {
-      "path": "/settings/permissions/definitions/settingspermissionspage/usb-choose-an-adapter-in-device-setup-to-inspect-that-attachment-s-acc~8d3125bb89fb",
-      "name": "USB / Choose an adapter in device setup to inspect that attachment's access.",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "USB / Choose an adapter in device setup to inspect that attachment's access.. Native button in SettingsPermissionsPage; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/permissions",
-      "mounted": false,
-      "source": "SettingsUi.kt",
-      "definition_id": "8d3125bb89fb"
-    },
-    {
-      "path": "/settings/permissions/definitions/settingspermissionspage/bluetooth-access-row~6dadf8fde0a7",
-      "name": "Bluetooth Access Row",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Bluetooth Access Row. Native button in SettingsPermissionsPage; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/permissions",
-      "mounted": false,
-      "source": "SettingsUi.kt",
-      "definition_id": "6dadf8fde0a7"
     },
     {
       "path": "/settings/permissions/definitions/settingspermissionspage/notifications-ongoing-activity-and-recording-status~5fc01689c3bd",
@@ -12325,17 +12325,6 @@
       "definition_id": "5a0356f902c5"
     },
     {
-      "path": "/worklog/definitions/workbenchscreen/adapters-registered-connections~2023007b17c4",
-      "name": "Adapters / Registered connections",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Adapters / Registered connections. Native button in WorkbenchScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/worklog",
-      "mounted": false,
-      "source": "WorkbenchUi.kt",
-      "definition_id": "2023007b17c4"
-    },
-    {
       "path": "/worklog/definitions/workbenchscreen/worklog-record-findings-completed-work-and-parts~9fece7d88479",
       "name": "Worklog / Record findings, completed work and parts",
       "type": "definition",
@@ -12743,7 +12732,7 @@
       "definition_id": "085e42d43191"
     },
     {
-      "path": "/diagnostics/adapter/definitions/workshopadapters/register-adapter~07b1648990bd",
+      "path": "/diagnostics/adapter/definitions/workshopadapters/register-adapter~eb32ddb47c4d",
       "name": "Register adapter",
       "type": "definition",
       "widget_type": "button",
@@ -12751,18 +12740,29 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "WorkshopAdapters.kt",
-      "definition_id": "07b1648990bd"
+      "definition_id": "eb32ddb47c4d"
     },
     {
-      "path": "/diagnostics/adapter/definitions/workshopadapters/adapter-name~94c00cf6624b",
-      "name": "Adapter name",
+      "path": "/diagnostics/adapter/definitions/workshopadapters/use-a-name-that-identifies-the-adapter-in-your-workshop~54c6f126917d",
+      "name": "Use a name that identifies the adapter in your workshop.",
       "type": "definition",
-      "widget_type": "field",
-      "description": "Adapter name. Native field in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
+      "widget_type": "text",
+      "description": "Use a name that identifies the adapter in your workshop.. Native text in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "WorkshopAdapters.kt",
-      "definition_id": "94c00cf6624b"
+      "definition_id": "54c6f126917d"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/workshopadapters/adapter-name-for-example-lift-2-bluetooth~3ba566265e61",
+      "name": "Adapter name / For example, Lift 2 Bluetooth",
+      "type": "definition",
+      "widget_type": "field",
+      "description": "Adapter name / For example, Lift 2 Bluetooth. Native field in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "WorkshopAdapters.kt",
+      "definition_id": "3ba566265e61"
     },
     {
       "path": "/diagnostics/adapter/definitions/workshopadapters/adapter-name~d6e59ba5afb4",
@@ -12776,29 +12776,18 @@
       "definition_id": "d6e59ba5afb4"
     },
     {
-      "path": "/diagnostics/adapter/definitions/workshopadapters/stop-the-active-vehicle-recording-before-adding-an-adapter~818f2b23af90",
-      "name": "Stop the active vehicle recording before adding an adapter.",
+      "path": "/diagnostics/adapter/definitions/workshopadapters/for-example-lift-2-bluetooth~9e2ead842a57",
+      "name": "For example, Lift 2 Bluetooth",
       "type": "definition",
       "widget_type": "text",
-      "description": "Stop the active vehicle recording before adding an adapter.. Native text in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
+      "description": "For example, Lift 2 Bluetooth. Native text in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "WorkshopAdapters.kt",
-      "definition_id": "818f2b23af90"
+      "definition_id": "9e2ead842a57"
     },
     {
-      "path": "/diagnostics/adapter/definitions/workshopadapters/text~ba478fc1518e",
-      "name": "Text",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Text. Native text in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "WorkshopAdapters.kt",
-      "definition_id": "ba478fc1518e"
-    },
-    {
-      "path": "/diagnostics/adapter/definitions/workshopadapters/register-adapter~3f2c69356896",
+      "path": "/diagnostics/adapter/definitions/workshopadapters/register-adapter~3c924feeb717",
       "name": "Register adapter",
       "type": "definition",
       "widget_type": "button",
@@ -12806,62 +12795,106 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "WorkshopAdapters.kt",
-      "definition_id": "3f2c69356896"
+      "definition_id": "3c924feeb717"
     },
     {
-      "path": "/diagnostics/adapter/definitions/workshopadapters/stop-the-active-vehicle-recording-before-switching-adapters~30532b6f3040",
-      "name": "Stop the active vehicle recording before switching adapters.",
+      "path": "/diagnostics/adapter/definitions/workshopadapters/register-an-adapter-to-use-it-again-in-workshop~75c39825b450",
+      "name": "Register an adapter to use it again in Workshop.",
       "type": "definition",
       "widget_type": "text",
-      "description": "Stop the active vehicle recording before switching adapters.. Native text in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
+      "description": "Register an adapter to use it again in Workshop.. Native text in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "WorkshopAdapters.kt",
-      "definition_id": "30532b6f3040"
+      "definition_id": "75c39825b450"
     },
     {
-      "path": "/diagnostics/adapter/definitions/workshopadapters/text~ba478fc1518e-1",
+      "path": "/diagnostics/adapter/definitions/workshopadapters/selectable~840294bb8c4a",
+      "name": "selectable",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "selectable. Native choice in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "WorkshopAdapters.kt",
+      "definition_id": "840294bb8c4a"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/workshopadapters/selectable~6a0d4553d51b",
+      "name": "selectable",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "selectable. Native choice in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "WorkshopAdapters.kt",
+      "definition_id": "6a0d4553d51b"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/workshopadapters/stop-the-active-vehicle-recording-before-switching-or-registering-an-a~17cdcfa64776",
+      "name": "Stop the active vehicle recording before switching or registering an adapter.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Stop the active vehicle recording before switching or registering an adapter.. Native text in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "WorkshopAdapters.kt",
+      "definition_id": "17cdcfa64776"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/workshopadapters/stop-vehicle-recording~8ee02248c55c",
+      "name": "Stop vehicle recording",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Stop vehicle recording. Native button in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "WorkshopAdapters.kt",
+      "definition_id": "8ee02248c55c"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/adapteridentity/in-use~280830d08b13",
+      "name": "In use",
+      "type": "definition",
+      "widget_type": "container",
+      "description": "In use. Native container in AdapterIdentity; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "WorkshopAdapters.kt",
+      "definition_id": "280830d08b13"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/adapteridentity/in-use~216272c4e6fc",
+      "name": "In use",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "In use. Native text in AdapterIdentity; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "WorkshopAdapters.kt",
+      "definition_id": "216272c4e6fc"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/adapteridentity/text~444687d30ed9",
       "name": "Text",
       "type": "definition",
       "widget_type": "text",
-      "description": "Text. Native text in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
+      "description": "Text. Native text in AdapterIdentity; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "WorkshopAdapters.kt",
-      "definition_id": "ba478fc1518e"
+      "definition_id": "444687d30ed9"
     },
     {
-      "path": "/diagnostics/adapter/definitions/workshopadapters/adapter-registrations-could-not-be-opened-reopen-adapters-to-retry~8cdb41ddfef0",
-      "name": "Adapter registrations could not be opened. Reopen Adapters to retry.",
+      "path": "/diagnostics/adapter/definitions/adapteridentity/text~14319ce414e0",
+      "name": "Text",
       "type": "definition",
       "widget_type": "text",
-      "description": "Adapter registrations could not be opened. Reopen Adapters to retry.. Native text in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
+      "description": "Text. Native text in AdapterIdentity; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "WorkshopAdapters.kt",
-      "definition_id": "8cdb41ddfef0"
-    },
-    {
-      "path": "/diagnostics/adapter/definitions/workshopadapters/no-adapters-registered~c19891d60792",
-      "name": "No adapters registered.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "No adapters registered.. Native text in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "WorkshopAdapters.kt",
-      "definition_id": "c19891d60792"
-    },
-    {
-      "path": "/diagnostics/adapter/definitions/workshopadapters/tcp-dynamic-dynamic~fa55ee515b36",
-      "name": "tcp / {dynamic}:{dynamic}",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "tcp / {dynamic}:{dynamic}. Native choice in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "WorkshopAdapters.kt",
-      "definition_id": "fa55ee515b36"
+      "definition_id": "14319ce414e0"
     }
   ]
 }

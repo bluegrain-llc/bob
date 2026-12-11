@@ -196,7 +196,7 @@ internal val LocalWorkspaceUp = staticCompositionLocalOf<WorkspaceUp?> { null }
         GarageAidIcon(icon, modifier = Modifier.width(32.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            Text(value, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            if (value.isNotBlank()) Text(value, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp))
         }
         trailing()

@@ -10,21 +10,28 @@ const paths={
   pin:'M9 3h6v5l3 5v2H6v-2l3-5zM12 15v7',help:'M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 3M12 17v.1M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
   car:'m4 10 2-6h12l2 6M3 10h18v8H3zM6 18v2M18 18v2M6 14h2M16 14h2',
   folder:'M3 5h6l2 2h10v13H3z',edit:'m15 4 5 5M4 16 16 4a2 2 0 0 1 4 4L8 20H4z',
+  plus:'M12 5v14M5 12h14', meter:'M3 17a9 9 0 1 1 18 0M7 17h10m-5 0 4-6', battery:'M7 6h10v15H7zM10 3h4',
   moon:'M20 14a8 8 0 0 1-10-10A9 9 0 1 0 20 14',sun:'M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1 1M18 18l1 1M5 19l1-1M18 6l1-1M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
 };
 const icon=(name,extra='')=>`<svg class="icon ${extra}" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]||paths.obd}"/></svg>`;
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const button=(glyph,label,action,primary=false,disabled=false)=>`<button class="icon-button${primary?' primary':''}" data-action="${action}" aria-label="${escape(label)}" title="${escape(label)}"${disabled?' disabled':''}>${icon(glyph)}</button>`;
 const row=(glyph,title,detail,target)=>`<a class="row" href="#${target}">${icon(glyph)}<span><strong>${title}</strong>${detail?`<small>${detail}</small>`:''}</span>${icon('next','chevron')}</a>`;
-const actionRow=(glyph,title,detail,action)=>`<button class="row" data-action="${action}">${icon(glyph)}<span><strong>${title}</strong><small>${detail}</small></span>${icon('next','chevron')}</button>`;
+const actionRow=(glyph,title,detail,action,disabled=false)=>`<button class="row" data-action="${action}" ${disabled?'disabled':''}>${icon(glyph)}<span><strong>${title}</strong>${detail?`<small>${detail}</small>`:''}</span>${icon('next','chevron')}</button>`;
 const notice=(copy,error=false)=>`<div class="notice${error?' error':''}" role="status">${copy}</div>`;
 const facts=values=>`<dl class="facts">${values.filter(x=>x[1]).map(([k,v])=>`<div><dt>${k}</dt><dd>${escape(v)}</dd></div>`).join('')}</dl>`;
 const disclosure=(title,copy)=>`<details><summary>${title}</summary>${copy}</details>`;
 const task=(title,detail,glyph,label,action,disabled=false)=>`<div class="primary-task"><div><strong>${title}</strong>${detail?`<small>${detail}</small>`:''}</div>${button(glyph,label,action,true,disabled)}</div>`;
 const transports={classic:{name:'Bluetooth',detail:'ELM-compatible adapters',glyph:'bluetooth'},ble:{name:'Bluetooth LE',detail:'OBDLink CX only',glyph:'bluetooth'},tcp:{name:'Wi-Fi',detail:'The adapter’s own network',glyph:'wifi'},usb:{name:'USB cable',detail:'Supported FTDI adapters',glyph:'usb'}};
-const screenGroups=[['Adapter',[['overview','Overview'],['details','Connection details'],['profiles','Supported adapters']]],['Connect',[['connection','Connection type'],['hardware','Plug in the adapter'],['access','Bluetooth access'],['devices','Choose a device'],['pair','Pair or connect'],['network','Wi-Fi network'],['endpoint','Network address'],['usb-access','USB access'],['serial','Serial speed']]],['Read',[['prepare','Test vehicle connection'],['test-result','ECU replies'],['read-plan','Read plan'],['snapshot','Saved snapshot'],['recovery','Connection recovery']]]];
+const screenGroups=[['Diagnostics',[['diagnostics','Diagnostics'],['registry','Workshop registry'],['overview','Adapter overview'],['details','Connection details'],['profiles','Supported adapters']]],['Connect',[['connection','Connection type'],['hardware','Plug in the adapter'],['access','Bluetooth access'],['devices','Choose a device'],['pair','Pair or connect'],['network','Wi-Fi network'],['endpoint','Network address'],['usb-access','USB access'],['serial','Serial speed']]],['Read',[['prepare','Test vehicle connection'],['test-result','ECU replies'],['read-plan','Read plan'],['snapshot','Saved snapshot'],['recovery','Connection recovery']]]];
 const fresh=()=>({transport:'classic',adapter:'',address:'',host:'',port:'35000',baud:'115200',access:'needed',paired:false,usbAllowed:false,usbAttached:true,networkAcknowledged:false,scanned:false,device:null,configured:false,test:null,ecu:'',snapshot:null,empty:false,unknown:false,denied:false,pinned:false,car:'',error:'',run:null});
 let s=fresh();
+let appView='workshop';
+let personal;
+let registrations;
+let selected;
+let nextRegistration;
+let registrationName='';
 let fieldValues={};
 let offline=false;
 let helpStep='overview';
@@ -34,32 +41,68 @@ const app=document.querySelector('#app');
 const systemDialog=document.querySelector('#system-dialog');
 const helpDialog=document.querySelector('#help-dialog');
 const announce=copy=>{document.querySelector('#announcement').textContent=copy;};
-const route=()=>location.hash.slice(1)||'overview';
+const route=()=>location.hash.slice(1)||'diagnostics';
+const adaptersPage=()=>appView==='workshop'?'registry':'overview';
 const sequence=()=>s.transport==='tcp'?['connection','hardware','network','endpoint']:s.transport==='usb'?['connection','hardware','devices','usb-access','serial']:['connection','hardware','access','devices','pair'];
 const connectionReady=()=>s.transport==='tcp'?s.networkAcknowledged&&validEndpoint():s.transport==='usb'?s.usbAttached&&s.usbAllowed&&!!s.device:s.access==='configured'&&s.paired&&!!s.device;
 const currentFingerprint=()=>[s.transport,s.address,s.host,s.port,s.baud].join('|');
 const sampleDevice=()=>s.transport==='usb'?{name:'FTDI USB serial device',address:'0403:6001 · Attachment 004'}:s.transport==='ble'?{name:'OBDLink CX',address:'C2:63:38:00:12:84'}:{name:'VEEPEAK',address:'A4:CF:12:08:6B:31'};
-function setExample(which) {
-  clearTimeout(timer); s=fresh(); fieldValues={};
+function exampleState(which) {
+  const state=fresh();
   if(which!=='fresh') {
-    s.device=sampleDevice();s.adapter=s.device.name;s.address=s.device.address;s.access='configured';s.paired=true;
-    s.configured=true;
+    state.device={name:'Veepeak',address:'A4:CF:12:08:6B:31'};
+    Object.assign(state,{adapter:state.device.name,address:state.device.address,access:'configured',paired:true,configured:true});
   }
-  if(which==='denied'){s.access='needed';s.denied=true;}
-  if(which==='empty'){s.empty=true;s.scanned=true;s.device=null;s.adapter='';s.paired=false;}
-  if(which==='unknown'){s.unknown=true;s.paired=false;}
-  if(which==='failed')s.test={failed:true};
-  if(which==='interrupted')s.snapshot={interrupted:true};
-  s.example=which;
+  if(which==='denied'){state.access='needed';state.denied=true;}
+  if(which==='empty'){state.empty=true;state.scanned=true;state.device=null;state.adapter='';state.paired=false;}
+  if(which==='unknown'){state.unknown=true;state.paired=false;}
+  if(which==='failed')state.test={failed:true};
+  if(which==='interrupted')state.snapshot={interrupted:true};
+  state.example=which;
+  return state;
 }
-setExample('saved');
+function reset(which) {
+  clearTimeout(timer);
+  personal=exampleState(which);
+  const bench={...fresh(),transport:'tcp',adapter:'Wi-Fi OBD adapter',host:'192.168.0.10',port:'35001',configured:true};
+  const cable={...fresh(),transport:'usb',adapter:'FTDI USB serial device',address:'0403:6001 · Attachment 004',configured:true};
+  registrations=which==='fresh'?[]:[
+    {id:1,name:'Trolley Bluetooth',state:exampleState(which)},
+    {id:2,name:'Bench Wi-Fi',state:bench},
+    {id:3,name:'Service bay USB',state:cable},
+  ];
+  selected=registrations[0];
+  nextRegistration=4;
+  s=appView==='personal'?personal:(selected?.state||fresh());
+  fieldValues={};
+}
+function switchAdapter(entry) {
+  if(s.run)return;
+  if(selected!==entry){
+    selected=entry;
+    s=entry.state;
+    s.networkAcknowledged=false;
+    s.usbAllowed=false;
+    if(s.transport==='usb')s.device=null;
+    invalidate();
+  }
+  go('overview');
+}
+function identity(name,detail,glyph,active=false) {
+  return `<div class="identity">${icon(glyph,'identity-icon')}<div>${active?'<span class="active-label">In use</span>':''}<strong>${escape(name)}</strong>${detail?`<small>${escape(detail)}</small>`:''}</div></div>`;
+}
+function connectionIdentity(state) {
+  if(state.transport==='tcp')return state.host?`${state.host}:${state.port}`:'';
+  return state.address;
+}
 function go(page){s.error='';fieldValues={};if(route()===page)render(true);else location.hash=page;}
 function invalidate(){s.test=null;s.ecu='';}
 function selectTransport(kind){if(s.transport!==kind){s.transport=kind;s.device=null;s.adapter='';s.address='';s.paired=false;s.scanned=false;s.networkAcknowledged=false;s.usbAllowed=false;invalidate();}s.configured=true;s.error='';render();}
 function choice(title,detail,selected,action,glyph='obd'){return `<button class="choice" role="radio" aria-checked="${selected}" data-action="${action}">${icon(glyph)}<span><strong>${title}</strong><small>${detail}</small></span><span class="radio" aria-hidden="true"></span></button>`;}
 function accessButton(usb=false){
-  const status=usb?(!s.usbAttached?'Cannot verify access':s.usbAllowed?'Configured':'Access needed'):s.access==='configured'?'Configured':s.access==='unknown'?'Cannot verify access':'Access needed';
-  return `<button class="row access" data-action="${usb?'usb-permission':'bluetooth-permission'}">${icon(usb?'usb':'shield')}<span><strong>${usb?'Selected USB device':'Bluetooth access'}</strong><small class="state">${status}</small></span>${icon('settings')}</button>`;
+  const status=usb?(!s.usbAttached||!s.device?'Cannot verify access':s.usbAllowed?'Configured':'Access needed'):s.access==='configured'?'Configured':s.access==='unknown'?'Cannot verify access':'Access needed';
+  const glyph={'Configured':'check','Access needed':'settings','Cannot verify access':'help'}[status];
+  return `<button class="row access" data-action="${usb?'usb-permission':'bluetooth-permission'}" title="${usb?'Review Android access for the selected USB device':'Review Bluetooth access in Android'}">${icon(usb?'usb':'shield')}<span><strong>${usb?'Selected USB device':'Bluetooth access'}</strong><small class="state">${status}</small></span>${icon(glyph)}</button>`;
 }
 function hardwareDiagram(){return `<figure class="diagram" aria-label="OBD port to adapter to phone"><div>${icon('obd')}<span>OBD port</span></div><span class="wire"></span><div>${icon(s.transport==='usb'?'usb':'obd')}<span>${s.transport==='usb'?'Adapter + USB cable':'Adapter'}</span></div><span class="wire"></span><div>${icon('phone')}<span>Phone</span></div></figure>`;}
 function validEndpoint(){const octets=s.host.split('.');return octets.length===4&&octets.every(x=>/^\d{1,3}$/.test(x)&&Number(x)<=255)&&/^\d{1,5}$/.test(s.port)&&Number(s.port)>0&&Number(s.port)<=65535;}
@@ -69,14 +112,33 @@ function pageData(page){
   const t=transports[s.transport];
   const device=s.device;
   switch(page){
-    case 'diagnostics':return {title:'Diagnostics',body:row('obd','Adapter','Connection, vehicle test and local readings','overview'),back:'overview'};
+    case 'diagnostics':return {title:'Diagnostics',body:
+      row('obd',appView==='workshop'?'Adapters':'Adapter',appView==='workshop'?selected?.name||'Register an adapter':s.adapter||'Connection settings and vehicle test',adaptersPage())+
+      row('meter','Metrics','Live signals, graphs and recording','metrics')+
+      row('folder','Saved readings','','saved-readings')};
+    case 'metrics':return {title:'Metrics',body:'<p>Live signals, graphs and recording are outside this Adapter draft.</p>',back:'diagnostics'};
+    case 'saved-readings':return {title:'Saved readings',body:s.snapshot?row('folder','Vehicle snapshot','','evidence'):'<p>No sample readings have been collected.</p>',back:'diagnostics'};
+    case 'registry':{
+      const current=selected;
+      const other=registrations.filter(entry=>entry!==current);
+      const summary=state=>[state.configured?transports[state.transport].name:'Choose connection type',connectionIdentity(state)].filter(Boolean).join(' · ');
+      return {title:'Adapters',body:
+        (s.run?row('play',s.run==='test'?'Resume vehicle test':'Resume reading','',s.run==='test'?'testing':'reading'):'')+
+        (current?`<a href="#overview" class="active-adapter" aria-label="Open ${escape(current.name)}, in use">${identity(current.name,summary(current.state),transports[current.state.transport].glyph,true)}${icon('next','chevron')}</a>`:'<p class="lead">Register an adapter to use it again in Workshop.</p>')+
+        (other.length?`<h2>Other adapters</h2>${other.map(entry=>actionRow(transports[entry.state.transport].glyph,escape(entry.name),escape(summary(entry.state)),`adapter-${entry.id}`,!!s.run)).join('')}`:'')+
+        (s.run?notice('Stop the current operation before switching or registering an adapter.'):''),
+        label:'Register adapter',action:'register',glyph:'plus',disabled:!!s.run,back:'diagnostics'};
+    }
+    case 'register':return {title:'Register adapter',body:'<p class="lead">Use a name that identifies the adapter in your workshop.</p>'+
+      field('registration-name','Adapter name',registrationName,'text','For example, Lift 2 Bluetooth'),label:'Register adapter',action:'create-registration',glyph:'check',back:'registry'};
     case 'overview':{
-      if(!s.configured)return {title:'Connect an adapter',body:Object.entries(transports).map(([id,x])=>actionRow(x.glyph,x.name,x.detail,`start-${id}`)).join('')+row('help','Supported adapters','','profiles'),back:'diagnostics'};
-      const current=s.adapter||t.name;
-      return {title:escape(current),body:(s.address?`<p class="meta">${escape(s.address)}</p>`:'')+
+      const back=appView==='workshop'?'registry':'diagnostics';
+      if(!s.configured)return {title:'Connect an adapter',body:(appView==='workshop'&&selected?identity(selected.name,'','obd'):'')+Object.entries(transports).map(([id,x])=>actionRow(x.glyph,x.name,x.detail,`start-${id}`)).join('')+row('help','Supported adapters','','profiles'),back};
+      const current=appView==='workshop'&&selected?selected.name:s.adapter||t.name;
+      return {title:'Adapter',body:identity(current,[appView==='workshop'&&s.adapter?s.adapter:'',connectionIdentity(s)].filter(Boolean).join(' · '),t.glyph)+
         (s.run?row('play',s.run==='test'?'Current vehicle test':'Current reading','',s.run==='test'?'testing':'reading'):'')+
         row(t.glyph,'Connection',t.name,'details')+
-        row('car','Test vehicle connection','','prepare'),back:'diagnostics'};
+        row('car','Test vehicle connection','','prepare'),back};
     }
     case 'connection':return {title:'Connection type',body:`<div role="radiogroup" aria-label="Adapter connection type">${Object.entries(transports).map(([id,x])=>choice(x.name,x.detail,s.transport===id,`transport-${id}`,x.glyph)).join('')}</div>`,next:'hardware',label:'Continue',back:'overview'};
     case 'hardware':return {title:'Plug in the adapter',body:hardwareDiagram()+`<ol class="steps"><li>Park safely and find the vehicle’s OBD port, usually below the steering wheel.</li><li>Plug in your adapter.${s.transport==='usb'?' Connect its USB data cable to your phone, using a USB adapter if needed.':''}</li><li>Follow the adapter’s instructions for ignition and power.</li></ol>`,next:s.transport==='tcp'?'network':s.transport==='usb'?'devices':'access',label:'Adapter is plugged in',back:'connection'};
@@ -109,8 +171,8 @@ function pageData(page){
     case 'usb-access':return {title:'USB access',body:facts([['Selected attachment',s.adapter||'No device selected'],['Device identity',s.address]])+accessButton(true)+'<p>Access is for this attachment and ends when it disconnects.</p>'+row('usb','Choose another device','','devices'),next:'serial',label:'Confirm serial speed',disabled:!s.usbAllowed||!s.usbAttached,back:'devices'};
     case 'serial':return {title:'Serial speed',body:'<p class="lead">Use the phone-to-adapter speed in your adapter’s manual.</p>'+`<label class="field" for="baud">Baud rate<select id="baud">${['115200','38400','9600'].map(x=>`<option${s.baud===x?' selected':''}>${x}</option>`).join('')}</select></label>`+
       '<p>115200 is the initial value. USB uses 8N1 without flow control. Set it later in Connection details.</p>',next:'overview',label:'Done',back:'usb-access'};
-    case 'details':return {title:'Connection details',body:row(t.glyph,'Connection type',t.name,'connection')+
-      (s.transport==='tcp'?row('wifi','Network address',s.host?escape(`${s.host}:${s.port}`):'Use the adapter manual','endpoint'):s.transport==='usb'?row('usb','Selected device',s.adapter||'Choose an attached device','devices')+row('settings','Serial speed',`${s.baud} baud`,'serial')+row('shield','USB access',s.usbAllowed&&s.usbAttached?'Configured':'Access needed','usb-access'):row('bluetooth','Selected adapter',s.adapter||'Choose an adapter','devices')+accessButton()+row('edit','Bluetooth address',escape(s.address),'address'))+
+    case 'details':return {title:'Connection',body:row(t.glyph,'Connection type',t.name,'connection')+
+      (s.transport==='tcp'?row('wifi','Adapter Wi-Fi network','','network')+row('edit','IPv4 address and TCP port',connectionIdentity(s),'endpoint'):s.transport==='usb'?row('usb','USB adapter',escape(s.adapter)||'Choose an attached device','devices')+row('settings','Serial speed',`${s.baud} baud`,'serial')+accessButton(true):row('bluetooth','Selected adapter',escape(s.adapter)||'Choose an adapter','devices')+row('edit','Bluetooth address',escape(s.address),'address')+accessButton())+
       row('help','Supported profile','','profiles'),back:'overview'};
     case 'address':return {title:'Bluetooth address',body:field('address','Bluetooth MAC address',s.address,'text','Six pairs, for example AA:BB:CC:DD:EE:FF')+'<p>Manual entry does not verify proximity or compatibility.</p>',label:'Pair adapter',next:'pair',back:'devices'};
     case 'profiles':return {title:'Supported adapters',body:facts([['Bluetooth','ELM-compatible Serial Port Profile (SPP)'],['Bluetooth LE','OBDLink CX only · FFF0 / FFF1 / FFF2. Other BLE layouts and J1850 are unsupported.'],['Wi-Fi','ELM-compatible TCP using the address and port in the adapter manual.'],['USB cable','FTDI 0403:6001 or 0403:6015 · 8N1 · no flow control. Cameras, composite devices and other serial chips are unsupported.']])+'<p>A supported connection profile does not establish compatibility with a particular vehicle or every installed controller.</p>',back:'details'};
@@ -135,7 +197,6 @@ function pageData(page){
     case 'recovery':return {title:'No vehicle reply',body:notice('The vehicle did not return a complete ECU support reply.',true)+facts([['Adapter',s.adapter||t.name],['Connection',t.name]])+
       '<ol class="steps"><li>Check adapter power and the cable or wireless connection.</li><li>Check ignition instructions for this vehicle and adapter.</li><li>Review adapter access, then run a new test when ready.</li></ol>'+row('settings','Review connection','','details'),label:'Return to vehicle test',next:'prepare',back:'overview'};
     case 'car':return {title:'Car for this reading',body:`<div role="radiogroup" aria-label="Optional car">${choice('No car selected','Read without a car profile',!s.car,'car-none','car')}${choice('Mitsubishi Montero · 2002','Saved car',!!s.car,'car-montero','car')}</div>`,next:'prepare',label:'Use this car context',back:'prepare'};
-    case 'configuration':return {title:'Configuration',body:row('obd','Adapter connection',t.name,'details')+actionRow('settings','Appearance',document.body.classList.contains('dark')?'Dark':'Light','theme'),back:'overview'};
     case 'local-help':return {title:'Help with this adapter',body:localHelp()+actionRow('mic','Ask the assistant',offline?'Unavailable · local guidance still works':'Question about this setup step','help'),back:'overview'};
     default:return {title:'Adapter',body:row('obd','Open Adapter','','overview'),back:'overview'};
   }
@@ -168,7 +229,16 @@ function startRun(kind){
 function doNext(){
   const page=route();const d=pageData(page);
   if(d.disabled)return;
-  if(page==='endpoint'&&(!validField('host',fieldValues.host??s.host)||!validField('port',fieldValues.port??s.port))){s.error='Enter an IPv4 address with four numbers from 0 to 255 and a TCP port from 1 to 65535.';render();document.querySelector('#host').focus();return;}
+  if(page==='endpoint'){
+    const invalidHost=!validField('host',fieldValues.host??s.host);
+    const invalidPort=!validField('port',fieldValues.port??s.port);
+    if(invalidHost||invalidPort){
+      s.error=invalidHost?'Enter an IPv4 address with four numbers from 0 to 255.':'Enter a TCP port from 1 to 65535.';
+      render();
+      document.querySelector(invalidHost?'#host':'#port').focus();
+      return;
+    }
+  }
   if(page==='address'&&!validField('address',fieldValues.address??s.address)){s.error='Enter six hexadecimal pairs separated by colons.';render();document.querySelector('#address').focus();return;}
   if(page==='hardware'&&s.transport==='usb')s.usbAttached=true;
   if(d.next)go(d.next);
@@ -176,17 +246,44 @@ function doNext(){
 function handleAction(action){
   if(action.startsWith('start-')){selectTransport(action.slice(6));go('hardware');return;}
   if(action.startsWith('transport-')){selectTransport(action.slice(10));return;}
+  if(action.startsWith('adapter-')){
+    const entry=registrations.find(item=>String(item.id)===action.slice(8));
+    if(entry)switchAdapter(entry);
+    return;
+  }
   switch(action){
+    case 'register':
+      if(!s.run){registrationName='';go('register');}
+      break;
+    case 'create-registration':{
+      const name=registrationName.trim();
+      if(!name||s.run)return;
+      const entry={id:nextRegistration++,name,state:fresh()};
+      registrations.push(entry);
+      switchAdapter(entry);
+      break;
+    }
     case 'next':doNext();break;
     case 'theme':document.querySelector('#theme').click();break;
     case 'help':showHelp();break;
     case 'talk':showHelp(true);break;
     case 'close-help':helpDialog.close();break;
     case 'pin':s.pinned=!s.pinned;render();announce(s.pinned?'Adapter pinned in this preview.':'Adapter unpinned.');break;
-    case 'bluetooth-permission':showSystem(s.denied?'GarageAid app permissions':'Nearby devices','<p>Bluetooth access lets GarageAid discover and connect to supported adapters. No scan or pairing starts when you return.</p>',()=>{s.access='configured';s.denied=false;render();});break;
+    case 'bluetooth-permission':
+      if(s.access==='configured'){
+        showSystem('Android Bluetooth settings','<p>Nearby devices access is configured in this sample.</p>',render,'Return to GarageAid','Close');
+      } else {
+        showSystem(s.denied?'GarageAid app permissions':'Nearby devices','<p>Bluetooth access lets GarageAid discover and connect to supported adapters. No scan or pairing starts when you return.</p>',()=>{s.access='configured';s.denied=false;s.error='';render();});
+      }
+      break;
     case 'usb-permission':
-      if(!s.usbAttached){s.error='Reconnect the intended USB device and select its current attachment.';render();break;}
-      showSystem('Selected USB device',`<p>${escape(s.adapter)}<br>${escape(s.address)}</p><p>Allow GarageAid to access this attachment?</p>`,()=>{s.usbAllowed=true;render();});break;
+      if(!s.usbAttached||!s.device){s.error='Connect the intended USB device and select its current attachment.';render();break;}
+      if(s.usbAllowed){
+        showSystem('Android USB settings','<p>GarageAid has access to the selected attachment in this sample.</p>',render,'Return to GarageAid','Close');
+      } else {
+        showSystem('Selected USB device',`<p>${escape(s.adapter)}<br>${escape(s.address)}</p><p>Allow GarageAid to access this attachment?</p>`,()=>{s.usbAllowed=true;render();});
+      }
+      break;
     case 'select-device':{const d=sampleDevice();if(s.device?.address!==d.address)invalidate();s.device=d;s.adapter=d.name;s.address=d.address;render();break;}
     case 'scan':s.scanned=true;render();announce(s.empty?'Scan completed. No adapters found.':'Sample inventory refreshed.');break;
     case 'pair':
@@ -204,21 +301,45 @@ function handleAction(action){
     case 'cancel-read':clearTimeout(timer);s.run=null;s.snapshot={interrupted:true,car:s.car,ecu:s.ecu||'7E8',adapter:s.adapter};go('snapshot');break;
     case 'car-none':s.car='';invalidate();render();break;
     case 'car-montero':s.car='Mitsubishi Montero · 2002';invalidate();render();break;
-    case 'system-deny':if(route()==='access'){s.denied=true;s.access='needed';}systemChoice=null;systemDialog.close();render();break;
+    case 'system-deny':
+      if(route()==='access'&&s.access!=='configured'){s.denied=true;s.access='needed';}
+      systemChoice=null;systemDialog.close();render();break;
     case 'system-confirm':{const commit=systemChoice;systemChoice=null;systemDialog.close();if(commit)commit();break;}
   }
 }
 function render(focus=false){
-  const page=route();const d=pageData(page);const steps=sequence();const step=steps.indexOf(page);
-  const footer=d.next||d.action?`<footer class="footer"><span>${d.label}</span>${button(d.glyph||'next',d.label,d.action||'next',true,!!d.disabled)}</footer>`:'';
-  app.innerHTML=`<div class="status-bar" aria-hidden="true"><span>9:41</span><span class="status-icons">${icon('wifi')}${icon('phone')}</span></div><header class="app-bar"><a class="icon-button" href="#${d.back||'overview'}" aria-label="Back" title="Back">${icon('back')}</a><span class="app-name">${page==='diagnostics'?'Diagnostics':page==='configuration'?'Configuration':'Adapter'}</span>${button('mic','Talk about this step','talk')}${button('settings','Configuration','open-configuration')}${button('pin',s.pinned?'Unpin Adapter':'Pin Adapter','pin')}</header><section id="app-main" class="content" tabindex="-1"><div class="page-heading"><h1>${d.title}</h1>${button('help','Help with this step','help')}</div>${step>=0?`<p class="step-position">Connection setup · ${step+1} of ${steps.length}</p>`:''}${d.body}${s.error?`<p class="field-error" id="form-error" role="alert">${escape(s.error)}</p>`:''}</section>${footer}<div class="gesture" aria-hidden="true"></div>`;
+  const page=route();
+  if(appView==='personal'&&['registry','register'].includes(page)){
+    history.replaceState(null,'','#overview');
+    render(focus);
+    return;
+  }
+  const d=pageData(page);const steps=sequence();const step=steps.indexOf(page);
+  const activeControl=app.contains(document.activeElement)?document.activeElement.dataset.action:null;
+  const footer=d.next||d.action?`<footer class="footer"><button class="task-button" data-action="${d.action||'next'}" ${d.disabled||page==='register'&&!registrationName.trim()?'disabled':''}>${icon(d.glyph||'next')}<span>${d.label}</span></button></footer>`:'';
+  const toolbarTitle=['diagnostics','overview','registry','details'].includes(page)?d.title:'';
+  const appToolbar=`<header class="app-bar">${d.back?`<a class="icon-button" href="#${d.back}" aria-label="Back" title="Back">${icon('back')}</a>`:''}<span class="app-name">${toolbarTitle}</span>${button('mic','Talk about this step','talk')}${button('pin',s.pinned?'Unpin page':'Pin page','pin')}</header>`;
+  app.innerHTML=`<div class="status-bar" aria-hidden="true"><span>9:41</span><span class="status-icons">${icon('wifi')}${icon('battery')}</span></div>${appToolbar}<section id="app-main" class="content page-${escape(page)}" tabindex="-1" aria-labelledby="page-title"><div class="page-heading"><h1 id="page-title"${toolbarTitle?' class="sr-only"':''}>${d.title}</h1>${step>=0||page==='prepare'?button('help','Help with this step','help'):''}</div>${step>=0?`<div class="setup-position"><p>Connection setup · ${step+1} of ${steps.length}</p><progress value="${step+1}" max="${steps.length}" aria-label="Connection setup progress"></progress></div>`:''}${d.body}${s.error?`<p class="field-error" id="form-error" role="alert">${escape(s.error)}</p>`:''}</section>${footer}<div class="gesture" aria-hidden="true"></div>`;
   app.querySelector('[data-action="pin"]').classList.toggle('pinned',s.pinned);
   for(const link of document.querySelectorAll('#screen-index a')){if(link.hash.slice(1)===page)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
-  const picker=document.querySelector('#screen-picker');picker.value=picker.querySelector(`[value="${page}"]`)?page:'overview';
-  if(focus){document.querySelector('#app-main').focus({preventScroll:true});if(window.innerWidth<=620)app.scrollIntoView({block:'start',behavior:'instant'});else window.scrollTo({top:0,behavior:'instant'});}
+  const picker=document.querySelector('#screen-picker');picker.value=[...picker.options].some(option=>option.value===page)?page:'';
+  document.querySelectorAll('[name="view"]').forEach(input=>{input.checked=input.value===appView;input.disabled=!!s.run;});
+  if(focus){
+    document.querySelector('#app-main').focus({preventScroll:true});
+    if(window.innerWidth<=620)app.scrollIntoView({block:'start',behavior:'instant'});
+    else window.scrollTo({top:0,behavior:'instant'});
+  } else if(activeControl) {
+    app.querySelector(`[data-action="${activeControl}"]`)?.focus({preventScroll:true});
+  }
 }
-document.querySelector('#screen-index').innerHTML=screenGroups.map(([group,entries])=>`<p class="nav-group">${group}</p>${entries.map(([id,label])=>`<a href="#${id}" data-preview="${id}">${label}</a>`).join('')}`).join('');
-document.querySelector('#screen-picker').innerHTML=screenGroups.map(([group,entries])=>`<optgroup label="${group}">${entries.map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</optgroup>`).join('');
+function renderIndex(){
+  document.querySelector('#screen-index').innerHTML=['diagnostics',...(appView==='workshop'?['registry']:[]),'overview','details','prepare'].map(id=>{
+    const label=screenGroups.flatMap(([,entries])=>entries).find(([key])=>key===id)[1];
+    return `<a href="#${id}" data-preview="${id}">${label}${icon('next')}</a>`;
+  }).join('');
+  document.querySelector('#screen-picker').innerHTML='<option value="" disabled>Choose a screen</option>'+screenGroups.map(([group,entries])=>
+    `<optgroup label="${group}">${entries.filter(([id])=>id!=='registry'||appView==='workshop').map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</optgroup>`).join('');
+}
 function jumpTo(page){
   clearTimeout(timer);s.run=null;
   if(['usb-access','serial'].includes(page)&&s.transport!=='usb'){selectTransport('usb');s.device=sampleDevice();s.adapter=s.device.name;s.address=s.device.address;}
@@ -231,7 +352,15 @@ function jumpTo(page){
 }
 document.querySelector('#screen-index').addEventListener('click',event=>{const a=event.target.closest('[data-preview]');if(a){event.preventDefault();jumpTo(a.dataset.preview);}});
 document.querySelector('#screen-picker').addEventListener('change',event=>jumpTo(event.target.value));
-document.addEventListener('click',event=>{const action=event.target.closest('[data-action]')?.dataset.action;if(!action)return;if(action==='open-configuration')go('configuration');else handleAction(action);});
+document.querySelector('.view-switch').addEventListener('change',event=>{
+  if(s.run)return;
+  appView=event.target.value;
+  s=appView==='workshop'?(selected?.state||fresh()):personal;
+  invalidate();
+  renderIndex();
+  go('diagnostics');
+});
+document.addEventListener('click',event=>{const action=event.target.closest('[data-action]')?.dataset.action;if(action)handleAction(action);});
 app.addEventListener('input',event=>{
   const id=event.target.id;if(!['host','port','address'].includes(id))return;
   const value=id==='address'?event.target.value.toUpperCase():event.target.value.trim();
@@ -242,18 +371,25 @@ app.addEventListener('input',event=>{
     else if(s.transport==='tcp')s.adapter='Wi-Fi OBD adapter';
   }
 });
+app.addEventListener('input',event=>{
+  if(event.target.id!=='registration-name')return;
+  registrationName=event.target.value.slice(0,80);
+  event.target.value=registrationName;
+  app.querySelector('[data-action="create-registration"]').disabled=!registrationName.trim();
+});
 app.addEventListener('change',event=>{if(event.target.id==='baud'){if(s.baud!==event.target.value)invalidate();s.baud=event.target.value;s.configured=true;render();}});
 app.addEventListener('keydown',event=>{
+  if(event.key==='Enter'&&event.target.id==='registration-name'){handleAction('create-registration');return;}
   if(!['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
   const choice=event.target.closest('[role="radio"]');if(!choice)return;
   const choices=[...choice.closest('[role="radiogroup"]').querySelectorAll('[role="radio"]')];
   const i=choices.indexOf(choice);const next=event.key==='Home'?0:event.key==='End'?choices.length-1:(i+(['ArrowDown','ArrowRight'].includes(event.key)?1:choices.length-1))%choices.length;
   const action=choices[next].dataset.action;event.preventDefault();handleAction(action);app.querySelector(`[data-action="${action}"]`)?.focus();
 });
-document.querySelector('#example').addEventListener('change',event=>{setExample(event.target.value);go(({denied:'access',empty:'devices',unknown:'pair',failed:'recovery',interrupted:'snapshot'})[event.target.value]||'overview');});
+document.querySelector('#example').addEventListener('change',event=>{reset(event.target.value);go(({denied:'access',empty:'devices',unknown:'pair',failed:'recovery',interrupted:'snapshot'})[event.target.value]||adaptersPage());});
 document.querySelector('#offline').addEventListener('change',event=>{offline=event.target.checked;announce(offline?'AI unavailable. Local setup and your accepted steps remain available.':'AI example mode available. No accepted action was repeated.');});
 document.querySelector('#large').addEventListener('change',event=>{document.documentElement.style.setProperty('--scale',event.target.checked?'2':'1');document.body.classList.toggle('large',event.target.checked);});
-document.querySelector('#restart').addEventListener('click',()=>{setExample('saved');document.querySelector('#example').value='saved';go('overview');});
+document.querySelector('#restart').addEventListener('click',()=>{reset('saved');document.querySelector('#example').value='saved';go('diagnostics');});
 document.querySelector('#theme').addEventListener('click',()=>{document.body.classList.toggle('dark');updateTheme();});
 function updateTheme(){const dark=document.body.classList.contains('dark');document.querySelector('#theme').innerHTML=icon(dark?'sun':'moon');document.querySelector('#theme').setAttribute('aria-label',dark?'Use light theme':'Use dark theme');document.querySelector('#theme').title=dark?'Use light theme':'Use dark theme';}
 document.querySelector('[data-action="close-help"]').innerHTML=icon('close');
@@ -263,6 +399,10 @@ window.addEventListener('hashchange',()=>{s.error='';fieldValues={};render(true)
 const previewParams=new URLSearchParams(location.search);
 if(previewParams.get('theme')==='dark')document.body.classList.add('dark');
 if(previewParams.get('scale')==='2'){document.body.classList.add('large');document.querySelector('#large').checked=true;document.documentElement.style.setProperty('--scale','2');}
-if(previewParams.get('example')&&[...document.querySelector('#example').options].some(x=>x.value===previewParams.get('example'))){setExample(previewParams.get('example'));document.querySelector('#example').value=previewParams.get('example');}
-updateTheme();render();
+if(previewParams.get('view')==='personal')appView='personal';
+const initialExample=[...document.querySelector('#example').options].find(x=>x.value===previewParams.get('example'))?.value||'saved';
+document.querySelector('#example').value=initialExample;
+reset(initialExample);
+document.querySelector('.brand-mark').innerHTML=icon('obd');
+renderIndex();updateTheme();render();
 if(screenGroups.some(([,entries])=>entries.some(([id])=>id===previewParams.get('screen'))))jumpTo(previewParams.get('screen'));

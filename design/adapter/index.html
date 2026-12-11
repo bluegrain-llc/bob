@@ -10,25 +10,30 @@
 </head>
 <body>
   <a class="skip" href="#app-main">Skip to app preview</a>
-  <header class="review-bar"><a class="brand" href="#overview">GarageAid <span>Adapter</span></a><span class="draft-label">Interactive draft · all devices and results are simulated</span><button id="theme" class="icon-button" aria-label="Use dark theme" title="Use dark theme"></button></header>
+  <header class="review-bar">
+    <a class="brand" href="#diagnostics"><span class="brand-mark" aria-hidden="true"></span>GarageAid</a>
+    <span class="draft-label">Interactive draft · simulated devices and readings</span>
+    <button id="theme" class="icon-button" aria-label="Use dark theme" title="Use dark theme"></button>
+  </header>
   <div class="review-layout">
     <aside class="review-panel" aria-label="Draft navigation">
       <h1>Adapter flow</h1>
-      <p class="review-intro">Choose a screen, or follow the flow inside the preview.</p>
-      <label class="mobile-picker" for="screen-picker">Screen<select id="screen-picker"></select></label>
+      <fieldset class="view-switch">
+        <legend>App view</legend>
+        <label><input type="radio" name="view" value="personal">Personal</label>
+        <label><input type="radio" name="view" value="workshop" checked>Workshop</label>
+      </fieldset>
       <nav id="screen-index" aria-label="Preview screens"></nav>
-      <details class="preview-controls"><summary>Preview controls</summary>
+      <details class="preview-controls">
+        <summary>Preview controls</summary>
+        <label for="screen-picker">Jump to screen</label><select id="screen-picker"></select>
         <label for="example">Example state</label><select id="example"><option value="saved">Configured Bluetooth adapter</option><option value="fresh">First connection</option><option value="denied">Access denied</option><option value="empty">No devices found</option><option value="unknown">Pairing result unknown</option><option value="failed">Vehicle not responding</option><option value="interrupted">Interrupted reading</option></select>
         <label class="toggle"><input id="offline" type="checkbox"> AI unavailable</label>
         <label class="toggle"><input id="large" type="checkbox"> 200% app text</label>
         <button id="restart" class="text-button">Restart draft</button>
       </details>
-      <p class="scope-note">Browser proposal. No Android settings, permissions, hardware, account data or native app behavior changes here.</p>
     </aside>
-    <main class="stage" aria-label="Interactive app preview">
-      <div id="app" class="app"></div>
-      <p class="stage-caption">GarageAid · proposed Adapter screens</p>
-    </main>
+    <main class="stage" aria-label="Interactive app preview"><div id="app" class="app"></div></main>
   </div>
   <dialog id="system-dialog" aria-labelledby="system-title"><p class="simulation-label">Simulated Android screen</p><h2 id="system-title"></h2><div id="system-content"></div><div id="system-actions" class="dialog-actions"></div></dialog>
   <dialog id="help-dialog" aria-labelledby="help-title"><header class="dialog-header"><h2 id="help-title">Help with this step</h2><button class="icon-button" data-action="close-help" aria-label="Close help" title="Close help"></button></header><div id="help-content"></div><details><summary>Ask the assistant</summary><p id="ai-status"></p><form id="help-form"><label for="question">Your question</label><textarea id="question" rows="3" maxlength="1000" required></textarea><button class="text-button" type="submit">Show example reply</button></form><p id="answer" role="status"></p></details></dialog>
