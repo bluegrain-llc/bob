@@ -44,12 +44,12 @@
     {
       "source": "MainActivity.kt",
       "page": "/shared",
-      "widgets": 79
+      "widgets": 84
     },
     {
       "source": "MediaCaptureUi.kt",
       "page": "/capture",
-      "widgets": 11
+      "widgets": 23
     },
     {
       "source": "ObdDataView.kt",
@@ -59,7 +59,7 @@
     {
       "source": "ObdDongleSetup.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 93
+      "widgets": 94
     },
     {
       "source": "ObdEvidence.kt",
@@ -92,6 +92,11 @@
       "widgets": 26
     },
     {
+      "source": "PhoneActivityUi.kt",
+      "page": "/shared",
+      "widgets": 33
+    },
+    {
       "source": "RecoveryUi.kt",
       "page": "/shared",
       "widgets": 21
@@ -109,7 +114,7 @@
     {
       "source": "SettingsUi.kt",
       "page": "/settings",
-      "widgets": 56
+      "widgets": 57
     },
     {
       "source": "SetupGuide.kt",
@@ -1937,6 +1942,50 @@
       "definition_id": "d087a6729746"
     },
     {
+      "path": "/capture/video/definitions/videostatuspage/stop-recording~9be24c3a6b47",
+      "name": "Stop recording",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Stop recording. Native button in VideoStatusPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture/video",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "9be24c3a6b47"
+    },
+    {
+      "path": "/capture/video/definitions/videostatuspage/open-saved-video~474be6237d03",
+      "name": "Open saved video",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Open saved video. Native button in VideoStatusPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture/video",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "474be6237d03"
+    },
+    {
+      "path": "/capture/video/definitions/videostatuspage/browse-saved-files~fb5e99285599",
+      "name": "Browse saved files",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Browse saved files. Native button in VideoStatusPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture/video",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "fb5e99285599"
+    },
+    {
+      "path": "/capture/video/definitions/videostatuspage/the-recording-ended-before-a-video-could-be-saved~27324b6faf1d",
+      "name": "The recording ended before a video could be saved.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "The recording ended before a video could be saved.. Native text in VideoStatusPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture/video",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "27324b6faf1d"
+    },
+    {
       "path": "/home/definitions/garageaidscreen/home~7934df69c07b",
       "name": "home",
       "type": "definition",
@@ -1959,15 +2008,15 @@
       "definition_id": "cb3c600388fc"
     },
     {
-      "path": "/home/definitions/garageaidscreen/finish-type-a-question-attach-files~478f75d1832a",
-      "name": "Finish / Type a question / Attach files",
+      "path": "/home/definitions/garageaidscreen/finish-browse-saved-files-type-a-question~ddd1b99b355b",
+      "name": "Finish / Browse saved files / Type a question",
       "type": "definition",
       "widget_type": "container",
-      "description": "Finish / Type a question / Attach files. Native container in GarageAidScreen; inspect the mounted page for its current state and exact instance.",
+      "description": "Finish / Browse saved files / Type a question. Native container in GarageAidScreen; inspect the mounted page for its current state and exact instance.",
       "open_path": "/home",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "478f75d1832a"
+      "definition_id": "ddd1b99b355b"
     },
     {
       "path": "/home/definitions/garageaidscreen/dynamic-sleep-dynamic-wake-up~28f20ec399a8",
@@ -2001,6 +2050,17 @@
       "mounted": false,
       "source": "MainActivity.kt",
       "definition_id": "7ffc4b0cb0eb"
+    },
+    {
+      "path": "/home/definitions/garageaidscreen/browse-saved-files~fe3a4d3880f6",
+      "name": "Browse saved files",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Browse saved files. Native button in GarageAidScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/home",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "fe3a4d3880f6"
     },
     {
       "path": "/home/definitions/garageaidscreen/type-a-question~fd7f52b35168",
@@ -2925,6 +2985,138 @@
       "mounted": false,
       "source": "MediaCaptureUi.kt",
       "definition_id": "9ea130d0f1e1"
+    },
+    {
+      "path": "/capture/video/definitions/phonevideoviewfinder/camera-access-required~854045d75af2",
+      "name": "Camera access required",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Camera access required. Native text in PhoneVideoViewfinder; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture/video",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "854045d75af2"
+    },
+    {
+      "path": "/capture/video/definitions/phonevideoviewfinder/starting-camera-opening-camera~ede39007e753",
+      "name": "Starting camera… / Opening camera…",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Starting camera… / Opening camera…. Native text in PhoneVideoViewfinder; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture/video",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "ede39007e753"
+    },
+    {
+      "path": "/capture/video/definitions/phonevideoviewfinder/02d-02d~db2165c1e23b",
+      "name": "%02d:%02d",
+      "type": "definition",
+      "widget_type": "container",
+      "description": "%02d:%02d. Native container in PhoneVideoViewfinder; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture/video",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "db2165c1e23b"
+    },
+    {
+      "path": "/capture/video/definitions/phonevideoviewfinder/02d-02d~5eb5faaf6116",
+      "name": "%02d:%02d",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "%02d:%02d. Native text in PhoneVideoViewfinder; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture/video",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "5eb5faaf6116"
+    },
+    {
+      "path": "/capture/video/definitions/phonevideoviewfinder/text~fb69fa29b6a6",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in PhoneVideoViewfinder; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture/video",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "fb69fa29b6a6"
+    },
+    {
+      "path": "/capture/video/definitions/phonevideoviewfinder/camera-access-row~a086b8df2494",
+      "name": "Camera Access Row",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Camera Access Row. Native button in PhoneVideoViewfinder; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture/video",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "a086b8df2494"
+    },
+    {
+      "path": "/capture/video/definitions/phonevideoviewfinder/microphone-allow-microphone-access-to-record-video-with-audio~37707de57b28",
+      "name": "Microphone / Allow microphone access to record video with audio.",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Microphone / Allow microphone access to record video with audio.. Native button in PhoneVideoViewfinder; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture/video",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "37707de57b28"
+    },
+    {
+      "path": "/capture/video/definitions/phonevideoviewfinder/reopen-camera~19dd0e857e13",
+      "name": "Reopen camera",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Reopen camera. Native button in PhoneVideoViewfinder; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture/video",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "19dd0e857e13"
+    },
+    {
+      "path": "/capture/video/definitions/phonevideoviewfinder/shared-camera~22ee5c54c9e7",
+      "name": "Shared camera",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Shared camera. Native button in PhoneVideoViewfinder; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture/video",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "22ee5c54c9e7"
+    },
+    {
+      "path": "/capture/video/definitions/phonevideoviewfinder/dynamic-on-this-phone~9e2a130c1aed",
+      "name": "{dynamic} on this phone.",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "{dynamic} on this phone.",
+      "open_path": "/capture/video",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "9e2a130c1aed"
+    },
+    {
+      "path": "/capture/video/definitions/phonevideoviewfinder/text~fb617f986cdb",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in PhoneVideoViewfinder; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture/video",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "fb617f986cdb"
+    },
+    {
+      "path": "/capture/video/definitions/phonevideoviewfinder/browse-saved-files~e091feed5547",
+      "name": "Browse saved files",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Browse saved files. Native button in PhoneVideoViewfinder; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture/video",
+      "mounted": false,
+      "source": "MediaCaptureUi.kt",
+      "definition_id": "e091feed5547"
     },
     {
       "path": "/diagnostics/definitions/obddataview/obd-readings-stop-monitoring~994189a4764d",
@@ -4113,6 +4305,17 @@
       "mounted": false,
       "source": "ObdDongleSetup.kt",
       "definition_id": "f3b480232f13"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/obddonglesetup/bluetooth-connection-status-and-connection-controls~d3ac44ef82e9",
+      "name": "Bluetooth connection / Status and connection controls",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Bluetooth connection / Status and connection controls. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ObdDongleSetup.kt",
+      "definition_id": "d3ac44ef82e9"
     },
     {
       "path": "/diagnostics/adapter/definitions/obddonglesetup/elm-compatible-adapters-obdlink-cx-only~d387ab82f818",
@@ -7624,6 +7827,369 @@
       "definition_id": "d30e9d75315c"
     },
     {
+      "path": "/home/definitions/phoneactivitybar/activities-close~7f6fdfe99a5d",
+      "name": "Activities / Close",
+      "type": "definition",
+      "widget_type": "page",
+      "description": "Activities / Close. Native page in PhoneActivityBar; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/home",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "7f6fdfe99a5d"
+    },
+    {
+      "path": "/home/definitions/phoneactivitybar/activities~1c7a8ce05c8d",
+      "name": "Activities",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Activities. Native text in PhoneActivityBar; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/home",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "1c7a8ce05c8d"
+    },
+    {
+      "path": "/home/definitions/phoneactivitybar/vertical-scroll~fedbc0ccb43f",
+      "name": "vertical Scroll",
+      "type": "definition",
+      "widget_type": "scroll",
+      "description": "vertical Scroll. Native scroll in PhoneActivityBar; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/home",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "fedbc0ccb43f"
+    },
+    {
+      "path": "/home/definitions/phoneactivitybar/setting-row~f4fecaac8aa4",
+      "name": "Setting Row",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Setting Row. Native button in PhoneActivityBar; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/home",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "f4fecaac8aa4"
+    },
+    {
+      "path": "/home/definitions/phoneactivitybar/close~759009d44035",
+      "name": "Close",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Close. Native button in PhoneActivityBar; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/home",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "759009d44035"
+    },
+    {
+      "path": "/home/definitions/phoneactivitybar/close~38967f34c279",
+      "name": "Close",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Close. Native text in PhoneActivityBar; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/home",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "38967f34c279"
+    },
+    {
+      "path": "/home/definitions/phoneactivitybar/more~9cb3ad6cdd3d",
+      "name": "More",
+      "type": "definition",
+      "widget_type": "container",
+      "description": "More. Native container in PhoneActivityBar; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/home",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "9cb3ad6cdd3d"
+    },
+    {
+      "path": "/home/definitions/phoneactivitybar/clickable~11077203b103",
+      "name": "clickable",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "clickable. Native button in PhoneActivityBar; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/home",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "11077203b103"
+    },
+    {
+      "path": "/home/definitions/phoneactivitybar/text~20c7ca9fd667",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in PhoneActivityBar; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/home",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "20c7ca9fd667"
+    },
+    {
+      "path": "/home/definitions/phoneactivitybar/text~5ca08eabc6e0",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in PhoneActivityBar; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/home",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "5ca08eabc6e0"
+    },
+    {
+      "path": "/home/definitions/phoneactivitybar/more~220b875f2ab5",
+      "name": "More",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "More. Native button in PhoneActivityBar; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/home",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "220b875f2ab5"
+    },
+    {
+      "path": "/home/definitions/phoneactivitybar/more~34e3ca000829",
+      "name": "More",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "More. Native text in PhoneActivityBar; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/home",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "34e3ca000829"
+    },
+    {
+      "path": "/settings/appearance/activity-status/definitions/phoneactivitysettings/save-changes~8f384b657532",
+      "name": "Save changes",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Save changes. Native button in PhoneActivitySettings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/appearance/activity-status",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "8f384b657532"
+    },
+    {
+      "path": "/settings/appearance/activity-status/definitions/phoneactivitysettings/cancel~0023da177877",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in PhoneActivitySettings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/appearance/activity-status",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "0023da177877"
+    },
+    {
+      "path": "/settings/appearance/activity-status/definitions/phoneactivitysettings/keep-each-stopped-recording-or-disconnected-bluetooth-status-visible-f~1ffb2186765e",
+      "name": "Keep each stopped recording or disconnected Bluetooth status visible for this long.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Keep each stopped recording or disconnected Bluetooth status visible for this long.. Native text in PhoneActivitySettings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/appearance/activity-status",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "1ffb2186765e"
+    },
+    {
+      "path": "/settings/appearance/activity-status/definitions/phoneactivitysettings/dynamic-if-value-1-else~3faa80a7067f",
+      "name": "{dynamic} ${if (value == 1)  /  else ",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "{dynamic} ${if (value == 1)  /  else . Native choice in PhoneActivitySettings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/appearance/activity-status",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "3faa80a7067f"
+    },
+    {
+      "path": "/settings/appearance/activity-status/definitions/phoneactivitysettings/custom-1-to-60-minutes~037013fdd223",
+      "name": "Custom / 1 to 60 minutes",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "Custom / 1 to 60 minutes. Native choice in PhoneActivitySettings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/appearance/activity-status",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "037013fdd223"
+    },
+    {
+      "path": "/settings/appearance/activity-status/definitions/phoneactivitysettings/minutes~48b36e03a11d",
+      "name": "Minutes",
+      "type": "definition",
+      "widget_type": "field",
+      "description": "Minutes. Native field in PhoneActivitySettings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/appearance/activity-status",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "48b36e03a11d"
+    },
+    {
+      "path": "/settings/appearance/activity-status/definitions/phoneactivitysettings/minutes~a41a74d42518",
+      "name": "Minutes",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Minutes. Native text in PhoneActivitySettings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/appearance/activity-status",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "a41a74d42518"
+    },
+    {
+      "path": "/diagnostics/adapter/bluetooth/definitions/phonebluetoothpage/connection-unknown-connected~6087252d1abc",
+      "name": "Connection unknown / Connected",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Connection unknown / Connected. Native text in PhoneBluetoothPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/bluetooth",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "6087252d1abc"
+    },
+    {
+      "path": "/diagnostics/adapter/bluetooth/definitions/phonebluetoothpage/text~874addeddbc7",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in PhoneBluetoothPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/bluetooth",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "874addeddbc7"
+    },
+    {
+      "path": "/diagnostics/adapter/bluetooth/definitions/phonebluetoothpage/choose-and-save-a-bluetooth-adapter-in-obd-setup~f96aa17f253e",
+      "name": "Choose and save a Bluetooth adapter in OBD setup.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Choose and save a Bluetooth adapter in OBD setup.. Native text in PhoneBluetoothPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/bluetooth",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "f96aa17f253e"
+    },
+    {
+      "path": "/diagnostics/adapter/bluetooth/definitions/phonebluetoothpage/obd-setup-choose-an-adapter~71357b9d96fb",
+      "name": "OBD setup / Choose an adapter",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "OBD setup / Choose an adapter. Native button in PhoneBluetoothPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/bluetooth",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "71357b9d96fb"
+    },
+    {
+      "path": "/diagnostics/adapter/bluetooth/definitions/phonebluetoothpage/cancel-connection~d7c8541ab5c8",
+      "name": "Cancel connection",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel connection. Native button in PhoneBluetoothPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/bluetooth",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "d7c8541ab5c8"
+    },
+    {
+      "path": "/diagnostics/adapter/bluetooth/definitions/phonebluetoothpage/connect~52e93b2806c4",
+      "name": "Connect",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Connect. Native button in PhoneBluetoothPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/bluetooth",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "52e93b2806c4"
+    },
+    {
+      "path": "/diagnostics/adapter/bluetooth/definitions/phonebluetoothpage/bluetooth-access-row~a08a21619ef3",
+      "name": "Bluetooth Access Row",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Bluetooth Access Row. Native button in PhoneBluetoothPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/bluetooth",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "a08a21619ef3"
+    },
+    {
+      "path": "/diagnostics/adapter/bluetooth/definitions/phonebluetoothpage/stop-obd-data-and-disconnect-readings-already-saved-on-this-phone-will~c0da5fa84b8b",
+      "name": "Stop OBD data and disconnect? / Readings already saved on this phone will be kept. / Stop and disconnect",
+      "type": "definition",
+      "widget_type": "page",
+      "description": "Stop OBD data and disconnect? / Readings already saved on this phone will be kept. / Stop and disconnect. Native page in PhoneBluetoothPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/bluetooth",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "c0da5fa84b8b"
+    },
+    {
+      "path": "/diagnostics/adapter/bluetooth/definitions/phonebluetoothpage/stop-obd-data-and-disconnect~ad9d56bbff7c",
+      "name": "Stop OBD data and disconnect?",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Stop OBD data and disconnect?. Native text in PhoneBluetoothPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/bluetooth",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "ad9d56bbff7c"
+    },
+    {
+      "path": "/diagnostics/adapter/bluetooth/definitions/phonebluetoothpage/readings-already-saved-on-this-phone-will-be-kept~2e66f8c05139",
+      "name": "Readings already saved on this phone will be kept.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Readings already saved on this phone will be kept.. Native text in PhoneBluetoothPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/bluetooth",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "2e66f8c05139"
+    },
+    {
+      "path": "/diagnostics/adapter/bluetooth/definitions/phonebluetoothpage/stop-and-disconnect~bc2d04f55b51",
+      "name": "Stop and disconnect",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Stop and disconnect. Native button in PhoneBluetoothPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/bluetooth",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "bc2d04f55b51"
+    },
+    {
+      "path": "/diagnostics/adapter/bluetooth/definitions/phonebluetoothpage/stop-and-disconnect~ab13506ad0a2",
+      "name": "Stop and disconnect",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Stop and disconnect. Native text in PhoneBluetoothPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/bluetooth",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "ab13506ad0a2"
+    },
+    {
+      "path": "/diagnostics/adapter/bluetooth/definitions/phonebluetoothpage/cancel~2d9a54e8fc90",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in PhoneBluetoothPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/bluetooth",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "2d9a54e8fc90"
+    },
+    {
+      "path": "/diagnostics/adapter/bluetooth/definitions/phonebluetoothpage/cancel~631b7b3b72bb",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Cancel. Native text in PhoneBluetoothPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/bluetooth",
+      "mounted": false,
+      "source": "PhoneActivityUi.kt",
+      "definition_id": "631b7b3b72bb"
+    },
+    {
       "path": "/home/definitions/recoverypage/surface~6940ca653d4f",
       "name": "Surface",
       "type": "definition",
@@ -9151,6 +9717,17 @@
       "mounted": false,
       "source": "SettingsUi.kt",
       "definition_id": "fd128a5109c1"
+    },
+    {
+      "path": "/settings/appearance/definitions/settingsappearancepage/activity-status-bar-keep-stopped-statuses-for-dynamic-min~2864a49113d1",
+      "name": "Activity status bar / Keep stopped statuses for {dynamic} min",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Activity status bar / Keep stopped statuses for {dynamic} min. Native button in SettingsAppearancePage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/appearance",
+      "mounted": false,
+      "source": "SettingsUi.kt",
+      "definition_id": "2864a49113d1"
     },
     {
       "path": "/settings/permissions/definitions/settingspermissionspage/review-access-without-starting-listening-capture-pairing-or-vehicle-re~2495fd03e4a0",

@@ -85,6 +85,12 @@ class GarageAidService : LifecycleService() {
                 return START_NOT_STICKY
             }
             COMMAND -> { if (GarageAidRuntime.state.value.running) acceptText(intent.getStringExtra(TEXT).orEmpty()); return START_NOT_STICKY }
+            FINISH_VIDEO -> {
+                if (recording != null && intent.getStringExtra("video") == recording?.activityId) {
+                    command(RoutedCommand(LocalCommand.VIDEO_STOP), null)
+                } else if (!starting && !GarageAidRuntime.state.value.running) stopSelfResult(startId)
+                return START_NOT_STICKY
+            }
             CAPTURE_SOURCES -> {
                 if (!GarageAidRuntime.state.value.running || interaction.activity != InteractionActivity.IDLE || recording != null || turn?.isActive == true) {
                     GarageAidRuntime.status("Wait for the current action to finish, then save sources")
@@ -146,6 +152,7 @@ class GarageAidService : LifecycleService() {
         val previous = turn
         cancelWork()
         val current = recording; recording = null
+        current?.reportSaving()
         recordingCamera?.let { prefs.cameraUsed(it) }; recordingCamera = null
         voice?.close(); voice = null
         interaction.activity(InteractionActivity.FINALIZING); refresh()
@@ -363,6 +370,7 @@ class GarageAidService : LifecycleService() {
                 if (command.command == LocalCommand.SLEEP) interaction.sleep()
                 val current = recording; recording = null; recordingCamera?.let { prefs.cameraUsed(it) }; recordingCamera = null; voice?.filming(false)
                 if (current != null) {
+                    current.reportSaving()
                     interaction.activity(InteractionActivity.FINALIZING); refresh(); GarageAidRuntime.status("Cleaning and saving video…")
                     turn = scope.launch(start = CoroutineStart.UNDISPATCHED) { try { finishRecordingSafely({ current.finish(clip?.startSample) }) { idle("Video cleaned and saved on your phone") } }
                         catch (e: Exception) { currentCoroutineContext().ensureActive(); idle(e.userMessage("Could not clean the video. The file is unavailable")) } }
@@ -456,6 +464,7 @@ class GarageAidService : LifecycleService() {
         }
         recorder.start()
         recording = recorder
+        recorder.reportRecording(assistant = true)
         recordingCamera = videoCamera; prefs.cameraUsed(videoCamera)
         interaction.activity(InteractionActivity.RECORDING); voice?.filming(true); refresh(); GarageAidRuntime.status("Recording video with audio. Say: ${prefs.helperName}, stop recording")
     }
@@ -1025,6 +1034,7 @@ class GarageAidService : LifecycleService() {
         const val FILES_CHANGED = "com.bluegrain.garageaid.FILES_CHANGED"
         const val OPEN_DIALOG = "com.bluegrain.garageaid.OPEN_DIALOG"
         const val STOP = "com.bluegrain.garageaid.STOP"
+        internal const val FINISH_VIDEO = "com.bluegrain.garageaid.FINISH_VIDEO"
         internal const val HANDOFF_STOP = "com.bluegrain.garageaid.HANDOFF_STOP"
         const val COMMAND = "com.bluegrain.garageaid.COMMAND"
         const val SCREEN_CONSENT = "com.bluegrain.garageaid.SCREEN_CONSENT"

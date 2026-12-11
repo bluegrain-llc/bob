@@ -38,6 +38,7 @@ internal class LocalMediaCapture(
     var ready by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
     var recording by mutableStateOf(false); private set
+    var savingVideo by mutableStateOf(false); private set
     var startedAt by mutableLongStateOf(0L); private set
     var message by mutableStateOf("Opening camera…"); private set
     var error by mutableStateOf(false); private set
@@ -126,6 +127,7 @@ internal class LocalMediaCapture(
                 mic.start()
                 prefs.pinRecordingCamera(camera)
                 recording = true; startedAt = SystemClock.elapsedRealtime()
+                next.reportRecording(assistant = false)
                 message = "Recording video with audio"
                 audio = scope.launch(Dispatchers.IO) {
                     val samples = ShortArray(1600)
@@ -186,6 +188,8 @@ internal class LocalMediaCapture(
         val current = recorder ?: return@withContext
         acceptingFrames = false
         recorder = null; recording = false; ready = false
+        savingVideo = true
+        current.reportSaving()
         message = "Saving video…"
         try {
             stopMicrophone()
@@ -194,7 +198,7 @@ internal class LocalMediaCapture(
             message = "Video saved on this phone"
             saved()
         } catch (e: Exception) { fail(e) }
-        finally { prefs.pinRecordingCamera(null); preview = null }
+        finally { savingVideo = false; prefs.pinRecordingCamera(null); preview = null }
     }
     suspend fun close() = withContext(NonCancellable) {
         closed = true; acceptingFrames = false

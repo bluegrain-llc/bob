@@ -61,6 +61,13 @@ class LocalMediaCaptureDeviceTest {
         assertTrue(device.takeScreenshot(File(directory, "$variant-$name.png")))
     }
     private fun back() { device.pressBack(); device.waitForIdle() }
+    private fun videoSaved(prefs: GarageAidPreferences) {
+        if (context.usesPhoneActivities()) {
+            node(By.desc("Video"))
+            waitFor { PhoneActivities.snapshot(context, prefs.accountKey)
+                .any { it.kind == PhoneActivity.VIDEO && it.phase == ActivityPhase.SAVED } }
+        } else node(By.text("Video saved on this phone"))
+    }
     private fun fixture(grantPermissions: Boolean = true, block: (GarageAidPreferences, LocalLibrary, MockWebServer) -> Unit) {
         org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidLocalCaptureE2E") == "true")
         val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
@@ -130,11 +137,16 @@ class LocalMediaCaptureDeviceTest {
         assertNotNull(BitmapFactory.decodeFile(photo.path))
         assertEquals(prefs.configuredCamera, prefs.source)
         back(); tap("Record video")
-        node(By.desc("Live camera preview")); node(By.text("Ready")); shot("video-preview")
+        node(By.desc("Live camera preview")); shot("video-preview")
         tap("Start recording")
         node(By.desc("Stop recording")); SystemClock.sleep(2200); shot("recording")
+        if (context.usesPhoneActivities()) {
+            node(By.desc("Video"))
+            assertFalse(device.hasObject(By.text("Recording video with audio")))
+            assertFalse(device.hasObject(By.desc("Pin UI")))
+        }
         tap("Stop recording")
-        node(By.text("Video saved on this phone")); shot("video-saved")
+        videoSaved(prefs); shot("video-saved")
         val video = library.index.media().single { it.type == "video" }
         assertTrue(video.durationMs >= 1500)
         val extractor = MediaExtractor()
@@ -159,7 +171,7 @@ class LocalMediaCaptureDeviceTest {
         tap("Record video"); node(By.desc("Live camera preview"))
         assertFalse(device.hasObject(By.desc("Stop recording")))
         tap("Start recording")
-        node(By.text("Video saved on this phone"))
+        videoSaved(prefs)
         assertEquals(2, library.index.media().count { it.type == "video" })
         assertTrue(library.index.sessions().isEmpty())
     }
@@ -171,7 +183,7 @@ class LocalMediaCaptureDeviceTest {
             androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
                 .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single().recreate()
         }
-        node(By.text("Ready")); node(By.desc("Live camera preview"))
+        node(By.desc("Live camera preview"))
         assertFalse(device.hasObject(By.desc("Stop recording")))
         waitFor { library.index.media().count { it.type == "video" } == 1 }
         SystemClock.sleep(500)

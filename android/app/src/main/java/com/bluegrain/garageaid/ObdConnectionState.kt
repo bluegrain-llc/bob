@@ -219,6 +219,7 @@ import org.json.JSONObject
             status = "Connection settings saved. Vehicle communication has not been tested.", error = false)
         check(prefs.accountKey == account)
         prefs.saveObdConnection(value); draft = value
+        PhoneObdLink.releaseIfChanged(account, prefs.obdBluetoothAddress)
     }
     fun connector(): ObdConnector {
         refresh()
