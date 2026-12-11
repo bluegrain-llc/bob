@@ -69,8 +69,12 @@ class ObdTelemetryRecoveryDeviceTest {
         assertNull(store.savedView(view.getString("id")))
 
         val recorded = store.create(dialog, requireMetric = true, startedAt = start)
-        store.append(recorded, JSONObject().put("observed_at", observed).put("request", "010C")
-            .put("reading", JSONObject().put("value", 0)))
+        val metric = JSONObject().put("observed_at", observed).put("request", "010C")
+            .put("reading", JSONObject().put("value", 0))
+        assertThrows(IllegalStateException::class.java) { store.append(recorded, metric) { error("Dialog write failed") } }
+        assertFalse(store.isSaved(recorded))
+        assertEquals(0, store.page(recorded).length())
+        store.append(recorded, metric)
         assertEquals(recorded, store.sessions().getJSONObject(0).getString("id"))
         assertTrue(store.session(recorded)!!.isNull("ended_at"))
         store.finish(recorded, "stopped", end)
@@ -85,16 +89,27 @@ class ObdTelemetryRecoveryDeviceTest {
     @Test fun recoveryDiscardsEmptyAttemptsAndUsesLastObservationForInterruptedRecordings() = withStore { store ->
         val empty = store.create("empty", requireMetric = true)
         val interrupted = store.create("interrupted", requireMetric = true, startedAt = Instant.parse("2026-12-11T03:58:00Z"))
-        val current = store.create("current", requireMetric = true)
         val observed = "2026-12-11T03:59:00Z"
         store.append(interrupted, JSONObject().put("observed_at", observed).put("request", "010C")
             .put("reading", JSONObject().put("value", 100)))
-        store.recover(except = current)
+        store.recover()
         assertNull(store.session(empty))
-        assertEquals("starting", store.session(current)!!.getString("state"))
         val saved = store.session(interrupted)!!
         assertEquals("interrupted", saved.getString("state"))
         assertEquals(observed, saved.getString("ended_at"))
+    }
+
+    @Test fun openingAnotherHandleDoesNotRecoverAnActiveAttempt() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val account = UUID.randomUUID().toString().replace("-", "")
+        try {
+            ObdTelemetry(context, account).use { store ->
+                val id = store.create("dialog", requireMetric = true)
+                ObdTelemetry(context, account).use { second -> assertEquals("starting", second.session(id)?.optString("state")) }
+            }
+        } finally {
+            context.deleteDatabase("obd-stream-${account.take(24)}.db")
+        }
     }
 
     @Test fun legacyMigrationNeverClaimsOwnershipOfAnImportedSession() {

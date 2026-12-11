@@ -23,7 +23,6 @@ internal class ObdMonitoringService : Service() {
     @Volatile private var once=false
     private lateinit var prefs: GarageAidPreferences
     private lateinit var store: ObdTelemetry
-    private var recovered = false
     private var account = ""
     private var wake: android.os.PowerManager.WakeLock? = null
     private fun report(id: String, phase: ActivityPhase) {
@@ -47,7 +46,6 @@ internal class ObdMonitoringService : Service() {
         stopRequested = false
         val dialog = intent?.getStringExtra("dialog") ?: run { stopSelf(); return START_NOT_STICKY }
         val id = intent.getStringExtra("session") ?: run { stopSelf(); return START_NOT_STICKY }
-        if (!recovered) { store.recover(except = id); recovered = true }
         val session = store.session(id)
         if (session == null || session.optString("dialog") != dialog || prefs.accountKey != account) {
             store.finish(id,"interrupted"); stopSelf(); return START_NOT_STICKY

@@ -13,6 +13,7 @@ import java.util.UUID
 /** Append-only samples; presentation state belongs to the same private account as its dialog. */
 internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelper(context, "obd-stream-${account.take(24)}.db", null, 6) {
     companion object {
+        private val recoveredDatabases = mutableSetOf<String>()
         fun focusOrder(view: JSONObject): Long = view.optLong("focused_at",view.optLong("revision"))
     }
     override fun onCreate(db: SQLiteDatabase) {
@@ -41,6 +42,17 @@ internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelpe
             db.execSQL("ALTER TABLE views ADD COLUMN stream TEXT")
         }
     }
+    override fun onOpen(db: SQLiteDatabase) {
+        super.onOpen(db)
+        if (db.isReadOnly) return
+        synchronized(recoveredDatabases) {
+            // UI, acquisition, and sync use separate handles in the same process.
+            if (db.path !in recoveredDatabases) {
+                recover(db)
+                recoveredDatabases.add(db.path)
+            }
+        }
+    }
     @Synchronized fun create(dialog: String, vehicle: ObdVehicle? = null, requireMetric: Boolean = false, startedAt: Instant = Instant.now()): String =
         UUID.randomUUID().toString().also { id ->
             writableDatabase.execSQL("INSERT INTO sessions(id,dialog,state,vehicle,local_state,started_at,awaiting_metrics) VALUES(?,?,'starting',?,1,?,?)",
@@ -56,17 +68,21 @@ internal class ObdTelemetry(context: Context, account: String) : SQLiteOpenHelpe
         if (pending) discardPending(id)
         else execSQL("UPDATE sessions SET state=?,ended_at=? WHERE id=? AND ended_at IS NULL", arrayOf(state, endedAt.toString(), id))
     }
-    @Synchronized fun recover(except: String? = null) = writableDatabase.transaction {
+    @Synchronized fun recover() = recover(writableDatabase)
+    private fun recover(db: SQLiteDatabase) = db.transaction {
         val unfinished = rawQuery("""
-            SELECT id,awaiting_metrics FROM sessions WHERE local_state=1 AND id!=?
+            SELECT id,awaiting_metrics FROM sessions WHERE local_state=1
               AND (awaiting_metrics=1 OR state NOT IN ('stopped','complete','interrupted'))
-        """.trimIndent(), arrayOf(except.orEmpty())).use { cursor -> buildList {
+        """.trimIndent(), null).use { cursor -> buildList {
             while (cursor.moveToNext()) add(cursor.getString(0) to (cursor.getInt(1) == 1))
         } }
         for ((id, pending) in unfinished) {
             if (pending) discardPending(id)
-            else execSQL("UPDATE sessions SET state='interrupted',ended_at=COALESCE(ended_at,?) WHERE id=?",
-                arrayOf(samples(id, limit = 1).optJSONObject(0)?.optString("observed_at")?.takeIf(String::isNotBlank), id))
+            else {
+                val last = rawQuery("SELECT document FROM samples WHERE session=? ORDER BY seq DESC LIMIT 1", arrayOf(id))
+                    .use { if (it.moveToFirst()) JSONObject(it.getString(0)).opt("observed_at") as? String else null }
+                execSQL("UPDATE sessions SET state='interrupted',ended_at=COALESCE(ended_at,?) WHERE id=?", arrayOf(last, id))
+            }
         }
     }
     private fun SQLiteDatabase.discardPending(id: String) {
