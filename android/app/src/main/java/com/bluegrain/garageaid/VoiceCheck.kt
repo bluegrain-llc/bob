@@ -51,15 +51,12 @@ import kotlin.math.abs
             Text("Test input and speech separately. A short microphone test stays on this phone and uploads no audio.")
             Text("Microphone permission: ${if (allowed) "Allowed" else "Not allowed"}\nAndroid microphone mute: ${if (muted) "On" else "No mute reported"}\nInput test: $result\nSpeech output: ${if (outputMuted) "Muted" else playback}")
             if (state.voiceFallback) Text("Vosk local commands are active while Gemini is unavailable. Vosk cannot provide offline AI answers. Your Gemini preference and accepted work are kept.")
-            if (!allowed) Button(onClick = {
-                if (denied) openRecoverySettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS) else permission.launch(Manifest.permission.RECORD_AUDIO)
-            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (denied) "Open app permissions" else "Allow microphone") }
-            if (muted) TextButton(onClick = { openRecoverySettings(context, Settings.ACTION_PRIVACY_SETTINGS) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Open microphone privacy settings") }
+            PermissionAccessRow("Microphone", "A permission grant does not start the microphone test.", Manifest.permission.RECORD_AUDIO, R.drawable.ui_mic, !testing, muted)
             if (testing) {
                 LinearProgressIndicator(progress = { level.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
                 Text("Listening for input · Up to 5 seconds", style = MaterialTheme.typography.bodySmall)
-                Button(onClick = { job?.cancel() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Stop test") }
-            } else Button(enabled = allowed && !muted && !speaking && state.activity !in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING), onClick = {
+                TaskAction(onClick = { job?.cancel() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Stop test", primary = true)
+            } else TaskAction(enabled = allowed && !muted && !speaking && state.activity !in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING), onClick = {
                 testing = true; result = "Listening…"; level = 0f
                 job = scope.launch {
                     var detected = false
@@ -88,8 +85,8 @@ import kotlin.math.abs
                     catch (_: Exception) { result = "Input unavailable. Check Android microphone access and other apps, then retry." }
                     finally { testing = false; level = 0f }
                 }
-            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Test microphone") }
-            OutlinedButton(enabled = !testing && !speaking && state.activity == InteractionActivity.IDLE && !outputMuted, onClick = {
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Test microphone", primary = true)
+            TaskAction(enabled = !testing && !speaking && state.activity == InteractionActivity.IDLE && !outputMuted, onClick = {
                 speaking = true
                 job = scope.launch {
                     val speaker = EnglishSpeaker(context)
@@ -98,9 +95,9 @@ import kotlin.math.abs
                     catch (_: Exception) { playback = "Playback unavailable · Check English voice and volume" }
                     finally { speaker.close(); speaking = false }
                 }
-            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (speaking) "Playing test voice…" else "Play test voice") }
-            if (outputMuted) TextButton(onClick = { openRecoverySettings(context, Settings.ACTION_SOUND_SETTINGS) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Open sound settings") }
-            TextButton(onClick = { job?.cancel(); typeInstead() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Type instead") }
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = if (speaking) "Playing test voice…" else "Play test voice", primary = false)
+            if (outputMuted) TaskAction(onClick = { openRecoverySettings(context, Settings.ACTION_SOUND_SETTINGS) }, modifier = Modifier.heightIn(min = 48.dp), label = "Open sound settings", primary = false)
+            TaskAction(onClick = { job?.cancel(); typeInstead() }, modifier = Modifier.heightIn(min = 48.dp), label = "Type instead", primary = false)
         }
     }
 }

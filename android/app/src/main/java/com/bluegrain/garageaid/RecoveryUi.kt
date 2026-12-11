@@ -87,7 +87,7 @@ internal val LocalTaskWorkspace = androidx.compose.runtime.staticCompositionLoca
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             content()
-            if (action != null) Button(onClick = onAction, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(action) }
+            if (action != null) TaskAction(onClick = onAction, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = action, primary = true)
         }
     }
 }
@@ -99,55 +99,8 @@ internal fun openRecoverySettings(context: android.content.Context, action: Stri
 }.isSuccess
 
 @Composable internal fun BluetoothAccessCard(prefs: GarageAidPreferences, continueSetup: () -> Unit) {
-    val context = LocalContext.current
-    val revision = readinessRevision()
-    var changed by remember { mutableIntStateOf(0) }
-    var denied by rememberSaveable { mutableStateOf(false) }
-    var status by rememberSaveable { mutableStateOf("") }
-    val address = prefs.obdBluetoothAddress
-    val snapshot = remember(revision, changed, address) { TaskReadiness.bluetooth(context, address) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        denied = it.values.any { value -> !value }; changed++
-    }
-    val enable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        changed++; status = "Returned from Android. No scan or pairing started."
-    }
-    val title = when (snapshot.power) {
-        BluetoothPower.UNSUPPORTED -> "Bluetooth unavailable on this phone"
-        BluetoothPower.PERMISSION_REQUIRED -> "Allow Bluetooth access"
-        BluetoothPower.OFF -> "Bluetooth is off"
-        BluetoothPower.TURNING_ON -> "Bluetooth is turning on…"
-        BluetoothPower.UNKNOWN -> "Bluetooth status is unavailable"
-        BluetoothPower.ON -> "Bluetooth is on"
-    }
-    val label = when (snapshot.power) {
-        BluetoothPower.PERMISSION_REQUIRED -> if (denied) "Open app permissions" else "Allow Nearby devices"
-        BluetoothPower.OFF -> "Enable Bluetooth"
-        BluetoothPower.TURNING_ON -> "Waiting for Android…"
-        BluetoothPower.UNKNOWN -> "Open Bluetooth settings"
-        BluetoothPower.UNSUPPORTED -> "Choose connection type"
-        BluetoothPower.ON -> "Continue dongle setup"
-    }
-    RecoveryCard(title, when (snapshot.power) {
-        BluetoothPower.PERMISSION_REQUIRED -> "Allow access for the dongle you choose. Permission does not scan, pair, read or upload."
-        BluetoothPower.UNSUPPORTED -> "Review supported Wi-Fi and USB options instead."
-        BluetoothPower.ON -> "Choose and pair your adapter separately. Vehicle communication has not been tested."
-        else -> "Your adapter selection and conversation are kept. Returning from Android never starts another action."
-    }, label, snapshot.power != BluetoothPower.TURNING_ON, onAction = {
-        val fresh = TaskReadiness.bluetooth(context, prefs.obdBluetoothAddress)
-        if (fresh.power != snapshot.power) { changed++; return@RecoveryCard }
-        when (fresh.power) {
-            BluetoothPower.PERMISSION_REQUIRED -> if (denied) {
-                if (!openRecoverySettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS)) status = "Open Android Settings → GarageAid → Permissions → Nearby devices."
-            } else permission.launch(ObdBluetoothPolicy.permissions(android.os.Build.VERSION.SDK_INT, false))
-            BluetoothPower.OFF -> runCatching { enable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }.onFailure {
-                if (!openRecoverySettings(context, Settings.ACTION_BLUETOOTH_SETTINGS)) status = "Open Android Bluetooth settings, then return here."
-            }
-            BluetoothPower.UNKNOWN -> if (!openRecoverySettings(context, Settings.ACTION_BLUETOOTH_SETTINGS)) status = "Open Android Bluetooth settings, then return here."
-            BluetoothPower.ON, BluetoothPower.UNSUPPORTED -> continueSetup()
-            else -> Unit
-        }
-    }) { if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall) }
+    BluetoothAccessRow()
+    SettingRow(R.drawable.ui_obd, "Adapter setup", "Choose and pair your adapter separately. Vehicle communication is not implied.", continueSetup)
 }
 
 @Composable internal fun ConnectionHealth(prefs: GarageAidPreferences, adapterStatus: String = "Adapter communication not checked") {
@@ -167,7 +120,7 @@ internal fun openRecoverySettings(context: android.content.Context, action: Stri
     }.getOrDefault("Network state unavailable") }
     Text("$adapterStatus\n$network\nAI service: $ai", style = MaterialTheme.typography.bodyMedium)
     Text("Local capture, saved media and supported readings remain available without AI. Vosk recognizes local commands; it cannot answer AI questions offline.", style = MaterialTheme.typography.bodySmall)
-    TextButton(enabled = !checking, onClick = {
+    TaskAction(enabled = !checking, onClick = {
         checking = true
         scope.launch {
             val client = BackendClient(prefs)
@@ -177,8 +130,8 @@ internal fun openRecoverySettings(context: android.content.Context, action: Stri
             } catch (_: Exception) { currentCoroutineContext().ensureActive(); ai = "Unreachable · No saved action was retried" }
             finally { client.close(); checking = false }
         }
-    }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (checking) "Checking AI connection…" else "Check AI connection") }
-    TextButton(onClick = { openRecoverySettings(context, Settings.ACTION_WIFI_SETTINGS) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Review Wi-Fi connection") }
+    }, modifier = Modifier.heightIn(min = 48.dp), label = if (checking) "Checking AI connection…" else "Check AI connection", primary = false)
+    TaskAction(onClick = { openRecoverySettings(context, Settings.ACTION_WIFI_SETTINGS) }, modifier = Modifier.heightIn(min = 48.dp), label = "Review Wi-Fi connection", primary = false)
     Text("Changing Wi-Fi may interrupt your dongle. GarageAid does not change networks or enable mobile data automatically.", style = MaterialTheme.typography.bodySmall)
 }
 
@@ -193,11 +146,11 @@ internal fun openRecoverySettings(context: android.content.Context, action: Stri
                 Text("Available: ${space.available?.let { "${it / RecordingSpace.MIB} MiB" } ?: "Unknown"}\nEstimated headroom needed: ${space.required / RecordingSpace.MIB} MiB")
                 Text("Recording limits: ${prefs.recordingSeconds} seconds · ${prefs.recordingMiB} MiB saved-file limit", style = MaterialTheme.typography.bodySmall)
             }
-            if (space.ready) OutlinedButton(onClick = media, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Review saved media") }
-            else Button(onClick = media, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Review saved media") }
+            if (space.ready) TaskAction(onClick = media, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Review saved media", primary = false)
+            else TaskAction(onClick = media, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Review saved media", primary = true)
             Text("Nothing is selected for deletion. Deletion identifies the file and requires confirmation. Cleanup never starts a recording automatically.")
-            if (space.ready) Button(onClick = { if (TaskReadiness.storage(context, prefs).ready) start() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Start recording") }
-            if (space.ready) TextButton(onClick = { prefs.reviewRecoveries(RecoveryTask.STORAGE, GarageAidRuntime.state.value.selectedDialog); dismiss() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Return to conversation") }
+            if (space.ready) TaskAction(onClick = { if (TaskReadiness.storage(context, prefs).ready) start() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Start recording", primary = true)
+            if (space.ready) TaskAction(onClick = { prefs.reviewRecoveries(RecoveryTask.STORAGE, GarageAidRuntime.state.value.selectedDialog); dismiss() }, modifier = Modifier.heightIn(min = 48.dp), label = "Return to conversation", primary = false)
         }
     }
 }

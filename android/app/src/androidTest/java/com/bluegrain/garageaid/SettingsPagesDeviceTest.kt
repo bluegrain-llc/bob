@@ -26,7 +26,12 @@ class SettingsPagesDeviceTest {
         fun idle() { instrumentation.waitForIdleSync(); device.waitForIdle(600); Thread.sleep(200) }
         fun tap(label: String) {
             repeat(5) {
-                val node = device.wait(Until.findObject(By.text(label)), 5000)
+                val deadline = android.os.SystemClock.uptimeMillis() + 5000
+                var node = device.findObject(By.text(label)) ?: device.findObject(By.desc(label))
+                while (node == null && android.os.SystemClock.uptimeMillis() < deadline) {
+                    Thread.sleep(100)
+                    node = device.findObject(By.text(label)) ?: device.findObject(By.desc(label))
+                }
                 assertNotNull("Missing $label", node)
                 try {
                     val bounds = node!!.visibleBounds
@@ -38,10 +43,11 @@ class SettingsPagesDeviceTest {
         fun navigate(page: String) { instrumentation.runOnMainSync { GarageAidRuntime.state.update { it.copy(navigationRequest = NavigationRequest(page, explicit = true)) } }; idle() }
         fun assertToolbarTitle(title: String) {
             val headings = device.findObjects(By.text(title))
-            assertEquals("Screen title must appear once in the top bar", 1, headings.count { it.visibleBounds.centerY() < device.displayHeight / 6 })
+            val barY = (device.findObject(By.desc("Pin UI")) ?: device.findObject(By.desc("Unpin UI"))).visibleBounds.centerY()
+            assertEquals("Screen title must appear once in the top bar", 1, headings.count { kotlin.math.abs(it.visibleBounds.centerY() - barY) < 12 })
         }
         fun scrollTo(label: String) {
-            repeat(8) { if(device.hasObject(By.text(label))) return; device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 3, 20); idle() }
+            repeat(8) { if(device.hasObject(By.text(label)) || device.hasObject(By.desc(label))) return; device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 3, 20); idle() }
             fail("Could not reach $label")
         }
         try {

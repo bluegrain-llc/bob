@@ -12,6 +12,7 @@ SOURCE = Path('android/app/src/main/java/com/bluegrain/garageaid')
 ASSET = Path('android/app/src/main/assets/ui-catalog.json')
 # Classify screens once; widgets themselves are discovered from source, never hand-listed.
 PAGES = {
+    'TaskAction.kt': '/shared', 'DeviceAccessUi.kt': '/shared',
     'AssistantNameInput.kt': '/settings/helper-name', 'CameraRecovery.kt': '/settings/recover-camera',
     'CarFilesScreen.kt': '/cars', 'CarKnowledgeUi.kt': '/cars', 'DiagnosticsWorkspace.kt': '/diagnostics',
     'DialogNavigation.kt': '/shared', 'GarageAidUi.kt': '/shared', 'MainActivity.kt': '/shared',
@@ -24,6 +25,7 @@ PAGES = {
     'WorkbenchUi.kt': '/worklog', 'MediaCaptureUi.kt': '/capture',
 }
 TYPES = {
+    'TaskAction': 'button', 'DeviceAccessRow': 'button', 'PermissionAccessRow': 'button', 'CameraAccessRow': 'button', 'BluetoothAccessRow': 'button',
     'Text': 'text', 'BasicText': 'text', 'OutlinedTextField': 'field', 'TextField': 'field',
     'BasicTextField': 'field', 'Slider': 'slider', 'RangeSlider': 'slider', 'Checkbox': 'switch',
     'TriStateCheckbox': 'switch', 'Switch': 'switch', 'RadioButton': 'choice',
@@ -37,6 +39,7 @@ TYPES = {
     'DongleAction': 'button', 'DeviceChoice': 'choice', 'DongleChoice': 'choice', 'PreferenceChoice': 'choice',
 }
 FUNCTION_PAGES = {
+    'TaskAction.kt': '/shared', 'DeviceAccessUi.kt': '/shared',
     'Conversation': '/library/conversation', 'ActionRail': '/library/conversation',
     'Composer': '/library/conversation', 'AttachmentTray': '/library/conversation',
     'Configuration': '/settings', 'Dialogs': '/library/conversations',

@@ -183,7 +183,7 @@ internal class ObdReportStore(private val directory: File) {
                 OutlinedTextField(engine, { if (it.toByteArray().size <= 128) engine = it }, label = { Text("Engine, if known") }, enabled = !busy)
                 OutlinedTextField(transmission, { if (it.toByteArray().size <= 128) transmission = it }, label = { Text("Transmission, if known") }, enabled = !busy)
                 OutlinedTextField(controller, { if (it.toByteArray().size <= 128) controller = it }, label = { Text("Controller, if known") }, enabled = !busy)
-                Button(enabled = !busy && symptom.isNotBlank(), onClick = {
+                TaskAction(enabled = !busy && symptom.isNotBlank(), onClick = {
                     val claims = JSONObject().put("evidence_origin", origin).put("operation", if (capture.optJSONObject("acquisition")?.isNull("ecu") == true) "discovery" else "core_readings")
                         .put("symptom", symptom).put("expected", expected).put("observed_behavior", observed).put("engine", engine).put("transmission", transmission).put("controller", controller)
                     runTask {
@@ -191,19 +191,17 @@ internal class ObdReportStore(private val directory: File) {
                         page = 0; selectedId = report.getString("id"); selected = report; reload()
                         status = "Draft saved locally. Review the complete private payload below before submitting."
                     }
-                }) { Text("Save draft and review") }
+                }, label = "Save draft and review", primary = true)
             }
             if (reports.isNotEmpty()) {
                 Text("Saved local reports · page ${page + 1}. Failed requests keep the same draft and retry ID.")
                 reports.forEach { report ->
-                    TextButton(enabled = !busy, onClick = { selectedId = report.getString("id"); selected = report; receipt = null; savedOutcome = null; fullRaw = false; export = null; serverHistory = null }) {
-                        Text("${report.getString("created_at")} · ${report.getJSONObject("claims").getString("symptom").take(60)}")
-                    }
+                    TaskAction(enabled = !busy, onClick = { selectedId = report.getString("id"); selected = report; receipt = null; savedOutcome = null; fullRaw = false; export = null; serverHistory = null }, label = "${report.getString("created_at")} · ${report.getJSONObject("claims").getString("symptom").take(60)}", primary = false)
                 }
             }
             Row {
-                if (page > 0) TextButton(enabled = !busy, onClick = { page--; selectedId = ""; selected = null; export = null; serverHistory = null }) { Text("Newer reports") }
-                if (reports.size == 20) TextButton(enabled = !busy, onClick = { page++; selectedId = ""; selected = null; export = null; serverHistory = null }) { Text("Older reports") }
+                if (page > 0) TaskAction(enabled = !busy, onClick = { page--; selectedId = ""; selected = null; export = null; serverHistory = null }, label = "Newer reports", primary = false)
+                if (reports.size == 20) TaskAction(enabled = !busy, onClick = { page++; selectedId = ""; selected = null; export = null; serverHistory = null }, label = "Older reports", primary = false)
             }
             selected?.let { report ->
                 val id = report.getString("id")
@@ -212,10 +210,10 @@ internal class ObdReportStore(private val directory: File) {
                 Text("Review private report · $id")
                 Text("Car claim: ${raw.getJSONObject("vehicle").let { if (it.optString("reference") == "unassigned") "No car selected" else it.toString() }}\nAdapter claim: ${raw.getString("adapter")}\nYour claims: $claim\nReader/source at capture: ${raw.optJSONObject("provenance") ?: "Unrecorded for this older capture"}\nReporter version now: ${report.getJSONObject("reporter_version")}")
                 Text("Raw replies: ${raw.getJSONArray("events").length()}; setup attempts: ${raw.optJSONObject("acquisition")?.optJSONArray("setup_events")?.length() ?: 0}. Interrupted/no-data evidence is valid for reporting. A new report does not establish a successful or healthy vehicle.")
-                OutlinedButton(enabled = !busy, onClick = { fullRaw = !fullRaw }) { Text(if (fullRaw) "Hide full private payload" else "Inspect full private payload") }
+                TaskAction(enabled = !busy, onClick = { fullRaw = !fullRaw }, label = if (fullRaw) "Hide full private payload" else "Inspect full private payload", primary = false)
                 if (fullRaw) Text(report.toString(2), style = MaterialTheme.typography.bodySmall)
                 Text(if (receipt == null) "Not confirmed submitted. If a previous response was lost, retry uses this same immutable ID." else "Server receipt: ${receipt!!.getString("id")}. The local report remains saved.")
-                Button(enabled = !busy, onClick = { runTask {
+                TaskAction(enabled = !busy, onClick = { runTask {
                     withContext(Dispatchers.IO) { store.submit(report) { exact -> network { client ->
                         registerObdCaptureVehicle(client, raw)
                         check(prefs.accountKey == account) { "Account changed" }
@@ -223,15 +221,15 @@ internal class ObdReportStore(private val directory: File) {
                     } } }
                     check(prefs.accountKey == account) { "Account changed" }; reload()
                     status = "Private report submitted to your GarageAid account. Nothing was shared publicly."
-                } }) { Text(if (receipt == null) "I agree — submit private report" else "Retry same private report") }
+                } }, label = if (receipt == null) "I agree — submit private report" else "Retry same private report", primary = true)
                 if (receipt != null) {
                     ObdObservationReview(prefs, account, receipt!!.getString("capture_id"), raw.getJSONArray("events").length(), store, id)
-                    OutlinedButton(enabled = !busy, onClick = { runTask {
+                    TaskAction(enabled = !busy, onClick = { runTask {
                         val detail = network { JSONObject(it.json("/v1/diagnostics/reports/$id")) }
                         check(detail.getJSONObject("report").getString("id") == id)
                         serverHistory = ObdReportPreview(id, JSONObject().put("outcomes", detail.getJSONArray("outcomes")).put("applicability", detail.getJSONObject("applicability")).toString(2))
                         status = "Owner-scoped recorded outcomes and their exact applicability scope."
-                    } }) { Text("View recorded outcomes and scope") }
+                    } }, label = "View recorded outcomes and scope", primary = false)
                     serverHistory?.forReport(id)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     Text("Record a later outcome for this exact capture only. These are unverified user claims; success does not establish all-engine/model compatibility. Outcomes append history and never rewrite raw evidence.")
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -242,28 +240,28 @@ internal class ObdReportStore(private val directory: File) {
                     }
                     OutlinedTextField(outcomeNote, { if (it.toByteArray().size <= 512) outcomeNote = it }, label = { Text("Outcome/correction note (private)") }, enabled = !busy && savedOutcome == null)
                     if (savedOutcome != null) Text("Pending exact outcome: $savedOutcome. Retry will send this saved content.")
-                    OutlinedButton(enabled = !busy, onClick = { runTask {
+                    TaskAction(enabled = !busy, onClick = { runTask {
                         withContext(Dispatchers.IO) { store.submitOutcome(id, outcomeResult, outcomeNote) { exact ->
                             network { JSONObject(it.json("/v1/diagnostics/reports/$id/outcomes", exact)) }
                         } }
                         check(prefs.accountKey == account) { "Account changed" }; reload(); outcomeNote = ""
                         status = "Outcome appended to this report's scoped applicability evidence. No broader compatibility was inferred."
-                    } }) { Text(if (savedOutcome == null) "Save and submit this outcome" else "Retry saved outcome") }
-                    OutlinedButton(enabled = !busy, onClick = { runTask {
+                    } }, label = if (savedOutcome == null) "Save and submit this outcome" else "Retry saved outcome", primary = false)
+                    TaskAction(enabled = !busy, onClick = { runTask {
                         export = network { JSONObject(it.json("/v1/diagnostics/reports/$id/export")).toString(2) }
                         status = "Preview only: the export excludes raw replies, all free text, identifiers, timestamps and model/adapter labels. Share only after reviewing it."
-                    } }) { Text("Prepare redacted shared export") }
+                    } }, label = "Prepare redacted shared export", primary = false)
                 }
             }
             export?.let { redacted ->
                 Text("Shared export preview\n$redacted", style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(enabled = !busy, onClick = {
+                TaskAction(enabled = !busy, onClick = {
                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, redacted), "Share redacted OBD report"))
-                }) { Text("Share this redacted export…") }
+                }, label = "Share this redacted export…", primary = false)
             }
-            if (selected != null && capture != null) TextButton(enabled = !busy, onClick = { selectedId = ""; selected = null; receipt = null; savedOutcome = null; export = null; serverHistory = null }) { Text("Create another report from latest capture") }
+            if (selected != null && capture != null) TaskAction(enabled = !busy, onClick = { selectedId = ""; selected = null; receipt = null; savedOutcome = null; export = null; serverHistory = null }, label = "Create another report from latest capture", primary = false)
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(status, style = MaterialTheme.typography.bodySmall)
         }
-    }, confirmButton = { TextButton(onClick = ::close) { Text(if (busy) "Cancel and close" else "Close") } })
+    }, confirmButton = { TaskAction(onClick = ::close, label = if (busy) "Cancel and close" else "Close", primary = false) })
 }

@@ -36,7 +36,7 @@ class LocalMediaCaptureDeviceTest {
         do {
             try {
                 // A task title can have the same text as a button during navigation.
-                val target = device.findObjects(By.text(label)).asSequence().mapNotNull { item ->
+                val target = (device.findObjects(By.text(label)) + device.findObjects(By.desc(label))).asSequence().mapNotNull { item ->
                     generateSequence(item) { it.parent }.firstOrNull { it.isClickable }
                 }.firstOrNull()
                 if (target != null && target.isEnabled) {
@@ -117,8 +117,7 @@ class LocalMediaCaptureDeviceTest {
     @Test fun previewPhotoAndVideoSaveWithoutAssistantRequests() = fixture { prefs, library, _ ->
         tap("Capture media")
         assertFalse(device.hasObject(By.text("Record narrated video")))
-        val browse = node(By.text("Browse saved files"))
-        assertTrue(generateSequence(browse) { it.parent }.any { it.isClickable && it.visibleBounds.width() > device.displayWidth * .5 })
+        assertFalse("File browsing belongs in Library", device.hasObject(By.text("Browse saved files")))
         shot("capture")
         tap("Take photo")
         node(By.desc("Live camera preview")); node(By.text("Ready")); shot("photo-preview")
@@ -133,7 +132,7 @@ class LocalMediaCaptureDeviceTest {
         back(); tap("Record video")
         node(By.desc("Live camera preview")); node(By.text("Ready")); shot("video-preview")
         tap("Start recording")
-        node(By.text("Stop recording")); SystemClock.sleep(2200); shot("recording")
+        node(By.desc("Stop recording")); SystemClock.sleep(2200); shot("recording")
         tap("Stop recording")
         node(By.text("Video saved on this phone")); shot("video-saved")
         val video = library.index.media().single { it.type == "video" }
@@ -146,7 +145,7 @@ class LocalMediaCaptureDeviceTest {
             assertTrue(types.any { it?.startsWith("video/") == true }); assertTrue(types.any { it?.startsWith("audio/") == true })
         } finally { extractor.release() }
         assertTrue(library.index.sessions().isEmpty())
-        back(); tap("Browse saved files")
+        back(); back(); tap("Library"); tap("Files")
         waitFor { device.currentPackageName != context.packageName }
         back()
     }
@@ -154,11 +153,11 @@ class LocalMediaCaptureDeviceTest {
         prefs.recordingSeconds = 5
         tap("Capture media"); tap("Record video"); shot("opening-video")
         node(By.desc("Live camera preview")); tap("Start recording")
-        node(By.text("Stop recording")); SystemClock.sleep(1500)
+        node(By.desc("Stop recording")); SystemClock.sleep(1500)
         back()
         waitFor { library.index.media().count { it.type == "video" } == 1 }
         tap("Record video"); node(By.desc("Live camera preview"))
-        assertFalse(device.hasObject(By.text("Stop recording")))
+        assertFalse(device.hasObject(By.desc("Stop recording")))
         tap("Start recording")
         node(By.text("Video saved on this phone"))
         assertEquals(2, library.index.media().count { it.type == "video" })
@@ -167,13 +166,13 @@ class LocalMediaCaptureDeviceTest {
     @Test fun recreationSavesRecordingOnceAndReturnsToPreview() = fixture { _, library, _ ->
         tap("Capture media"); tap("Record video")
         node(By.desc("Live camera preview")); tap("Start recording")
-        node(By.text("Stop recording")); SystemClock.sleep(1500)
+        node(By.desc("Stop recording")); SystemClock.sleep(1500)
         instrumentation.runOnMainSync {
             androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
                 .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single().recreate()
         }
         node(By.text("Ready")); node(By.desc("Live camera preview"))
-        assertFalse(device.hasObject(By.text("Stop recording")))
+        assertFalse(device.hasObject(By.desc("Stop recording")))
         waitFor { library.index.media().count { it.type == "video" } == 1 }
         SystemClock.sleep(500)
         assertEquals(1, library.index.media().size)
@@ -182,13 +181,14 @@ class LocalMediaCaptureDeviceTest {
 
     @Test fun cameraPermissionDenialAndRecoveryKeepCaptureExplicit() = fixture(grantPermissions = false) { _, library, _ ->
         tap("Capture media"); tap("Take photo")
-        tap("Allow camera access")
-        node(By.res("com.android.permissioncontroller:id/permission_deny_button")).click()
-        node(By.text("Camera access is off. Allow it here or in Android settings to see the live view."))
-        node(By.text("Open Android settings")); shot("camera-denied")
+        val access = node(By.descStartsWith("Camera:"))
         assertTrue(library.index.media().isEmpty())
-        tap("Allow camera access")
-        node(By.res("com.android.permissioncontroller:id/permission_allow_foreground_only_button")).click()
+        shot("camera-denied")
+        access.click()
+        assertTrue(device.wait(Until.hasObject(By.pkg("com.android.settings")), 5000))
+        // Android owns consent. Changing it does not accept a photo action.
+        instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.CAMERA)
+        back()
         node(By.text("Ready")); node(By.desc("Live camera preview"))
         assertTrue("Granting access must not take a photo", library.index.media().isEmpty())
         tap("Capture photo"); node(By.text("Photo saved on this phone"))

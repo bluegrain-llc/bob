@@ -43,15 +43,15 @@ import java.time.Instant
         Surface(Modifier.fillMaxSize()) { Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             androidx.activity.compose.BackHandler { expanded = false }
             WorkspaceTopBar(onBack = { expanded = false }, title = "OBD readings")
-            if(active==view.optString("session_id")) TextButton(onClick={ObdMonitoringService.stop(context)},modifier=Modifier.heightIn(min=48.dp)) { Text("Stop monitoring") }
+            if(active==view.optString("session_id")) TaskAction(onClick={ObdMonitoringService.stop(context)},modifier=Modifier.heightIn(min=48.dp), label = "Stop monitoring", primary = false)
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp)) { ObdDataContent(store,view,compact=false) }
         } }
     }
     OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             Text("OBD readings",style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f))
-            TextButton(onClick={ GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(navigationRequest=NavigationRequest("obd-metrics:${view.getString("session_id")}")) }) { Text("Metrics") }
-            TextButton(onClick={expanded=true}) { Text("Expand OBD view") }
+            TaskAction(onClick={ GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(navigationRequest=NavigationRequest("obd-metrics:${view.getString("session_id")}")) }, label = "Metrics", primary = false)
+            TaskAction(onClick={expanded=true}, label = "Expand OBD view", primary = false)
         }
         ObdDataContent(store,view)
     } }
@@ -84,7 +84,7 @@ import java.time.Instant
     }
     var lensMenu by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick={lensMenu=true},modifier=Modifier.heightIn(min=48.dp).semantics { contentDescription="Choose evidence view" }) { Text("View: ${lens.label}") }
+        TaskAction(onClick={lensMenu=true},modifier=Modifier.heightIn(min=48.dp).semantics { contentDescription="Choose evidence view" }, label = "View: ${lens.label}", primary = false)
         DropdownMenu(expanded=lensMenu,onDismissRequest={lensMenu=false}) {
             ObdLens.entries.forEach { item -> DropdownMenuItem(text={Text(item.label)},onClick={lens=item; lensMenu=false; focus()}) }
         }
@@ -116,8 +116,8 @@ import java.time.Instant
         listOf("summary","table","graph").forEach { kind -> FilterChip(format==kind,{tick++; view.put("format",kind); store.focus(view)},label={Text(kind.replaceFirstChar { it.uppercase() })}) }
     }
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        TextButton(enabled=rows.isNotEmpty() && rows.first().getLong("seq")>1,onClick={view.put("before_seq",rows.first().getLong("seq")); view.remove("cutoff_seq"); store.focus(view); tick++}) { Text("Earlier readings") }
-        TextButton(onClick={view.remove("before_seq"); view.remove("cutoff_seq"); view.remove("selected_seq"); store.focus(view); tick++}) { Text("Latest readings") }
+        TaskAction(enabled=rows.isNotEmpty() && rows.first().getLong("seq")>1,onClick={view.put("before_seq",rows.first().getLong("seq")); view.remove("cutoff_seq"); store.focus(view); tick++}, label = "Earlier readings", primary = false)
+        TaskAction(onClick={view.remove("before_seq"); view.remove("cutoff_seq"); view.remove("selected_seq"); store.focus(view); tick++}, label = "Latest readings", primary = false)
     }
     if(view.has("selected_seq")) store.sample(view.getString("session_id"),view.getLong("selected_seq"))?.let { selected ->
         val name=ObdPlan.metrics.firstOrNull { it.request==selected.optString("request") }?.name ?: selected.optString("request")
@@ -169,9 +169,7 @@ import java.time.Instant
         if(format=="table" && !mismatch) {
             @Composable fun TableObservation(sample: JSONObject) {
                 val selected=sample.getLong("seq")==view.optLong("selected_seq",-1)
-                TextButton(onClick={view.put("selected_seq",sample.getLong("seq")); view.put("cutoff_seq",rows.last().getLong("seq")); store.focus(view); tick++}) {
-                    Text("${if(selected) "Selected · " else ""}${sample.getString("observed_at")}   ${sample.getJSONObject("reading").opt("value")} $unit",style=MaterialTheme.typography.bodySmall)
-                }
+                TaskAction(onClick={view.put("selected_seq",sample.getLong("seq")); view.put("cutoff_seq",rows.last().getLong("seq")); store.focus(view); tick++}, label = "${if(selected) "Selected · " else ""}${sample.getString("observed_at")}   ${sample.getJSONObject("reading").opt("value")} $unit", primary = false)
             }
             if(compact) samples.takeLast(3).forEach { TableObservation(it) }
             else {
@@ -187,8 +185,8 @@ import java.time.Instant
     val unavailable=rows.filter { !it.has("reading") && it.optString("status")!="support_evidence" }.takeLast(4)
     unavailable.forEach { Text("${it.optString("request")} · ${it.optString("status").replace('_',' ')}",style=MaterialTheme.typography.bodySmall) }
     unavailable.lastOrNull { it.has("reason") }?.let { Text(it.getString("reason"),style=MaterialTheme.typography.bodySmall) }
-    if(active==view.getString("session_id")) TextButton(onClick={ObdMonitoringService.stop(context)}) { Text("Stop monitoring") }
-    TextButton(onClick={
+    if(active==view.getString("session_id")) TaskAction(onClick={ObdMonitoringService.stop(context)}, label = "Stop monitoring", primary = false)
+    TaskAction(onClick={
         store.focus(view)
         val prefs=GarageAidPreferences(context)
         val dialog=store.session(view.getString("session_id"))?.optString("dialog")
@@ -198,8 +196,8 @@ import java.time.Instant
             if(prefs.draft(dialog).isBlank()) prefs.draft(dialog,question)
             GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(selectedDialog=dialog,navigationRequest=NavigationRequest("obd-ask:$dialog"))
         }
-    },modifier=Modifier.heightIn(min=48.dp)) { Text("Ask about this evidence") }
-    TextButton(onClick={GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(navigationRequest=NavigationRequest("obd"))}) { Text("OBD connection settings") }
+    },modifier=Modifier.heightIn(min=48.dp), label = "Ask about this evidence", primary = false)
+    TaskAction(onClick={GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(navigationRequest=NavigationRequest("obd"))}, label = "OBD connection settings", primary = false)
 }
 
 @Composable internal fun ObdMonitoringIndicator(prefs: GarageAidPreferences, onOpen: (String)->Unit) {
@@ -209,8 +207,8 @@ import java.time.Instant
     if(active!=null && origin!=null) Surface(color=MaterialTheme.colorScheme.secondaryContainer) {
         Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
             Text("OBD monitoring enabled",Modifier.weight(1f),style=MaterialTheme.typography.labelMedium)
-            TextButton(onClick={onOpen(origin)}) { Text("Open") }
-            TextButton(onClick={ObdMonitoringService.stop(context)}) { Text("Stop") }
+            TaskAction(onClick={onOpen(origin)}, label = "Open", primary = false)
+            TaskAction(onClick={ObdMonitoringService.stop(context)}, label = "Stop", primary = false)
         }
     }
 }

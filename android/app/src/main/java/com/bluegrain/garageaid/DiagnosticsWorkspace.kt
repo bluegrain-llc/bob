@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
     WorkspacePage("Diagnostics", onBack) {
         if(status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.error)
         ObdCarRecommendation(car) { navigate("vehicles") }
-        Button({ navigate("obd-metrics") }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = loaded) { Text("Read and monitor") }
+        TaskAction({ navigate("obd-metrics") }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = loaded, label = "Read and monitor", primary = true)
         WorkbenchRow("Saved readings", "Signals, fault evidence, readiness and comparisons") { navigate("saved-scans") }
         WorkbenchRow("Adapter and vehicle setup", "Connect a dongle, test the connection and save a snapshot") { navigate("obd-connection") }
     }

@@ -1,11 +1,16 @@
 # Assistant-led setup and camera contract
 
-Status: implemented in the native Android app for 0.9.0. The public browser
-preview remains a simulated design reference; native verification is recorded below.
+Status: the original assistant-led setup and camera contract was implemented in
+the native Android app for 0.9.0. The 2026-12-10 native UI adoption also implements
+the shared access controls and separate guide structure in binding rules 14–15.
+Native evidence and its limits are recorded below and in
+[the UI unification adoption record](ui-unification.md#native-adoption).
+The public browser preview remains simulated.
 
 ## Binding product rules
 
-These requirements come from the owner's 2026-12-07 instructions and take priority
+These requirements come from the owner's 2026-12-07 instructions and subsequent
+2026-12-10 access-button directive, and take priority
 over older statements that local voice is the default or provider fallback is forbidden.
 
 1. **Gemini first.** A fresh installation prefers Gemini AI voice automatically.
@@ -58,6 +63,21 @@ over older statements that local voice is the default or provider fallback is fo
     and configured default. Allow explicit front/rear/named selection and
     sequential source-labeled inspection of up to four views per tool request.
     Never invent views or claim unsupported hardware is connected.
+
+14. **One access button per capability.** Microphone, camera, selected USB device
+    and Bluetooth access use one stateful button. Read status passively where
+    Android permits it, show Configured / Access needed / Cannot verify access,
+    and open the relevant Android settings or system consent screen from that
+    same button. Never split checking, allowing and settings into separate app
+    buttons. USB consent is per selected attachment; Bluetooth permission does
+    not prove pairing or vehicle communication. Preserve drafts after denial
+    and return, and never prompt or start a task merely to read access status.
+    See [the binding design rule](../../DESIGN.md#device-access--binding-owner-rule).
+
+15. **Onboarding stays separate.** Keep its illustrated assistant-led steps,
+    consent, progress, review and recovery in the onboarding flow. Regular
+    settings and recovery use their own page hierarchy. Reusing the one access
+    button does not justify merging or removing an onboarding consent step.
 
 ## Scope and visitor mode
 
@@ -131,13 +151,24 @@ The six-step Compose guide persists progress, explains preconfigured server
 access and Gemini/Vosk, offers contextual AI questions through a separate
 read-only setup context, requests permissions explicitly, reviews choices and
 finishes without starting listening or capture. Explanations can be read aloud.
-The access step foregrounds microphone consent with its current Android permission
-status, an explicit Allow action, and a Continue without microphone option. A direct
-Android settings link supports recovery when permission prompts are unavailable;
-returning to the guide refreshes permission status without losing choices. The
-final review includes microphone status and a link back to that step. After setup,
-the dialog shows the focused voice hint for five seconds in a popup above the
-bottom action selector, overlaying dialog text without moving the layout.
+The native microphone step uses one shared stateful access button alongside
+visible purpose and consent text. It observes Android access, reports Configured,
+Access needed or Cannot verify access, and opens Android app settings from that
+same button. Continue without microphone remains a guide navigation action, not
+a second access control. The shared-camera step uses the same access-row family,
+including attachment-specific USB consent. Returning from Android refreshes
+access without losing choices; the final review links back to the relevant step.
+No grant or guide completion starts listening or capture.
+
+The illustrated six-step guide retains its own helper header, read-aloud control,
+progress, questions, retained conversation and final review, separate from the
+regular task shell. The UI filesystem reports `/setup` while the guide is active,
+ahead of any underlying daily page. Regular Help enters it explicitly. Its
+explanatory Continue / Finish controls remain readable; shared access-button
+geometry does not merge the guide with ordinary configuration. The earlier
+conversation action-strip hint described in historical design sections is not
+the current Personal/Workshop shell.
+
 The name step starts with an empty editable field on a fresh install. Bob, Sam,
 Max and Jack are optional suggestions. The guide explains that one or two
 syllables are quicker to say and repeat while working; it accepts one or two

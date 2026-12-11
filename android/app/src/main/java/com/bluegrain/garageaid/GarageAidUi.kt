@@ -274,7 +274,7 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
                 androidx.compose.foundation.text.BasicTextField(text,{text=it;prefs.draft(state.selectedDialog,it)},modifier=Modifier.weight(1f).focusRequester(focus).padding(horizontal=16.dp,vertical=14.dp).heightIn(max=140.dp),textStyle=MaterialTheme.typography.bodyLarge.copy(color=MaterialTheme.colorScheme.onSurface),cursorBrush=SolidColor(MaterialTheme.colorScheme.onSurface),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={send()}),decorationBox={inner->if(text.isEmpty())Text("Ask GarageAid…",color=MaterialTheme.colorScheme.onSurfaceVariant);inner()})
             }
         }
-        FilledIconButton(onClick={send()},enabled=canSend&&text.isNotBlank(),modifier=Modifier.size(56.dp)){GarageAidIcon(R.drawable.ui_send,"Send question")}
+        FilledIconButton(onClick={send()},enabled=canSend&&text.isNotBlank(),modifier=Modifier.size(48.dp)){GarageAidIcon(R.drawable.ui_send,"Send question")}
     }
 }
 
@@ -292,7 +292,7 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
         Row(Modifier.padding(horizontal=24.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) { FilterChip(!closed,{closed=false},{Text("Open")});FilterChip(closed,{closed=true},{Text("Closed")}) }
         val sessions=state.sessions.filter { !it.configuration&&it.closed==closed&&(query.isBlank()||it.title.contains(query,true)||state.dialogPreviews[it.id].orEmpty().contains(query,true)||CommandRouter.normalized(query)==state.dialogSearchQuery&&it.id in state.dialogSearchMatches) }
         LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(horizontal=24.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            if(sessions.isEmpty())item { EmptyState(if(query.isBlank())"No dialogs yet" else "Nothing found",if(query.isBlank())"Create a dialog for your next task." else "Try another word or search conversation messages.");if(query.isNotBlank())TextButton(onClick={onSearch(query)},enabled=available){Text("Search messages")} }
+            if(sessions.isEmpty())item { EmptyState(if(query.isBlank())"No dialogs yet" else "Nothing found",if(query.isBlank())"Create a dialog for your next task." else "Try another word or search conversation messages.");if(query.isNotBlank())TaskAction(onClick={onSearch(query)},enabled=available, label = "Search messages", primary = false) }
             items(sessions,key={it.id}) { item ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if(item.id==state.selectedDialog)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface),verticalAlignment=Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).clickable(enabled=available){onSelect(item.id)}.padding(12.dp)) {
@@ -308,9 +308,9 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(24.dp,12.dp),horizontalArrangement=Arrangement.End){FilledTonalButton(onClick={creating=true},shape=RoundedCornerShape(16.dp),modifier=Modifier.heightIn(min=56.dp),colors=ButtonDefaults.filledTonalButtonColors(containerColor=MaterialTheme.colorScheme.primary,contentColor=MaterialTheme.colorScheme.onPrimary)){GarageAidIcon(R.drawable.ui_plus);Spacer(Modifier.width(12.dp));Text("New dialog")}}
+        Row(Modifier.fillMaxWidth().padding(24.dp,12.dp),horizontalArrangement=Arrangement.End){TaskAction(onClick={creating=true}, label="New dialog", primary=true, icon=R.drawable.ui_plus)}
     }
-    if(creating)AlertDialog(onDismissRequest={creating=false},title={Text("New dialog")},text={OutlinedTextField(title,{title=it.take(160)},label={Text("What are we working on?")},singleLine=true)},confirmButton={TextButton(onClick={creating=false;onNew(title.trim());title=""},enabled=title.isNotBlank()){Text("Create")}},dismissButton={TextButton(onClick={creating=false}){Text("Cancel")}})
+    if(creating)AlertDialog(onDismissRequest={creating=false},title={Text("New dialog")},text={OutlinedTextField(title,{title=it.take(160)},label={Text("What are we working on?")},singleLine=true)},confirmButton={TaskAction(onClick={creating=false;onNew(title.trim());title=""},enabled=title.isNotBlank(), label = "Create", primary = false)},dismissButton={TaskAction(onClick={creating=false}, label = "Cancel", primary = false)})
 }
 
 

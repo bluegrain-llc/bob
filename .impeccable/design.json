@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-07T02:54:39.185620+00:00",
+  "generatedAt": "2026-12-10T23:43:25.318141+00:00",
   "title": "Design System: GarageAid Android",
   "extensions": {
     "colorMeta": {
@@ -136,22 +136,78 @@
       {
         "name": "focused-action-size",
         "value": "100ms tween; LinearOutSlowInEasing; instant when Android animations are disabled",
-        "purpose": "Focus follows the center during scrolling; neighbor taps and release settle in 140ms without an inertial approach."
+        "purpose": "Legacy unused ActionRail only. Focus follows the center during scrolling; neighbor taps and release settle in 140ms without an inertial approach."
       }
     ],
     "breakpoints": [
       {
         "name": "expanded-navigation",
-        "value": "840dp"
+        "value": "840dp",
+        "purpose": "Historical conversation navigation breakpoint; the current task shell has no permanent navigation rail."
       }
-    ]
+    ],
+    "interactionRules": {
+      "deviceAccess": {
+        "authority": "Owner instruction, 2026-12-10; DESIGN.md#device-access--binding-owner-rule",
+        "scope": [
+          "microphone",
+          "camera",
+          "selected USB attachment",
+          "Bluetooth"
+        ],
+        "buttonsPerAccessRequirement": 1,
+        "states": [
+          "configured",
+          "access-needed",
+          "cannot-verify"
+        ],
+        "statusRead": "Passive query on entry and return when supported; unknown never means configured.",
+        "activation": "Open relevant Android settings or selected-device system consent; never auto-grant.",
+        "constraints": [
+          "No separate Check/Allow/Settings access buttons",
+          "USB grant belongs to the selected attachment",
+          "Bluetooth access, pairing and vehicle communication stay distinct",
+          "Preserve drafts, shared camera, recording locks and top bar",
+          "USB camera requires app CAMERA permission plus consent for the selected attachment",
+          "An access grant never starts a task",
+          "Source/access changes lock while recording or finalizing as applicable"
+        ],
+        "implementation": "Native shared access rows adopted across configuration, setup and recovery; browser demonstrations remain simulated."
+      },
+      "onboardingSeparation": {
+        "authority": "Owner instruction, 2026-12-10; DESIGN.md#onboarding-is-a-separate-flow--binding-owner-rule",
+        "rule": "Keep onboarding steps, header, progress and consent separate from regular configuration and recovery. Shared components do not merge their page hierarchies.",
+        "review": "Separate regular UI inventory and onboarding inventory; explicit transitions only.",
+        "implementation": "Separate illustrated six-step native guide with own header, progress, read-aloud action and consent; /setup takes precedence over underlying daily page in UI filesystem."
+      },
+      "taskActions": {
+        "authority": "Native TaskAction.kt and DESIGN.md#buttons; owner UI-unification implementation request, 2026-12-10",
+        "geometry": "Use DESIGN.md task-action and task-action-icon tokens; wrapper spacing does not resize the button.",
+        "hint": "Compose TooltipBox and accessible icon action name match; hover, focus and long press explain without activation.",
+        "visibleText": "Navigation, choices, fields, filters, sources, units, status, consent and consequences remain readable.",
+        "scope": "Regular task operations use the shared control; onboarding retains explanatory Continue / Finish guide controls."
+      },
+      "focusedDestinations": {
+        "client": [
+          "contact",
+          "linked cars",
+          "work history"
+        ],
+        "job": "Work entries on the job; a separate job-status choice and save destination.",
+        "settings": [
+          "Help separate from About",
+          "AI Voice assistance separate from Local playback"
+        ],
+        "preserve": "Current WorkspaceTopBar behavior, compact Cars, semantic light/dark roles, native type and existing data/drafts."
+      }
+    }
   },
   "components": [
     {
       "name": "Focused Action",
       "kind": "custom",
       "refersTo": "action-focused",
-      "description": "Native Compose FilledIconButton within ActionRail. Centered 88dp circle; tap activates; neighboring actions scroll to focus. No HTML renderer is supplied.",
+      "description": "Legacy unused ActionRail component; not a current task-action token. Native Compose FilledIconButton within ActionRail. Centered 88dp circle; tap activates; neighboring actions scroll to focus. No HTML renderer is supplied.",
       "html": "",
       "css": ""
     },
@@ -159,7 +215,7 @@
       "name": "Neighbor Action",
       "kind": "custom",
       "refersTo": "action-neighbor",
-      "description": "Native Compose FilledIconButton within center-snapping LazyRow. 56dp circle; tapping focuses without executing.",
+      "description": "Legacy unused ActionRail component; not a current task-action token. Native Compose FilledIconButton within center-snapping LazyRow. 56dp circle; tapping focuses without executing.",
       "html": "",
       "css": ""
     },
@@ -167,7 +223,7 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "primary-button",
-      "description": "Native Compose capture/new-dialog button with icon, short Russian label, minimum 56dp height and explicit 16dp shape.",
+      "description": "Retained explicitly shaped native controls; current regular task actions use TaskAction instead. Onboarding keeps readable guide continuation controls.",
       "html": "",
       "css": ""
     },
@@ -210,15 +266,55 @@
       "description": "Native Compose IconButton with 48dp target and authored 24dp vector drawable.",
       "html": "",
       "css": ""
+    },
+    {
+      "name": "Task Action",
+      "kind": "button",
+      "refersTo": "task-action",
+      "description": "Native Compose TaskAction: shared icon button, authored glyph, accessible action name and TooltipBox hint. Primary uses FilledIconButton, secondary uses GarageAidIconButton. Source: TaskAction.kt.",
+      "html": "",
+      "css": ""
+    },
+    {
+      "name": "Primary Task Action",
+      "kind": "button",
+      "refersTo": "task-action-primary",
+      "description": "Native Compose primary TaskAction with inherited semantic primary colors and the same shared geometry; no page-specific button dimensions.",
+      "html": "",
+      "css": ""
+    },
+    {
+      "name": "Destination Row",
+      "kind": "nav",
+      "refersTo": "setting-row",
+      "description": "Native SettingRow with leading vector, readable title/current value and trailing navigation affordance; minimum height can grow with content.",
+      "html": "",
+      "css": ""
+    },
+    {
+      "name": "Choice Row",
+      "kind": "custom",
+      "refersTo": "choice-row",
+      "description": "Native PreferenceChoice with visible label/supporting text, radio selection and shared row minimum; selecting does not save the containing editor.",
+      "html": "",
+      "css": ""
+    },
+    {
+      "name": "Device Access",
+      "kind": "custom",
+      "refersTo": "task-action",
+      "description": "Native DeviceAccessRow shows capability, purpose and observed Configured/Access needed/Cannot verify access beside one shared stateful icon action. Same action opens Android settings or selected-device consent; observations never grant access or start a task.",
+      "html": "",
+      "css": ""
     }
   ],
   "narrative": {
-    "northStar": "На ходу",
-    "overview": "GarageAid places Russian conversation on a quiet native Android canvas. Cobalt identifies the action in focus; white space and restrained tonal containers keep answers readable while capture, device and management operations remain available through focused controls.\n\nThis system records the Compose implementation in `android/app/src/main/java/com/bluegrain/garageaid/GarageAidUi.kt` and `MainActivity.kt`. Approved browser prototypes establish the direction; native source establishes these tokens. Dimensions use Android dp and type uses sp through Material 3, not browser pixels.",
+    "northStar": "On the go",
+    "overview": "GarageAid places English task views on a quiet native Android canvas. Cobalt identifies primary actions and selection; white space, readable rows and restrained tonal containers keep records and choices clear. Personal and Workshop share focused pages, a stable top bar and consistent icon actions.\n\nNative Compose source establishes these tokens. Dimensions use Android dp and type uses sp through Material 3; browser proposals remain simulated evidence.",
     "keyCharacteristics": [
-      "Conversation before management controls.",
+      "One task per page, with readable information and explicit actions.",
       "Cobalt focus with pale tonal selection.",
-      "Center-focused circular actions with short Russian voice hints.",
+      "Shared circular task actions with English accessible names and contextual hints.",
       "Native app bars, dialogs, menus and form controls.",
       "Real local media with explicit attachment and sending actions."
     ],
@@ -230,19 +326,24 @@
       },
       {
         "name": "The Native Type Rule",
-        "body": "Extend the inherited Material 3 roles; retain sp-based scaling and Russian text rather than adding a decorative type hierarchy.",
+        "body": "Extend the inherited Material 3 roles; retain sp-based scaling and English-first text rather than adding a decorative type hierarchy.",
         "section": "typography"
+      },
+      {
+        "name": "The Shared Action Rule",
+        "body": "Use the shared action component and dimensions for a task operation; do not invent a page-specific button size or replace decision text with an unexplained icon.",
+        "section": "components"
       }
     ],
     "dos": [
       "Do use semantic native color roles and the inherited Material 3 type scale.",
-      "Do keep the short Russian focused hint beside the current action state.",
+      "Do give each task action an accessible English name and matching hint while keeping essential decision text visible.",
       "Do retain page insets, quiet rows and native progressive disclosure.",
       "Do distinguish local attachment from sending and identify the item before deletion.",
       "Do use real local media in production and native vector icons for controls."
     ],
     "donts": [
-      "Don't execute an action merely because the strip scrolls into focus.",
+      "Don't execute an action merely because it receives focus, an explanatory long press or AI pointing.",
       "Don't add another permanent management toolbar to the main conversation.",
       "Don't replace native dimensions with browser prototype pixels.",
       "Don't present generated preview media as a user's saved capture."

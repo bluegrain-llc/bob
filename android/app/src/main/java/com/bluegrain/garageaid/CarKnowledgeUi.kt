@@ -88,15 +88,15 @@ import java.time.format.FormatStyle
         onDismissRequest = { confirmRemoval = false },
         title = { Text("Remove knowledge for ${car.name}?") },
         text = { Text("Remove this car's download and automatic update subscription. Your car, readings and issue drafts stay saved. Later diagnostic use can download knowledge again.") },
-        confirmButton = { TextButton(enabled = !state.busy && active == null, onClick = {
+        confirmButton = { TaskAction(enabled = !state.busy && active == null, onClick = {
             confirmRemoval = false
             run {
                 check(ObdMonitoringService.active.value == null) { "Stop monitoring before removing knowledge." }
                 withContext(Dispatchers.IO) { store.remove(car) }
                 state.status = "Download removed. Saved readings and car details are kept."
             }
-        }) { Text("Remove download") } },
-        dismissButton = { TextButton(onClick = { confirmRemoval = false }) { Text("Cancel") } },
+        }, label = "Remove download", primary = false) },
+        dismissButton = { TaskAction(onClick = { confirmRemoval = false }, label = "Cancel", primary = false) },
     )
     Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -116,15 +116,13 @@ import java.time.format.FormatStyle
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!state.loaded || state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (state.status.isNotBlank()) Text(state.status, style = MaterialTheme.typography.bodyMedium, color = if (state.error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-        Button(onClick = { run(download = true) {
+        TaskAction(onClick = { run(download = true) {
             CarKnowledgeDownloads.load(context, prefs, car, update = true)
             state.status = "Download complete."
-        } }, enabled = state.loaded && !state.busy, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = if (state.saved == null) "Download car knowledge" else "Check for knowledge updates" }) {
-            Text(if (state.saved == null) "Download" else "Check updates")
-        }
-        if (state.downloading) OutlinedButton(onClick = {
+        } }, enabled = state.loaded && !state.busy, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = if (state.saved == null) "Download car knowledge" else "Check for knowledge updates" }, label = if (state.saved == null) "Download" else "Check updates", primary = true)
+        if (state.downloading) TaskAction(onClick = {
             state.job?.cancel(); state.status = "Download cancelled. Saved knowledge and readings are retained."; state.error = false
-        }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel download") }
+        }, modifier = Modifier.heightIn(min = 48.dp), label = "Cancel download", primary = false)
         if (state.saved != null && active != null) Text("Stop monitoring before removing knowledge.", style = MaterialTheme.typography.bodySmall)
         if (details) {
             if (state.saved != null) Text("Package ${state.saved!!.getString("sha256").take(12)}", style = MaterialTheme.typography.bodySmall)
@@ -168,32 +166,32 @@ import java.time.format.FormatStyle
     if (draftId.isBlank()) {
         OutlinedTextField(summary, { if (it.toByteArray().size <= 512) summary = it }, label = { Text("What is wrong?") }, enabled = !busy, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(details, { if (it.toByteArray().size <= 8192) details = it }, label = { Text("Expected and observed behavior") }, enabled = !busy, modifier = Modifier.fillMaxWidth())
-        OutlinedButton(onClick = { run {
+        TaskAction(onClick = { run {
             val draft = withContext(Dispatchers.IO) { reports.draft(car, runCatching { store.installed(car) }.getOrNull(), summary, details, "manual",
                 packageDigest = store.summary(car)?.getString("sha256")) }
             draftId = draft.getString("id"); status = "Draft saved on this phone. Review it before submitting."
-        } }, enabled = !busy && summary.isNotBlank(), modifier = Modifier.heightIn(min = 48.dp)) { Text("Save issue draft") }
+        } }, enabled = !busy && summary.isNotBlank(), modifier = Modifier.heightIn(min = 48.dp), label = "Save issue draft", primary = false)
     }
     drafts.take(visibleDrafts).forEach { draft ->
-        TextButton(onClick = { draftId = draft.getString("id"); showPayload = false }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(draft.getString("summary")) }
+        SettingRow(R.drawable.ui_chat, draft.getString("summary"), "Review this saved issue draft", { draftId = draft.getString("id"); showPayload = false }, !busy)
     }
-    if (drafts.size > visibleDrafts) TextButton(onClick = { visibleDrafts += 20 }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Show older issue drafts") }
+    if (drafts.size > visibleDrafts) TaskAction(onClick = { visibleDrafts += 20 }, modifier = Modifier.heightIn(min = 48.dp), label = "Show older issue drafts", primary = false)
     drafts.firstOrNull { it.getString("id") == draftId }?.let { draft ->
         Text(draft.getString("summary"), style = MaterialTheme.typography.titleMedium)
         Text(draft.getString("details"))
         Text("${draft.getString("dataset")} · ${draft.getInt("year")} · ${if (draft.isNull("package_sha256")) "No downloaded package" else "Package " + draft.getString("package_sha256").take(12)}", style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = { showPayload = !showPayload }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (showPayload) "Hide private payload" else "Inspect private payload") }
+        TaskAction(onClick = { showPayload = !showPayload }, modifier = Modifier.heightIn(min = 48.dp), label = if (showPayload) "Hide private payload" else "Inspect private payload", primary = false)
         if (showPayload) Text(draft.toString(2), style = MaterialTheme.typography.bodySmall)
         if (submitted) Text("Received by GarageAid. The draft remains saved.")
-        Button(onClick = { run {
+        TaskAction(onClick = { run {
             val client = BackendClient(prefs)
             try { withTimeout(20_000) { withContext(Dispatchers.IO) { reports.submit(draftId) { exact ->
                 check(prefs.accountKey == account)
                 JSONObject(client.json("/v1/knowledge/reports", exact))
             } } }; status = "Package issue received by GarageAid." }
             finally { client.close() }
-        } }, enabled = !busy && !submitted, modifier = Modifier.heightIn(min = 48.dp)) { Text("Submit private package issue") }
-        TextButton(onClick = { draftId = ""; summary = ""; details = ""; showPayload = false }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Create another issue") }
+        } }, enabled = !busy && !submitted, modifier = Modifier.heightIn(min = 48.dp), label = "Submit private package issue", primary = true)
+        TaskAction(onClick = { draftId = ""; summary = ""; details = ""; showPayload = false }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp), label = "Create another issue", primary = false)
     }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)

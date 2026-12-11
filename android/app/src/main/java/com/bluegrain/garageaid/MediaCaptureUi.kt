@@ -34,19 +34,11 @@ import kotlinx.coroutines.*
     val owner = LocalLifecycleOwner.current
     var capture by remember { mutableStateOf<LocalMediaCapture?>(null) }
     var generation by remember { mutableIntStateOf(0) }
-    var permissionRevision by remember { mutableIntStateOf(0) }
-    var permissionMessage by remember { mutableStateOf("") }
-    var pendingRecord by remember { mutableStateOf(false) }
+    val revision = readinessRevision()
     fun granted(permission: String) = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        permissionMessage = ""
-        if (Manifest.permission.CAMERA in result) permissionRevision++
-        if (result[Manifest.permission.CAMERA] == false) permissionMessage = "Camera access is off. Allow it here or in Android settings to see the live view."
-        else if (pendingRecord && result[Manifest.permission.RECORD_AUDIO] == true) capture?.startVideo()
-        else if (pendingRecord) permissionMessage = "Microphone access is off. Allow it to record video with audio."
-        pendingRecord = false
-    }
-    LaunchedEffect(owner, generation, permissionRevision, prefs.accountKey) {
+    val cameraAllowed = remember(revision) { granted(Manifest.permission.CAMERA) }
+    val microphoneAllowed = remember(revision) { granted(Manifest.permission.RECORD_AUDIO) }
+    LaunchedEffect(owner, generation, cameraAllowed, prefs.accountKey) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             if (!granted(Manifest.permission.CAMERA)) { awaitCancellation() }
             val current = LocalMediaCapture(context, owner, prefs, saved)
@@ -71,32 +63,24 @@ import kotlinx.coroutines.*
             }
         }
         if (current != null) Text(current.message, color = if(current.error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge)
-        if (permissionMessage.isNotBlank()) Text(permissionMessage, color = MaterialTheme.colorScheme.error)
-        if (!granted(Manifest.permission.CAMERA)) {
-            Button({ permissions.launch(arrayOf(Manifest.permission.CAMERA)) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Allow camera access") }
-        } else if (video) {
+        CameraAccessRow(prefs.source, !locked)
+        if(video) PermissionAccessRow("Microphone", "Audio is included only after you start recording.", Manifest.permission.RECORD_AUDIO, R.drawable.ui_mic, !locked)
+        if(cameraAllowed && video) {
             var elapsed by remember { mutableLongStateOf(0L) }
             LaunchedEffect(current?.recording, current?.startedAt) {
                 while (current?.recording == true) { elapsed = (android.os.SystemClock.elapsedRealtime() - current.startedAt) / 1000; delay(250) }
             }
             if(current?.recording == true) Text("Recording · ${elapsed / 60}:${(elapsed % 60).toString().padStart(2, '0')} · Limit ${prefs.recordingSeconds}s", style = MaterialTheme.typography.titleMedium)
-            Button({
+            TaskAction({
                 if (current?.recording == true) current.stopVideo()
-                else if (granted(Manifest.permission.RECORD_AUDIO)) current?.startVideo()
-                else { pendingRecord = true; permissions.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) }
-            }, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = current != null && !current.busy && (current.recording || current.ready)) {
-                Text(if (current?.recording == true) "Stop recording" else "Start recording")
-            }
+                else if (microphoneAllowed) current?.startVideo()
+            }, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = current != null && !current.busy && (current.recording || current.ready && microphoneAllowed), label = if (current?.recording == true) "Stop recording" else "Start recording", primary = true)
             Text("Video includes microphone audio. Leaving this screen stops and saves the recording.", style = MaterialTheme.typography.bodyMedium)
-        } else {
-            Button({ current?.takePhoto() }, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = current?.ready == true && !current.busy) { Text("Capture photo") }
+        } else if(cameraAllowed) {
+            TaskAction({ current?.takePhoto() }, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = current?.ready == true && !current.busy, label = "Capture photo", primary = true)
         }
         if(granted(Manifest.permission.CAMERA) && current != null && !current.ready && !locked)
-            OutlinedButton({ generation++ }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Reopen camera") }
-        if(permissionMessage.isNotBlank()) OutlinedButton({
-            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
-        }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Open Android settings") }
-        OutlinedButton(changeCamera, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !locked) { Text("Change shared camera") }
-        OutlinedButton(browse, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !locked) { Text("Browse saved files") }
+            TaskAction({ generation++ }, Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Reopen camera", primary = false)
+        SettingRow(R.drawable.ui_photo, "Shared camera", cameraLabel, changeCamera, !locked)
     }
 }

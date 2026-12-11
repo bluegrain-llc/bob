@@ -189,7 +189,7 @@ private enum class ReadingPage(val title: String) {
             footer = {
                 if (busy || syncing) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
-                    if (busy) OutlinedButton(onClick = { job?.cancel(); status = "Stopped waiting. Received evidence is kept." }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Cancel waiting; keep evidence") }
+                    if (busy) TaskAction(onClick = { job?.cancel(); status = "Stopped waiting. Received evidence is kept." }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Cancel waiting; keep evidence", primary = false)
                 } else when (page) {
                     ReadingPage.PREPARE -> if (adapterReady) DongleAction("Test vehicle connection", loaded, ::discover)
                         else DongleAction("Review adapter connection", onClick = dismiss)
@@ -201,15 +201,15 @@ private enum class ReadingPage(val title: String) {
                         if (recovery?.interrupted == true) {
                             if (retryEcu != null && adapterReady) {
                                 DongleAction("Retry snapshot", loaded) { read(true) }
-                                TextButton(onClick = { status = ""; page = ReadingPage.PREPARE }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Test vehicle connection again") }
+                                TaskAction(onClick = { status = ""; page = ReadingPage.PREPARE }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Test vehicle connection again", primary = false)
                             }
                             else DongleAction(if (adapterReady) "Test vehicle connection again" else "Review adapter connection", loaded) {
                                 if (adapterReady) { status = ""; page = ReadingPage.PREPARE } else dismiss()
                             }
                         }
-                        OutlinedButton(onClick = { status = ""; page = ReadingPage.PREPARE }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Return to vehicle test") }
+                        TaskAction(onClick = { status = ""; page = ReadingPage.PREPARE }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Return to vehicle test", primary = false)
                     }
-                    ReadingPage.HELP -> OutlinedButton(onClick = ::back, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Return to vehicle setup") }
+                    ReadingPage.HELP -> TaskAction(onClick = ::back, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Return to vehicle setup", primary = false)
                 }
             }) {
             Text(if (page == ReadingPage.CAPTURE && pending != null) obdCaptureVehicleLabel(pending!!.getJSONObject("vehicle"))
@@ -257,9 +257,7 @@ private enum class ReadingPage(val title: String) {
                             }
                             Text(saved.parameterSummary, style = MaterialTheme.typography.titleMedium)
                             Text(saved.protocolSummary, style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = { detailsExpanded = !detailsExpanded }, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text(if (detailsExpanded) "Hide capture details" else "Show capture details")
-                            }
+                            TaskAction(onClick = { detailsExpanded = !detailsExpanded }, modifier = Modifier.heightIn(min = 48.dp), label = if (detailsExpanded) "Hide capture details" else "Show capture details", primary = false)
                             if (detailsExpanded) {
                                 saved.failure.takeIf { it.isNotBlank() }?.let { Text("Reader: $it", style = MaterialTheme.typography.bodySmall) }
                                 Text("Setup command attempts retained: ${saved.setup.length()}", style = MaterialTheme.typography.titleSmall)
@@ -279,8 +277,8 @@ private enum class ReadingPage(val title: String) {
                         Text("Latest capture: ${obdCaptureVehicleLabel(pending!!.getJSONObject("vehicle"))} · ${pending!!.getJSONArray("events").length()} replies", style = MaterialTheme.typography.bodySmall)
                         if (!uploadLoaded) Text("Checking locally saved upload status…")
                         else if (uploadState?.optString("status") == "complete") Text("Upload confirmed. The local copy is retained. No second upload was sent.")
-                        else OutlinedButton(enabled = loaded && uploadLoaded && !busy && !syncing && prefs.serverUrl.isNotBlank() && prefs.token.isNotBlank(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
-                            val capture = pending ?: return@OutlinedButton
+                        else TaskAction(enabled = loaded && uploadLoaded && !busy && !syncing && prefs.serverUrl.isNotBlank() && prefs.token.isNotBlank(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
+                            val capture = pending ?: return@TaskAction
                             val prior = uploadState
                             busy = true; error = false; status = if (prior != null) "Checking the existing upload…" else "Sending the saved capture…"
                             job = scope.launch {
@@ -325,7 +323,7 @@ private enum class ReadingPage(val title: String) {
                                     } finally { busy = false }
                                 }
                             }
-                        }) { Text(when (uploadState?.optString("status")) { null -> "Send capture to GarageAid"; "not_found" -> "Retry saved capture upload"; else -> "Check upload status" }) }
+                        }, label = when (uploadState?.optString("status")) { null -> "Send capture to GarageAid"; "not_found" -> "Retry saved capture upload"; else -> "Check upload status" }, primary = false)
                     }
 
                 }

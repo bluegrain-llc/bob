@@ -194,16 +194,14 @@ import java.util.UUID
         onDismissRequest = { confirmSync = false },
         title = { Text("Sync cars?") },
         text = { Text("Send saved car details, VINs and notes to your GarageAid account and retrieve its cars. Local edits are kept if sync fails.") },
-        confirmButton = { TextButton(onClick = { confirmSync = false; sync() }) { Text("Sync cars") } },
-        dismissButton = { TextButton(onClick = { confirmSync = false }) { Text("Cancel") } },
+        confirmButton = { TaskAction(onClick = { confirmSync = false; sync() }, label = "Sync cars", primary = false) },
+        dismissButton = { TaskAction(onClick = { confirmSync = false }, label = "Cancel", primary = false) },
     )
     val knowledgeCar = cars.firstOrNull { it.id == knowledgeId }
     Column(Modifier.fillMaxSize()) {
         PageBar(if (editorId != null) if (cars.any { it.id == editorId }) "Edit car" else "Add car" else if (knowledgeCar != null) "Car knowledge" else "Cars", ::back) {
             if (editorId == null && knowledgeCar == null) {
-                TextButton(onClick = { edit(null) }, enabled = loaded && !busy, modifier = Modifier.heightIn(min = 48.dp)) {
-                    GarageAidIcon(R.drawable.ui_plus); Spacer(Modifier.width(4.dp)); Text("Add car")
-                }
+                TaskAction({ edit(null) }, enabled = loaded && !busy, label = "Add car", primary = true, icon = R.drawable.ui_plus)
                 Box {
                     GarageAidIconButton(R.drawable.ui_more, "Car actions", { carsMenu = true }, loaded && !busy)
                     DropdownMenu(expanded = carsMenu, onDismissRequest = { carsMenu = false }) {
@@ -258,8 +256,8 @@ import java.util.UUID
         if (editorId != null) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(Modifier.widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { drafts.clear(); draftRevision = drafts.revision; editorId = null; status = "" }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
-                Button(onClick = ::save, enabled = loaded && !busy, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Save car") }
+                TaskAction(onClick = { drafts.clear(); draftRevision = drafts.revision; editorId = null; status = "" }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp), label = "Cancel", primary = false)
+                TaskAction(onClick = ::save, enabled = loaded && !busy, modifier = Modifier.weight(1f).heightIn(min = 48.dp), label = "Save car", primary = true)
             }
         }
     }

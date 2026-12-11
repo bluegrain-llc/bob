@@ -22,9 +22,7 @@ internal enum class ObdLens(val label: String) {
 @Composable internal fun ObdCarRecommendation(vehicle: ObdVehicle?, openVehicles: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if(vehicle != null) Text("${vehicle.name} · ${vehicle.year}", style = MaterialTheme.typography.titleMedium)
-        OutlinedButton(onClick = openVehicles, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text(if (vehicle == null) "Choose a car (recommended)" else "Change car for next session")
-        }
+        TaskAction(onClick = openVehicles, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = if (vehicle == null) "Choose a car (recommended)" else "Change car for next session", primary = false)
         Text(if(vehicle == null) "Optional. Link new readings to a car to find this work later." else "Applies to new readings. Saved sessions keep their original car.", style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -84,7 +82,7 @@ internal enum class ObdLens(val label: String) {
     RecoveryPage(dismiss) {
         Column(Modifier.fillMaxSize()) {
             PageBar("OBD evidence", onBack = dismiss, subtitle = "Saved readings and ECU evidence")
-            if(active!=null) TextButton(onClick={ObdMonitoringService.stop(context)},modifier=Modifier.heightIn(min=48.dp)) { Text("Stop monitoring") }
+            if(active!=null) TaskAction(onClick={ObdMonitoringService.stop(context)},modifier=Modifier.heightIn(min=48.dp), label = "Stop monitoring", primary = false)
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp).widthIn(max = 840.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodyMedium)
@@ -94,8 +92,8 @@ internal enum class ObdLens(val label: String) {
                     Text("Monitoring ${original?.let { "${it.name} · ${it.year}" } ?: "without a car"}. Stop before starting a new session. The selected car applies to your next session.", style = MaterialTheme.typography.bodyMedium)
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { acquire(true) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Read once") }
-                    OutlinedButton(onClick = { acquire(false) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (active == null) "Monitor readings" else "Continue monitoring") }
+                    TaskAction(onClick = { acquire(true) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp), label = "Read once", primary = false)
+                    TaskAction(onClick = { acquire(false) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp), label = if (active == null) "Monitor readings" else "Continue monitoring", primary = false)
                 }
                 Text("Standard readings from responding ECUs. Knowing the car does not verify every module or signal.", style = MaterialTheme.typography.bodySmall)
                 key(view?.optString("id")) { ObdDataContent(store, view, compact = false, knownVehicle = vehicle) }
@@ -217,7 +215,7 @@ internal object ObdEvidenceComparison {
         val title = mapOf("0101" to "Monitor status", "03" to "Stored codes", "07" to "Pending codes", "0A" to "Permanent codes", "020200" to "Freeze-frame cause", "020500" to "Freeze-frame coolant", "020C00" to "Freeze-frame RPM", "020D00" to "Freeze-frame speed")[request] ?: request
         Text("$title · ${event.getString("observed_at")}", style = MaterialTheme.typography.labelLarge)
         if (mechanic) Text("Request $request · Protocol ${event.optInt("protocol")} · ${event.optString("text").take(180)}", style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(enabled = !busy && uploaded?.optString("status") == "complete", onClick = {
+        TaskAction(enabled = !busy && uploaded?.optString("status") == "complete", onClick = {
             busy = true; analysis = null
             scope.launch {
                 val client = BackendClient(prefs)
@@ -242,7 +240,7 @@ internal object ObdEvidenceComparison {
                 }
                 finally { client.close(); busy = false }
             }
-        }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Interpret $title") }
+        }, modifier = Modifier.heightIn(min = 48.dp), label = "Interpret $title", primary = false)
     }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)

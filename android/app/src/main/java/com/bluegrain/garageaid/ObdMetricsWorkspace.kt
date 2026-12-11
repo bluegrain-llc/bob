@@ -206,7 +206,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
     RecoveryPage(dismiss = ::back, maxWidth = 1200.dp) {
         Column(Modifier.fillMaxSize()) {
             PageBar(if(choosing) "Choose metrics" else "OBD metrics", onBack = ::back) {
-                if(choosing) TextButton(onClick = { saveSelection(draft,true); choosing = false }, enabled = active == null || draft.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp)) { Text("Apply (${draft.size})") }
+                if(choosing) TaskAction(onClick = { saveSelection(draft,true); choosing = false }, enabled = active == null || draft.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp), label = "Apply (${draft.size})", primary = false)
                 FilledIconToggleButton(checked = active != null, onCheckedChange = { toggleRecording() }, enabled = !busy && !stopping,
                     modifier = Modifier.size(48.dp).semantics {
                         contentDescription = if(active != null) "Stop OBD recording" else "Start OBD recording"
@@ -227,9 +227,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
             if(history && !choosing) {
                 var sessionMenu by remember { mutableStateOf(false) }
                 Box(Modifier.padding(horizontal = 12.dp)) {
-                    TextButton(onClick = { sessionMenu = true }, enabled = sessions.isNotEmpty(), shape = RectangleShape, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text(window.rows.firstOrNull()?.let { "${metricTime(it,true)} · ${window.session?.optJSONObject("vehicle")?.optString("name")?.takeIf(String::isNotBlank) ?: "Unassigned"} · ${sessionId.take(8)}" } ?: "Choose a saved session", style = MaterialTheme.typography.labelLarge)
-                    }
+                    TaskAction(onClick = { sessionMenu = true }, enabled = sessions.isNotEmpty(), shape = RectangleShape, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = window.rows.firstOrNull()?.let { "${metricTime(it,true)} · ${window.session?.optJSONObject("vehicle")?.optString("name")?.takeIf(String::isNotBlank) ?: "Unassigned"} · ${sessionId.take(8)}" } ?: "Choose a saved session", primary = false)
                     DropdownMenu(sessionMenu,{sessionMenu = false}) { sessions.forEach { session ->
                         val id = session.getString("id")
                         DropdownMenuItem(text = { Text("${session.optString("metrics_time")} · ${session.optJSONObject("vehicle")?.optString("name")?.takeIf(String::isNotBlank) ?: "Unassigned"} · ${id.take(8)} · ${session.getString("state")}") },onClick = { savedSession = id; choices.saveSession(id); before = Long.MAX_VALUE; cursorSeq = 0; sessionMenu = false })
@@ -260,7 +258,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
                         OutlinedTextField(search,{search = it},label = { Text("Find a metric or PID") },singleLine = true,modifier = Modifier.fillMaxWidth())
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             FilterChip(availableOnly,{availableOnly = !availableOnly},label = { Text("Available") },modifier = Modifier.heightIn(min = 48.dp))
-                            TextButton(onClick = { draft = selected.filter { id -> support[id]?.values?.any { it == true } == true } + ObdPlan.metrics.map { it.request }.filter { id -> id !in selected && support[id]?.values?.any { it == true } == true } }, enabled = support.values.any { responders -> responders.values.any { it == true } },modifier = Modifier.heightIn(min = 48.dp)) { Text("Select available") }
+                            TaskAction(onClick = { draft = selected.filter { id -> support[id]?.values?.any { it == true } == true } + ObdPlan.metrics.map { it.request }.filter { id -> id !in selected && support[id]?.values?.any { it == true } == true } }, enabled = support.values.any { responders -> responders.values.any { it == true } },modifier = Modifier.heightIn(min = 48.dp), label = "Select available", primary = false)
                         }
                         Text("${draft.size} selected · Availability is from this saved session, not a new vehicle check.",style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if(active != null && draft.isEmpty()) Text("Keep a metric selected while recording, or stop first.",style = MaterialTheme.typography.bodySmall)
@@ -282,7 +280,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
                     if(detailKey == null && page != ObdMetricPage.SELECTED) item(span = { GridItemSpan(maxLineSpan) }) {
                         Column(Modifier.fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         FocusedMetricIntro(page,traces,window.rows,cursor,window.held,support,onSelect = ::inspect)
-                        if(page.requests.any { it !in selected }) TextButton(onClick = { saveSelection(selected + page.requests.filter { it !in selected },true) },modifier = Modifier.heightIn(min = 48.dp)) { Text("Add focused metrics to recording") }
+                        if(page.requests.any { it !in selected }) TaskAction(onClick = { saveSelection(selected + page.requests.filter { it !in selected },true) },modifier = Modifier.heightIn(min = 48.dp), label = "Add focused metrics to recording", primary = false)
                         }
                     }
                     if(showing.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -313,16 +311,14 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
                             item(span = { GridItemSpan(maxLineSpan) }) { Text("${trace.name} · PID ${trace.request} · ECU ${trace.ecu.ifBlank { "not reported" }}",style = MaterialTheme.typography.bodyMedium,modifier = Modifier.padding(vertical = 12.dp)) }
                             val observations = ObdMetricsModel.observations(window.rows,trace)
                             items(observations.asReversed(),key = { "sample:${it.getLong("seq")}" },span = { GridItemSpan(maxLineSpan) }) { row ->
-                                TextButton(onClick = { inspect(row.getLong("seq")) },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                                    Text("${metricTime(row,true)} · ${if(window.held) "Held for review" else ObdMetricsModel.number(row)?.let { ObdMetricsModel.formatted(trace.request,it) + " " + ObdMetricsModel.unit(trace.request) } ?: "No sample"}",style = MaterialTheme.typography.bodySmall)
-                                }
+                                TaskAction(onClick = { inspect(row.getLong("seq")) },modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "${metricTime(row,true)} · ${if(window.held) "Held for review" else ObdMetricsModel.number(row)?.let { ObdMetricsModel.formatted(trace.request,it) + " " + ObdMetricsModel.unit(trace.request) } ?: "No sample"}", primary = false)
                             }
                         }
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Column {
                         Text("Standard OBD · Original timestamps and ECU sources retained. Availability and values do not establish vehicle health.",style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant,modifier = Modifier.padding(top = 8.dp))
-                        TextButton(onClick = openConnection,modifier = Modifier.heightIn(min = 48.dp)) { Text("OBD connection settings") }
+                        TaskAction(onClick = openConnection,modifier = Modifier.heightIn(min = 48.dp), label = "OBD connection settings", primary = false)
                         }
                     }
                 }
@@ -376,8 +372,8 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
         if(largeText) Text("At ${metricTime(rows[index])}",style = MaterialTheme.typography.labelMedium)
         Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if(!largeText) Text("At ${metricTime(rows[index])}",Modifier.weight(1f),style = MaterialTheme.typography.labelMedium)
-            TextButton(onClick = { earlier?.invoke() },enabled = earlier != null) { Text("Earlier") }
-            TextButton(onClick = latest) { Text("Latest") }
+            TaskAction(onClick = { earlier?.invoke() },enabled = earlier != null, label = "Earlier", primary = false)
+            TaskAction(onClick = latest, label = "Latest", primary = false)
         }
         if(rows.size > 1) Slider(value = index.toFloat(),onValueChange = { onSelect(rows[it.toInt().coerceIn(0,rows.lastIndex)].getLong("seq")) },valueRange = 0f..rows.lastIndex.toFloat(),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = "Shared metric time cursor"; stateDescription = metricTime(rows[index]) })
@@ -400,7 +396,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             arrangement?.invoke()
-            TextButton(onClick = open,shape = RectangleShape,modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = "Inspect ${trace.name} ECU ${trace.ecu.ifBlank { "not reported" }}" },contentPadding = PaddingValues(4.dp)) { Text(trace.name,modifier = Modifier.fillMaxWidth(),style = MaterialTheme.typography.bodyMedium,fontWeight = FontWeight.Medium) }
+            TaskAction(onClick = open,shape = RectangleShape,modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = "Inspect ${trace.name} ECU ${trace.ecu.ifBlank { "not reported" }}" },contentPadding = PaddingValues(4.dp), label = trace.name, primary = false)
             if(!largeText) toggles()
         }
         if(largeText) Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(8.dp,Alignment.End),verticalAlignment = Alignment.CenterVertically) { toggles() }

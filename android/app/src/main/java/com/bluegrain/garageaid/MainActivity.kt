@@ -13,6 +13,8 @@ import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -169,7 +171,17 @@ class MainActivity : ComponentActivity() {
         metricSession = savedInstanceState?.getString("garageaid-metric-session")
         showSettings = prefs.serverUrl.isBlank() || prefs.token.isBlank()
         enableEdgeToEdge()
-        setContent { @Suppress("UNUSED_VARIABLE") val revision = settingsRevision; GarageAidTheme(prefs.appearance) { GarageAidScreen() } }
+        setContent {
+            @Suppress("UNUSED_VARIABLE") val revision = settingsRevision
+            val dark = prefs.appearance == "dark" || prefs.appearance == "system" && isSystemInDarkTheme()
+            SideEffect {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark },
+                    navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark },
+                )
+            }
+            GarageAidTheme(prefs.appearance) { GarageAidScreen() }
+        }
         listCameras()
         resumeAfterStop()
     }
@@ -194,7 +206,7 @@ class MainActivity : ComponentActivity() {
         listCameras()
         refreshFiles()
         UiFilesystem.attach(this, prefs.accountKey, {
-            UiCatalog.forRoute(page, setting)?.path ?: if(showHelperSetup) "/setup" else "/$page"
+            if(showHelperSetup) "/setup" else UiCatalog.forRoute(page, setting)?.path ?: "/$page"
         }, { target ->
             if(target.setting.isNotEmpty()) { setting = null; navigate("configuration"); setting = target.setting }
             else { setting = null; navigate(target.route) }
@@ -303,7 +315,7 @@ class MainActivity : ComponentActivity() {
     private var queuedCommand: String? = null
 
     private fun navigate(destination: String) {
-        if(destination in setOf("helper-name", "tts", "limits", "recognition", "server")) { setting = destination; return }
+        if(destination in setOf("helper-name", "tts", "playback", "limits", "recognition", "server")) { setting = destination; return }
         if (destination == "obd-metrics" || destination.startsWith("obd-metrics:")) {
             metricSession = destination.substringAfter(':', "").takeIf { it.isNotBlank() }
             navigate("metrics")
@@ -343,7 +355,7 @@ class MainActivity : ComponentActivity() {
             else if(state.textOnly) stopThen(PendingStopAction(prefs.accountKey, "voice")) else requestStart()
             return
         }
-        if(key in setOf("helper-name", "recognition", "server", "tts", "limits")) { setting = key; return }
+        if(key in setOf("helper-name", "recognition", "server", "tts", "playback", "limits")) { setting = key; return }
         navigate(key)
     }
     private fun goBack() {
@@ -472,7 +484,7 @@ class MainActivity : ComponentActivity() {
                     if(page != "configuration") GarageAidIconButton(R.drawable.ui_settings, "Settings", { navigate("configuration") })
                 }
                 if(state.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if(state.activity == InteractionActivity.RECORDING) "Recording video with audio" else "Saving video…", Modifier.weight(1f)); TextButton({ command("${prefs.helperName}, stop video") }, enabled = state.activity == InteractionActivity.RECORDING) { Text("Finish") }
+                    Text(if(state.activity == InteractionActivity.RECORDING) "Recording video with audio" else "Saving video…", Modifier.weight(1f)); TaskAction({ command("${prefs.helperName}, stop video") }, enabled = state.activity == InteractionActivity.RECORDING, label = "Finish", primary = false)
                 }
                 Box(Modifier.weight(1f)) {
                     // Each workspace retains its own scroll, forms and selected evidence across navigation.
@@ -497,8 +509,8 @@ class MainActivity : ComponentActivity() {
                             "configuration" -> Column { PageBar("Settings", ::goBack); Configuration(prefs, settingsRevision, sourceLabel(prefs.configuredCamera), ::openPreference) }
                             "app-view" -> SettingsWorkspacePage(prefs, ::goBack) { settingsRevision++; goBack() }
                             "appearance" -> SettingsAppearancePage(prefs, ::goBack) { settingsRevision++; goBack() }
-                            "permissions" -> SettingsPermissionsPage(::goBack)
-                            "voice-settings", "advanced", "settings-help" -> SettingsLinksPage(page, prefs, ::goBack, ::openPreference)
+                            "permissions" -> SettingsPermissionsPage(::goBack) { navigate("obd-connection") }
+                            "voice-settings", "advanced", "settings-help", "about" -> SettingsLinksPage(page, prefs, ::goBack, ::openPreference)
                             "library" -> LibraryWorkspace(state) { destination -> navigate(destination) }
                             "sessions" -> Dialogs(state, { id -> openSavedDialog(id); navigate("dialog") }, ::createDialog, { id -> LocalLibrary(this@MainActivity,prefs).use { lib -> lib.index.session(id)?.let { it.closed = true; lib.index.save(it) } }; refreshFiles() }, { id -> deleteDialog = state.sessions.firstOrNull { it.id == id } }, ::searchSavedDialogs, ::goBack)
                             "capture" -> CaptureWorkspace()
@@ -506,7 +518,7 @@ class MainActivity : ComponentActivity() {
                                 PageBar("Conversation", ::goBack)
                                 Box(Modifier.weight(1f)) { Conversation(state) { request -> RecoveryCard("Review access", "Your accepted work and conversation are kept.", "Open recovery", onAction = { navigate(when(request.task) { RecoveryTask.CAMERA -> "camera-recovery"; RecoveryTask.STORAGE -> "storage"; RecoveryTask.VOICE -> "voice-check"; else -> "connections" }) }) } }
                                 AttachmentTray(state, state.importingAttachments, ::detachFile)
-                                if(aiEnabled) { if(typing) Composer(state,prefs,::awakeCommand) else Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { OutlinedButton({ typing = true }) { Text("Type a question") }; TextButton(::pickFiles) { Text("Attach files") } } }
+                                if(aiEnabled) { if(typing) Composer(state,prefs,::awakeCommand) else Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { TaskAction({ typing = true }, label = "Type a question", primary = false); TaskAction(::pickFiles, label = "Attach files", primary = false) } }
                             }
                             else -> WorkbenchScreen(prefs,"home",::navigate,::goBack) { workbenchTask = it }
                         }
@@ -518,8 +530,8 @@ class MainActivity : ComponentActivity() {
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(8.dp))
         }
         }
-        if(state.pendingConfirmation) AlertDialog(onDismissRequest = { command("cancel") }, title = { Text("Confirm deletion") }, text = { Text(state.status) }, confirmButton = { TextButton({ awakeCommand("Confirm deletion") }) { Text("Delete") } }, dismissButton = { TextButton({ awakeCommand("cancel") }) { Text("Cancel") } })
-        deleteDialog?.let { item -> AlertDialog(onDismissRequest = { deleteDialog = null }, title = { Text("Delete dialog?") }, text = { Text("${item.title}\nSaved files remain on your phone.") }, confirmButton = { TextButton({ deleteDialog = null; awakeCommand("@delete-session:${item.id}") }) { Text("Continue") } }, dismissButton = { TextButton({ deleteDialog = null }) { Text("Cancel") } }) }
+        if(state.pendingConfirmation) AlertDialog(onDismissRequest = { command("cancel") }, title = { Text("Confirm deletion") }, text = { Text(state.status) }, confirmButton = { TaskAction({ awakeCommand("Confirm deletion") }, label = "Delete", primary = false) }, dismissButton = { TaskAction({ awakeCommand("cancel") }, label = "Cancel", primary = false) })
+        deleteDialog?.let { item -> AlertDialog(onDismissRequest = { deleteDialog = null }, title = { Text("Delete dialog?") }, text = { Text("${item.title}\nSaved files remain on your phone.") }, confirmButton = { TaskAction({ deleteDialog = null; awakeCommand("@delete-session:${item.id}") }, label = "Continue", primary = false) }, dismissButton = { TaskAction({ deleteDialog = null }, label = "Cancel", primary = false) }) }
     }
 
     private fun searchSavedDialogs(query: String) {
@@ -553,12 +565,12 @@ class MainActivity : ComponentActivity() {
         }
         WorkspacePage("Capture media", ::goBack) {
             Text("Photo and video camera: ${sourceLabel(prefs.source)}")
-            OutlinedButton({ navigate("devices") }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Change shared camera") }
+            SettingRow(R.drawable.ui_photo, "Camera", sourceLabel(prefs.configuredCamera), { navigate("devices") })
             Text("Frame your shot in the live preview. Captures stay on your phone; sending is a separate action.")
             Text("Voice pauses while the camera is open.", style = MaterialTheme.typography.bodyMedium)
-            Button({ railAction("photo") }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Take photo") }
-            OutlinedButton({ railAction("video") }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Record video") }
-            OutlinedButton(::openFiles, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Browse saved files") }
+            TaskAction({ railAction("photo") }, label = "Take photo", primary = true, icon = R.drawable.ui_photo)
+            TaskAction({ railAction("video") }, label = "Record video", icon = R.drawable.ui_video)
+
         }
     }
 
@@ -577,14 +589,14 @@ class MainActivity : ComponentActivity() {
                     else if (state.running) Text("Listening will stop when you save the new name.")
                 }
             },
-            confirmButton = { TextButton(enabled = editable && AssistantName.valid(chosen), onClick = {
-                if (GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@TextButton
+            confirmButton = { TaskAction(enabled = editable && AssistantName.valid(chosen), onClick = {
+                if (GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@TaskAction
                 if (GarageAidRuntime.state.value.running) stop()
                 prefs.helperName = chosen
                 GarageAidRuntime.state.update { it.copy(helperName = prefs.helperName, recoveryHistory = prefs.recoveries()) }
                 settingsRevision++; showHelperSetup = false; closePreference()
-            }) { Text(if (firstRun) "Continue" else "Save") } },
-            dismissButton = { if (!firstRun) TextButton(onClick = { showHelperSetup = false; closePreference() }) { Text("Cancel") } },
+            }, label = if (firstRun) "Continue" else "Save", primary = false) },
+            dismissButton = { if (!firstRun) TaskAction(onClick = { showHelperSetup = false; closePreference() }, label = "Cancel", primary = false) },
         )
     }
 
@@ -595,22 +607,21 @@ class MainActivity : ComponentActivity() {
         val editable = state.activity == InteractionActivity.IDLE
         val available = (cameras + headsets).filter { it.first != "screen" }
         PreferenceEditor("Camera", ::goBack, {
-            Button(enabled = editable && available.any { it.first == chosen }, onClick = {
-                if(GarageAidRuntime.state.value.activity != InteractionActivity.IDLE) return@Button
+            TaskAction(enabled = editable && available.any { it.first == chosen }, onClick = {
+                if(GarageAidRuntime.state.value.activity != InteractionActivity.IDLE) return@TaskAction
                 saveCaptureSources(chosen, chosen.takeIf(::supportsVideo).orEmpty()); settingsRevision++; goBack()
-            }) { Text("Save camera") }
-        }, { TextButton(::goBack) { Text("Cancel") } }) {
+            }, label = "Save camera", primary = true)
+        }, { TaskAction(::goBack, label = "Cancel", primary = false) }) {
             Text("One default camera for photos and video.")
+            CameraAccessRow(chosen, editable)
             PreferenceSection("Default camera")
-            available.forEach { (id, label) -> PreferenceChoice(label, "${if(supportsVideo(id)) "Photos and video" else "Photos only"} · ${if(ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) "Camera access allowed" else "Camera access needed"}", chosen == id, editable) { chosen = id } }
+            available.forEach { (id, label) -> PreferenceChoice(label, "${if(supportsVideo(id)) "Photos and video" else "Photos only"} · ${AccessStatus.from(if(id.startsWith("usb:")) UsbCameraSource.accessAllowed(this@MainActivity,id) else ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED).label}", chosen == id, editable) { chosen = id } }
             if(available.isEmpty()) Text("No available cameras found. Check access or connect a supported USB camera.")
             if(prefs.configuredCamera.isNotBlank() && available.none { it.first == prefs.configuredCamera }) Text("Configured camera: ${sourceLabel(prefs.configuredCamera)} · Not currently available")
             Text("Active camera: ${sourceLabel(activeCamera)}", style = MaterialTheme.typography.titleMedium)
             Text("An explicit selection by you or the assistant takes priority until first use, then for 120 seconds after the last successful use. Recording keeps its camera until it stops. Opening or closing a page never resets the timer.", style = MaterialTheme.typography.bodySmall)
             if(!editable) Text("Finish the current action before changing the camera.")
-            OutlinedButton(onClick = ::requestCameras, enabled = editable) { Text("Check cameras and access") }
-            if(chosen.startsWith("usb:")) TextButton(enabled = editable, onClick = { runCatching { UsbCameraSource.requestPermission(this@MainActivity, chosen) } }) { Text("Allow selected USB camera") }
-            SettingRow(R.drawable.ui_photo, "Recover camera", "Check permissions and available sources", { navigate("camera-recovery") })
+
         }
     }
 
@@ -690,7 +701,7 @@ class MainActivity : ComponentActivity() {
         var rate by rememberSaveable { mutableFloatStateOf(prefs.ttsRate) }
         var seconds by rememberSaveable { mutableIntStateOf(prefs.recordingSeconds) }
         var mib by rememberSaveable { mutableIntStateOf(prefs.recordingMiB) }
-        val title = when(key) { "tts" -> "Voice assistance"; "limits" -> "Recording limits"; "obd" -> "OBD-II"; else -> "Add device" }
+        val title = when(key) { "tts" -> "Voice assistance"; "playback" -> "Local playback"; "limits" -> "Recording limits"; "obd" -> "OBD-II"; else -> "Add device" }
         PreferenceEditor(title = title, onBack = ::closePreference, text={
             Column(verticalArrangement=Arrangement.spacedBy(16.dp)) {
                 when(key) {
@@ -702,13 +713,14 @@ class MainActivity : ComponentActivity() {
                             Text(liveStatus, color = if (liveAvailable == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("Wake detection and device commands run on your phone.", style = MaterialTheme.typography.bodySmall)
                         }
-                        PreferenceSection("Local speech playback")
+                        if(state.running) Text("Listening stops before applying this change.", style=MaterialTheme.typography.bodySmall)
+                    }
+                    "playback" -> {
                         Text("English · Android system voice")
                         Text("Speech rate: ${"%.1f".format(rate)}×")
                         Slider(value=rate,onValueChange={rate=it},valueRange=0.5f..2f,steps=14,
-                            modifier=Modifier.uiHelp("Set local spoken answer speed from 0.5 to 2 times normal. Save changes keeps the change.", "speech-rate", name="Speech rate"))
-                        TextButton(onClick={runCatching { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }.onFailure { GarageAidRuntime.status("Open Android text-to-speech settings") }}){Text("Voice in Android settings")}
-                        if(state.running)Text("GarageAid will stop before applying changes.",style=MaterialTheme.typography.bodySmall)
+                            modifier=Modifier.uiHelp("Set local spoken answer speed from 0.5 to 2 times normal.", "speech-rate", name="Speech rate"))
+                        TaskAction(onClick={openRecoverySettings(this@MainActivity,"com.android.settings.TTS_SETTINGS")},label="Open Android speech settings")
                     }
                     "limits" -> {
                         Text("Recording stops when either limit is reached.")
@@ -727,12 +739,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         },confirmButton={
-            Button(enabled=(key!="limits"||state.activity==InteractionActivity.IDLE)&&(key!="tts"||state.activity !in setOf(InteractionActivity.RECORDING,InteractionActivity.FINALIZING)),onClick={
-                if (key == "tts" && GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@Button
-                when(key) { "tts"->{if(state.running)stop();prefs.ttsRate=rate;prefs.voiceProvider=voiceProvider};"limits"->{prefs.recordingSeconds=seconds;prefs.recordingMiB=mib} }
+            TaskAction(enabled=(key!="limits"||state.activity==InteractionActivity.IDLE)&&(key !in setOf("tts","playback")||state.activity !in setOf(InteractionActivity.RECORDING,InteractionActivity.FINALIZING)),onClick={
+                if (key in setOf("tts","playback") && GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@TaskAction
+                when(key) { "tts"->{if(state.running)stop();prefs.voiceProvider=voiceProvider};"playback"->{if(state.running)stop();prefs.ttsRate=rate};"limits"->{prefs.recordingSeconds=seconds;prefs.recordingMiB=mib} }
                 settingsRevision++;closePreference()
-            }){Text(if(key in listOf("tts","limits"))if(key=="tts"&&state.running)"Stop and save" else "Save changes" else "Close")}
-        },dismissButton={if(key in listOf("tts","limits"))TextButton(onClick=::closePreference){Text("Cancel")}})
+            }, label = if(key in listOf("tts","playback","limits"))if(key=="tts"&&state.running)"Stop and save" else "Save changes" else "Close", primary = true)
+        },dismissButton={if(key in listOf("tts","playback","limits"))TaskAction(onClick=::closePreference, label = "Cancel", primary = false)})
     }
 
     @Composable private fun SettingsDialog(kind: String? = null) {
@@ -782,8 +794,8 @@ class MainActivity : ComponentActivity() {
                     if (engine == TranscriptionEngine.ANDROID && androidAvailability?.ready != true) Text(androidAvailability?.message ?: "Checking Android availability…", style = MaterialTheme.typography.bodySmall)
                 }
                 if (transcriptionEngine == TranscriptionEngine.ANDROID) {
-                    if (androidAvailability?.canDownload == true) OutlinedButton(enabled = !androidBusy, onClick = { checkAndroid(true) }) { Text("Download Android English") }
-                    TextButton(enabled = !androidBusy, onClick = { checkAndroid(false) }) { Text("Check Android") }
+                    if (androidAvailability?.canDownload == true) TaskAction(enabled = !androidBusy, onClick = { checkAndroid(true) }, label = "Download Android English", primary = false)
+                    TaskAction(enabled = !androidBusy, onClick = { checkAndroid(false) }, label = "Check Android", primary = false)
                     if (androidStatus.isNotBlank()) Text(androidStatus)
                 }
                 Text(when (transcriptionEngine) {
@@ -802,8 +814,8 @@ class MainActivity : ComponentActivity() {
                 else if (liveState.running) Text("GarageAid will stop before applying changes.", style = MaterialTheme.typography.bodySmall)
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             }
-        }, confirmButton = { TextButton(enabled = liveState.activity !in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING), onClick = {
-            if (GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@TextButton
+        }, confirmButton = { TaskAction(enabled = liveState.activity !in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING), onClick = {
+            if (GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@TaskAction
             val parsed = ServerAddress.normalize(url)
             if (kind != "server" && transcriptionEngine == TranscriptionEngine.ANDROID && androidAvailability?.ready != true) error = androidAvailability?.message ?: "Wait for the Android English check to finish"
             else if (kind != "recognition" && parsed == null) error = "Use HTTPS or a Tailscale HTTP address (100.64–127.x.x), without query parameters, fragments, or passwords"
@@ -811,6 +823,6 @@ class MainActivity : ComponentActivity() {
             else {
                 saveSettings(kind, parsed, token, transcriptionEngine)
             }
-        }) { Text(if (liveState.running) "Stop and save" else "Save") } }, dismissButton = { TextButton(onClick = ::closePreference) { Text("Cancel") } })
+        }, label = if (liveState.running) "Stop and save" else "Save", primary = false) }, dismissButton = { TaskAction(onClick = ::closePreference, label = "Cancel", primary = false) })
     }
 }
