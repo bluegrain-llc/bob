@@ -265,7 +265,8 @@ class WorkbenchDeviceTest {
             }
             shot("focused-${title.lowercase().replace(' ', '-')}")
             node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
-            node(By.text("Clients"))
+            node(By.text("GarageAid"))
+            assertSharedToolbar(back = false)
         }
         tap("Settings")
         node(By.text("Settings")); node(By.text("App view"))
