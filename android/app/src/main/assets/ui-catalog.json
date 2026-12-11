@@ -44,7 +44,7 @@
     {
       "source": "MainActivity.kt",
       "page": "/shared",
-      "widgets": 81
+      "widgets": 79
     },
     {
       "source": "MediaCaptureUi.kt",
@@ -139,7 +139,7 @@
     {
       "source": "WorkbenchUi.kt",
       "page": "/worklog",
-      "widgets": 71
+      "widgets": 84
     }
   ],
   "definitions": [
@@ -1948,7 +1948,7 @@
       "definition_id": "cb3c600388fc"
     },
     {
-      "path": "/home/definitions/garageaidscreen/finish-type-a-question-attach-files~2a36b297733e",
+      "path": "/home/definitions/garageaidscreen/finish-type-a-question-attach-files~c31b834f1a10",
       "name": "Finish / Type a question / Attach files",
       "type": "definition",
       "widget_type": "container",
@@ -1956,7 +1956,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "2a36b297733e"
+      "definition_id": "c31b834f1a10"
     },
     {
       "path": "/home/definitions/garageaidscreen/stop-talk~160934561e7d",
@@ -1968,17 +1968,6 @@
       "mounted": false,
       "source": "MainActivity.kt",
       "definition_id": "160934561e7d"
-    },
-    {
-      "path": "/home/definitions/garageaidscreen/settings-configuration~2ff360be9d88",
-      "name": "Settings / configuration",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Settings / configuration. Native button in GarageAidScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/home",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "2ff360be9d88"
     },
     {
       "path": "/home/definitions/garageaidscreen/recording-video-with-audio-saving-video~050c169f498e",
@@ -2133,17 +2122,6 @@
       "mounted": false,
       "source": "MainActivity.kt",
       "definition_id": "dd83801824f2"
-    },
-    {
-      "path": "/library/definitions/libraryworkspace/saved-scans-retained-readings-and-ecu-evidence~e03abde87a27",
-      "name": "Saved scans / Retained readings and ECU evidence",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Saved scans / Retained readings and ECU evidence. Native button in LibraryWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "e03abde87a27"
     },
     {
       "path": "/library/definitions/libraryworkspace/files-photos-video-and-documents-on-this-phone~2354299e90fc",
@@ -10638,15 +10616,15 @@
       "definition_id": "3451aee4e57d"
     },
     {
-      "path": "/settings/app-view/definitions/appviewchooser/switch-later-in-configuration-app-view-your-saved-data-stays-with-you~da667474cf07",
-      "name": "Switch later in Configuration → App view. Your saved data stays with you.",
+      "path": "/settings/app-view/definitions/appviewchooser/switch-later-in-settings-app-view-your-saved-data-stays-with-you~b62b9c423e24",
+      "name": "Switch later in Settings → App view. Your saved data stays with you.",
       "type": "definition",
       "widget_type": "text",
-      "description": "Switch later in Configuration → App view. Your saved data stays with you.. Native text in AppViewChooser; inspect the mounted page for its current state and exact instance.",
+      "description": "Switch later in Settings → App view. Your saved data stays with you.. Native text in AppViewChooser; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/app-view",
       "mounted": false,
       "source": "WorkbenchUi.kt",
-      "definition_id": "da667474cf07"
+      "definition_id": "b62b9c423e24"
     },
     {
       "path": "/settings/app-view/definitions/appviewchooser/your-cars-diagnostics-and-maintenance-history-clients-their-cars-jobs-~1d5e98990df8",
@@ -10691,6 +10669,28 @@
       "mounted": false,
       "source": "WorkbenchUi.kt",
       "definition_id": "74da8ff47b51"
+    },
+    {
+      "path": "/worklog/definitions/workbenchscreen/filter-worklog~9aaf4d6efe89",
+      "name": "Filter worklog",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Filter worklog. Native button in WorkbenchScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "9aaf4d6efe89"
+    },
+    {
+      "path": "/worklog/definitions/workbenchscreen/new-job~f8f9faaf6a6e",
+      "name": "New job",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "New job. Native button in WorkbenchScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "f8f9faaf6a6e"
     },
     {
       "path": "/worklog/definitions/workbenchscreen/vertical-scroll~2a31b0cd77ff",
@@ -11056,26 +11056,15 @@
       "definition_id": "9019b842acd4"
     },
     {
-      "path": "/worklog/definitions/workbenchscreen/new-job~e619100f69c1",
-      "name": "New job",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "New job. Native button in WorkbenchScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/worklog",
-      "mounted": false,
-      "source": "WorkbenchUi.kt",
-      "definition_id": "e619100f69c1"
-    },
-    {
-      "path": "/worklog/definitions/workbenchscreen/no-matching-work-create-a-record-or-choose-another-status~a49f00973f80",
-      "name": "No matching work. Create a record or choose another status.",
+      "path": "/worklog/definitions/workbenchscreen/status-dynamic~e3bf48766edd",
+      "name": "Status: {dynamic}",
       "type": "definition",
       "widget_type": "text",
-      "description": "No matching work. Create a record or choose another status.. Native text in WorkbenchScreen; inspect the mounted page for its current state and exact instance.",
+      "description": "Status: {dynamic}. Native text in WorkbenchScreen; inspect the mounted page for its current state and exact instance.",
       "open_path": "/worklog",
       "mounted": false,
       "source": "WorkbenchUi.kt",
-      "definition_id": "a49f00973f80"
+      "definition_id": "e3bf48766edd"
     },
     {
       "path": "/clients/definitions/workbenchscreen/clients-contact-information-and-their-cars~3c0c4dccb2cb",
@@ -11133,15 +11122,147 @@
       "definition_id": "c723ca9f1166"
     },
     {
-      "path": "/worklog/definitions/workbenchscreen/library-saved-scans-files-and-conversations~1c773c54af72",
-      "name": "Library / Saved scans, files and conversations",
+      "path": "/worklog/definitions/workbenchscreen/library-saved-files-and-conversations~13b5a5c55253",
+      "name": "Library / Saved files and conversations",
       "type": "definition",
       "widget_type": "button",
-      "description": "Library / Saved scans, files and conversations. Native button in WorkbenchScreen; inspect the mounted page for its current state and exact instance.",
+      "description": "Library / Saved files and conversations. Native button in WorkbenchScreen; inspect the mounted page for its current state and exact instance.",
       "open_path": "/worklog",
       "mounted": false,
       "source": "WorkbenchUi.kt",
-      "definition_id": "1c773c54af72"
+      "definition_id": "13b5a5c55253"
+    },
+    {
+      "path": "/worklog/definitions/workbenchscreen/settings-app-view-voice-camera-and-device-access~45b63f309aef",
+      "name": "Settings / App view, voice, camera and device access",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Settings / App view, voice, camera and device access. Native button in WorkbenchScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "45b63f309aef"
+    },
+    {
+      "path": "/worklog/definitions/worklogfiltersdialog/filter-worklog-apply-filters-cancel~67e82aab4208",
+      "name": "Filter worklog / Apply filters / Cancel",
+      "type": "definition",
+      "widget_type": "page",
+      "description": "Filter worklog / Apply filters / Cancel. Native page in WorklogFiltersDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "67e82aab4208"
+    },
+    {
+      "path": "/worklog/definitions/worklogfiltersdialog/filter-worklog-filter-maintenance-history~fd8b43393999",
+      "name": "Filter worklog / Filter maintenance history",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Filter worklog / Filter maintenance history. Native text in WorklogFiltersDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "fd8b43393999"
+    },
+    {
+      "path": "/worklog/definitions/worklogfiltersdialog/vertical-scroll~87ee4f906085",
+      "name": "vertical Scroll",
+      "type": "definition",
+      "widget_type": "scroll",
+      "description": "vertical Scroll. Native scroll in WorklogFiltersDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "87ee4f906085"
+    },
+    {
+      "path": "/worklog/definitions/worklogfiltersdialog/all-show-all-saved-work~b8171db205d5",
+      "name": "All / Show all saved work.",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "All / Show all saved work.. Native choice in WorklogFiltersDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "b8171db205d5"
+    },
+    {
+      "path": "/worklog/definitions/worklogfiltersdialog/apply-filters~9df382329c70",
+      "name": "Apply filters",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Apply filters. Native button in WorklogFiltersDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "9df382329c70"
+    },
+    {
+      "path": "/worklog/definitions/worklogfiltersdialog/cancel~0eb7f1e1e3e1",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in WorklogFiltersDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "0eb7f1e1e3e1"
+    },
+    {
+      "path": "/worklog/definitions/worklogjobrow/clickable~a908a713c4a9",
+      "name": "clickable",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "clickable. Native button in WorklogJobRow; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "a908a713c4a9"
+    },
+    {
+      "path": "/worklog/definitions/worklogjobrow/text~5e5bf317fc19",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in WorklogJobRow; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "5e5bf317fc19"
+    },
+    {
+      "path": "/worklog/definitions/worklogjobrow/text~eae360195133",
+      "name": "Text",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Text. Native text in WorklogJobRow; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "eae360195133"
+    },
+    {
+      "path": "/worklog/definitions/worklogjobrow/dynamic-dynamic-if-job-entries-size-1~b330193fe11d",
+      "name": "{dynamic} · {dynamic} ${if(job.entries.size == 1) ",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "{dynamic} · {dynamic} ${if(job.entries.size == 1) . Native text in WorklogJobRow; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "b330193fe11d"
+    },
+    {
+      "path": "/worklog/definitions/worklogjobrow/edit-dynamic~57adb330d443",
+      "name": "Edit {dynamic}",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Edit {dynamic}. Native button in WorklogJobRow; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "WorkbenchUi.kt",
+      "definition_id": "57adb330d443"
     },
     {
       "path": "/worklog/definitions/clientfiltersdialog/filter-clients-match-all-filled-fields-leave-a-field-empty-to-include-~f811139dd277",
@@ -11287,15 +11408,15 @@
       "definition_id": "2b469fe32338"
     },
     {
-      "path": "/worklog/definitions/workbenchrow/car-diagnos-capture~3a18d22abc95",
-      "name": "car / diagnos / capture",
+      "path": "/worklog/definitions/workbenchrow/settings-car-diagnos~81776208f0bd",
+      "name": "Settings / car / diagnos",
       "type": "definition",
       "widget_type": "button",
-      "description": "car / diagnos / capture. Native button in WorkbenchRow; inspect the mounted page for its current state and exact instance.",
+      "description": "Settings / car / diagnos. Native button in WorkbenchRow; inspect the mounted page for its current state and exact instance.",
       "open_path": "/worklog",
       "mounted": false,
       "source": "WorkbenchUi.kt",
-      "definition_id": "3a18d22abc95"
+      "definition_id": "81776208f0bd"
     },
     {
       "path": "/worklog/definitions/workshopchoice/text~2be320374b60",

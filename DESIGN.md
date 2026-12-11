@@ -192,7 +192,7 @@ Configuration and Cars supply the shared row and record language. `SettingRow`, 
 
 Client contact details, linked cars and client work history have separate destinations. Jobs keep their work entries together and open a separate status editor with a choice and explicit save. Help owns guidance and recovery; About owns version/platform information. Voice assistance owns AI preference and availability, while Local playback owns Android voice speed/settings. These destinations retain the existing data and drafts; opening them does not apply a change.
 
-The ordinary `WorkspaceTopBar` keeps its current title, Back, Talk/Stop, Configuration and Pin behavior. Do not duplicate its navigation in the body. Native recording-limit and playback editors retain their labeled sliders; browser field proposals are not new native tokens.
+The ordinary `WorkspaceTopBar` keeps its current title, Back, Talk/Stop and Pin behavior. Settings is a regular Home section in both app views. Native recording-limit and playback editors retain their labeled sliders; browser field proposals are not new native tokens.
 
 ### Onboarding is a separate flow — binding owner rule
 
@@ -400,11 +400,12 @@ monitoring. No car is a valid selection for finite reads and monitoring.
 
 This navigation replaces the conversation-first action strip described in earlier
 sections. Home is a task directory: Personal links to Cars, Diagnostics, Capture,
-Maintenance history and Library; Workshop adds Clients and uses Worklog. There is
-no persistent bottom navigation or rail. The unbranded top bar provides Talk/Stop,
-a gear labeled Configuration and a right-aligned Pin UI toggle. Back occupies
-the left side of this same bar. The former Tools route opens
-Configuration.
+Maintenance history, Library and Settings; Workshop adds Clients and uses Worklog.
+There is no persistent bottom navigation or rail. The shared top bar provides
+the current title, Talk/Stop and a right-aligned Pin UI toggle. Back occupies
+the left side of this same bar. Settings uses the same Home row style as the
+other sections and opens the existing configuration route. The former Tools
+route also opens Settings.
 Configuration → App view switches the account preference while keeping saved records
 and unfinished drafts. Clients and worklogs use full-page native forms and lists.
 Clients places Add client at the far right of its page bar, with Filter clients
@@ -429,6 +430,11 @@ fields, light/dark themes and compact car roster remain the native visual system
 Workbench links use flat full-width rows with a title, supporting text and a
 trailing arrow. Home has no greeting, active-job list or New job action; Worklog
 owns job creation and review. Each task page has its own title and actions.
+Worklog and Personal maintenance history use compact outlined cards matching
+Cars. A card opens the record; its pencil opens the existing editor. The action
+bar places the status filter before New job or New record on the right. Status
+changes apply only after Apply filters; Cancel keeps the current list filter.
+Each card shows its car, Workshop client, status and work-entry count.
 Back is rendered only in the shared top bar and dispatches the innermost Android
 Back handler, preserving nested editors, drafts and recovery navigation.
 Configuration owns app preferences and local voice activation; Diagnostics has

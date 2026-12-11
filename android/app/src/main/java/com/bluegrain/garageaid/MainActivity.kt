@@ -481,7 +481,6 @@ class MainActivity : ComponentActivity() {
                     title = workspaceTitles.title,
                 ) {
                     if(aiEnabled) GarageAidIconButton(R.drawable.ui_mic, if(state.running && !state.textOnly && state.mode == ListeningMode.AWAKE) "Stop" else "Talk", { if(state.running && !state.textOnly && state.mode == ListeningMode.AWAKE) command("${prefs.helperName}, sleep") else if(state.running && !state.textOnly) command("${prefs.helperName}, wake up") else { queuedCommand = "${prefs.helperName}, wake up"; if(state.textOnly) stopThen(PendingStopAction(prefs.accountKey, "voice")) else requestStart() } }, enabled = captureMode.isBlank())
-                    if(page != "configuration") GarageAidIconButton(R.drawable.ui_settings, "Settings", { navigate("configuration") })
                 }
                 if(state.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(if(state.activity == InteractionActivity.RECORDING) "Recording video with audio" else "Saving video…", Modifier.weight(1f)); TaskAction({ command("${prefs.helperName}, stop video") }, enabled = state.activity == InteractionActivity.RECORDING, label = "Finish", primary = false)
@@ -552,7 +551,6 @@ class MainActivity : ComponentActivity() {
     }
     @Composable private fun LibraryWorkspace(state: GarageAidState, open: (String) -> Unit) {
         WorkspacePage("Library", ::goBack) {
-            WorkbenchRow("Saved scans", "Retained readings and ECU evidence") { open("saved-scans") }
             WorkbenchRow("Files", "Photos, video and documents on this phone") { openFiles() }
             WorkbenchRow("Conversations", "${state.sessions.count { !it.configuration }} saved conversations") { open("sessions") }
         }
