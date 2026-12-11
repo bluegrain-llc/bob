@@ -49,7 +49,7 @@
     {
       "source": "MainActivity.kt",
       "page": "/shared",
-      "widgets": 61
+      "widgets": 60
     },
     {
       "source": "MediaCaptureUi.kt",
@@ -1798,51 +1798,18 @@
       "definition_id": "b632a61ac920"
     },
     {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/normal-installations-use-the-preconfigured-garageaid-service-you-do-no~ccbfcfda0dd0",
-      "name": "Normal installations use the preconfigured GarageAid service. You do not need to enter an AI key. These optional controls are for an installation managed by your administrator.",
+      "path": "/settings/speech-recognition/definitions/settingsdialog/garageaid-uses-the-server-built-into-this-app-change-the-access-token-~c638d0ce5b65",
+      "name": "GarageAid uses the server built into this app. Change the access token only if your administrator gives you a new one.",
       "type": "definition",
       "widget_type": "text",
-      "description": "Normal installations use the preconfigured GarageAid service. You do not need to enter an AI key. These optional controls are for an installation managed by your administrator.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
+      "description": "GarageAid uses the server built into this app. Change the access token only if your administrator gives you a new one.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "ccbfcfda0dd0"
+      "definition_id": "c638d0ce5b65"
     },
     {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/changing-servers-can-switch-the-account-and-library-saved-work-remains~515a7ccb1f4a",
-      "name": "Changing servers can switch the account and library. Saved work remains with the original account. Use HTTPS, or a private Tailscale HTTP address. Provider keys stay on the backend.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Changing servers can switch the account and library. Saved work remains with the original account. Use HTTPS, or a private Tailscale HTTP address. Provider keys stay on the backend.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/speech-recognition",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "515a7ccb1f4a"
-    },
-    {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/server-address-https~b443104356b0",
-      "name": "Server address (HTTPS)",
-      "type": "definition",
-      "widget_type": "field",
-      "description": "Server address (HTTPS). Native field in SettingsDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/speech-recognition",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "b443104356b0"
-    },
-    {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/server-address-https~f78c065e2464",
-      "name": "Server address (HTTPS)",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Server address (HTTPS). Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/speech-recognition",
-      "mounted": false,
-      "source": "MainActivity.kt",
-      "definition_id": "f78c065e2464"
-    },
-    {
-      "path": "/settings/speech-recognition/definitions/settingsdialog/access-token~42592776118f",
+      "path": "/settings/speech-recognition/definitions/settingsdialog/access-token~5e163566c485",
       "name": "Access token",
       "type": "definition",
       "widget_type": "field",
@@ -1850,7 +1817,7 @@
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "MainActivity.kt",
-      "definition_id": "42592776118f"
+      "definition_id": "5e163566c485"
     },
     {
       "path": "/settings/speech-recognition/definitions/settingsdialog/access-token~a3c28054dd90",
@@ -1862,6 +1829,28 @@
       "mounted": false,
       "source": "MainActivity.kt",
       "definition_id": "a3c28054dd90"
+    },
+    {
+      "path": "/settings/speech-recognition/definitions/settingsdialog/changing-the-token-can-switch-accounts-saved-work-stays-with-its-origi~0bbef4c35087",
+      "name": "Changing the token can switch accounts. Saved work stays with its original account.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Changing the token can switch accounts. Saved work stays with its original account.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/speech-recognition",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "0bbef4c35087"
+    },
+    {
+      "path": "/settings/speech-recognition/definitions/settingsdialog/install-a-configured-garageaid-build-to-connect-to-the-server~3df569110ef3",
+      "name": "Install a configured GarageAid build to connect to the server.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Install a configured GarageAid build to connect to the server.. Native text in SettingsDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/speech-recognition",
+      "mounted": false,
+      "source": "MainActivity.kt",
+      "definition_id": "3df569110ef3"
     },
     {
       "path": "/settings/speech-recognition/definitions/settingsdialog/stop-and-save-the-video-first~b2e9e1895103",

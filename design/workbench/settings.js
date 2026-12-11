@@ -173,12 +173,9 @@ function settingContent(id) {
       (d.recognition==='android'?`<div class="permission-decision"><h3>English speech model</h3><p>${settingsUi.androidReady?'Example English model ready.':'Check Android speech support before applying this option.'}</p>${settingButton('Check Android English','check-android','outline')}</div>`:''));
   }
   if (id === 'server') {
-    const d = settingsDraft(id,{custom:'default',url:''});
-    return settingsDescription('GarageAid normally uses its preconfigured server and app access. You do not need an AI key.') + settingsForm(id,
-      choice('custom','default','Use preconfigured service','Recommended for normal installations.',d.custom) +
-      choice('custom','custom','Custom installation','For installations managed by your server administrator.',d.custom) +
-      `<div id="server-fields" ${d.custom!=='custom'?'hidden':''}><label class="settings-field">Server address<input name="url" type="url" value="${esc(d.url)}" placeholder="https://your-server.example" autocomplete="off"></label><label class="settings-field">App access token<input name="token" type="password" placeholder="Enter a token from your administrator" autocomplete="off"><small>Do not enter a real token in this public design draft.</small></label></div>` +
-      settingsInfo('A different server can have a separate account and library. Saved work stays with its original account. This draft validates the form without making a connection or storing a token.'),'Save connection');
+    return settingsDescription('GarageAid uses the server built into this app. Change the access token only if your administrator gives you a new one.') + settingsForm(id,
+      `<label class="settings-field">Access token<input name="token" type="password" autocomplete="off"><small>Use sample text in this preview.</small></label>` +
+      settingsInfo('Changing the token can switch accounts. Saved work stays with its original account.'));
   }
   if (id === 'voice-check') return settingsDescription('Work through each check without losing your current task.') +
     `<ol class="settings-checklist"><li><strong>Check microphone access</strong><p>${permissionLabel(settingsPrefs.permissions.microphone)}. Android permission is required before listening.</p>${settingButton('Manage microphone','permission-route:microphone','outline')}</li><li><strong>Check speech volume</strong><p>Use your phone’s media volume and check the selected audio output.</p>${settingButton('Preview speech','preview-voice','outline')}</li><li><strong>Try local commands</strong><p>Say “${esc(settingsPrefs.name)}, wake up”, then “open cars”. Bundled Vosk works without AI.</p>${settingButton('Try a sample command','sample-command','primary')}</li></ol>` + settingsInfo('If voice is unavailable, every task still has touch controls. No microphone is activated by this draft.');
@@ -215,7 +212,6 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const form=e.target.closest('#preference-form');if(!form)return;updatePreferenceDraft(form);
   if(e.target.name==='transport')document.querySelector('#transport-fields').innerHTML=transportFields(settingsUi.drafts.obd);
-  if(e.target.name==='custom')document.querySelector('#server-fields').hidden=e.target.value!=='custom';
   if(e.target.name==='recognition') {
     const selected = e.target.value;
     render();
@@ -243,15 +239,10 @@ document.addEventListener('submit', e => {
     if(d.recognition==='android'&&!settingsUi.androidReady){settingsUi.error='Check Android English availability before saving.';render();return;}
     settingsPrefs.recognition=d.recognition;
   } else if(id==='server'){
-    if(d.custom==='custom'){
-      let url;try{url=new URL(d.url)}catch{}
-      const privateHost=url&&/^100\.(\d+)\./.exec(url.hostname);
-      if(!url||!(url.protocol==='https:'||url.protocol==='http:'&&privateHost&&+privateHost[1]>=64&&+privateHost[1]<=127)||url.username||url.password||url.search||url.hash){settingsUi.error='Enter HTTPS, or a private Tailscale HTTP address (100.64–127.x.x), without passwords, queries or fragments.';render();return;}
-      if((d.token||'').trim().length<32){settingsUi.error='An app access token needs at least 32 characters. Use dummy text in this draft.';render();return;}
-    }
+    if((d.token||'').trim().length<32){settingsUi.error='An access token needs at least 32 characters. Use sample text in this preview.';render();return;}
     delete d.token;
   }
-  saveSettingsPrefs();delete settingsUi.drafts[id];settingsUi.error='';render();notify(id==='server'?'Connection form accepted for this preview. No server was changed.':'Settings saved.');
+  saveSettingsPrefs();delete settingsUi.drafts[id];settingsUi.error='';render();notify(id==='server'?'Sample token accepted for this preview.':'Settings saved.');
 },true);
 document.addEventListener('click', async e => {
   const el=e.target.closest('[data-setting-action]');if(!el)return;

@@ -51,7 +51,7 @@ internal object UiCatalog {
         UiPage("/settings/app-storage/downloads", "Offline downloads", "Review downloaded car knowledge for this account.", "storage-downloads"),
         UiPage("/settings/app-storage/cache", "Cache", "Review temporary files. Clearing cache requires local confirmation.", "storage-cache"),
         UiPage("/settings/connections", CONNECTION_STATUS, "Review network and AI service availability.", "connections"),
-        UiPage("/settings/server", SERVER_ACCESS, "Review the preconfigured server. Access tokens remain private and require local editing.", setting = "server"),
+        UiPage("/settings/server", SERVER_ACCESS, "Manage the private access token for the built-in GarageAid server.", setting = "server"),
         UiPage("/shared", "Shared controls", "Definitions of native controls reused across pages. Open the relevant ordinary page to resolve a widget."),
         UiPage("/setup", "Setup guide", "Illustrated, resumable first-run guide. Local permission and setup consent remain required."),
     )
