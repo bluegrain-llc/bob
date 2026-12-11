@@ -23,7 +23,7 @@ import kotlinx.coroutines.withContext
     }
     WorkspacePage("Diagnostics", onBack) {
         if(status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.error)
-        SettingRow(R.drawable.ui_metrics_graph, "Read and monitor", "Live signals, graphs and recording", { navigate("obd-metrics") }, enabled = loaded)
+        SettingRow(R.drawable.ui_metrics_graph, "Metrics", "Live signals, graphs and recording", { navigate("obd-metrics") }, enabled = loaded)
         HorizontalDivider()
         WorkbenchRow("Saved readings", "Signals, fault evidence, readiness and comparisons") { navigate("saved-scans") }
         WorkbenchRow("Adapter", "Connect a dongle, test the connection and save a snapshot") { navigate("obd-connection") }

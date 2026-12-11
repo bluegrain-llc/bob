@@ -54,7 +54,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
     val active by ObdMonitoringService.active.collectAsState()
     var selected by remember(account) { mutableStateOf(choices.selection()) }
     var graphs by remember(account) { mutableStateOf(choices.graphs()) }
-    var page by rememberSaveable(account) { mutableStateOf(ObdMetricPage.SELECTED) }
+    var page by rememberSaveable(account) { mutableStateOf(if(initialSession == null) null else ObdMetricPage.SELECTED) }
     var history by rememberSaveable(account) { mutableStateOf(initialSession != null && initialSession != active) }
     var liveSession by rememberSaveable(account) { mutableStateOf(initialSession ?: choices.lastSession()) }
     var savedSession by rememberSaveable(account) { mutableStateOf(initialSession ?: choices.lastSession()) }
@@ -79,7 +79,8 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
     var dragged by remember { mutableStateOf<String?>(null) }
     var dragY by remember { mutableFloatStateOf(0f) }
     var originalOrder by remember { mutableStateOf(selected) }
-    val requested = if(detailKey != null) listOf(detailKey!!.substringBefore(':')) else if(page == ObdMetricPage.SELECTED) selected else page.requests
+    val focusedPage = page?.takeUnless { it == ObdMetricPage.SELECTED }
+    val requested = if(detailKey != null) listOf(detailKey!!.substringBefore(':')) else if(page == ObdMetricPage.SELECTED) selected else page?.requests.orEmpty()
     val traces = remember(requested, window.rows, support) { ObdMetricsModel.traces(requested, window.rows, support) }
     val timeline = remember(window.rows) { window.rows.filter { it.optString("request") in ObdPlan.metrics.map(ObdMetric::request) && ObdMetricsModel.time(it) != null } }
     val cursor = timeline.lastOrNull { it.optLong("seq") == cursorSeq } ?: if(history) timeline.lastOrNull() else null
@@ -118,10 +119,11 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
         }
     }
     LaunchedEffect(window.viewId, page, requested, cursorSeq, before) {
+        if(page == null && detailKey == null) return@LaunchedEffect
         delay(100)
         window.viewId?.let { id -> withContext(Dispatchers.IO) {
             store.savedView(id)?.let { view ->
-                view.put("requests", JSONArray(requested)).put("lens", ObdLens.SIGNALS.name).put("signal_group", "Metrics · ${page.label}")
+                view.put("requests", JSONArray(requested)).put("lens", ObdLens.SIGNALS.name).put("signal_group", "Metrics · ${page?.label ?: "Selected metrics"}")
                 if(cursorSeq > 0) view.put("selected_seq", cursorSeq) else view.remove("selected_seq")
                 view.remove("cutoff_seq")
                 if(before == Long.MAX_VALUE) view.remove("before_seq") else view.put("before_seq", before)
@@ -187,7 +189,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
     }
     val recordingLabel = when { stopping -> "Stopping"; busy -> "Starting"; active == null -> "Stopped"
         window.activeState == "reconnecting" -> "Reconnecting"; window.activeState in setOf("starting", "connecting") -> "Connecting"; else -> "Recording" }
-    fun back() { when { detailKey != null -> detailKey = null; choosing -> choosing = false; else -> dismiss() } }
+    fun back() { when { detailKey != null -> detailKey = null; choosing -> choosing = false; page != null -> page = null; else -> dismiss() } }
     val uiBase = UiFilesystem.basePath()
     val uiSession = "$uiBase/sessions/${sessionId.ifBlank { "unassigned" }}"
     val uiPath = when { choosing -> "$uiBase/choose"; detailKey != null -> "$uiSession/signals/${detailKey!!.replace(':', '-') }"; history -> uiSession; else -> uiBase }
@@ -195,7 +197,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
     UiDynamicDirectory("$uiBase/sessions", "Saved OBD recording sessions; opening inspects history without acquisition.", sessions.map { saved ->
         val id = saved.getString("id")
         UiDynamicEntry(id, saved.optString("metrics_time", id), "Open retained metric history for recording $id.",
-            JSONObject().put("session_id",id).put("state",saved.optString("state"))) { savedSession = id; history = true; detailKey = null; choosing = false; cursorSeq = 0; before = Long.MAX_VALUE }
+            JSONObject().put("session_id",id).put("state",saved.optString("state"))) { savedSession = id; history = true; page = ObdMetricPage.SELECTED; detailKey = null; choosing = false; cursorSeq = 0; before = Long.MAX_VALUE }
     })
     UiDynamicDirectory("$uiSession/signals", "Metric definitions and ECU-specific traces in the selected session. Support unknown is not supported or a zero reading.",
         ObdMetricsModel.traces(ObdPlan.metrics.map { it.request }, window.rows, support).map { trace ->
@@ -204,12 +206,12 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
                 JSONObject().put("session_id",sessionId).put("request",trace.request).put("ecu",trace.ecu.ifBlank { "unknown" })
                     .put("availability",ObdMetricsModel.availability(trace.request,
                         support.mapValues { (_,ecus) -> ecus.filterKeys { it == trace.ecu } },
-                        window.rows.filter { it.optString("ecu") == trace.ecu }))) { detailKey = trace.key; choosing = false }
+                        window.rows.filter { it.optString("ecu") == trace.ecu }))) { page = page ?: ObdMetricPage.SELECTED; detailKey = trace.key; choosing = false }
         })
 
     RecoveryPage(dismiss = ::back, maxWidth = 1200.dp) {
         Column(Modifier.fillMaxSize()) {
-            PageBar(if(choosing) "Choose metrics" else "OBD metrics", onBack = ::back) {
+            PageBar(if(choosing) "Choose metrics" else page?.label ?: "Metrics", onBack = ::back) {
                 if(choosing) TaskAction(onClick = { saveSelection(draft,true); choosing = false }, enabled = active == null || draft.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp), label = "Apply (${draft.size})", primary = false)
                 FilledIconToggleButton(checked = active != null, onCheckedChange = { toggleRecording() }, enabled = !busy && !stopping,
                     modifier = Modifier.size(48.dp).semantics {
@@ -221,12 +223,16 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
             }
             val sourceControls: @Composable () -> Unit = {
             Column(Modifier.fillMaxWidth()) {
-            if(!choosing) {
-                MetricNavigation(page,
+            if(!choosing && page == null && detailKey == null) {
+                MetricNavigation(null,
                     changePage = { page = it; detailKey = null },
-                    choose = if(page == ObdMetricPage.SELECTED && detailKey == null) { {draft = selected; choosing = true} } else null)
+                    choose = null)
+            } else if(!choosing && page == ObdMetricPage.SELECTED && detailKey == null) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    GarageAidIconButton(R.drawable.ui_plus, "Choose metrics", { draft = selected; choosing = true })
+                }
             }
-            if(history && !choosing) {
+            if(history && !choosing && page != null) {
                 var sessionMenu by remember { mutableStateOf(false) }
                 Box(Modifier.padding(horizontal = 12.dp)) {
                     TaskAction(onClick = { sessionMenu = true }, enabled = sessions.isNotEmpty(), shape = RectangleShape, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = window.rows.firstOrNull()?.let { "${metricTime(it,true)} · ${window.session?.optJSONObject("vehicle")?.optString("name")?.takeIf(String::isNotBlank) ?: "Unassigned"} · ${sessionId.take(8)}" } ?: "Choose a saved session", primary = false)
@@ -243,7 +249,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
                 else if(window.session != null) append(" · ${window.session!!.getString("state").replace('_',' ')}")
                 if(window.rows.any { it.optString("origin") == "simulator" }) append(" · Simulator data")
             },modifier = Modifier.padding(horizontal = 16.dp,vertical = 2.dp).semantics { liveRegion = LiveRegionMode.Polite },style = MaterialTheme.typography.labelSmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if((history || detailKey != null || cursor != null) && !choosing && timeline.isNotEmpty()) {
+            if((history || detailKey != null || cursor != null) && !choosing && page != null && timeline.isNotEmpty()) {
                 MetricTimeCursor(timeline,cursorSeq,onSelect = ::inspect,earlier = window.rows.firstOrNull()?.optLong("seq")?.takeIf { it > 1 }?.let { first -> { before = first; cursorSeq = 0 } },latest = { before = Long.MAX_VALUE; cursorSeq = 0 })
             }
             }
@@ -253,7 +259,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
                 modifier = Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 12.dp,vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 item(key = "source",span = { GridItemSpan(maxLineSpan) }) { sourceControls() }
                 if(message.isNotBlank()) item(span = { GridItemSpan(maxLineSpan) }) { Text(message,color = MaterialTheme.colorScheme.error,style = MaterialTheme.typography.bodyMedium,modifier = Modifier.padding(vertical = 8.dp)) }
-                if(window.held) item(span = { GridItemSpan(maxLineSpan) }) { Text("Readings held for decoder review. Original samples remain saved.",color = MaterialTheme.colorScheme.error,style = MaterialTheme.typography.bodyMedium,modifier = Modifier.padding(vertical = 8.dp)) }
+                if(window.held && page != null) item(span = { GridItemSpan(maxLineSpan) }) { Text("Readings held for decoder review. Original samples remain saved.",color = MaterialTheme.colorScheme.error,style = MaterialTheme.typography.bodyMedium,modifier = Modifier.padding(vertical = 8.dp)) }
                 if(choosing) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Column(Modifier.fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -277,12 +283,12 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }
-                } else {
+                } else if(page != null) {
                     if(!window.loaded) item(span = { GridItemSpan(maxLineSpan) }) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                    if(detailKey == null && page != ObdMetricPage.SELECTED) item(span = { GridItemSpan(maxLineSpan) }) {
+                    if(detailKey == null && focusedPage != null) item(span = { GridItemSpan(maxLineSpan) }) {
                         Column(Modifier.fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        FocusedMetricIntro(page,traces,window.rows,cursor,window.held,support,onSelect = ::inspect)
-                        if(page.requests.any { it !in selected }) TaskAction(onClick = { saveSelection(selected + page.requests.filter { it !in selected },true) },modifier = Modifier.heightIn(min = 48.dp), label = "Add focused metrics to recording", primary = false)
+                        FocusedMetricIntro(focusedPage,traces,window.rows,cursor,window.held,support,onSelect = ::inspect)
+                        if(focusedPage.requests.any { it !in selected }) TaskAction(onClick = { saveSelection(selected + focusedPage.requests.filter { it !in selected },true) },modifier = Modifier.heightIn(min = 48.dp), label = "Add focused metrics to recording", primary = false)
                         }
                     }
                     if(showing.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -329,7 +335,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
     }
 }
 
-@Composable internal fun MetricNavigation(page: ObdMetricPage, changePage: (ObdMetricPage) -> Unit,
+@Composable internal fun MetricNavigation(page: ObdMetricPage?, changePage: (ObdMetricPage) -> Unit,
     choose: (() -> Unit)?) {
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.fillMaxWidth()) {

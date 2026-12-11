@@ -480,7 +480,7 @@ class MainActivity : ComponentActivity() {
                     pinned = pinned, onPin = { pinned = it },
                     title = workspaceTitles.title,
                 ) {
-                    if(aiEnabled) GarageAidIconButton(R.drawable.ui_mic, if(state.running && !state.textOnly && state.mode == ListeningMode.AWAKE) "Stop" else "Talk", { if(state.running && !state.textOnly && state.mode == ListeningMode.AWAKE) command("${prefs.helperName}, sleep") else if(state.running && !state.textOnly) command("${prefs.helperName}, wake up") else { queuedCommand = "${prefs.helperName}, wake up"; if(state.textOnly) stopThen(PendingStopAction(prefs.accountKey, "voice")) else requestStart() } }, enabled = captureMode.isBlank())
+                    if(aiEnabled) VoiceToolbarButton(state, { if(state.running && !state.textOnly && state.mode == ListeningMode.AWAKE) command("${prefs.helperName}, sleep") else if(state.running && !state.textOnly) command("${prefs.helperName}, wake up") else { queuedCommand = "${prefs.helperName}, wake up"; if(state.textOnly) stopThen(PendingStopAction(prefs.accountKey, "voice")) else requestStart() } }, enabled = captureMode.isBlank())
                 }
                 if(state.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(if(state.activity == InteractionActivity.RECORDING) "Recording video with audio" else "Saving video…", Modifier.weight(1f)); TaskAction({ command("${prefs.helperName}, stop video") }, enabled = state.activity == InteractionActivity.RECORDING, label = "Finish", primary = false)
@@ -501,7 +501,10 @@ class MainActivity : ComponentActivity() {
                             "home", "clients", "worklog" -> WorkbenchScreen(prefs, page, ::navigate, ::goBack) { workbenchTask = it }
                             "vehicles" -> VehiclesScreen(prefs, ::goBack, {}, foreground = setting == null && !showSettings)
                             "diagnostics", "saved-scans" -> DiagnosticsWorkspace(prefs, page == "saved-scans", ::navigate, ::goBack)
-                            "metrics" -> ObdMetricsWorkspace(prefs, initialSession = metricSession, dismiss = ::goBack, openConnection = { navigate("obd-connection") })
+                            // A retained-session link has separate saved state from the live Metrics menu.
+                            "metrics" -> key(metricSession) {
+                                ObdMetricsWorkspace(prefs, initialSession = metricSession, dismiss = ::goBack, openConnection = { navigate("obd-connection") })
+                            }
                             "obd-connection" -> ObdSettings(prefs, ::goBack, { navigate("vehicles") }, { id -> refreshFiles(); metricSession = ObdTelemetry(this@MainActivity,prefs.accountKey).use { it.views(id).lastOrNull()?.optString("session_id") }; navigate("metrics") })
                             "voice-check", "camera-recovery", "storage", "connections" -> SettingSheet(page, state, ::goBack)
                             "devices" -> DevicesScreen(state)

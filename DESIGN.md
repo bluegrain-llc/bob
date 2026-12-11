@@ -347,11 +347,12 @@ Interpretation requires explicit upload consent for that exact snapshot, with
 status reconciliation after an uncertain result. Existing captures remain in
 place. See [Saved readings](docs/design/saved-readings.md).
 
-The native Read and monitor workspace exposes Selected metrics, Warm-up,
+The native Metrics menu exposes Selected metrics, Warm-up,
 Fuel & air and Electrical using the same full-width SettingRow navigation
 buttons as Diagnostics: leading icon, title, supporting text, trailing arrow
-and separator. Read and monitor opens Live without Live/History selectors.
-Rows grow for enlarged text and scroll with the metrics;
+and separator. The menu contains no readings; selecting a category opens its
+metrics, and Back returns to the menu. Metrics opens Live without Live/History
+selectors. Rows grow for enlarged text and scroll;
 recording remains in the app bar. Each
 metric reserves its value/units, graph area, captions, metadata and source-status
 space for every data state at the current width and text scale. Missing or held
@@ -415,8 +416,13 @@ Apply commits the filters, Cancel keeps the previous filters, and Clear filters
 restores the complete list. Applied criteria remain visible above the list and
 survive opening a client's details and returning.
 
-Paid Talk/Stop stays in the app bar and reserves layout space. Manual navigation
-and assistant navigation open exactly the same task screens. There is no
+Paid Talk/Stop stays in the app bar and reserves layout space.
+The microphone is a 48dp stateful toggle: awake voice control has a cobalt tonal
+background, stopped or typed-only input uses a crossed-out microphone, and sleep
+mode keeps an unfilled microphone because wake-phrase listening remains enabled.
+Accessibility reports active, off, wake-phrase listening, unavailable or paused
+for capture. The existing Talk/Stop actions and permission flow stay the same.
+Manual navigation and assistant navigation open exactly the same task screens. There is no
 assistant panel, popup, dock or action-hint overlay in this shell. Diagnostic
 metrics, saved evidence and car forms remain inside the shell; conversations are
 read or continued explicitly through Library. Editing and reading evidence protect

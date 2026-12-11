@@ -82,6 +82,30 @@ private val GarageAidDark = darkColorScheme(primary=Color(0xFFAFC6FF), onPrimary
 @Composable internal fun GarageAidIconButton(@DrawableRes icon:Int,label:String,onClick:()->Unit,enabled:Boolean=true) {
     IconButton(onClick,enabled=enabled,modifier=Modifier.size(48.dp)) { GarageAidIcon(icon,label) }
 }
+/** Reflect voice control without implying that sleep mode turns off wake-word listening. */
+@Composable internal fun VoiceToolbarButton(state: GarageAidState, onClick: () -> Unit, enabled: Boolean = true) {
+    val voiceRunning = state.running && !state.textOnly && !state.voiceMissing
+    val awake = state.running && !state.textOnly && state.mode == ListeningMode.AWAKE
+    val active = voiceRunning && awake && enabled
+    val status = when {
+        !enabled -> "Voice control paused for capture"
+        state.voiceMissing -> "Voice input unavailable"
+        !voiceRunning -> "Voice input off"
+        active -> "Voice control active"
+        else -> "Listening for wake phrase"
+    }
+    IconToggleButton(checked = active, onCheckedChange = { onClick() }, enabled = enabled,
+        modifier = Modifier.size(48.dp).semantics {
+            contentDescription = if(awake) "Stop" else "Talk"
+            stateDescription = status
+        },
+        colors = IconButtonDefaults.iconToggleButtonColors(
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer)) {
+        GarageAidIcon(if(voiceRunning) R.drawable.ui_mic else R.drawable.ui_mic_off)
+    }
+}
 internal class WorkspaceTitles {
     private val entries = mutableStateListOf<Pair<Any, String>>()
     val title: String get() = entries.lastOrNull()?.second ?: "GarageAid"
