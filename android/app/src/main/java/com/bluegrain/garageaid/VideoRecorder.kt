@@ -31,6 +31,22 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
     private val item = LibraryDatabase.Media().apply {
         id = UUID.randomUUID().toString(); type = "video"; label = "Video"; created = System.currentTimeMillis(); source = sourceId; this.session = this@VideoRecorder.session
     }
+    internal val activityId get() = item.id
+    private var activityOwner: Boolean? = null
+
+    internal fun reportRecording(assistant: Boolean) {
+        if (!context.usesPhoneActivities()) return
+        activityOwner = assistant
+        reportActivity(ActivityPhase.RECORDING)
+    }
+
+    internal fun reportSaving() = reportActivity(ActivityPhase.SAVING)
+
+    private fun reportActivity(phase: ActivityPhase) {
+        val assistant = activityOwner ?: return
+        PhoneActivities.report(context, library.accountKey, PhoneActivity.VIDEO, item.id, phase, assistant)
+        if (phase.terminal) activityOwner = null
+    }
     private val dir = File(library.root, item.id)
     private val encodingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val pcmFile = File(dir, "microphone.pcm")
@@ -204,6 +220,7 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
         } finally { try { if (started) mux.stop() } finally { mux.release() } }
     }
     suspend fun finish(controlStartSample: Long? = null): LibraryDatabase.Media {
+        reportSaving()
         timer?.cancel()
         try {
             synchronized(this) {
@@ -232,9 +249,15 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
             check(File(item.path).length() > 0) { "Could not save the cleaned video" }
             check(File(item.path).length() <= limitMiB * 1024L * 1024L) { "Video exceeded the size limit" }
             item.status = "ready"; library.index.save(item); LibraryDocumentsProvider.notify(context)
+            reportActivity(ActivityPhase.SAVED)
             listOf(rawVideo, pcmFile, File(dir, "clean.m4a"), File(dir, "cleanup.json")).forEach { it.delete() }
             return item
-        } catch (e: Exception) { GarageAidRuntime.voiceDiagnostics?.invoke("video failed: ${e.message}"); abort(); throw e }
+        } catch (e: Exception) {
+            reportActivity(ActivityPhase.FAILED)
+            GarageAidRuntime.voiceDiagnostics?.invoke("video failed: ${e.message}")
+            abort()
+            throw e
+        }
         finally { releaseCamera?.invoke(); releaseCamera = null; encodingScope.cancel(); library.endWrite(item.id) }
     }
     internal fun encodeAudio(target: File, encoder: MediaCodec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)) {
@@ -312,6 +335,7 @@ class VideoRecorder(private val context: Context, private val owner: LifecycleOw
         } finally { try { if (started) mux.stop() } finally { mux.release(); sources.forEach { it.release() } } }
     }
     suspend fun abort() {
+        reportActivity(ActivityPhase.INTERRUPTED)
         try {
             timer?.cancel(); synchronized(this) { accepting = false; runCatching { pcm?.close() }; pcm = null }
             usb?.close(); usb = null

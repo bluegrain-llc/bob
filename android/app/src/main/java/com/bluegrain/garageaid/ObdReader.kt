@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -135,15 +136,38 @@ internal object ObdReader {
             return protocol to discovery
         }
     }
-    private suspend fun <T> connection(connector: ObdConnector, commandMillis: Long, block: suspend (Session) -> T): T = withContext(Dispatchers.IO) {
+    private suspend fun <T> connection(connector: ObdConnector, commandMillis: Long,
+        idle: PhoneBluetoothTarget? = null, block: suspend (Session) -> T): T = withContext(Dispatchers.IO) {
         val context = currentCoroutineContext()
+        val target = idle ?: connector.phoneBluetooth
+        if (idle == null) PhoneObdLink.releaseIdle()
         check(access.tryLock()) { "The OBD adapter is already in use" }
-        try { connector.open().use { link -> block(Session(link, { context.ensureActive() }, commandMillis, connector.protocols)) } } finally { access.unlock() }
+        val observation = target?.let { PhoneObdLink.begin(it, context[kotlinx.coroutines.Job]) }
+        var connected = false
+        try {
+            connector.open().use { link ->
+                connected = true
+                observation?.connected()
+                block(Session(link, { context.ensureActive() }, commandMillis, connector.protocols))
+            }
+        } finally {
+            observation?.ended(connected, !context.isActive)
+            access.unlock()
+        }
+    }
+
+    suspend fun holdBluetooth(connector: ObdConnector, target: PhoneBluetoothTarget) {
+        connection(connector, 8000, idle = target) { session ->
+            // Wait for link loss without sending any vehicle commands.
+            while (session.link.read() >= 0) currentCoroutineContext().ensureActive()
+        }
     }
     /** One command in flight; support remains separate for every complete response address. */
     suspend fun monitor(connector: ObdConnector, metrics: () -> List<ObdMetric>,
         sample: suspend (ObdEvent, ObdEcu?, String) -> Unit, cycles: Int = Int.MAX_VALUE,
-        continueReading: () -> Boolean = { true }, includeFaults: Boolean = false) = connection(connector, 8000) { session ->
+        continueReading: () -> Boolean = { true }, includeFaults: Boolean = false,
+        linkReady: () -> Unit = {}) = connection(connector, 8000) { session ->
+        linkReady()
         val (protocol, initial) = session.setup()
         session.deadline = Long.MAX_VALUE
         require(protocol in connector.protocols)

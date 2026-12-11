@@ -2,7 +2,7 @@ package com.bluegrain.garageaid
 
 /** Page addresses, not a second copy of the widgets. Widgets come from native semantics. */
 internal data class UiPage(val path: String, val name: String, val description: String,
-    val route: String = "", val setting: String = "", val workshop: Boolean = false)
+    val route: String = "", val setting: String = "", val workshop: Boolean = false, val phoneOnly: Boolean = false)
 
 internal object UiCatalog {
     val pages = listOf(
@@ -12,6 +12,7 @@ internal object UiCatalog {
         UiPage("/diagnostics/metrics", "OBD metrics", "Select measurements, inspect live graphs and retained history, and manage recording.", "metrics"),
         UiPage("/diagnostics/saved-readings", "Saved readings", "Inspect retained signals, faults, freeze frames and readiness without a fresh read.", "saved-scans"),
         UiPage("/diagnostics/adapter", "Adapter setup", "Configure Bluetooth, Wi-Fi or USB dongles; pairing, connection tests and reads stay separate.", "obd-connection"),
+        UiPage("/diagnostics/adapter/bluetooth", "Bluetooth connection", "Review and control the phone's connection to an OBD adapter.", "obd-bluetooth", phoneOnly = true),
         UiPage("/capture", "Capture media", "Open a local photo or video viewfinder with one shared camera. Capture and recording require explicit touch; files stay on this phone.", "capture"),
         UiPage("/library", "Library", "Open saved scans, files and conversations.", "library"),
         UiPage("/library/conversations", "Conversations", "Find and open saved conversations without sending a question.", "sessions"),
@@ -22,6 +23,7 @@ internal object UiCatalog {
         UiPage("/settings", "Settings", "App view, helper, speech, shared camera, recording, recovery and server settings.", "configuration"),
         UiPage("/settings/app-view", "App view", "Switch Personal or Workshop while keeping records and unfinished drafts.", "app-view"),
         UiPage("/settings/appearance", "Appearance", "Follow the device theme or choose light or dark; open Android text size settings.", "appearance"),
+        UiPage("/settings/appearance/activity-status", "Activity status bar", "Set how long stopped activities stay visible on this phone.", "settings-activities", phoneOnly = true),
         UiPage("/settings/permissions", "Permissions", "Inspect microphone, camera and device access. Permission requests require local consent.", "permissions"),
         UiPage("/settings/voice-helper", "Voice & helper", "Review helper name, automatic voice assistance and local recovery.", "voice-settings"),
         UiPage("/settings/advanced", "Advanced", "Open local speech recognition and managed server settings.", "advanced"),
@@ -41,10 +43,10 @@ internal object UiCatalog {
         UiPage("/shared", "Shared controls", "Definitions of native controls reused across pages. Open the relevant ordinary page to resolve a widget."),
         UiPage("/setup", "Setup guide", "Illustrated, resumable first-run guide. Local permission and setup consent remain required."),
     )
-    fun available(workshop: Boolean) = pages.filter { workshop || !it.workshop }
+    fun available(workshop: Boolean, phone: Boolean = false) = pages.filter { (workshop || !it.workshop) && (phone || !it.phoneOnly) }
     fun forRoute(route: String, setting: String? = null): UiPage? = if (setting != null)
         pages.firstOrNull { it.setting == setting && it.setting.isNotEmpty() }
-        else pages.firstOrNull { it.route == route && it.route.isNotEmpty() }
+        else pages.firstOrNull { it.route == (if (route == "activity-metrics") "metrics" else route) && it.route.isNotEmpty() }
     fun validPath(path: String) = path.startsWith('/') && path.length <= 512 &&
         !path.contains("//") && path.split('/').none { it == "." || it == ".." } &&
         path.none { it.isISOControl() || it == '\\' }

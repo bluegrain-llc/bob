@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -51,6 +53,11 @@ import kotlinx.coroutines.*
     val locked = current?.busy == true || current?.recording == true
     BackHandler { back() } // Leaving finalizes an accepted recording locally, including system Back.
     UiLocation(if(video) "/capture/video" else "/capture/photo", "Local camera viewfinder. Capture requires an explicit touch; files stay on this phone.")
+    if (video && context.usesPhoneActivities()) {
+        PhoneVideoViewfinder(prefs, cameraLabel, current, cameraAllowed, microphoneAllowed,
+            back, changeCamera, browse, { generation++ })
+        return
+    }
     WorkspacePage(if (video) "Record video" else "Take photo", back) {
         Text(cameraLabel, style = MaterialTheme.typography.titleMedium)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -82,5 +89,75 @@ import kotlinx.coroutines.*
         if(granted(Manifest.permission.CAMERA) && current != null && !current.ready && !locked)
             TaskAction({ generation++ }, Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Reopen camera", primary = false)
         SettingRow(R.drawable.ui_photo, "Shared camera", cameraLabel, changeCamera, !locked)
+    }
+}
+
+@Composable
+private fun PhoneVideoViewfinder(
+    prefs: GarageAidPreferences, cameraLabel: String, capture: LocalMediaCapture?,
+    cameraAllowed: Boolean, microphoneAllowed: Boolean, back: () -> Unit,
+    changeCamera: () -> Unit, browse: () -> Unit, retry: () -> Unit,
+) {
+    val recording = capture?.recording == true
+    val saving = capture?.savingVideo == true
+    val busy = capture?.busy == true
+    var elapsed by remember { mutableLongStateOf(0) }
+    LaunchedEffect(recording, capture?.startedAt) {
+        if (recording) while (true) {
+            elapsed = (android.os.SystemClock.elapsedRealtime() - capture.startedAt) / 1000
+            delay(250)
+        } else elapsed = 0
+    }
+    Column(Modifier.fillMaxSize()) {
+        PageBar("Video", back)
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                contentAlignment = Alignment.Center) {
+                val frame = capture?.preview
+                when {
+                    saving -> CircularProgressIndicator(Modifier.size(32.dp))
+                    frame != null -> Image(frame.asImageBitmap(), "Live camera preview",
+                        Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                    !cameraAllowed -> Text("Camera access required", Modifier.padding(16.dp))
+                    capture?.error != true -> Text(if (busy) "Starting camera…" else "Opening camera…", Modifier.padding(16.dp))
+                }
+                if (recording) Surface(Modifier.align(Alignment.TopCenter).padding(12.dp),
+                    shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.inverseSurface) {
+                    Text("%02d:%02d".format(elapsed / 60, elapsed % 60),
+                        Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.inverseOnSurface)
+                }
+            }
+            if (!recording && !saving) {
+                if (capture?.error == true) Text(capture.message, color = MaterialTheme.colorScheme.error)
+                if (!cameraAllowed || prefs.source.startsWith("usb:") && capture?.error == true) {
+                    CameraAccessRow(prefs.source, !busy)
+                }
+                if (cameraAllowed && !microphoneAllowed) PermissionAccessRow("Microphone",
+                    "Allow microphone access to record video with audio.", Manifest.permission.RECORD_AUDIO, R.drawable.ui_mic)
+                if (cameraAllowed && capture?.error == true) {
+                    TaskAction(retry, label = "Reopen camera", primary = false)
+                    SettingRow(R.drawable.ui_photo, "Shared camera", cameraLabel, changeCamera)
+                }
+            }
+            if (cameraAllowed && microphoneAllowed && !saving) {
+                // A labeled full-width button is the only active recording control.
+                val label = if (recording) "Stop recording" else "Start recording"
+                Button(onClick = { if (recording) capture?.stopVideo() else capture?.startVideo() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = label },
+                    enabled = capture != null && !busy && (recording || capture.ready),
+                    colors = if (recording) ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ) else ButtonDefaults.buttonColors()) {
+                    Text(label)
+                }
+            }
+            if (!recording && !saving && capture?.message?.startsWith("Video saved") == true) {
+                TaskAction(browse, label = "Browse saved files", primary = false)
+            }
+        }
     }
 }

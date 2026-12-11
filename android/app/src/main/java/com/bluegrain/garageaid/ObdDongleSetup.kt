@@ -179,6 +179,7 @@ import androidx.compose.ui.unit.Dp
 @Composable internal fun ObdDongleSetup(
     prefs: GarageAidPreferences, connection: ObdConnectionState, close: () -> Unit, readings: () -> Unit,
     quickAdapter: String? = null, readStarting: Boolean = false, readNow: () -> Unit = {},
+    openBluetooth: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val d = connection.draft
@@ -312,6 +313,9 @@ import androidx.compose.ui.unit.Dp
                     }
                 }
             }) {
+            if (d.page == DonglePage.OVERVIEW && openBluetooth != null) {
+                SettingRow(R.drawable.ui_bluetooth, "Bluetooth connection", "Status and connection controls", openBluetooth, available)
+            }
             when {
                 quickOverview -> {
                     SetupHeading("$quickAdapter is paired", "Switch the ignition on, then read vehicle data. GarageAid will find the vehicle protocol automatically.")

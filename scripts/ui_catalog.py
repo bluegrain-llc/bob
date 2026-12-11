@@ -23,7 +23,7 @@ PAGES = {
     'ObdSettings.kt': '/diagnostics/adapter', 'ObdSetupHelp.kt': '/diagnostics/adapter',
     'RecoveryUi.kt': '/shared', 'SettingsUi.kt': '/settings', 'SetupGuide.kt': '/setup', 'UiFilesystem.kt': None,
     'VehiclesScreen.kt': '/cars', 'VinEntryScreen.kt': '/cars', 'VoiceCheck.kt': '/settings/check-voice',
-    'WorkbenchUi.kt': '/worklog', 'MediaCaptureUi.kt': '/capture',
+    'WorkbenchUi.kt': '/worklog', 'MediaCaptureUi.kt': '/capture', 'PhoneActivityUi.kt': '/shared',
 }
 TYPES = {
     'TaskAction': 'button', 'DeviceAccessRow': 'button', 'PermissionAccessRow': 'button', 'CameraAccessRow': 'button', 'BluetoothAccessRow': 'button',
@@ -50,6 +50,9 @@ FUNCTION_PAGES = {
     'SettingSheet': '/settings', 'SettingsDialog': '/settings/speech-recognition',
     'SettingsOverview': '/settings', 'SettingsWorkspacePage': '/settings/app-view',
     'SettingsAppearancePage': '/settings/appearance', 'SettingsPermissionsPage': '/settings/permissions',
+    'PhoneActivitySettings': '/settings/appearance/activity-status',
+    'PhoneBluetoothPage': '/diagnostics/adapter/bluetooth',
+    'PhoneVideoViewfinder': '/capture/video', 'VideoStatusPage': '/capture/video',
 }
 
 @dataclass

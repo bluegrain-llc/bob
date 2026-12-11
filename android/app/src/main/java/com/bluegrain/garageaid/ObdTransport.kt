@@ -22,6 +22,7 @@ internal class ObdTransportException(message: String) : IOException(message)
 /** A fresh connection per discovery/read: reconnect never replays an accepted command. */
 internal interface ObdConnector {
     val transport: String? get() = null
+    val phoneBluetooth: PhoneBluetoothTarget? get() = null
     val description: String
     val protocols: IntRange get() = 1..9
     suspend fun open(): ObdLink
