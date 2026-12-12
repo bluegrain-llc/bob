@@ -11,7 +11,8 @@ class AppViewPolicyTest {
         assertEquals(1, AppViewPolicy.previousPage(AppView.PERSONAL, phone = false, history))
     }
 
-    @Test fun tabletRestorationStillOpensTheRecordingFromThePhoneActivityBar() {
+    @Test fun activityRecordingRoutesAreAvailableAfterSwitchingToTheTabletRoot() {
         assertEquals("activity-metrics", AppViewPolicy.restoredRoute(AppView.PERSONAL, "activity-metrics", phone = false))
+        assertEquals("video-status", AppViewPolicy.restoredRoute(AppView.PERSONAL, "video-status", phone = false))
     }
 }

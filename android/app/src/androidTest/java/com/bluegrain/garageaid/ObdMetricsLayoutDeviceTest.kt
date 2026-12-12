@@ -49,14 +49,14 @@ class ObdMetricsLayoutDeviceTest {
 
     @Composable private fun FixtureMetric(
         trace: ObdMetricTrace, rows: List<JSONObject>, held: Boolean, historical: Boolean,
-        graph: Boolean, setGraph: (Boolean) -> Unit, arrange: Boolean = false,
+        graph: Boolean, setGraph: (Boolean) -> Unit, arrange: Boolean = false, onSelect: (Long) -> Unit = {},
     ) {
         if (LocalConfiguration.current.smallestScreenWidthDp < TABLET_MIN_WIDTH_DP) {
-            PhoneMetricWidget(trace, rows, emptyMap(), null, held, historical, graph, setGraph, {}, {},
+            PhoneMetricWidget(trace, rows, emptyMap(), null, held, historical, graph, setGraph, {}, onSelect,
                 arrangement = if (arrange) {{ PhoneIconButton(R.drawable.ui_metrics_drag, "Arrange", {}) }} else null,
                 showEcu = arrange)
         } else {
-            TabletMetricWidget(trace, rows, emptyMap(), null, held, historical, graph, setGraph, {}, {},
+            TabletMetricWidget(trace, rows, emptyMap(), null, held, historical, graph, setGraph, {}, onSelect,
                 arrangement = if (arrange) {{ TabletIconButton(R.drawable.ui_metrics_drag, "Arrange", {}) }} else null,
                 showEcu = arrange)
         }
@@ -189,6 +189,28 @@ class ObdMetricsLayoutDeviceTest {
         toggle.performClick().assertIsOn()
         assertHeader()
         capture("header-narrow-large-text")
+    }
+
+    @Test fun graphAccessibilityUsesObservationTimeWhenTheClockMovesBack() {
+        val trace = ObdMetricTrace("0107", "7E8")
+        val readings = listOf(
+            sample(1, 2.0, trace.request).put("observed_at", "2026-01-01T12:00:10Z"),
+            sample(2, 3.5, trace.request).put("observed_at", "2026-01-01T12:00:00Z"),
+        )
+        val selections = mutableListOf<Long>()
+        compose.setContent {
+            FixtureTheme {
+                FixtureMetric(trace, readings, false, false, true, {}, onSelect = { selections.add(it) })
+            }
+        }
+        val plot = compose.onNodeWithContentDescription("${trace.name} time graph", substring = true)
+        val actions = plot.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        compose.runOnIdle {
+            for (label in listOf("Inspect earliest sample", "Inspect latest sample")) {
+                assertTrue(actions.single { it.label == label }.action())
+            }
+            assertEquals(listOf(2L, 1L), selections)
+        }
     }
 
     @Test fun metricTypesUseFullWidthDiagnosticRowsWithScalableLabels() {

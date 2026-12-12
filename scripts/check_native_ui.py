@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BROWSER_SUFFIXES = {".htm", ".html", ".mht", ".mhtml", ".css", ".scss", ".jsx", ".tsx", ".vue", ".svelte"}
 BROWSER_SCRIPT = re.compile(r"\b(?:document\.(?:createElement|getElementById|querySelector)|window\.localStorage)\b")
 RETIRED_PATH = re.compile(r"(?:^|[\s(\x60/])(?:\.impeccable/|(?:\.\./)*design/(?:[\w-]+/|[\w-]+\.html))")
-SERVING_COMMAND = re.compile(r"(?:http\.server|serve)\b[^\n]*\bdesign(?:\b|/)|https?://[^\s)]+:1908[0-9](?:[/\s)`]|$)")
+SERVING_COMMAND = re.compile(r"(?:http\.server|serve)\b[^\n]*\bdesign(?:\b|/)|https?://[^\s)]+:190(?:8[0-9]|9[01])(?:[/\s)`]|$)")
 
 
 # Recognize retired artifacts even if their paths or names change.
@@ -35,12 +35,17 @@ def violations(root, paths):
         elif path.suffix.lower() in {".js", ".mjs", ".cjs", ".ts"} and BROWSER_SCRIPT.search(file.read_text(encoding="utf-8")):
             yield f"{path}: browser UI scripts do not belong in GarageAid."
         elif path.suffix.lower() == ".md":
+            continued = ""
             for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), start=1):
                 # docs/design is the native product specification directory.
                 pattern = r"(?:\.{1,2}/)*docs/design/" if path.parts[0] != "docs" else r"(?:\.{1,2}/)*(?:docs/)?design/(?=[\w-]+(?:/[\w.-]+)*\.md)"
                 text = re.sub(pattern, "native-specification/", line)
-                if RETIRED_PATH.search(text) or SERVING_COMMAND.search(text):
-                    yield f"{path}:{number}: remove the retired browser surface or serving instructions."
+                if not continued:
+                    start = number
+                text = continued + text
+                continued = text[:-1] + " " if text.endswith("\\") else ""
+                if not continued and (RETIRED_PATH.search(text) or SERVING_COMMAND.search(text)):
+                    yield f"{path}:{start}: remove the retired browser surface or serving instructions."
 
 
 def main():

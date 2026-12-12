@@ -481,6 +481,18 @@ class UiFilesystemDeviceTest {
         val (clientPage, addClient) = widget(prefs, "Add client")
         val stale = request("act", addClient.getString("path"), revision = clientPage.getString("revision"), action = "click")
 
+        // Stay on the same native page across the round trip so navigation cannot rotate the widget revision.
+        instrumentation.runOnMainSync {
+            prefs.appView = AppView.PERSONAL
+            prefs.appView = AppView.WORKSHOP
+        }
+        await { UiFilesystem.summary(prefs).getString("current_path") == "/clients" }
+        val staleError = assertThrows(IllegalStateException::class.java) { call(prefs, stale, "Add client") }
+        assertTrue(staleError.message.orEmpty().startsWith("The UI changed."))
+        val (currentPage, currentWidget) = widget(prefs, "Add client")
+        assertTrue(call(prefs, request("point", currentWidget.getString("path"),
+            revision = currentPage.getString("revision"))).getBoolean("highlighted"))
+
         switchTo(AppView.PERSONAL)
         reject(stale)
         verifyPersonal()
@@ -494,7 +506,6 @@ class UiFilesystemDeviceTest {
 
         switchTo(AppView.WORKSHOP)
         open("/clients")
-        reject(stale)
         assertTrue(runCatching {
             runBlocking { UiFilesystem.execute(prefs, request("list"), "Show current controls", workshopRevision) }
         }.isFailure)
@@ -601,7 +612,7 @@ class UiFilesystemDeviceTest {
             try {
                 androidx.core.content.ContextCompat.startForegroundService(context,
                     service.putExtra(GarageAidService.TYPED_ONLY, true)
-                        .putExtra(GarageAidService.TEXT, "What records are available here?"))
+                        .putExtra(GarageAidService.TEXT, "Please close this conversation"))
                 val (socket, turn) = checkNotNull(turns.poll(12, TimeUnit.SECONDS)) {
                     GarageAidRuntime.state.value.status
                 }
@@ -622,11 +633,27 @@ class UiFilesystemDeviceTest {
                 rejectDelayed("app.ui", request("open", "/clients"))
                 rejectDelayed("obd.present", JSONObject().put("session_id", "").put("format", "table").put("focus", ""))
                 instrumentation.runOnMainSync { assertEquals("home", activity.page) }
+                val session = turn.getString("session_id")
+                val closeAction = JSONObject().put("id", UUID.randomUUID().toString()).put("name", "sessions.close")
+                    .put("revision", turn.getLong("revision")).put("expires_at", System.currentTimeMillis() / 1000 + 30)
+                    .put("arguments", JSONObject())
+                val response = JSONObject().put("request_id", turn.getString("id")).put("session_id", session)
+                    .put("revision", turn.getLong("revision")).put("transcript", "Please close this conversation")
+                    .put("answer", "Conversation closed.").put("action", closeAction)
+                assertTrue(socket.send(JSONObject().put("type", "result").put("request_id", turn.getString("id"))
+                    .put("response", response).toString()))
+                await("The phone did not reflect the server's closed conversation") {
+                    LocalLibrary(context, prefs).use { it.index.session(session)?.closed == true }
+                }
+                await { prefs.selectedDialog == null }
             } finally {
                 context.stopService(service)
-                await { !GarageAidRuntime.state.value.running }
-                LocalLibrary(context, prefs).use { library ->
-                    library.index.sessions().forEach { library.deleteSession(it.id) }
+                try {
+                    await { !GarageAidRuntime.state.value.running }
+                } finally {
+                    LocalLibrary(context, prefs).use { library ->
+                        library.index.sessions().forEach { library.deleteSession(it.id) }
+                    }
                 }
             }
         }
@@ -645,6 +672,20 @@ class UiFilesystemDeviceTest {
             prefs.appView = AppView.PERSONAL
             assertFalse(ObdGuide.requested(prefs))
         }
+    }
+
+    @Test fun workshopGuideOpensTheMigratedAdapterOnTheFirstRequest() = fixture { prefs, _ ->
+        instrumentation.runOnMainSync {
+            prefs.appView = AppView.WORKSHOP
+            prefs.obdTransport = "tcp"
+            prefs.obdHost = "192.168.0.10"
+            prefs.obdSetupDraft = ""
+            assertTrue(prefs.workshopAdapters.isEmpty())
+            GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(
+                navigationRequest = NavigationRequest("obd-guide", viewRevision = prefs.appViewRevision))
+        }
+        await { runBlocking { ObdGuide.snapshot(prefs) }?.has("guide") == true }
+        assertEquals("192.168.0.10", prefs.workshopAdapters.single().settings.host)
     }
 
     @Test fun adapterReadRechecksViewAfterLoadingTheWorkingCar() = fixture { prefs, _ ->
@@ -683,6 +724,28 @@ class UiFilesystemDeviceTest {
         await { recordingIsOpen() }
         instrumentation.runOnMainSync { activity.recreate() }
         await { activity.isDestroyed && recordingIsOpen() }
+    }
+
+    @Test fun tabletRestoresTheExactSavedVideoOpenedByThePhoneActivityRoute() = fixture { prefs, activity ->
+        org.junit.Assume.assumeFalse(context.usesPhoneActivities())
+        val id = UUID.randomUUID().toString()
+        val saved = By.desc("Open saved video").pkg(context.packageName)
+        try {
+            PhoneActivities.report(context, prefs.accountKey, PhoneActivity.VIDEO, id, ActivityPhase.SAVED)
+            val item = PhoneActivities.snapshot(context, prefs.accountKey).single { it.kind == PhoneActivity.VIDEO }
+            instrumentation.runOnMainSync { activity.openActivity(item) }
+            await { device.hasObject(saved) }
+            instrumentation.runOnMainSync { activity.recreate() }
+            await { activity.isDestroyed && device.hasObject(saved) }
+            instrumentation.runOnMainSync {
+                val restored = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                    .filterIsInstance<MainActivity>().single()
+                assertEquals(id, restored.openedVideoStatus?.id)
+            }
+        } finally {
+            context.getSharedPreferences("activity_status", Context.MODE_PRIVATE).edit()
+                .remove("${prefs.accountKey}:VIDEO").commit()
+        }
     }
 
     @Test fun uiFilesystemUsesNativeNamesAndFiltersPreviousViewResults() = fixture { prefs, _ ->

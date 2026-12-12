@@ -10,6 +10,24 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal object ObdTelemetryActions {
+    private const val METRICS_GROUP = "Metrics"
+
+    fun metricsView(store: ObdTelemetry, dialog: String, session: String, requests: List<String>): JSONObject =
+        store.views(dialog).lastOrNull {
+            it.getString("session_id") == session && it.optString("signal_group").startsWith(METRICS_GROUP)
+        } ?: store.view(dialog, session, "summary", requests)
+            .put("lens", ObdLens.SIGNALS.name).put("signal_group", METRICS_GROUP).also(store::focus)
+
+    fun focusMetrics(store: ObdTelemetry, id: String, requests: List<String>, page: String, cursor: Long, before: Long) {
+        val view = store.savedView(id) ?: return
+        view.put("requests", JSONArray(requests)).put("lens", ObdLens.SIGNALS.name)
+            .put("signal_group", "$METRICS_GROUP · $page")
+        if (cursor > 0) view.put("selected_seq", cursor) else view.remove("selected_seq")
+        view.remove("cutoff_seq")
+        if (before == Long.MAX_VALUE) view.remove("before_seq") else view.put("before_seq", before)
+        store.focus(view)
+    }
+
     /** A local button uses the same acquisition path as an explicit assistant read. */
     suspend fun readFromPhone(context: Context, prefs: GarageAidPreferences): String {
         val account = prefs.accountKey

@@ -15,6 +15,7 @@ internal object ObdGuide {
     private fun scope(prefs: GarageAidPreferences) = GuideScope(prefs.obdScope, prefs.appViewRevision)
     fun requested(prefs: GarageAidPreferences) = invitation == scope(prefs)
     fun invite(prefs: GarageAidPreferences) {
+        prefs.migrateWorkshopAdapter()
         val scope = scope(prefs)
         invitation = scope
         invitationRevision++

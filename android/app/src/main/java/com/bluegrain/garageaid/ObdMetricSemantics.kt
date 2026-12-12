@@ -24,19 +24,19 @@ internal fun Modifier.metricDisplaySemantics(trace: ObdMetricTrace, graph: Boole
 }
 
 internal fun Modifier.metricPlotSemantics(
-    traces: List<ObdMetricTrace>, heading: String?, held: Boolean, sequences: List<Long>, onSelect: (Long) -> Unit,
+    traces: List<ObdMetricTrace>, heading: String?, held: Boolean, earliest: Long?, latest: Long?, onSelect: (Long) -> Unit,
 ) = semantics {
     val sources = traces.joinToString { trace ->
         if (heading == null && traces.size == 1) trace.sourceLabel() else "${trace.name} · ${trace.sourceLabel()}"
     }
     val status = when {
         held -> "Readings held for decoder review"
-        sequences.isEmpty() -> "No samples"
+        earliest == null -> "No samples"
         else -> null
     }
     contentDescription = listOfNotNull("${heading ?: traces.first().name} time graph", sources, status).joinToString(". ")
-    customActions = if (sequences.isEmpty()) emptyList() else listOf(
-        CustomAccessibilityAction("Inspect earliest sample") { onSelect(sequences.min()); true },
-        CustomAccessibilityAction("Inspect latest sample") { onSelect(sequences.max()); true },
+    customActions = if (earliest == null || latest == null) emptyList() else listOf(
+        CustomAccessibilityAction("Inspect earliest sample") { onSelect(earliest); true },
+        CustomAccessibilityAction("Inspect latest sample") { onSelect(latest); true },
     )
 }

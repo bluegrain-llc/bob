@@ -97,7 +97,7 @@ for source in CrossFamilyImport SharedWidgetImport SharedAndroidView SharedLayou
     fi
 done
 while read -r layout line message; do
-    if ! grep -F "$layout:$line: Error: $message [GarageAidNativeLayoutOwnership]" "$report"; then
+    if ! grep -F "$layout:$line: Error: $message " "$report" | grep -E '\[GarageAidNativeLayoutOwnership([[:space:]]|\])'; then
         cat "$log"
         echo "Missing layout ownership diagnostic for $layout:$line" >&2
         exit 1

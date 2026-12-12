@@ -66,6 +66,29 @@ internal fun TabletRoot(host: MainActivity) = with(host) {
     GarageAidTheme(appearance) { GarageAidScreen() }
 }
 
+@Composable
+private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
+    UiLocation("/capture/video", "Video", "Control or open the current video recording.")
+    val revision by PhoneActivities.revision.collectAsStateWithLifecycle()
+    val status = remember(revision, item, prefs.accountKey) {
+        PhoneActivities.snapshot(this, prefs.accountKey).firstOrNull { it.kind == item.kind && it.id == item.id }
+    }
+    WorkspacePage("Video", ::goBack) {
+        when (status?.phase ?: item.phase.takeIf { it.terminal }) {
+            ActivityPhase.RECORDING -> TaskAction({
+                startService(Intent(this@VideoStatusPage, GarageAidService::class.java)
+                    .setAction(GarageAidService.FINISH_VIDEO).putExtra("video", item.id))
+            }, label = "Stop recording", primary = true)
+            ActivityPhase.SAVING -> CircularProgressIndicator()
+            ActivityPhase.SAVED -> {
+                TaskAction({ openSavedVideo(item.id) }, navigates = true, label = "Open saved video", primary = true)
+                TaskAction(::openFiles, navigates = true, label = "Browse saved files", primary = false)
+            }
+            else -> Text("The recording ended before a video could be saved.")
+        }
+    }
+}
+
 @Composable private fun MainActivity.GarageAidScreen() {
     val viewChange by AppViewPolicy.changes.collectAsStateWithLifecycle()
     val currentView = remember(prefs.accountKey, viewChange) { prefs.appView }
@@ -190,6 +213,10 @@ internal fun TabletRoot(host: MainActivity) = with(host) {
                         "library" -> LibraryWorkspace(state) { destination -> navigate(destination) }
                         "sessions" -> Dialogs(state, { id -> openSavedDialog(id); navigate("dialog") }, ::createDialog, { id -> LocalLibrary(this@GarageAidScreen,prefs).use { lib -> lib.index.session(id)?.let { it.closed = true; lib.index.save(it) } }; refreshFiles() }, { id -> deleteDialog = state.sessions.firstOrNull { it.id == id } }, ::searchSavedDialogs, ::goBack)
                         "capture" -> CaptureWorkspace()
+                        "video-status" -> openedVideoStatus?.let { VideoStatusPage(it) }
+                            ?: WorkspacePage("Video", ::goBack) {
+                                TaskAction(::openFiles, navigates = true, label = "Browse saved files", primary = false)
+                            }
                         "dialog" -> Column {
                             PageBar("Conversation", ::goBack, onUp = if (typing) ({ typing = false }) else null)
                             Box(Modifier.weight(1f)) { Conversation(state) { request ->

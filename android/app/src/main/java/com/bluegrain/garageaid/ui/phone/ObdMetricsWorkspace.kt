@@ -107,8 +107,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
                     val session = all.firstOrNull { it.getString("id") == sessionId } ?: active?.takeIf { it == sessionId }?.let(store::session)
                     val rows = session?.let { store.page(sessionId, before).let { a -> (0 until a.length()).map(a::getJSONObject) } }.orEmpty()
                     val view = session?.let {
-                        store.views(it.getString("dialog")).lastOrNull { v -> v.getString("session_id") == sessionId && v.optString("signal_group").startsWith("Metrics") }
-                            ?: store.view(it.getString("dialog"), sessionId, "summary", selected).put("lens", ObdLens.SIGNALS.name).put("signal_group", "Metrics").also(store::focus)
+                        ObdTelemetryActions.metricsView(store, it.getString("dialog"), sessionId, selected)
                     }
                     val labeled = all.map { saved -> saved.put("metrics_time",
                         SavedReadingsModel.recordingStart(saved) { store.firstSample(saved.getString("id")) }?.let { SavedReadingsModel.date(it) }) }
@@ -136,15 +135,10 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
     LaunchedEffect(window.viewId, page, requested, cursorSeq, before) {
         if(page == null && detailKey == null) return@LaunchedEffect
         delay(100)
-        window.viewId?.let { id -> withContext(Dispatchers.IO) {
-            store.savedView(id)?.let { view ->
-                view.put("requests", JSONArray(requested)).put("lens", ObdLens.SIGNALS.name).put("signal_group", "Metrics · ${page?.label ?: "Selected metrics"}")
-                if(cursorSeq > 0) view.put("selected_seq", cursorSeq) else view.remove("selected_seq")
-                view.remove("cutoff_seq")
-                if(before == Long.MAX_VALUE) view.remove("before_seq") else view.put("before_seq", before)
-                store.focus(view)
-            }
-        } }
+        val viewId = window.viewId ?: return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            ObdTelemetryActions.focusMetrics(store, viewId, requested, page?.label ?: "Selected metrics", cursorSeq, before)
+        }
     }
     fun saveSelection(ids: List<String>, updateRecording: Boolean) {
         val normalized = ObdMetricsModel.selection(ids)
@@ -574,11 +568,14 @@ private val voltageGraphHelp = listOf(
     }
     MetricTextSlot(range, listOf("−999,999.99–999,999.99 $unit"), Modifier.padding(horizontal = 4.dp))
     val sequences = points.map { it.getLong("seq") }
-    Canvas(Modifier.fillMaxWidth().height(136.dp).metricPlotSemantics(traces, heading, held, sequences, onSelect)
+    val earliest = sequences.getOrNull(times.indexOf(first))
+    val latest = sequences.getOrNull(times.indexOf(last))
+    val selectSample by rememberUpdatedState(onSelect)
+    Canvas(Modifier.fillMaxWidth().height(136.dp).metricPlotSemantics(traces, heading, held, earliest, latest, onSelect)
         .pointerInput(sequences, times) {
             detectTapGestures { tap ->
                 val index = ObdPresentation.nearestTimestampIndex(times, first, last, tap.x, size.width.toFloat(), 5.dp.toPx())
-                if (index != null) onSelect(sequences[index])
+                if (index != null) selectSample(sequences[index])
             }
         }) {
         val inset = 5.dp.toPx()
@@ -625,7 +622,7 @@ private val voltageGraphHelp = listOf(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(listOf(trace.name, trace.sourceLabel(), measurement).joinToString(" · "),style = MaterialTheme.typography.bodySmall,modifier = Modifier.weight(1f).padding(vertical = 2.dp))
                     if(index == 0) ObdGraphHelp("Fuel trim", listOf(
-                        "The center line is 0%. A bar to the right shows fuel added to the ECU baseline. A bar to the left shows fuel removed. A dash means the reading is missing.",
+                        "The center line is 0%. A bar to the right shows fuel added to the ECU baseline. A bar to the left shows fuel removed. A dash means the value is unavailable or held for decoder review.",
                         "Read the trims alongside air flow, manifold pressure and engine load. The scale shows the size of the adjustment. It does not mark a pass or fail."
                     ))
                 }

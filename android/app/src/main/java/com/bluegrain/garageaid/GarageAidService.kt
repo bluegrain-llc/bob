@@ -594,8 +594,11 @@ class GarageAidService : LifecycleService() {
                 selected.forEach { library.index.clearStaged(it.id, session) }
                 val action = response.optJSONObject("action")
                 val actionResult = action?.let {
-                    if (turnViewRevision(payload) == prefs.appViewRevision) executeAction(it, response.getString("transcript"))
-                    else staleViewAction()
+                    // Reflect operations already committed by the server even when the app view changes.
+                    val committed = it.optString("name") in setOf("sessions.close", "sessions.deleted", "configuration.applied")
+                    if (committed || turnViewRevision(payload) == prefs.appViewRevision) {
+                        executeAction(it, response.getString("transcript"))
+                    } else staleViewAction()
                 }
                 if (action != null && actionResult != null) runCatching { backend!!.json("/v1/tool-results", JSONObject().put("id", action.getString("id")).put("turn_id", message.id).put("revision", revision).put("result", actionResult).put("expires_at", action.getLong("expires_at"))) }
                 GarageAidRuntime.state.update { it.copy(transcript = message.text, answer = actionResult?.optString("message")?.takeIf { it.isNotEmpty() } ?: response.getString("answer")) }

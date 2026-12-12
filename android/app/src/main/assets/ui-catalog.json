@@ -284,7 +284,7 @@
     {
       "source": "ui/tablet/TabletRoot.kt",
       "page": "/shared",
-      "widgets": 51
+      "widgets": 56
     },
     {
       "source": "ui/tablet/TaskAction.kt",
@@ -13670,7 +13670,59 @@
       "family": "tablet"
     },
     {
-      "path": "/home/definitions/tablet/garageaidscreen/finish~e01666f64056",
+      "path": "/capture/definitions/tablet/videostatuspage/stop-recording~f2bcf757e473",
+      "name": "Stop recording",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Stop recording. Native button in VideoStatusPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "ui/tablet/TabletRoot.kt",
+      "definition_id": "f2bcf757e473",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/capture/definitions/tablet/videostatuspage/open-saved-video~6e96ac870175",
+      "name": "Open saved video",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Open saved video. Native button in VideoStatusPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "ui/tablet/TabletRoot.kt",
+      "definition_id": "6e96ac870175",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/capture/definitions/tablet/videostatuspage/browse-saved-files~17ae3302ccb4",
+      "name": "Browse saved files",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Browse saved files. Native button in VideoStatusPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "ui/tablet/TabletRoot.kt",
+      "definition_id": "17ae3302ccb4",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/capture/definitions/tablet/videostatuspage/the-recording-ended-before-a-video-could-be-saved~27324b6faf1d",
+      "name": "The recording ended before a video could be saved.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "The recording ended before a video could be saved.. Native text in VideoStatusPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/capture",
+      "mounted": false,
+      "source": "ui/tablet/TabletRoot.kt",
+      "definition_id": "27324b6faf1d",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/home/definitions/tablet/garageaidscreen/finish~7b93bc323840",
       "name": "Finish",
       "type": "definition",
       "widget_type": "container",
@@ -13678,7 +13730,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "e01666f64056",
+      "definition_id": "7b93bc323840",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -13692,6 +13744,19 @@
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
       "definition_id": "7ffc4b0cb0eb",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/home/definitions/tablet/garageaidscreen/browse-saved-files~eacd4cae64ea",
+      "name": "Browse saved files",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Browse saved files. Native button in GarageAidScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/home",
+      "mounted": false,
+      "source": "ui/tablet/TabletRoot.kt",
+      "definition_id": "eacd4cae64ea",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },

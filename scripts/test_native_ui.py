@@ -14,6 +14,8 @@ class NativeSurfaceTest(unittest.TestCase):
             ".impeccable/review/metrics.md": "Browser review",
             "preview/index.html": "<html></html>",
             "docs/design/preview.md": "python3 -m http.server 19080 --directory design/metrics",
+            "docs/review.md": "Open the [principles view](http://192.168.0.100:19091/?page=principles).",
+            "docs/serving.md": "python3 -m http.server 19091 --bind 0.0.0.0 \\" + "\n  --directory design/system-review",
         }
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -21,7 +23,7 @@ class NativeSurfaceTest(unittest.TestCase):
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(content)
-            self.assertEqual(4, len(list(violations(root, map(Path, samples)))))
+            self.assertEqual(len(samples), len(list(violations(root, map(Path, samples)))))
 
     def test_relocated_browser_files_are_rejected_but_native_atlas_is_kept(self):
         fixtures = {
