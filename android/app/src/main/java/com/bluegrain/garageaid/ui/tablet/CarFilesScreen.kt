@@ -32,7 +32,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.*
 
 @Composable internal fun CarFilesScreen(prefs: GarageAidPreferences, car: ObdVehicle, back: () -> Unit) {
-    UiLocation("${UiFilesystem.basePath()}/files", "Browse and edit files for the selected car. Upload and deletion require their own confirmation.")
+    UiLocation("${UiFilesystem.basePath()}/files", "Car files", "Browse and edit files for the selected car. Upload and deletion require their own confirmation.")
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current
     val account = prefs.accountKey
@@ -46,7 +46,6 @@ import kotlinx.coroutines.*
     var error by remember { mutableStateOf(false) }
     var noteId by rememberSaveable(account, car.id) { mutableStateOf<String?>(null) }
     var note by rememberSaveable(account, car.id) { mutableStateOf("") }
-    if(noteId != null) UiLocation("${UiFilesystem.basePath()}/files/note", "Edit a note for this car. Saving keeps it locally; sending is separate.")
     val authority = CarFilesDocumentsProvider.AUTHORITY
     LaunchedEffect(store, revision) {
         try { items = withContext(Dispatchers.IO) { store.all() }; loaded = true }
@@ -105,9 +104,11 @@ import kotlinx.coroutines.*
     }
     androidx.activity.compose.BackHandler(onBack = back)
     val editing = items.firstOrNull { it.id == noteId }
+    val noteTitle = editing?.let { "Note for ${it.name}" }
+    if (noteTitle != null) UiLocation("${UiFilesystem.basePath()}/files/note", noteTitle, "Edit a note kept on this phone.")
     if (editing != null) AlertDialog(
         onDismissRequest = { if (!busy) noteId = null },
-        title = { Text("Note for ${editing.name}") },
+        title = { Text(requireNotNull(noteTitle)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(note, { if (it.toByteArray().size <= 4000) note = it }, label = { Text("File note (optional)") }, minLines = 3, enabled = !busy, modifier = Modifier.fillMaxWidth())
@@ -155,12 +156,12 @@ import kotlinx.coroutines.*
             if (loaded && files.isEmpty()) EmptyState("No files attached", "Add photos, videos, documents or any other files for this car.")
             files.forEach { item ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable { open(item) }.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.weight(1f).heightIn(min = 48.dp).uiLink(item.name, "Open this file.").clickable { open(item) }.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(item.name, style = MaterialTheme.typography.bodyLarge)
                         item.parent?.let { parent -> items.firstOrNull { it.id == parent }?.let { Text(it.name, style = MaterialTheme.typography.labelSmall) } }
                         if (item.note.isNotBlank()) Text(item.note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    GarageAidIconButton(R.drawable.ui_edit, "${if (item.note.isBlank()) "Add" else "Edit"} note for ${item.name}", { error = false; note = item.note; noteId = item.id }, !busy)
+                    GarageAidIconButton(R.drawable.ui_edit, "${if (item.note.isBlank()) "Add" else "Edit"} note for ${item.name}", { error = false; note = item.note; noteId = item.id }, !busy, Modifier.uiNavigates())
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }

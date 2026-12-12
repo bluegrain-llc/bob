@@ -39,18 +39,18 @@ import kotlinx.coroutines.withContext
         val surface = MaterialTheme.colorScheme.surfaceContainer
         if (UiAvailability.WORKSHOP_ONLY.allows(view)) {
             Surface(shape = shape, color = surface) {
-                SettingRow(R.drawable.ui_obd, "Adapters",
+                SettingRow(R.drawable.ui_obd, UiCatalog.ADAPTERS,
                     adapterName?.takeIf(String::isNotBlank) ?: "Register and switch adapters",
                     { navigate("obd-connection") }, modifier = Modifier.padding(horizontal = 12.dp))
             }
         } else {
             Surface(shape = shape, color = surface) {
-                SettingRow(R.drawable.ui_obd, "Adapter",
+                SettingRow(R.drawable.ui_obd, UiCatalog.ADAPTER,
                     adapterName?.takeIf(String::isNotBlank) ?: "Connection settings and vehicle test",
                     { navigate("obd-connection") }, modifier = Modifier.padding(horizontal = 12.dp))
             }
         }
-        SettingRow(R.drawable.ui_metrics_graph, "Metrics", "Live signals, graphs and recording", { navigate("obd-metrics") }, enabled = loaded)
+        SettingRow(R.drawable.ui_metrics_graph, UiCatalog.METRICS, "Live signals, graphs and recording", { navigate("obd-metrics") }, enabled = loaded)
         HorizontalDivider()
         SettingRow(R.drawable.ui_history, "Saved readings", "", { navigate("saved-scans") })
     }

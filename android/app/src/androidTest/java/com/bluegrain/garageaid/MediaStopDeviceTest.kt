@@ -105,40 +105,19 @@ class MediaStopDeviceTest {
         assertTrue(prefs.wanted)
     }
 
-    @Test fun serverSettingsWaitForShutdownBeforeChangingTheAccountAndContent() = fixture {
-        val old = LocalLibrary(context, prefs).use { it.newSession("Old private dialog") }
-        prefs.selectedDialog = old.id
-        launch(); startTyped()
-        val newToken = "changed-${UUID.randomUUID()}"
-        val previousAccount = prefs.accountKey
-        activity!!.onActivity { instance ->
-            MainActivity::class.java.getDeclaredMethod("saveSettings", String::class.java, String::class.java, String::class.java,
-                TranscriptionEngine::class.java).apply { isAccessible = true }
-                .invoke(instance, "server", server.url("/").toString(), newToken, TranscriptionEngine.VOSK)
-            assertTrue(GarageAidRuntime.state.value.running)
-            assertEquals(previousAccount, prefs.accountKey)
-        }
-        withTimeout(5000) { while (prefs.accountKey == previousAccount || GarageAidRuntime.state.value.running) delay(20) }
-        owners += prefs.accountKey.take(24)
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-        assertTrue(GarageAidRuntime.state.value.sessions.isEmpty())
-        assertTrue(GarageAidRuntime.state.value.history.isEmpty())
-        assertTrue(GarageAidRuntime.state.value.dialogPreviews.isEmpty())
-        assertNull(GarageAidRuntime.state.value.selectedDialog)
-    }
-
     @Test fun pendingSettingsResumeAfterActivityRecreationAndOnlyAfterServiceShutdown() = fixture {
         launch(); startTyped()
         val oldAccount = prefs.accountKey
-        val action = PendingStopAction(oldAccount, "server", server.url("/").toString(), "recreated-${UUID.randomUUID()}")
+        prefs.transcriptionEngine = TranscriptionEngine.VOSK
+        val action = PendingStopAction(oldAccount, "recognition", recognition = TranscriptionEngine.OPENAI)
         prefs.pendingStopAction = action
         invokeActivity("resumeAfterStop", emptyArray())
         activity!!.recreate()
         assertEquals(oldAccount, prefs.accountKey)
         assertEquals(action.id, GarageAidPreferences(context).pendingStopAction?.id)
         context.startService(Intent(context, GarageAidService::class.java).setAction(GarageAidService.STOP).putExtra(GarageAidService.HANDOFF_STOP, true))
-        withTimeout(5000) { while (prefs.accountKey == oldAccount || GarageAidRuntime.state.value.running) delay(20) }
-        owners += prefs.accountKey.take(24)
+        withTimeout(5000) { while (prefs.transcriptionEngine != TranscriptionEngine.OPENAI || GarageAidRuntime.state.value.running) delay(20) }
+        assertEquals(oldAccount, prefs.accountKey)
         assertNull(prefs.pendingStopAction)
         assertFalse(prefs.completeStopAction(action))
     }
@@ -167,7 +146,7 @@ class MediaStopDeviceTest {
         val cancelled = PendingStopAction(prefs.accountKey, "voice")
         prefs.pendingStopAction = cancelled; restored.pendingStopAction = null
         assertFalse(prefs.completeStopAction(cancelled))
-        val stale = PendingStopAction(prefs.accountKey, "server", server.url("/").toString(), "stale-token")
+        val stale = PendingStopAction(prefs.accountKey, "recognition", recognition = TranscriptionEngine.OPENAI)
         prefs.pendingStopAction = stale
         prefs.saveServer(server.url("/").toString(), "current-${UUID.randomUUID()}")
         owners += prefs.accountKey.take(24)

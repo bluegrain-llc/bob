@@ -46,9 +46,9 @@ exact boundary.
 
 | Item | Visible active states | Visible recent states | Opens |
 | --- | --- | --- | --- |
-| OBD data | Reading, Monitoring, Recording, Stopping, Saving | Stopped, Saved, Interrupted, Failed | Existing Diagnostics → Read and monitor workspace, focused on its current/last session |
-| Video | Recording, Stopping, Saving | Saved, Stopped, Interrupted, Save failed | Existing Capture → Video screen, focused on its current/last capture |
-| Bluetooth | Connecting, Connected, Disconnecting | Disconnected, Connection failed; Access needed/Unknown after loss of verification | Existing Settings → OBD adapter connection screen |
+| OBD data | Reading, Monitoring, Recording, Stopping, Saving | Stopped, Saved, Interrupted, Failed | Existing Diagnostics → Metrics workspace, focused on its current/last session |
+| Video | Recording, Stopping, Saving | Saved, Stopped, Interrupted, Save failed | Existing Capture media → Video screen, focused on its current/last capture |
+| Bluetooth | Connecting, Connected, Disconnecting | Disconnected, Connection failed; Access needed/Unknown after loss of verification | Existing Diagnostics → Bluetooth connection screen |
 
 A connected Bluetooth session is active even when no data is being recorded, so
 it stays visible. Radio enabled, permission granted and pairing alone do not
@@ -87,12 +87,12 @@ access on its own. System Back and top-bar Back return to the originating page
 with scroll, field drafts and selected record preserved. Pin blocks unsolicited
 AI navigation; a deliberate status tap is explicit user navigation.
 
-- **OBD:** Home → Diagnostics → Read and monitor. Show actual adapter, current
+- **OBD:** Home → Diagnostics → Metrics. Show actual adapter, current
   recording/monitor state, elapsed time and current/last session. Use explicit
   Start recording / Stop recording and the existing monitoring controls. Start
   is unavailable without a verified connection. Stopping a recording need not
   disconnect the adapter. Saved readings remain a regular destination.
-- **Bluetooth:** Home → Settings → OBD adapter. Reuse its connection UI. Show
+- **Bluetooth:** Home → Diagnostics → Bluetooth connection. Reuse its connection UI. Show
   phone radio state, selected adapter, connection state and last verification.
   Connect/Disconnect changes the selected connection. If it carries a recording,
   confirm “Stop recording and disconnect?” before a user-requested disconnect.
@@ -100,7 +100,7 @@ AI navigation; a deliberate status tap is explicit user navigation.
   and permission consent. Use exactly one stateful Bluetooth access button:
   Configured / Access needed / Cannot verify access, opening the relevant Android
   consent/settings screen. No separate Check/Allow/Settings access buttons.
-- **Video:** Home → Capture → Video. Use existing explicit Start/Stop and
+- **Video:** Home → Capture media → Video. Use existing explicit Start/Stop and
   finalization behavior, one shared camera and recording limits. The recording
   screen shows the viewfinder with elapsed time and one Stop recording button.
   The Video item in the bottom strip carries the recording state. The top bar
@@ -120,7 +120,7 @@ Opening the bar or a page must never trigger a permission prompt, recording or
 connection attempt. Preserve accepted work through AI fallback without replay.
 
 TalkBack labels include activity, source, state and destination, for example
-“OBD data, recording through OBDLink CX. Open Read and monitor.” Announce meaningful
+“OBD data, recording through OBDLink CX. Open Metrics.” Announce meaningful
 state transitions once, not every elapsed-time tick. Do not steal focus when an
 item appears or expires. Honor Remove animations; otherwise use a short Material
 size/fade transition. Use semantic light/dark roles and text scaling.

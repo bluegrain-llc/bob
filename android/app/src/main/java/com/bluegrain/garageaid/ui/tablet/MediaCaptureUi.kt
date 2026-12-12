@@ -59,8 +59,9 @@ import kotlinx.coroutines.*
         else reviewSpace()
     }
     BackHandler { back() } // Leaving finalizes an accepted recording locally, including system Back.
-    UiLocation(if(video) "/capture/video" else "/capture/photo", "Local camera viewfinder. Capture requires an explicit touch; files stay on this phone.")
-    WorkspacePage(if (video) "Record video" else "Take photo", back) {
+    val title = if (video) "Record video" else "Take photo"
+    UiLocation(if (video) "/capture/video" else "/capture/photo", title, "Local camera viewfinder. Capture requires an explicit touch; files stay on this phone.")
+    WorkspacePage(title, back) {
         Text(cameraLabel, style = MaterialTheme.typography.titleMedium)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val previewHeight = (maxWidth * .75f).coerceIn(180.dp, 360.dp)

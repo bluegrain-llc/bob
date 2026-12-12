@@ -199,7 +199,7 @@ import androidx.compose.ui.unit.Dp
 ) {
     val context = LocalContext.current
     val d = connection.draft
-    UiLocation("${UiFilesystem.basePath()}/${d.page.name.lowercase()}", "Dongle setup: ${d.page.name.lowercase().replace('_', ' ')}. Android permission, pairing, connection and read consent remain separate.")
+    UiLocation("${UiFilesystem.basePath()}/${d.page.name.lowercase()}", d.page.title, "Dongle setup: ${d.page.name.lowercase().replace('_', ' ')}. Android permission, pairing, connection and read consent remain separate.")
     val available = connection.busy.isBlank()
     var denied by rememberSaveable(prefs.accountKey) { mutableStateOf(false) }
     var validation by rememberSaveable(d.page) { mutableStateOf("") }
@@ -289,7 +289,7 @@ import androidx.compose.ui.unit.Dp
     val savedOverview = d.page == DonglePage.OVERVIEW && !fresh
     val insideAdapter = workshop || d.page != DonglePage.OVERVIEW || !available || connection.guideExpanded
     RecoveryPage(::back, onUp = if (insideAdapter) ::back else null) {
-        DongleScaffold(if (d.page == DonglePage.OVERVIEW) "Adapter" else d.page.title, ::back, help = if (savedOverview || d.page == DonglePage.DETAILS) null else ({ connection.guideExpanded = true }), scrollKey = d.page, contentTopPadding = 24.dp,
+        DongleScaffold(d.page.title, ::back, help = if (savedOverview || d.page == DonglePage.DETAILS) null else ({ connection.guideExpanded = true }), scrollKey = d.page, contentTopPadding = 24.dp,
             progress = if (stage >= 0) (stage + 1).toFloat() / pages.size else null,
             stepLabel = if (stage >= 0) "Step ${stage + 1} of ${pages.size} · ${DongleTransport.from(d.transport).title}" else null,
             footer = {

@@ -23,12 +23,14 @@ import androidx.compose.ui.unit.dp
     border: BorderStroke? = null, contentPadding: PaddingValues = PaddingValues(0.dp),
     interactionSource: MutableInteractionSource? = null, label: String, primary: Boolean = false,
     icon: Int = taskActionIcon(label),
+    navigates: Boolean = false,
 ) {
     TooltipBox(positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
         tooltip = { PlainTooltip { androidx.compose.material3.Text(label) } }, state = rememberTooltipState(),
         modifier = modifier.wrapContentSize(Alignment.CenterStart)) {
-        if(primary) FilledIconButton(onClick, enabled = enabled, modifier = Modifier.size(48.dp)) { GarageAidIcon(icon, label) }
-        else GarageAidIconButton(icon, label, onClick, enabled)
+        val actionModifier = if (navigates) Modifier.uiNavigates() else Modifier
+        if(primary) FilledIconButton(onClick, enabled = enabled, modifier = actionModifier.size(48.dp)) { GarageAidIcon(icon, label) }
+        else GarageAidIconButton(icon, label, onClick, enabled, actionModifier)
     }
 }
 

@@ -191,7 +191,7 @@ class ReadinessDeviceTest {
                 Triple("voice-check", "Check voice", "Type instead"),
                 Triple("camera-recovery", "Shared camera", "Use selected camera"),
                 Triple("storage", "App storage", "Free on this phone"),
-                Triple("connections", "Connections", "Review Wi-Fi connection"),
+                Triple("connections", "Connection status", "Review Wi-Fi connection"),
                 Triple("obd", "OBD dongle", "USB cable")
             ).filter { InstrumentationRegistry.getArguments().getString("readinessFocus") != "insets" || it.first in setOf("camera-recovery", "storage") }) {
                 GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest(destination))

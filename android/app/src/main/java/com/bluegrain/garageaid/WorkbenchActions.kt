@@ -17,7 +17,34 @@ internal object WorkbenchIntent {
             Regex("\\b(scan|read|rescan)\\b").containsMatchIn(words) &&
             Regex("\\b(vin|vehicle identification number)\\b").containsMatchIn(words)
     }
-    fun explicitNavigation(text: String): Boolean = Regex("\\b(open|show|go to|take me to|switch to)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text) && !Regex("\\b(don't|do not|never|stay here|in the background|in background|without leaving|without navigating|without opening)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)
+    private val navigationCommand = Regex(
+        "^(?:(?:please|can you|could you|would you) )*(?:(?:open|show|view|tap|click|press|select|choose|go to|go back to|return to|take me to|switch to) )?(?:(?:me|the|my|our) )*",
+    )
+    private val navigationOptOut = Regex(
+        "\\b(do not|don t|never|stay here|in the background|in background|without leaving|without navigating|without opening)\\b",
+    )
+    private fun navigationWords(text: String) = text.lowercase()
+        .replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+
+    fun requestsNavigation(text: String, destinations: List<String>): Boolean {
+        val words = navigationWords(text)
+        if (navigationOptOut.containsMatchIn(words)) return false
+        val requested = navigationCommand.replaceFirst(words, "")
+        return destinations.any { title ->
+            val destination = navigationCommand.replaceFirst(navigationWords(title), "")
+            if (destination.isEmpty()) return@any false
+            requested == destination || requested.startsWith("$destination ") &&
+                requested.removePrefix("$destination ") in setOf("page", "screen", "please", "now", "page please", "screen please") ||
+                destination == "back" && requested in setOf("go back", "go back please")
+        }
+    }
+
+    fun requestsAdapterSetup(text: String): Boolean {
+        if (requestsNavigation(text, listOf("Adapter", "Adapters", "Adapter settings", "Adapter setup", "Dongle guide", "OBD setup", "OBD adapter"))) return true
+        val words = navigationWords(text)
+        if (navigationOptOut.containsMatchIn(words)) return false
+        return Regex("^(?:(?:please|can you|could you|help me) )*(?:connect|configure|set up) (?:to )?(?:(?:my|the|an) )?(?:(?:obd|bluetooth|wifi|wi fi|usb) )?(?:adapter|dongle)(?: please)?$").matches(words)
+    }
 }
 /** Uses the same private profile/draft stores as touch UI. The caller owns authenticated action receipts. */
 internal object WorkbenchActions {
@@ -53,7 +80,11 @@ internal object WorkbenchActions {
             "app.navigate" -> {
                 val destination = args.getString("destination")
                 require(destination in AppViewPolicy.destinations(view)) { "This destination is unavailable in the current app view." }
-                val explicit = WorkbenchIntent.explicitNavigation(userText)
+                val title = UiCatalog.available(view).firstOrNull {
+                    it.route == if (destination == "tools") "configuration" else destination
+                }?.name.orEmpty()
+                val names = if (destination == "home") listOf(title, "Home") else listOf(title)
+                val explicit = WorkbenchIntent.requestsNavigation(userText, names)
                 val allowed = explicit || !WorkbenchFocus.context(prefs.accountKey).optBoolean("protected",true)
                 if(allowed) navigate(destination,explicit)
                 JSONObject().put("opened",allowed).put("destination",destination).put("message",if(allowed) "Navigation requested; ordinary task UI remains in use." else "Current screen is protected. Work in the background or wait for an explicit navigation request.")

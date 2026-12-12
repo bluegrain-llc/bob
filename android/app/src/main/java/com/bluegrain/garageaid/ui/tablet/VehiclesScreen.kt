@@ -177,7 +177,7 @@ import java.util.UUID
     }
     // Retain the editor and any save in progress, but dispose acquisition while another screen covers Cars.
     if (!foreground) return
-    if(editing && !scanning && candidate == null) UiLocation("${UiFilesystem.basePath()}/editor", "Add or edit the current car profile; drafts survive navigation and saving validates the fields.")
+    val editorTitle = if (cars.any { it.id == editorId }) "Edit car" else "Add car"
     val filesCar = cars.firstOrNull { it.id == filesId }
     if (filesCar != null && !scanning) {
         CarFilesScreen(prefs, filesCar) { filesId = null }
@@ -195,14 +195,15 @@ import java.util.UUID
     val knowledgeCar = cars.firstOrNull { it.id == knowledgeId }
     Column(Modifier.fillMaxSize()) {
         val title = when {
-            editing -> if (cars.any { it.id == editorId }) "Edit car" else "Add car"
+            editing -> editorTitle
             knowledgeCar != null -> "Car knowledge"
             else -> "Cars"
         }
+        if (editing) UiLocation("${UiFilesystem.basePath()}/editor", title, "Edit the car profile. Saving validates the fields.")
         PageBar(title, ::back, onUp = if (editing || knowledgeId != null || busy) ::up else null) {
             if (!editing && knowledgeCar == null) {
-                if (editorId != null) TaskAction(::resumeDraft, label = "Resume car draft", primary = true, icon = R.drawable.ui_edit)
-                else TaskAction({ edit(null) }, enabled = loaded && !busy, label = "Add car", primary = true, icon = R.drawable.ui_plus)
+                if (editorId != null) TaskAction(::resumeDraft, navigates = true, label = "Resume car draft", primary = true, icon = R.drawable.ui_edit)
+                else TaskAction({ edit(null) }, enabled = loaded && !busy, navigates = true, label = "Add car", primary = true, icon = R.drawable.ui_plus)
             }
         }
         Column(Modifier.weight(1f).widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).verticalScroll(if (editing) editorScroll else scroll).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -234,7 +235,7 @@ import java.util.UUID
                 OutlinedTextField(vin, { vin = it.uppercase(Locale.ROOT).filterNot(Char::isWhitespace).take(17); persist() }, label = { Text("VIN (optional)") }, supportingText = { Text("17 letters and digits; I, O and Q are not used.") }, singleLine = true, enabled = !busy, isError = attempted && vin.isNotEmpty() && !Regex("[A-HJ-NPR-Z0-9]{17}").matches(vin), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                     trailingIcon = { Row {
                         GarageAidIconButton(R.drawable.ui_photo, "Scan VIN with camera", { photoOnly = false; scanning = true }, !busy, modifier = Modifier.uiVinScan())
-                        GarageAidIconButton(R.drawable.ui_media, "Read VIN from image", { photoOnly = true; scanning = true }, !busy)
+                        GarageAidIconButton(R.drawable.ui_media, "Read VIN from image", { photoOnly = true; scanning = true }, !busy, Modifier.uiNavigates())
                     } }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "VIN" })
                 Text("A VIN does not verify the car.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(notes, { if (it.toByteArray().size <= 4000) { notes = it; persist() } }, label = { Text("Notes (optional)") }, minLines = 2, enabled = !busy, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Notes" })
@@ -245,7 +246,7 @@ import java.util.UUID
                         CarWidget(car, selectedId == car.id, !busy,
                             { select(if (selectedId == car.id) "" else car.id); scope.launch { scroll.scrollTo(0) } },
                             { edit(car) }) {
-                            GarageAidIconButton(R.drawable.ui_attach, "Files for ${car.name}", { filesId = car.id }, !busy)
+                            GarageAidIconButton(R.drawable.ui_attach, "Files for ${car.name}", { filesId = car.id }, !busy, Modifier.uiNavigates())
                             CarKnowledgeStatusIcon(car, knowledgeState(car), !busy) { knowledgeId = car.id; scope.launch { scroll.scrollTo(0) } }
                         }
                     }
@@ -283,7 +284,7 @@ import java.util.UUID
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            GarageAidIconButton(R.drawable.ui_edit, "Edit $title", onEdit, enabled)
+            GarageAidIconButton(R.drawable.ui_edit, "Edit $title", onEdit, enabled, Modifier.uiNavigates())
             knowledge()
         }
     }

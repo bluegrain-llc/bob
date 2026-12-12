@@ -42,7 +42,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -69,7 +68,7 @@ internal fun PhoneRoot(host: MainActivity) = with(host) {
 
 @Composable
 private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
-    UiLocation("/capture/video", "Control or open the current video recording.")
+    UiLocation("/capture/video", "Video", "Control or open the current video recording.")
     val revision by PhoneActivities.revision.collectAsStateWithLifecycle()
     val status = remember(revision, item, prefs.accountKey) {
         PhoneActivities.snapshot(this, prefs.accountKey).firstOrNull { it.kind == item.kind && it.id == item.id }
@@ -82,8 +81,8 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
             }, label = "Stop recording", primary = true)
             ActivityPhase.SAVING -> CircularProgressIndicator()
             ActivityPhase.SAVED -> {
-                TaskAction({ openSavedVideo(item.id) }, label = "Open saved video", primary = true)
-                TaskAction(::openFiles, label = "Browse saved files", primary = false)
+                TaskAction({ openSavedVideo(item.id) }, navigates = true, label = "Open saved video", primary = true)
+                TaskAction(::openFiles, navigates = true, label = "Browse saved files", primary = false)
             }
             else -> Text("The recording ended before a video could be saved.")
         }
@@ -127,7 +126,7 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
     LaunchedEffect(state.running, state.status) { if(state.running && (state.status.startsWith("Asleep") || state.status.startsWith("Listening"))) queuedCommand?.let { queuedCommand = null; awakeCommand(it) } }
     var pinned by rememberSaveable(page) { mutableStateOf(false) }
     var workbenchTask by remember(prefs.accountKey, page) { mutableStateOf("") }
-    val protected = page == "configuration" || page.startsWith("settings-") || page.startsWith("storage-") || workbenchTask.isNotBlank() || pinned || setting != null || showSettings || page in setOf("capture", "video-status", "app-view", "appearance", "permissions", "voice-settings", "advanced", "devices", "vehicles", "diagnostics", "saved-scans", "metrics", "activity-metrics", "obd-connection", "obd-bluetooth", "voice-check", "camera-recovery", "storage", "connections", "clients", "worklog")
+    val protected = page == "configuration" || page.startsWith("settings-") || page.startsWith("storage-") || workbenchTask.isNotBlank() || pinned || setting != null || page in setOf("capture", "video-status", "app-view", "appearance", "permissions", "voice-settings", "advanced", "devices", "vehicles", "diagnostics", "saved-scans", "metrics", "activity-metrics", "obd-connection", "obd-bluetooth", "voice-check", "camera-recovery", "storage", "connections", "clients", "worklog")
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(page, protected, workbenchTask, lifecycle, prefs.accountKey) {
         val owner = prefs.accountKey
@@ -137,7 +136,7 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
         onDispose { lifecycle.removeObserver(observer); WorkbenchFocus.clear(owner) }
     }
     var deleteDialog by remember { mutableStateOf<LibraryDatabase.Session?>(null) }
-    androidx.activity.compose.BackHandler(pageHistory.isNotEmpty() || page != "home" || setting != null || showSettings || typing) { if(showSettings || setting != null) closePreference() else goBack() }
+    androidx.activity.compose.BackHandler(pageHistory.isNotEmpty() || page != "home" || setting != null || typing) { if(setting != null) closePreference() else goBack() }
     LaunchedEffect(state.navigationRequest) {
         state.navigationRequest?.let { request ->
             if ((request.viewRevision == null || request.viewRevision == prefs.appViewRevision) && (request.explicit || !protected)) {
@@ -159,13 +158,13 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
         }
     }
     val savedPages = rememberSaveableStateHolder()
-    val workspaceTitles = remember(prefs.accountKey, page, setting, showSettings, metricSession) { WorkspaceTitles() }
+    val workspaceTitles = remember(prefs.accountKey, page, setting, metricSession) { WorkspaceTitles() }
     val workspaceUp = remember(workspaceTitles) { WorkspaceUp() }
     Surface(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
         Column(Modifier.fillMaxSize()) {
             WorkspaceTopBar(
-                onBack = workspaceUp.action ?: if(page != "home" || setting != null || showSettings) ({ navigateUp(savedPages::removeState) }) else null,
+                onBack = workspaceUp.action ?: if(page != "home" || setting != null) ({ navigateUp(savedPages::removeState) }) else null,
                 pinned = pinned.takeUnless { focusedVideo }, onPin = { pinned = it },
                 title = workspaceTitles.title,
             ) {
@@ -178,19 +177,18 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                 // Each workspace retains its own scroll, forms and selected evidence across navigation.
                 CompositionLocalProvider(LocalTaskWorkspace provides true, LocalWorkspaceTitles provides workspaceTitles, LocalWorkspaceUp provides workspaceUp) {
                 SettingsAdaptivePane(prefs, page, setting, ::openPreference, { closePreference(); navigate("configuration") }) {
-                savedPages.SaveableStateProvider(workspaceStateKey(page, setting, showSettings, metricSession)) {
-                    if (showSettings) SettingsDialog("server")
-                    else if (setting != null) {
+                savedPages.SaveableStateProvider(workspaceStateKey(page, setting, metricSession)) {
+                    if (setting != null) {
                         when(val key = setting!!) {
                             "helper-name" -> HelperNameDialog()
-                            "recognition", "server" -> FocusedSettings(key)
+                            "recognition" -> RecognitionSettings()
                             else -> SettingSheet(key, state)
                         }
                     } else when(page.takeIf { AppViewPolicy.routeAllowed(currentView, it) }) {
                         "home" -> WorkbenchHome(prefs, currentView, ::navigate)
                         "clients", "worklog" -> WorkshopScreen(prefs, page, ::navigate, ::goBack) { workbenchTask = it }
                         "vehicles" -> key(currentView) {
-                            VehiclesScreen(prefs, ::goBack, {}, foreground = setting == null && !showSettings)
+                            VehiclesScreen(prefs, ::goBack, {}, foreground = setting == null)
                         }
                         "diagnostics", "saved-scans" -> DiagnosticsWorkspace(prefs, currentView, page == "saved-scans", ::navigate, ::goBack)
                         // A retained-session link has separate saved state from the live Metrics menu.
@@ -224,7 +222,7 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                         "capture" -> CaptureWorkspace()
                         "video-status" -> openedVideoStatus?.let { VideoStatusPage(it) }
                             ?: WorkspacePage("Video", ::goBack) {
-                                TaskAction(::openFiles, label = "Browse saved files", primary = false)
+                                TaskAction(::openFiles, navigates = true, label = "Browse saved files", primary = false)
                             }
                         "dialog" -> Column {
                             PageBar("Conversation", ::goBack, onUp = if (typing) ({ typing = false }) else null)
@@ -246,7 +244,7 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                             if (typing) {
                                 Composer(state, prefs, ::awakeCommand, if (aiEnabled) "Ask GarageAid…" else "Enter a local command…")
                             } else if (aiEnabled) Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                TaskAction({ typing = true }, label = "Type a question", primary = false)
+                                TaskAction({ typing = true }, navigates = true, label = "Type a question", primary = false)
                                 TaskAction(::pickFiles, label = "Attach files", primary = false)
                             }
                         }
@@ -257,17 +255,15 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                 }
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(8.dp))
             }
-            if (!showSettings) {
-                val inMetrics = setting == null && page in setOf("metrics", "activity-metrics", "saved-scans")
-                val inDiagnostics = setting == null && page in setOf("diagnostics", "obd-connection", "obd-bluetooth")
-                PhoneActivityBar(activities.filter {
-                    when (it.kind) {
-                        PhoneActivity.BLUETOOTH -> inDiagnostics || inMetrics
-                        PhoneActivity.VIDEO -> !inMetrics || !it.phase.terminal
-                        PhoneActivity.OBD -> true
-                    }
-                }, ::openActivity)
-            }
+            val inMetrics = setting == null && page in setOf("metrics", "activity-metrics", "saved-scans")
+            val inDiagnostics = setting == null && page in setOf("diagnostics", "obd-connection", "obd-bluetooth")
+            PhoneActivityBar(activities.filter {
+                when (it.kind) {
+                    PhoneActivity.BLUETOOTH -> inDiagnostics || inMetrics
+                    PhoneActivity.VIDEO -> !inMetrics || !it.phase.terminal
+                    PhoneActivity.OBD -> true
+                }
+            }, ::openActivity)
         }
     }
     }
@@ -381,8 +377,6 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
     }
 }
 
-@Composable private fun MainActivity.FocusedSettings(kind: String) { SettingsDialog(kind) }
-
 @Composable private fun MainActivity.SettingSheet(key: String, state: GarageAidState, dismissTask: (() -> Unit)? = null) {
     if (key in setOf("voice-check", "camera-recovery", "connections")) {
         fun finishRecovery() { if(dismissTask != null) dismissTask() else setting = null }
@@ -390,7 +384,7 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
             when (key) {
                 "voice-check" -> VoiceCheck(prefs, state, { prefs.reviewRecoveries(RecoveryTask.VOICE, state.selectedDialog); finishRecovery(); navigate("typing") }, ::finishRecovery)
                 "camera-recovery" -> CameraRecovery(prefs, state, ::finishRecovery)
-                else -> Column(Modifier.fillMaxSize()) { PageBar("Connections", ::finishRecovery); Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { ConnectionHealth(prefs) } }
+                else -> Column(Modifier.fillMaxSize()) { PageBar(UiCatalog.CONNECTION_STATUS, ::finishRecovery); Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { ConnectionHealth(prefs) } }
             }
         }
         return
@@ -413,7 +407,7 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
     var rate by rememberSaveable { mutableFloatStateOf(prefs.ttsRate) }
     var seconds by rememberSaveable { mutableIntStateOf(prefs.recordingSeconds) }
     var mib by rememberSaveable { mutableIntStateOf(prefs.recordingMiB) }
-    val title = when(key) { "tts" -> "Voice assistance"; "playback" -> "Local playback"; "limits" -> "Recording limits"; else -> "Add device" }
+    val title = when(key) { "tts" -> UiCatalog.VOICE_ASSISTANCE; "playback" -> "Local playback"; "limits" -> "Recording limits"; else -> "Add device" }
     PreferenceEditor(title = title, onBack = ::closePreference, text={
         Column(verticalArrangement=Arrangement.spacedBy(16.dp)) {
             when(key) {
@@ -438,10 +432,10 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                     Text("Recording stops when either limit is reached.")
                     Text("Maximum duration · $seconds seconds")
                     Slider(seconds.toFloat(),{seconds=it.toInt()},valueRange=5f..120f,steps=114,
-                        modifier=Modifier.uiHelp("Set maximum video recording duration from 5 to 120 seconds. Save changes keeps the change.", "duration", name="Duration"))
+                        modifier=Modifier.uiHelp("Set maximum video recording duration from 5 to 120 seconds. Save changes keeps the change.", "duration", name = "Maximum duration"))
                     Text("Maximum file size · $mib MiB")
                     Slider(mib.toFloat(),{mib=it.toInt()},valueRange=5f..200f,steps=194,
-                        modifier=Modifier.uiHelp("Set maximum video recording size from 5 to 200 MiB. Save changes keeps the change.", "file-size", name="File size"))
+                        modifier=Modifier.uiHelp("Set maximum video recording size from 5 to 200 MiB. Save changes keeps the change.", "file-size", name = "Maximum file size"))
                     Text("Estimated space needed · ${recordingHeadroom(RecordingSpace.required(seconds, mib))}")
                     Text("Recording needs room for temporary audio and video files while it saves the final video.", style = MaterialTheme.typography.bodyMedium)
                     if(state.activity!=InteractionActivity.IDLE)Text("Wait for the current action to finish.",style=MaterialTheme.typography.bodySmall)
@@ -461,17 +455,15 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
     },dismissButton={if(key in listOf("tts","playback","limits"))TaskAction(onClick=::closePreference, label = "Cancel", primary = false)})
 }
 
-@Composable private fun MainActivity.SettingsDialog(kind: String) {
+@Composable private fun MainActivity.RecognitionSettings() {
     val liveState by GarageAidRuntime.state.collectAsStateWithLifecycle()
-    val serverConfigured = prefs.serverUrl.isNotBlank()
-    var token by remember { mutableStateOf(prefs.token) }
     var transcriptionEngine by rememberSaveable { mutableStateOf(prefs.transcriptionEngine) }
     var androidAvailability by remember { mutableStateOf<AndroidSpeechAvailability?>(null) }
     var androidBusy by remember { mutableStateOf(false) }
     var androidStatus by remember { mutableStateOf("") }
     val dialogScope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
-        try { androidAvailability = AndroidSpeechTranscriber.availability(this@SettingsDialog) }
+        try { androidAvailability = AndroidSpeechTranscriber.availability(this@RecognitionSettings) }
         catch (e: Exception) {
             currentCoroutineContext().ensureActive()
             androidAvailability = AndroidSpeechAvailability(false, false, e.userMessage("The Android speech service is unavailable. Choose Vosk or OpenAI"))
@@ -483,10 +475,10 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
             try {
                 if (download) {
                     androidStatus = "Downloading Android English…"
-                    val finished = AndroidSpeechTranscriber.downloadEnglish(this@SettingsDialog) { androidStatus = "Downloading Android English: $it%" }
+                    val finished = AndroidSpeechTranscriber.downloadEnglish(this@RecognitionSettings) { androidStatus = "Downloading Android English: $it%" }
                     androidStatus = if (finished) "Android English downloaded" else "Download scheduled. Connect to the internet and check again"
                 }
-                androidAvailability = AndroidSpeechTranscriber.availability(this@SettingsDialog)
+                androidAvailability = AndroidSpeechTranscriber.availability(this@RecognitionSettings)
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
                 androidStatus = e.userMessage("Could not check or download Android English. Try again")
@@ -494,9 +486,8 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
         }
     }
     var error by remember { mutableStateOf("") }
-    PreferenceEditor(onBack = ::closePreference, title = if (kind == "server") "Server access" else "Speech recognition", text = {
+    PreferenceEditor(onBack = ::closePreference, title = "Speech recognition", text = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (kind != "server") {
             Text("These choices apply to Local commands only. Automatic assistance sends audio through the server to Gemini and uses bundled Vosk when AI is unavailable, regardless of this choice.")
             TranscriptionEngine.entries.forEach { engine ->
                 val enabled = engine != TranscriptionEngine.ANDROID || androidAvailability?.let { it.ready || it.canDownload } == true
@@ -517,31 +508,15 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                 TranscriptionEngine.ANDROID -> "In Local commands mode, Android keeps audio on your phone; your question and photo go to the server for an answer."
                 TranscriptionEngine.OPENAI -> "In Local commands mode, your audio question goes to OpenAI through the server. Transcription is paid; the API key stays on the server."
             })
-            }
-            if (kind == "server") {
-                if (serverConfigured) {
-                    Text("GarageAid uses the server built into this app. Change the access token only if your administrator gives you a new one.")
-                    OutlinedTextField(token, { token = it }, label = { Text("Access token") }, singleLine = true,
-                        visualTransformation = PasswordVisualTransformation())
-                    Text("Changing the token can switch accounts. Saved work stays with its original account.", style = MaterialTheme.typography.bodySmall)
-                } else {
-                    Text("Install a configured GarageAid build to connect to the server.")
-                }
-            }
-            if (kind != "server" || serverConfigured) {
-                if (liveState.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) Text("Stop and save the video first.", style = MaterialTheme.typography.bodySmall)
-                else if (liveState.running) Text("GarageAid will stop before applying changes.", style = MaterialTheme.typography.bodySmall)
-            }
+            if (liveState.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) Text("Stop and save the video first.", style = MaterialTheme.typography.bodySmall)
+            else if (liveState.running) Text("GarageAid will stop before applying changes.", style = MaterialTheme.typography.bodySmall)
             if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         }
     }, confirmButton = {
-        if (kind != "server" || serverConfigured) {
-            TaskAction(enabled = liveState.activity !in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING), onClick = {
-                if (GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@TaskAction
-                if (kind == "recognition" && transcriptionEngine == TranscriptionEngine.ANDROID && androidAvailability?.ready != true) error = androidAvailability?.message ?: "Wait for the Android English check to finish"
-                else if (kind == "server" && token.trim().length < 32) error = "The token must contain at least 32 characters"
-                else saveSettings(kind, token, transcriptionEngine)
-            }, label = if (liveState.running) "Stop and save" else "Save", primary = false)
-        }
+        TaskAction(enabled = liveState.activity !in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING), onClick = {
+            if (GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@TaskAction
+            if (transcriptionEngine == TranscriptionEngine.ANDROID && androidAvailability?.ready != true) error = androidAvailability?.message ?: "Wait for the Android English check to finish"
+            else saveRecognition(transcriptionEngine)
+        }, label = if (liveState.running) "Stop and save" else "Save", primary = false)
     }, dismissButton = { TaskAction(onClick = ::closePreference, label = "Cancel", primary = false) })
 }

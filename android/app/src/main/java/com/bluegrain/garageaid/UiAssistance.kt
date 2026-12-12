@@ -28,7 +28,7 @@ internal suspend fun refreshUiAssistance(prefs: GarageAidPreferences, accessChan
         throw error
     } catch (_: Exception) {
         if (prefs.accountKey == account) {
-            GarageAidRuntime.status("UI assistance could not verify the server. Check the connection or update the server, then reopen GarageAid. Your saved work and touch controls are available.")
+            GarageAidRuntime.status("UI assistance could not verify the server. Check Connection status or contact your administrator. Your saved work and touch controls are available.")
         }
     } finally {
         client.close()

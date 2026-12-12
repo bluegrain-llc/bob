@@ -99,7 +99,7 @@ private enum class ReadingPage(val title: String) {
     val store = remember(account) { ObdCaptureStore(context, account) }
     var page by rememberSaveable(account) { mutableStateOf(ReadingPage.PREPARE) }
     var helpReturn by rememberSaveable(account) { mutableStateOf(ReadingPage.PREPARE) }
-    UiLocation("${UiFilesystem.basePath()}/readings/${page.name.lowercase()}", "Read plan: ${page.title}. Reading or sending requires its own explicit action.")
+    UiLocation("${UiFilesystem.basePath()}/readings/${page.name.lowercase()}", page.title, "Read plan: ${page.title}. Reading or sending requires its own explicit action.")
     var busy by remember { mutableStateOf(false) }
     // Live support is deliberately not restored across activity/process recreation.
     var discovered by remember { mutableStateOf<ObdDiscovery?>(null) }
@@ -222,15 +222,15 @@ private enum class ReadingPage(val title: String) {
                         if (recovery?.interrupted == true) {
                             if (retryEcu != null && adapterReady) {
                                 DongleAction("Retry snapshot", loaded) { read(true) }
-                                TaskAction(onClick = { status = ""; page = ReadingPage.PREPARE }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Test vehicle connection again", primary = false)
+                                TaskAction(onClick = { status = ""; page = ReadingPage.PREPARE }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), navigates = true, label = "Test vehicle connection again", primary = false)
                             }
                             else DongleAction(if (adapterReady) "Test vehicle connection again" else "Connection settings", loaded) {
                                 if (adapterReady) { status = ""; page = ReadingPage.PREPARE } else openConnection()
                             }
                         }
-                        TaskAction(onClick = { status = ""; page = ReadingPage.PREPARE }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Return to vehicle test", primary = false)
+                        TaskAction(onClick = { status = ""; page = ReadingPage.PREPARE }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), navigates = true, label = "Return to vehicle test", primary = false)
                     }
-                    ReadingPage.HELP -> TaskAction(onClick = ::back, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Return to vehicle setup", primary = false)
+                    ReadingPage.HELP -> TaskAction(onClick = ::back, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), navigates = true, label = "Return to vehicle setup", primary = false)
                 }
             }) {
             if (page == ReadingPage.CAPTURE) pending?.let {

@@ -117,10 +117,15 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
         section == "costs" -> "Running costs"; else -> "Saved reading"
     }
     val uiBase = UiFilesystem.basePath()
-    UiLocation(if(recordKey == null) uiBase else "$uiBase/records/${recordKey!!.replace(':','-')}/${section.ifBlank { "summary" }}",
-        selected?.let { listOfNotNull(it.carLabel,it.time?.let { at -> SavedReadingsModel.date(at) },it.source,it.kind.label,"saved evidence only.").joinToString("; ") } ?: "Browse saved snapshots and recordings without acquisition.")
-    UiDynamicDirectory("$uiBase/records","Saved records with their original car, time and source",records.map { record ->
-        UiDynamicEntry(record.key.replace(':','-'),listOfNotNull(record.carLabel,record.time?.let { SavedReadingsModel.date(it) }).joinToString(" · "),record.summary,
+    val recordPath = "$uiBase/records/${recordKey.orEmpty().replace(':','-')}/${section.ifBlank { "summary" }}"
+    val uiPath = when {
+        recordKey == null -> uiBase
+        traceKey != null -> "$recordPath/${traceKey!!.replace(':', '-')}"
+        else -> recordPath
+    }
+    UiLocation(uiPath, pageTitle, selected?.let { listOfNotNull(it.carLabel,it.time?.let { at -> SavedReadingsModel.date(at) },it.source,it.kind.label,"saved evidence only.").joinToString("; ") } ?: "Browse saved snapshots and recordings without acquisition.")
+    UiDynamicDirectory("$uiBase/records", "Saved readings", "Saved records with their original car, time and source",records.map { record ->
+        UiDynamicEntry(record.key.replace(':','-'),record.carName, listOfNotNull(record.carLabel, record.time?.let { SavedReadingsModel.date(it) }, record.kind.label, record.summary).joinToString(" · "),
             JSONObject().put("key",record.key).put("kind",record.kind.name).put("source",record.source)) {
             recordKey = record.key; section = ""; traceKey = null
         }
@@ -161,7 +166,7 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
                     visible.groupBy { SavedReadingsModel.group(it.time) }.forEach { (day,group) ->
                         if(group.first().time != null) item(key = "day:$day") { Text(day,Modifier.padding(top = 24.dp,bottom = 8.dp),style = MaterialTheme.typography.labelLarge,color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         items(group,key = { it.key }) { record ->
-                            Row(Modifier.fillMaxWidth().heightIn(min = 108.dp).clickable { recordKey = record.key; section = "" }
+                            Row(Modifier.fillMaxWidth().heightIn(min = 108.dp).uiLink(record.carName, record.summary).clickable { recordKey = record.key; section = "" }
                                 .padding(vertical = 18.dp),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 GarageAidIcon(if(record.kind == SavedReadingKind.SNAPSHOT) R.drawable.ui_obd else R.drawable.ui_metrics_graph,modifier = Modifier.width(24.dp))
                                 Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(4.dp)) {

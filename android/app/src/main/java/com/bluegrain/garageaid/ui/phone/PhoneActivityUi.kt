@@ -93,7 +93,7 @@ internal fun PhoneActivityBar(items: List<ActivityStatus>, open: (ActivityStatus
                         }
                         Column(
                             Modifier.weight(1f).heightIn(min = 48.dp)
-                                .clickable(role = Role.Button, onClick = { open(item) })
+                                .uiNavigates().clickable(role = Role.Button, onClick = { open(item) })
                                 .semanticsFor(item)
                                 .padding(vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -118,7 +118,7 @@ private fun Modifier.semanticsFor(item: ActivityStatus) = semantics(mergeDescend
 
 @Composable
 internal fun PhoneActivitySettings(back: () -> Unit) {
-    UiLocation("/settings/appearance/activity-status", "Choose how long recently stopped activities remain visible on this phone.")
+    UiLocation("/settings/appearance/activity-status", "Activity status bar", "Choose how long recently stopped activities remain visible on this phone.")
     val context = LocalContext.current
     val presets = listOf(1, 5, 10, 30, 60)
     val initial = remember { PhoneActivities.minutes(context) }
@@ -148,7 +148,7 @@ internal fun PhoneActivitySettings(back: () -> Unit) {
 
 @Composable
 internal fun PhoneBluetoothPage(prefs: GarageAidPreferences, back: () -> Unit, openAdapter: () -> Unit) {
-    UiLocation("/diagnostics/adapter/bluetooth", "Manage the phone's connection to the selected Bluetooth OBD adapter.")
+    UiLocation("/diagnostics/adapter/bluetooth", "Bluetooth connection", "Manage the phone's connection to the selected Bluetooth OBD adapter.")
     val context = LocalContext.current
     val account = prefs.accountKey
     val revision by PhoneActivities.revision.collectAsState()

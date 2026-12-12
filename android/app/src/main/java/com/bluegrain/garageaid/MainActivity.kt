@@ -34,7 +34,6 @@ class MainActivity : ComponentActivity() {
     private var headsetPermissionPending = false
     internal var selected by mutableStateOf("")
     internal var showHelperSetup by mutableStateOf(false)
-    internal var showSettings by mutableStateOf(false)
     internal var selectedVideo by mutableStateOf("")
     private var cameraPermissionPending = false
     private var initialLaunch = true
@@ -146,7 +145,7 @@ class MainActivity : ComponentActivity() {
         }
         typing = savedInstanceState?.getBoolean("garageaid-typing") ?: false
         preferenceEditorRevision = savedInstanceState?.getInt("preference-editor-revision") ?: 0
-        setting = savedInstanceState?.getString("garageaid-setting")
+        setting = savedInstanceState?.getString("garageaid-setting")?.takeUnless { it == "server" }
         metricSession = savedInstanceState?.getString("garageaid-metric-session")
         if (savedInstanceState?.getString("activity-account") == prefs.accountKey) {
             openedObdSession = savedInstanceState.getString("activity-obd-session")
@@ -155,12 +154,11 @@ class MainActivity : ComponentActivity() {
                 .firstOrNull { it.kind == PhoneActivity.VIDEO && it.id == videoId }
             for (depth in savedInstanceState.getIntegerArrayList("activity-origins").orEmpty()) {
                 savedInstanceState.getBundle("activity-origin-$depth")?.let { data ->
-                    pageOrigins[depth] = PageOrigin(data.getString("setting"), data.getBoolean("typing"),
+                    pageOrigins[depth] = PageOrigin(data.getString("setting")?.takeUnless { it == "server" }, data.getBoolean("typing"),
                         data.getString("capture").orEmpty(), data.getString("metrics"))
                 }
             }
         }
-        showSettings = prefs.serverUrl.isBlank() || prefs.token.isBlank()
         enableEdgeToEdge()
         setContent {
             if (LocalConfiguration.current.smallestScreenWidthDp >= TABLET_MIN_WIDTH_DP) TabletRoot(this)
@@ -210,7 +208,7 @@ class MainActivity : ComponentActivity() {
         if (initialLaunch) {
             initialLaunch = false
             val state = GarageAidRuntime.state.value
-            if (prefs.wanted && !state.running && selected.isNotEmpty() && !showHelperSetup && !showSettings && !state.needsResume) requestStart()
+            if (prefs.wanted && !state.running && selected.isNotEmpty() && !showHelperSetup && !state.needsResume) requestStart()
         }
     }
     override fun onPause() {
@@ -221,7 +219,11 @@ class MainActivity : ComponentActivity() {
         (!prefs.source.startsWith("headset:") || headsetPermissions().all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED })
     internal fun requestStart() {
         if (!prefs.setupComplete) { showHelperSetup = true; return }
-        if (prefs.serverUrl.isBlank() || prefs.token.isBlank()) { queuedCommand = null; showSettings = true; return }
+        if (prefs.serverUrl.isBlank() || prefs.token.isBlank()) {
+            queuedCommand = null
+            GarageAidRuntime.status("Install a configured GarageAid build to use voice assistance.")
+            return
+        }
         if (selected.isEmpty()) { queuedCommand = null; navigate("devices"); return }
         prefs.wanted = true
         val needed = mutableListOf(Manifest.permission.RECORD_AUDIO)
@@ -273,18 +275,12 @@ class MainActivity : ComponentActivity() {
             GarageAidRuntime.state.first { !it.running }
             if (!prefs.completeStopAction(action)) return@launch
             if (action.kind == "voice") requestStart()
-            else {
-                settingsRevision++
-                if (action.kind == "server" || action.kind == "all") {
-                    refreshFiles()
-                    GarageAidRuntime.state.update { it.copy(answer = "", transcript = "") }
-                }
-            }
+            else settingsRevision++
         }
     }
-    internal fun saveSettings(kind: String, token: String, recognition: TranscriptionEngine) {
+    internal fun saveRecognition(recognition: TranscriptionEngine) {
         closePreference()
-        stopThen(PendingStopAction(prefs.accountKey, kind, token = token, recognition = recognition))
+        stopThen(PendingStopAction(prefs.accountKey, "recognition", recognition = recognition))
     }
     private fun headsetPermissions(): List<String> = buildList {
         if (BuildConfig.HEADSET_ENABLED && Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)
@@ -327,7 +323,8 @@ class MainActivity : ComponentActivity() {
 
     internal fun navigate(destination: String) {
         if (!AppViewPolicy.routeAllowed(prefs.appView, destination)) return
-        if(destination in setOf("helper-name", "tts", "playback", "limits", "recognition", "server")) { setting = destination; return }
+        UiFilesystem.checkActionRoute(prefs, destination)
+        if(destination in setOf("helper-name", "tts", "playback", "limits", "recognition")) { setting = destination; return }
         if (destination == "media" || destination == "files") { openFiles(); return }
         if (destination.startsWith("obd-ask:")) {
             val id = destination.substringAfter(':')
@@ -361,7 +358,7 @@ class MainActivity : ComponentActivity() {
         typing = destination == "typing"
         if (destination == "devices") { listCameras(); listHeadsets() }
     }
-    internal fun closePreference() { showSettings = false; setting = null; preferenceEditorRevision++ }
+    internal fun closePreference() { setting = null; preferenceEditorRevision++ }
     internal fun openPreference(key: String) {
         if (key == "voice-config") { showHelperSetup = true; return }
         if (key == "local-voice") {
@@ -371,7 +368,7 @@ class MainActivity : ComponentActivity() {
             else if(state.textOnly) stopThen(PendingStopAction(prefs.accountKey, "voice")) else requestStart()
             return
         }
-        if(key in setOf("helper-name", "recognition", "server", "tts", "playback", "limits")) { setting = key; return }
+        if(key in setOf("helper-name", "recognition", "tts", "playback", "limits")) { setting = key; return }
         navigate(key)
     }
     internal fun goBack() {
@@ -392,15 +389,14 @@ class MainActivity : ComponentActivity() {
         pageHistory = pageHistory.take(size)
         pageOrigins.keys.removeAll { it > size }
     }
-    internal fun workspaceStateKey(route: String, editor: String? = null, serverEditor: Boolean = false, session: String? = null): String {
-        val revision = if (editor != null || serverEditor || route in setOf("app-view", "appearance", "devices")) preferenceEditorRevision else 0
+    internal fun workspaceStateKey(route: String, editor: String? = null, session: String? = null): String {
+        val revision = if (editor != null || route in setOf("app-view", "appearance", "devices")) preferenceEditorRevision else 0
         // Preserve Workshop's registry navigation separately from Personal's single adapter.
         val stateRoute = if (route == "obd-connection" && prefs.appView == AppView.WORKSHOP) "adapters" else route
-        return "${prefs.accountKey}:$stateRoute:${editor.orEmpty()}:$revision:${if (serverEditor) "server" else ""}:${session.orEmpty()}"
+        return "${prefs.accountKey}:$stateRoute:${editor.orEmpty()}:$revision::${session.orEmpty()}"
     }
 
     internal fun navigateUp(removeSavedPage: (String) -> Unit) {
-        if (showSettings) { closePreference(); return }
         if (setting == "limits") { closePreference(); return }
         val parent = if (setting == null && page == "metrics" && metricSession != null) "metrics"
             else workspaceParent(setting ?: page) ?: return

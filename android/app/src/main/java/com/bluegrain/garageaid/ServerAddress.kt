@@ -20,8 +20,7 @@ internal object ServerAddress {
         if (allowTestOverride) {
             return ServerConnection(savedUrl.orEmpty(), savedToken ?: embedded.token)
         }
-        val matches = savedUrl == null || normalize(savedUrl)?.let { it == normalize(embedded.url) } == true
-        return if (matches && savedToken != null) embedded.copy(token = savedToken) else embedded
+        return embedded
     }
 
     // Only deployment-declared aliases identify the same backend. Arbitrary

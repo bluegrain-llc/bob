@@ -201,14 +201,26 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
     fun back() { when { detailKey != null -> detailKey = null; choosing -> choosing = false; recordingPage -> recordingPage = false; page != null && initialSession == null -> page = null; else -> dismiss() } }
     val uiBase = UiFilesystem.basePath()
     val uiSession = "$uiBase/sessions/${sessionId.ifBlank { "unassigned" }}"
-    val uiPath = when { choosing -> "$uiBase/choose"; recordingPage -> "$uiBase/recording"; detailKey != null -> "$uiSession/signals/${detailKey!!.replace(':', '-') }"; history -> uiSession; else -> uiBase }
-    UiLocation(uiPath, "OBD metrics for session ${sessionId.ifBlank { "none" }}; exact ECU traces, retained support and missing values stay separate.")
-    UiDynamicDirectory("$uiBase/sessions", "Saved OBD recording sessions; opening inspects history without acquisition.", sessions.map { saved ->
+    val title = when {
+        choosing -> "Choose metrics"
+        recordingPage -> "Recording"
+        else -> page?.label ?: UiCatalog.METRICS
+    }
+    val uiPath = when {
+        choosing -> "$uiBase/choose"
+        recordingPage -> "$uiBase/recording"
+        detailKey != null -> "$uiSession/signals/${detailKey!!.replace(':', '-')}"
+        history -> uiSession
+        page != null -> "$uiBase/${page?.name?.lowercase()}"
+        else -> uiBase
+    }
+    UiLocation(uiPath, title, "OBD metrics for session ${sessionId.ifBlank { "none" }}; exact ECU traces, retained support and missing values stay separate.")
+    UiDynamicDirectory("$uiBase/sessions", "Earlier readings", "Saved OBD recording sessions; opening inspects history without acquisition.", sessions.map { saved ->
         val id = saved.getString("id")
         UiDynamicEntry(id, saved.optString("metrics_time", id), "Open retained metric history for recording $id.",
             JSONObject().put("session_id",id).put("state",saved.optString("state"))) { savedSession = id; history = true; page = ObdMetricPage.SELECTED; detailKey = null; choosing = false; recordingPage = false; cursorSeq = 0; before = Long.MAX_VALUE }
     })
-    UiDynamicDirectory("$uiSession/signals", "Metric definitions and ECU-specific traces in the selected session. Support unknown is not supported or a zero reading.",
+    UiDynamicDirectory("$uiSession/signals", "Signals", "Metric definitions and ECU-specific traces in the selected session. Support unknown is not supported or a zero reading.",
         ObdMetricsModel.traces(ObdPlan.metrics.map { it.request }, window.rows, support).map { trace ->
             UiDynamicEntry(trace.key.replace(':','-'), trace.name + if(trace.ecu.isEmpty()) "" else " · ECU ${trace.ecu}",
                 "Inspect ${trace.name}, PID ${trace.request}, ECU ${trace.ecu.ifBlank { "unknown" }} in session ${sessionId.ifBlank { "none" }}; opening performs no vehicle read.",
@@ -253,7 +265,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
             return@RecoveryPage
         }
         Column(Modifier.fillMaxSize()) {
-            PageBar(if(choosing) "Choose metrics" else page?.label ?: "Metrics", onBack = ::back)
+            PageBar(title, onBack = ::back)
             val sourceControls: @Composable () -> Unit = {
             Column(Modifier.fillMaxWidth()) {
             if(!choosing && page == null && detailKey == null) {

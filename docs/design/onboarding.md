@@ -34,7 +34,8 @@ over older statements that local voice is the default or provider fallback is fo
    Denial must leave an understandable recovery path and preserve progress.
 7. **Ready without credentials.** Use the app's preconfigured server and app
    token; keep provider keys on the backend. Normal first-run setup must not
-   request a URL, token or AI key. A deployment failure gets a recovery message.
+   request a URL, token or AI key. The server address and app token are set at
+   build time. A deployment failure gets a recovery message.
 8. **Graceful guidance.** Setup must remain usable without Gemini: the same
    illustrated guide and local controls remain available, with honest offline
    explanations. Never imply a scripted fallback is a working model.
