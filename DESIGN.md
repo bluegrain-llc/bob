@@ -216,11 +216,13 @@ Icons are authored vector drawables in `android/app/src/main/res/drawable/ui_*.x
 
 ### Buttons
 
-Regular task actions use `TaskAction`: one shared icon target and native vector size from the frontmatter. Primary actions use `FilledIconButton`; secondary actions use the native `IconButton`. Save, cancel, add, edit, capture, retry and delete share this geometry. Wrapper space can be larger without enlarging the icon button. Keep existing semantic colors and native disabled treatment; availability follows runtime locks.
+Regular icon actions use `TaskAction`, with the shared target and native vector size from the frontmatter. Primary icon actions use `FilledIconButton`. Secondary icon actions use the native `IconButton`. Wrapper space can be larger without enlarging the icon button. Availability follows runtime locks.
+
+Focused record editors use one bottom row of labeled Material buttons, with at least a 48dp touch target per button. Place the filled primary action at the trailing edge and outline Cancel beside it. When an editor offers deletion, place the outlined error-colored Delete action at the leading edge and open its confirmation before deleting. Use concise visible labels and keep entity-specific accessible names. Keep full-page action rows visible while form fields scroll. Note dialogs use the same button styles.
 
 `TooltipBox` supplies the action hint; the icon carries the same accessible action name. Hover, keyboard focus and touch long press explain the control; a long press must not also execute it. Focus and AI pointing never activate an action. Use precise names such as “Save job status” and “Capture photo”.
 
-Icon-only applies to task actions. Keep navigation, choice rows, fields, filters, units, sources, status, consent and consequences readable. Hints supplement this information. Onboarding retains its own explanatory Continue / Finish controls and illustrated guide; it is not converted into a regular task form. The primary-button token remains for retained explicitly shaped controls and does not size `TaskAction`.
+Keep navigation, choice rows, fields, filters, units, sources, status, consent and consequences readable. Hints supplement this information. Onboarding retains its own explanatory Continue / Finish controls and illustrated guide. The primary-button token remains for retained explicitly shaped controls and does not size `TaskAction`.
 
 **The Shared Action Rule.** Use the shared action component and dimensions for a task operation; do not invent a page-specific button size or replace decision text with an unexplained icon.
 

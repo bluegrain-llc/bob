@@ -211,49 +211,69 @@ import java.util.UUID
         RecordListFilter("Filter clients", activeClientFilters > 0, if (clientList) ({ showClientFilters = true }) else null)
         RecordListFilter("Filter worklog", filter != "All", if (worklogList) ({ showWorklogFilters = true }) else null)
         if (recordFilter != null) RecordListFilter(recordFilter, recordQuery.isNotBlank()) { showRecordFilters = true }
-        val list = clientList || worklogList || recordFilter != null
-        Column(Modifier.weight(1f).widthIn(max = RecordListWidth).fillMaxWidth().align(Alignment.CenterHorizontally)
-            .uiName("Scroll page").verticalScroll(rememberScrollState()).padding(if (list) RecordListPadding else PaddingValues(24.dp)),
-            verticalArrangement = Arrangement.spacedBy(if (list) RecordListSpacing else 16.dp)) {
-            if (error.isNotBlank()) { Text(error, color = MaterialTheme.colorScheme.error); TaskAction(::reload, label = "Try again", primary = false) }
-            when (route) {
-                "client-form" -> WorkshopForm(store, "client:${selected.ifBlank { "new" }}", client?.json() ?: JSONObject(), listOf("name" to "Name", "phone" to "Phone (optional)", "email" to "Email (optional)", "notes" to "Notes (optional)"), emptyMap(), "Save client") { draft ->
-                    val id = selected.ifBlank { UUID.randomUUID().toString() }
-                    val c = try { WorkshopClient(id, draft.optString("name").trim(), draft.optString("phone").trim(), draft.optString("email").trim(), draft.optString("notes").trim()) } catch (_: Exception) { error = "Enter a name. Check the contact fields and notes."; return@WorkshopForm }
-                    save { old -> old.copy(clients = old.clients.filterNot { it.id == id } + c).withDraft("client:${selected.ifBlank { "new" }}", null) }
-                    if (error.isEmpty()) { selected = id; route = "client" }
-                }
-                "client" -> if (client != null) {
-                    Text(client.name, style = MaterialTheme.typography.headlineSmall)
-                    if(client.phone.isNotBlank()) Text(client.phone)
-                    if(client.email.isNotBlank()) Text(client.email)
-                    if(client.notes.isNotBlank()) Text(client.notes)
-                    Row {
-                        TaskAction({ route = "client-form" }, navigates = true, label = "Edit client")
-                        TaskAction({ deleting = true }, Modifier.uiHelp("Review what deleting this client removes.", localConsent = true), label = "Delete client")
+        when (route) {
+            "client-form" -> WorkshopForm(store, "client:${selected.ifBlank { "new" }}", client?.json() ?: JSONObject(), listOf("name" to "Name", "phone" to "Phone (optional)", "email" to "Email (optional)", "notes" to "Notes (optional)"), emptyMap(), "Save client", ::backToPrevious, error, ::reload) { draft ->
+                val id = selected.ifBlank { UUID.randomUUID().toString() }
+                val c = try { WorkshopClient(id, draft.optString("name").trim(), draft.optString("phone").trim(), draft.optString("email").trim(), draft.optString("notes").trim()) } catch (_: Exception) { error = "Enter a name. Check the contact fields and notes."; return@WorkshopForm }
+                save { old -> old.copy(clients = old.clients.filterNot { it.id == id } + c).withDraft("client:${selected.ifBlank { "new" }}", null) }
+                if (error.isEmpty()) { selected = id; route = "client" }
+            }
+            "job-form" -> WorkshopForm(store, "job:${selected.ifBlank { "new" }}", job?.json() ?: JSONObject().put("status", "Open"), listOf("title" to "Title / concern", "notes" to "Notes (optional)"), buildMap {
+                put("client_id", "Client (optional)" to (listOf("" to "No client assigned") + doc.clients.map { it.id to it.name }))
+                put("car_id", "Car (optional)" to (listOf("" to "No car assigned") + cars.map { it.id to "${it.year} ${it.name}" }))
+                put("status", "Status" to WorkshopJob.statuses.map { it to it })
+            }, "Save job", ::backToPrevious, error, ::reload) { draft ->
+                val id = selected.ifBlank { UUID.randomUUID().toString() }
+                try {
+                    val next = WorkshopJob(id, draft.optString("title").trim(), draft.optString("client_id"), draft.optString("car_id"), draft.optString("status", "Open"), draft.optString("notes"))
+                    save { old ->
+                        val updated = next.copy(
+                            clientId = next.clientId.takeIf { linked -> old.clients.any { it.id == linked } }.orEmpty(),
+                            entries = old.jobs.firstOrNull { it.id == id }?.entries.orEmpty(),
+                        )
+                        old.copy(jobs = old.jobs.filterNot { it.id == id } + updated).withDraft("job:${selected.ifBlank { "new" }}", null)
                     }
-                    SettingRow(R.drawable.ui_car, "Linked cars", "${cars.count { doc.carClients[it.id] == client.id }} cars", { route = "client-cars" })
-                    SettingRow(R.drawable.ui_history, "Work history", "${doc.jobs.count { it.clientId == client.id }} jobs", { route = "client-history" })
+                    if(error.isEmpty()) { selected = id; route = "job" }
+                } catch (_: Exception) { error = "Enter a title and check the selected client, car and status. Your draft is kept." }
+            }
+            "job-status" -> if (job != null) {
+                var chosen by rememberSaveable(job.id) { mutableStateOf(job.status) }
+                WorkshopEditor(error, ::reload, ::backToPrevious, actions = {
+                    EditorAction({
+                        save { old -> old.copy(jobs = old.jobs.map { if (it.id == job.id) it.copy(status = chosen) else it }) }
+                        if (error.isEmpty()) route = "job"
+                    }, label = "Save job status", text = "Save", modifier = Modifier.uiNavigates(),
+                        style = EditorActionStyle.Primary)
+                }) {
+                    WorkshopJob.statuses.forEach { status ->
+                        PreferenceChoice(status, "Update the current job status.", chosen == status) { chosen = status }
+                    }
                 }
-                "client-cars" -> if(client != null) {
-                    Text(client.name, style = MaterialTheme.typography.titleMedium)
-                    AddRecordCard("Add or link a car") { linkCarId = ""; route = "link-car" }
-                    val linked = cars.filter { doc.carClients[it.id] == client.id && "${it.name} ${it.year}".contains(recordQuery, true) }
-                    if (linked.isEmpty() && recordQuery.isNotBlank()) Text("No linked cars match this filter.")
-                    linked.forEach { c -> RecordLink(c.name, c.year.toString()) { prefs.workingVehicleId = c.id; navigate("vehicles") } }
-                }
-                "link-car" -> if (client != null) {
-                    val unlinked = cars.filter { it.id !in doc.carClients }
+            }
+            "entry" -> if (job != null) WorkshopForm(store, "entry:${job.id}", JSONObject().put("type", "Inspection"), listOf("text" to "What happened?", "hours" to "Time spent, hours (optional)"), mapOf("type" to ("Entry type" to WorkEntry.types.map { it to it })), "Save entry", ::backToPrevious, error, ::reload) { draft ->
+                try {
+                    val entry = WorkEntry(UUID.randomUUID().toString(), draft.optString("type", "Inspection"), draft.optString("text").trim(), draft.optString("hours").trim())
+                    save { old -> old.copy(jobs = old.jobs.map { if(it.id == job.id) it.copy(entries = it.entries + entry) else it }).withDraft("entry:${job.id}", null) }
+                    if(error.isEmpty()) route = "job"
+                } catch (_: Exception) { error = "Enter a work description and a valid optional time from 0 to 999 hours." }
+            }
+            "link-car" -> if (client != null) {
+                val unlinked = cars.filter { it.id !in doc.carClients }
+                WorkshopEditor(error, ::reload, ::backToPrevious, actions = {
                     if (unlinked.isNotEmpty()) {
-                        WorkshopChoice("Car", linkCarId,
-                            listOf("" to "Choose a car") + unlinked.map { it.id to "${it.year} ${it.name}" }) { linkCarId = it }
-                        TaskAction({
+                        EditorAction({
                             save { old ->
                                 check(linkCarId !in old.carClients)
                                 old.copy(carClients = old.carClients + (linkCarId to client.id))
                             }
                             if (error.isEmpty()) route = "client-cars"
-                        }, enabled = unlinked.any { it.id == linkCarId }, label = "Link car", primary = true, icon = R.drawable.ui_check)
+                        }, enabled = unlinked.any { it.id == linkCarId }, label = "Link car",
+                            style = EditorActionStyle.Primary)
+                    }
+                }) {
+                    if (unlinked.isNotEmpty()) {
+                        WorkshopChoice("Car", linkCarId,
+                            listOf("" to "Choose a car") + unlinked.map { it.id to "${it.year} ${it.name}" }) { linkCarId = it }
                     }
                     TaskAction({
                         try {
@@ -263,91 +283,84 @@ import java.util.UUID
                         } catch (_: Exception) { error = "Could not open the car form. Try again." }
                     }, label = "Add a new car", navigates = true)
                 }
-                "client-history" -> if(client != null) {
-                    Text(client.name, style = MaterialTheme.typography.titleMedium)
-                    val jobs = doc.jobs.filter { it.clientId == client.id && "${it.title} ${it.status} ${carLabel(it.carId)}".contains(recordQuery, true) }
-                    if (jobs.isEmpty()) Text(if (recordQuery.isBlank()) "No work recorded for this client." else "No jobs match this filter.")
-                    jobs.forEach { item ->
-                        RecordLink(item.title, assignment(item), item.status) { historyClient = client.id; openJob(item.id) }
-                    }
-                }
-                "job-form" -> WorkshopForm(store, "job:${selected.ifBlank { "new" }}", job?.json() ?: JSONObject().put("status", "Open"), listOf("title" to "Title / concern", "notes" to "Notes (optional)"), buildMap {
-                    put("client_id", "Client (optional)" to (listOf("" to "No client assigned") + doc.clients.map { it.id to it.name }))
-                    put("car_id", "Car (optional)" to (listOf("" to "No car assigned") + cars.map { it.id to "${it.year} ${it.name}" }))
-                    put("status", "Status" to WorkshopJob.statuses.map { it to it })
-                }, "Save job") { draft ->
-                    val id = selected.ifBlank { UUID.randomUUID().toString() }
-                    try {
-                        val next = WorkshopJob(id, draft.optString("title").trim(), draft.optString("client_id"), draft.optString("car_id"), draft.optString("status", "Open"), draft.optString("notes"))
-                        save { old ->
-                            val updated = next.copy(
-                                clientId = next.clientId.takeIf { linked -> old.clients.any { it.id == linked } }.orEmpty(),
-                                entries = old.jobs.firstOrNull { it.id == id }?.entries.orEmpty(),
-                            )
-                            old.copy(jobs = old.jobs.filterNot { it.id == id } + updated).withDraft("job:${selected.ifBlank { "new" }}", null)
+            }
+            else -> WorkshopBody(Modifier.weight(1f).align(Alignment.CenterHorizontally),
+                error, ::reload, compact = clientList || worklogList || recordFilter != null) {
+                when (route) {
+                    "client" -> if (client != null) {
+                        Text(client.name, style = MaterialTheme.typography.headlineSmall)
+                        if(client.phone.isNotBlank()) Text(client.phone)
+                        if(client.email.isNotBlank()) Text(client.email)
+                        if(client.notes.isNotBlank()) Text(client.notes)
+                        Row {
+                            TaskAction({ route = "client-form" }, navigates = true, label = "Edit client")
+                            TaskAction({ deleting = true }, Modifier.uiHelp("Review what deleting this client removes.", localConsent = true), label = "Delete client")
                         }
-                        if(error.isEmpty()) { selected = id; route = "job" }
-                    } catch (_: Exception) { error = "Enter a title and check the selected client, car and status. Your draft is kept." }
-                }
-                "job" -> if (job != null) {
-                    Text(job.title, style = MaterialTheme.typography.headlineSmall)
-                    assignment(job).takeIf(String::isNotBlank)?.let { Text(it) }
-                    if (job.notes.isNotBlank()) Text(job.notes)
-                    Row {
-                        TaskAction({ jobFormFromList = false; route = "job-form" }, navigates = true, label = "Edit details")
-                        TaskAction({ deleting = true }, Modifier.uiHelp("Review what deleting this job removes.", localConsent = true), label = "Delete job")
+                        SettingRow(R.drawable.ui_car, "Linked cars", "${cars.count { doc.carClients[it.id] == client.id }} cars", { route = "client-cars" })
+                        SettingRow(R.drawable.ui_history, "Work history", "${doc.jobs.count { it.clientId == client.id }} jobs", { route = "client-history" })
                     }
-                    SettingRow(R.drawable.ui_check, "Status", job.status, { route = "job-status" })
-                    Text("Work entries", style = MaterialTheme.typography.titleMedium)
-                    AddRecordCard("Add work entry") { route = "entry" }
-                    val entries = job.entries.filter { "${it.type} ${it.text}".contains(recordQuery, true) }
-                    if (entries.isEmpty() && recordQuery.isNotBlank()) Text("No work entries match this filter.")
-                    entries.forEach { item ->
-                        RecordLink(item.text, item.type, workEntryDate(item)) { entryId = item.id; route = "entry-detail" }
+                    "client-cars" -> if(client != null) {
+                        Text(client.name, style = MaterialTheme.typography.titleMedium)
+                        AddRecordCard("Add or link a car") { linkCarId = ""; route = "link-car" }
+                        val linked = cars.filter { doc.carClients[it.id] == client.id && "${it.name} ${it.year}".contains(recordQuery, true) }
+                        if (linked.isEmpty() && recordQuery.isNotBlank()) Text("No linked cars match this filter.")
+                        linked.forEach { c -> RecordLink(c.name, c.year.toString()) { prefs.workingVehicleId = c.id; navigate("vehicles") } }
                     }
-                }
-                "entry-detail" -> if (entry != null) {
-                    Text(entry.type, style = MaterialTheme.typography.titleMedium)
-                    Text(entry.text)
-                    Text(workEntryDate(entry))
-                    if (entry.hours.isNotBlank()) Text("${entry.hours} h")
-                    TaskAction({ deleting = true }, Modifier.uiHelp("Review deleting this work entry.", localConsent = true), label = "Delete work entry")
-                }
-                "job-status" -> if(job != null) {
-                    var chosen by rememberSaveable(job.id) { mutableStateOf(job.status) }
-                    WorkshopJob.statuses.forEach { status -> PreferenceChoice(status, "Update the current job status.", chosen == status) { chosen = status } }
-                    TaskAction({ save { old -> old.copy(jobs = old.jobs.map { if(it.id == job.id) it.copy(status = chosen) else it }) }; if(error.isEmpty()) route = "job" }, navigates = true, label = "Save job status", primary = true)
-                }
-                "entry" -> if(job != null) WorkshopForm(store, "entry:${job.id}", JSONObject().put("type", "Inspection"), listOf("text" to "What happened?", "hours" to "Time spent, hours (optional)"), mapOf("type" to ("Entry type" to WorkEntry.types.map { it to it })), "Save entry") { draft ->
-                    try {
-                        val entry = WorkEntry(UUID.randomUUID().toString(), draft.optString("type", "Inspection"), draft.optString("text").trim(), draft.optString("hours").trim())
-                        save { old -> old.copy(jobs = old.jobs.map { if(it.id == job.id) it.copy(entries = it.entries + entry) else it }).withDraft("entry:${job.id}", null) }
-                        if(error.isEmpty()) route = "job"
-                    } catch (_: Exception) { error = "Enter a work description and a valid optional time from 0 to 999 hours." }
-                }
-                else -> when(root) {
-                    "clients" -> {
-                        if (activeClientFilters > 0) Text("Filters applied: " + listOfNotNull(
-                            clientNameFilter.takeIf { it.isNotBlank() }?.let { "Name: $it" },
-                            clientPhoneFilter.takeIf { it.isNotBlank() }?.let { "Phone: $it" },
-                            clientEmailFilter.takeIf { it.isNotBlank() }?.let { "Email: $it" },
-                        ).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
-                        AddRecordCard("Add client") { selected = ""; route = "client-form" }
-                        val matches = doc.clients.filter {
-                            it.name.contains(clientNameFilter, true) && it.phone.contains(clientPhoneFilter, true) && it.email.contains(clientEmailFilter, true)
+                    "client-history" -> if(client != null) {
+                        Text(client.name, style = MaterialTheme.typography.titleMedium)
+                        val jobs = doc.jobs.filter { it.clientId == client.id && "${it.title} ${it.status} ${carLabel(it.carId)}".contains(recordQuery, true) }
+                        if (jobs.isEmpty()) Text(if (recordQuery.isBlank()) "No work recorded for this client." else "No jobs match this filter.")
+                        jobs.forEach { item ->
+                            RecordLink(item.title, assignment(item), item.status) { historyClient = client.id; openJob(item.id) }
                         }
-                        if (matches.isEmpty() && activeClientFilters > 0) Text("No clients match these filters.")
-                        matches.forEach { c -> RecordLink(c.name, c.phone, c.email) { if (selected != c.id) { linkedQuery = ""; historyQuery = "" }; selected = c.id; route = "client" } }
                     }
-                    "worklog" -> {
-                        if(filter != "All") Text("Status: $filter", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        AddRecordCard("New job") { selected = ""; jobFormFromList = true; route = "job-form" }
-                        val matching = doc.jobs.filter { filter == "All" || it.status == filter }
-                        if (matching.isEmpty() && filter != "All") Text("No jobs with this status.")
-                        matching.forEach { j -> WorklogJobRow(j, assignment(j),
-                            onOpen = { openJob(j.id) }, onEdit = { selected = j.id; jobFormFromList = true; route = "job-form" }) }
+                    "job" -> if (job != null) {
+                        Text(job.title, style = MaterialTheme.typography.headlineSmall)
+                        assignment(job).takeIf(String::isNotBlank)?.let { Text(it) }
+                        if (job.notes.isNotBlank()) Text(job.notes)
+                        Row {
+                            TaskAction({ jobFormFromList = false; route = "job-form" }, navigates = true, label = "Edit details")
+                            TaskAction({ deleting = true }, Modifier.uiHelp("Review what deleting this job removes.", localConsent = true), label = "Delete job")
+                        }
+                        SettingRow(R.drawable.ui_check, "Status", job.status, { route = "job-status" })
+                        Text("Work entries", style = MaterialTheme.typography.titleMedium)
+                        AddRecordCard("Add work entry") { route = "entry" }
+                        val entries = job.entries.filter { "${it.type} ${it.text}".contains(recordQuery, true) }
+                        if (entries.isEmpty() && recordQuery.isNotBlank()) Text("No work entries match this filter.")
+                        entries.forEach { item ->
+                            RecordLink(item.text, item.type, workEntryDate(item)) { entryId = item.id; route = "entry-detail" }
+                        }
                     }
-
+                    "entry-detail" -> if (entry != null) {
+                        Text(entry.type, style = MaterialTheme.typography.titleMedium)
+                        Text(entry.text)
+                        Text(workEntryDate(entry))
+                        if (entry.hours.isNotBlank()) Text("${entry.hours} h")
+                        TaskAction({ deleting = true }, Modifier.uiHelp("Review deleting this work entry.", localConsent = true), label = "Delete work entry")
+                    }
+                    else -> when (root) {
+                        "clients" -> {
+                            if (activeClientFilters > 0) Text("Filters applied: " + listOfNotNull(
+                                clientNameFilter.takeIf { it.isNotBlank() }?.let { "Name: $it" },
+                                clientPhoneFilter.takeIf { it.isNotBlank() }?.let { "Phone: $it" },
+                                clientEmailFilter.takeIf { it.isNotBlank() }?.let { "Email: $it" },
+                            ).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                            AddRecordCard("Add client") { selected = ""; route = "client-form" }
+                            val matches = doc.clients.filter {
+                                it.name.contains(clientNameFilter, true) && it.phone.contains(clientPhoneFilter, true) && it.email.contains(clientEmailFilter, true)
+                            }
+                            if (matches.isEmpty() && activeClientFilters > 0) Text("No clients match these filters.")
+                            matches.forEach { c -> RecordLink(c.name, c.phone, c.email) { if (selected != c.id) { linkedQuery = ""; historyQuery = "" }; selected = c.id; route = "client" } }
+                        }
+                        "worklog" -> {
+                            if(filter != "All") Text("Status: $filter", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            AddRecordCard("New job") { selected = ""; jobFormFromList = true; route = "job-form" }
+                            val matching = doc.jobs.filter { filter == "All" || it.status == filter }
+                            if (matching.isEmpty() && filter != "All") Text("No jobs with this status.")
+                            matching.forEach { j -> WorklogJobRow(j, assignment(j),
+                                onOpen = { openJob(j.id) }, onEdit = { selected = j.id; jobFormFromList = true; route = "job-form" }) }
+                        }
+                    }
                 }
             }
         }
@@ -423,13 +436,70 @@ private fun workEntryDate(entry: WorkEntry): String =
         }
     }
 }
-@Composable private fun WorkshopForm(store: WorkshopStore, key: String, initial: JSONObject, fields: List<Pair<String, String>>, choices: Map<String, Pair<String, List<Pair<String, String>>>>, label: String, submit: (JSONObject) -> Unit) {
+@AvailableIn(UiAvailability.WORKSHOP_ONLY)
+@Composable
+private fun WorkshopEditor(
+    error: String, retry: () -> Unit, cancel: () -> Unit,
+    actions: @Composable RowScope.() -> Unit, fields: @Composable ColumnScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        WorkshopBody(Modifier.weight(1f).align(Alignment.CenterHorizontally), error, retry, content = fields)
+        EditorFooter {
+            EditorAction(cancel, label = "Cancel")
+            actions()
+        }
+    }
+}
+
+@AvailableIn(UiAvailability.WORKSHOP_ONLY)
+@Composable
+private fun WorkshopBody(
+    modifier: Modifier, error: String, retry: () -> Unit, compact: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier.widthIn(max = RecordListWidth).fillMaxWidth().uiName("Scroll page")
+        .verticalScroll(rememberScrollState()).padding(if (compact) RecordListPadding else PaddingValues(24.dp)),
+        verticalArrangement = Arrangement.spacedBy(if (compact) RecordListSpacing else 16.dp)) {
+        if (error.isNotBlank()) {
+            Text(error, color = MaterialTheme.colorScheme.error)
+            TaskAction(retry, label = "Try again")
+        }
+        content()
+    }
+}
+
+@AvailableIn(UiAvailability.WORKSHOP_ONLY)
+@Composable
+private fun WorkshopForm(
+    store: WorkshopStore, key: String, initial: JSONObject, fields: List<Pair<String, String>>,
+    choices: Map<String, Pair<String, List<Pair<String, String>>>>, label: String,
+    cancel: () -> Unit, error: String, retry: () -> Unit, submit: (JSONObject) -> Unit,
+) {
     var document by remember(key) { mutableStateOf(runCatching { store.load().drafts[key] }.getOrNull() ?: initial.toString()) }
     var message by remember(key) { mutableStateOf("") }
     val draft = JSONObject(document)
-    fun change(name: String, value: String) { try { val next = JSONObject(document).put(name, value); store.saveDraft(key, next); document = next.toString(); message = "" } catch (_: Exception) { message = "Could not save this draft. Try again before leaving." } }
-    if(message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
-    fields.forEach { (name, title) -> OutlinedTextField(draft.optString(name), { change(name, it.take(if(name in setOf("notes", "text")) 4000 else 160)) }, label = { Text(title) }, minLines = if(name in setOf("notes", "text")) 3 else 1, singleLine = name !in setOf("notes", "text"), modifier = Modifier.fillMaxWidth().semantics { contentDescription = title }) }
-    choices.forEach { (name, choice) -> WorkshopChoice(choice.first, draft.optString(name), choice.second) { change(name, it) } }
-    TaskAction({ submit(JSONObject(document)) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), label = label, primary = true)
+    fun change(name: String, value: String) {
+        try {
+            val next = JSONObject(document).put(name, value)
+            store.saveDraft(key, next)
+            document = next.toString()
+            message = ""
+        } catch (_: Exception) {
+            message = "Could not save this draft. Try again before leaving."
+        }
+    }
+    WorkshopEditor(error, retry, cancel, actions = {
+        EditorAction({ submit(JSONObject(document)) }, label = label, text = "Save", style = EditorActionStyle.Primary)
+    }) {
+        if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
+        fields.forEach { (name, title) ->
+            val multiline = name == "notes" || name == "text"
+            OutlinedTextField(draft.optString(name), { change(name, it.take(if (multiline) 4000 else 160)) },
+                label = { Text(title) }, minLines = if (multiline) 3 else 1, singleLine = !multiline,
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = title })
+        }
+        choices.forEach { (name, choice) ->
+            WorkshopChoice(choice.first, draft.optString(name), choice.second) { change(name, it) }
+        }
+    }
 }

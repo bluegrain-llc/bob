@@ -361,15 +361,15 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
             if (creating) ::cancelCreation else onBack, onUp = if (creating) ::cancelCreation else null)
         RecordListFilter("Filter conversations", filtered, if (creating) null else ({ filtering = true }))
         if (creating) {
-            Column(Modifier.widthIn(max = RecordListWidth).fillMaxWidth().align(Alignment.CenterHorizontally)
+            Column(Modifier.weight(1f).widthIn(max = RecordListWidth).fillMaxWidth().align(Alignment.CenterHorizontally)
                 .padding(RecordListPadding), verticalArrangement = Arrangement.spacedBy(RecordListSpacing)) {
                 OutlinedTextField(title, { title = it.take(160) }, label = { Text("What are we working on?") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(RecordListSpacing)) {
-                    TaskAction(::cancelCreation, label = "Cancel")
-                    TaskAction({ val name = title.trim(); cancelCreation(); onNew(name) },
-                        enabled = title.isNotBlank(), label = "Create", primary = true, icon = R.drawable.ui_check)
-                }
+            }
+            EditorFooter {
+                EditorAction(::cancelCreation, label = "Cancel")
+                EditorAction({ val name = title.trim(); cancelCreation(); onNew(name) },
+                    enabled = title.isNotBlank(), label = "Create", style = EditorActionStyle.Primary)
             }
         } else {
             val sessions = state.sessions.filter { session ->

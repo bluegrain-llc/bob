@@ -56,9 +56,18 @@ import kotlinx.coroutines.*
             }
             if (current.isNotBlank() && current != value) Text("Current VIN: $current. Confirming replaces it in your draft.")
             Text("Save car applies the draft to your saved profile. Existing OBD sessions keep their original identity.", style = MaterialTheme.typography.bodySmall)
-            TaskAction(apply, enabled = VinText.valid(value) && (warning == null || acknowledged), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = if (current.isNotBlank() && current != value) "Replace VIN in draft" else "Use VIN in draft", primary = true)
-            TaskAction(rescan, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Rescan", primary = false)
-            TaskAction(cancel, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Cancel", primary = false)
+        }
+        EditorFooter {
+            EditorAction(cancel, label = "Cancel")
+            EditorAction(rescan, label = "Rescan")
+            val enabled = VinText.valid(value) && (warning == null || acknowledged)
+            if (current.isNotBlank() && current != value) {
+                EditorAction(apply, label = "Replace VIN in draft", text = "Replace VIN", enabled = enabled,
+                    style = EditorActionStyle.Primary)
+            } else {
+                EditorAction(apply, label = "Use VIN in draft", text = "Use VIN", enabled = enabled,
+                    style = EditorActionStyle.Primary)
+            }
         }
     }
 }

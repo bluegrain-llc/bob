@@ -303,14 +303,17 @@ import java.util.UUID
                 }
             }
         }
-        if (editing) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(Modifier.widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                TaskAction(onClick = { drafts.clear(); draftRevision = drafts.revision; editorId = null; status = "" }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp), label = "Cancel", primary = false)
-                TaskAction(onClick = ::save, enabled = loaded && !busy, modifier = Modifier.weight(1f).heightIn(min = 48.dp), label = "Save car", primary = true)
-                if (editingCar != null) TaskAction({ confirmDelete = true }, enabled = !busy,
-                    modifier = Modifier.uiHelp("Review what deleting the car removes.", localConsent = true), label = "Delete car")
+        if (editing) EditorFooter {
+            if (editingCar != null) {
+                EditorAction({ confirmDelete = true }, label = "Delete car", text = "Delete", enabled = !busy,
+                    modifier = Modifier.uiHelp("Review what deleting the car removes.", localConsent = true),
+                    style = EditorActionStyle.Destructive)
+                Spacer(Modifier.weight(1f))
             }
+            EditorAction({ drafts.clear(); draftRevision = drafts.revision; editorId = null; status = "" },
+                label = "Cancel", enabled = !busy)
+            EditorAction(::save, label = "Save car", text = "Save", enabled = loaded && !busy,
+                style = EditorActionStyle.Primary)
         }
     }
 }
