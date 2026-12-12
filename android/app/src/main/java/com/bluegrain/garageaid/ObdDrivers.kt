@@ -2,7 +2,6 @@ package com.bluegrain.garageaid
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.net.IpPrefix
 import android.net.Network
 import android.net.NetworkCapabilities
 import java.net.InetAddress
@@ -77,18 +76,20 @@ internal object ObdDrivers {
         val matches = connectivity.allNetworks.filter { network ->
             connectivity.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true &&
                 connectivity.getLinkProperties(network)?.linkAddresses.orEmpty().any {
-                    it.address.address.size == 4 && IpPrefix(it.address, it.prefixLength).contains(address) && it.address != address &&
-                        isUnicast(address, it.prefixLength)
+                    isUnicastOnLink(address, it.address, it.prefixLength)
                 }
         }
         return matches.singleOrNull() ?: throw ObdTransportException("Connect the phone to the adapter’s Wi-Fi network and check its IPv4 address")
     }
 
-    private fun isUnicast(address: InetAddress, prefix: Int): Boolean {
-        if (prefix >= 31) return true
-        val mask = (1L shl (32 - prefix)) - 1
-        val host = address.address.fold(0L) { n, byte -> n * 256 + (byte.toInt() and 255) } and mask
-        return host != 0L && host != mask
+    internal fun isUnicastOnLink(destination: InetAddress, local: InetAddress, prefix: Int): Boolean {
+        if (destination == local || local.address.size != 4 || destination.address.size != 4 || prefix !in 0..32) return false
+        fun number(address: InetAddress) = address.address.fold(0L) { n, byte -> n * 256 + (byte.toInt() and 255) }
+        val peer = number(destination)
+        val hostMask = (1L shl (32 - prefix)) - 1
+        if (((peer xor number(local)) and hostMask.inv()) != 0L) return false
+        val host = peer and hostMask
+        return prefix >= 31 || host != 0L && host != hostMask
     }
 
     /** Only invoked by an explicit read. Paired inventory does not prove vehicle compatibility. */

@@ -22,8 +22,19 @@ internal class ObdCaptureStore(private val directory: File, private val vehicleS
     fun savedId(capture: JSONObject): String = digest(capture.toString().toByteArray(Charsets.UTF_8))
     fun loadSaved(id: String): JSONObject {
         require(Regex("[a-f0-9]{64}").matches(id)) { "Invalid saved capture" }
-        val bytes = AtomicFile(File(directory, "$id.json")).openRead().use { it.readNBytes(256 * 1024 + 1) }
-        require(bytes.size <= 256 * 1024 && digest(bytes) == id) { "Saved capture could not be verified" }
+        val limit = 256 * 1024
+        val bytes = AtomicFile(File(directory, "$id.json")).openRead().use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val chunk = ByteArray(8192)
+            while (true) {
+                val count = input.read(chunk)
+                if (count < 0) break
+                require(output.size() + count <= limit) { "Saved capture exceeds its size limit" }
+                output.write(chunk, 0, count)
+            }
+            output.toByteArray()
+        }
+        require(digest(bytes) == id) { "Saved capture could not be verified" }
         return JSONObject(bytes.toString(Charsets.UTF_8))
     }
     /** Remove one local capture and its pending alias; upload receipts remain for reconciliation. */

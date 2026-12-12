@@ -74,4 +74,16 @@ class ObdInvestigationTest {
             }
         }
     }
+
+    @Test fun wifiEndpointMustBeOnLinkAndUnicast() {
+        val local = InetAddress.getByName("192.168.0.2")
+        fun matches(destination: String, prefix: Int = 24) =
+            ObdDrivers.isUnicastOnLink(InetAddress.getByName(destination), local, prefix)
+        assertTrue(matches("192.168.0.10"))
+        assertTrue(matches("192.168.0.3", 31))
+        assertFalse(matches("192.168.0.0"))
+        assertFalse(matches("192.168.0.255"))
+        assertFalse(matches("192.168.0.2"))
+        assertFalse(matches("192.168.1.1"))
+    }
 }
