@@ -58,6 +58,12 @@ import com.bluegrain.garageaid.R
 
 internal fun crossFamilyLayout() = R.layout.tablet_garageaid_ui_probe
 EOF
+cat > "$fixture/TabletLayoutProbe.kt" <<'EOF'
+package com.bluegrain.garageaid.ui.tablet
+
+class TabletLayoutProbe(context: android.content.Context, attrs: android.util.AttributeSet?) :
+    android.view.View(context, attrs)
+EOF
 
 cat > "$shared_xml" <<'EOF'
 <View xmlns:android="http://schemas.android.com/apk/res/android"
@@ -70,6 +76,10 @@ cat > "$phone_xml" <<'EOF'
     android:layout_width="match_parent"
     android:layout_height="match_parent">
     <include layout="@layout/tablet_garageaid_ui_probe" />
+    <com.bluegrain.garageaid.ui.tablet.TabletLayoutProbe
+        android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <view class="com.bluegrain.garageaid.ui.tablet.TabletLayoutProbe"
+        android:layout_width="match_parent" android:layout_height="wrap_content" />
 </FrameLayout>
 EOF
 
@@ -86,10 +96,15 @@ for source in CrossFamilyImport SharedWidgetImport SharedAndroidView SharedLayou
         exit 1
     fi
 done
-for layout in "$shared_xml" "$phone_xml"; do
-    if ! grep -F "$layout:" "$report" | grep -E 'Error: .*\[GarageAidNativeLayoutOwnership([[:space:]]|\])'; then
+while read -r layout line message; do
+    if ! grep -F "$layout:$line: Error: $message [GarageAidNativeLayoutOwnership]" "$report"; then
         cat "$log"
-        echo "Missing layout ownership diagnostic for $layout" >&2
+        echo "Missing layout ownership diagnostic for $layout:$line" >&2
         exit 1
     fi
-done
+done <<EOF
+$shared_xml 1 Give the layout a phone_ or tablet_ prefix.
+$phone_xml 4 Reference layouts from the same device family.
+$phone_xml 5 Use custom views from the same device family.
+$phone_xml 7 Use custom views from the same device family.
+EOF

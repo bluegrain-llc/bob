@@ -155,6 +155,7 @@ import java.time.Instant
             val valid=samples.filter { !it.getJSONObject("reading").isNull("value") }
             val selected=valid.firstOrNull { it.getLong("seq")==view.optLong("selected_seq",-1) }
             if(valid.isNotEmpty()) {
+                val cutoff by rememberUpdatedState(rows.last().getLong("seq"))
                 val times=valid.map { Instant.parse(it.getString("observed_at")).toEpochMilli() }
                 val values=valid.map { it.getJSONObject("reading").getDouble("value") }
                 val firstTime=times.min(); val lastTime=times.max()
@@ -165,7 +166,7 @@ import java.time.Instant
                         val index = checkNotNull(ObdPresentation.nearestTimestampIndex(
                             times, firstTime, lastTime, point.x, size.width.toFloat(), 6.dp.toPx()))
                         view.put("selected_seq",valid[index].getLong("seq"))
-                        view.put("cutoff_seq",rows.last().getLong("seq"))
+                        view.put("cutoff_seq",cutoff)
                         store.focus(view); tick++
                     } }) {
                     val inset = 6.dp.toPx()

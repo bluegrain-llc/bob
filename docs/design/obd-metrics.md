@@ -1,7 +1,7 @@
 # Native OBD metrics
 
-The native metrics workspace opens from **Diagnostics → Metrics**, Devices,
-or **Metrics** on a saved OBD conversation view.
+Open the native metrics workspace from **Diagnostics → Metrics** or from
+**Metrics** on a saved OBD conversation view.
 
 Selected metrics is an account-private ordered dashboard. Choose metrics opens
 the 24 standard OBD metrics currently decoded by GarageAid; a vehicle may support

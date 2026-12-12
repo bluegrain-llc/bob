@@ -3920,7 +3920,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/definitions/phone/obddatabody/dynamic-over-time~6992cd2e968b",
+      "path": "/diagnostics/definitions/phone/obddatabody/dynamic-over-time~ff7265376ffc",
       "name": "{dynamic} over time",
       "type": "definition",
       "widget_type": "graph",
@@ -3928,12 +3928,12 @@
       "open_path": "/diagnostics",
       "mounted": false,
       "source": "ui/phone/ObdDataView.kt",
-      "definition_id": "6992cd2e968b",
+      "definition_id": "ff7265376ffc",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/diagnostics/definitions/phone/obddatabody/seq-selected_seq~d13c92b5b947",
+      "path": "/diagnostics/definitions/phone/obddatabody/seq-selected_seq~efdaaafdbae0",
       "name": "seq / selected_seq",
       "type": "definition",
       "widget_type": "gesture",
@@ -3941,7 +3941,7 @@
       "open_path": "/diagnostics",
       "mounted": false,
       "source": "ui/phone/ObdDataView.kt",
-      "definition_id": "d13c92b5b947",
+      "definition_id": "efdaaafdbae0",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -19065,7 +19065,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/definitions/tablet/obddatabody/dynamic-over-time~6992cd2e968b",
+      "path": "/diagnostics/definitions/tablet/obddatabody/dynamic-over-time~ff7265376ffc",
       "name": "{dynamic} over time",
       "type": "definition",
       "widget_type": "graph",
@@ -19073,12 +19073,12 @@
       "open_path": "/diagnostics",
       "mounted": false,
       "source": "ui/tablet/ObdDataView.kt",
-      "definition_id": "6992cd2e968b",
+      "definition_id": "ff7265376ffc",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/definitions/tablet/obddatabody/seq-selected_seq~d13c92b5b947",
+      "path": "/diagnostics/definitions/tablet/obddatabody/seq-selected_seq~efdaaafdbae0",
       "name": "seq / selected_seq",
       "type": "definition",
       "widget_type": "gesture",
@@ -19086,7 +19086,7 @@
       "open_path": "/diagnostics",
       "mounted": false,
       "source": "ui/tablet/ObdDataView.kt",
-      "definition_id": "d13c92b5b947",
+      "definition_id": "efdaaafdbae0",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },

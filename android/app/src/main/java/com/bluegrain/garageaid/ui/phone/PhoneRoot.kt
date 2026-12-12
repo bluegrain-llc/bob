@@ -141,7 +141,7 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
     LaunchedEffect(state.navigationRequest) {
         state.navigationRequest?.let { request ->
             if ((request.viewRevision == null || request.viewRevision == prefs.appViewRevision) && (request.explicit || !protected)) {
-                if (request.destination == "obd-guide") { ObdGuide.invite(prefs.accountKey); navigate("obd-connection") }
+                if (request.destination == "obd-guide") { ObdGuide.invite(prefs); navigate("obd-connection") }
                 else navigate(request.destination)
             }
             GarageAidRuntime.state.update { if(it.navigationRequest?.id == request.id) it.copy(navigationRequest = null) else it }

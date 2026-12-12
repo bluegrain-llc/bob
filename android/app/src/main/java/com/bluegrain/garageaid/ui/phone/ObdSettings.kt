@@ -33,6 +33,7 @@ import org.json.JSONObject
         finally { selectionLoaded = true }
     }
     var adapterRevision by remember(account) { mutableIntStateOf(0) }
+    val viewRevision = prefs.appViewRevision
     val workshop = UiAvailability.WORKSHOP_ONLY.allows(prefs.appView)
     var adapterOpen by rememberSaveable(account, workshop) { mutableStateOf(!workshop) }
     LaunchedEffect(registryRequested) {
@@ -41,8 +42,8 @@ import org.json.JSONObject
             consumeRegistryRequest()
         }
     }
-    LaunchedEffect(account, ObdGuide.invitationRevision) {
-        if (workshop && ObdGuide.requested(account) && prefs.selectedWorkshopAdapter.isNotBlank()) adapterOpen = true
+    LaunchedEffect(account, viewRevision, ObdGuide.invitationRevision) {
+        if (workshop && ObdGuide.requested(prefs) && prefs.selectedWorkshopAdapter.isNotBlank()) adapterOpen = true
     }
     if (workshop) remember(account) { prefs.migrateWorkshopAdapter(); true }
     if (workshop && !adapterOpen) {
@@ -50,13 +51,13 @@ import org.json.JSONObject
         return
     }
     val adapterScope = prefs.obdScope
-    val connection = remember(adapterScope, adapterRevision) { ObdConnectionState(context, prefs, scope) }
+    val connection = remember(adapterScope, adapterRevision, viewRevision) { ObdConnectionState(context, prefs, scope) }
     val tick = readinessRevision()
     var evidence by rememberSaveable(adapterScope) { mutableStateOf(false) }
     var readings by rememberSaveable(adapterScope) { mutableStateOf(false) }
     val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     LaunchedEffect(connection, ObdGuide.invitationRevision) {
-        if (ObdGuide.requested(account)) { readings = false; evidence = false }
+        if (ObdGuide.requested(prefs)) { readings = false; evidence = false }
     }
     LaunchedEffect(tick, connection) { connection.refresh() }
     DisposableEffect(connection) {
@@ -66,7 +67,7 @@ import org.json.JSONObject
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(connection, lifecycle, readings, evidence) {
         fun sync() {
-            if (!readings && !evidence && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) ObdGuide.attach(account, connection)
+            if (!readings && !evidence && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) ObdGuide.attach(prefs, connection)
             else ObdGuide.detach(connection)
         }
         val observer = androidx.lifecycle.LifecycleEventObserver { _, _ -> sync() }

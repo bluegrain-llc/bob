@@ -28,8 +28,11 @@ class NativeSurfaceTest(unittest.TestCase):
             Path("docs/previews/renamed.png"): b"retired browser atlas fixture",
             Path("docs/previews/review.md"): b"retired browser review without a serving link",
             Path("docs/previews/pages.js"): b"globalThis.browserPages = [];",
+            Path("docs/previews/renamed.txt"): b"retired browser atlas fixture",
         }
-        digests = {hashlib.sha256(content).hexdigest() for content in fixtures.values()}
+        digests = {}
+        for content in fixtures.values():
+            digests.setdefault(len(content), set()).add(hashlib.sha256(content).hexdigest())
         with tempfile.TemporaryDirectory() as directory, patch("check_native_ui.RETIRED_DIGESTS", digests):
             root = Path(directory)
             for name, content in {**fixtures, NATIVE_ATLAS: fixtures[Path("docs/previews/renamed.png")]}.items():

@@ -85,7 +85,10 @@ internal object ObdTelemetryActions {
             .put("metric_dashboard", ObdMetricPreferences(context,prefs.accountKey).context())
     }
     suspend fun execute(context: Context,prefs: GarageAidPreferences,dialog: String,name: String,args: JSONObject,
-        createRecordingDialog: Boolean = false, viewRevision: Long = prefs.appViewRevision): JSONObject =
+        createRecordingDialog: Boolean = false, viewRevision: Long = prefs.appViewRevision,
+        loadWorkingVehicle: suspend () -> ObdVehicle? = {
+            withContext(Dispatchers.IO) { VehicleStore(context,prefs.accountKey).workingVehicle(prefs) }
+        }): JSONObject =
         ObdTelemetry(context,prefs.accountKey).use { store ->
         if (name == "obd.query") {
             val id = args.getString("session_id")
@@ -108,7 +111,7 @@ internal object ObdTelemetryActions {
         val supplied=args.optString("session_id").takeIf { it.isNotBlank() }
         val newAcquisition = name == "obd.read" || name == "obd.monitor" && args.optString("operation") == "start"
         val car = if (newAcquisition && ObdMonitoringService.active.value == null) try {
-            withContext(Dispatchers.IO) { VehicleStore(context,prefs.accountKey).workingVehicle(prefs) }
+            loadWorkingVehicle()
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
             GarageAidRuntime.status("Saved cars could not be loaded. This OBD session will remain unassigned.")

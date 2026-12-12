@@ -10,6 +10,7 @@ import com.android.tools.lint.detector.api.Severity;
 import com.android.tools.lint.detector.api.XmlContext;
 import org.w3c.dom.Attr;
 import org.w3c.dom.Document;
+import org.w3c.dom.Element;
 
 import java.util.Collection;
 import java.util.List;
@@ -28,9 +29,20 @@ public final class NativeUiLayoutDetector extends ResourceXmlDetector {
     @Override
     public void visitDocument(XmlContext context, Document document) {
         if (context.getProject().isLibrary()) return;
-        if (UiBoundaryRules.layoutFamily(context.file.getName()).isEmpty()) {
+        String family = UiBoundaryRules.layoutFamily(context.file.getName());
+        if (family.isEmpty()) {
             var root = document.getDocumentElement();
             context.report(ISSUE, root, context.getLocation(root), "Give the layout a phone_ or tablet_ prefix.");
+        }
+        var elements = document.getElementsByTagName("*");
+        for (int index = 0; index < elements.getLength(); index++) {
+            Element element = (Element) elements.item(index);
+            String viewClass = element.getTagName();
+            if (viewClass.equals("view")) viewClass = element.getAttribute("class");
+            String viewFamily = UiBoundaryRules.family(viewClass);
+            if (!viewFamily.isEmpty() && !family.equals(viewFamily)) {
+                context.report(ISSUE, element, context.getLocation(element), "Use custom views from the same device family.");
+            }
         }
     }
 

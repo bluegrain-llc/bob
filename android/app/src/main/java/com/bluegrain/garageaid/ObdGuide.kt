@@ -7,20 +7,25 @@ import org.json.JSONObject
 
 /** A foreground guide is the only authority for AI navigation. Never create a second hardware owner. */
 internal object ObdGuide {
-    private data class Host(val account: String, val connection: ObdConnectionState)
+    private data class GuideScope(val adapter: String, val viewRevision: Long)
+    private data class Host(val scope: GuideScope, val connection: ObdConnectionState)
     private var host: Host? = null
-    private var invitation: String? = null
+    private var invitation: GuideScope? = null
     var invitationRevision by mutableIntStateOf(0); private set
-    fun requested(account: String) = invitation == account
-    fun invite(account: String) {
-        invitation = account
+    private fun scope(prefs: GarageAidPreferences) = GuideScope(prefs.obdScope, prefs.appViewRevision)
+    fun requested(prefs: GarageAidPreferences) = invitation == scope(prefs)
+    fun invite(prefs: GarageAidPreferences) {
+        val scope = scope(prefs)
+        invitation = scope
         invitationRevision++
-        host?.takeIf { it.account == account }?.let { it.connection.guideExpanded = true; invitation = null }
+        host?.takeIf { it.scope == scope }?.let { it.connection.guideExpanded = true; invitation = null }
     }
-    fun attach(account: String, connection: ObdConnectionState) {
-        if (host?.connection !== connection) host?.connection?.invalidateGuideOwnership()
-        host = Host(account, connection)
-        if (invitation == account) { connection.guideExpanded = true; invitation = null }
+    fun attach(prefs: GarageAidPreferences, connection: ObdConnectionState) {
+        val scope = scope(prefs)
+        if (host?.connection !== connection || host?.scope != scope) host?.connection?.invalidateGuideOwnership()
+        host = Host(scope, connection)
+        if (invitation == scope) connection.guideExpanded = true
+        invitation = null
     }
     fun detach(connection: ObdConnectionState) {
         if (host?.connection === connection) {
@@ -29,10 +34,10 @@ internal object ObdGuide {
         }
     }
     suspend fun snapshot(prefs: GarageAidPreferences): JSONObject? = withContext(Dispatchers.Main.immediate) {
-        host?.takeIf { it.account == prefs.accountKey }?.connection?.guideSnapshot()
+        host?.takeIf { it.scope == scope(prefs) }?.connection?.guideSnapshot()
     }
     suspend fun execute(prefs: GarageAidPreferences, id: String, arguments: JSONObject): JSONObject = withContext(Dispatchers.Main.immediate) {
-        val connection = checkNotNull(host?.takeIf { it.account == prefs.accountKey }?.connection) {
+        val connection = checkNotNull(host?.takeIf { it.scope == scope(prefs) }?.connection) {
             "Open the dongle guide in the foreground, then ask again. No action was taken."
         }
         connection.guideAction(id, arguments)

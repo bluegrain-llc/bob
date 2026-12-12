@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Keep GarageAid UI and review surfaces native."""
 import hashlib
+from collections import defaultdict
 from pathlib import Path
 import re
 import subprocess
@@ -13,11 +14,10 @@ SERVING_COMMAND = re.compile(r"(?:http\.server|serve)\b[^\n]*\bdesign(?:\b|/)|ht
 
 
 # Recognize retired artifacts even if their paths or names change.
-RETIRED_DIGESTS = {
-    line.split(maxsplit=1)[0]
-    for line in Path(__file__).with_name("retired-native-ui-surface-sha256.txt").read_text(encoding="utf-8").splitlines()
-}
-RETIRED_ARTIFACT_SUFFIXES = {".js", ".mjs", ".cjs", ".md", ".json", ".png", ".jpg", ".jpeg", ".webp", ".gif"}
+RETIRED_DIGESTS = defaultdict(set)
+for line in Path(__file__).with_name("retired-native-ui-surface-sha256.txt").read_text(encoding="utf-8").splitlines():
+    size, digest, _ = line.split(maxsplit=2)
+    RETIRED_DIGESTS[int(size)].add(digest)
 NATIVE_ATLAS = Path("android/app/src/main/res/drawable-nodpi/setup_atlas.png")
 
 
@@ -28,8 +28,9 @@ def violations(root, paths):
             continue
         if path.parts[0] in {"design", ".impeccable"} or path.suffix.lower() in BROWSER_SUFFIXES:
             yield f"{path}: GarageAid UI must use native Android source and captures."
-        elif (path.suffix.lower() in RETIRED_ARTIFACT_SUFFIXES and path != NATIVE_ATLAS
-                and hashlib.sha256(file.read_bytes()).hexdigest() in RETIRED_DIGESTS):
+        elif path != NATIVE_ATLAS and (digests := RETIRED_DIGESTS.get(file.stat().st_size)) and (
+            hashlib.sha256(file.read_bytes()).hexdigest() in digests
+        ):
             yield f"{path}: remove the relocated browser artifact."
         elif path.suffix.lower() in {".js", ".mjs", ".cjs", ".ts"} and BROWSER_SCRIPT.search(file.read_text(encoding="utf-8")):
             yield f"{path}: browser UI scripts do not belong in GarageAid."

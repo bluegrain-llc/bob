@@ -159,11 +159,8 @@ def definitions(text, page, filename):
             if (condition[:6] == ['UiAvailability', '.', 'WORKSHOP_ONLY', '.', 'allows', '(']
                     and condition[-1:] == [')'] and condition[6:-1] in (['view'], ['prefs', '.', 'appView'])):
                 start = condition_end + 1
-                end = paired(ts, start) if ts[start].value == '{' else next(
-                    (j for j in range(start, len(ts) - 1) if ts[j + 1].start >= text.find('\n', ts[start].start)),
-                    len(ts) - 1,
-                )
-                workshop_ranges.append((ts[start].start, ts[end].end))
+                if start < len(ts) and ts[start].value == '{':
+                    workshop_ranges.append((ts[start].start, ts[paired(ts, start)].end))
     seen = {}
     for i, token in enumerate(ts[:-1]):
         enclosing = [r for r in regions if r[0] <= token.start < r[1]]

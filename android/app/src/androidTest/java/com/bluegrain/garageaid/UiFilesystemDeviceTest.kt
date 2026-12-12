@@ -19,7 +19,12 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.*
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -138,6 +143,7 @@ class UiFilesystemDeviceTest {
                 val digest = CarKnowledgeStore.sha(account.toByteArray())
                 File(context.filesDir, "workshop/$digest.json").delete()
                 File(context.filesDir, "vehicles/$digest").deleteRecursively()
+                context.deleteDatabase("obd-stream-${account.take(24)}.db")
             }
             server.shutdown()
         }
@@ -601,6 +607,59 @@ class UiFilesystemDeviceTest {
                 }
             }
         }
+    }
+
+    @Test fun pendingWorkshopAdapterGuideDoesNotOpenInPersonal() = fixture { prefs, _ ->
+        instrumentation.runOnMainSync {
+            prefs.appView = AppView.WORKSHOP
+            assertTrue(prefs.selectedWorkshopAdapter.isBlank())
+            GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(
+                navigationRequest = NavigationRequest("obd-guide", viewRevision = prefs.appViewRevision))
+        }
+        await { UiFilesystem.summary(prefs).getString("current_path") == "/diagnostics/adapter/registered" }
+        instrumentation.runOnMainSync {
+            assertTrue(ObdGuide.requested(prefs))
+            prefs.appView = AppView.PERSONAL
+            assertFalse(ObdGuide.requested(prefs))
+        }
+    }
+
+    @Test fun adapterReadRechecksViewAfterLoadingTheWorkingCar() = fixture { prefs, _ ->
+        runBlocking {
+            withTimeout(8_000) {
+                val loading = CompletableDeferred<Unit>()
+                val resume = CompletableDeferred<Unit>()
+                val result = async(Dispatchers.Main.immediate) {
+                    runCatching {
+                        ObdTelemetryActions.execute(context, prefs, UUID.randomUUID().toString(),
+                            "obd.read", JSONObject(), loadWorkingVehicle = {
+                                loading.complete(Unit)
+                                resume.await()
+                                null
+                            })
+                    }
+                }
+                loading.await()
+                withContext(Dispatchers.Main.immediate) { prefs.appView = AppView.WORKSHOP }
+                resume.complete(Unit)
+                assertEquals("The app view changed. Review the adapter before starting a read.",
+                    result.await().exceptionOrNull()?.message)
+                assertFalse(ObdMonitoringService.sourceBusy)
+            }
+        }
+    }
+
+    @Test fun tabletRestoresTheExactRecordingOpenedByThePhoneActivityRoute() = fixture { prefs, activity ->
+        org.junit.Assume.assumeFalse(context.usesPhoneActivities())
+        val id = ObdTelemetry(context, prefs.accountKey).use { store ->
+            store.create(UUID.randomUUID().toString()).also { store.state(it, "complete") }
+        }
+        val item = ActivityStatus(PhoneActivity.OBD, ActivityPhase.STOPPED, id)
+        fun recordingIsOpen() = UiFilesystem.summary(prefs).getString("current_path").endsWith("/sessions/$id")
+        instrumentation.runOnMainSync { activity.openActivity(item) }
+        await { recordingIsOpen() }
+        instrumentation.runOnMainSync { activity.recreate() }
+        await { activity.isDestroyed && recordingIsOpen() }
     }
 
     @Test fun phoneStatusOpensBluetoothControlsAndShowsTheTerminalState() = fixture { prefs,_ ->
