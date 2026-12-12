@@ -201,7 +201,6 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                             ObdMetricsWorkspace(prefs, initialSession = openedObdSession, dismiss = ::goBack)
                         }
                         "obd-connection" -> ObdSettings(prefs, ::goBack, { navigate("vehicles") },
-                            openBluetooth = if (phoneActivities) ({ navigate("obd-bluetooth") }) else null,
                             registryRequested = registryRequested, consumeRegistryRequest = { registryRequested = false })
                         "obd-bluetooth" -> PhoneBluetoothPage(prefs, ::goBack, { navigate("obd-connection") })
                         "voice-check", "camera-recovery", "connections" -> SettingSheet(page, state, ::goBack)

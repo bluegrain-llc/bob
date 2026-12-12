@@ -391,6 +391,37 @@ class UiFilesystemDeviceTest {
         assertNull(ObdMonitoringService.active.value)
     }
 
+    @Test fun bluetoothDetailsExposeTheSelectedAddressWithoutExtraRows() = fixture { prefs, _ ->
+        fun verifyDetails(address: String, profileDetail: String) {
+            assertTrue(act(prefs, "Connection").getBoolean("accepted"))
+            await { UiFilesystem.summary(prefs).getString("current_path") == "/diagnostics/adapter/details" }
+            val (page, selected) = widget(prefs, "Selected adapter", "button")
+            assertTrue(selected.toString(), selected.getString("description").contains(address))
+            assertFalse(entries(page).any {
+                it.optBoolean("mounted") && it.optString("name") in setOf("Bluetooth address", "Bluetooth connection", "Supported profile")
+            })
+            assertEquals("Collapsed", widget(prefs, "Device package", "button").second.getString("state"))
+            assertTrue(act(prefs, "Device package").getBoolean("accepted"))
+            assertEquals("Expanded", widget(prefs, "Device package", "button").second.getString("state"))
+            assertTrue(entries(listing(prefs)).any { it.optBoolean("mounted") && it.optString("name").contains(profileDetail) })
+        }
+
+        prefs.applyObdConnection(DongleDraft(adapter = "Personal adapter", address = "11:22:33:44:55:66"))
+        assertTrue(call(prefs, request("open", "/diagnostics")).getBoolean("opened"))
+        assertTrue(act(prefs, "Adapter").getBoolean("accepted"))
+        verifyDetails("11:22:33:44:55:66", "Bluetooth Serial Port Profile")
+
+        instrumentation.runOnMainSync {
+            prefs.appView = AppView.WORKSHOP
+            prefs.registerWorkshopAdapter("Workshop adapter")
+            prefs.applyObdConnection(DongleDraft(transport = "ble", adapter = "CX", address = "AA:BB:CC:DD:EE:FF"))
+        }
+        assertTrue(call(prefs, request("open", "/diagnostics/adapter/registered")).getBoolean("opened"))
+        checkNotNull(device.wait(Until.findObject(By.text("Workshop adapter").pkg(context.packageName)), 8_000)).click()
+        await { UiFilesystem.summary(prefs).getString("current_path") == "/diagnostics/adapter/overview" }
+        verifyDetails("AA:BB:CC:DD:EE:FF", "OBDLink CX only")
+    }
+
     @Test fun workshopAvailabilitySurvivesTouchSwitchesRestorationAndStaleAiRequests() = fixture { prefs, activity ->
         val expectedFamily = InstrumentationRegistry.getArguments().getString("nativeUiFamily")
         if (expectedFamily != null) {

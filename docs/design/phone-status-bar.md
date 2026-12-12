@@ -92,7 +92,7 @@ AI navigation; a deliberate status tap is explicit user navigation.
   Start recording / Stop recording and the existing monitoring controls. Start
   is unavailable without a verified connection. Stopping a recording need not
   disconnect the adapter. Saved readings remain a regular destination.
-- **Bluetooth:** Home → Diagnostics → Bluetooth connection. Reuse its connection UI. Show
+- **Bluetooth:** The Bluetooth activity item in Diagnostics opens the connection controls. Show
   phone radio state, selected adapter, connection state and last verification.
   Connect/Disconnect changes the selected connection. If it carries a recording,
   confirm “Stop recording and disconnect?” before a user-requested disconnect.
@@ -152,10 +152,9 @@ Physical Bluetooth and camera verification and TalkBack qualification remain sep
 ## Android implementation
 
 The phone shell uses the existing Diagnostics → Metrics workspace for OBD data.
-Diagnostics → Adapter → Connection → Bluetooth connection controls the selected adapter.
-In Workshop, open a registration from Diagnostics → Adapters first. The Bluetooth
-item appears inside Diagnostics and follows GarageAid's actual link. A paired device alone does
-not show Connected. The adapter page can open an idle link without requesting
+The Bluetooth activity item appears inside Diagnostics and opens controls for
+GarageAid's actual link. Select the active Workshop adapter in Diagnostics →
+Adapters. A paired device alone does not show Connected. The Bluetooth controls can open an idle link without requesting
 vehicle data. Diagnostic reads take ownership of the transport and release it
 when the read ends. A phone Bluetooth recording interrupted after its link opens
 keeps partial readings and requires a new explicit start.
