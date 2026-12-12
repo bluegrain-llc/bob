@@ -43,17 +43,22 @@ import androidx.compose.ui.unit.dp
     WorkspaceUpHandler(if (adding) ::cancelRegistration else null)
     if (adding) {
         UiLocation("$registryPath/register", "Register adapter", "Name a workshop adapter, then configure its connection.")
-        DongleScaffold("Register adapter", ::cancelRegistration, contentTopPadding = 24.dp, footer = {
-            DongleAction("Register adapter", name.isNotBlank() && !busy, icon = R.drawable.ui_check) {
-                select { prefs.registerWorkshopAdapter(name) }
+        Column(Modifier.fillMaxSize()) {
+            PageBar("Register adapter", ::cancelRegistration)
+            Column(Modifier.weight(1f).widthIn(max = RecordListWidth).fillMaxWidth().align(Alignment.CenterHorizontally)
+                .verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text("Use a name that identifies the adapter in your workshop.")
+                OutlinedTextField(name, { name = it.take(80); error = "" }, label = { Text("Adapter name") },
+                    supportingText = { Text("For example, Lift 2 Bluetooth") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (busy) DongleNote("Stop the active vehicle recording before registering an adapter.")
+                if (error.isNotBlank()) DongleNote(error, error = true)
             }
-        }) {
-            Text("Use a name that identifies the adapter in your workshop.")
-            OutlinedTextField(name, { name = it.take(80); error = "" }, label = { Text("Adapter name") },
-                supportingText = { Text("For example, Lift 2 Bluetooth") },
-                singleLine = true, modifier = Modifier.fillMaxWidth())
-            if (busy) DongleNote("Stop the active vehicle recording before registering an adapter.")
-            if (error.isNotBlank()) DongleNote(error, error = true)
+            EditorFooter {
+                EditorAction(::cancelRegistration, label = "Cancel")
+                EditorAction({ select { prefs.registerWorkshopAdapter(name) } }, label = "Register adapter",
+                    text = "Register", enabled = name.isNotBlank() && !busy, style = EditorActionStyle.Primary)
+            }
         }
     } else {
         if (filtering) RecordSearchDialog("Filter adapters", "Name, connection type or address", query, { filtering = false }) {

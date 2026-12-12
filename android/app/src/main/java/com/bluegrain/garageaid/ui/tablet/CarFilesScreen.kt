@@ -137,7 +137,7 @@ import kotlinx.coroutines.*
                 if (error) Text(status, color = MaterialTheme.colorScheme.error)
             }
         },
-        confirmButton = { TaskAction({
+        confirmButton = { EditorAction({
             busy = true
             scope.launch {
                 try {
@@ -147,8 +147,8 @@ import kotlinx.coroutines.*
                 } catch (e: Exception) { currentCoroutineContext().ensureActive(); error = true; status = "Could not save the note. Your text is kept; try again." }
                 finally { busy = false; revision++ }
             }
-        }, enabled = !busy, label = "Save note", primary = false) },
-        dismissButton = { TaskAction({ noteId = null }, enabled = !busy, label = "Cancel", primary = false) },
+        }, enabled = !busy, label = "Save note", text = "Save", style = EditorActionStyle.Primary) },
+        dismissButton = { EditorAction({ noteId = null }, enabled = !busy, label = "Cancel") },
     )
     Column(Modifier.fillMaxSize()) {
         PageBar(if (fileId == null) "Car files" else "Car file", ::up, onUp = ::up, actions = if (fileId == null) ({

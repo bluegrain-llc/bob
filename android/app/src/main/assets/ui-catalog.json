@@ -42,6 +42,11 @@
       "widgets": 2
     },
     {
+      "source": "ui/phone/EditorFooter.kt",
+      "page": "/shared",
+      "widgets": 0
+    },
+    {
       "source": "ui/phone/GarageAidUi.kt",
       "page": "/shared",
       "widgets": 26
@@ -149,7 +154,7 @@
     {
       "source": "ui/phone/VinEntryScreen.kt",
       "page": "/cars",
-      "widgets": 11
+      "widgets": 13
     },
     {
       "source": "ui/phone/VoiceCheck.kt",
@@ -159,12 +164,12 @@
     {
       "source": "ui/phone/WorkbenchUi.kt",
       "page": "/worklog",
-      "widgets": 52
+      "widgets": 53
     },
     {
       "source": "ui/phone/WorkshopAdapters.kt",
       "page": "/diagnostics/adapter/registered",
-      "widgets": 11
+      "widgets": 12
     },
     {
       "source": "ui/tablet/AppStorageUi.kt",
@@ -205,6 +210,11 @@
       "source": "ui/tablet/DialogNavigation.kt",
       "page": "/shared",
       "widgets": 2
+    },
+    {
+      "source": "ui/tablet/EditorFooter.kt",
+      "page": "/shared",
+      "widgets": 0
     },
     {
       "source": "ui/tablet/GarageAidUi.kt",
@@ -309,7 +319,7 @@
     {
       "source": "ui/tablet/VinEntryScreen.kt",
       "page": "/cars",
-      "widgets": 11
+      "widgets": 13
     },
     {
       "source": "ui/tablet/VoiceCheck.kt",
@@ -319,12 +329,12 @@
     {
       "source": "ui/tablet/WorkbenchUi.kt",
       "page": "/worklog",
-      "widgets": 52
+      "widgets": 53
     },
     {
       "source": "ui/tablet/WorkshopAdapters.kt",
       "page": "/diagnostics/adapter/registered",
-      "widgets": 11
+      "widgets": 12
     }
   ],
   "definitions": [
@@ -836,7 +846,7 @@
       "family": "phone"
     },
     {
-      "path": "/cars/definitions/phone/carfilesscreen/file-note-optional~87e374a00b27",
+      "path": "/cars/definitions/phone/carfilesscreen/file-note-optional~8bc58943a230",
       "name": "File note (optional)",
       "type": "definition",
       "widget_type": "page",
@@ -844,7 +854,7 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/phone/CarFilesScreen.kt",
-      "definition_id": "87e374a00b27",
+      "definition_id": "8bc58943a230",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -875,7 +885,7 @@
       "family": "phone"
     },
     {
-      "path": "/cars/definitions/phone/carfilesscreen/save-note~190a0cd23533",
+      "path": "/cars/definitions/phone/carfilesscreen/save-note~e426b925a14d",
       "name": "Save note",
       "type": "definition",
       "widget_type": "button",
@@ -883,12 +893,12 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/phone/CarFilesScreen.kt",
-      "definition_id": "190a0cd23533",
+      "definition_id": "e426b925a14d",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/cars/definitions/phone/carfilesscreen/cancel~881624da553a",
+      "path": "/cars/definitions/phone/carfilesscreen/cancel~183ab7c47268",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -896,7 +906,7 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/phone/CarFilesScreen.kt",
-      "definition_id": "881624da553a",
+      "definition_id": "183ab7c47268",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -1421,7 +1431,7 @@
       "family": "phone"
     },
     {
-      "path": "/library/conversations/definitions/phone/dialogs/cancel~57dd2d9381c3",
+      "path": "/library/conversations/definitions/phone/dialogs/cancel~964e931c12a4",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -1429,12 +1439,12 @@
       "open_path": "/library/conversations",
       "mounted": false,
       "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "57dd2d9381c3",
+      "definition_id": "964e931c12a4",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/library/conversations/definitions/phone/dialogs/create~94fb267d240f",
+      "path": "/library/conversations/definitions/phone/dialogs/create~9aff29b73da2",
       "name": "Create",
       "type": "definition",
       "widget_type": "button",
@@ -1442,7 +1452,7 @@
       "open_path": "/library/conversations",
       "mounted": false,
       "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "94fb267d240f",
+      "definition_id": "9aff29b73da2",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -7700,33 +7710,7 @@
       "family": "phone"
     },
     {
-      "path": "/cars/definitions/phone/vehiclesscreen/cancel~0d98c00021dd",
-      "name": "Cancel",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Cancel. Native button in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "ui/phone/VehiclesScreen.kt",
-      "definition_id": "0d98c00021dd",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/cars/definitions/phone/vehiclesscreen/save-car~f43bf83c037c",
-      "name": "Save car",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Save car. Native button in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "ui/phone/VehiclesScreen.kt",
-      "definition_id": "f43bf83c037c",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/cars/definitions/phone/vehiclesscreen/delete-car~88706f427a2e",
+      "path": "/cars/definitions/phone/vehiclesscreen/delete-car~251162033baa",
       "name": "Delete car",
       "type": "definition",
       "widget_type": "button",
@@ -7734,7 +7718,33 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/phone/VehiclesScreen.kt",
-      "definition_id": "88706f427a2e",
+      "definition_id": "251162033baa",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/cars/definitions/phone/vehiclesscreen/cancel~7acfa26177bb",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/phone/VehiclesScreen.kt",
+      "definition_id": "7acfa26177bb",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/cars/definitions/phone/vehiclesscreen/save-car~0b8f789ae1ad",
+      "name": "Save car",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Save car. Native button in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/phone/VehiclesScreen.kt",
+      "definition_id": "0b8f789ae1ad",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -7804,20 +7814,7 @@
       "family": "phone"
     },
     {
-      "path": "/cars/definitions/phone/vinreview/rescan~c600308c91f1",
-      "name": "Rescan",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Rescan. Native button in VinReview; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "ui/phone/VinEntryScreen.kt",
-      "definition_id": "c600308c91f1",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/cars/definitions/phone/vinreview/cancel~270ad5712830",
+      "path": "/cars/definitions/phone/vinreview/cancel~bca199c2e740",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -7825,7 +7822,46 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/phone/VinEntryScreen.kt",
-      "definition_id": "270ad5712830",
+      "definition_id": "bca199c2e740",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/cars/definitions/phone/vinreview/rescan~19bc73a89d0d",
+      "name": "Rescan",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Rescan. Native button in VinReview; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/phone/VinEntryScreen.kt",
+      "definition_id": "19bc73a89d0d",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/cars/definitions/phone/vinreview/replace-vin-in-draft~8e11661a58a4",
+      "name": "Replace VIN in draft",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Replace VIN in draft. Native button in VinReview; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/phone/VinEntryScreen.kt",
+      "definition_id": "8e11661a58a4",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/cars/definitions/phone/vinreview/use-vin-in-draft~1f2361824f3c",
+      "name": "Use VIN in draft",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Use VIN in draft. Native button in VinReview; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/phone/VinEntryScreen.kt",
+      "definition_id": "1f2361824f3c",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -8220,15 +8256,54 @@
       "family": "phone"
     },
     {
-      "path": "/worklog/definitions/phone/workshopscreen/try-again~854d50408253",
-      "name": "Try again",
+      "path": "/worklog/definitions/phone/workshopscreen/save-job-status~20e848640750",
+      "name": "Save job status",
       "type": "definition",
       "widget_type": "button",
-      "description": "Try again. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "description": "Save job status. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "854d50408253",
+      "definition_id": "20e848640750",
+      "availability": "WORKSHOP_ONLY",
+      "family": "phone"
+    },
+    {
+      "path": "/clients/definitions/phone/workshopscreen/link-car~f0851b9e4ae2",
+      "name": "Link car",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Link car. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/clients",
+      "mounted": false,
+      "source": "ui/phone/WorkbenchUi.kt",
+      "definition_id": "f0851b9e4ae2",
+      "availability": "WORKSHOP_ONLY",
+      "family": "phone"
+    },
+    {
+      "path": "/worklog/definitions/phone/workshopscreen/car~3686db4c9586",
+      "name": "Car",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "Car. Native choice in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "ui/phone/WorkbenchUi.kt",
+      "definition_id": "3686db4c9586",
+      "availability": "WORKSHOP_ONLY",
+      "family": "phone"
+    },
+    {
+      "path": "/clients/definitions/phone/workshopscreen/add-a-new-car~bce2fa0ffac0",
+      "name": "Add a new car",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Add a new car. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/clients",
+      "mounted": false,
+      "source": "ui/phone/WorkbenchUi.kt",
+      "definition_id": "bce2fa0ffac0",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -8307,45 +8382,6 @@
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
       "definition_id": "345c19b56206",
-      "availability": "WORKSHOP_ONLY",
-      "family": "phone"
-    },
-    {
-      "path": "/worklog/definitions/phone/workshopscreen/car~3686db4c9586",
-      "name": "Car",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "Car. Native choice in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/worklog",
-      "mounted": false,
-      "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "3686db4c9586",
-      "availability": "WORKSHOP_ONLY",
-      "family": "phone"
-    },
-    {
-      "path": "/clients/definitions/phone/workshopscreen/link-car~44c08763357b",
-      "name": "Link car",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Link car. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/clients",
-      "mounted": false,
-      "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "44c08763357b",
-      "availability": "WORKSHOP_ONLY",
-      "family": "phone"
-    },
-    {
-      "path": "/clients/definitions/phone/workshopscreen/add-a-new-car~bce2fa0ffac0",
-      "name": "Add a new car",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Add a new car. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/clients",
-      "mounted": false,
-      "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "bce2fa0ffac0",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -8441,20 +8477,7 @@
       "family": "phone"
     },
     {
-      "path": "/worklog/definitions/phone/workshopscreen/save-job-status~8df515b4d732",
-      "name": "Save job status",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Save job status. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/worklog",
-      "mounted": false,
-      "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "8df515b4d732",
-      "availability": "WORKSHOP_ONLY",
-      "family": "phone"
-    },
-    {
-      "path": "/worklog/definitions/phone/workshopscreen/filters-applied~29541a639d29",
+      "path": "/worklog/definitions/phone/workshopscreen/filters-applied~0d856fa22dc0",
       "name": "Filters applied: ",
       "type": "definition",
       "widget_type": "text",
@@ -8462,7 +8485,7 @@
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "29541a639d29",
+      "definition_id": "0d856fa22dc0",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -8727,15 +8750,28 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/adapter/registered/definitions/phone/workshopadapters/register-adapter~eb32ddb47c4d",
-      "name": "Register adapter",
+      "path": "/worklog/definitions/phone/workshopeditor/cancel~6f77a9d08be9",
+      "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
-      "description": "Register adapter. Native button in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter/registered",
+      "description": "Cancel. Native button in WorkshopEditor; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
       "mounted": false,
-      "source": "ui/phone/WorkshopAdapters.kt",
-      "definition_id": "eb32ddb47c4d",
+      "source": "ui/phone/WorkbenchUi.kt",
+      "definition_id": "6f77a9d08be9",
+      "availability": "WORKSHOP_ONLY",
+      "family": "phone"
+    },
+    {
+      "path": "/worklog/definitions/phone/workshopbody/try-again~b9c06eedf684",
+      "name": "Try again",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Try again. Native button in WorkshopBody; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "ui/phone/WorkbenchUi.kt",
+      "definition_id": "b9c06eedf684",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -8753,7 +8789,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/adapter/registered/definitions/phone/workshopadapters/adapter-name~3ba566265e61",
+      "path": "/diagnostics/adapter/registered/definitions/phone/workshopadapters/adapter-name~57dcf3a58f81",
       "name": "Adapter name",
       "type": "definition",
       "widget_type": "field",
@@ -8761,7 +8797,7 @@
       "open_path": "/diagnostics/adapter/registered",
       "mounted": false,
       "source": "ui/phone/WorkshopAdapters.kt",
-      "definition_id": "3ba566265e61",
+      "definition_id": "57dcf3a58f81",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -8788,6 +8824,32 @@
       "mounted": false,
       "source": "ui/phone/WorkshopAdapters.kt",
       "definition_id": "9e2ead842a57",
+      "availability": "WORKSHOP_ONLY",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/registered/definitions/phone/workshopadapters/cancel~02367faeac17",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/registered",
+      "mounted": false,
+      "source": "ui/phone/WorkshopAdapters.kt",
+      "definition_id": "02367faeac17",
+      "availability": "WORKSHOP_ONLY",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/registered/definitions/phone/workshopadapters/register-adapter~0795d5124443",
+      "name": "Register adapter",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Register adapter. Native button in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/registered",
+      "mounted": false,
+      "source": "ui/phone/WorkshopAdapters.kt",
+      "definition_id": "0795d5124443",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -9377,7 +9439,7 @@
       "family": "tablet"
     },
     {
-      "path": "/cars/definitions/tablet/carfilesscreen/file-note-optional~87e374a00b27",
+      "path": "/cars/definitions/tablet/carfilesscreen/file-note-optional~8bc58943a230",
       "name": "File note (optional)",
       "type": "definition",
       "widget_type": "page",
@@ -9385,7 +9447,7 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/tablet/CarFilesScreen.kt",
-      "definition_id": "87e374a00b27",
+      "definition_id": "8bc58943a230",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -9416,7 +9478,7 @@
       "family": "tablet"
     },
     {
-      "path": "/cars/definitions/tablet/carfilesscreen/save-note~190a0cd23533",
+      "path": "/cars/definitions/tablet/carfilesscreen/save-note~e426b925a14d",
       "name": "Save note",
       "type": "definition",
       "widget_type": "button",
@@ -9424,12 +9486,12 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/tablet/CarFilesScreen.kt",
-      "definition_id": "190a0cd23533",
+      "definition_id": "e426b925a14d",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/cars/definitions/tablet/carfilesscreen/cancel~881624da553a",
+      "path": "/cars/definitions/tablet/carfilesscreen/cancel~183ab7c47268",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -9437,7 +9499,7 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/tablet/CarFilesScreen.kt",
-      "definition_id": "881624da553a",
+      "definition_id": "183ab7c47268",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -9962,7 +10024,7 @@
       "family": "tablet"
     },
     {
-      "path": "/library/conversations/definitions/tablet/dialogs/cancel~57dd2d9381c3",
+      "path": "/library/conversations/definitions/tablet/dialogs/cancel~964e931c12a4",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -9970,12 +10032,12 @@
       "open_path": "/library/conversations",
       "mounted": false,
       "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "57dd2d9381c3",
+      "definition_id": "964e931c12a4",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/library/conversations/definitions/tablet/dialogs/create~94fb267d240f",
+      "path": "/library/conversations/definitions/tablet/dialogs/create~9aff29b73da2",
       "name": "Create",
       "type": "definition",
       "widget_type": "button",
@@ -9983,7 +10045,7 @@
       "open_path": "/library/conversations",
       "mounted": false,
       "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "94fb267d240f",
+      "definition_id": "9aff29b73da2",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -15864,33 +15926,7 @@
       "family": "tablet"
     },
     {
-      "path": "/cars/definitions/tablet/vehiclesscreen/cancel~0d98c00021dd",
-      "name": "Cancel",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Cancel. Native button in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "ui/tablet/VehiclesScreen.kt",
-      "definition_id": "0d98c00021dd",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/cars/definitions/tablet/vehiclesscreen/save-car~f43bf83c037c",
-      "name": "Save car",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Save car. Native button in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "ui/tablet/VehiclesScreen.kt",
-      "definition_id": "f43bf83c037c",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/cars/definitions/tablet/vehiclesscreen/delete-car~88706f427a2e",
+      "path": "/cars/definitions/tablet/vehiclesscreen/delete-car~251162033baa",
       "name": "Delete car",
       "type": "definition",
       "widget_type": "button",
@@ -15898,7 +15934,33 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/tablet/VehiclesScreen.kt",
-      "definition_id": "88706f427a2e",
+      "definition_id": "251162033baa",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/cars/definitions/tablet/vehiclesscreen/cancel~7acfa26177bb",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/tablet/VehiclesScreen.kt",
+      "definition_id": "7acfa26177bb",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/cars/definitions/tablet/vehiclesscreen/save-car~0b8f789ae1ad",
+      "name": "Save car",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Save car. Native button in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/tablet/VehiclesScreen.kt",
+      "definition_id": "0b8f789ae1ad",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -15968,20 +16030,7 @@
       "family": "tablet"
     },
     {
-      "path": "/cars/definitions/tablet/vinreview/rescan~c600308c91f1",
-      "name": "Rescan",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Rescan. Native button in VinReview; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "ui/tablet/VinEntryScreen.kt",
-      "definition_id": "c600308c91f1",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/cars/definitions/tablet/vinreview/cancel~270ad5712830",
+      "path": "/cars/definitions/tablet/vinreview/cancel~bca199c2e740",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -15989,7 +16038,46 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/tablet/VinEntryScreen.kt",
-      "definition_id": "270ad5712830",
+      "definition_id": "bca199c2e740",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/cars/definitions/tablet/vinreview/rescan~19bc73a89d0d",
+      "name": "Rescan",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Rescan. Native button in VinReview; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/tablet/VinEntryScreen.kt",
+      "definition_id": "19bc73a89d0d",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/cars/definitions/tablet/vinreview/replace-vin-in-draft~8e11661a58a4",
+      "name": "Replace VIN in draft",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Replace VIN in draft. Native button in VinReview; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/tablet/VinEntryScreen.kt",
+      "definition_id": "8e11661a58a4",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/cars/definitions/tablet/vinreview/use-vin-in-draft~1f2361824f3c",
+      "name": "Use VIN in draft",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Use VIN in draft. Native button in VinReview; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/tablet/VinEntryScreen.kt",
+      "definition_id": "1f2361824f3c",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -16384,15 +16472,54 @@
       "family": "tablet"
     },
     {
-      "path": "/worklog/definitions/tablet/workshopscreen/try-again~854d50408253",
-      "name": "Try again",
+      "path": "/worklog/definitions/tablet/workshopscreen/save-job-status~20e848640750",
+      "name": "Save job status",
       "type": "definition",
       "widget_type": "button",
-      "description": "Try again. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "description": "Save job status. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "854d50408253",
+      "definition_id": "20e848640750",
+      "availability": "WORKSHOP_ONLY",
+      "family": "tablet"
+    },
+    {
+      "path": "/clients/definitions/tablet/workshopscreen/link-car~f0851b9e4ae2",
+      "name": "Link car",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Link car. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/clients",
+      "mounted": false,
+      "source": "ui/tablet/WorkbenchUi.kt",
+      "definition_id": "f0851b9e4ae2",
+      "availability": "WORKSHOP_ONLY",
+      "family": "tablet"
+    },
+    {
+      "path": "/worklog/definitions/tablet/workshopscreen/car~3686db4c9586",
+      "name": "Car",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "Car. Native choice in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "ui/tablet/WorkbenchUi.kt",
+      "definition_id": "3686db4c9586",
+      "availability": "WORKSHOP_ONLY",
+      "family": "tablet"
+    },
+    {
+      "path": "/clients/definitions/tablet/workshopscreen/add-a-new-car~bce2fa0ffac0",
+      "name": "Add a new car",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Add a new car. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/clients",
+      "mounted": false,
+      "source": "ui/tablet/WorkbenchUi.kt",
+      "definition_id": "bce2fa0ffac0",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
@@ -16471,45 +16598,6 @@
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
       "definition_id": "345c19b56206",
-      "availability": "WORKSHOP_ONLY",
-      "family": "tablet"
-    },
-    {
-      "path": "/worklog/definitions/tablet/workshopscreen/car~3686db4c9586",
-      "name": "Car",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "Car. Native choice in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/worklog",
-      "mounted": false,
-      "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "3686db4c9586",
-      "availability": "WORKSHOP_ONLY",
-      "family": "tablet"
-    },
-    {
-      "path": "/clients/definitions/tablet/workshopscreen/link-car~44c08763357b",
-      "name": "Link car",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Link car. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/clients",
-      "mounted": false,
-      "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "44c08763357b",
-      "availability": "WORKSHOP_ONLY",
-      "family": "tablet"
-    },
-    {
-      "path": "/clients/definitions/tablet/workshopscreen/add-a-new-car~bce2fa0ffac0",
-      "name": "Add a new car",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Add a new car. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/clients",
-      "mounted": false,
-      "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "bce2fa0ffac0",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
@@ -16605,20 +16693,7 @@
       "family": "tablet"
     },
     {
-      "path": "/worklog/definitions/tablet/workshopscreen/save-job-status~8df515b4d732",
-      "name": "Save job status",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Save job status. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/worklog",
-      "mounted": false,
-      "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "8df515b4d732",
-      "availability": "WORKSHOP_ONLY",
-      "family": "tablet"
-    },
-    {
-      "path": "/worklog/definitions/tablet/workshopscreen/filters-applied~29541a639d29",
+      "path": "/worklog/definitions/tablet/workshopscreen/filters-applied~0d856fa22dc0",
       "name": "Filters applied: ",
       "type": "definition",
       "widget_type": "text",
@@ -16626,7 +16701,7 @@
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "29541a639d29",
+      "definition_id": "0d856fa22dc0",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
@@ -16891,15 +16966,28 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/adapter/registered/definitions/tablet/workshopadapters/register-adapter~eb32ddb47c4d",
-      "name": "Register adapter",
+      "path": "/worklog/definitions/tablet/workshopeditor/cancel~6f77a9d08be9",
+      "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
-      "description": "Register adapter. Native button in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter/registered",
+      "description": "Cancel. Native button in WorkshopEditor; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
       "mounted": false,
-      "source": "ui/tablet/WorkshopAdapters.kt",
-      "definition_id": "eb32ddb47c4d",
+      "source": "ui/tablet/WorkbenchUi.kt",
+      "definition_id": "6f77a9d08be9",
+      "availability": "WORKSHOP_ONLY",
+      "family": "tablet"
+    },
+    {
+      "path": "/worklog/definitions/tablet/workshopbody/try-again~b9c06eedf684",
+      "name": "Try again",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Try again. Native button in WorkshopBody; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "ui/tablet/WorkbenchUi.kt",
+      "definition_id": "b9c06eedf684",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
@@ -16917,7 +17005,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/adapter/registered/definitions/tablet/workshopadapters/adapter-name~3ba566265e61",
+      "path": "/diagnostics/adapter/registered/definitions/tablet/workshopadapters/adapter-name~57dcf3a58f81",
       "name": "Adapter name",
       "type": "definition",
       "widget_type": "field",
@@ -16925,7 +17013,7 @@
       "open_path": "/diagnostics/adapter/registered",
       "mounted": false,
       "source": "ui/tablet/WorkshopAdapters.kt",
-      "definition_id": "3ba566265e61",
+      "definition_id": "57dcf3a58f81",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
@@ -16952,6 +17040,32 @@
       "mounted": false,
       "source": "ui/tablet/WorkshopAdapters.kt",
       "definition_id": "9e2ead842a57",
+      "availability": "WORKSHOP_ONLY",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/registered/definitions/tablet/workshopadapters/cancel~02367faeac17",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/registered",
+      "mounted": false,
+      "source": "ui/tablet/WorkshopAdapters.kt",
+      "definition_id": "02367faeac17",
+      "availability": "WORKSHOP_ONLY",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/registered/definitions/tablet/workshopadapters/register-adapter~0795d5124443",
+      "name": "Register adapter",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Register adapter. Native button in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/registered",
+      "mounted": false,
+      "source": "ui/tablet/WorkshopAdapters.kt",
+      "definition_id": "0795d5124443",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },

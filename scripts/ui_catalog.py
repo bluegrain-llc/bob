@@ -12,7 +12,7 @@ SOURCE = Path('android/app/src/main/java/com/bluegrain/garageaid')
 ASSET = Path('android/app/src/main/assets/ui-catalog.json')
 # Classify screens once; widgets themselves are discovered from source, never hand-listed.
 PAGES = {
-    'TaskAction.kt': '/shared', 'DeviceAccessUi.kt': '/shared',
+    'TaskAction.kt': '/shared', 'EditorFooter.kt': '/shared', 'DeviceAccessUi.kt': '/shared',
     'AppStorageUi.kt': '/settings/app-storage', 'RecordList.kt': '/shared',
     'AssistantNameInput.kt': '/settings/helper-name', 'CameraRecovery.kt': '/settings/recover-camera',
     'CarFilesScreen.kt': '/cars', 'CarKnowledgeUi.kt': '/cars', 'DiagnosticsWorkspace.kt': '/diagnostics',
@@ -28,7 +28,7 @@ PAGES = {
     'WorkbenchUi.kt': '/worklog', 'MediaCaptureUi.kt': '/capture', 'PhoneActivityUi.kt': '/shared',
 }
 TYPES = {
-    'AddRecordCard': 'button', 'RecordLink': 'button', 'RecordListFilter': 'button', 'TaskAction': 'button', 'DeviceAccessRow': 'button', 'PermissionAccessRow': 'button', 'CameraAccessRow': 'button', 'BluetoothAccessRow': 'button',
+    'AddRecordCard': 'button', 'RecordLink': 'button', 'RecordListFilter': 'button', 'TaskAction': 'button', 'EditorAction': 'button', 'DeviceAccessRow': 'button', 'PermissionAccessRow': 'button', 'CameraAccessRow': 'button', 'BluetoothAccessRow': 'button',
     'Text': 'text', 'BasicText': 'text', 'OutlinedTextField': 'field', 'TextField': 'field',
     'BasicTextField': 'field', 'Slider': 'slider', 'RangeSlider': 'slider', 'Checkbox': 'switch',
     'TriStateCheckbox': 'switch', 'Switch': 'switch', 'RadioButton': 'choice',
