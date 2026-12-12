@@ -6,6 +6,7 @@ import com.bluegrain.garageaid.R
 import android.bluetooth.BluetoothAdapter
 import android.os.Build
 import android.provider.Settings
+import org.json.JSONObject
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -204,6 +205,7 @@ import androidx.compose.ui.unit.Dp
     val available = connection.busy.isBlank()
     var denied by rememberSaveable(prefs.accountKey) { mutableStateOf(false) }
     var validation by rememberSaveable(d.page) { mutableStateOf("") }
+    var investigation by rememberSaveable(prefs.obdScope) { mutableStateOf<String?>(null) }
     var hostText by remember(d.page) { mutableStateOf(d.host) }
     var portText by remember(d.page) { mutableStateOf(d.port) }
     var addressText by remember(d.page) { mutableStateOf(d.address) }
@@ -245,7 +247,8 @@ import androidx.compose.ui.unit.Dp
             else -> settings(Settings.ACTION_BLUETOOTH_SETTINGS)
         }
     }
-    fun confirmNetwork() { connection.change { it.copy(wifiAcknowledged = true, adapter = "Wi-Fi OBD adapter") }; go(DonglePage.ENDPOINT) }
+    fun confirmNetwork() { connection.change { it.copy(wifiAcknowledged = true,
+        adapter = if (it.transport == "udp") "WiCAN PRO Wi-Fi UDP" else "Wi-Fi OBD adapter") }; go(DonglePage.ENDPOINT) }
     fun guideControl(action: String) {
         when (action) {
             "phone_access" -> phoneAccess()
@@ -279,10 +282,15 @@ import androidx.compose.ui.unit.Dp
         if (pending) Detail("Review the previous Android decision with this control before requesting access again.")
     }
     fun back() { if (!connection.back()) close() }
+    investigation?.let { target ->
+        WorkspaceUpHandler { investigation = null }
+        ObdReports(prefs, null, JSONObject(target)) { investigation = null }
+        return
+    }
     val fresh = d.adapter.isBlank()
     val choicePage = d.page == DonglePage.TYPE || d.page == DonglePage.OVERVIEW && fresh
     val pages = when (d.transport) {
-        "tcp" -> listOf(DonglePage.TYPE, DonglePage.PHYSICAL, DonglePage.NETWORK, DonglePage.ENDPOINT)
+        "tcp", "udp" -> listOf(DonglePage.TYPE, DonglePage.PHYSICAL, DonglePage.NETWORK, DonglePage.ENDPOINT)
         "usb" -> listOf(DonglePage.TYPE, DonglePage.PHYSICAL, DonglePage.DEVICES, DonglePage.USB_ACCESS, DonglePage.SERIAL)
         else -> listOf(DonglePage.TYPE, DonglePage.PHYSICAL, DonglePage.ACCESS, DonglePage.DEVICES, DonglePage.PAIR)
     }
@@ -363,14 +371,15 @@ import androidx.compose.ui.unit.Dp
                 choicePage -> {
                     if (fresh && d.page == DonglePage.OVERVIEW) SetupHeading("Connect an adapter")
                     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DongleTransport.entries.forEach { transport ->
+                        DongleTransport.available.forEach { transport ->
                             DongleChoice(transport.title, when (transport) {
                                 DongleTransport.CLASSIC -> "ELM-compatible adapters"
                                 DongleTransport.BLE -> "OBDLink CX only"
                                 DongleTransport.TCP -> "The adapter’s own network"
+                                DongleTransport.UDP -> "A configured ELM327 UDP connection"
                                 DongleTransport.USB -> "Supported FTDI adapters"
                             }, d.transport == transport.id, available, icon = when (transport) {
-                                DongleTransport.TCP -> R.drawable.ui_wifi
+                                DongleTransport.TCP, DongleTransport.UDP -> R.drawable.ui_wifi
                                 DongleTransport.USB -> R.drawable.ui_devices
                                 else -> R.drawable.ui_bluetooth
                             }) { connection.selectTransport(transport.id) }
@@ -406,8 +415,16 @@ import androidx.compose.ui.unit.Dp
                             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 connection.usbRows.forEach { row -> DongleChoice(row.profile?.label ?: "Unsupported USB device", "%04X:%04X · %s · %s".format(row.identity.vendor, row.identity.product, row.identity.name, if (row.profile == null) "Unsupported profile" else if (row.permitted) "Access granted" else "Access needed"), connection.selectedUsb?.identity == row.identity, available && row.profile != null) { connection.selectUsb(row, advance = false) } }
                             }
+                            connection.usbRows.filter { it.profile == null }.forEach { row ->
+                                TextButton(onClick = { investigation = obdConnectionInvestigation(prefs, connection, row).toString() },
+                                    enabled = available, modifier = Modifier.uiNavigates().heightIn(min = 48.dp)) {
+                                    Text("Investigate connection · %04X:%04X".format(row.identity.vendor, row.identity.product))
+                                }
+                            }
                             DongleDisclosure("Adapter not listed?") {
-                                Detail("Use a USB data cable and a phone that supports USB accessories. Only FTDI 0403:6001 and 0403:6015 serial bridges are supported; a bridge identity does not verify OBD compatibility.")
+                                Detail(if (BuildConfig.OBD_TRIALS_ENABLED)
+                                    "Use a USB data cable and a phone that supports USB accessories. This build can test FTDI 0403:6001, FTDI 0403:6015 and single-port CDC/ACM. The vehicle test checks ECU replies separately."
+                                else "Use a USB data cable and a phone that supports USB accessories. Supported USB serial interfaces include FTDI 0403:6001 and FTDI 0403:6015. The vehicle test checks ECU replies separately.")
                                 Detail("If identical bridges are attached, unplug only the intended adapter when idle, refresh, reconnect and select its new attachment explicitly.")
                                 TaskAction(onClick = connection::refresh, enabled = available, modifier = Modifier.heightIn(min = 48.dp), label = "Refresh devices", primary = false)
                             }
@@ -426,6 +443,8 @@ import androidx.compose.ui.unit.Dp
                                 Detail("Check power and model-specific pairing mode. Names and historical scan results do not prove compatibility or proximity. Never guess a PIN.")
                                 TaskAction(onClick = { connection.scan() }, enabled = available, modifier = Modifier.heightIn(min = 48.dp), label = "Scan again", primary = false)
                                 TaskAction(onClick = { go(DonglePage.ADDRESS) }, enabled = available, modifier = Modifier.heightIn(min = 48.dp), label = "Enter a known Bluetooth address", primary = false)
+                                TextButton(onClick = { investigation = obdConnectionInvestigation(prefs, connection).toString() },
+                                    enabled = available, modifier = Modifier.uiNavigates().heightIn(min = 48.dp)) { Text("Investigate connection") }
                             }
                         }
                     }
@@ -465,9 +484,10 @@ import androidx.compose.ui.unit.Dp
                         }
                     }
                     DonglePage.ENDPOINT -> {
-                        SetupHeading("Add its network address", "Use the IPv4 address and TCP port in your adapter’s manual.")
+                        val protocol = if (d.transport == "udp") "UDP" else "TCP"
+                        SetupHeading("Add its network address", "Enter the adapter’s IPv4 address and configured $protocol port.")
                         OutlinedTextField(hostText, { value -> endpoint(value.take(15), portText) }, label = { Text("Adapter IPv4 address") }, singleLine = true, enabled = available, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(portText, { value -> endpoint(hostText, value.take(5)) }, label = { Text("TCP port") }, singleLine = true, enabled = available, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(portText, { value -> endpoint(hostText, value.take(5)) }, label = { Text("$protocol port") }, singleLine = true, enabled = available, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                         DongleDisclosure("About these settings") { Detail("There is no universal adapter address. The initial port is 35000; your adapter may differ. IPv4 has four numbers from 0 to 255, and the port must be 1–65535. Change these later in OBD settings.") }
                     }
                     DonglePage.DETAILS -> {
@@ -479,9 +499,9 @@ import androidx.compose.ui.unit.Dp
                                 SettingRow(R.drawable.ui_settings, "Serial speed", "${d.baud} baud", { go(DonglePage.SERIAL) })
                                 UsbAccess()
                             }
-                            "tcp" -> {
+                            "tcp", "udp" -> {
                                 SettingRow(R.drawable.ui_wifi, "Adapter Wi-Fi network", "", { go(DonglePage.NETWORK) })
-                                SettingRow(R.drawable.ui_edit, "IPv4 address and TCP port", d.connectionIdentity(), { go(DonglePage.ENDPOINT) })
+                                SettingRow(R.drawable.ui_edit, if (d.transport == "udp") "IPv4 address and UDP port" else "IPv4 address and TCP port", d.connectionIdentity(), { go(DonglePage.ENDPOINT) })
                             }
                             else -> {
                                 SettingRow(R.drawable.ui_bluetooth, "Selected adapter", d.adapter, { go(DonglePage.DEVICES) })
@@ -493,6 +513,7 @@ import androidx.compose.ui.unit.Dp
                         DongleDisclosure("Supported profile") { Detail(when (d.transport) {
                             "usb" -> "FTDI 0403:6001 or 0403:6015, one vendor serial interface and matching 64-byte bulk endpoints. Fixed 8N1, no flow control. Cameras, composite devices and other serial chips are unsupported. A bridge match does not verify vehicle support."
                             "tcp" -> "ELM-compatible TCP over the adapter’s Wi-Fi network. Selecting a network is separate from testing vehicle communication."
+                            "udp" -> "In WiCAN PRO’s settings, connect the OBD chip to a UDP port. Enter that port and join the adapter’s Wi-Fi here."
                             "ble" -> "OBDLink CX only: FFF0 service, FFF1 notifications and FFF2 writes. Other BLE layouts and J1850 are unsupported."
                             else -> "ELM-compatible Bluetooth Serial Port Profile (SPP). Pair before opening the serial connection. Device names do not prove compatibility."
                         }) }

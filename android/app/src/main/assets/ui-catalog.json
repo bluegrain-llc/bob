@@ -59,7 +59,7 @@
     {
       "source": "ui/phone/ObdDongleSetup.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 42
+      "widgets": 43
     },
     {
       "source": "ui/phone/ObdEvidence.kt",
@@ -74,7 +74,7 @@
     {
       "source": "ui/phone/ObdMetricsWorkspace.kt",
       "page": "/diagnostics/metrics",
-      "widgets": 28
+      "widgets": 30
     },
     {
       "source": "ui/phone/ObdObservations.kt",
@@ -84,12 +84,12 @@
     {
       "source": "ui/phone/ObdReports.kt",
       "page": "/diagnostics/saved-readings",
-      "widgets": 26
+      "widgets": 45
     },
     {
       "source": "ui/phone/ObdSettings.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 27
+      "widgets": 29
     },
     {
       "source": "ui/phone/ObdSetupHelp.kt",
@@ -224,7 +224,7 @@
     {
       "source": "ui/tablet/ObdDongleSetup.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 42
+      "widgets": 43
     },
     {
       "source": "ui/tablet/ObdEvidence.kt",
@@ -239,7 +239,7 @@
     {
       "source": "ui/tablet/ObdMetricsWorkspace.kt",
       "page": "/diagnostics/metrics",
-      "widgets": 28
+      "widgets": 30
     },
     {
       "source": "ui/tablet/ObdObservations.kt",
@@ -249,12 +249,12 @@
     {
       "source": "ui/tablet/ObdReports.kt",
       "page": "/diagnostics/saved-readings",
-      "widgets": 26
+      "widgets": 45
     },
     {
       "source": "ui/tablet/ObdSettings.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 27
+      "widgets": 29
     },
     {
       "source": "ui/tablet/ObdSetupHelp.kt",
@@ -2396,6 +2396,32 @@
       "family": "phone"
     },
     {
+      "path": "/diagnostics/adapter/definitions/phone/obddonglesetup/investigate-connection-04x-04x~fd960591af4f",
+      "name": "Investigate connection · %04X:%04X",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Investigate connection · %04X:%04X. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/ObdDongleSetup.kt",
+      "definition_id": "fd960591af4f",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/phone/obddonglesetup/investigate-connection-04x-04x~3d0ec482bc6f",
+      "name": "Investigate connection · %04X:%04X",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Investigate connection · %04X:%04X. Native text in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/ObdDongleSetup.kt",
+      "definition_id": "3d0ec482bc6f",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
       "path": "/diagnostics/adapter/definitions/phone/obddonglesetup/refresh-devices~995b24fccf8a",
       "name": "Refresh devices",
       "type": "definition",
@@ -2444,6 +2470,32 @@
       "mounted": false,
       "source": "ui/phone/ObdDongleSetup.kt",
       "definition_id": "7268da130e9d",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/phone/obddonglesetup/investigate-connection~84276d004b18",
+      "name": "Investigate connection",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Investigate connection. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/ObdDongleSetup.kt",
+      "definition_id": "84276d004b18",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/phone/obddonglesetup/investigate-connection~a09390eb1c92",
+      "name": "Investigate connection",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Investigate connection. Native text in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/ObdDongleSetup.kt",
+      "definition_id": "a09390eb1c92",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -2539,32 +2591,6 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/adapter/definitions/phone/obddonglesetup/tcp-port~d9ba84c16686",
-      "name": "TCP port",
-      "type": "definition",
-      "widget_type": "field",
-      "description": "TCP port. Native field in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "ui/phone/ObdDongleSetup.kt",
-      "definition_id": "d9ba84c16686",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/adapter/definitions/phone/obddonglesetup/tcp-port~d215f3c07602",
-      "name": "TCP port",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "TCP port. Native text in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "ui/phone/ObdDongleSetup.kt",
-      "definition_id": "d215f3c07602",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
       "path": "/diagnostics/adapter/definitions/phone/obddonglesetup/connection-type~0101d5e54e75",
       "name": "Connection type",
       "type": "definition",
@@ -2613,19 +2639,6 @@
       "mounted": false,
       "source": "ui/phone/ObdDongleSetup.kt",
       "definition_id": "d303c88d7bf6",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/adapter/definitions/phone/obddonglesetup/ipv4-address-and-tcp-port~05b557e940da",
-      "name": "IPv4 address and TCP port",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "IPv4 address and TCP port. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "ui/phone/ObdDongleSetup.kt",
-      "definition_id": "05b557e940da",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -3111,7 +3124,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/metrics/definitions/phone/obdmetricsworkspace/find-a-metric-or-pid~c251aede6a64",
+      "path": "/diagnostics/metrics/definitions/phone/obdmetricsworkspace/find-a-metric-or-pid~89eaf45cec7f",
       "name": "Find a metric or PID",
       "type": "definition",
       "widget_type": "scroll",
@@ -3119,7 +3132,7 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/phone/ObdMetricsWorkspace.kt",
-      "definition_id": "c251aede6a64",
+      "definition_id": "89eaf45cec7f",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -3276,6 +3289,32 @@
       "mounted": false,
       "source": "ui/phone/ObdMetricsWorkspace.kt",
       "definition_id": "61a7d91fef0d",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/metrics/definitions/phone/obdmetricsworkspace/investigate-this-metric~38739eaabe7a",
+      "name": "Investigate this metric",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Investigate this metric. Native button in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/metrics",
+      "mounted": false,
+      "source": "ui/phone/ObdMetricsWorkspace.kt",
+      "definition_id": "38739eaabe7a",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/metrics/definitions/phone/obdmetricsworkspace/investigate-this-metric~0f80d2e8bfcb",
+      "name": "Investigate this metric",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Investigate this metric. Native text in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/metrics",
+      "mounted": false,
+      "source": "ui/phone/ObdMetricsWorkspace.kt",
+      "definition_id": "0f80d2e8bfcb",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -3761,28 +3800,15 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/obd-problem-reports~25edcbf7ada0",
-      "name": "OBD problem reports",
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/open-vehicle-test~e9af7987ef1f",
+      "name": "Open vehicle test",
       "type": "definition",
       "widget_type": "page",
-      "description": "OBD problem reports. Native page in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "description": "Send the displayed result and trial fingerprint to this private case",
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/phone/ObdReports.kt",
-      "definition_id": "25edcbf7ada0",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/obd-problem-reports~38d761a8576c",
-      "name": "OBD problem reports",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "OBD problem reports. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/phone/ObdReports.kt",
-      "definition_id": "38d761a8576c",
+      "definition_id": "e9af7987ef1f",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -3800,15 +3826,54 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/new-report-from-the-latest-saved-capture-entries-below-are-your-claims~4c08d9570589",
-      "name": "New report from the latest saved capture. Entries below are your claims; raw replies remain unverified evidence.",
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/garageaid-replays-saved-evidence-privately-for-adapter-repairs-ai-can-~98e01f60992f",
+      "name": "GarageAid replays saved evidence privately. For adapter repairs, AI can draft a fix from command names and reply categories.",
       "type": "definition",
       "widget_type": "text",
-      "description": "New report from the latest saved capture. Entries below are your claims; raw replies remain unverified evidence.. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "description": "GarageAid replays saved evidence privately. For adapter repairs, AI can draft a fix from command names and reply categories.. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/phone/ObdReports.kt",
-      "definition_id": "4c08d9570589",
+      "definition_id": "98e01f60992f",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/there-are-no-saved-adapter-replies-for-this-case-you-can-send-the-adap~616ee3db70bd",
+      "name": "There are no saved adapter replies for this case. You can send the adapter details.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "There are no saved adapter replies for this case. You can send the adapter details.. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "616ee3db70bd",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/a-vehicle-test-opens-a-new-connection-and-requests-ecu-support-receive~1bcbf096d284",
+      "name": "A vehicle test opens a new connection and requests ECU support. Received replies stay on this phone until you send a private report.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "A vehicle test opens a new connection and requests ECU support. Received replies stay on this phone until you send a private report.. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "1bcbf096d284",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/open-vehicle-test~fbe3e041e33b",
+      "name": "Open vehicle test",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Open vehicle test. Native button in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "fbe3e041e33b",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -3969,7 +4034,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/save-draft-and-review~5148f2f2c40a",
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/save-draft-and-review~de1caed9cc20",
       "name": "Save draft and review",
       "type": "definition",
       "widget_type": "button",
@@ -3977,7 +4042,7 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/phone/ObdReports.kt",
-      "definition_id": "5148f2f2c40a",
+      "definition_id": "de1caed9cc20",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -4004,6 +4069,227 @@
       "mounted": false,
       "source": "ui/phone/ObdReports.kt",
       "definition_id": "889831ca2b71",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/this-report-contains-adapter-details-without-vehicle-replies~2d8366ec711c",
+      "name": "This report contains adapter details without vehicle replies.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "This report contains adapter details without vehicle replies.. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "2d8366ec711c",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/a-candidate-reproduced-an-improvement-and-is-awaiting-review~488b84ca5a8d",
+      "name": "A candidate reproduced an improvement and is awaiting review.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "A candidate reproduced an improvement and is awaiting review.. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "488b84ca5a8d",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/replay-could-not-reproduce-an-improvement-run-another-vehicle-test-if-~abe11109917a",
+      "name": "Replay could not reproduce an improvement. Run another vehicle test if the failure recurs.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Replay could not reproduce an improvement. Run another vehicle test if the failure recurs.. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "abe11109917a",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/check-investigation-status~3666fa1fecdb",
+      "name": "Check investigation status",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Check investigation status. Native button in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "3666fa1fecdb",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/download-the-private-fix-while-the-phone-has-internet-you-can-test-it-~8f550375556e",
+      "name": "Download the private fix while the phone has internet. You can test it after joining the adapter’s Wi-Fi network.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Download the private fix while the phone has internet. You can test it after joining the adapter’s Wi-Fi network.. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "8f550375556e",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/download-fix-for-offline-testing~06181697d329",
+      "name": "Download fix for offline testing",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Download a private trial",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "06181697d329",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/download-fix-for-offline-testing~49deb6b392e5",
+      "name": "Download fix for offline testing",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Download fix for offline testing. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "49deb6b392e5",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/test-fix~535d2f7d01e4",
+      "name": "Test fix",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Start the foreground vehicle comparison",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "535d2f7d01e4",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/test-fix~a875695c0f75",
+      "name": "Test fix",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Test fix. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "a875695c0f75",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/use-this-fix-on-this-adapter~0e1fc56c5d68",
+      "name": "Use this fix on this adapter",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Enable the exact tested fix",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "0e1fc56c5d68",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/use-this-fix-on-this-adapter~183906535bab",
+      "name": "Use this fix on this adapter",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Use this fix on this adapter. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "183906535bab",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/revert~28a133b7e007",
+      "name": "Revert",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Revert. Native button in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "28a133b7e007",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/revert~c0932930d909",
+      "name": "Revert",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Revert. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "c0932930d909",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/stop-test~e855b7bcf4c2",
+      "name": "Stop test",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Stop test. Native button in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "e855b7bcf4c2",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/stop-test~fcb4f39137e5",
+      "name": "Stop test",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Stop test. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "fcb4f39137e5",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/send-comparison-result~415985cdab89",
+      "name": "Send comparison result",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Send the displayed result and trial fingerprint to this private case",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "415985cdab89",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/send-comparison-result~3df635536c63",
+      "name": "Send comparison result",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Send comparison result. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "3df635536c63",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -4086,15 +4372,15 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/create-another-report-from-latest-capture~40eaad97a09b",
-      "name": "Create another report from latest capture",
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/create-another-report~33a1b7834ac5",
+      "name": "Create another report",
       "type": "definition",
       "widget_type": "button",
-      "description": "Create another report from latest capture. Native button in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "description": "Create another report. Native button in ObdReports; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/phone/ObdReports.kt",
-      "definition_id": "40eaad97a09b",
+      "definition_id": "33a1b7834ac5",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -4238,6 +4524,32 @@
       "mounted": false,
       "source": "ui/phone/ObdSettings.kt",
       "definition_id": "e5291d004c7b",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/phone/obdreadings/investigate-connection~a85176da2582",
+      "name": "Investigate connection",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Investigate connection. Native button in ObdReadings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/ObdSettings.kt",
+      "definition_id": "a85176da2582",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/phone/obdreadings/investigate-connection~c30a80280b97",
+      "name": "Investigate connection",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Investigate connection. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/ObdSettings.kt",
+      "definition_id": "c30a80280b97",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -10547,6 +10859,32 @@
       "family": "tablet"
     },
     {
+      "path": "/diagnostics/adapter/definitions/tablet/obddonglesetup/investigate-connection-04x-04x~fd960591af4f",
+      "name": "Investigate connection · %04X:%04X",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Investigate connection · %04X:%04X. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/ObdDongleSetup.kt",
+      "definition_id": "fd960591af4f",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/tablet/obddonglesetup/investigate-connection-04x-04x~3d0ec482bc6f",
+      "name": "Investigate connection · %04X:%04X",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Investigate connection · %04X:%04X. Native text in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/ObdDongleSetup.kt",
+      "definition_id": "3d0ec482bc6f",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
       "path": "/diagnostics/adapter/definitions/tablet/obddonglesetup/refresh-devices~995b24fccf8a",
       "name": "Refresh devices",
       "type": "definition",
@@ -10595,6 +10933,32 @@
       "mounted": false,
       "source": "ui/tablet/ObdDongleSetup.kt",
       "definition_id": "7268da130e9d",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/tablet/obddonglesetup/investigate-connection~84276d004b18",
+      "name": "Investigate connection",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Investigate connection. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/ObdDongleSetup.kt",
+      "definition_id": "84276d004b18",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/tablet/obddonglesetup/investigate-connection~a09390eb1c92",
+      "name": "Investigate connection",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Investigate connection. Native text in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/ObdDongleSetup.kt",
+      "definition_id": "a09390eb1c92",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -10690,32 +11054,6 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/adapter/definitions/tablet/obddonglesetup/tcp-port~d9ba84c16686",
-      "name": "TCP port",
-      "type": "definition",
-      "widget_type": "field",
-      "description": "TCP port. Native field in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "ui/tablet/ObdDongleSetup.kt",
-      "definition_id": "d9ba84c16686",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/adapter/definitions/tablet/obddonglesetup/tcp-port~d215f3c07602",
-      "name": "TCP port",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "TCP port. Native text in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "ui/tablet/ObdDongleSetup.kt",
-      "definition_id": "d215f3c07602",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
       "path": "/diagnostics/adapter/definitions/tablet/obddonglesetup/connection-type~0101d5e54e75",
       "name": "Connection type",
       "type": "definition",
@@ -10764,19 +11102,6 @@
       "mounted": false,
       "source": "ui/tablet/ObdDongleSetup.kt",
       "definition_id": "d303c88d7bf6",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/adapter/definitions/tablet/obddonglesetup/ipv4-address-and-tcp-port~05b557e940da",
-      "name": "IPv4 address and TCP port",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "IPv4 address and TCP port. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "ui/tablet/ObdDongleSetup.kt",
-      "definition_id": "05b557e940da",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -11262,7 +11587,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/metrics/definitions/tablet/obdmetricsworkspace/find-a-metric-or-pid~c251aede6a64",
+      "path": "/diagnostics/metrics/definitions/tablet/obdmetricsworkspace/find-a-metric-or-pid~89eaf45cec7f",
       "name": "Find a metric or PID",
       "type": "definition",
       "widget_type": "scroll",
@@ -11270,7 +11595,7 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/tablet/ObdMetricsWorkspace.kt",
-      "definition_id": "c251aede6a64",
+      "definition_id": "89eaf45cec7f",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -11427,6 +11752,32 @@
       "mounted": false,
       "source": "ui/tablet/ObdMetricsWorkspace.kt",
       "definition_id": "61a7d91fef0d",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/metrics/definitions/tablet/obdmetricsworkspace/investigate-this-metric~38739eaabe7a",
+      "name": "Investigate this metric",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Investigate this metric. Native button in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/metrics",
+      "mounted": false,
+      "source": "ui/tablet/ObdMetricsWorkspace.kt",
+      "definition_id": "38739eaabe7a",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/metrics/definitions/tablet/obdmetricsworkspace/investigate-this-metric~0f80d2e8bfcb",
+      "name": "Investigate this metric",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Investigate this metric. Native text in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/metrics",
+      "mounted": false,
+      "source": "ui/tablet/ObdMetricsWorkspace.kt",
+      "definition_id": "0f80d2e8bfcb",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -11912,28 +12263,15 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/obd-problem-reports~25edcbf7ada0",
-      "name": "OBD problem reports",
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/open-vehicle-test~e9af7987ef1f",
+      "name": "Open vehicle test",
       "type": "definition",
       "widget_type": "page",
-      "description": "OBD problem reports. Native page in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "description": "Send the displayed result and trial fingerprint to this private case",
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/tablet/ObdReports.kt",
-      "definition_id": "25edcbf7ada0",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/obd-problem-reports~38d761a8576c",
-      "name": "OBD problem reports",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "OBD problem reports. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/tablet/ObdReports.kt",
-      "definition_id": "38d761a8576c",
+      "definition_id": "e9af7987ef1f",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -11951,15 +12289,54 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/new-report-from-the-latest-saved-capture-entries-below-are-your-claims~4c08d9570589",
-      "name": "New report from the latest saved capture. Entries below are your claims; raw replies remain unverified evidence.",
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/garageaid-replays-saved-evidence-privately-for-adapter-repairs-ai-can-~98e01f60992f",
+      "name": "GarageAid replays saved evidence privately. For adapter repairs, AI can draft a fix from command names and reply categories.",
       "type": "definition",
       "widget_type": "text",
-      "description": "New report from the latest saved capture. Entries below are your claims; raw replies remain unverified evidence.. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "description": "GarageAid replays saved evidence privately. For adapter repairs, AI can draft a fix from command names and reply categories.. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/tablet/ObdReports.kt",
-      "definition_id": "4c08d9570589",
+      "definition_id": "98e01f60992f",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/there-are-no-saved-adapter-replies-for-this-case-you-can-send-the-adap~616ee3db70bd",
+      "name": "There are no saved adapter replies for this case. You can send the adapter details.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "There are no saved adapter replies for this case. You can send the adapter details.. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "616ee3db70bd",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/a-vehicle-test-opens-a-new-connection-and-requests-ecu-support-receive~1bcbf096d284",
+      "name": "A vehicle test opens a new connection and requests ECU support. Received replies stay on this phone until you send a private report.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "A vehicle test opens a new connection and requests ECU support. Received replies stay on this phone until you send a private report.. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "1bcbf096d284",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/open-vehicle-test~fbe3e041e33b",
+      "name": "Open vehicle test",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Open vehicle test. Native button in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "fbe3e041e33b",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -12120,7 +12497,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/save-draft-and-review~5148f2f2c40a",
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/save-draft-and-review~de1caed9cc20",
       "name": "Save draft and review",
       "type": "definition",
       "widget_type": "button",
@@ -12128,7 +12505,7 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/tablet/ObdReports.kt",
-      "definition_id": "5148f2f2c40a",
+      "definition_id": "de1caed9cc20",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -12155,6 +12532,227 @@
       "mounted": false,
       "source": "ui/tablet/ObdReports.kt",
       "definition_id": "889831ca2b71",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/this-report-contains-adapter-details-without-vehicle-replies~2d8366ec711c",
+      "name": "This report contains adapter details without vehicle replies.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "This report contains adapter details without vehicle replies.. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "2d8366ec711c",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/a-candidate-reproduced-an-improvement-and-is-awaiting-review~488b84ca5a8d",
+      "name": "A candidate reproduced an improvement and is awaiting review.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "A candidate reproduced an improvement and is awaiting review.. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "488b84ca5a8d",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/replay-could-not-reproduce-an-improvement-run-another-vehicle-test-if-~abe11109917a",
+      "name": "Replay could not reproduce an improvement. Run another vehicle test if the failure recurs.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Replay could not reproduce an improvement. Run another vehicle test if the failure recurs.. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "abe11109917a",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/check-investigation-status~3666fa1fecdb",
+      "name": "Check investigation status",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Check investigation status. Native button in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "3666fa1fecdb",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/download-the-private-fix-while-the-phone-has-internet-you-can-test-it-~8f550375556e",
+      "name": "Download the private fix while the phone has internet. You can test it after joining the adapter’s Wi-Fi network.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Download the private fix while the phone has internet. You can test it after joining the adapter’s Wi-Fi network.. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "8f550375556e",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/download-fix-for-offline-testing~06181697d329",
+      "name": "Download fix for offline testing",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Download a private trial",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "06181697d329",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/download-fix-for-offline-testing~49deb6b392e5",
+      "name": "Download fix for offline testing",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Download fix for offline testing. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "49deb6b392e5",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/test-fix~535d2f7d01e4",
+      "name": "Test fix",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Start the foreground vehicle comparison",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "535d2f7d01e4",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/test-fix~a875695c0f75",
+      "name": "Test fix",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Test fix. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "a875695c0f75",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/use-this-fix-on-this-adapter~0e1fc56c5d68",
+      "name": "Use this fix on this adapter",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Enable the exact tested fix",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "0e1fc56c5d68",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/use-this-fix-on-this-adapter~183906535bab",
+      "name": "Use this fix on this adapter",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Use this fix on this adapter. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "183906535bab",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/revert~28a133b7e007",
+      "name": "Revert",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Revert. Native button in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "28a133b7e007",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/revert~c0932930d909",
+      "name": "Revert",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Revert. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "c0932930d909",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/stop-test~e855b7bcf4c2",
+      "name": "Stop test",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Stop test. Native button in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "e855b7bcf4c2",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/stop-test~fcb4f39137e5",
+      "name": "Stop test",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Stop test. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "fcb4f39137e5",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/send-comparison-result~415985cdab89",
+      "name": "Send comparison result",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Send the displayed result and trial fingerprint to this private case",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "415985cdab89",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/send-comparison-result~3df635536c63",
+      "name": "Send comparison result",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Send comparison result. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "3df635536c63",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -12237,15 +12835,15 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/create-another-report-from-latest-capture~40eaad97a09b",
-      "name": "Create another report from latest capture",
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/create-another-report~33a1b7834ac5",
+      "name": "Create another report",
       "type": "definition",
       "widget_type": "button",
-      "description": "Create another report from latest capture. Native button in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "description": "Create another report. Native button in ObdReports; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/tablet/ObdReports.kt",
-      "definition_id": "40eaad97a09b",
+      "definition_id": "33a1b7834ac5",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -12389,6 +12987,32 @@
       "mounted": false,
       "source": "ui/tablet/ObdSettings.kt",
       "definition_id": "e5291d004c7b",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/tablet/obdreadings/investigate-connection~a85176da2582",
+      "name": "Investigate connection",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Investigate connection. Native button in ObdReadings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/ObdSettings.kt",
+      "definition_id": "a85176da2582",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/tablet/obdreadings/investigate-connection~c30a80280b97",
+      "name": "Investigate connection",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Investigate connection. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/ObdSettings.kt",
+      "definition_id": "c30a80280b97",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },

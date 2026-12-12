@@ -72,6 +72,8 @@ internal class ObdMonitoringService : Service() {
         val transport=if (automaticAddress != null) "classic" else prefs.obdTransport
         val host=prefs.obdHost; val port=prefs.obdPort; val address=automaticAddress ?: prefs.obdBluetoothAddress; val baud=prefs.obdUsbBaud
         val registeredUsb = prefs.obdUsbIdentity
+        val adapterScope = prefs.obdScope
+        val deviceId = prefs.deviceId
         ObdSyncWorker.schedule(this,account)
         val current = scope.launch(start=CoroutineStart.LAZY) {
             var knowledge: CarKnowledgeSnapshot? = null
@@ -105,12 +107,14 @@ internal class ObdMonitoringService : Service() {
                 while(isActive) {
                     check(prefs.accountKey == account) { "Account changed" }
                     var opened = false
+                    var trialInUse = false
                     try {
-                        val connector = when(transport) {
-                            "tcp" -> ObdDrivers.connector(this@ObdMonitoringService,ObdDriverTarget("elm_tcp",host=host,port=port))
-                            "classic", "ble" -> ObdDrivers.connector(this@ObdMonitoringService, ObdDriverTarget(
+                        val target = when(transport) {
+                            "tcp" -> ObdDriverTarget("elm_tcp",host=host,port=port)
+                            "udp" -> ObdDriverTarget("wican_pro_udp",host=host,port=port)
+                            "classic", "ble" -> ObdDriverTarget(
                                 if (transport == "ble") ObdCxProfile.ID else "elm_spp", address = address,
-                                automaticCandidate = automaticAddress != null, monitorSession = id))
+                                automaticCandidate = automaticAddress != null, monitorSession = id)
                             "usb" -> {
                                 val rows = ObdUsb.inventory(this@ObdMonitoringService).filter { it.profile!=null && it.permitted }
                                 val chosen = if (registeredUsb != null) rows.singleOrNull { it.identity == registeredUsb }
@@ -118,21 +122,48 @@ internal class ObdMonitoringService : Service() {
                                 check(chosen != null) { "Select the registered USB attachment and grant access before monitoring" }
                                 if(usbIdentity==null) usbIdentity=chosen.identity.toString()
                                 check(usbIdentity==chosen.identity.toString()) { "The selected USB attachment changed. Stop monitoring and select it again" }
-                                ObdDrivers.connector(this@ObdMonitoringService,ObdDriverTarget("elm_ftdi",usb=chosen.identity,baud=baud))
+                                ObdDriverTarget("elm_ftdi",usb=chosen.identity,baud=baud)
                             }
                             else -> error("Choose an OBD adapter")
                         }
                         store.state(id,"connecting"); segment++
+                        val adapterIdentity = obdAdapterDigest(adapterScope, transport, address, host, port, baud, usbIdentity)
+                        val trials = if (BuildConfig.OBD_TRIALS_ENABLED && automaticAddress == null)
+                            ObdTrialStore(this@ObdMonitoringService, account) else null
+                        val trial = trials?.active(deviceId, adapterIdentity)
+                        val definitionTrial = trials?.active(deviceId, adapterIdentity, definition = true)
+                            ?.takeIf { it.baseline == decoder.version }
+                        val definition = definitionTrial?.definition
+                        trialInUse = trial != null || definitionTrial != null
+                        val connector = ObdDrivers.connector(this@ObdMonitoringService, target, scriptOverride = trial?.selection) {
+                            if (trial != null) check(prefs.accountKey == account && prefs.obdScope == adapterScope &&
+                                trials?.active(deviceId, adapterIdentity)?.envelopeDigest == trial.envelopeDigest) {
+                                "The adapter trial is no longer authorized"
+                            }
+                            if (definitionTrial != null) check(prefs.accountKey == account && prefs.obdScope == adapterScope &&
+                                trials?.active(deviceId, adapterIdentity, definition = true)?.envelopeDigest == definitionTrial.envelopeDigest) {
+                                "The metric trial is no longer authorized"
+                            }
+                        }
+                        val readerProvenance = obdProvenance()
                         report(id, ActivityPhase.CONNECTING)
                         ObdReader.monitor(connector, { selectedMetrics.value }, sample = { event, ecu, status ->
                             check(prefs.accountKey==account)
                             val sample = JSONObject().put("observed_at",event.observedAt).put("protocol",event.protocol).put("request",event.request)
                                 .put("raw_reply",event.text).put("ecu",ecu?.address ?: JSONObject.NULL).put("status",status).put("segment",segment).put("decoder_version",decoder.version)
-                            knowledge?.let { sample.put("knowledge_package_sha256", it.digest) }
+                                .put("reader_provenance", readerProvenance)
+                                .put("investigation_adapter", obdInvestigationTarget(deviceId, adapterIdentity, connector.description, transport, "granted"))
+                            val applicable = definition?.takeIf { ecu != null && it.applies(event.request, ecu) }
+                            sample.put("definition_sha256", applicable?.digest ?: decoder.version)
+                            if (applicable == null) knowledge?.let { sample.put("knowledge_package_sha256", it.digest) }
+                            else sample.put("definition_trial_case_id", checkNotNull(definitionTrial).caseId)
                             if (event.adapterEvidence.isNotEmpty()) sample.put("adapter_evidence", JSONObject(event.adapterEvidence))
                             if(ecu!=null && status=="reply_retained_unverified") {
                                 val reply = ObdPlan.replies(event.text,event.protocol,event.request).singleOrNull { ObdPlan.matchesEcu(ecu.protocol,it.ecu,ecu.address) }
-                                if(reply!=null) sample.put("reading",decoder.decode(event.request,reply.payload))
+                                if(reply!=null) {
+                                    val reading = applicable?.decode(reply.payload) ?: decoder.decode(event.request,reply.payload)
+                                    sample.put("reading", reading).put("decoder_version", reading.getString("decoder_version"))
+                                }
                             }
                             if(ecu!=null && event.request in ObdBasicFaults.requests) sample.put("faults",ObdBasicFaults.decode(event,ecu))
                             store.append(id,sample) {
@@ -148,7 +179,8 @@ internal class ObdMonitoringService : Service() {
                             if (!stopRequested && status != "interrupted") report(id,
                                 if (once) ActivityPhase.READING else ActivityPhase.RECORDING)
                             if(wake?.isHeld!=true) wake?.acquire(10*60*1000L)
-                        }, continueReading={ !once }, includeFaults=true, linkReady = { opened = true })
+                        }, continueReading={ !once }, includeFaults=true, linkReady = { opened = true },
+                            metricFor = { ecu, metric -> definition?.takeIf { it.applies(metric.request, ecu) }?.metric ?: metric })
                         if(once) { completed=true; break }
                     } catch(e: Exception) {
                         currentCoroutineContext().ensureActive()
@@ -158,7 +190,7 @@ internal class ObdMonitoringService : Service() {
                         store.append(id,JSONObject().put("observed_at",java.time.Instant.now().toString()).put("status","connection_gap").put("reason",e.message?.take(240) ?: "Connection unavailable").put("segment",segment))
                         // On phones, an ended Bluetooth link closes the user-visible recording.
                         // Its retained evidence stays available and a new recording takes a new Start.
-                        if (once || opened && usesPhoneActivities() && transport in setOf("classic", "ble")) throw e
+                        if (once || trialInUse || transport == "udp" || opened && usesPhoneActivities() && transport in setOf("classic", "ble")) throw e
                         delay(backoff); backoff=(backoff*2).coerceAtMost(30000)
                     }
                 }

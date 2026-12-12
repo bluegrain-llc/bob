@@ -15,3 +15,45 @@ Ordinary withdrawal removes future selections. Emergency deny stops further oper
 Recovery can select a previous qualified package in a newer catalog. Quarantine is scoped to source plus host; fallback occurs only at the next explicit connection. Do not automatically retry an accepted command. Corrupt trust journals fail visibly and are never reset by an updater or ordinary app upgrade.
 
 Renew unchanged catalog selections every six hours; health checks fail below 12 hours remaining or 30 days of root validity. Investigate failed workflow notifications and consumer readback. Key compromise requires sequential root rotation and explicit denials/retained digest decisions, signed by both old and new thresholds. Rehearse crash recovery, root rotation, stale clocks, low storage and disconnected clients before production enablement.
+
+## Investigation rollout
+
+1. Deploy private reports and case analysis first. In the bridge checkout, run
+   `python3 tooling/investigate.py --data <private-diagnostics-data> --baselines <pinned-payload-archive>`
+   from an isolated worker with `GARAGEAID_OBD_REPAIR_MODEL` and `OPENAI_API_KEY`.
+   Archive each reviewed baseline payload as `<source-sha256>.json`. Each run
+   takes one pending or drafted job. The model receives pinned JavaScript and
+   coarse reply observations. Raw evidence is replayed locally. Replay grades
+   complete CAN support replies over retained stream exchanges and runs the
+   shared Rhino fixtures. A case without comparable evidence can request a new
+   check. A complete exchange ending in an early bridge failure can use a
+   pre-reviewed continuation from `--reviewed-fixtures` when every retained
+   exchange matches its prefix. New protocol primitives and unsupported
+   layouts need native review.
+2. Provision separate `TRIAL` and `DEFINITIONS` roles in the signed root.
+   Use `tooling/sign_trial.py` in the trusted signer with the private case,
+   exact candidate, reviewed SHA-256, root and trial signing key. Bridge trials
+   require the replay-approved candidate digest. Definition candidates contain
+   a reviewed Service 01 request, byte width, multiplier, divisor, offset,
+   unit, version and source hash, signed by `DEFINITIONS`. Pass the immutable
+   capture file, archived catalog and reviewed server binary to the signer as
+   `--capture`, `--catalog` and `--backend` for offline comparison before
+   trial signing. The backend also checks
+   that the original pinned decoder and the candidate produce a reproducible
+   difference for the recorded request, protocol, ECU and time window before
+   making the trial available. Maintainer review checks the formula and source.
+3. Provision `GARAGEAID_OBD_PRIVATE_TRIAL_ROOT` as a separate, read-only origin
+   for the backend. Publish signed artifacts atomically at
+   `<owner-sha256>/<case-uuid>.gaobd`. Remove the object to withdraw it and use
+   a signed digest denial for emergency revocation. Connected phones reconcile
+   cached trial digests with the case status. Offline trials keep their signed
+   expiry. The server archives each downloaded reviewed definition by digest
+   for historical analysis after expiry or withdrawal.
+4. Keep private trials, CDC/ACM and the WiCAN PRO UDP profile in the qualification build
+   pending host and physical adapter checks. Validate the exact TCP and UDP
+   endpoints with the dongle network offline and verify separate backend HTTPS
+   access. Qualify a documented CDC/ACM adapter on Android with the existing
+   attachment-specific consent and detach handling. Verify the affected host and
+   dongle combination before requesting a shared release. Treat the reporting
+   phone's comparison as case evidence and use the existing signed lab and
+   staged rollout gates for wider release.

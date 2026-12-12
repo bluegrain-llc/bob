@@ -24,10 +24,12 @@ internal class ObdReportStore(private val directory: File) {
     constructor(context: Context, account: String) : this(File(context.filesDir, "obd/${sha(account.toByteArray())}/reports"))
     fun reports(page: Int = 0): List<JSONObject> = directory.listFiles { f -> f.name.matches(Regex("[a-f0-9-]{36}\\.json")) }
         .orEmpty().sortedWith(compareByDescending<File> { it.lastModified() }.thenBy { it.name }).drop(page.also { require(it in 0..100000) } * 20).take(20).map { read(it) }
-    fun create(capture: JSONObject, claims: JSONObject, version: JSONObject = obdProvenance()): JSONObject {
+    fun create(capture: JSONObject?, claims: JSONObject, version: JSONObject = obdProvenance(), investigation: JSONObject? = null): JSONObject {
+        require(capture != null || investigation != null)
         val doc = JSONObject().put("schema_version", 1).put("id", UUID.randomUUID().toString())
             .put("created_at", Instant.now().toString()).put("claims", JSONObject(claims.toString()))
-            .put("capture", JSONObject(capture.toString())).put("reporter_version", version)
+            .put("capture", capture?.let { JSONObject(it.toString()) } ?: JSONObject.NULL)
+            .put("reporter_version", version).put("investigation", investigation)
         save(doc.getString("id") + ".json", doc, immutable = true)
         return doc
     }
@@ -46,6 +48,11 @@ internal class ObdReportStore(private val directory: File) {
         return response
     }
     fun receipt(id: String): JSONObject? = load("$id.receipt")
+    fun investigation(id: String): JSONObject? = load("$id.investigation")
+    fun saveInvestigation(id: String, detail: JSONObject) {
+        require(detail.getString("id") == id)
+        save("$id.investigation", detail, immutable = false)
+    }
     fun saveReceipt(id: String, receipt: JSONObject) { require(receipt.getString("id") == id); save("$id.receipt", receipt, immutable = false) }
     fun pendingOutcome(id: String): JSONObject? = load("$id.outcome")
     fun outcome(id: String, result: String, note: String): JSONObject {

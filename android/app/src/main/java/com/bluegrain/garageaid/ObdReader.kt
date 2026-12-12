@@ -167,7 +167,7 @@ internal object ObdReader {
     suspend fun monitor(connector: ObdConnector, metrics: () -> List<ObdMetric>,
         sample: suspend (ObdEvent, ObdEcu?, String) -> Unit, cycles: Int = Int.MAX_VALUE,
         continueReading: () -> Boolean = { true }, includeFaults: Boolean = false,
-        linkReady: () -> Unit = {}) = connection(connector, 8000) { session ->
+        linkReady: () -> Unit = {}, metricFor: (ObdEcu, ObdMetric) -> ObdMetric = { _, metric -> metric }) = connection(connector, 8000) { session ->
         linkReady()
         val (protocol, initial) = session.setup()
         session.deadline = Long.MAX_VALUE
@@ -215,7 +215,7 @@ internal object ObdReader {
                     throw e
                 }
                 val event = session.event(protocol, metric.request, raw)
-                eligible.forEach { sample(event, it, ObdPlan.status(raw, it, metric)) }
+                eligible.forEach { sample(event, it, ObdPlan.status(raw, it, metricFor(it, metric))) }
             }
             if(!continueReading()) break
             kotlinx.coroutines.delay((1000 - (System.nanoTime() - started) / 1_000_000).coerceAtLeast(10))
@@ -224,6 +224,30 @@ internal object ObdReader {
 
     suspend fun discover(host: String, port: Int, onRetained: suspend (ObdRead) -> Unit = {},
         commandMillis: Long = 8000) = discover(ObdTcpConnector(host, port), onRetained, commandMillis)
+
+    /** Explicit foreground definition trial. One reviewed Service 01 request to the selected session. */
+    suspend fun probeMetric(connector: ObdConnector, ecu: ObdEcu, metric: ObdMetric,
+        retain: suspend (ObdRead) -> Unit): ObdEvent = connection(connector, 8000) { session ->
+        require(ObdPlan.metrics.any { it.request == metric.request })
+        val setup = mutableListOf<ObdSetupEvent>()
+        var event: ObdEvent? = null
+        var started = false
+        var complete = false
+        try {
+            val (protocol, discovery) = session.setup(setup)
+            check(protocol == ecu.protocol && ObdPlan.bitmap(discovery, ecu, 0) != null) {
+                "The intended ECU did not return complete support on the trial protocol"
+            }
+            started = true
+            val text = session.exchange(metric.request)
+            session.event(protocol, metric.request, text).also { event = it; complete = true }
+        } finally {
+            if (started && event == null) event = session.event(ecu.protocol, metric.request, session.unfinished)
+            if (setup.isNotEmpty() || event != null) withContext(NonCancellable) {
+                retain(ObdRead(listOfNotNull(event), !complete, ecu, setupEvents = setup, adapter = connector.description))
+            }
+        }
+    }
 
     suspend fun discover(connector: ObdConnector, onRetained: suspend (ObdRead) -> Unit = {},
         commandMillis: Long = 8000): ObdDiscovery = connection(connector, commandMillis) { session ->

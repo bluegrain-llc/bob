@@ -5495,6 +5495,62 @@ async fn consented_problem_reports_are_owner_scoped_idempotent_and_available_to_
             ],
         )
         .unwrap();
+    let case_id = uuid::Uuid::new_v4();
+    let mut descriptor = body.clone();
+    descriptor["id"] = json!(case_id);
+    descriptor["claims"]["operation"] = json!("discovery");
+    descriptor["capture"] = serde_json::Value::Null;
+    descriptor["investigation"] = json!({"installation_id":device,"adapter_sha256":"c".repeat(64),
+        "adapter":"USB interface inventory","transport":"usb","access":"unidentified"});
+    let case_receipt = f
+        .post_json("/v1/diagnostics/reports", descriptor.clone())
+        .await;
+    assert_eq!(case_receipt.status(), StatusCode::OK);
+    let case_receipt: serde_json::Value = case_receipt.json().await.unwrap();
+    assert!(case_receipt["capture_id"].is_null());
+    assert_eq!(
+        f.post_json("/v1/diagnostics/reports", descriptor)
+            .await
+            .json::<serde_json::Value>()
+            .await
+            .unwrap(),
+        case_receipt
+    );
+    let case_path = format!("{}/v1/diagnostics/reports/{case_id}/investigation", f.url);
+    let own_case = http
+        .get(&case_path)
+        .bearer_auth(&f.config.bearer_token)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(own_case.status(), StatusCode::OK);
+    let own_case: serde_json::Value = own_case.json().await.unwrap();
+    assert_eq!(own_case["id"], json!(case_id));
+    assert_eq!(own_case["trial_available"], false);
+    assert_eq!(
+        http.get(&case_path)
+            .bearer_auth(other_token)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    let trial_path = format!(
+        "{}/v1/diagnostics/reports/{case_id}/trial?installation_id={device}",
+        f.url
+    );
+    for token in [&f.config.bearer_token, other_token] {
+        assert_eq!(
+            http.get(&trial_path)
+                .bearer_auth(token)
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::NOT_FOUND
+        );
+    }
     let outcome = json!({"schema_version":1,"id":uuid::Uuid::new_v4().to_string(),"created_at":"2026-12-08T12:10:00Z","result":"worked","note":"private-outcome-note"});
     for path in [
         format!("/v1/diagnostics/reports/{id}"),

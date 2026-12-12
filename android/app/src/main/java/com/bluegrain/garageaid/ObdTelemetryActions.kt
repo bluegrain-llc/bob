@@ -162,7 +162,7 @@ internal object ObdTelemetryActions {
                     "usb" -> ObdUsb.inventory(context).filter { it.profile!=null && it.permitted }.let { rows ->
                         if (prefs.appView == AppView.WORKSHOP || prefs.obdUsbIdentity != null) rows.none { it.identity == prefs.obdUsbIdentity } else rows.size != 1
                     }
-                    "tcp" -> prefs.obdPort !in 1..65535 || !Regex("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}").matches(prefs.obdHost) || prefs.obdHost.split('.').any { it.toIntOrNull() !in 0..255 }
+                    "tcp", "udp" -> !TaskReadiness.tcpConfigured(prefs.obdHost, prefs.obdPort)
                     else -> true
                 }
                 if(needsSetup) {

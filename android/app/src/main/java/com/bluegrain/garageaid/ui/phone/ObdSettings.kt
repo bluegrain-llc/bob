@@ -111,6 +111,8 @@ private enum class ReadingPage(val title: String) {
     var syncing by remember { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
     var reportsOpen by rememberSaveable { mutableStateOf(false) }
+    var investigation by rememberSaveable(account) { mutableStateOf<String?>(null) }
+    var testedCaptureId by rememberSaveable(account, connection.retryIdentity) { mutableStateOf<String?>(null) }
     var pending by remember(account) { mutableStateOf<JSONObject?>(null) }
     var retryContext by remember(account) { mutableStateOf<Pair<String, String?>?>(null) }
     var detailsExpanded by rememberSaveable(account, pending?.toString()) { mutableStateOf(false) }
@@ -145,11 +147,14 @@ private enum class ReadingPage(val title: String) {
         if (!connection.ready || busy) return
         val target = connection.fingerprint
         busy = true; error = false; ecu = null; discovered = null
+        testedCaptureId = null
         status = "Connecting to the adapter and checking ECU support…"
         job = scope.launch {
             try {
                 val found = ObdReader.discover(connector(), onRetained = { read ->
-                    pending = withContext(Dispatchers.IO) { store.save(car, read) }
+                    val saved = withContext(Dispatchers.IO) { store.save(car, read) }
+                    pending = saved
+                    if (connection.fingerprint == target && prefs.accountKey == account) testedCaptureId = store.savedId(saved)
                     if (read.interrupted) status = "Discovery stopped. Raw setup attempts are saved on your phone."
                 })
                 check(connection.fingerprint == target && prefs.accountKey == account) { "The adapter changed. Run a new vehicle test." }
@@ -203,9 +208,31 @@ private enum class ReadingPage(val title: String) {
             ReadingPage.HELP -> helpReturn
         }
     }
-    if (reportsOpen) {
-        WorkspaceUpHandler { reportsOpen = false }
-        ObdReports(prefs, pending) { reportsOpen = false }
+    if (reportsOpen || investigation != null) {
+        val closeReports = { reportsOpen = false; investigation = null }
+        WorkspaceUpHandler(closeReports)
+        val target = investigation?.let(::JSONObject)
+        val captureId = target?.optString("local_capture_id")?.takeIf(String::isNotBlank)
+        target?.remove("local_capture_id")
+        var restored by remember(store, captureId) { mutableStateOf<Result<JSONObject>?>(null) }
+        if (captureId != null) LaunchedEffect(store, captureId) {
+            restored = withContext(Dispatchers.IO) { runCatching { store.loadSaved(captureId) } }
+        }
+        if (captureId != null && restored?.isSuccess != true) {
+            DongleScaffold("Investigate connection", closeReports) {
+                if (restored == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+                else DongleNote("The saved vehicle test could not be opened. Return to the vehicle test and run a new check.", true)
+            }
+            return
+        }
+        val evidence = if (target != null) restored?.getOrNull() else pending
+        evidence?.optJSONObject("acquisition")?.optJSONArray("setup_events")?.optJSONObject(0)
+            ?.optJSONObject("adapter_evidence")?.optString("package_sha256")?.takeIf(String::isNotBlank)
+            ?.let { target?.put("package_sha256", it) }
+        ObdReports(prefs, evidence, target, onCheckConnection = if (target != null) ({
+            closeReports()
+            if (connection.ready) page = ReadingPage.PREPARE else openConnection()
+        }) else null, connection = connection, dismiss = closeReports)
         return
     }
     RecoveryPage(::back, onUp = ::back) {
@@ -241,6 +268,12 @@ private enum class ReadingPage(val title: String) {
                 Text(obdCaptureVehicleLabel(it.getJSONObject("vehicle")), style = MaterialTheme.typography.titleMedium)
             }
             if (status.isNotBlank()) DongleNote(status, error)
+            if (!busy && (page == ReadingPage.PREPARE && error || page == ReadingPage.RESULTS && discovered?.ecus?.isEmpty() == true)) {
+                TextButton(onClick = {
+                    investigation = obdConnectionInvestigation(prefs, connection)
+                        .put("local_capture_id", testedCaptureId).toString()
+                }, modifier = Modifier.uiNavigates().heightIn(min = 48.dp)) { Text("Investigate connection") }
+            }
             when (page) {
                 ReadingPage.PREPARE -> {
                     SettingRow(R.drawable.ui_car, "Car", vehicle?.let { "${it.name} · ${it.year}" } ?: "Optional", openVehicles, !busy)

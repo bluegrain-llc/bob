@@ -53,6 +53,7 @@ internal fun dongleGuideExplanation(page: DonglePage, transport: String): String
         "ble" -> "Park safely, plug the CX into the vehicle’s OBD port and keep your phone nearby. CX has no Pair button. Choose it inside GarageAid."
         "usb" -> "Connect the powered diagnostic adapter to your phone with a data cable and, if needed, a USB adapter for the phone. A charge-only cable cannot carry diagnostics."
         "tcp" -> "Power the adapter at the vehicle’s OBD port. Find its network name, password, IPv4 address and TCP port in its own instructions."
+        "udp" -> "In WiCAN PRO’s settings, connect the OBD chip to a UDP port. Use the adapter’s IPv4 address and that port."
         else -> "Power the adapter at the vehicle’s OBD port. Follow its own pairing-mode instructions. LX and MX+ have a Pair button; generic ELM adapters differ. Never guess the PIN."
     }
     DonglePage.ACCESS -> "Allow Nearby devices access and enable Bluetooth in Android. Android 11 also needs Location access and services for discovery. Access alone starts no scan or pairing."
@@ -61,7 +62,7 @@ internal fun dongleGuideExplanation(page: DonglePage, transport: String): String
     DonglePage.USB_ACCESS -> "Allow Android access only to the selected USB attachment. If a previous prompt has an unknown outcome, dismiss it and check status before another request."
     DonglePage.SERIAL -> "Use the serial speed documented for this adapter: 115200, 38400 or 9600 baud. The selected speed takes effect directly. USB uses fixed 8N1 and no flow control."
     DonglePage.NETWORK -> "Join the adapter’s network in Android Wi-Fi settings, then explicitly confirm you selected it. A network without internet may interrupt AI; local controls and progress remain available."
-    DonglePage.ENDPOINT -> "Copy the documented IPv4 address and TCP port. There is no universal adapter address. Valid values take effect as entered; there is no separate Save step."
+    DonglePage.ENDPOINT -> "Copy the adapter’s IPv4 address and configured port. Valid values take effect as entered."
     DonglePage.ADDRESS -> "Enter the full Bluetooth MAC address from your adapter or Android settings. Manual entry does not prove proximity or compatibility."
     DonglePage.DETAILS -> "These are the current connection details. You can return to the guide to edit them."
     DonglePage.HELP -> "The illustrated local instructions and controls work without AI. Return to the current setup step when ready."

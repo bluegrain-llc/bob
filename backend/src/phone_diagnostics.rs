@@ -140,6 +140,21 @@ fn safe_directory(path: &Path) -> Result<(), ApiError> {
     }
     Ok(())
 }
+pub(super) fn validate_provenance(p: &Provenance) -> Result<(), ApiError> {
+    if p.app_version.is_empty()
+        || p.app_version.len() > 32
+        || p.app_version.chars().any(char::is_control)
+        || ![&p.reader_sha256, &p.source_review_sha256].iter().all(|s| {
+            s.len() == 64
+                && s.bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        })
+    {
+        return Err(ApiError::invalid());
+    }
+    Ok(())
+}
+
 fn validate(c: &Capture) -> Result<(), ApiError> {
     validate_with_module_requests(c, &[])
 }
@@ -173,17 +188,8 @@ fn validate_with_module_requests(c: &Capture, module_requests: &[String]) -> Res
     {
         return Err(ApiError::invalid());
     }
-    if c.provenance.as_ref().is_some_and(|p| {
-        p.app_version.is_empty()
-            || p.app_version.len() > 32
-            || p.app_version.chars().any(char::is_control)
-            || ![&p.reader_sha256, &p.source_review_sha256].iter().all(|s| {
-                s.len() == 64
-                    && s.bytes()
-                        .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-            })
-    }) {
-        return Err(ApiError::invalid());
+    if let Some(provenance) = &c.provenance {
+        validate_provenance(provenance)?;
     }
     if let Some(plan) = &c.acquisition {
         if plan.setup_events.len() > 32
