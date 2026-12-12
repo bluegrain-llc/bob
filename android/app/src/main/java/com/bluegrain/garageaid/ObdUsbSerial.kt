@@ -12,6 +12,7 @@ import java.net.SocketTimeoutException
 internal data class ObdUsbProfile(val id: String, val product: Int, val label: String)
 internal data class ObdUsbEndpoint(val type: Int, val direction: Int, val packetSize: Int)
 internal object ObdUsbProfiles {
+    const val CDC_ACM = "cdc_acm"
     val all = listOf(ObdUsbProfile("ftdi_6001", 0x6001, "FTDI FT232R-compatible"),
         ObdUsbProfile("ftdi_6015", 0x6015, "FTDI FT-X-compatible"))
     val baudRates = listOf(115200, 38400, 9600)
@@ -19,6 +20,18 @@ internal object ObdUsbProfiles {
         val bulk = endpoints.filter { it.type == 2 }
         val geometry = bulk.size == 2 && bulk.all { it.packetSize == 64 } && bulk.map { it.direction }.toSet() == setOf(0, 0x80)
         return if (vendor == 0x0403 && classes == listOf(0xff) && geometry) all.firstOrNull { it.product == product } else null
+    }
+    fun cdc(product: Int, classes: List<Int>, controlSubclass: Int, endpoints: List<ObdUsbEndpoint>): ObdUsbProfile? {
+        val bulk = endpoints.filter { it.type == 2 }
+        if (classes != listOf(2, 10) || controlSubclass != 2 || endpoints.size != 2 ||
+            bulk.size != 2 || bulk.map { it.direction }.toSet() != setOf(0, 0x80) ||
+            bulk.any { it.packetSize !in setOf(8, 16, 32, 64, 512) }) return null
+        return ObdUsbProfile(CDC_ACM, product, "USB CDC/ACM serial")
+    }
+    fun lineCoding(baud: Int): ByteArray {
+        require(baud in baudRates)
+        return java.nio.ByteBuffer.allocate(7).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            .putInt(baud).put(0).put(0).put(8).array()
     }
     fun controls(baud: Int) = listOf(Triple(0, 0, 1), Triple(1, 0x0303, 1), Triple(2, 0, 1),
         Triple(3, divisor(baud), 0), Triple(4, 8, 1), Triple(9, 16, 1))
@@ -28,18 +41,22 @@ internal object ObdUsbProfiles {
 }
 
 internal data class ObdUsbIdentity(val name: String, val deviceId: Int, val vendor: Int, val product: Int)
-internal data class ObdUsbRow(val identity: ObdUsbIdentity, val label: String, val profile: ObdUsbProfile?, val permitted: Boolean)
+internal data class ObdUsbInterfaceDescriptor(val interfaceClass: Int, val subclass: Int, val protocol: Int,
+    val endpoints: List<ObdUsbEndpoint>)
+internal data class ObdUsbRow(val identity: ObdUsbIdentity, val label: String, val profile: ObdUsbProfile?, val permitted: Boolean,
+    val interfaces: List<ObdUsbInterfaceDescriptor> = emptyList())
 
 /** Every open owns one selected interface; camera and composite interfaces are excluded. */
 internal interface ObdUsbSerialDriver : Closeable {
+    val ftdiStatusBytes: Boolean get() = true
     suspend fun configure(baud: Int)
-    /** One full-speed packet (at most 64 bytes), including its two FTDI status bytes; null is a bounded timeout. */
+    /** A bounded packet, including status bytes for FTDI; null is a timeout. */
     fun readPacket(timeoutMillis: Int = 100): ByteArray?
     fun write(bytes: ByteArray): Int
 }
 
 /** USB payload and its terminal error become visible in one synchronized transaction. */
-internal class ObdUsbInbox(private val capacity: Int = 16 * 1024) {
+internal class ObdUsbInbox(private val capacity: Int = 16 * 1024, private val ftdi: Boolean = true) {
     private val bytes = ArrayDeque<Int>()
     private var failure: IOException? = null
     private val wake = Channel<Unit>(Channel.CONFLATED)
@@ -49,16 +66,16 @@ internal class ObdUsbInbox(private val capacity: Int = 16 * 1024) {
     @Synchronized fun check() { failure?.let { throw it } }
     @Synchronized fun receive(packet: ByteArray) {
         if (failure != null) return
-        if (packet.size !in 2..64) {
-            fail(ObdTransportException("Invalid FTDI USB packet. Reconnect the adapter")); return
+        if (packet.size !in (if (ftdi) 2..64 else 1..512)) {
+            fail(ObdTransportException("Invalid USB serial packet. Reconnect the adapter")); return
         }
-        for (byte in packet.drop(2)) {
+        for (index in (if (ftdi) 2 else 0) until packet.size) {
             if (bytes.size == capacity) {
                 fail(ObdTransportException("USB response queue overflow. Reconnect the adapter")); return
             }
-            bytes.addLast(byte.toInt() and 255)
+            bytes.addLast(packet[index].toInt() and 255)
         }
-        if (packet[1].toInt() and 0x1e != 0)
+        if (ftdi && packet[1].toInt() and 0x1e != 0)
             fail(ObdTransportException("USB serial overrun, parity, framing or break error. Check the selected baud rate"))
         wake.trySend(Unit)
     }
@@ -100,7 +117,7 @@ internal class ObdUsbLease(private val closeConnection: () -> Unit) : Closeable 
 
 /** USB polling and payload publication stay on the acquisition IO coroutine, without a separate producer. */
 internal class ObdUsbSerialLink(private val driver: ObdUsbSerialDriver) : ObdLink {
-    private val inbox = ObdUsbInbox()
+    private val inbox = ObdUsbInbox(ftdi = driver.ftdiStatusBytes)
     private val closed = AtomicBoolean(false)
     private fun receive(timeoutMillis: Int): Boolean {
         if (closed.get()) return false

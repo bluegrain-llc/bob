@@ -40,7 +40,7 @@ internal class ObdDriverCatalog private constructor(val version: Int, val profil
 
     companion object {
         const val MAX_BYTES = 65536
-        private val engines = setOf("tcp_elm", "classic_spp_elm", "ble_uart_elm", "ftdi_elm")
+        private val engines = setOf("tcp_elm", "udp_elm", "classic_spp_elm", "ble_uart_elm", "ftdi_elm")
         fun parse(bytes: ByteArray): ObdDriverCatalog {
             require(bytes.size in 1..MAX_BYTES) { "OBD profile pack size is invalid" }
             val json = JSONObject(bytes.toString(Charsets.UTF_8))

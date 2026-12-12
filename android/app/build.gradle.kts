@@ -40,6 +40,7 @@ val obdSourceHash = MessageDigest.getInstance("SHA-256").digest(rootProject.file
     .joinToString("") { "%02x".format(it) }
 val obdScriptHostHash = obdFingerprint(listOf("android/obd-script-lock.json",
     "android/app/src/main/java/com/bluegrain/garageaid/ObdScriptLink.kt",
+    "android/app/src/main/java/com/bluegrain/garageaid/ObdScriptReadPolicy.kt",
     "android/app/src/main/java/com/bluegrain/garageaid/ObdScriptPackages.kt",
     "android/app/src/main/java/com/bluegrain/garageaid/ObdScriptProcesses.kt",
     "android/app/src/main/java/com/bluegrain/garageaid/ObdScriptService.kt"))
@@ -59,6 +60,9 @@ android {
         // Parked until explicitly re-enabled in source; no runtime setting enables it.
         buildConfigField("boolean", "HEADSET_ENABLED", "false")
         buildConfigField("boolean", "OBD_SCRIPTS_ENABLED", (providers.gradleProperty("garageaidObdScripts").orNull == "true").toString())
+        buildConfigField("boolean", "OBD_TRIALS_ENABLED",
+            (providers.gradleProperty("garageaidObdQualification").orNull == "true" &&
+                providers.gradleProperty("garageaidObdScripts").orNull == "true").toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "DEFAULT_SERVER_URL", configString("serverUrl"))
         buildConfigField("String", "PREVIOUS_SERVER_URLS", configString("previousServerUrls"))

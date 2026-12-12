@@ -429,11 +429,23 @@ async fn append(
             package_cores.insert(package.to_owned(), loaded);
         }
     }
+    let mut definitions = std::collections::HashMap::new();
     let checks: Vec<_> = batch
         .samples
         .iter()
         .map(|sample| {
-            if let Some(package) = sample["knowledge_package_sha256"].as_str() {
+            if let (Some(id), Some(digest)) = (sample["definition_trial_case_id"].as_str(), sample["definition_sha256"].as_str()) {
+                let definition = definitions.entry((id, digest)).or_insert_with(|| {
+                    problem_reports::trial_definition(&s.config.diagnostics_data_root(), &owner.0, id, digest)
+                });
+                let mut check = json!({"seq":sample["seq"],"version":"private_definition_v1","arithmetic_verified":false,
+                    "vehicle_verified":false,"status":"trial_definition_unavailable","adapter_translation_verified":false});
+                if let Some(definition) = definition {
+                    check["version"] = json!(definition.digest);
+                    definition.verify_sample(sample, &mut check);
+                }
+                check
+            } else if let Some(package) = sample["knowledge_package_sha256"].as_str() {
                 let mut check = verify_basis(
                     sample,
                     None,

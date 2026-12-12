@@ -74,6 +74,8 @@ pub(super) struct Report {
     claims: Claims,
     reporter_version: phone_diagnostics::Provenance,
     capture: Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    investigation: Option<obd_investigations::Target>,
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -151,6 +153,10 @@ pub(super) fn open(root: &FsPath) -> Result<Connection, ApiError> {
         CREATE TABLE IF NOT EXISTS obd_revision_outcomes(owner TEXT NOT NULL,revision_id TEXT NOT NULL,id TEXT NOT NULL,digest TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(owner,revision_id,id));
         CREATE TABLE IF NOT EXISTS obd_revisions(owner TEXT NOT NULL,id TEXT NOT NULL,capture_id TEXT NOT NULL,request_hash TEXT NOT NULL,digest TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(owner,id));
         CREATE INDEX IF NOT EXISTS obd_revisions_capture ON obd_revisions(owner,capture_id);
+        CREATE TABLE IF NOT EXISTS obd_repair_jobs(owner TEXT NOT NULL,case_id TEXT NOT NULL,baseline_source_sha256 TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending',candidate_sha256 TEXT,candidate BLOB,PRIMARY KEY(owner,case_id));
+        CREATE TABLE IF NOT EXISTS obd_trial_definitions(owner TEXT NOT NULL,case_id TEXT NOT NULL,definition_sha256 TEXT NOT NULL,
+            artifact_sha256 TEXT NOT NULL,artifact BLOB NOT NULL,PRIMARY KEY(owner,case_id,definition_sha256));
         CREATE TABLE IF NOT EXISTS problem_outcomes(owner TEXT NOT NULL,report_id TEXT NOT NULL,id TEXT NOT NULL,digest TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(owner,report_id,id));").map_err(|_| unavailable())?;
     Ok(db)
 }
@@ -200,11 +206,16 @@ fn outcomes(db: &Connection, owner: &str, id: &str) -> Result<Vec<Value>, ApiErr
     .collect()
 }
 fn applicability(doc: &Value, outcomes: &[Value]) -> Value {
-    json!({"scope":{"report_id":doc["id"],"capture_id":doc["capture_id"],"vehicle_claim":doc["vehicle_claim"],
+    let mut result = json!({"scope":{"report_id":doc["id"],"capture_id":doc["capture_id"],"vehicle_claim":doc["vehicle_claim"],
         "protocol_claim":doc["acquisition_claim"]["protocol"],"ecu_claim":doc["acquisition_claim"]["ecu"],
         "operation_claim":doc["user_claims"]["operation"],"module_function_claim":doc["user_claims"]["module_function"],"configuration_claim":{"engine":doc["user_claims"]["engine"],"transmission":doc["user_claims"]["transmission"],"controller":doc["user_claims"]["controller"]},"capture_provenance":doc["capture_provenance"],"submission_decoder":doc["submission_decoder"]},
         "status": if outcomes.is_empty() {"awaiting_user_outcome"} else {"user_outcome_recorded_unverified"},
-        "latest_outcome":outcomes.last(),"outcome_count":outcomes.len(),"physical_validation":false,"vehicle_binding":"not_established", "limits":LIMITS})
+        "latest_outcome":outcomes.last(),"outcome_count":outcomes.len(),"physical_validation":false,"vehicle_binding":"not_established", "limits":LIMITS});
+    if doc["investigation"].is_object() {
+        result["scope"]["investigation_target"] = doc["investigation"]["target"].clone();
+        result["scope"]["evidence_sha256"] = doc["investigation"]["evidence_sha256"].clone();
+    }
+    result
 }
 fn summary(doc: &Value, outcomes: &[Value]) -> Value {
     json!({"id":doc["id"],"created_at":doc["created_at"],"capture_id":doc["capture_id"],"vehicle_claim":doc["vehicle_claim"],
@@ -218,25 +229,98 @@ fn detail(
     owner: &str,
     id: &str,
 ) -> Result<Option<Value>, ApiError> {
-    let Some(doc) = document(db, owner, id)? else {
+    let Some(mut doc) = document(db, owner, id)? else {
         return Ok(None);
     };
-    let raw = phone_diagnostics::inspect(
-        root,
-        owner,
-        doc["capture_id"].as_str().ok_or_else(unavailable)?,
-    )?
-    .ok_or_else(unavailable)?;
+    let raw = evidence(root, owner, &doc)?;
+    if doc["investigation"].is_object()
+        && let Some(job) = case_job(db, owner, id)?
+    {
+        doc["investigation"]["repair"] = job;
+    }
     let outcomes = outcomes(db, owner, id)?;
     Ok(Some(
         json!({"report":doc,"raw_evidence":raw,"outcomes":outcomes,"applicability":applicability(&doc,&outcomes),"limits":LIMITS}),
     ))
 }
+fn evidence(root: &FsPath, owner: &str, doc: &Value) -> Result<Value, ApiError> {
+    if doc["capture_id"].is_null() && doc["investigation"]["target"].is_object() {
+        return Ok(json!({"status":"descriptor_only","capture":null}));
+    }
+    phone_diagnostics::inspect(
+        root,
+        owner,
+        doc["capture_id"].as_str().ok_or_else(unavailable)?,
+    )?
+    .ok_or_else(unavailable)
+}
+fn case_job(db: &Connection, owner: &str, id: &str) -> Result<Option<Value>, ApiError> {
+    db.query_row(
+        "SELECT status,candidate_sha256 FROM obd_repair_jobs WHERE owner=?1 AND case_id=?2",
+        params![owner, id],
+        |row| Ok(json!({"status":row.get::<_, String>(0)?,"candidate_sha256":row.get::<_, Option<String>>(1)?})),
+    ).optional().map_err(|_| unavailable())
+}
+fn trial_for_case(
+    db: &Connection,
+    owner: &str,
+    case: &Value,
+    raw: &Value,
+    catalog: Option<&FsPath>,
+) -> Result<Option<Vec<u8>>, ApiError> {
+    let Some(id) = case["id"].as_str() else {
+        return Ok(None);
+    };
+    let job = case_job(db, owner, id)?.filter(|job| job["status"] == "awaiting_review");
+    let candidate = job
+        .as_ref()
+        .and_then(|job| job["candidate_sha256"].as_str());
+    let bytes = obd_investigations::trial_bytes(owner, case, candidate);
+    if case["target"]["request"].is_null() {
+        return Ok(bytes);
+    }
+    Ok(bytes.filter(|data| {
+        obd_investigations::Definition::from_origin(data).is_some_and(|definition| {
+            definition.improves(&raw["capture"], &case["target"], catalog)
+        })
+    }))
+}
+
+pub(super) fn trial_definition(
+    root: &FsPath,
+    owner: &str,
+    id: &str,
+    digest: &str,
+) -> Option<obd_investigations::Definition> {
+    if !uuid(id) {
+        return None;
+    }
+    let (artifact, bytes): (String, Vec<u8>) = read_db(root).ok()?.query_row(
+        "SELECT artifact_sha256,artifact FROM obd_trial_definitions WHERE owner=?1 AND case_id=?2 AND definition_sha256=?3",
+        params![owner,id,digest], |row| Ok((row.get(0)?, row.get(1)?)),
+    ).ok()?;
+    if bytes.len() > 1024 * 1024 || hash(&bytes) != artifact {
+        return None;
+    }
+    obd_investigations::Definition::from_origin(&bytes)
+        .filter(|definition| definition.digest == digest)
+}
+
+#[cfg(test)]
 fn retain(
     root: &FsPath,
     owner: &str,
     store: &store::Store,
     report: Report,
+) -> Result<Value, ApiError> {
+    retain_with_catalog(root, owner, store, report, None)
+}
+fn retain_with_catalog(
+    root: &FsPath,
+    owner: &str,
+    store: &store::Store,
+    report: Report,
+    catalog: Option<&FsPath>,
 ) -> Result<Value, ApiError> {
     if report.schema_version != 1
         || !uuid(&report.id)
@@ -253,6 +337,12 @@ fn retain(
             (None, "module_read") | (Some(_), _) => true,
             (None, _) => false,
         }
+        || report
+            .investigation
+            .as_ref()
+            .is_some_and(|target| report.claims.module_function.is_some() || !target.validate())
+        || (report.capture.is_null()
+            && (report.investigation.is_none() || report.claims.operation != "discovery"))
         || !text(&report.claims.symptom, 2048, true)
         || !text(&report.claims.expected, 1024, false)
         || !text(&report.claims.observed_behavior, 2048, false)
@@ -288,12 +378,7 @@ fn retain(
             return Err(conflict());
         }
         let doc = document(&tx, owner, &report.id)?.ok_or_else(unavailable)?;
-        phone_diagnostics::inspect(
-            root,
-            owner,
-            doc["capture_id"].as_str().ok_or_else(unavailable)?,
-        )?
-        .ok_or_else(unavailable)?;
+        evidence(root, owner, &doc)?;
         return Ok(summary(&doc, &outcomes(&tx, owner, &report.id)?));
     }
     // Retained exact retries remain readable even if a later source version removes a recipe.
@@ -311,11 +396,14 @@ fn retain(
             phone_diagnostics::validate_value(value)
         }
     };
-    validate_capture(&report.capture)?;
-    let mut reporter_capture = report.capture.clone();
-    reporter_capture["provenance"] = json!(report.reporter_version);
-    validate_capture(&reporter_capture)?;
-    let capture = if report.claims.module_function.is_some() {
+    let descriptor_only = report.capture.is_null();
+    phone_diagnostics::validate_provenance(&report.reporter_version)?;
+    if !descriptor_only {
+        validate_capture(&report.capture)?;
+    }
+    let capture = if descriptor_only {
+        Value::Null
+    } else if report.claims.module_function.is_some() {
         phone_diagnostics::retain_module_report_checked(
             root,
             owner,
@@ -326,18 +414,40 @@ fn retain(
     } else {
         phone_diagnostics::retain_checked(root, owner, store, report.capture.clone())?
     };
-    let doc = json!({"schema_version":1,"id":report.id,"created_at":report.created_at,"user_claims":report.claims,
+    let mut doc = json!({"schema_version":1,"id":report.id,"created_at":report.created_at,"user_claims":report.claims,
         "reporter_version_claim":report.reporter_version,"capture_id":capture["capture_id"],"vehicle_claim":report.capture["vehicle"],
-        "adapter_claim":report.capture["adapter"],"adapter_capability_evidence":{"profile_description_claim":report.capture["adapter"],"reported_protocols":report.capture["events"].as_array().unwrap().iter().filter_map(|e|e["protocol"].as_u64()).collect::<std::collections::BTreeSet<_>>(),"verified_capabilities":null,"limits":"Adapter descriptions/protocol replies are supplied observations, not proof of hardware or vehicle compatibility"},"acquisition_claim":json!({"protocol":report.capture["acquisition"]["protocol"],"ecu":report.capture["acquisition"]["ecu"],"interrupted":report.capture["acquisition"]["interrupted"]}),
-        "event_count":report.capture["events"].as_array().map(Vec::len),"setup_event_count":report.capture["acquisition"]["setup_events"].as_array().map_or(0,Vec::len),
+        "adapter_claim":report.capture["adapter"],"adapter_capability_evidence":{"profile_description_claim":report.capture["adapter"],"reported_protocols":report.capture["events"].as_array().into_iter().flatten().filter_map(|e|e["protocol"].as_u64()).collect::<std::collections::BTreeSet<_>>(),"verified_capabilities":null,"limits":"Adapter descriptions/protocol replies are supplied observations, not proof of hardware or vehicle compatibility"},"acquisition_claim":json!({"protocol":report.capture["acquisition"]["protocol"],"ecu":report.capture["acquisition"]["ecu"],"interrupted":report.capture["acquisition"]["interrupted"]}),
+        "event_count":report.capture["events"].as_array().map_or(0,Vec::len),"setup_event_count":report.capture["acquisition"]["setup_events"].as_array().map_or(0,Vec::len),
         "capture_provenance":report.capture.get("provenance"),"capture_provenance_status":if report.capture.get("provenance").is_some_and(|v| !v.is_null()){"recorded_at_capture_unverified_claim"}else{"unrecorded_legacy_capture"},
         "submission_decoder":decoder_version(),"raw_evidence_status":"immutable_unparsed_owner_supplied", "limits":LIMITS});
+    if let Some(target) = &report.investigation {
+        let evidence_digest = if descriptor_only {
+            json!(hash(
+                &serde_json::to_vec(target).map_err(|_| unavailable())?
+            ))
+        } else {
+            capture["capture_id"].clone()
+        };
+        doc["investigation"] = json!({"id":report.id,"state":"analyzed","analysis_version":1,
+            "evidence_sha256":evidence_digest,"target":target,
+            "finding":obd_investigations::analyze(target, &report.capture, catalog)});
+    }
     let raw = doc.to_string();
+    if raw.len() > REPORT_LIMIT {
+        return Err(ApiError::invalid());
+    }
     tx.execute(
         "INSERT INTO problem_reports VALUES(?1,?2,?3,?4,?5)",
         params![owner, report.id, request_hash, hash(raw.as_bytes()), raw],
     )
     .map_err(|_| unavailable())?;
+    if let Some(source) = obd_investigations::repair_baseline(&doc, &report.capture) {
+        tx.execute(
+            "INSERT INTO obd_repair_jobs(owner,case_id,baseline_source_sha256) VALUES(?1,?2,?3)",
+            params![owner, report.id, source],
+        )
+        .map_err(|_| unavailable())?;
+    }
     tx.commit().map_err(|_| unavailable())?;
     Ok(summary(&doc, &[]))
 }
@@ -362,12 +472,7 @@ fn append(root: &FsPath, owner: &str, id: &str, outcome: Outcome) -> Result<Valu
             "Report not found in your account",
         )
     })?;
-    phone_diagnostics::inspect(
-        root,
-        owner,
-        doc["capture_id"].as_str().ok_or_else(unavailable)?,
-    )?
-    .ok_or_else(unavailable)?;
+    evidence(root, owner, &doc)?;
     let raw=json!({"schema_version":1,"user_claim":outcome,"trusted_outcome":false,"scope":"one_report_and_exact_capture_only"}).to_string();
     let old:Option<(String,String)>=tx.query_row("SELECT document,digest FROM problem_outcomes WHERE owner=?1 AND report_id=?2 AND id=?3",params![owner,id,outcome.id],|r|Ok((r.get(0)?,r.get(1)?))).optional().map_err(|_| unavailable())?;
     if let Some((old, digest)) = old {
@@ -461,11 +566,12 @@ pub(super) async fn submit(
     Json(report): Json<Report>,
 ) -> Result<Json<Value>, ApiError> {
     tokio::task::spawn_blocking(move || {
-        retain(
+        retain_with_catalog(
             &s.config.diagnostics_data_root(),
             &owner.0,
             &s.store,
             report,
+            s.config.diagnostics_root.as_deref(),
         )
     })
     .await
@@ -503,6 +609,105 @@ pub(super) async fn inspect(
     .await
     .map_err(|_| unavailable())?
     .map(Json)
+}
+pub(super) async fn investigation(
+    State(s): State<AppState>,
+    Extension(owner): Extension<conversation::Identity>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, ApiError> {
+    tokio::task::spawn_blocking(move || {
+        if !uuid(&id) {
+            return Err(ApiError::invalid());
+        }
+        let root = s.config.diagnostics_data_root();
+        if root.join("problem-reports.sqlite3").exists() {
+            let db = read_db(&root)?;
+            if let Some(doc) = document(&db, &owner.0, &id)?
+                && doc["investigation"].is_object()
+            {
+                let raw = evidence(&root, &owner.0, &doc)?;
+                let mut case = doc["investigation"].clone();
+                case["owner_sha256"] = json!(hash(owner.0.as_bytes()));
+                let trial = trial_for_case(
+                    &db,
+                    &owner.0,
+                    &case,
+                    &raw,
+                    s.config.diagnostics_root.as_deref(),
+                )?;
+                case["trial_available"] = json!(trial.is_some());
+                case["trial_sha256"] = json!(trial.as_ref().map(|bytes| hash(bytes)));
+                if let Some(job) = case_job(&db, &owner.0, &id)? {
+                    case["repair"] = job;
+                }
+                return Ok(Json(case));
+            }
+        }
+        Err(ApiError::new(
+            StatusCode::NOT_FOUND,
+            "investigation_not_found",
+            "Investigation not found in your account",
+        ))
+    })
+    .await
+    .map_err(|_| unavailable())?
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct TrialQuery {
+    installation_id: Uuid,
+}
+
+pub(super) async fn trial(
+    State(s): State<AppState>,
+    Extension(owner): Extension<conversation::Identity>,
+    Path(id): Path<String>,
+    axum::extract::Query(query): axum::extract::Query<TrialQuery>,
+) -> Result<impl IntoResponse, ApiError> {
+    tokio::task::spawn_blocking(move || {
+        if !uuid(&id) {
+            return Err(ApiError::invalid());
+        }
+        let root = s.config.diagnostics_data_root();
+        if root.join("problem-reports.sqlite3").exists() {
+            let db = read_db(&root)?;
+            if let Some(doc) = document(&db, &owner.0, &id)? {
+                let case = &doc["investigation"];
+                if case["target"]["installation_id"] == query.installation_id.to_string() {
+                    let raw = evidence(&root, &owner.0, &doc)?;
+                    if let Some(bytes) = trial_for_case(
+                        &db,
+                        &owner.0,
+                        case,
+                        &raw,
+                        s.config.diagnostics_root.as_deref(),
+                    )? {
+                        if case["target"]["request"].is_string() {
+                            let definition = obd_investigations::Definition::from_origin(&bytes).ok_or_else(unavailable)?;
+                            open(&root)?.execute(
+                                "INSERT OR IGNORE INTO obd_trial_definitions(owner,case_id,definition_sha256,artifact_sha256,artifact) VALUES(?1,?2,?3,?4,?5)",
+                                params![owner.0,id,definition.digest,hash(&bytes), bytes],
+                            ).map_err(|_| unavailable())?;
+                        }
+                        return Ok((
+                            [
+                                (axum::http::header::CONTENT_TYPE, "application/json"),
+                                (axum::http::header::CACHE_CONTROL, "private, no-store"),
+                            ],
+                            bytes,
+                        ));
+                    }
+                }
+            }
+        }
+        Err(ApiError::new(
+            StatusCode::NOT_FOUND,
+            "trial_unavailable",
+            "Trial unavailable for this investigation and installation",
+        ))
+    })
+    .await
+    .map_err(|_| unavailable())?
 }
 pub(super) async fn record_outcome(
     State(s): State<AppState>,
@@ -557,6 +762,37 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = store::Store::open(&dir.path().join("users.sqlite3"), &[0; 32]).unwrap();
         (dir, store)
+    }
+    #[test]
+    fn descriptor_cases_are_private_idempotent_and_export_only_summary() {
+        let (dir, store) = setup();
+        let root = dir.path();
+        let mut body = payload();
+        body["capture"] = Value::Null;
+        body["claims"]["operation"] = json!("discovery");
+        body["investigation"] = json!({"installation_id":Uuid::new_v4(),"adapter_sha256":"a".repeat(64),
+            "transport":"usb","access":"unidentified","adapter":"Private USB attachment"});
+        let submit =
+            |body: Value| retain(root, "alice", &store, serde_json::from_value(body).unwrap());
+        let id = body["id"].as_str().unwrap();
+        assert_eq!(submit(body.clone()).unwrap()["capture_id"], Value::Null);
+        assert_eq!(submit(body.clone()).unwrap()["id"], id);
+        let db = read_db(root).unwrap();
+        assert!(detail(root, &db, "bob", id).unwrap().is_none());
+        let retained = detail(root, &db, "alice", id).unwrap().unwrap();
+        assert_eq!(retained["raw_evidence"]["status"], "descriptor_only");
+        assert_eq!(
+            retained["report"]["investigation"]["finding"]["status"],
+            "no_adapter_exchange"
+        );
+        assert!(
+            !shared(&retained)
+                .to_string()
+                .contains("Private USB attachment")
+        );
+        assert!(append(root, "alice", id, outcome("inconclusive")).is_ok());
+        body["investigation"]["access"] = json!("granted");
+        assert!(submit(body).is_err());
     }
     fn module_payload() -> Value {
         let mut body = payload();

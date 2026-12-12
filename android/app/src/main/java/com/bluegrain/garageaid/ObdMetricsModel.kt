@@ -34,6 +34,10 @@ internal object ObdMetricsModel {
         "010B", "0133", "0123" -> "kPa"; "0110" -> "g/s"; "010E" -> "°"
         "0142" -> "V"; "011F" -> "s"; "0130" -> "count"; "0121" -> "km"; else -> "%"
     }
+    fun unit(request: String, row: JSONObject?): String =
+        if (row?.optString("definition_trial_case_id")?.isNotBlank() == true)
+            row.optJSONObject("reading")?.optString("unit")?.takeIf(String::isNotBlank) ?: unit(request)
+        else unit(request)
     fun formatted(request: String, value: Double): String = String.format(Locale.US, when (request) {
         "010C", "010D", "0105", "010F", "0146", "010B", "0133", "011F", "0130", "0121" -> "%,.0f"
         "0110" -> "%.2f"; else -> "%.1f"
@@ -99,6 +103,7 @@ internal object ObdMetricsModel {
     }
     fun connected(a: JSONObject, b: JSONObject, all: List<JSONObject>): Boolean =
         a.optString("ecu") == b.optString("ecu") && runCatching { ObdPresentation.connected(a, b) }.getOrDefault(false) &&
+            a.optString("definition_sha256", a.optString("decoder_version")) == b.optString("definition_sha256", b.optString("decoder_version")) &&
             all.none { row -> row.optLong("seq") > a.optLong("seq") && row.optLong("seq") < b.optLong("seq") &&
                 (row.optString("status") == "connection_gap" || row.optString("request") == b.optString("request") &&
                     (row.isNull("ecu") || row.optString("ecu") == b.optString("ecu")) && number(row) == null) }

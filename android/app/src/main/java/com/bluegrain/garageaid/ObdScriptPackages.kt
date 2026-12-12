@@ -44,13 +44,14 @@ internal class ObdScriptPackages(private val context: Context) {
         val root = state["root"]?.let { Trust.base64(it) } ?: embeddedRoot() ?: return@synchronized null
         Triple(Trust.Root(root), Json.integer(state["sequence"]), Json.integer(state["trusted_time"]))
     }
-    fun checkAllowed(digest: String, sourceDigest: String = digest) = synchronized(lock) {
+    fun checkAllowed(digest: String, sourceDigest: String = digest, newConnection: Boolean = false) = synchronized(lock) {
         val state = load()
         val root = (state["root"]?.let { Trust.base64(it) } ?: embeddedRoot())?.let { Trust.Root(it) }
         require(root?.denied(digest) != true && root?.denied(sourceDigest) != true) { "OBD script revoked" }
         val catalog = state["catalog"]?.let { Json.map(Json.parse(Trust.payload(Trust.base64(it), Trust.CATALOG_LIMIT), Trust.CATALOG_LIMIT)) }
         val denied = catalog?.get("withdrawals")?.let(Json::array).orEmpty().any { row ->
-            val item = Json.map(row); item["mode"] == "deny" && item["sha256"] in setOf(digest, sourceDigest)
+            val item = Json.map(row)
+            (newConnection || item["mode"] == "deny") && item["sha256"] in setOf(digest, sourceDigest)
         }
         require(!denied) { "OBD script withdrawn" }
         require(!Json.array(state["quarantined"]).contains(sourceDigest + ":" + BuildConfig.OBD_SCRIPT_HOST_SHA256)) { "OBD script quarantined" }
@@ -74,10 +75,8 @@ internal class ObdScriptPackages(private val context: Context) {
                     checkNotNull(root).verify(envelope, "PACKAGE", Trust.PACKAGE_LIMIT)
                 }
                 Trust.packagePayload(bytes, BuildConfig.VERSION_CODE, capabilities)
-                val acceptedCatalog = state["catalog"]?.let { Json.map(Json.parse(Trust.payload(Trust.base64(it), Trust.CATALOG_LIMIT), Trust.CATALOG_LIMIT)) }
                 val source = Trust.sha(bytes)
-                require(acceptedCatalog?.get("withdrawals")?.let(Json::array).orEmpty().none { row -> Json.map(row)["sha256"] in setOf(digest, source) }) { "Package withdrawn for new connections" }
-                checkAllowed(digest ?: source, source)
+                checkAllowed(digest ?: source, source, newConnection = true)
                 return@synchronized ObdSelectedScript(bytes, digest ?: source)
             } catch (error: Exception) {
                 if (digest == null) throw ObdTransportException("No authorized compatible OBD package: ${error.message}")

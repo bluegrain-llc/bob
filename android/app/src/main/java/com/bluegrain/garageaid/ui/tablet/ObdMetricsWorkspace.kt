@@ -82,6 +82,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
     var search by rememberSaveable { mutableStateOf("") }
     var availableOnly by rememberSaveable { mutableStateOf(false) }
     var detailKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var investigation by remember(account) { mutableStateOf<ObdInvestigationEvidence?>(null) }
     val grid = rememberLazyGridState()
     LaunchedEffect(choosing,page,detailKey,sessionId,history) { grid.scrollToItem(0) }
     var dragged by remember { mutableStateOf<String?>(null) }
@@ -96,6 +97,10 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
     val showing = if(detailKey == null) traces else traces.filter { it.key == detailKey }
     val multiEcuRequests = remember(showing) {
         showing.groupingBy(ObdMetricTrace::request).eachCount().filterValues { it > 1 }.keys
+    }
+    fun investigate(trace: ObdMetricTrace) {
+        investigation = obdMetricInvestigation(prefs.deviceId, sessionId, window.session, trace.request,
+            trace.ecu, cursor, window.rows, window.supportEvidence)
     }
 
     LaunchedEffect(account, sessionId, before, active) {
@@ -223,6 +228,19 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
                         support.mapValues { (_,ecus) -> ecus.filterKeys { it == trace.ecu } },
                         window.rows.filter { it.optString("ecu") == trace.ecu }))) { page = page ?: ObdMetricPage.SELECTED; detailKey = trace.key; choosing = false; recordingPage = false }
         })
+    UiDynamicDirectory("$uiSession/investigations", "Investigate a metric", "Open a private investigation for a missing or suspect reading in this Metrics window. Opens a preview only.",
+        showing.map { trace ->
+            UiDynamicEntry(trace.key.replace(':', '-'), "Investigate ${trace.name}",
+                "Review saved evidence for ${trace.name} in the displayed window. No vehicle operation or upload.",
+                JSONObject().put("session_id", sessionId).put("request", trace.request).put("ecu", trace.ecu)) {
+                if (prefs.accountKey == account) investigate(trace)
+            }
+        })
+    investigation?.let { evidence ->
+        WorkspaceUpHandler { investigation = null }
+        ObdReports(prefs, evidence.capture, evidence.target) { investigation = null }
+        return
+    }
 
     val insideMetrics = detailKey != null || choosing || recordingPage || (page != null && initialSession == null)
     RecoveryPage(dismiss = ::back, maxWidth = 1200.dp, onUp = if (insideMetrics) ::back else null) {
@@ -379,10 +397,15 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
                         val trace = showing.firstOrNull()
                         if(trace != null) {
                             item(span = { GridItemSpan(maxLineSpan) }) { Text(listOfNotNull("PID ${trace.request}", trace.source).joinToString(" · "),style = MaterialTheme.typography.bodyMedium,modifier = Modifier.padding(vertical = 8.dp)) }
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                TextButton(onClick = { investigate(trace) }, modifier = Modifier.uiNavigates().heightIn(min = 48.dp)) {
+                                    Text("Investigate this metric")
+                                }
+                            }
                             val observations = ObdMetricsModel.observations(window.rows,trace)
                             items(observations.asReversed(),key = { "sample:${it.getLong("seq")}" },span = { GridItemSpan(maxLineSpan) }) { row ->
                                 TextButton(onClick = { inspect(row.getLong("seq")) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                                    val sample = if(window.held) "Held for review" else ObdMetricsModel.number(row)?.let { ObdMetricsModel.formatted(trace.request,it) + " " + ObdMetricsModel.unit(trace.request) } ?: "—"
+                                    val sample = if(window.held) "Held for review" else ObdMetricsModel.number(row)?.let { ObdMetricsModel.formatted(trace.request,it) + " " + ObdMetricsModel.unit(trace.request,row) } ?: "—"
                                     Text("${metricTime(row,true)} · $sample")
                                 }
                             }
@@ -480,7 +503,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
     val value = ObdMetricsModel.current(trace,rows,cursor,held,support)
     val age = value.row?.let(ObdMetricsModel::time)?.let { ((System.currentTimeMillis()-it)/1000).coerceAtLeast(0) }
     val largeText = LocalDensity.current.fontScale > 1.3f
-    val unit = ObdMetricsModel.unit(trace.request)
+    val unit = ObdMetricsModel.unit(trace.request, value.row)
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).metricWidgetSemantics(trace)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             arrangement?.invoke()
@@ -537,7 +560,11 @@ private val voltageGraphHelp = listOf(
 
 @Composable private fun MetricPlot(traces: List<ObdMetricTrace>, rows: List<JSONObject>, cursor: JSONObject?, onSelect: (Long) -> Unit,
     held: Boolean = false, heading: String? = null) {
-    val series = remember(traces,rows,held) { traces.map { trace -> if(held) emptyList() else ObdMetricsModel.observations(rows,trace).filter { ObdMetricsModel.number(it) != null && ObdMetricsModel.time(it) != null } } }
+    val firstTrace = traces.first()
+    val unit = ObdMetricsModel.unit(firstTrace.request, cursor ?: ObdMetricsModel.observations(rows, firstTrace).lastOrNull())
+    val series = remember(traces,rows,held,unit) { traces.map { trace -> if(held) emptyList() else ObdMetricsModel.observations(rows,trace).filter {
+        ObdMetricsModel.number(it) != null && ObdMetricsModel.time(it) != null && ObdMetricsModel.unit(trace.request,it) == unit
+    } } }
     val points = series.flatten()
     val times = points.map { checkNotNull(ObdMetricsModel.time(it)) }
     val values = points.map { ObdMetricsModel.number(it)!! }
@@ -547,8 +574,6 @@ private val voltageGraphHelp = listOf(
     val colors = listOf(MaterialTheme.colorScheme.primary,MaterialTheme.colorScheme.onSurfaceVariant)
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     val cursorColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val firstTrace = traces.first()
-    val unit = ObdMetricsModel.unit(firstTrace.request)
     val range = when {
         points.isEmpty() -> unit
         low == high -> "${ObdMetricsModel.formatted(firstTrace.request,low)} $unit"

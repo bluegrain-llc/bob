@@ -15,8 +15,12 @@ internal enum class DongleTransport(val id: String, val title: String, val detai
     CLASSIC("classic", "Bluetooth", "ELM-compatible wireless adapters"),
     BLE("ble", "Bluetooth LE", "OBDLink CX"),
     TCP("tcp", "Wi-Fi", "Connect to the adapter’s network"),
+    UDP("udp", "WiCAN PRO Wi-Fi UDP", "Use the adapter’s configured ELM327 UDP port"),
     USB("usb", "USB cable", "Connect the adapter to your phone");
-    companion object { fun from(id: String) = entries.firstOrNull { it.id == id } ?: CLASSIC }
+    companion object {
+        val available get() = entries.filter { it != UDP || BuildConfig.OBD_TRIALS_ENABLED }
+        fun from(id: String) = available.firstOrNull { it.id == id } ?: CLASSIC
+    }
 }
 internal data class DongleReceipt(
     val transport: String, val adapter: String, val address: String, val host: String, val port: String, val baud: Int,
@@ -70,6 +74,6 @@ internal fun dongleConfigurationReady(
     "classic" -> phoneOn && BluetoothReadiness.validAddress(draft.address) && paired && !pairPending
     "ble" -> phoneOn && BluetoothReadiness.validAddress(draft.address) && cxProfileChecked && !pairPending
     "usb" -> usbAttachedAndAllowed && draft.baud in ObdUsbProfiles.baudRates && draft.usbPending == null
-    "tcp" -> draft.wifiAcknowledged && TaskReadiness.tcpConfigured(draft.host, draft.port.toIntOrNull() ?: 0)
+    "tcp", "udp" -> draft.wifiAcknowledged && TaskReadiness.tcpConfigured(draft.host, draft.port.toIntOrNull() ?: 0)
     else -> false
 }

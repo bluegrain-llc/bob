@@ -30,7 +30,7 @@ public final class Trust {
         return base64(outer.get("payload"));
     }
     public static byte[] signedBytes(String role,byte[] payload) {
-        if (!Arrays.asList("ROOT","PACKAGE","CATALOG").contains(role)) throw new IllegalArgumentException("Signing role");
+        if (!Arrays.asList("ROOT","PACKAGE","CATALOG","TRIAL","DEFINITIONS").contains(role)) throw new IllegalArgumentException("Signing role");
         byte[] prefix=("GarageAid/OBD-SCRIPT/"+role+"/v1\0").getBytes(StandardCharsets.US_ASCII);
         byte[] out=Arrays.copyOf(prefix,prefix.length+payload.length); System.arraycopy(payload,0,out,prefix.length,payload.length); return out;
     }
@@ -49,18 +49,21 @@ public final class Trust {
                     if (!sha(der).equals(item.getKey()) || ((RSAKey)key).getModulus().bitLength()!=3072) throw new IllegalArgumentException("Root key"); keys.put(item.getKey(),key);
                 }
             } catch (GeneralSecurityException e) { throw new IllegalArgumentException("Root key",e); }
-            Map<String,Object> roles=Json.map(document.get("roles")); Json.fields(roles,"ROOT","PACKAGE","CATALOG");
+            Map<String,Object> roles=Json.map(document.get("roles"));
+            Set<String> mandatory=Set.of("ROOT","PACKAGE","CATALOG");
+            if (!roles.keySet().containsAll(mandatory) || !Set.of("ROOT","PACKAGE","CATALOG","TRIAL","DEFINITIONS").containsAll(roles.keySet()))
+                throw new IllegalArgumentException("Root signing roles");
+            Set<Object> assigned=new HashSet<>();
             for(String role:roles.keySet()) {
                 Map<String,Object> policy=Json.map(roles.get(role)); Json.fields(policy,"keys","threshold");
                 List<Object> ids=Json.array(policy.get("keys")); long threshold=Json.integer(policy.get("threshold"));
                 if (ids.isEmpty() || new HashSet<>(ids).size()!=ids.size() || threshold<1 || threshold>ids.size()) throw new IllegalArgumentException("Role threshold");
-                for(Object id:ids) if (!keys.containsKey(Json.string(id))) throw new IllegalArgumentException("Unknown role key");
+                for(Object id:ids) {
+                    if (!keys.containsKey(Json.string(id))) throw new IllegalArgumentException("Unknown role key");
+                    if (!assigned.add(id)) throw new IllegalArgumentException("Signing roles must be separate");
+                }
                 if (role.equals("ROOT") && (ids.size()!=3 || threshold!=2)) throw new IllegalArgumentException("Root needs 2 of 3 offline keys");
             }
-            Set<Object> rootKeys=new HashSet<>(Json.array(Json.map(roles.get("ROOT")).get("keys")));
-            Set<Object> packageKeys=new HashSet<>(Json.array(Json.map(roles.get("PACKAGE")).get("keys")));
-            Set<Object> catalogKeys=new HashSet<>(Json.array(Json.map(roles.get("CATALOG")).get("keys")));
-            if (!Collections.disjoint(rootKeys,packageKeys) || !Collections.disjoint(rootKeys,catalogKeys) || !Collections.disjoint(packageKeys,catalogKeys)) throw new IllegalArgumentException("Signing roles must be separate");
             digests(document.get("denied_digests")); digests(document.get("retained_digests"));
             verify(envelope,"ROOT",ROOT_LIMIT);
         }
@@ -74,7 +77,9 @@ public final class Trust {
             Map<String,Object> outer=Json.map(Json.parse(envelope,limit)); Json.fields(outer,"payload","signatures");
             byte[] data=base64(outer.get("payload")); List<Object> signatures=Json.array(outer.get("signatures"));
             if (signatures.isEmpty() || signatures.size()>8) throw new IllegalArgumentException("Signature count");
-            Map<String,Object> policy=Json.map(Json.map(document.get("roles")).get(role));
+            Object allowed=Json.map(document.get("roles")).get(role);
+            if (allowed==null) throw new IllegalArgumentException("Unprovisioned signing role");
+            Map<String,Object> policy=Json.map(allowed);
             List<Object> permitted=Json.array(policy.get("keys")); Set<String> seen=new HashSet<>(); int valid=0;
             for(Object row:signatures) {
                 Map<String,Object> item=Json.map(row); Json.fields(item,"key_id","signature"); String id=Json.string(item.get("key_id"));
@@ -94,6 +99,64 @@ public final class Trust {
     public static void digests(Object value) {
         List<Object> list=Json.array(value); if (list.size()>128 || new HashSet<>(list).size()!=list.size()) throw new IllegalArgumentException("Digest list");
         for(Object digest:list) if (!Json.string(digest).matches("[a-f0-9]{64}")) throw new IllegalArgumentException("Digest");
+    }
+    /** One case and reporting installation, exact baseline and replacement bytes. */
+    public static Map<String,Object> trial(Root root,byte[] envelope,String owner,String installation,
+            String caseId,String adapter,String evidence,long now) {
+        root.fresh(now);
+        Map<String,Object> trial=Json.map(Json.parse(root.verify(envelope,"TRIAL",PACKAGE_LIMIT),PACKAGE_LIMIT));
+        Json.fields(trial,"schema","kind","owner_sha256","installation_id","case_id","adapter_sha256","evidence_sha256",
+                "baseline_sha256","candidate_sha256","candidate","issued_at","expires","protocol","ecu","request");
+        if (Json.integer(trial.get("schema"))!=1 || !owner.equals(trial.get("owner_sha256"))
+                || !installation.equals(trial.get("installation_id")) || !caseId.equals(trial.get("case_id"))
+                || !adapter.equals(trial.get("adapter_sha256")) || !evidence.equals(trial.get("evidence_sha256")))
+            throw new IllegalArgumentException("Wrong investigation target");
+        long issued=Instant.parse(Json.string(trial.get("issued_at"))).getEpochSecond();
+        long expires=Instant.parse(Json.string(trial.get("expires"))).getEpochSecond();
+        if (issued>now || expires<=now || expires<=issued || expires-issued>7*86400L)
+            throw new IllegalArgumentException("Trial authorization expired or outside its validity period");
+        for (String field:List.of("owner_sha256","adapter_sha256","evidence_sha256","baseline_sha256","candidate_sha256"))
+            if (!Json.string(trial.get(field)).matches("[a-f0-9]{64}")) throw new IllegalArgumentException("Trial digest");
+        String baseline=Json.string(trial.get("baseline_sha256"));
+        String candidate=Json.string(trial.get("candidate_sha256"));
+        if (baseline.equals(candidate) || !sha(base64(trial.get("candidate"))).equals(candidate)
+                || root.denied(candidate) || root.denied(baseline) || root.denied(sha(envelope)))
+            throw new IllegalArgumentException("Unauthorized trial package");
+        if ("bridge".equals(trial.get("kind"))) {
+            if (trial.get("protocol")!=null || trial.get("ecu")!=null || trial.get("request")!=null)
+                throw new IllegalArgumentException("Bridge trial scope");
+        } else if ("definitions".equals(trial.get("kind"))) {
+            long protocol=Json.integer(trial.get("protocol"));
+            String ecu=Json.string(trial.get("ecu"));
+            if (protocol<1 || protocol>9 || !ecu.matches("[0-9A-F]{"+(protocol<6?6:(protocol==6||protocol==8?3:8))+"}")
+                    || !Json.string(trial.get("request")).matches("01[0-9A-F]{2}"))
+                throw new IllegalArgumentException("Definition trial scope");
+        } else throw new IllegalArgumentException("Trial kind");
+        return trial;
+    }
+    /** A reviewed scalar definition never introduces an executable expression or a service. */
+    public static Map<String,Object> definition(Root root,byte[] envelope,String request,long now) {
+        root.fresh(now);
+        byte[] bytes=root.verify(envelope,"DEFINITIONS",ROOT_LIMIT);
+        if (root.denied(sha(bytes)) || root.denied(sha(envelope))) throw new IllegalArgumentException("Definition denied");
+        Map<String,Object> definition=Json.map(Json.parse(bytes,ROOT_LIMIT));
+        Json.fields(definition,"schema","version","request","width","multiplier","divisor","offset","unit","source_sha256");
+        if (Json.integer(definition.get("schema"))!=1 || Json.integer(definition.get("version"))<1
+                || !request.equals(definition.get("request")) || !request.matches("01[0-9A-F]{2}")
+                || !Json.string(definition.get("source_sha256")).matches("[a-f0-9]{64}")
+                || !Json.string(definition.get("unit")).matches("[a-zA-Z0-9%°/ _-]{1,32}"))
+            throw new IllegalArgumentException("Metric definition");
+        long width=Json.integer(definition.get("width"));
+        double multiplier=scalar(definition.get("multiplier")), divisor=scalar(definition.get("divisor")),
+               offset=scalar(definition.get("offset"));
+        if (width<1 || width>4 || divisor==0 || !Double.isFinite((Math.pow(256,width)-1)*multiplier/divisor+offset))
+            throw new IllegalArgumentException("Metric arithmetic bounds");
+        return definition;
+    }
+    private static double scalar(Object value) {
+        if (!(value instanceof Number) || !Double.isFinite(((Number)value).doubleValue()))
+            throw new IllegalArgumentException("Invalid scalar");
+        return ((Number)value).doubleValue();
     }
     public static Map<String,Object> catalog(Root root,byte[] envelope,String channel,long minimum,long now) {
         root.fresh(now); Map<String,Object> catalog=Json.map(Json.parse(root.verify(envelope,"CATALOG",CATALOG_LIMIT),CATALOG_LIMIT));

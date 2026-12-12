@@ -33,7 +33,7 @@ import org.json.JSONObject
     }
     private val legacyAdapter = if (!legacyConfigured) "" else when (prefs.obdTransport) {
         "usb" -> "USB adapter"
-        "tcp" -> "Wi-Fi OBD adapter"
+        "tcp", "udp" -> DongleTransport.from(prefs.obdTransport).title
         else -> prefs.obdBluetoothAddress
     }
     private val legacy = DongleDraft(transport = if (legacyConfigured) prefs.obdTransport else "classic", address = prefs.obdBluetoothAddress,
@@ -216,14 +216,18 @@ import org.json.JSONObject
         })
     }
 
-    fun connector(): ObdConnector {
+    fun connector(script: ObdSelectedScript? = null, authorize: () -> Unit = {}): ObdConnector {
         refresh()
         check(ready) { "Complete adapter access and connection settings before a vehicle test." }
-        return when (draft.transport) {
-            "tcp" -> ObdDrivers.connector(context, ObdDriverTarget("elm_tcp", host = draft.host, port = draft.port.toInt()))
-            "usb" -> ObdDrivers.connector(context, ObdDriverTarget("elm_ftdi", usb = requireNotNull(selectedUsb).identity, baud = draft.baud))
-            else -> ObdDrivers.connector(context, ObdDriverTarget(if (draft.transport == "ble") ObdCxProfile.ID else "elm_spp", address = draft.address))
+        val target = when (draft.transport) {
+            "tcp" -> ObdDriverTarget("elm_tcp", host = draft.host, port = draft.port.toInt())
+            "udp" -> ObdDriverTarget("wican_pro_udp", host = draft.host, port = draft.port.toInt())
+            "usb" -> ObdDriverTarget("elm_ftdi", usb = requireNotNull(selectedUsb).identity, baud = draft.baud)
+            else -> ObdDriverTarget(if (draft.transport == "ble") ObdCxProfile.ID else "elm_spp", address = draft.address)
         }
+        val digest = obdAdapterDigest(settingsScope, draft.transport, draft.address, draft.host,
+            draft.port.toIntOrNull() ?: 0, draft.baud, selectedUsb?.identity?.toString())
+        return ObdDrivers.connector(context, target, adapterDigest = digest, scriptOverride = script, authorize = authorize)
     }
     /** Expose the same foreground page and identities that the person sees. */
     fun guideSnapshot(): JSONObject {
@@ -290,7 +294,7 @@ import org.json.JSONObject
         val value = args.getString("value"); val detail = args.getString("detail")
         when (operation) {
             "back" -> back()
-            "choose_transport" -> { require(DongleTransport.entries.any { it.id == value }); chooseTransport(value) }
+            "choose_transport" -> { require(DongleTransport.available.any { it.id == value }); chooseTransport(value) }
             "select_device" -> if (draft.bluetooth) {
                 val row = (found + pairedDevices).firstOrNull { it.address == value } ?: error("That device is no longer listed. Refresh and identify it again.")
                 selectBluetooth(row)
@@ -303,7 +307,7 @@ import org.json.JSONObject
             "enter_address" -> { require(BluetoothReadiness.validAddress(value)); change { it.copy(address = value.uppercase(), adapter = "Manually entered adapter") } }
             "edit_settings" -> navigate(when (value) {
                 "connection" -> DonglePage.TYPE
-                "endpoint" -> { check(draft.transport == "tcp"); DonglePage.ENDPOINT }
+                "endpoint" -> { check(draft.transport in setOf("tcp", "udp")); DonglePage.ENDPOINT }
                 "address" -> { check(draft.bluetooth); DonglePage.ADDRESS }
                 "baud" -> { check(draft.transport == "usb"); DonglePage.SERIAL }
                 "access" -> unfinishedPage()
@@ -330,7 +334,7 @@ import org.json.JSONObject
     }
     fun unfinishedPage(): DonglePage = when {
         draft.transport == "usb" -> if (selectedUsb == null && draft.usbPending == null) DonglePage.DEVICES else if (!usbAllowed || draft.usbPending != null) DonglePage.USB_ACCESS else DonglePage.SERIAL
-        draft.transport == "tcp" -> if (!draft.wifiAcknowledged) DonglePage.NETWORK else DonglePage.ENDPOINT
+        draft.transport in setOf("tcp", "udp") -> if (!draft.wifiAcknowledged) DonglePage.NETWORK else DonglePage.ENDPOINT
         phone.power != BluetoothPower.ON -> DonglePage.ACCESS
         !BluetoothReadiness.validAddress(draft.address) -> DonglePage.DEVICES
         else -> DonglePage.PAIR

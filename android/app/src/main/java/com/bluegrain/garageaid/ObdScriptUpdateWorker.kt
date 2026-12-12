@@ -3,11 +3,13 @@ package com.bluegrain.garageaid
 import android.content.Context
 import androidx.work.*
 import com.bluegrain.obdscript.Trust
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 class ObdScriptUpdateWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
@@ -16,11 +18,13 @@ class ObdScriptUpdateWorker(context: Context, parameters: WorkerParameters) : Co
         val initial = store.trustState() ?: return@withContext Result.success() // No provisioned root: no unsigned/network fallback.
         try {
             val prefs = GarageAidPreferences(applicationContext)
+            val account = prefs.accountKey
             val base = prefs.serverUrl.toHttpUrl().newBuilder().encodedPath("/api/obd/scripts/v1/").query(null).fragment(null).build()
             require(base.isHttps) { "Script updates require HTTPS" }
             val client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
                 .callTimeout(30, TimeUnit.SECONDS).build()
             fun fetch(relative: String, limit: Int, optional: Boolean = false): ByteArray? {
+                check(prefs.accountKey == account) { "Account changed" }
                 val request = Request.Builder().url(checkNotNull(base.resolve(relative)))
                     .header("Authorization", "Bearer ${prefs.token}").build()
                 return client.newCall(request).execute().use { response ->
@@ -35,6 +39,14 @@ class ObdScriptUpdateWorker(context: Context, parameters: WorkerParameters) : Co
                     bytes
                 }
             }
+            if (BuildConfig.OBD_TRIALS_ENABLED) {
+                val trials = ObdTrialStore(applicationContext, account)
+                for (id in trials.refreshableCases()) {
+                    val status = fetch("/v1/diagnostics/reports/$id/investigation", 32 * 1024, optional = true)
+                    check(prefs.accountKey == account) { "Account changed" }
+                    if (status == null) trials.remove(id) else trials.reconcile(id, JSONObject(status.toString(Charsets.UTF_8)))
+                }
+            }
             var root = initial.first
             var rootBytes = store.embeddedRoot()
             // Persisted root is used even when a later app bundles an older root.
@@ -47,7 +59,8 @@ class ObdScriptUpdateWorker(context: Context, parameters: WorkerParameters) : Co
             val catalog = checkNotNull(fetch("catalog?channel=stable&bridge_major=1", Trust.CATALOG_LIMIT))
             store.accept(checkNotNull(rootBytes), catalog, roots) { digest, length -> checkNotNull(fetch("objects/$digest.gaobd", length)) }
             Result.success()
-        } catch (_: Exception) { Result.retry() }
+        } catch (error: CancellationException) { throw error }
+        catch (_: Exception) { Result.retry() }
     }
     companion object {
         fun schedule(context: Context) {

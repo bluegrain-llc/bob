@@ -97,13 +97,13 @@ import androidx.compose.ui.unit.dp
 
 internal fun adapterTransportIcon(transport: String): Int = when (transport) {
     "classic", "ble" -> R.drawable.ui_bluetooth
-    "tcp" -> R.drawable.ui_wifi
+    "tcp", "udp" -> R.drawable.ui_wifi
     "usb" -> R.drawable.ui_devices
     else -> R.drawable.ui_obd
 }
 
 internal fun DongleDraft.connectionIdentity(): String = when (transport) {
-    "tcp" -> if (host.isNotBlank()) "$host:$port" else ""
+    "tcp", "udp" -> if (host.isNotBlank()) "$host:$port" else ""
     "usb" -> if (adapter.isNotBlank()) "$adapter · $baud baud" else ""
     else -> address
 }

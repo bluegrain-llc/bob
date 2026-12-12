@@ -315,7 +315,7 @@ class GarageAidPreferences(private val context: Context) {
         if (appView != AppView.WORKSHOP || data.contains("obd_adapters:$accountKey")) return
         val current = currentAdapterSettings()
         val configured = when (current.transport) {
-            "tcp" -> current.host.isNotBlank()
+            "tcp", "udp" -> current.host.isNotBlank()
             "usb" -> current.adapter.isNotBlank() || obdTransport == "usb"
             else -> current.address.isNotBlank()
         }
@@ -375,7 +375,7 @@ class GarageAidPreferences(private val context: Context) {
         releasePreviousAdapter(fresh)
     }
     var obdTransport: String
-        get() = data.getString("obd_transport", "tcp")?.takeIf { it in listOf("tcp", "classic", "ble", "usb") } ?: "tcp"
+        get() = data.getString("obd_transport", "tcp")?.takeIf { value -> DongleTransport.available.any { it.id == value } } ?: "tcp"
         set(value) { data.edit().putString("obd_transport", value).apply() }
     var obdBluetoothAddress: String
         get() = data.getString("obd_bluetooth_address", "").orEmpty()

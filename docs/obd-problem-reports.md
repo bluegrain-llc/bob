@@ -16,6 +16,34 @@ retry and rejects reuse with changed content. Local report pages keep older
 saved drafts reachable. Capture retention and report submission never run a
 new adapter read or replay accepted commands.
 
+**Investigate connection** opens the same review from a failed vehicle test or
+unidentified adapter in setup. A failure before the first exchange can include
+the adapter descriptor and access state. **Investigate this metric** opens the
+review from the displayed metric, ECU and time window, including saved
+recordings. The assistant can open that same review. Any further collection uses
+the existing vehicle test or recording controls on the phone. Investigations
+work with an unassigned vehicle in Personal and with the selected adapter in
+Workshop.
+
+An investigation includes the target, immutable evidence digest, and the
+original reader, definition and bridge fingerprints when they were recorded.
+The report presents a finding and a next action. Findings distinguish an
+omitted request, an ECU support reply that omitted the metric, a missing or
+invalid ECU reply, and a decoder failure. A support bit or value applies to the
+reported session. Any script-produced reply is checked against the saved wire
+bytes before it contributes to the finding.
+
+`GET /v1/diagnostics/reports/{id}/investigation` returns that report's case,
+finding and private trial availability. The helper reads the case through
+`problem_reports`. The owner and original installation can download the exact
+available trial at `GET /v1/diagnostics/reports/{id}/trial?installation_id=…`.
+The qualification app can download while online and test after joining an
+offline dongle network. **Test fix** describes the comparison before it runs.
+The comparison retains interrupted evidence locally. **Send comparison result**
+appends the outcome and trial fingerprint to that private report on consent.
+**Use this fix on this adapter** requires a successful comparison of those
+exact bytes. **Revert** restores stable behavior on the next connection.
+
 The phone fingerprints the acquisition implementation and standard source-review
 file when it saves a new capture. The report separately records the reporter's
 current version. Older captures explicitly have unrecorded capture provenance;

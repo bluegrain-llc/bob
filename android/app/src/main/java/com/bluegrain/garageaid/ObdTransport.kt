@@ -37,7 +37,50 @@ internal interface ObdConfigurableLink : ObdLink {
     fun services(): List<Map<String, Any?>>
     suspend fun configure(options: Map<String, Any?>)
 }
-internal class ObdTcpConnector(private val host: String, private val port: Int) : ObdConnector {
+
+/** One command datagram to a configured unicast peer. No discovery or retransmission. */
+internal class ObdUdpConnector(private val host: String, private val port: Int,
+    private val bindSocket: (java.net.DatagramSocket, java.net.InetAddress) -> Unit) : ObdConnector {
+    override val description = "User-selected WiCAN PRO Wi-Fi UDP endpoint, unverified"
+    override val transport = "wifi.udp"
+    override suspend fun open(): ObdLink = withContext(Dispatchers.IO) {
+        require(TaskReadiness.tcpConfigured(host, port)) { "Enter the adapter IPv4 address and port" }
+        val address = java.net.InetAddress.getByAddress(host.split('.').map { it.toInt().toByte() }.toByteArray())
+        require(!address.isMulticastAddress && !address.isAnyLocalAddress)
+        val socket = java.net.DatagramSocket(null)
+        try {
+            bindSocket(socket, address)
+            socket.connect(InetSocketAddress(address, port))
+            object : ObdLink {
+                private val pending = ArrayDeque<Int>()
+                private fun receive(timeout: Int) {
+                    val bytes = ByteArray(4097)
+                    val packet = java.net.DatagramPacket(bytes, bytes.size)
+                    socket.soTimeout = timeout
+                    socket.receive(packet)
+                    if (packet.length !in 1..4096) throw ObdTransportException("Invalid adapter datagram size")
+                    for (i in 0 until packet.length) pending.addLast(bytes[i].toInt() and 255)
+                }
+                override fun available(): Int {
+                    if (pending.isEmpty() && !socket.isClosed) try { receive(1) } catch (_: SocketTimeoutException) { }
+                    return pending.size
+                }
+                override fun pollReceived(): Int? = if (available() == 0) null else pending.removeFirst()
+                override suspend fun read(): Int {
+                    if (pending.isEmpty()) receive(100)
+                    return pending.removeFirst()
+                }
+                override suspend fun write(bytes: ByteArray) {
+                    require(bytes.size in 2..64 && bytes.last() == '\r'.code.toByte())
+                    socket.send(java.net.DatagramPacket(bytes, bytes.size))
+                }
+                override fun close() = socket.close()
+            }
+        } catch (error: Throwable) { socket.close(); throw error }
+    }
+}
+internal class ObdTcpConnector(private val host: String, private val port: Int,
+    private val bindSocket: ((Socket, java.net.InetAddress) -> Unit)? = null) : ObdConnector {
     override val description = "User-configured ELM-compatible TCP endpoint, unverified"
     override suspend fun open(): ObdLink = withContext(Dispatchers.IO) {
         require(port in 1..65535 && Regex("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}").matches(host) && host.split('.').all { it.toInt() in 0..255 }) {
@@ -46,7 +89,9 @@ internal class ObdTcpConnector(private val host: String, private val port: Int) 
         val socket = Socket()
         try {
             currentCoroutineContext().ensureActive()
-            socket.connect(InetSocketAddress(host, port), 3000)
+            val address = java.net.InetAddress.getByAddress(host.split('.').map { it.toInt().toByte() }.toByteArray())
+            bindSocket?.invoke(socket, address)
+            socket.connect(InetSocketAddress(address, port), 3000)
             socket.soTimeout = 100
             val input = socket.getInputStream(); val output = socket.getOutputStream()
             object : ObdLink {

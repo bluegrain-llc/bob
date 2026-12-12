@@ -37,6 +37,8 @@ mod honda_suite_read;
 mod knowledge;
 mod model_output;
 mod module_reads;
+mod obd_investigations;
+pub use obd_investigations::review_obd_definition;
 mod obd_observations;
 mod obd_scripts;
 mod obd_telemetry;
@@ -409,6 +411,14 @@ pub fn app(config: Config) -> anyhow::Result<Router> {
         .route(
             "/v1/diagnostics/reports/{id}",
             get(problem_reports::inspect),
+        )
+        .route(
+            "/v1/diagnostics/reports/{id}/investigation",
+            get(problem_reports::investigation),
+        )
+        .route(
+            "/v1/diagnostics/reports/{id}/trial",
+            get(problem_reports::trial),
         )
         .route(
             "/v1/diagnostics/reports/{id}/outcomes",
