@@ -23,7 +23,11 @@ class WorkbenchDeviceTest {
         val end = SystemClock.elapsedRealtime() + 8000
         do {
             for(selector in selectors) device.wait(Until.findObject(selector), 250)?.let { return it }
-            device.findObjects(By.scrollable(true)).firstOrNull()?.scroll(Direction.DOWN, .7f)
+            try {
+                device.findObjects(By.scrollable(true)).firstOrNull()?.scroll(Direction.DOWN, .7f)
+            } catch (_: StaleObjectException) {
+                // The screen can finish composing while the accessibility tree is being queried.
+            }
         } while(SystemClock.elapsedRealtime() < end)
         error("Missing native workbench control: ${selectors.toList()}")
     }
@@ -104,7 +108,7 @@ class WorkbenchDeviceTest {
         }
     }
 
-    @Test fun clientFiltersApplyCancelClearAndKeepAddAtTheRight() = fixture { prefs ->
+    @Test fun clientFiltersApplyCancelClearAndShareTheToolbar() = fixture(paid = true) { prefs ->
         tap("Workshop")
         val clients = listOf(
             WorkshopClient(UUID.randomUUID().toString(), "Avery Example", phone = "555 0100", email = "avery@example.com"),
@@ -113,7 +117,14 @@ class WorkbenchDeviceTest {
         )
         WorkshopStore(context, prefs.accountKey).update { it.copy(clients = clients) }
         fun action(label: String) {
-            val item = node(By.desc(label))
+            val selector = By.desc(label).pkg(context.packageName)
+            if (!device.hasObject(selector) &&
+                device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")
+            ) {
+                // The landscape keyboard can cover the buttons in this dialog.
+                device.pressBack()
+            }
+            val item = node(selector)
             val target = generateSequence(item) { it.parent }.firstOrNull { it.isClickable } ?: item
             target.click(); device.waitForIdle()
         }
@@ -121,8 +132,12 @@ class WorkbenchDeviceTest {
         assertFalse(device.hasObject(By.text("Search clients")))
         val add = node(By.desc("Add client")).visibleBounds
         val filters = node(By.desc("Filter clients")).visibleBounds
-        assertTrue("Add belongs at the far right", add.centerX() > device.displayWidth * .8)
-        assertTrue("Filters precede Add", filters.right <= add.left)
+        val mic = node(By.desc("Talk").pkg(context.packageName)).visibleBounds
+        val back = node(By.desc("Back").pkg(context.packageName)).visibleBounds
+        assertEquals(back.centerY(), filters.centerY())
+        assertEquals(mic.centerY(), filters.centerY())
+        assertTrue("Filter immediately precedes the microphone", filters.right <= mic.left)
+        assertTrue("Add sits below the toolbar", add.top > filters.bottom)
         shot("clients-filters-clear")
         action("Filter clients")
         field("Name contains", "EXAMPLE")
@@ -150,6 +165,44 @@ class WorkbenchDeviceTest {
         assertFalse(device.hasObject(By.desc("Change car for next session"))); shot("diagnostics-without-car-picker")
     }
 
+    @Test fun createAndDeleteStayInsideWorkshopRecords() = fixture { prefs ->
+        tap("Workshop")
+        val store = WorkshopStore(context, prefs.accountKey)
+        val client = WorkshopClient(UUID.randomUUID().toString(), "Morgan Sample")
+        val car = ObdVehicle.profile(UUID.randomUUID().toString(), "Toyota", "Camry", 2020, "", "")
+        val entry = WorkEntry(UUID.randomUUID().toString(), "Inspection", "Checked the battery.")
+        val job = WorkshopJob(UUID.randomUUID().toString(), "Annual service", client.id, car.id, entries = listOf(entry))
+        VehicleStore(context, prefs.accountKey).saveVehicles(listOf(car))
+        store.update { it.copy(clients = listOf(client), carClients = mapOf(car.id to client.id), jobs = listOf(job)) }
+
+        navigate("clients")
+        assertFalse(device.hasObject(By.desc("Delete client")))
+        tap("Add client"); field("Name", "Unsaved client")
+        node(By.desc("Back").pkg(context.packageName)).click()
+        node(By.text("Morgan Sample"), By.desc("Morgan Sample"))
+        assertEquals(listOf(client), store.load().clients)
+        assertFalse(device.hasObject(By.text("Unsaved client")))
+
+        tap("Morgan Sample")
+        tap("Delete client"); tap("Cancel")
+        assertEquals(listOf(client), store.load().clients)
+        tap("Delete client"); tap("Delete"); node(By.desc("Add client"))
+        val remaining = store.load()
+        assertTrue(remaining.clients.isEmpty())
+        assertTrue(remaining.carClients.isEmpty())
+        assertEquals(job.copy(clientId = ""), remaining.jobs.single())
+        assertEquals(listOf(car), VehicleStore(context, prefs.accountKey).vehicles())
+
+        navigate("worklog")
+        assertFalse(device.hasObject(By.desc("Delete job")))
+        tap("Annual service")
+        tap("Checked the battery.")
+        tap("Delete work entry"); tap("Delete"); node(By.text("Annual service"))
+        assertTrue(store.load().jobs.single().entries.isEmpty())
+        tap("Delete job"); tap("Delete"); node(By.desc("New job"))
+        assertTrue(store.load().jobs.isEmpty())
+    }
+
     @Test fun personalAndWorkshopUseRealFormsAndKeepDataAcrossViewSwitches() = fixture { prefs ->
         node(By.text("How will you use GarageAid?")); shot("choose-view")
         tap("Personal"); node(By.text("Cars")); shot("personal-home")
@@ -164,7 +217,8 @@ class WorkbenchDeviceTest {
         assertEquals("Civic", VehicleStore(context,prefs.accountKey).vehicles().single().model)
         navigate("clients"); tap("Add client"); field("Name", "Avery"); tap("Save client")
         node(By.text("Avery")); shot("client")
-        tap("New job"); field("Title / concern", "Annual service"); tap("Save job")
+        navigate("worklog"); tap("New job"); field("Title / concern", "Annual service")
+        tap("Client (optional)"); tap("Avery"); tap("Save job")
         val store = WorkshopStore(context,prefs.accountKey)
         assertEquals(store.load().clients.single().id,store.load().jobs.single().clientId)
         tap("Add work entry"); field("What happened?", "Oil and filter replaced"); field("Time spent, hours (optional)", "0.5"); tap("Save entry")

@@ -90,11 +90,9 @@ the current native Android behavior is described below.
   Tools navigation opens Configuration. Configuration includes App view in its
   scrollable settings and owns local voice activation. The view chooser can be
   cancelled with Back while retaining the current view.
-- Clients and Worklog retain their list, search/filter and create/edit actions.
-  Worklog and Personal maintenance history use the compact outlined Cars card
-  layout. The card body opens the record and its pencil opens the existing form.
-  Status filtering opens a dialog with Apply and Cancel, alongside New job or
-  New record at the far right. Cards show assignment, status and work-entry count.
+- Workshop Clients and Worklog use outlined record cards, the shared toolbar
+  filter and a matching add card. The Worklog card body opens the job and its
+  pencil opens the editor. Cards show assignment, status and work-entry count.
   Client, job and entry forms retain saved drafts and validation. Their repeated
   introductions and draft-retention footnote are removed.
 - Diagnostics retains optional car context, one Read and monitor entry, saved

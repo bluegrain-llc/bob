@@ -133,12 +133,15 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
 
     RecoveryPage(::back, maxWidth = 840.dp, onUp = if (recordKey != null || section.isNotBlank() || traceKey != null) ::back else null) {
         Column(Modifier.fillMaxSize()) {
-            PageBar(pageTitle,::back,actions = {
-                if(recordKey == null) GarageAidIconButton(R.drawable.ui_filter,if(filter.active) "Filter saved readings, filters applied" else "Filter saved readings",{ filtering = true })
-                else if(selected != null && section.isBlank()) TaskAction({ deleteTarget = selected },label = "Delete saved reading",enabled = !deleting && selected.state != "recording")
-            })
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(),state = if(recordKey == null) listState else detailState,
-                contentPadding = PaddingValues(horizontal = 24.dp,vertical = 16.dp),verticalArrangement = Arrangement.spacedBy(0.dp)) {
+            PageBar(pageTitle, ::back, actions = if (selected != null && section.isBlank()) ({
+                TaskAction({ deleteTarget = selected }, label = "Delete saved reading", enabled = !deleting && selected.state != "recording")
+            }) else null)
+            RecordListFilter(if (filter.active) "Filter saved readings, filters applied" else "Filter saved readings",
+                filter.active, if (recordKey == null) ({ filtering = true }) else null)
+            LazyColumn(Modifier.weight(1f).align(Alignment.CenterHorizontally).widthIn(max = if (recordKey == null) RecordListWidth else 840.dp).fillMaxWidth().uiName("Scroll page"),
+                state = if (recordKey == null) listState else detailState,
+                contentPadding = if (recordKey == null) RecordListPadding else PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(if (recordKey == null) RecordListSpacing else 0.dp)) {
                 if(error.isNotBlank()) item { Column(Modifier.padding(vertical = 12.dp)) {
                     Text(error,color = MaterialTheme.colorScheme.error)
                     TextButton(onClick = { retry++ }) { Text("Try again") }
@@ -166,19 +169,17 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
                     visible.groupBy { SavedReadingsModel.group(it.time) }.forEach { (day,group) ->
                         if(group.first().time != null) item(key = "day:$day") { Text(day,Modifier.padding(top = 24.dp,bottom = 8.dp),style = MaterialTheme.typography.labelLarge,color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         items(group,key = { it.key }) { record ->
-                            Row(Modifier.fillMaxWidth().heightIn(min = 108.dp).uiLink(record.carName, record.summary).clickable { recordKey = record.key; section = "" }
-                                .padding(vertical = 18.dp),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                GarageAidIcon(if(record.kind == SavedReadingKind.SNAPSHOT) R.drawable.ui_obd else R.drawable.ui_metrics_graph,modifier = Modifier.width(24.dp))
-                                Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(record.carName,style = MaterialTheme.typography.bodyLarge,fontWeight = FontWeight.Medium)
-                                    Text(listOfNotNull(record.year?.toString(),record.time?.let { SavedReadingsModel.date(it,"HH:mm") },record.kind.label).joinToString(" · "),style = MaterialTheme.typography.labelMedium,color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(record.summary + if(record.simulator) " · Simulator data" else "",style = MaterialTheme.typography.labelMedium,
-                                        color = if(record.state in setOf("interrupted","unavailable")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                                    if(record.state == "recording") Text("Recording",style = MaterialTheme.typography.labelMedium,color = MaterialTheme.colorScheme.primary)
-                                }
-                                GarageAidIcon(R.drawable.ui_arrow,modifier = Modifier.size(18.dp))
+                            val metadata = listOfNotNull(record.year?.toString(),
+                                record.time?.let { SavedReadingsModel.date(it, "HH:mm") }, record.kind.label).joinToString(" · ")
+                            val summary = listOfNotNull(
+                                "Recording".takeIf { record.state == "recording" },
+                                record.summary,
+                                "Simulator data".takeIf { record.simulator },
+                            ).joinToString(" · ")
+                            RecordLink(record.carName, metadata, summary,
+                                icon = if (record.kind == SavedReadingKind.SNAPSHOT) R.drawable.ui_obd else R.drawable.ui_metrics_graph) {
+                                recordKey = record.key; section = ""
                             }
-                            HorizontalDivider()
                         }
                     }
                 } else if(selected == null) {

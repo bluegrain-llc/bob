@@ -392,7 +392,7 @@ class ObdSetupDeviceTest {
         guideCommand(prefs, "enter_address", "AA:BB:CC:DD:EE:FF")
         device.pressBack(); device.pressBack(); find("Adapters")
         recreate(); find("Adapters"); find("Bench Wi-Fi"); find("Trolley Bluetooth")
-        find("In use"); find("Other adapters")
+        find("In use"); find("Filter adapters")
         assertTrue(control("Trolley Bluetooth").isCheckable)
         assertTrue(control("Trolley Bluetooth").isChecked)
         assertFalse(control("Bench Wi-Fi").isChecked)

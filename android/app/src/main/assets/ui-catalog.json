@@ -4,7 +4,7 @@
     {
       "source": "ui/phone/AppStorageUi.kt",
       "page": "/settings/app-storage",
-      "widgets": 28
+      "widgets": 29
     },
     {
       "source": "ui/phone/AssistantNameInput.kt",
@@ -19,7 +19,7 @@
     {
       "source": "ui/phone/CarFilesScreen.kt",
       "page": "/cars",
-      "widgets": 8
+      "widgets": 11
     },
     {
       "source": "ui/phone/CarKnowledgeUi.kt",
@@ -44,7 +44,7 @@
     {
       "source": "ui/phone/GarageAidUi.kt",
       "page": "/shared",
-      "widgets": 25
+      "widgets": 26
     },
     {
       "source": "ui/phone/MediaCaptureUi.kt",
@@ -59,7 +59,7 @@
     {
       "source": "ui/phone/ObdDongleSetup.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 41
+      "widgets": 42
     },
     {
       "source": "ui/phone/ObdEvidence.kt",
@@ -104,7 +104,12 @@
     {
       "source": "ui/phone/PhoneRoot.kt",
       "page": "/shared",
-      "widgets": 56
+      "widgets": 58
+    },
+    {
+      "source": "ui/phone/RecordList.kt",
+      "page": "/shared",
+      "widgets": 11
     },
     {
       "source": "ui/phone/RecoveryUi.kt",
@@ -119,7 +124,7 @@
     {
       "source": "ui/phone/SavedReadingsWorkspace.kt",
       "page": "/diagnostics/saved-readings",
-      "widgets": 42
+      "widgets": 41
     },
     {
       "source": "ui/phone/SettingsUi.kt",
@@ -139,7 +144,7 @@
     {
       "source": "ui/phone/VehiclesScreen.kt",
       "page": "/cars",
-      "widgets": 21
+      "widgets": 22
     },
     {
       "source": "ui/phone/VinEntryScreen.kt",
@@ -154,17 +159,17 @@
     {
       "source": "ui/phone/WorkbenchUi.kt",
       "page": "/worklog",
-      "widgets": 45
+      "widgets": 52
     },
     {
       "source": "ui/phone/WorkshopAdapters.kt",
       "page": "/diagnostics/adapter/registered",
-      "widgets": 10
+      "widgets": 11
     },
     {
       "source": "ui/tablet/AppStorageUi.kt",
       "page": "/settings/app-storage",
-      "widgets": 28
+      "widgets": 29
     },
     {
       "source": "ui/tablet/AssistantNameInput.kt",
@@ -179,7 +184,7 @@
     {
       "source": "ui/tablet/CarFilesScreen.kt",
       "page": "/cars",
-      "widgets": 8
+      "widgets": 11
     },
     {
       "source": "ui/tablet/CarKnowledgeUi.kt",
@@ -204,7 +209,7 @@
     {
       "source": "ui/tablet/GarageAidUi.kt",
       "page": "/shared",
-      "widgets": 25
+      "widgets": 26
     },
     {
       "source": "ui/tablet/MediaCaptureUi.kt",
@@ -219,7 +224,7 @@
     {
       "source": "ui/tablet/ObdDongleSetup.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 41
+      "widgets": 42
     },
     {
       "source": "ui/tablet/ObdEvidence.kt",
@@ -257,6 +262,11 @@
       "widgets": 16
     },
     {
+      "source": "ui/tablet/RecordList.kt",
+      "page": "/shared",
+      "widgets": 11
+    },
+    {
       "source": "ui/tablet/RecoveryUi.kt",
       "page": "/shared",
       "widgets": 2
@@ -269,7 +279,7 @@
     {
       "source": "ui/tablet/SavedReadingsWorkspace.kt",
       "page": "/diagnostics/saved-readings",
-      "widgets": 42
+      "widgets": 41
     },
     {
       "source": "ui/tablet/SettingsUi.kt",
@@ -284,7 +294,7 @@
     {
       "source": "ui/tablet/TabletRoot.kt",
       "page": "/shared",
-      "widgets": 56
+      "widgets": 58
     },
     {
       "source": "ui/tablet/TaskAction.kt",
@@ -294,7 +304,7 @@
     {
       "source": "ui/tablet/VehiclesScreen.kt",
       "page": "/cars",
-      "widgets": 21
+      "widgets": 22
     },
     {
       "source": "ui/tablet/VinEntryScreen.kt",
@@ -309,12 +319,12 @@
     {
       "source": "ui/tablet/WorkbenchUi.kt",
       "page": "/worklog",
-      "widgets": 45
+      "widgets": 52
     },
     {
       "source": "ui/tablet/WorkshopAdapters.kt",
       "page": "/diagnostics/adapter/registered",
-      "widgets": 10
+      "widgets": 11
     }
   ],
   "definitions": [
@@ -566,7 +576,7 @@
       "family": "phone"
     },
     {
-      "path": "/settings/app-storage/downloads/definitions/phone/storagedownloadspage/remove-download~8fe455e5bca0",
+      "path": "/settings/app-storage/downloads/definitions/phone/storagedownloadspage/remove-download~d0ae728d44cb",
       "name": "Remove download",
       "type": "definition",
       "widget_type": "page",
@@ -574,7 +584,7 @@
       "open_path": "/settings/app-storage/downloads",
       "mounted": false,
       "source": "ui/phone/AppStorageUi.kt",
-      "definition_id": "8fe455e5bca0",
+      "definition_id": "d0ae728d44cb",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -592,7 +602,7 @@
       "family": "phone"
     },
     {
-      "path": "/settings/app-storage/downloads/definitions/phone/storagedownloadspage/remove-download~f1e0efcc57c0",
+      "path": "/settings/app-storage/downloads/definitions/phone/storagedownloadspage/remove-download~ee191f764cda",
       "name": "Remove download",
       "type": "definition",
       "widget_type": "button",
@@ -600,7 +610,7 @@
       "open_path": "/settings/app-storage/downloads",
       "mounted": false,
       "source": "ui/phone/AppStorageUi.kt",
-      "definition_id": "f1e0efcc57c0",
+      "definition_id": "ee191f764cda",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -644,6 +654,19 @@
       "family": "phone"
     },
     {
+      "path": "/settings/app-storage/downloads/definitions/phone/storagedownloadspage/filter-offline-downloads~1c243c338eaf",
+      "name": "Filter offline downloads",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Filter offline downloads. Native button in StorageDownloadsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/downloads",
+      "mounted": false,
+      "source": "ui/phone/AppStorageUi.kt",
+      "definition_id": "1c243c338eaf",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
       "path": "/settings/app-storage/downloads/definitions/phone/storagedownloadspage/could-not-read-offline-downloads~b093c902881e",
       "name": "Could not read offline downloads.",
       "type": "definition",
@@ -657,20 +680,7 @@
       "family": "phone"
     },
     {
-      "path": "/settings/app-storage/downloads/definitions/phone/storagedownloadspage/no-offline-downloads-for-this-account~5ee2901be8b4",
-      "name": "No offline downloads for this account.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "No offline downloads for this account.. Native text in StorageDownloadsPage; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/app-storage/downloads",
-      "mounted": false,
-      "source": "ui/phone/AppStorageUi.kt",
-      "definition_id": "5ee2901be8b4",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/settings/app-storage/downloads/definitions/phone/storagedownloadspage/stop-monitoring-before-removing-downloads~98fe1f6224c3",
+      "path": "/settings/app-storage/downloads/definitions/phone/storagedownloadspage/stop-monitoring-before-removing-downloads~609fc9b89896",
       "name": "Stop monitoring before removing downloads.",
       "type": "definition",
       "widget_type": "text",
@@ -678,7 +688,20 @@
       "open_path": "/settings/app-storage/downloads",
       "mounted": false,
       "source": "ui/phone/AppStorageUi.kt",
-      "definition_id": "98fe1f6224c3",
+      "definition_id": "609fc9b89896",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/settings/app-storage/downloads/definitions/phone/storagedownloadspage/this-offline-download-is-no-longer-available~6698b6a06819",
+      "name": "This offline download is no longer available.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "This offline download is no longer available.. Native text in StorageDownloadsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/downloads",
+      "mounted": false,
+      "source": "ui/phone/AppStorageUi.kt",
+      "definition_id": "6698b6a06819",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -878,33 +901,7 @@
       "family": "phone"
     },
     {
-      "path": "/cars/definitions/phone/carfilesscreen/files-and-notes-stay-on-this-phone-manage-the-car-s-folder-in-android-~7a67b932317d",
-      "name": "Files and notes stay on this phone. Manage the car’s folder in Android Files.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Files and notes stay on this phone. Manage the car’s folder in Android Files.. Native text in CarFilesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "ui/phone/CarFilesScreen.kt",
-      "definition_id": "7a67b932317d",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/cars/definitions/phone/carfilesscreen/add-files~75385095c475",
-      "name": "Add files",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Add files. Native button in CarFilesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "ui/phone/CarFilesScreen.kt",
-      "definition_id": "75385095c475",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/cars/definitions/phone/carfilesscreen/browse-files~27e10e0f67b3",
+      "path": "/cars/definitions/phone/carfilesscreen/browse-files~e042496cb8f4",
       "name": "Browse files",
       "type": "definition",
       "widget_type": "button",
@@ -912,7 +909,72 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/phone/CarFilesScreen.kt",
-      "definition_id": "27e10e0f67b3",
+      "definition_id": "e042496cb8f4",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/cars/definitions/phone/carfilesscreen/filter-car-files~0d308a3f6876",
+      "name": "Filter car files",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Filter car files. Native button in CarFilesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/phone/CarFilesScreen.kt",
+      "definition_id": "0d308a3f6876",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/cars/definitions/phone/carfilesscreen/open-file~ad54108eb4ed",
+      "name": "Open file",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Open file. Native button in CarFilesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/phone/CarFilesScreen.kt",
+      "definition_id": "ad54108eb4ed",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/cars/definitions/phone/carfilesscreen/delete-file~83891a678b7f",
+      "name": "Delete file",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Delete file. Native button in CarFilesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/phone/CarFilesScreen.kt",
+      "definition_id": "83891a678b7f",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/cars/definitions/phone/carfilesscreen/add-files~0831918ac198",
+      "name": "Add files",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Add files. Native button in CarFilesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/phone/CarFilesScreen.kt",
+      "definition_id": "0831918ac198",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/cars/definitions/phone/carfilesscreen/this-file-is-no-longer-available~d9101fd7f039",
+      "name": "This file is no longer available.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "This file is no longer available.. Native text in CarFilesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/phone/CarFilesScreen.kt",
+      "definition_id": "d9101fd7f039",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -1320,215 +1382,20 @@
       "family": "phone"
     },
     {
-      "path": "/library/conversations/definitions/phone/dialogs/find-dialog~a715c4ad5b8a",
-      "name": "Find dialog",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Find dialog. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "a715c4ad5b8a",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/library/conversations/definitions/phone/dialogs/open~4ffcc51c9a2d",
-      "name": "Open",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "Open. Native choice in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "4ffcc51c9a2d",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/library/conversations/definitions/phone/dialogs/open~4b36b1ff2a4c",
-      "name": "Open",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Open. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "4b36b1ff2a4c",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/library/conversations/definitions/phone/dialogs/closed~8d8211a8bf98",
-      "name": "Closed",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "Closed. Native choice in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "8d8211a8bf98",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/library/conversations/definitions/phone/dialogs/closed~54fa4a58c093",
-      "name": "Closed",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Closed. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "54fa4a58c093",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/library/conversations/definitions/phone/dialogs/search-messages~67473e6e4665",
-      "name": "Search messages",
-      "type": "definition",
-      "widget_type": "scroll",
-      "description": "Open this conversation.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "67473e6e4665",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/library/conversations/definitions/phone/dialogs/search-messages~52b0f0398892",
-      "name": "Search messages",
+      "path": "/library/conversations/definitions/phone/dialogs/filter-conversations~71a14deb683e",
+      "name": "Filter conversations",
       "type": "definition",
       "widget_type": "button",
-      "description": "Search messages. Native button in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "description": "Filter conversations. Native button in Dialogs; inspect the mounted page for its current state and exact instance.",
       "open_path": "/library/conversations",
       "mounted": false,
       "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "52b0f0398892",
+      "definition_id": "71a14deb683e",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/library/conversations/definitions/phone/dialogs/open~7e510120b36f",
-      "name": "Open",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "Open. Native choice in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "7e510120b36f",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/library/conversations/definitions/phone/dialogs/open~4b36b1ff2a4c-1",
-      "name": "Open",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Open. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "4b36b1ff2a4c",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/library/conversations/definitions/phone/dialogs/finish~159ed788526c",
-      "name": "Finish",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "Finish. Native choice in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "159ed788526c",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/library/conversations/definitions/phone/dialogs/finish~e270e9c44392",
-      "name": "Finish",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Finish. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "e270e9c44392",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/library/conversations/definitions/phone/dialogs/delete~abab84877d0b",
-      "name": "Delete…",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "Delete…. Native choice in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "abab84877d0b",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/library/conversations/definitions/phone/dialogs/delete~db2a2da661e9",
-      "name": "Delete…",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Delete…. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "db2a2da661e9",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/library/conversations/definitions/phone/dialogs/new-dialog~22d3bee4d9c2",
-      "name": "New dialog",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "New dialog. Native button in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "22d3bee4d9c2",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/library/conversations/definitions/phone/dialogs/new-dialog~7ba3090b8cfc",
-      "name": "New dialog",
-      "type": "definition",
-      "widget_type": "page",
-      "description": "New dialog. Native page in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "7ba3090b8cfc",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/library/conversations/definitions/phone/dialogs/new-dialog~14b1206b6b6f",
-      "name": "New dialog",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "New dialog. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "14b1206b6b6f",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/library/conversations/definitions/phone/dialogs/what-are-we-working-on~89943798aff6",
+      "path": "/library/conversations/definitions/phone/dialogs/what-are-we-working-on~6de7af714559",
       "name": "What are we working on?",
       "type": "definition",
       "widget_type": "field",
@@ -1536,7 +1403,7 @@
       "open_path": "/library/conversations",
       "mounted": false,
       "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "89943798aff6",
+      "definition_id": "6de7af714559",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -1554,20 +1421,7 @@
       "family": "phone"
     },
     {
-      "path": "/library/conversations/definitions/phone/dialogs/create~9de51766e293",
-      "name": "Create",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Create. Native button in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "9de51766e293",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/library/conversations/definitions/phone/dialogs/cancel~2a4d1f504449",
+      "path": "/library/conversations/definitions/phone/dialogs/cancel~57dd2d9381c3",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -1575,7 +1429,228 @@
       "open_path": "/library/conversations",
       "mounted": false,
       "source": "ui/phone/GarageAidUi.kt",
-      "definition_id": "2a4d1f504449",
+      "definition_id": "57dd2d9381c3",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/library/conversations/definitions/phone/dialogs/create~94fb267d240f",
+      "name": "Create",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Create. Native button in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/phone/GarageAidUi.kt",
+      "definition_id": "94fb267d240f",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/library/conversations/definitions/phone/dialogs/new-dialog~e40527d3997f",
+      "name": "New dialog",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "New dialog. Native button in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/phone/GarageAidUi.kt",
+      "definition_id": "e40527d3997f",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/library/conversations/definitions/phone/dialogs/no-conversations-match-these-filters~de1c1b798983",
+      "name": "No conversations match these filters.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No conversations match these filters.. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/phone/GarageAidUi.kt",
+      "definition_id": "de1c1b798983",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/library/conversations/definitions/phone/dialogs/filter-conversations~c4131f3a4733",
+      "name": "Filter conversations",
+      "type": "definition",
+      "widget_type": "page",
+      "description": "Filter conversations. Native page in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/phone/GarageAidUi.kt",
+      "definition_id": "c4131f3a4733",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/library/conversations/definitions/phone/dialogs/filter-conversations~7d29aa08c880",
+      "name": "Filter conversations",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Filter conversations. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/phone/GarageAidUi.kt",
+      "definition_id": "7d29aa08c880",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/library/conversations/definitions/phone/dialogs/find-dialog~91314900b9fe",
+      "name": "Find dialog",
+      "type": "definition",
+      "widget_type": "field",
+      "description": "Find dialog. Native field in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/phone/GarageAidUi.kt",
+      "definition_id": "91314900b9fe",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/library/conversations/definitions/phone/dialogs/find-dialog~a715c4ad5b8a",
+      "name": "Find dialog",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Find dialog. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/phone/GarageAidUi.kt",
+      "definition_id": "a715c4ad5b8a",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/library/conversations/definitions/phone/dialogs/open~aab09a8a0c97",
+      "name": "Open",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "Open. Native choice in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/phone/GarageAidUi.kt",
+      "definition_id": "aab09a8a0c97",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/library/conversations/definitions/phone/dialogs/open~4b36b1ff2a4c",
+      "name": "Open",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Open. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/phone/GarageAidUi.kt",
+      "definition_id": "4b36b1ff2a4c",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/library/conversations/definitions/phone/dialogs/closed~2765762fbfb9",
+      "name": "Closed",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "Closed. Native choice in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/phone/GarageAidUi.kt",
+      "definition_id": "2765762fbfb9",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/library/conversations/definitions/phone/dialogs/closed~54fa4a58c093",
+      "name": "Closed",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Closed. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/phone/GarageAidUi.kt",
+      "definition_id": "54fa4a58c093",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/library/conversations/definitions/phone/dialogs/search-messages~32847ca1ab37",
+      "name": "Search messages",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Search messages. Native button in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/phone/GarageAidUi.kt",
+      "definition_id": "32847ca1ab37",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/library/conversations/definitions/phone/dialogs/search-messages~bbb0552ed7b8",
+      "name": "Search messages",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Search messages. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/phone/GarageAidUi.kt",
+      "definition_id": "bbb0552ed7b8",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/library/conversations/definitions/phone/dialogs/apply-filters~c8699f3593e1",
+      "name": "Apply filters",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Apply filters. Native button in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/phone/GarageAidUi.kt",
+      "definition_id": "c8699f3593e1",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/library/conversations/definitions/phone/dialogs/apply-filters~9e872e52f6af",
+      "name": "Apply filters",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Apply filters. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/phone/GarageAidUi.kt",
+      "definition_id": "9e872e52f6af",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/library/conversations/definitions/phone/dialogs/cancel~84b8b05af8b3",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/phone/GarageAidUi.kt",
+      "definition_id": "84b8b05af8b3",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/library/conversations/definitions/phone/dialogs/cancel~5bd14a6fbd00",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Cancel. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/phone/GarageAidUi.kt",
+      "definition_id": "5bd14a6fbd00",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -2630,6 +2705,19 @@
       "source": "ui/phone/ObdDongleSetup.kt",
       "definition_id": "2f27205c48ff",
       "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/phone/obddonglesetup/remove-registered-adapter~1417123c6d7b",
+      "name": "Remove registered adapter",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Remove registered adapter. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/ObdDongleSetup.kt",
+      "definition_id": "1417123c6d7b",
+      "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
     {
@@ -4908,15 +4996,15 @@
       "family": "phone"
     },
     {
-      "path": "/home/definitions/phone/garageaidscreen/finish~d54b795bf269",
+      "path": "/home/definitions/phone/garageaidscreen/finish~9d3c342145c9",
       "name": "Finish",
       "type": "definition",
       "widget_type": "container",
-      "description": "Finish. Native container in GarageAidScreen; inspect the mounted page for its current state and exact instance.",
+      "description": "Review deleting this conversation.",
       "open_path": "/home",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "d54b795bf269",
+      "definition_id": "9d3c342145c9",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -4943,6 +5031,32 @@
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
       "definition_id": "eacd4cae64ea",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/home/definitions/phone/garageaidscreen/finish-dialog~62a8d83abb9a",
+      "name": "Finish dialog",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Finish dialog. Native button in GarageAidScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/home",
+      "mounted": false,
+      "source": "ui/phone/PhoneRoot.kt",
+      "definition_id": "62a8d83abb9a",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/home/definitions/phone/garageaidscreen/delete-dialog~6a47d60404a4",
+      "name": "Delete dialog",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Review deleting this conversation.",
+      "open_path": "/home",
+      "mounted": false,
+      "source": "ui/phone/PhoneRoot.kt",
+      "definition_id": "6a47d60404a4",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -5584,6 +5698,149 @@
       "family": "phone"
     },
     {
+      "path": "/shared/definitions/phone/recordsearchdialog/apply-filters~a1d7dc94bbec",
+      "name": "Apply filters",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Apply filters. Native button in RecordSearchDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/phone/RecordList.kt",
+      "definition_id": "a1d7dc94bbec",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/shared/definitions/phone/recordsearchdialog/apply-filters~f7aa8efd535b",
+      "name": "Apply filters",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Apply filters. Native text in RecordSearchDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/phone/RecordList.kt",
+      "definition_id": "f7aa8efd535b",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/shared/definitions/phone/recordsearchdialog/cancel~a0d7b9b46328",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in RecordSearchDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/phone/RecordList.kt",
+      "definition_id": "a0d7b9b46328",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/shared/definitions/phone/recordsearchdialog/cancel~57cd627d2daa",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Cancel. Native text in RecordSearchDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/phone/RecordList.kt",
+      "definition_id": "57cd627d2daa",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/shared/definitions/phone/recordsearchdialog/clear-filters~bf8aad2bf81e",
+      "name": "Clear filters",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Clear filters. Native button in RecordSearchDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/phone/RecordList.kt",
+      "definition_id": "bf8aad2bf81e",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/shared/definitions/phone/recordsearchdialog/clear-filters~d5993211072e",
+      "name": "Clear filters",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Clear filters. Native text in RecordSearchDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/phone/RecordList.kt",
+      "definition_id": "d5993211072e",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/shared/definitions/phone/deleterecorddialog/delete-permanently~b9e06bdfb750",
+      "name": "Delete permanently",
+      "type": "definition",
+      "widget_type": "page",
+      "description": "Delete permanently. Native page in DeleteRecordDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/phone/RecordList.kt",
+      "definition_id": "b9e06bdfb750",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/shared/definitions/phone/deleterecorddialog/delete-permanently~8e8f59ee4670",
+      "name": "Delete permanently",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Delete permanently. Native button in DeleteRecordDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/phone/RecordList.kt",
+      "definition_id": "8e8f59ee4670",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/shared/definitions/phone/deleterecorddialog/delete~5a6426dd33b2",
+      "name": "Delete",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Delete. Native text in DeleteRecordDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/phone/RecordList.kt",
+      "definition_id": "5a6426dd33b2",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/shared/definitions/phone/deleterecorddialog/cancel~91885cf06e6d",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in DeleteRecordDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/phone/RecordList.kt",
+      "definition_id": "91885cf06e6d",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/shared/definitions/phone/deleterecorddialog/cancel~22d7e521509b",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Cancel. Native text in DeleteRecordDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/phone/RecordList.kt",
+      "definition_id": "22d7e521509b",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
       "path": "/shared/definitions/phone/connectionhealth/local-capture-saved-media-and-supported-readings-remain-available-with~1f7b69f3f628",
       "name": "Local capture, saved media and supported readings remain available without AI. Vosk recognizes local commands; it cannot answer AI questions offline.",
       "type": "definition",
@@ -5714,7 +5971,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/phone/savedreadingsworkspace/delete-saved-reading~9dd328ae7208",
+      "path": "/diagnostics/saved-readings/definitions/phone/savedreadingsworkspace/delete-saved-reading~9ea80546a6bc",
       "name": "Delete saved reading",
       "type": "definition",
       "widget_type": "button",
@@ -5722,7 +5979,7 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/phone/SavedReadingsWorkspace.kt",
-      "definition_id": "9dd328ae7208",
+      "definition_id": "9ea80546a6bc",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -5801,19 +6058,6 @@
       "mounted": false,
       "source": "ui/phone/SavedReadingsWorkspace.kt",
       "definition_id": "e0e172fc69ee",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/phone/savedreadingsworkspace/recording~ce6efd4bf75f",
-      "name": "Recording",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Recording. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/phone/SavedReadingsWorkspace.kt",
-      "definition_id": "ce6efd4bf75f",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -6897,28 +7141,15 @@
       "family": "phone"
     },
     {
-      "path": "/cars/definitions/phone/vehiclesscreen/resume-car-draft~a9020fcecebd",
-      "name": "Resume car draft",
+      "path": "/cars/definitions/phone/vehiclesscreen/filter-cars~ad191da83fbb",
+      "name": "Filter cars",
       "type": "definition",
       "widget_type": "button",
-      "description": "Resume car draft. Native button in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
+      "description": "Filter cars. Native button in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/phone/VehiclesScreen.kt",
-      "definition_id": "a9020fcecebd",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/cars/definitions/phone/vehiclesscreen/add-car~131c01f9855f",
-      "name": "Add car",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Add car. Native button in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "ui/phone/VehiclesScreen.kt",
-      "definition_id": "131c01f9855f",
+      "definition_id": "ad191da83fbb",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -7144,6 +7375,19 @@
       "family": "phone"
     },
     {
+      "path": "/cars/definitions/phone/vehiclesscreen/no-cars-match-this-filter~2992ef7a441e",
+      "name": "No cars match this filter.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No cars match this filter.. Native text in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/phone/VehiclesScreen.kt",
+      "definition_id": "2992ef7a441e",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
       "path": "/cars/definitions/phone/vehiclesscreen/cancel~0d98c00021dd",
       "name": "Cancel",
       "type": "definition",
@@ -7166,6 +7410,19 @@
       "mounted": false,
       "source": "ui/phone/VehiclesScreen.kt",
       "definition_id": "f43bf83c037c",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/cars/definitions/phone/vehiclesscreen/delete-car~88706f427a2e",
+      "name": "Delete car",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Review what deleting the car removes.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/phone/VehiclesScreen.kt",
+      "definition_id": "88706f427a2e",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -7625,7 +7882,7 @@
       "family": "phone"
     },
     {
-      "path": "/clients/definitions/phone/workshopscreen/filter-clients~bbf128d31f27",
+      "path": "/clients/definitions/phone/workshopscreen/filter-clients~744b55410f58",
       "name": "Filter clients",
       "type": "definition",
       "widget_type": "button",
@@ -7633,25 +7890,12 @@
       "open_path": "/clients",
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "bbf128d31f27",
+      "definition_id": "744b55410f58",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
     {
-      "path": "/clients/definitions/phone/workshopscreen/add-client~8212714e19e9",
-      "name": "Add client",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Add client. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/clients",
-      "mounted": false,
-      "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "8212714e19e9",
-      "availability": "WORKSHOP_ONLY",
-      "family": "phone"
-    },
-    {
-      "path": "/worklog/definitions/phone/workshopscreen/filter-worklog~436165b62512",
+      "path": "/worklog/definitions/phone/workshopscreen/filter-worklog~a276f6a93338",
       "name": "Filter worklog",
       "type": "definition",
       "widget_type": "button",
@@ -7659,20 +7903,7 @@
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "436165b62512",
-      "availability": "WORKSHOP_ONLY",
-      "family": "phone"
-    },
-    {
-      "path": "/worklog/definitions/phone/workshopscreen/new-job~6d60f8c515aa",
-      "name": "New job",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "New job. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/worklog",
-      "mounted": false,
-      "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "6d60f8c515aa",
+      "definition_id": "a276f6a93338",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -7690,7 +7921,7 @@
       "family": "phone"
     },
     {
-      "path": "/clients/definitions/phone/workshopscreen/edit-client~752bcccd75aa",
+      "path": "/clients/definitions/phone/workshopscreen/edit-client~137a62ce78c7",
       "name": "Edit client",
       "type": "definition",
       "widget_type": "button",
@@ -7698,7 +7929,20 @@
       "open_path": "/clients",
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "752bcccd75aa",
+      "definition_id": "137a62ce78c7",
+      "availability": "WORKSHOP_ONLY",
+      "family": "phone"
+    },
+    {
+      "path": "/clients/definitions/phone/workshopscreen/delete-client~4843a9af1c21",
+      "name": "Delete client",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Review what deleting this client removes.",
+      "open_path": "/clients",
+      "mounted": false,
+      "source": "ui/phone/WorkbenchUi.kt",
+      "definition_id": "4843a9af1c21",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -7729,20 +7973,7 @@
       "family": "phone"
     },
     {
-      "path": "/worklog/definitions/phone/workshopscreen/no-cars-linked-to-this-client~86a2b72b9799",
-      "name": "No cars linked to this client.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "No cars linked to this client.. Native text in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/worklog",
-      "mounted": false,
-      "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "86a2b72b9799",
-      "availability": "WORKSHOP_ONLY",
-      "family": "phone"
-    },
-    {
-      "path": "/clients/definitions/phone/workshopscreen/add-or-link-a-car~c1a6968fb4ec",
+      "path": "/clients/definitions/phone/workshopscreen/add-or-link-a-car~a934b41e33a9",
       "name": "Add or link a car",
       "type": "definition",
       "widget_type": "button",
@@ -7750,25 +7981,64 @@
       "open_path": "/clients",
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "c1a6968fb4ec",
+      "definition_id": "a934b41e33a9",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
     {
-      "path": "/worklog/definitions/phone/workshopscreen/no-work-recorded-for-this-client-create-jobs-in-worklog~3fc09051a185",
-      "name": "No work recorded for this client. Create jobs in Worklog.",
+      "path": "/worklog/definitions/phone/workshopscreen/no-linked-cars-match-this-filter~345c19b56206",
+      "name": "No linked cars match this filter.",
       "type": "definition",
       "widget_type": "text",
-      "description": "No work recorded for this client. Create jobs in Worklog.. Native text in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "description": "No linked cars match this filter.. Native text in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "3fc09051a185",
+      "definition_id": "345c19b56206",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
     {
-      "path": "/worklog/definitions/phone/workshopscreen/edit-details~9f9eb66ece8d",
+      "path": "/worklog/definitions/phone/workshopscreen/car~3686db4c9586",
+      "name": "Car",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "Car. Native choice in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "ui/phone/WorkbenchUi.kt",
+      "definition_id": "3686db4c9586",
+      "availability": "WORKSHOP_ONLY",
+      "family": "phone"
+    },
+    {
+      "path": "/clients/definitions/phone/workshopscreen/link-car~44c08763357b",
+      "name": "Link car",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Link car. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/clients",
+      "mounted": false,
+      "source": "ui/phone/WorkbenchUi.kt",
+      "definition_id": "44c08763357b",
+      "availability": "WORKSHOP_ONLY",
+      "family": "phone"
+    },
+    {
+      "path": "/clients/definitions/phone/workshopscreen/add-a-new-car~bce2fa0ffac0",
+      "name": "Add a new car",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Add a new car. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/clients",
+      "mounted": false,
+      "source": "ui/phone/WorkbenchUi.kt",
+      "definition_id": "bce2fa0ffac0",
+      "availability": "WORKSHOP_ONLY",
+      "family": "phone"
+    },
+    {
+      "path": "/worklog/definitions/phone/workshopscreen/edit-details~ca694a9a74ea",
       "name": "Edit details",
       "type": "definition",
       "widget_type": "button",
@@ -7776,20 +8046,33 @@
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "9f9eb66ece8d",
+      "definition_id": "ca694a9a74ea",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
     {
-      "path": "/worklog/definitions/phone/workshopscreen/add-work-entry~5693bb4daefe",
-      "name": "Add work entry",
+      "path": "/worklog/definitions/phone/workshopscreen/delete-job~2856e21d33ff",
+      "name": "Delete job",
       "type": "definition",
       "widget_type": "button",
-      "description": "Add work entry. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "description": "Review what deleting this job removes.",
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "5693bb4daefe",
+      "definition_id": "2856e21d33ff",
+      "availability": "WORKSHOP_ONLY",
+      "family": "phone"
+    },
+    {
+      "path": "/worklog/definitions/phone/workshopscreen/status~de627c4ec1c4",
+      "name": "Status",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Status. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "ui/phone/WorkbenchUi.kt",
+      "definition_id": "de627c4ec1c4",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -7807,28 +8090,41 @@
       "family": "phone"
     },
     {
-      "path": "/worklog/definitions/phone/workshopscreen/no-work-recorded-yet~af28343c8ce7",
-      "name": "No work recorded yet.",
+      "path": "/worklog/definitions/phone/workshopscreen/add-work-entry~232b6f1d3a06",
+      "name": "Add work entry",
       "type": "definition",
-      "widget_type": "text",
-      "description": "No work recorded yet.. Native text in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "widget_type": "button",
+      "description": "Add work entry. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "af28343c8ce7",
+      "definition_id": "232b6f1d3a06",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
     {
-      "path": "/worklog/definitions/phone/workshopscreen/status~de627c4ec1c4",
-      "name": "Status",
+      "path": "/worklog/definitions/phone/workshopscreen/no-work-entries-match-this-filter~5ba888703886",
+      "name": "No work entries match this filter.",
       "type": "definition",
-      "widget_type": "button",
-      "description": "Status. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "widget_type": "text",
+      "description": "No work entries match this filter.. Native text in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "de627c4ec1c4",
+      "definition_id": "5ba888703886",
+      "availability": "WORKSHOP_ONLY",
+      "family": "phone"
+    },
+    {
+      "path": "/worklog/definitions/phone/workshopscreen/delete-work-entry~ad5cd128693c",
+      "name": "Delete work entry",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Review deleting this work entry.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "ui/phone/WorkbenchUi.kt",
+      "definition_id": "ad5cd128693c",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -7855,6 +8151,58 @@
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
       "definition_id": "29541a639d29",
+      "availability": "WORKSHOP_ONLY",
+      "family": "phone"
+    },
+    {
+      "path": "/clients/definitions/phone/workshopscreen/add-client~f26f3d664ab3",
+      "name": "Add client",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Add client. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/clients",
+      "mounted": false,
+      "source": "ui/phone/WorkbenchUi.kt",
+      "definition_id": "f26f3d664ab3",
+      "availability": "WORKSHOP_ONLY",
+      "family": "phone"
+    },
+    {
+      "path": "/worklog/definitions/phone/workshopscreen/no-clients-match-these-filters~7d7763e770f3",
+      "name": "No clients match these filters.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No clients match these filters.. Native text in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "ui/phone/WorkbenchUi.kt",
+      "definition_id": "7d7763e770f3",
+      "availability": "WORKSHOP_ONLY",
+      "family": "phone"
+    },
+    {
+      "path": "/worklog/definitions/phone/workshopscreen/new-job~66e5d0e2339d",
+      "name": "New job",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "New job. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "ui/phone/WorkbenchUi.kt",
+      "definition_id": "66e5d0e2339d",
+      "availability": "WORKSHOP_ONLY",
+      "family": "phone"
+    },
+    {
+      "path": "/worklog/definitions/phone/workshopscreen/no-jobs-with-this-status~55772bdfa333",
+      "name": "No jobs with this status.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No jobs with this status.. Native text in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "ui/phone/WorkbenchUi.kt",
+      "definition_id": "55772bdfa333",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -8132,7 +8480,20 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/adapter/registered/definitions/phone/workshopadapters/register-adapter~3c924feeb717",
+      "path": "/diagnostics/adapter/registered/definitions/phone/workshopadapters/filter-adapters~264c95f46ad9",
+      "name": "Filter adapters",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Filter adapters. Native button in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/registered",
+      "mounted": false,
+      "source": "ui/phone/WorkshopAdapters.kt",
+      "definition_id": "264c95f46ad9",
+      "availability": "WORKSHOP_ONLY",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/registered/definitions/phone/workshopadapters/register-adapter~f491fdf5e1d0",
       "name": "Register adapter",
       "type": "definition",
       "widget_type": "button",
@@ -8140,20 +8501,20 @@
       "open_path": "/diagnostics/adapter/registered",
       "mounted": false,
       "source": "ui/phone/WorkshopAdapters.kt",
-      "definition_id": "3c924feeb717",
+      "definition_id": "f491fdf5e1d0",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
     {
-      "path": "/diagnostics/adapter/registered/definitions/phone/workshopadapters/register-an-adapter-to-use-it-again-in-workshop~75c39825b450",
-      "name": "Register an adapter to use it again in Workshop.",
+      "path": "/diagnostics/adapter/registered/definitions/phone/workshopadapters/no-adapters-match-this-filter~460a9631069c",
+      "name": "No adapters match this filter.",
       "type": "definition",
       "widget_type": "text",
-      "description": "Register an adapter to use it again in Workshop.. Native text in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
+      "description": "No adapters match this filter.. Native text in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter/registered",
       "mounted": false,
       "source": "ui/phone/WorkshopAdapters.kt",
-      "definition_id": "75c39825b450",
+      "definition_id": "460a9631069c",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -8171,7 +8532,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/adapter/registered/definitions/phone/workshopadapters/stop-vehicle-recording~52df3fffd589",
+      "path": "/diagnostics/adapter/registered/definitions/phone/workshopadapters/stop-vehicle-recording~a4fd5d4f1068",
       "name": "Stop vehicle recording",
       "type": "definition",
       "widget_type": "button",
@@ -8179,7 +8540,7 @@
       "open_path": "/diagnostics/adapter/registered",
       "mounted": false,
       "source": "ui/phone/WorkshopAdapters.kt",
-      "definition_id": "52df3fffd589",
+      "definition_id": "a4fd5d4f1068",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -8444,7 +8805,7 @@
       "family": "tablet"
     },
     {
-      "path": "/settings/app-storage/downloads/definitions/tablet/storagedownloadspage/remove-download~8fe455e5bca0",
+      "path": "/settings/app-storage/downloads/definitions/tablet/storagedownloadspage/remove-download~d0ae728d44cb",
       "name": "Remove download",
       "type": "definition",
       "widget_type": "page",
@@ -8452,7 +8813,7 @@
       "open_path": "/settings/app-storage/downloads",
       "mounted": false,
       "source": "ui/tablet/AppStorageUi.kt",
-      "definition_id": "8fe455e5bca0",
+      "definition_id": "d0ae728d44cb",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -8470,7 +8831,7 @@
       "family": "tablet"
     },
     {
-      "path": "/settings/app-storage/downloads/definitions/tablet/storagedownloadspage/remove-download~f1e0efcc57c0",
+      "path": "/settings/app-storage/downloads/definitions/tablet/storagedownloadspage/remove-download~ee191f764cda",
       "name": "Remove download",
       "type": "definition",
       "widget_type": "button",
@@ -8478,7 +8839,7 @@
       "open_path": "/settings/app-storage/downloads",
       "mounted": false,
       "source": "ui/tablet/AppStorageUi.kt",
-      "definition_id": "f1e0efcc57c0",
+      "definition_id": "ee191f764cda",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -8522,6 +8883,19 @@
       "family": "tablet"
     },
     {
+      "path": "/settings/app-storage/downloads/definitions/tablet/storagedownloadspage/filter-offline-downloads~1c243c338eaf",
+      "name": "Filter offline downloads",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Filter offline downloads. Native button in StorageDownloadsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/downloads",
+      "mounted": false,
+      "source": "ui/tablet/AppStorageUi.kt",
+      "definition_id": "1c243c338eaf",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
       "path": "/settings/app-storage/downloads/definitions/tablet/storagedownloadspage/could-not-read-offline-downloads~b093c902881e",
       "name": "Could not read offline downloads.",
       "type": "definition",
@@ -8535,20 +8909,7 @@
       "family": "tablet"
     },
     {
-      "path": "/settings/app-storage/downloads/definitions/tablet/storagedownloadspage/no-offline-downloads-for-this-account~5ee2901be8b4",
-      "name": "No offline downloads for this account.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "No offline downloads for this account.. Native text in StorageDownloadsPage; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/settings/app-storage/downloads",
-      "mounted": false,
-      "source": "ui/tablet/AppStorageUi.kt",
-      "definition_id": "5ee2901be8b4",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/settings/app-storage/downloads/definitions/tablet/storagedownloadspage/stop-monitoring-before-removing-downloads~98fe1f6224c3",
+      "path": "/settings/app-storage/downloads/definitions/tablet/storagedownloadspage/stop-monitoring-before-removing-downloads~609fc9b89896",
       "name": "Stop monitoring before removing downloads.",
       "type": "definition",
       "widget_type": "text",
@@ -8556,7 +8917,20 @@
       "open_path": "/settings/app-storage/downloads",
       "mounted": false,
       "source": "ui/tablet/AppStorageUi.kt",
-      "definition_id": "98fe1f6224c3",
+      "definition_id": "609fc9b89896",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/settings/app-storage/downloads/definitions/tablet/storagedownloadspage/this-offline-download-is-no-longer-available~6698b6a06819",
+      "name": "This offline download is no longer available.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "This offline download is no longer available.. Native text in StorageDownloadsPage; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/settings/app-storage/downloads",
+      "mounted": false,
+      "source": "ui/tablet/AppStorageUi.kt",
+      "definition_id": "6698b6a06819",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -8756,33 +9130,7 @@
       "family": "tablet"
     },
     {
-      "path": "/cars/definitions/tablet/carfilesscreen/files-and-notes-stay-on-this-phone-manage-the-car-s-folder-in-android-~7a67b932317d",
-      "name": "Files and notes stay on this phone. Manage the car’s folder in Android Files.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Files and notes stay on this phone. Manage the car’s folder in Android Files.. Native text in CarFilesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "ui/tablet/CarFilesScreen.kt",
-      "definition_id": "7a67b932317d",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/cars/definitions/tablet/carfilesscreen/add-files~75385095c475",
-      "name": "Add files",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Add files. Native button in CarFilesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "ui/tablet/CarFilesScreen.kt",
-      "definition_id": "75385095c475",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/cars/definitions/tablet/carfilesscreen/browse-files~27e10e0f67b3",
+      "path": "/cars/definitions/tablet/carfilesscreen/browse-files~e042496cb8f4",
       "name": "Browse files",
       "type": "definition",
       "widget_type": "button",
@@ -8790,7 +9138,72 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/tablet/CarFilesScreen.kt",
-      "definition_id": "27e10e0f67b3",
+      "definition_id": "e042496cb8f4",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/cars/definitions/tablet/carfilesscreen/filter-car-files~0d308a3f6876",
+      "name": "Filter car files",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Filter car files. Native button in CarFilesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/tablet/CarFilesScreen.kt",
+      "definition_id": "0d308a3f6876",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/cars/definitions/tablet/carfilesscreen/open-file~ad54108eb4ed",
+      "name": "Open file",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Open file. Native button in CarFilesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/tablet/CarFilesScreen.kt",
+      "definition_id": "ad54108eb4ed",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/cars/definitions/tablet/carfilesscreen/delete-file~83891a678b7f",
+      "name": "Delete file",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Delete file. Native button in CarFilesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/tablet/CarFilesScreen.kt",
+      "definition_id": "83891a678b7f",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/cars/definitions/tablet/carfilesscreen/add-files~0831918ac198",
+      "name": "Add files",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Add files. Native button in CarFilesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/tablet/CarFilesScreen.kt",
+      "definition_id": "0831918ac198",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/cars/definitions/tablet/carfilesscreen/this-file-is-no-longer-available~d9101fd7f039",
+      "name": "This file is no longer available.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "This file is no longer available.. Native text in CarFilesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/tablet/CarFilesScreen.kt",
+      "definition_id": "d9101fd7f039",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -9198,215 +9611,20 @@
       "family": "tablet"
     },
     {
-      "path": "/library/conversations/definitions/tablet/dialogs/find-dialog~a715c4ad5b8a",
-      "name": "Find dialog",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Find dialog. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "a715c4ad5b8a",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/library/conversations/definitions/tablet/dialogs/open~4ffcc51c9a2d",
-      "name": "Open",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "Open. Native choice in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "4ffcc51c9a2d",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/library/conversations/definitions/tablet/dialogs/open~4b36b1ff2a4c",
-      "name": "Open",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Open. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "4b36b1ff2a4c",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/library/conversations/definitions/tablet/dialogs/closed~8d8211a8bf98",
-      "name": "Closed",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "Closed. Native choice in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "8d8211a8bf98",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/library/conversations/definitions/tablet/dialogs/closed~54fa4a58c093",
-      "name": "Closed",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Closed. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "54fa4a58c093",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/library/conversations/definitions/tablet/dialogs/search-messages~67473e6e4665",
-      "name": "Search messages",
-      "type": "definition",
-      "widget_type": "scroll",
-      "description": "Open this conversation.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "67473e6e4665",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/library/conversations/definitions/tablet/dialogs/search-messages~52b0f0398892",
-      "name": "Search messages",
+      "path": "/library/conversations/definitions/tablet/dialogs/filter-conversations~71a14deb683e",
+      "name": "Filter conversations",
       "type": "definition",
       "widget_type": "button",
-      "description": "Search messages. Native button in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "description": "Filter conversations. Native button in Dialogs; inspect the mounted page for its current state and exact instance.",
       "open_path": "/library/conversations",
       "mounted": false,
       "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "52b0f0398892",
+      "definition_id": "71a14deb683e",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/library/conversations/definitions/tablet/dialogs/open~7e510120b36f",
-      "name": "Open",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "Open. Native choice in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "7e510120b36f",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/library/conversations/definitions/tablet/dialogs/open~4b36b1ff2a4c-1",
-      "name": "Open",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Open. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "4b36b1ff2a4c",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/library/conversations/definitions/tablet/dialogs/finish~159ed788526c",
-      "name": "Finish",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "Finish. Native choice in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "159ed788526c",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/library/conversations/definitions/tablet/dialogs/finish~e270e9c44392",
-      "name": "Finish",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Finish. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "e270e9c44392",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/library/conversations/definitions/tablet/dialogs/delete~abab84877d0b",
-      "name": "Delete…",
-      "type": "definition",
-      "widget_type": "choice",
-      "description": "Delete…. Native choice in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "abab84877d0b",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/library/conversations/definitions/tablet/dialogs/delete~db2a2da661e9",
-      "name": "Delete…",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Delete…. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "db2a2da661e9",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/library/conversations/definitions/tablet/dialogs/new-dialog~22d3bee4d9c2",
-      "name": "New dialog",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "New dialog. Native button in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "22d3bee4d9c2",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/library/conversations/definitions/tablet/dialogs/new-dialog~7ba3090b8cfc",
-      "name": "New dialog",
-      "type": "definition",
-      "widget_type": "page",
-      "description": "New dialog. Native page in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "7ba3090b8cfc",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/library/conversations/definitions/tablet/dialogs/new-dialog~14b1206b6b6f",
-      "name": "New dialog",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "New dialog. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "14b1206b6b6f",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/library/conversations/definitions/tablet/dialogs/what-are-we-working-on~89943798aff6",
+      "path": "/library/conversations/definitions/tablet/dialogs/what-are-we-working-on~6de7af714559",
       "name": "What are we working on?",
       "type": "definition",
       "widget_type": "field",
@@ -9414,7 +9632,7 @@
       "open_path": "/library/conversations",
       "mounted": false,
       "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "89943798aff6",
+      "definition_id": "6de7af714559",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -9432,20 +9650,7 @@
       "family": "tablet"
     },
     {
-      "path": "/library/conversations/definitions/tablet/dialogs/create~9de51766e293",
-      "name": "Create",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Create. Native button in Dialogs; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/library/conversations",
-      "mounted": false,
-      "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "9de51766e293",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/library/conversations/definitions/tablet/dialogs/cancel~2a4d1f504449",
+      "path": "/library/conversations/definitions/tablet/dialogs/cancel~57dd2d9381c3",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -9453,7 +9658,228 @@
       "open_path": "/library/conversations",
       "mounted": false,
       "source": "ui/tablet/GarageAidUi.kt",
-      "definition_id": "2a4d1f504449",
+      "definition_id": "57dd2d9381c3",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/library/conversations/definitions/tablet/dialogs/create~94fb267d240f",
+      "name": "Create",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Create. Native button in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/tablet/GarageAidUi.kt",
+      "definition_id": "94fb267d240f",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/library/conversations/definitions/tablet/dialogs/new-dialog~e40527d3997f",
+      "name": "New dialog",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "New dialog. Native button in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/tablet/GarageAidUi.kt",
+      "definition_id": "e40527d3997f",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/library/conversations/definitions/tablet/dialogs/no-conversations-match-these-filters~de1c1b798983",
+      "name": "No conversations match these filters.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No conversations match these filters.. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/tablet/GarageAidUi.kt",
+      "definition_id": "de1c1b798983",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/library/conversations/definitions/tablet/dialogs/filter-conversations~c4131f3a4733",
+      "name": "Filter conversations",
+      "type": "definition",
+      "widget_type": "page",
+      "description": "Filter conversations. Native page in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/tablet/GarageAidUi.kt",
+      "definition_id": "c4131f3a4733",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/library/conversations/definitions/tablet/dialogs/filter-conversations~7d29aa08c880",
+      "name": "Filter conversations",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Filter conversations. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/tablet/GarageAidUi.kt",
+      "definition_id": "7d29aa08c880",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/library/conversations/definitions/tablet/dialogs/find-dialog~91314900b9fe",
+      "name": "Find dialog",
+      "type": "definition",
+      "widget_type": "field",
+      "description": "Find dialog. Native field in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/tablet/GarageAidUi.kt",
+      "definition_id": "91314900b9fe",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/library/conversations/definitions/tablet/dialogs/find-dialog~a715c4ad5b8a",
+      "name": "Find dialog",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Find dialog. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/tablet/GarageAidUi.kt",
+      "definition_id": "a715c4ad5b8a",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/library/conversations/definitions/tablet/dialogs/open~aab09a8a0c97",
+      "name": "Open",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "Open. Native choice in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/tablet/GarageAidUi.kt",
+      "definition_id": "aab09a8a0c97",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/library/conversations/definitions/tablet/dialogs/open~4b36b1ff2a4c",
+      "name": "Open",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Open. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/tablet/GarageAidUi.kt",
+      "definition_id": "4b36b1ff2a4c",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/library/conversations/definitions/tablet/dialogs/closed~2765762fbfb9",
+      "name": "Closed",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "Closed. Native choice in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/tablet/GarageAidUi.kt",
+      "definition_id": "2765762fbfb9",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/library/conversations/definitions/tablet/dialogs/closed~54fa4a58c093",
+      "name": "Closed",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Closed. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/tablet/GarageAidUi.kt",
+      "definition_id": "54fa4a58c093",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/library/conversations/definitions/tablet/dialogs/search-messages~32847ca1ab37",
+      "name": "Search messages",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Search messages. Native button in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/tablet/GarageAidUi.kt",
+      "definition_id": "32847ca1ab37",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/library/conversations/definitions/tablet/dialogs/search-messages~bbb0552ed7b8",
+      "name": "Search messages",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Search messages. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/tablet/GarageAidUi.kt",
+      "definition_id": "bbb0552ed7b8",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/library/conversations/definitions/tablet/dialogs/apply-filters~c8699f3593e1",
+      "name": "Apply filters",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Apply filters. Native button in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/tablet/GarageAidUi.kt",
+      "definition_id": "c8699f3593e1",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/library/conversations/definitions/tablet/dialogs/apply-filters~9e872e52f6af",
+      "name": "Apply filters",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Apply filters. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/tablet/GarageAidUi.kt",
+      "definition_id": "9e872e52f6af",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/library/conversations/definitions/tablet/dialogs/cancel~84b8b05af8b3",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/tablet/GarageAidUi.kt",
+      "definition_id": "84b8b05af8b3",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/library/conversations/definitions/tablet/dialogs/cancel~5bd14a6fbd00",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Cancel. Native text in Dialogs; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversations",
+      "mounted": false,
+      "source": "ui/tablet/GarageAidUi.kt",
+      "definition_id": "5bd14a6fbd00",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -10430,6 +10856,19 @@
       "source": "ui/tablet/ObdDongleSetup.kt",
       "definition_id": "2f27205c48ff",
       "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/tablet/obddonglesetup/remove-registered-adapter~1417123c6d7b",
+      "name": "Remove registered adapter",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Remove registered adapter. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/ObdDongleSetup.kt",
+      "definition_id": "1417123c6d7b",
+      "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
     {
@@ -12370,6 +12809,149 @@
       "family": "tablet"
     },
     {
+      "path": "/shared/definitions/tablet/recordsearchdialog/apply-filters~a1d7dc94bbec",
+      "name": "Apply filters",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Apply filters. Native button in RecordSearchDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/tablet/RecordList.kt",
+      "definition_id": "a1d7dc94bbec",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/shared/definitions/tablet/recordsearchdialog/apply-filters~f7aa8efd535b",
+      "name": "Apply filters",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Apply filters. Native text in RecordSearchDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/tablet/RecordList.kt",
+      "definition_id": "f7aa8efd535b",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/shared/definitions/tablet/recordsearchdialog/cancel~a0d7b9b46328",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in RecordSearchDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/tablet/RecordList.kt",
+      "definition_id": "a0d7b9b46328",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/shared/definitions/tablet/recordsearchdialog/cancel~57cd627d2daa",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Cancel. Native text in RecordSearchDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/tablet/RecordList.kt",
+      "definition_id": "57cd627d2daa",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/shared/definitions/tablet/recordsearchdialog/clear-filters~bf8aad2bf81e",
+      "name": "Clear filters",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Clear filters. Native button in RecordSearchDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/tablet/RecordList.kt",
+      "definition_id": "bf8aad2bf81e",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/shared/definitions/tablet/recordsearchdialog/clear-filters~d5993211072e",
+      "name": "Clear filters",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Clear filters. Native text in RecordSearchDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/tablet/RecordList.kt",
+      "definition_id": "d5993211072e",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/shared/definitions/tablet/deleterecorddialog/delete-permanently~b9e06bdfb750",
+      "name": "Delete permanently",
+      "type": "definition",
+      "widget_type": "page",
+      "description": "Delete permanently. Native page in DeleteRecordDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/tablet/RecordList.kt",
+      "definition_id": "b9e06bdfb750",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/shared/definitions/tablet/deleterecorddialog/delete-permanently~8e8f59ee4670",
+      "name": "Delete permanently",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Delete permanently. Native button in DeleteRecordDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/tablet/RecordList.kt",
+      "definition_id": "8e8f59ee4670",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/shared/definitions/tablet/deleterecorddialog/delete~5a6426dd33b2",
+      "name": "Delete",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Delete. Native text in DeleteRecordDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/tablet/RecordList.kt",
+      "definition_id": "5a6426dd33b2",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/shared/definitions/tablet/deleterecorddialog/cancel~91885cf06e6d",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in DeleteRecordDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/tablet/RecordList.kt",
+      "definition_id": "91885cf06e6d",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/shared/definitions/tablet/deleterecorddialog/cancel~22d7e521509b",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Cancel. Native text in DeleteRecordDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/shared",
+      "mounted": false,
+      "source": "ui/tablet/RecordList.kt",
+      "definition_id": "22d7e521509b",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
       "path": "/shared/definitions/tablet/connectionhealth/local-capture-saved-media-and-supported-readings-remain-available-with~1f7b69f3f628",
       "name": "Local capture, saved media and supported readings remain available without AI. Vosk recognizes local commands; it cannot answer AI questions offline.",
       "type": "definition",
@@ -12500,7 +13082,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/tablet/savedreadingsworkspace/delete-saved-reading~9dd328ae7208",
+      "path": "/diagnostics/saved-readings/definitions/tablet/savedreadingsworkspace/delete-saved-reading~9ea80546a6bc",
       "name": "Delete saved reading",
       "type": "definition",
       "widget_type": "button",
@@ -12508,7 +13090,7 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/tablet/SavedReadingsWorkspace.kt",
-      "definition_id": "9dd328ae7208",
+      "definition_id": "9ea80546a6bc",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -12587,19 +13169,6 @@
       "mounted": false,
       "source": "ui/tablet/SavedReadingsWorkspace.kt",
       "definition_id": "e0e172fc69ee",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/tablet/savedreadingsworkspace/recording~ce6efd4bf75f",
-      "name": "Recording",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Recording. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/tablet/SavedReadingsWorkspace.kt",
-      "definition_id": "ce6efd4bf75f",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -13722,15 +14291,15 @@
       "family": "tablet"
     },
     {
-      "path": "/home/definitions/tablet/garageaidscreen/finish~7b93bc323840",
+      "path": "/home/definitions/tablet/garageaidscreen/finish~8efbfba288a7",
       "name": "Finish",
       "type": "definition",
       "widget_type": "container",
-      "description": "Finish. Native container in GarageAidScreen; inspect the mounted page for its current state and exact instance.",
+      "description": "Review deleting this conversation.",
       "open_path": "/home",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "7b93bc323840",
+      "definition_id": "8efbfba288a7",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -13757,6 +14326,32 @@
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
       "definition_id": "eacd4cae64ea",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/home/definitions/tablet/garageaidscreen/finish-dialog~62a8d83abb9a",
+      "name": "Finish dialog",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Finish dialog. Native button in GarageAidScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/home",
+      "mounted": false,
+      "source": "ui/tablet/TabletRoot.kt",
+      "definition_id": "62a8d83abb9a",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/home/definitions/tablet/garageaidscreen/delete-dialog~6a47d60404a4",
+      "name": "Delete dialog",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Review deleting this conversation.",
+      "open_path": "/home",
+      "mounted": false,
+      "source": "ui/tablet/TabletRoot.kt",
+      "definition_id": "6a47d60404a4",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -14398,28 +14993,15 @@
       "family": "tablet"
     },
     {
-      "path": "/cars/definitions/tablet/vehiclesscreen/resume-car-draft~a9020fcecebd",
-      "name": "Resume car draft",
+      "path": "/cars/definitions/tablet/vehiclesscreen/filter-cars~ad191da83fbb",
+      "name": "Filter cars",
       "type": "definition",
       "widget_type": "button",
-      "description": "Resume car draft. Native button in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
+      "description": "Filter cars. Native button in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/tablet/VehiclesScreen.kt",
-      "definition_id": "a9020fcecebd",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/cars/definitions/tablet/vehiclesscreen/add-car~131c01f9855f",
-      "name": "Add car",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Add car. Native button in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/cars",
-      "mounted": false,
-      "source": "ui/tablet/VehiclesScreen.kt",
-      "definition_id": "131c01f9855f",
+      "definition_id": "ad191da83fbb",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -14645,6 +15227,19 @@
       "family": "tablet"
     },
     {
+      "path": "/cars/definitions/tablet/vehiclesscreen/no-cars-match-this-filter~2992ef7a441e",
+      "name": "No cars match this filter.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No cars match this filter.. Native text in VehiclesScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/tablet/VehiclesScreen.kt",
+      "definition_id": "2992ef7a441e",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
       "path": "/cars/definitions/tablet/vehiclesscreen/cancel~0d98c00021dd",
       "name": "Cancel",
       "type": "definition",
@@ -14667,6 +15262,19 @@
       "mounted": false,
       "source": "ui/tablet/VehiclesScreen.kt",
       "definition_id": "f43bf83c037c",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/cars/definitions/tablet/vehiclesscreen/delete-car~88706f427a2e",
+      "name": "Delete car",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Review what deleting the car removes.",
+      "open_path": "/cars",
+      "mounted": false,
+      "source": "ui/tablet/VehiclesScreen.kt",
+      "definition_id": "88706f427a2e",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -15126,7 +15734,7 @@
       "family": "tablet"
     },
     {
-      "path": "/clients/definitions/tablet/workshopscreen/filter-clients~bbf128d31f27",
+      "path": "/clients/definitions/tablet/workshopscreen/filter-clients~744b55410f58",
       "name": "Filter clients",
       "type": "definition",
       "widget_type": "button",
@@ -15134,25 +15742,12 @@
       "open_path": "/clients",
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "bbf128d31f27",
+      "definition_id": "744b55410f58",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
     {
-      "path": "/clients/definitions/tablet/workshopscreen/add-client~8212714e19e9",
-      "name": "Add client",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Add client. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/clients",
-      "mounted": false,
-      "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "8212714e19e9",
-      "availability": "WORKSHOP_ONLY",
-      "family": "tablet"
-    },
-    {
-      "path": "/worklog/definitions/tablet/workshopscreen/filter-worklog~436165b62512",
+      "path": "/worklog/definitions/tablet/workshopscreen/filter-worklog~a276f6a93338",
       "name": "Filter worklog",
       "type": "definition",
       "widget_type": "button",
@@ -15160,20 +15755,7 @@
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "436165b62512",
-      "availability": "WORKSHOP_ONLY",
-      "family": "tablet"
-    },
-    {
-      "path": "/worklog/definitions/tablet/workshopscreen/new-job~6d60f8c515aa",
-      "name": "New job",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "New job. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/worklog",
-      "mounted": false,
-      "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "6d60f8c515aa",
+      "definition_id": "a276f6a93338",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
@@ -15191,7 +15773,7 @@
       "family": "tablet"
     },
     {
-      "path": "/clients/definitions/tablet/workshopscreen/edit-client~752bcccd75aa",
+      "path": "/clients/definitions/tablet/workshopscreen/edit-client~137a62ce78c7",
       "name": "Edit client",
       "type": "definition",
       "widget_type": "button",
@@ -15199,7 +15781,20 @@
       "open_path": "/clients",
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "752bcccd75aa",
+      "definition_id": "137a62ce78c7",
+      "availability": "WORKSHOP_ONLY",
+      "family": "tablet"
+    },
+    {
+      "path": "/clients/definitions/tablet/workshopscreen/delete-client~4843a9af1c21",
+      "name": "Delete client",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Review what deleting this client removes.",
+      "open_path": "/clients",
+      "mounted": false,
+      "source": "ui/tablet/WorkbenchUi.kt",
+      "definition_id": "4843a9af1c21",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
@@ -15230,20 +15825,7 @@
       "family": "tablet"
     },
     {
-      "path": "/worklog/definitions/tablet/workshopscreen/no-cars-linked-to-this-client~86a2b72b9799",
-      "name": "No cars linked to this client.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "No cars linked to this client.. Native text in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/worklog",
-      "mounted": false,
-      "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "86a2b72b9799",
-      "availability": "WORKSHOP_ONLY",
-      "family": "tablet"
-    },
-    {
-      "path": "/clients/definitions/tablet/workshopscreen/add-or-link-a-car~c1a6968fb4ec",
+      "path": "/clients/definitions/tablet/workshopscreen/add-or-link-a-car~a934b41e33a9",
       "name": "Add or link a car",
       "type": "definition",
       "widget_type": "button",
@@ -15251,25 +15833,64 @@
       "open_path": "/clients",
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "c1a6968fb4ec",
+      "definition_id": "a934b41e33a9",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
     {
-      "path": "/worklog/definitions/tablet/workshopscreen/no-work-recorded-for-this-client-create-jobs-in-worklog~3fc09051a185",
-      "name": "No work recorded for this client. Create jobs in Worklog.",
+      "path": "/worklog/definitions/tablet/workshopscreen/no-linked-cars-match-this-filter~345c19b56206",
+      "name": "No linked cars match this filter.",
       "type": "definition",
       "widget_type": "text",
-      "description": "No work recorded for this client. Create jobs in Worklog.. Native text in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "description": "No linked cars match this filter.. Native text in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "3fc09051a185",
+      "definition_id": "345c19b56206",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
     {
-      "path": "/worklog/definitions/tablet/workshopscreen/edit-details~9f9eb66ece8d",
+      "path": "/worklog/definitions/tablet/workshopscreen/car~3686db4c9586",
+      "name": "Car",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "Car. Native choice in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "ui/tablet/WorkbenchUi.kt",
+      "definition_id": "3686db4c9586",
+      "availability": "WORKSHOP_ONLY",
+      "family": "tablet"
+    },
+    {
+      "path": "/clients/definitions/tablet/workshopscreen/link-car~44c08763357b",
+      "name": "Link car",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Link car. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/clients",
+      "mounted": false,
+      "source": "ui/tablet/WorkbenchUi.kt",
+      "definition_id": "44c08763357b",
+      "availability": "WORKSHOP_ONLY",
+      "family": "tablet"
+    },
+    {
+      "path": "/clients/definitions/tablet/workshopscreen/add-a-new-car~bce2fa0ffac0",
+      "name": "Add a new car",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Add a new car. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/clients",
+      "mounted": false,
+      "source": "ui/tablet/WorkbenchUi.kt",
+      "definition_id": "bce2fa0ffac0",
+      "availability": "WORKSHOP_ONLY",
+      "family": "tablet"
+    },
+    {
+      "path": "/worklog/definitions/tablet/workshopscreen/edit-details~ca694a9a74ea",
       "name": "Edit details",
       "type": "definition",
       "widget_type": "button",
@@ -15277,20 +15898,33 @@
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "9f9eb66ece8d",
+      "definition_id": "ca694a9a74ea",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
     {
-      "path": "/worklog/definitions/tablet/workshopscreen/add-work-entry~5693bb4daefe",
-      "name": "Add work entry",
+      "path": "/worklog/definitions/tablet/workshopscreen/delete-job~2856e21d33ff",
+      "name": "Delete job",
       "type": "definition",
       "widget_type": "button",
-      "description": "Add work entry. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "description": "Review what deleting this job removes.",
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "5693bb4daefe",
+      "definition_id": "2856e21d33ff",
+      "availability": "WORKSHOP_ONLY",
+      "family": "tablet"
+    },
+    {
+      "path": "/worklog/definitions/tablet/workshopscreen/status~de627c4ec1c4",
+      "name": "Status",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Status. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "ui/tablet/WorkbenchUi.kt",
+      "definition_id": "de627c4ec1c4",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
@@ -15308,28 +15942,41 @@
       "family": "tablet"
     },
     {
-      "path": "/worklog/definitions/tablet/workshopscreen/no-work-recorded-yet~af28343c8ce7",
-      "name": "No work recorded yet.",
+      "path": "/worklog/definitions/tablet/workshopscreen/add-work-entry~232b6f1d3a06",
+      "name": "Add work entry",
       "type": "definition",
-      "widget_type": "text",
-      "description": "No work recorded yet.. Native text in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "widget_type": "button",
+      "description": "Add work entry. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "af28343c8ce7",
+      "definition_id": "232b6f1d3a06",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
     {
-      "path": "/worklog/definitions/tablet/workshopscreen/status~de627c4ec1c4",
-      "name": "Status",
+      "path": "/worklog/definitions/tablet/workshopscreen/no-work-entries-match-this-filter~5ba888703886",
+      "name": "No work entries match this filter.",
       "type": "definition",
-      "widget_type": "button",
-      "description": "Status. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "widget_type": "text",
+      "description": "No work entries match this filter.. Native text in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "de627c4ec1c4",
+      "definition_id": "5ba888703886",
+      "availability": "WORKSHOP_ONLY",
+      "family": "tablet"
+    },
+    {
+      "path": "/worklog/definitions/tablet/workshopscreen/delete-work-entry~ad5cd128693c",
+      "name": "Delete work entry",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Review deleting this work entry.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "ui/tablet/WorkbenchUi.kt",
+      "definition_id": "ad5cd128693c",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
@@ -15356,6 +16003,58 @@
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
       "definition_id": "29541a639d29",
+      "availability": "WORKSHOP_ONLY",
+      "family": "tablet"
+    },
+    {
+      "path": "/clients/definitions/tablet/workshopscreen/add-client~f26f3d664ab3",
+      "name": "Add client",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Add client. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/clients",
+      "mounted": false,
+      "source": "ui/tablet/WorkbenchUi.kt",
+      "definition_id": "f26f3d664ab3",
+      "availability": "WORKSHOP_ONLY",
+      "family": "tablet"
+    },
+    {
+      "path": "/worklog/definitions/tablet/workshopscreen/no-clients-match-these-filters~7d7763e770f3",
+      "name": "No clients match these filters.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No clients match these filters.. Native text in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "ui/tablet/WorkbenchUi.kt",
+      "definition_id": "7d7763e770f3",
+      "availability": "WORKSHOP_ONLY",
+      "family": "tablet"
+    },
+    {
+      "path": "/worklog/definitions/tablet/workshopscreen/new-job~66e5d0e2339d",
+      "name": "New job",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "New job. Native button in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "ui/tablet/WorkbenchUi.kt",
+      "definition_id": "66e5d0e2339d",
+      "availability": "WORKSHOP_ONLY",
+      "family": "tablet"
+    },
+    {
+      "path": "/worklog/definitions/tablet/workshopscreen/no-jobs-with-this-status~55772bdfa333",
+      "name": "No jobs with this status.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No jobs with this status.. Native text in WorkshopScreen; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/worklog",
+      "mounted": false,
+      "source": "ui/tablet/WorkbenchUi.kt",
+      "definition_id": "55772bdfa333",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
@@ -15633,7 +16332,20 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/adapter/registered/definitions/tablet/workshopadapters/register-adapter~3c924feeb717",
+      "path": "/diagnostics/adapter/registered/definitions/tablet/workshopadapters/filter-adapters~264c95f46ad9",
+      "name": "Filter adapters",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Filter adapters. Native button in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/registered",
+      "mounted": false,
+      "source": "ui/tablet/WorkshopAdapters.kt",
+      "definition_id": "264c95f46ad9",
+      "availability": "WORKSHOP_ONLY",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/registered/definitions/tablet/workshopadapters/register-adapter~f491fdf5e1d0",
       "name": "Register adapter",
       "type": "definition",
       "widget_type": "button",
@@ -15641,20 +16353,20 @@
       "open_path": "/diagnostics/adapter/registered",
       "mounted": false,
       "source": "ui/tablet/WorkshopAdapters.kt",
-      "definition_id": "3c924feeb717",
+      "definition_id": "f491fdf5e1d0",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/adapter/registered/definitions/tablet/workshopadapters/register-an-adapter-to-use-it-again-in-workshop~75c39825b450",
-      "name": "Register an adapter to use it again in Workshop.",
+      "path": "/diagnostics/adapter/registered/definitions/tablet/workshopadapters/no-adapters-match-this-filter~460a9631069c",
+      "name": "No adapters match this filter.",
       "type": "definition",
       "widget_type": "text",
-      "description": "Register an adapter to use it again in Workshop.. Native text in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
+      "description": "No adapters match this filter.. Native text in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter/registered",
       "mounted": false,
       "source": "ui/tablet/WorkshopAdapters.kt",
-      "definition_id": "75c39825b450",
+      "definition_id": "460a9631069c",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
@@ -15672,7 +16384,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/adapter/registered/definitions/tablet/workshopadapters/stop-vehicle-recording~52df3fffd589",
+      "path": "/diagnostics/adapter/registered/definitions/tablet/workshopadapters/stop-vehicle-recording~a4fd5d4f1068",
       "name": "Stop vehicle recording",
       "type": "definition",
       "widget_type": "button",
@@ -15680,7 +16392,7 @@
       "open_path": "/diagnostics/adapter/registered",
       "mounted": false,
       "source": "ui/tablet/WorkshopAdapters.kt",
-      "definition_id": "52df3fffd589",
+      "definition_id": "a4fd5d4f1068",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },

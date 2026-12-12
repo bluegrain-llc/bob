@@ -3,10 +3,8 @@ package com.bluegrain.garageaid.ui.phone
 import com.bluegrain.garageaid.*
 import com.bluegrain.garageaid.R
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -23,8 +21,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
@@ -59,6 +55,9 @@ import java.util.UUID
     var vin by remember(account) { mutableStateOf(draft.optString("vin")) }
     var notes by remember(account) { mutableStateOf(draft.optString("notes")) }
     var attempted by rememberSaveable(account) { mutableStateOf(false) }
+    var query by rememberSaveable(account) { mutableStateOf("") }
+    var filtering by rememberSaveable(account) { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
     var knowledgeId by rememberSaveable(account) { mutableStateOf<String?>(null) }
     var filesId by rememberSaveable(account) { mutableStateOf<String?>(null) }
     val knowledgeStore = remember(account) { CarKnowledgeStore(context, account) }
@@ -107,7 +106,8 @@ import java.util.UUID
             else { error = true; status = "Finish or cancel the current car draft first." }
             return
         }
-        clientId = car?.let { workshopDoc.carClients[it.id] } ?: workshopDoc.draft("new_car_client").optString("client")
+        clientId = if (car != null) workshopDoc.carClients[car.id].orEmpty()
+        else workshopDoc.draft("new_car_client").optString("client")
         editorId = car?.id ?: UUID.randomUUID().toString()
         resumeDraft()
         make = car?.make.orEmpty(); model = car?.model.orEmpty(); year = car?.year?.toString().orEmpty()
@@ -136,7 +136,11 @@ import java.util.UUID
                     val current = store.vehicles()
                     (current.filterNot { it.id == car.id } + car).also {
                         store.saveVehicles(it)
-                        workshop?.update { old -> old.copy(carClients = if(clientId.isBlank()) old.carClients - car.id else old.carClients + (car.id to clientId)).withDraft("new_car_client", null) }
+                        workshop?.update { old ->
+                            val client = clientId.takeIf { id -> old.clients.any { it.id == id } }
+                            old.copy(carClients = if (client == null) old.carClients - car.id else old.carClients + (car.id to client))
+                                .withDraft("new_car_client", null)
+                        }
                         drafts.clear()
                     }
                 } }
@@ -152,6 +156,10 @@ import java.util.UUID
         if (foreground && loaded && !busy) drafts.takeInvitation()?.let { invitation ->
             filesId = null
             when {
+                invitation == "new-client-car" && workshopOnly -> {
+                    edit(null)
+                    if (!error) editorFromRoster = false
+                }
                 invitation.startsWith("editor:") -> {
                     draftParked = false; editorFromRoster = false
                     val next = drafts.load(); editorId = next.optString("id").takeIf(String::isNotBlank)
@@ -165,7 +173,15 @@ import java.util.UUID
     val editing = editorId != null && !draftParked
     fun up() {
         if (!busy) {
-            if (editing) draftParked = true
+            if (editing) {
+                if (cars.none { it.id == editorId } && listOf(make, model, year, vin, notes, clientId, candidate.orEmpty()).all(String::isBlank)) {
+                    if (drafts.revision == draftRevision) {
+                        drafts.clear()
+                        draftRevision = drafts.revision
+                    }
+                    editorId = null
+                } else draftParked = true
+            }
             else knowledgeId = null
         }
     }
@@ -193,6 +209,39 @@ import java.util.UUID
     }
     androidx.activity.compose.BackHandler { back() }
     val knowledgeCar = cars.firstOrNull { it.id == knowledgeId }
+    val editingCar = cars.firstOrNull { it.id == editorId }
+    val roster = !editing && knowledgeCar == null
+    if (filtering && roster) RecordSearchDialog("Filter cars", "Make, model, year or VIN", query, { filtering = false }) {
+        query = it; filtering = false; scope.launch { scroll.scrollTo(0) }
+    }
+    if (confirmDelete && editing && editingCar != null) DeleteRecordDialog(
+        "Delete ${editingCar.name}?",
+        "This removes the car profile from this phone. Saved readings and jobs are kept. Move any files out of the car’s folder before deleting it.",
+        { confirmDelete = false },
+    ) {
+        confirmDelete = false
+        busy = true
+        scope.launch {
+            try {
+                val updated = withContext(Dispatchers.IO) {
+                    synchronized(VinEntryStore.lock) {
+                        check(prefs.accountKey == account && drafts.revision == draftRevision)
+                        check(CarFileStore(context, account, editingCar.id).all().isEmpty()) {
+                            "Move or remove the items in Car files before deleting this car."
+                        }
+                        if (prefs.workingVehicleId == editingCar.id) prefs.workingVehicleId = ""
+                        store.remove(editingCar.id).also { drafts.clear() }
+                    }
+                }
+                cars = updated; selectedId = prefs.workingVehicleId
+                draftRevision = drafts.revision; editorId = null; error = false; status = ""
+                CarFilesDocumentsProvider.notify(context, prefs, editingCar.id)
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                error = true; status = e.userMessage("Could not delete the car. Try again.")
+            } finally { busy = false }
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         val title = when {
             editing -> editorTitle
@@ -200,13 +249,10 @@ import java.util.UUID
             else -> "Cars"
         }
         if (editing) UiLocation("${UiFilesystem.basePath()}/editor", title, "Edit the car profile. Saving validates the fields.")
-        PageBar(title, ::back, onUp = if (editing || knowledgeId != null || busy) ::up else null) {
-            if (!editing && knowledgeCar == null) {
-                if (editorId != null) TaskAction(::resumeDraft, navigates = true, label = "Resume car draft", primary = true, icon = R.drawable.ui_edit)
-                else TaskAction({ edit(null) }, enabled = loaded && !busy, navigates = true, label = "Add car", primary = true, icon = R.drawable.ui_plus)
-            }
-        }
-        Column(Modifier.weight(1f).widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).verticalScroll(if (editing) editorScroll else scroll).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PageBar(title, ::back, onUp = if (editing || knowledgeId != null || busy) ::up else null)
+        RecordListFilter("Filter cars", query.isNotBlank(), if (roster) ({ filtering = true }) else null)
+        Column(Modifier.weight(1f).widthIn(max = RecordListWidth).fillMaxWidth().align(Alignment.CenterHorizontally)
+            .uiName("Scroll page").verticalScroll(if (editing) editorScroll else scroll).padding(RecordListPadding), verticalArrangement = Arrangement.spacedBy(RecordListSpacing)) {
             if (!loaded || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (status.isNotBlank()) Text(status, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             if (knowledgeCar != null && !editing) {
@@ -240,8 +286,12 @@ import java.util.UUID
                 Text("A VIN does not verify the car.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(notes, { if (it.toByteArray().size <= 4000) { notes = it; persist() } }, label = { Text("Notes (optional)") }, minLines = 2, enabled = !busy, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Notes" })
             } else {
-                if (loaded && cars.isEmpty()) EmptyState("No cars saved", "Add a car, or continue without one.")
-                cars.sortedByDescending { it.id == selectedId }.forEach { car ->
+                AddRecordCard(if (editorId != null) "Resume car draft" else "Add car", loaded && !busy) {
+                    if (editorId != null) resumeDraft() else edit(null)
+                }
+                val visible = cars.filter { "${it.name} ${it.year} ${it.vin}".contains(query, ignoreCase = true) }
+                if (loaded && visible.isEmpty() && query.isNotBlank()) Text("No cars match this filter.")
+                visible.sortedByDescending { it.id == selectedId }.forEach { car ->
                     key(car.id) {
                         CarWidget(car, selectedId == car.id, !busy,
                             { select(if (selectedId == car.id) "" else car.id); scope.launch { scroll.scrollTo(0) } },
@@ -253,11 +303,13 @@ import java.util.UUID
                 }
             }
         }
-        if (editorId != null) {
+        if (editing) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(Modifier.widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 TaskAction(onClick = { drafts.clear(); draftRevision = drafts.revision; editorId = null; status = "" }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp), label = "Cancel", primary = false)
                 TaskAction(onClick = ::save, enabled = loaded && !busy, modifier = Modifier.weight(1f).heightIn(min = 48.dp), label = "Save car", primary = true)
+                if (editingCar != null) TaskAction({ confirmDelete = true }, enabled = !busy,
+                    modifier = Modifier.uiHelp("Review what deleting the car removes.", localConsent = true), label = "Delete car")
             }
         }
     }
@@ -266,26 +318,13 @@ import java.util.UUID
 /** The car itself is the selection toggle; management controls never select it. */
 @Composable private fun CarWidget(car: ObdVehicle, selected: Boolean, enabled: Boolean,
     onSelect: () -> Unit, onEdit: () -> Unit, knowledge: @Composable () -> Unit) {
-    val title = "${car.make} ${car.model}"
-    val fontScale = LocalDensity.current.fontScale
-    OutlinedCard(shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp,
-        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-        colors = CardDefaults.outlinedCardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).heightIn(min = 56.dp)
-                .toggleable(value = selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onSelect() })
-                .semantics { contentDescription = "Select $title"; stateDescription = if (selected) "Selected. Tap to clear selection" else "Not selected" }
-                .padding(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.Center) {
-                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
-                    maxLines = if (fontScale <= 1.2f) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (selected) GarageAidIcon(R.drawable.ui_check, modifier = Modifier.size(14.dp))
-                    Text("${car.year}${if (car.vin.isNotBlank()) " · ${car.vin}" else ""}", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            GarageAidIconButton(R.drawable.ui_edit, "Edit $title", onEdit, enabled, Modifier.uiNavigates())
-            knowledge()
-        }
+    val title = car.name
+    val detail = listOfNotNull(car.year.toString(), car.vin.takeIf(String::isNotBlank)).joinToString(" · ")
+    RecordCard(selected) {
+        RecordSummary(title, detail, extra = if (selected) "Selected" else "",
+            modifier = Modifier.toggleable(value = selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onSelect() })
+                .semantics { contentDescription = "Select $title"; stateDescription = if (selected) "Selected. Tap to clear selection" else "Not selected" })
+        GarageAidIconButton(R.drawable.ui_edit, "Edit $title", onEdit, enabled, Modifier.uiNavigates())
+        knowledge()
     }
 }

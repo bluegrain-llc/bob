@@ -196,6 +196,7 @@ import androidx.compose.ui.unit.Dp
     prefs: GarageAidPreferences, connection: ObdConnectionState, close: () -> Unit, readings: () -> Unit,
     openBluetooth: (() -> Unit)? = null,
     workshop: Boolean = false,
+    onRegistrationRemoved: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val d = connection.draft
@@ -287,6 +288,22 @@ import androidx.compose.ui.unit.Dp
     }
     val stage = if (choicePage) 0 else pages.indexOf(d.page)
     val savedOverview = d.page == DonglePage.OVERVIEW && !fresh
+    val registration = if (workshop && d.page == DonglePage.OVERVIEW) {
+        prefs.workshopAdapters.firstOrNull { it.id == prefs.selectedWorkshopAdapter }
+    } else null
+    var removing by remember(registration?.id) { mutableStateOf(false) }
+    val recording by ObdMonitoringService.active.collectAsState()
+    val starting by ObdMonitoringService.starting.collectAsState()
+    if (removing && registration != null) DeleteRecordDialog(
+        "Remove ${registration.name}?",
+        "This removes the registration and its connection settings. Saved vehicle readings are kept.",
+        { removing = false },
+    ) {
+        removing = false
+        runCatching { prefs.removeWorkshopAdapter(registration.id) }
+            .onSuccess { onRegistrationRemoved() }
+            .onFailure { connection.message(it.message ?: "Could not remove the adapter. Try again.", true) }
+    }
     val insideAdapter = workshop || d.page != DonglePage.OVERVIEW || !available || connection.guideExpanded
     RecoveryPage(::back, onUp = if (insideAdapter) ::back else null) {
         DongleScaffold(d.page.title, ::back, help = if (savedOverview || d.page == DonglePage.DETAILS) null else ({ connection.guideExpanded = true }), scrollKey = d.page, contentTopPadding = 24.dp,
@@ -341,6 +358,7 @@ import androidx.compose.ui.unit.Dp
                     }
                 }
             }) {
+            if (registration != null && !savedOverview) Text(registration.name, style = MaterialTheme.typography.titleMedium)
             when {
                 choicePage -> {
                     if (fresh && d.page == DonglePage.OVERVIEW) SetupHeading("Connect an adapter")
@@ -360,7 +378,6 @@ import androidx.compose.ui.unit.Dp
                     }
                 }
                 savedOverview -> {
-                    val registration = if (workshop) prefs.workshopAdapters.firstOrNull { it.id == prefs.selectedWorkshopAdapter } else null
                     AdapterIdentity(registration?.name ?: d.adapter,
                         listOfNotNull(d.adapter.takeIf { registration != null && d.transport != "usb" && it != registration.name },
                             d.connectionIdentity().takeIf(String::isNotBlank)).joinToString(" · "), d.transport)
@@ -496,6 +513,10 @@ import androidx.compose.ui.unit.Dp
             }
             if (validation.isNotBlank()) Text(validation, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             if (d.error && d.status.isNotBlank() && !(d.page == DonglePage.ACCESS && denied && d.status.startsWith("Access was not allowed."))) DongleNote(d.status, error = true)
+            if (registration != null) {
+                TaskAction({ removing = true }, enabled = available && recording == null && starting == null,
+                    label = "Remove registered adapter")
+            }
         }
         ObdGuideHelp(prefs, connection)
     }

@@ -79,11 +79,11 @@ private val GarageAidDark = darkColorScheme(primary=Color(0xFFAFC6FF), onPrimary
 @Composable fun GarageAidTheme(appearance: String = "system", content:@Composable ()->Unit) {
     MaterialTheme(colorScheme=if(appearance == "dark" || appearance == "system" && isSystemInDarkTheme()) GarageAidDark else GarageAidLight, content=content)
 }
-@Composable internal fun GarageAidIcon(@DrawableRes icon:Int, label:String?=null, modifier:Modifier=Modifier) {
-    Icon(painterResource(icon),label,modifier.size(24.dp))
+@Composable internal fun GarageAidIcon(@DrawableRes icon:Int, label:String?=null, modifier:Modifier=Modifier, tint:Color=LocalContentColor.current) {
+    Icon(painterResource(icon),label,modifier.size(24.dp), tint = tint)
 }
-@Composable internal fun GarageAidIconButton(@DrawableRes icon:Int,label:String,onClick:()->Unit,enabled:Boolean=true,modifier:Modifier=Modifier) {
-    IconButton(onClick,enabled=enabled,modifier=modifier.size(48.dp)) { GarageAidIcon(icon,label) }
+@Composable internal fun GarageAidIconButton(@DrawableRes icon:Int,label:String,onClick:()->Unit,enabled:Boolean=true,modifier:Modifier=Modifier,tint:Color=Color.Unspecified) {
+    IconButton(onClick,enabled=enabled,modifier=modifier.size(48.dp)) { GarageAidIcon(icon,label,tint = if (tint == Color.Unspecified) LocalContentColor.current else tint) }
 }
 /** Reflect voice control without implying that sleep mode turns off wake-word listening. */
 @Composable internal fun VoiceToolbarButton(state: GarageAidState, onClick: () -> Unit, enabled: Boolean = true) {
@@ -110,6 +110,7 @@ private val GarageAidDark = darkColorScheme(primary=Color(0xFFAFC6FF), onPrimary
     }
 }
 internal class WorkspaceTitles {
+    var filter by mutableStateOf<RecordFilterAction?>(null)
     private val entries = mutableStateListOf<Pair<Any, String>>()
     val title: String get() = entries.lastOrNull()?.second ?: UiCatalog.HOME
     fun add(key: Any, title: String) { entries.add(key to title) }
@@ -343,37 +344,82 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
     SettingsOverview(prefs, revision, cameraLabel, onSetting)
 }
 
-@Composable internal fun Dialogs(state:GarageAidState,onSelect:(String)->Unit,onNew:(String)->Unit,onClose:(String)->Unit,onDelete:(String)->Unit,onSearch:(String)->Unit,onBack:()->Unit) {
-    var query by rememberSaveable { mutableStateOf("") };var closed by rememberSaveable { mutableStateOf(false) };var creating by remember { mutableStateOf(false) }
-    var title by remember { mutableStateOf("") };var menu by remember { mutableStateOf<String?>(null) }
-    val available=state.activity !in setOf(InteractionActivity.RECORDING,InteractionActivity.FINALIZING)
+@Composable internal fun Dialogs(
+    state: GarageAidState, onSelect: (String) -> Unit, onNew: (String) -> Unit,
+    onSearch: (String) -> Unit, onBack: () -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var closed by rememberSaveable { mutableStateOf(false) }
+    var filtering by rememberSaveable { mutableStateOf(false) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var title by rememberSaveable { mutableStateOf("") }
+    val available = state.activity !in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)
+    val filtered = closed || query.isNotBlank()
+    fun cancelCreation() { title = ""; creating = false }
     Column(Modifier.fillMaxSize()) {
-        PageBar("Conversations", onBack)
-        OutlinedTextField(query,{query=it},placeholder={Text("Find dialog")},leadingIcon={GarageAidIcon(R.drawable.ui_search)},modifier=Modifier.fillMaxWidth().padding(horizontal=24.dp,vertical=12.dp),shape=RoundedCornerShape(28.dp),singleLine=true,keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={onSearch(query)}),colors=OutlinedTextFieldDefaults.colors(unfocusedBorderColor=Color.Transparent,focusedBorderColor=MaterialTheme.colorScheme.primary,unfocusedContainerColor=MaterialTheme.colorScheme.surfaceContainer))
-        Row(Modifier.padding(horizontal=24.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) { FilterChip(!closed,{closed=false},{Text("Open")});FilterChip(closed,{closed=true},{Text("Closed")}) }
-        val sessions=state.sessions.filter { !it.configuration&&it.closed==closed&&(query.isBlank()||it.title.contains(query,true)||state.dialogPreviews[it.id].orEmpty().contains(query,true)||CommandRouter.normalized(query)==state.dialogSearchQuery&&it.id in state.dialogSearchMatches) }
-        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(horizontal=24.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            if(sessions.isEmpty())item { EmptyState(if(query.isBlank())"No dialogs yet" else "Nothing found",if(query.isBlank())"Create a dialog for your next task." else "Try another word or search conversation messages.");if(query.isNotBlank())TaskAction(onClick={onSearch(query)},enabled=available, label = "Search messages", primary = false) }
-            items(sessions,key={it.id}) { item ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if(item.id==state.selectedDialog)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface),verticalAlignment=Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).uiNavigates(explicit = true).uiHelp("Open this conversation.", name = item.title).clickable(enabled=available){onSelect(item.id)}.padding(12.dp)) {
-                        Text(item.title,style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.Medium,maxLines=2,overflow=TextOverflow.Ellipsis)
-                        state.dialogPreviews[item.id]?.takeIf { it.isNotBlank() }?.let { preview -> Text(preview,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=4.dp)) }
-                        Text((if(item.id==state.selectedDialog)"Current · " else "")+dateLabel(item.created),style=MaterialTheme.typography.labelMedium,color=if(item.id==state.selectedDialog)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=8.dp))
-                    }
-                    Box { GarageAidIconButton(R.drawable.ui_more,"Actions: ${item.title}",{menu=item.id});DropdownMenu(menu==item.id,{menu=null}) {
-                        DropdownMenuItem({Text("Open")},{menu=null;onSelect(item.id)}, modifier=Modifier.uiNavigates(explicit = true, destination = item.title), enabled=available)
-                        if(!item.closed)DropdownMenuItem({Text("Finish")},{menu=null;onClose(item.id)},enabled=available)
-                        DropdownMenuItem({Text("Delete…")},{menu=null;onDelete(item.id)},enabled=available)
-                    } }
+        PageBar(if (creating) "New dialog" else "Conversations",
+            if (creating) ::cancelCreation else onBack, onUp = if (creating) ::cancelCreation else null)
+        RecordListFilter("Filter conversations", filtered, if (creating) null else ({ filtering = true }))
+        if (creating) {
+            Column(Modifier.widthIn(max = RecordListWidth).fillMaxWidth().align(Alignment.CenterHorizontally)
+                .padding(RecordListPadding), verticalArrangement = Arrangement.spacedBy(RecordListSpacing)) {
+                OutlinedTextField(title, { title = it.take(160) }, label = { Text("What are we working on?") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(RecordListSpacing)) {
+                    TaskAction(::cancelCreation, label = "Cancel")
+                    TaskAction({ val name = title.trim(); cancelCreation(); onNew(name) },
+                        enabled = title.isNotBlank(), label = "Create", primary = true, icon = R.drawable.ui_check)
+                }
+            }
+        } else {
+            val sessions = state.sessions.filter { session ->
+                !session.configuration && session.closed == closed &&
+                    (query.isBlank() || session.title.contains(query, true) ||
+                        state.dialogPreviews[session.id].orEmpty().contains(query, true) ||
+                        CommandRouter.normalized(query) == state.dialogSearchQuery && session.id in state.dialogSearchMatches)
+            }
+            LazyColumn(Modifier.weight(1f).widthIn(max = RecordListWidth).fillMaxWidth().align(Alignment.CenterHorizontally).uiName("Scroll page"),
+                contentPadding = RecordListPadding, verticalArrangement = Arrangement.spacedBy(RecordListSpacing)) {
+                item { AddRecordCard("New dialog") { creating = true } }
+                if (sessions.isEmpty() && filtered) item { Text("No conversations match these filters.") }
+                items(sessions, key = { it.id }) { item ->
+                    val current = item.id == state.selectedDialog
+                    RecordLink(item.title, state.dialogPreviews[item.id].orEmpty(),
+                        (if (current) "Current · " else "") + dateLabel(item.created), selected = current,
+                        enabled = available, explicit = true) { onSelect(item.id) }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(24.dp,12.dp),horizontalArrangement=Arrangement.End){TaskAction(onClick={creating=true}, label="New dialog", primary=true, icon=R.drawable.ui_plus)}
     }
-    if(creating)AlertDialog(onDismissRequest={creating=false},title={Text("New dialog")},text={OutlinedTextField(title,{title=it.take(160)},label={Text("What are we working on?")},singleLine=true)},confirmButton={TaskAction(onClick={creating=false;onNew(title.trim());title=""},enabled=title.isNotBlank(), label = "Create", primary = false)},dismissButton={TaskAction(onClick={creating=false}, label = "Cancel", primary = false)})
+    if (filtering && !creating) {
+        var draftQuery by rememberSaveable { mutableStateOf(query) }
+        var draftClosed by rememberSaveable { mutableStateOf(closed) }
+        fun apply(search: Boolean = false) {
+            query = draftQuery.trim()
+            closed = draftClosed
+            filtering = false
+            if (search && query.isNotBlank()) onSearch(query)
+        }
+        AlertDialog(
+            onDismissRequest = { filtering = false },
+            title = { Text("Filter conversations") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(draftQuery, { draftQuery = it.take(160) }, label = { Text("Find dialog") },
+                        singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { apply(search = available) }))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(!draftClosed, { draftClosed = false }, { Text("Open") })
+                        FilterChip(draftClosed, { draftClosed = true }, { Text("Closed") })
+                    }
+                    TextButton({ apply(search = true) }, enabled = available && draftQuery.isNotBlank()) { Text("Search messages") }
+                }
+            },
+            confirmButton = { TextButton({ apply() }) { Text("Apply filters") } },
+            dismissButton = { TextButton({ filtering = false }) { Text("Cancel") } },
+        )
+    }
 }
-
 
 @Composable internal fun AttachmentTray(state:GarageAidState,importing:Boolean,onDetach:(LibraryDatabase.Media)->Unit) {
     val staged = state.media.filter { it.staged && it.stagedSession == state.selectedDialog }
