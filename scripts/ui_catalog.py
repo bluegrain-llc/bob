@@ -13,7 +13,7 @@ ASSET = Path('android/app/src/main/assets/ui-catalog.json')
 # Classify screens once; widgets themselves are discovered from source, never hand-listed.
 PAGES = {
     'TaskAction.kt': '/shared', 'DeviceAccessUi.kt': '/shared',
-    'AppStorageUi.kt': '/settings/app-storage',
+    'AppStorageUi.kt': '/settings/app-storage', 'RecordList.kt': '/shared',
     'AssistantNameInput.kt': '/settings/helper-name', 'CameraRecovery.kt': '/settings/recover-camera',
     'CarFilesScreen.kt': '/cars', 'CarKnowledgeUi.kt': '/cars', 'DiagnosticsWorkspace.kt': '/diagnostics',
     'DialogNavigation.kt': '/shared', 'GarageAidUi.kt': '/shared', 'PhoneRoot.kt': '/shared', 'TabletRoot.kt': '/shared',
@@ -28,7 +28,7 @@ PAGES = {
     'WorkbenchUi.kt': '/worklog', 'MediaCaptureUi.kt': '/capture', 'PhoneActivityUi.kt': '/shared',
 }
 TYPES = {
-    'TaskAction': 'button', 'DeviceAccessRow': 'button', 'PermissionAccessRow': 'button', 'CameraAccessRow': 'button', 'BluetoothAccessRow': 'button',
+    'AddRecordCard': 'button', 'RecordLink': 'button', 'RecordListFilter': 'button', 'TaskAction': 'button', 'DeviceAccessRow': 'button', 'PermissionAccessRow': 'button', 'CameraAccessRow': 'button', 'BluetoothAccessRow': 'button',
     'Text': 'text', 'BasicText': 'text', 'OutlinedTextField': 'field', 'TextField': 'field',
     'BasicTextField': 'field', 'Slider': 'slider', 'RangeSlider': 'slider', 'Checkbox': 'switch',
     'TriStateCheckbox': 'switch', 'Switch': 'switch', 'RadioButton': 'choice',
@@ -141,7 +141,8 @@ SETTING_LINK_PAGES = {
     'Speech recognition': '/settings/advanced',
     'Recover camera': '/settings/help', 'Open onboarding guide': '/settings/help',
 }
-CLIENT_CONTROLS = {'Clients', 'Add client', 'Edit client', 'Filter clients', 'Linked cars', 'Work history', 'Add or link a car'}
+CLIENT_CONTROLS = {'Clients', 'Add client', 'Edit client', 'Filter clients', 'Linked cars', 'Work history', 'Add or link a car',
+                   'Delete client', 'Filter linked cars', 'Filter client work history', 'Link car', 'Add a new car'}
 
 
 def literal_at(call, index, titles):
@@ -174,7 +175,7 @@ def widget_label(widget, call, titles):
                 if [t.value for t in call[k:k+2]] == ['name', '=']:
                     return literal_at(call, k+2, titles)
     argument = {
-        'SettingRow': 1, 'WorkbenchRow': 0, 'DongleAction': 0, 'DongleChoice': 0,
+        'SettingRow': 1, 'WorkbenchRow': 0, 'AddRecordCard': 0, 'RecordLink': 0, 'RecordListFilter': 0, 'DongleAction': 0, 'DongleChoice': 0,
         'DeviceChoice': 0, 'PreferenceChoice': 0, 'WorkshopChoice': 0, 'DeviceAccessRow': 0,
         'PermissionAccessRow': 0, 'GarageAidIconButton': 1, 'uiLink': 0,
     }.get(widget)
@@ -256,6 +257,8 @@ def definitions(text, page, filename, titles=None):
             workshop_only = True
             if function == 'ClientFiltersDialog':
                 destination = '/clients'
+        if filename == 'ObdDongleSetup.kt' and name == 'Remove registered adapter':
+            workshop_only = True
         if filename == 'WorkshopAdapters.kt' and function == 'AdapterIdentity':
             destination = '/diagnostics/adapter'
         code = text[token.start:ts[end].end]

@@ -11,7 +11,6 @@ import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,7 +20,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -44,6 +42,10 @@ import kotlinx.coroutines.*
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
+    var query by rememberSaveable(account, car.id) { mutableStateOf("") }
+    var filtering by rememberSaveable(account, car.id) { mutableStateOf(false) }
+    var fileId by rememberSaveable(account, car.id) { mutableStateOf<String?>(null) }
+    var deleting by remember { mutableStateOf(false) }
     var noteId by rememberSaveable(account, car.id) { mutableStateOf<String?>(null) }
     var note by rememberSaveable(account, car.id) { mutableStateOf("") }
     val authority = CarFilesDocumentsProvider.AUTHORITY
@@ -102,7 +104,27 @@ import kotlinx.coroutines.*
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
         } catch (_: Exception) { error = true; status = "No app can open this file. Use Browse files to copy or manage it." }
     }
-    androidx.activity.compose.BackHandler(onBack = back)
+    fun up() { if (fileId != null) fileId = null else back() }
+    val detail = items.firstOrNull { it.id == fileId }
+    if (filtering && fileId == null) RecordSearchDialog("Filter car files", "File name or note", query, { filtering = false }) {
+        query = it; filtering = false
+    }
+    if (deleting && detail != null) DeleteRecordDialog(
+        "Delete ${detail.name}?", "This permanently removes the file and its note from the car’s folder.",
+        { deleting = false },
+    ) {
+        deleting = false
+        busy = true
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { check(prefs.accountKey == account); store.delete(detail.id) }
+                fileId = null; error = false; status = ""
+                CarFilesDocumentsProvider.notify(context, prefs, car.id)
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive(); error = true; status = "Could not delete this file. Try again."
+            } finally { busy = false; revision++ }
+        }
+    }
     val editing = items.firstOrNull { it.id == noteId }
     val noteTitle = editing?.let { "Note for ${it.name}" }
     if (noteTitle != null) UiLocation("${UiFilesystem.basePath()}/files/note", noteTitle, "Edit a note kept on this phone.")
@@ -129,42 +151,34 @@ import kotlinx.coroutines.*
         dismissButton = { TaskAction({ noteId = null }, enabled = !busy, label = "Cancel", primary = false) },
     )
     Column(Modifier.fillMaxSize()) {
-        PageBar("Car files", back, onUp = back)
-        Column(Modifier.weight(1f).widthIn(max = 688.dp).fillMaxWidth().align(Alignment.CenterHorizontally)
-            .verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("${car.name} · ${car.year}", style = MaterialTheme.typography.titleMedium)
-            Text("Files and notes stay on this phone. Manage the car’s folder in Android Files.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val add: @Composable (Modifier) -> Unit = { modifier ->
-                    TaskAction({ picker.launch(arrayOf("*/*")) }, enabled = !busy, modifier = modifier.heightIn(min = 48.dp), label = "Add files", primary = true)
-                }
-                val manage: @Composable (Modifier) -> Unit = { modifier ->
-                    TaskAction(::browse, enabled = !busy, modifier = modifier.heightIn(min = 48.dp), label = "Browse files", primary = false)
-                }
-                if (maxWidth < (300 * LocalDensity.current.fontScale).dp) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        add(Modifier.fillMaxWidth()); manage(Modifier.fillMaxWidth())
-                    }
-                } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    add(Modifier.weight(1f)); manage(Modifier.weight(1f))
-                }
-            }
+        PageBar(if (fileId == null) "Car files" else "Car file", ::up, onUp = ::up, actions = if (fileId == null) ({
+            TaskAction(::browse, enabled = !busy, label = "Browse files", navigates = true)
+        }) else null)
+        RecordListFilter("Filter car files", query.isNotBlank(), if (fileId == null) ({ filtering = true }) else null)
+        Column(Modifier.weight(1f).widthIn(max = RecordListWidth).fillMaxWidth().align(Alignment.CenterHorizontally)
+            .uiName("Scroll page").verticalScroll(rememberScrollState()).padding(RecordListPadding), verticalArrangement = Arrangement.spacedBy(RecordListSpacing)) {
             if (!loaded || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (status.isNotBlank()) Text(status, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            val files = items.filterNot { it.isDirectory }
-            if (loaded && files.isEmpty()) EmptyState("No files attached", "Add photos, videos, documents or any other files for this car.")
-            files.forEach { item ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).heightIn(min = 48.dp).uiLink(item.name, "Open this file.").clickable { open(item) }.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(item.name, style = MaterialTheme.typography.bodyLarge)
-                        item.parent?.let { parent -> items.firstOrNull { it.id == parent }?.let { Text(it.name, style = MaterialTheme.typography.labelSmall) } }
-                        if (item.note.isNotBlank()) Text(item.note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    GarageAidIconButton(R.drawable.ui_edit, "${if (item.note.isBlank()) "Add" else "Edit"} note for ${item.name}", { error = false; note = item.note; noteId = item.id }, !busy, Modifier.uiNavigates())
+            if (detail != null) {
+                Text(detail.name, style = MaterialTheme.typography.titleMedium)
+                if (detail.note.isNotBlank()) Text(detail.note)
+                Row {
+                    TaskAction({ open(detail) }, enabled = !busy, label = "Open file", icon = R.drawable.ui_arrow, navigates = true)
+                    TaskAction({ error = false; note = detail.note; noteId = detail.id }, enabled = !busy,
+                        label = "${if (detail.note.isBlank()) "Add" else "Edit"} note for ${detail.name}", icon = R.drawable.ui_edit)
+                    TaskAction({ deleting = true }, enabled = !busy, label = "Delete file")
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
+            } else if (fileId == null) {
+                Text("${car.name} · ${car.year}", style = MaterialTheme.typography.titleMedium)
+                AddRecordCard("Add files", !busy) { picker.launch(arrayOf("*/*")) }
+                val files = items.filter { !it.isDirectory && "${it.name} ${it.note}".contains(query, ignoreCase = true) }
+                if (loaded && files.isEmpty()) Text(if (query.isBlank()) "No files attached" else "No files match this filter.")
+                files.forEach { item ->
+                    val folder = items.firstOrNull { it.id == item.parent }?.name.orEmpty()
+                    RecordLink(item.name, folder, item.note, icon = R.drawable.ui_attach) { fileId = item.id }
+                }
+            } else if (loaded) Text("This file is no longer available.")
         }
     }
 }

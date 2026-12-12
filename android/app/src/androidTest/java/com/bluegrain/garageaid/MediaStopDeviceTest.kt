@@ -167,26 +167,26 @@ class MediaStopDeviceTest {
         val state = androidx.compose.runtime.mutableStateOf(states.first())
         activity!!.onActivity { instance -> instance.setContent {
                 GarageAidTheme { Surface(Modifier.fillMaxSize().systemBarsPadding()) {
-                    Dialogs(state.value, {}, { created++ }, {}, {}, {}, {})
+                    Dialogs(state.value, {}, { created++ }, {}, {})
                 } }
         } }
         for (value in states) {
             activity!!.onActivity { state.value = value }
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-            val button = checkNotNull(freshSetupNode(device, By.text("New dialog")))
+            val button = checkNotNull(freshSetupNode(device, By.desc("New dialog")))
             assertTrue("New dialog must be enabled: $value", button.isEnabled)
             if (value == states.first()) {
                 assertTrue(device.takeScreenshot(File(screenshots, "stopped-dialogs.png")))
             }
         }
-        checkNotNull(freshSetupNode(device, By.text("New dialog"))).click()
+        checkNotNull(freshSetupNode(device, By.desc("New dialog"))).click()
         assertTrue(device.findObject(UiSelector().className("android.widget.EditText")).setText("Next task"))
         for (value in states) {
             activity!!.onActivity { state.value = value }
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-            assertNotNull("Create must stay enabled: $value", freshSetupNode(device, By.text("Create").enabled(true)))
+            assertNotNull("Create must stay enabled: $value", freshSetupNode(device, By.desc("Create").enabled(true)))
         }
-        checkNotNull(freshSetupNode(device, By.text("Create"))).click()
+        checkNotNull(freshSetupNode(device, By.desc("Create"))).click()
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         assertEquals(1, created)
         assertFalse(GarageAidRuntime.state.value.running)

@@ -50,7 +50,8 @@ class VehicleUiDeviceTest {
     }
     private fun action(text: String): BySelector = when (text) {
         "Add car", "Save car", "Cancel", "Scan VIN with camera", "Download car knowledge",
-        "Read VIN from image", "Replace VIN in draft", "Use VIN in draft" -> By.desc(text)
+        "Read VIN from image", "Replace VIN in draft", "Use VIN in draft",
+        "Add files", "Browse files", "Save note" -> By.desc(text)
         else -> By.text(text)
     }
     private fun assertActionDisabled(text: String) {
@@ -655,6 +656,7 @@ class VehicleUiDeviceTest {
             val store = CarFileStore(context, prefs.accountKey, car.id)
             val item = store.all().single()
             assertArrayEquals(bytes, store.file(item.id).readBytes())
+            tap("garageaid-car-fixture.bin")
             find(By.desc("Add note for garageaid-car-fixture.bin")).click()
             find(By.clazz("android.widget.EditText")).text = "Original ECU backup"
             tap("Save note"); find(By.text("Original ECU backup"))
@@ -669,6 +671,7 @@ class VehicleUiDeviceTest {
             resolver.openInputStream(document)!!.use { assertArrayEquals(bytes, it.readBytes()) }
             assertTrue(CarFileStore(context, prefs.accountKey, other.id).all().isEmpty())
             shot("car-files-note")
+            device.pressBack(); find(By.text("Car files"))
             tap("Browse files")
             find(By.text("before repair.bin")); assertFalse(device.hasObject(By.text("Car files")))
             shot("car-files-system-browser")

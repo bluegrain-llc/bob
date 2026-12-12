@@ -64,6 +64,12 @@ internal class VehicleStore(private val directory: File, private val legacyDirec
     fun saveVehicles(vehicles: List<ObdVehicle>) = synchronized(lock) {
         write(state().afterLocalSave(vehicles))
     }
+    fun remove(id: String): List<ObdVehicle> = synchronized(lock) {
+        val current = state()
+        val updated = current.afterLocalSave(current.vehicles.filterNot { it.id == id })
+        write(updated)
+        updated.vehicles
+    }
     fun saveSynchronizedVehicles(vehicles: List<ObdVehicle>) = synchronized(lock) { write(VehicleSyncState(vehicles)) }
     private fun write(state: VehicleSyncState) {
         val vehicles = state.vehicles

@@ -8,6 +8,8 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -223,6 +225,9 @@ internal fun StorageDownloadsPage(prefs: GarageAidPreferences, back: () -> Unit)
         }
     }
     val scope = rememberCoroutineScope()
+    var query by rememberSaveable(account) { mutableStateOf("") }
+    var filtering by rememberSaveable(account) { mutableStateOf(false) }
+    var selectedId by rememberSaveable(account) { mutableStateOf<String?>(null) }
     var confirmId by rememberSaveable(account) { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf(false) }
     var result by rememberSaveable(account) { mutableStateOf("") }
@@ -242,6 +247,7 @@ internal fun StorageDownloadsPage(prefs: GarageAidPreferences, back: () -> Unit)
                         check(prefs.accountKey == account)
                         store.remove(confirm)
                     }
+                    selectedId = null
                     result = if (cleared) "Offline download removed." else "Download removed. Some offline files could not be cleared."
                 } catch (error: Exception) {
                     currentCoroutineContext().ensureActive()
@@ -255,32 +261,40 @@ internal fun StorageDownloadsPage(prefs: GarageAidPreferences, back: () -> Unit)
         }) { Text("Remove download") } },
         dismissButton = { TextButton({ confirmId = null }) { Text("Cancel") } },
     )
-    WorkspacePage("Offline downloads", back) {
-        val saved = downloads?.getOrNull()
-        when {
-            downloads == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            saved == null -> Text("Could not read offline downloads.", color = MaterialTheme.colorScheme.error)
-            saved.isEmpty() -> Text("No offline downloads for this account.")
-            else -> Column {
-                saved.forEachIndexed { index, (car, bytes) ->
-                    if (index > 0) HorizontalDivider()
-                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        GarageAidIcon(R.drawable.ui_knowledge_download)
-                        Column(Modifier.weight(1f)) {
-                            Text("${car.year} ${car.name}", style = MaterialTheme.typography.bodyLarge)
-                            bytes?.takeIf { it > 0 }?.let {
-                                Text("${storageSize(it)} can be freed", style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        GarageAidIconButton(R.drawable.ui_trash, "Remove download for ${car.year} ${car.name}",
-                            { confirmId = car.id }, !removing && monitoring == null)
+    fun up() { if (selectedId != null) selectedId = null else back() }
+    if (filtering && selectedId == null) RecordSearchDialog("Filter offline downloads", "Car name or year", query, { filtering = false }) {
+        query = it; filtering = false
+    }
+    Column(Modifier.fillMaxSize()) {
+        PageBar(if (selectedId == null) "Offline downloads" else "Offline download", ::up,
+            onUp = if (selectedId != null) ::up else null)
+        RecordListFilter("Filter offline downloads", query.isNotBlank(), if (selectedId == null) ({ filtering = true }) else null)
+        Column(Modifier.widthIn(max = RecordListWidth).fillMaxWidth().align(Alignment.CenterHorizontally)
+            .uiName("Scroll page").verticalScroll(rememberScrollState()).padding(RecordListPadding), verticalArrangement = Arrangement.spacedBy(RecordListSpacing)) {
+            val saved = downloads?.getOrNull()
+            val selected = saved?.firstOrNull { it.first.id == selectedId }
+            when {
+                downloads == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                saved == null -> Text("Could not read offline downloads.", color = MaterialTheme.colorScheme.error)
+                selected != null -> {
+                    val (car, bytes) = selected
+                    Text("${car.year} ${car.name}", style = MaterialTheme.typography.titleMedium)
+                    bytes?.takeIf { it > 0 }?.let { Text("${storageSize(it)} can be freed") }
+                    TaskAction({ confirmId = car.id }, enabled = !removing && monitoring == null,
+                        label = "Remove download for ${car.year} ${car.name}", icon = R.drawable.ui_trash)
+                    if (monitoring != null) Text("Stop monitoring before removing downloads.")
+                }
+                selectedId != null -> Text("This offline download is no longer available.")
+                else -> {
+                    val visible = saved.filter { "${it.first.year} ${it.first.name}".contains(query, ignoreCase = true) }
+                    if (visible.isEmpty()) Text(if (query.isBlank()) "No offline downloads for this account." else "No downloads match this filter.")
+                    visible.forEach { (car, bytes) ->
+                        val size = bytes?.takeIf { it > 0 }?.let(::storageSize).orEmpty()
+                        RecordLink("${car.year} ${car.name}", size, icon = R.drawable.ui_knowledge_download) { selectedId = car.id }
                     }
                 }
-                if (monitoring != null) Text("Stop monitoring before removing downloads.", style = MaterialTheme.typography.bodySmall)
             }
+            if (result.isNotEmpty()) Text(result, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
-        if (result.isNotEmpty()) Text(result, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
 }

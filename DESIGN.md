@@ -77,6 +77,9 @@ components:
     height: "80dp"
   choice-row:
     height: "80dp"
+  record-card:
+    height: "88dp"
+    radius: "12dp"
   composer:
     backgroundColor: "{colors.surface-container}"
     textColor: "{colors.on-surface}"
@@ -197,7 +200,7 @@ The following conversation-layout details record the earlier shell; the current 
 
 The conversation uses a lazy vertical list with automatic scrolling to recent content. User bubbles cap their width at `320dp`; assistant answers use the content width. File management uses Android Files. The conversation shows staged filenames as removable Material InputChips above its composer or action strip.
 
-The current `WorkspaceTopBar` has a `56dp` minimum content height, plus existing system insets; standalone `PageBar` retains its `72dp` minimum. Task actions use the frontmatter task-action and task-action-icon sizes; settings, access and shared choice rows have the frontmatter row minimums and can grow with content. Task content is bounded to `720dp` with page insets. Compact Cars retains its existing record density. These are source dimensions, not a statement of complete accessibility validation.
+The current `WorkspaceTopBar` has a `56dp` minimum content height, plus existing system insets; standalone `PageBar` retains its `72dp` minimum. Task actions use the frontmatter task-action and task-action-icon sizes; settings, access and shared choice rows have the frontmatter row minimums and can grow with content. Task content is bounded to `720dp` with page insets. Record lists use `16dp` horizontal insets and `8dp` gaps.
 
 ## Elevation & Depth
 
@@ -493,11 +496,21 @@ fields, light/dark themes and compact car roster remain the native visual system
 Workbench links use flat full-width rows with a title, supporting text and a
 trailing arrow. Home has no greeting, active-job list or New job action; Worklog
 owns job creation and review. Each task page has its own title and actions.
-Workshop Worklog uses compact outlined cards matching
-Cars. A card opens the record; its pencil opens the existing editor. The action
-bar places the status filter before New job or New record on the right. Status
-changes apply only after Apply filters; Cancel keeps the current list filter.
-Each card shows its car, Workshop client, status and work-entry count.
+Record lists use 88dp outlined cards at default text size. Card height grows
+with Android text scaling. The shared workspace bar places the filter directly
+to the left of the microphone. Filter changes apply explicitly and cancellation
+keeps the current list filter.
+
+When users can create a record from a list, the first card uses the same dimensions
+and has a centered plus. It opens the existing form or Android file picker.
+Returning before the create action leaves the list free of unsaved records.
+Existing drafts remain available according to the form's draft rules.
+Delete and remove actions appear inside the selected record and explain their
+effects before changing saved data. Saved readings are collected in Diagnostics,
+and offline packages are downloaded from Car knowledge.
+
+Worklog cards show the assigned car and client when available, the status and
+the work-entry count. A card opens the job and its pencil opens the editor.
 The arrow in the shared top bar goes up one level in the task hierarchy.
 Android Back returns to the previous screen and dismisses the keyboard or a
 dialog first when one is open. For example, from the shared camera settings

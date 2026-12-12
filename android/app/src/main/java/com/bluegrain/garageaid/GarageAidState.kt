@@ -359,6 +359,21 @@ class GarageAidPreferences(private val context: Context) {
         check(edit.commit())
         releasePreviousAdapter(target.settings)
     }
+    internal fun removeWorkshopAdapter(id: String) {
+        check(appView == AppView.WORKSHOP)
+        check(!ObdMonitoringService.sourceBusy) { "Stop the active vehicle recording before removing an adapter." }
+        check(currentAdapterSettings().usbPending == null && obdPairingPending.isBlank()) {
+            "Resolve the pending device access before removing the adapter."
+        }
+        check(selectedWorkshopAdapter == id)
+        val rows = workshopAdapters.filterNot { it.id == id }
+        val fresh = DongleDraft()
+        val edit = data.edit().putString("obd_adapters:$accountKey", org.json.JSONArray(rows.map { it.json() }).toString())
+            .remove("obd_adapter:$accountKey")
+        writeAdapterSettings(edit, fresh)
+        check(edit.commit())
+        releasePreviousAdapter(fresh)
+    }
     var obdTransport: String
         get() = data.getString("obd_transport", "tcp")?.takeIf { it in listOf("tcp", "classic", "ble", "usb") } ?: "tcp"
         set(value) { data.edit().putString("obd_transport", value).apply() }

@@ -165,6 +165,7 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                 pinned = pinned, onPin = { pinned = it },
                 title = workspaceTitles.title,
             ) {
+                workspaceTitles.filter?.let { RecordFilterButton(it) }
                 if(aiEnabled) VoiceToolbarButton(state, { if(state.running && !state.textOnly && state.mode == ListeningMode.AWAKE) command("${prefs.helperName}, sleep") else if(state.running && !state.textOnly) command("${prefs.helperName}, wake up") else { queuedCommand = "${prefs.helperName}, wake up"; if(state.textOnly) stopThen(PendingStopAction(prefs.accountKey, "voice")) else requestStart() } }, enabled = captureMode.isBlank())
             }
             if(state.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -211,14 +212,27 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                         "permissions" -> SettingsPermissionsPage(::goBack)
                         "voice-settings", "advanced", "settings-help", "about" -> SettingsLinksPage(page, prefs, ::goBack, ::openPreference)
                         "library" -> LibraryWorkspace(state) { destination -> navigate(destination) }
-                        "sessions" -> Dialogs(state, { id -> openSavedDialog(id); navigate("dialog") }, ::createDialog, { id -> LocalLibrary(this@GarageAidScreen,prefs).use { lib -> lib.index.session(id)?.let { it.closed = true; lib.index.save(it) } }; refreshFiles() }, { id -> deleteDialog = state.sessions.firstOrNull { it.id == id } }, ::searchSavedDialogs, ::goBack)
+                        "sessions" -> Dialogs(state, { id -> openSavedDialog(id); navigate("dialog") },
+                            ::createDialog, ::searchSavedDialogs, ::goBack)
                         "capture" -> CaptureWorkspace()
                         "video-status" -> openedVideoStatus?.let { VideoStatusPage(it) }
                             ?: WorkspacePage("Video", ::goBack) {
                                 TaskAction(::openFiles, navigates = true, label = "Browse saved files", primary = false)
                             }
                         "dialog" -> Column {
-                            PageBar("Conversation", ::goBack, onUp = if (typing) ({ typing = false }) else null)
+                            val conversation = state.sessions.firstOrNull { it.id == state.selectedDialog && !it.configuration }
+                            PageBar("Conversation", ::goBack, onUp = if (typing) ({ typing = false }) else null,
+                                actions = conversation?.let { item -> {
+                                    val available = state.activity !in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)
+                                    if (!item.closed) TaskAction({
+                                        LocalLibrary(this@GarageAidScreen, prefs).use { lib ->
+                                            lib.index.session(item.id)?.let { session -> session.closed = true; lib.index.save(session) }
+                                        }
+                                        refreshFiles()
+                                    }, enabled = available, label = "Finish dialog", icon = R.drawable.ui_check)
+                                    TaskAction({ deleteDialog = item }, enabled = available,
+                                        modifier = Modifier.uiHelp("Review deleting this conversation.", localConsent = true), label = "Delete dialog")
+                                } })
                             Box(Modifier.weight(1f)) { Conversation(state) { request ->
                                 if (request.task == RecoveryTask.STORAGE) {
                                     RecoveryCard("Check space for video", "Check available space before recording.", "Review recording", onAction = {

@@ -46,8 +46,11 @@ import org.json.JSONObject
         if (workshop && ObdGuide.requested(prefs) && prefs.selectedWorkshopAdapter.isNotBlank()) adapterOpen = true
     }
     if (workshop) remember(account) { prefs.migrateWorkshopAdapter(); true }
+    val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     if (workshop && !adapterOpen) {
-        WorkshopAdapters(prefs, dismiss) { adapterRevision++; adapterOpen = true }
+        pages.SaveableStateProvider("adapters:$account") {
+            WorkshopAdapters(prefs, dismiss) { adapterRevision++; adapterOpen = true }
+        }
         return
     }
     val adapterScope = prefs.obdScope
@@ -55,7 +58,6 @@ import org.json.JSONObject
     val tick = readinessRevision()
     var evidence by rememberSaveable(adapterScope) { mutableStateOf(false) }
     var readings by rememberSaveable(adapterScope) { mutableStateOf(false) }
-    val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     LaunchedEffect(connection, ObdGuide.invitationRevision) {
         if (ObdGuide.requested(prefs)) { readings = false; evidence = false }
     }
@@ -84,7 +86,9 @@ import org.json.JSONObject
             connection.navigate(connection.unfinishedPage())
             readings = false
         }) { readings = false }
-    } else ObdDongleSetup(prefs, connection, { connection.cancel(); if (workshop) adapterOpen = false else dismiss() }, { if (selectionLoaded) readings = true }, openBluetooth = openBluetooth, workshop = workshop)
+    } else ObdDongleSetup(prefs, connection, { connection.cancel(); if (workshop) adapterOpen = false else dismiss() },
+        { if (selectionLoaded) readings = true }, openBluetooth = openBluetooth, workshop = workshop,
+        onRegistrationRemoved = { connection.cancel(); adapterOpen = false })
 }
 
 private enum class ReadingPage(val title: String) {

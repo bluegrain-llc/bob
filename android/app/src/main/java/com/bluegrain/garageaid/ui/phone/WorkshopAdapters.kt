@@ -4,6 +4,8 @@ import com.bluegrain.garageaid.*
 import com.bluegrain.garageaid.R
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
@@ -20,6 +22,8 @@ import androidx.compose.ui.unit.dp
 /** Workshop selection restores settings without starting a permission request or vehicle operation. */
 @AvailableIn(UiAvailability.WORKSHOP_ONLY)
 @Composable internal fun WorkshopAdapters(prefs: GarageAidPreferences, dismiss: () -> Unit, open: () -> Unit) {
+    var query by rememberSaveable(prefs.accountKey) { mutableStateOf("") }
+    var filtering by rememberSaveable(prefs.accountKey) { mutableStateOf(false) }
     var adding by rememberSaveable(prefs.accountKey) { mutableStateOf(false) }
     var name by rememberSaveable(prefs.accountKey) { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
@@ -32,7 +36,7 @@ import androidx.compose.ui.unit.dp
     UiLocation(registryPath, UiCatalog.ADAPTERS, "Register, select and configure Workshop adapters.")
     val context = LocalContext.current
     fun select(action: () -> Unit) {
-        runCatching { action(); open() }.onFailure { error = it.message ?: "Could not open this adapter. Try again." }
+        runCatching { action(); adding = false; open() }.onFailure { error = it.message ?: "Could not open this adapter. Try again." }
     }
     fun cancelRegistration() { adding = false; error = "" }
     androidx.activity.compose.BackHandler(adding, ::cancelRegistration)
@@ -51,43 +55,42 @@ import androidx.compose.ui.unit.dp
             if (busy) DongleNote("Stop the active vehicle recording before registering an adapter.")
             if (error.isNotBlank()) DongleNote(error, error = true)
         }
-    } else DongleScaffold(UiCatalog.ADAPTERS, dismiss, contentTopPadding = 24.dp, footer = {
-        DongleAction("Register adapter", !busy, icon = R.drawable.ui_plus) {
-            adding = true; name = ""; error = ""
+    } else {
+        if (filtering) RecordSearchDialog("Filter adapters", "Name, connection type or address", query, { filtering = false }) {
+            query = it; filtering = false
         }
-    }) {
-        val loaded = runCatching { prefs.workshopAdapters }
-        val selected = loaded.getOrNull()?.firstOrNull { it.id == prefs.selectedWorkshopAdapter }
-        val others = loaded.getOrDefault(emptyList()).filterNot { it.id == selected?.id }
-        if (loaded.isFailure) DongleNote("Adapter registrations could not be opened. Reopen Adapters to retry.", error = true)
-        if (loaded.getOrNull()?.isEmpty() == true) Text("Register an adapter to use it again in Workshop.")
-        if (error.isNotBlank()) DongleNote(error, error = true)
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (selected != null) {
-                AdapterIdentity(selected.name, selected.settings.connectionSummary(), selected.settings.transport,
-                    modifier = Modifier
-                        .uiNavigates().uiHelp("Open the adapter in use: ${selected.name}", "active-adapter", name = selected.name)
-                        .selectable(selected = true, enabled = !busy, role = Role.RadioButton, onClick = open)
-                        .semantics { stateDescription = "In use" }, inUse = true)
-            }
-            if (others.isNotEmpty()) {
-                SectionTitle(if (selected != null) "Other adapters" else "Registered adapters")
-                others.forEach { adapter ->
-                    SettingRowContent(adapterTransportIcon(adapter.settings.transport), adapter.name, adapter.settings.connectionSummary(),
-                        Modifier.uiNavigates().uiHelp("Select and open ${adapter.name}", adapter.id, name = adapter.name)
-                            .selectable(selected = false, enabled = !busy, role = Role.RadioButton) {
-                                select { prefs.selectWorkshopAdapter(adapter.id) }
-                            }) {
-                        GarageAidIcon(R.drawable.ui_arrow, modifier = Modifier.size(18.dp))
+        Column(Modifier.fillMaxSize()) {
+            PageBar(UiCatalog.ADAPTERS, dismiss)
+            RecordListFilter("Filter adapters", query.isNotBlank()) { filtering = true }
+            Column(Modifier.weight(1f).widthIn(max = RecordListWidth).fillMaxWidth().align(Alignment.CenterHorizontally)
+                .uiName("Scroll page").verticalScroll(rememberScrollState()).padding(RecordListPadding), verticalArrangement = Arrangement.spacedBy(RecordListSpacing)) {
+                val loaded = runCatching { prefs.workshopAdapters }
+                val selectedId = prefs.selectedWorkshopAdapter
+                if (loaded.isFailure) DongleNote("Adapter registrations could not be opened. Reopen Adapters to retry.", error = true)
+                if (error.isNotBlank()) DongleNote(error, error = true)
+                AddRecordCard("Register adapter", !busy && loaded.isSuccess) { adding = true; name = ""; error = "" }
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(RecordListSpacing)) {
+                    val visible = loaded.getOrDefault(emptyList()).filter {
+                        "${it.name} ${it.settings.connectionSummary()}".contains(query, ignoreCase = true)
                     }
-                    HorizontalDivider()
+                    if (visible.isEmpty() && query.isNotBlank()) Text("No adapters match this filter.")
+                    visible.sortedByDescending { it.id == selectedId }.forEach { adapter ->
+                        val active = adapter.id == selectedId
+                        RecordCard(active, Modifier.uiNavigates().uiHelp("Open ${adapter.name}.",
+                            if (active) "active-adapter" else adapter.id, name = adapter.name)
+                            .selectable(selected = active, enabled = !busy, role = Role.RadioButton) {
+                                if (active) open() else select { prefs.selectWorkshopAdapter(adapter.id) }
+                            }.semantics { stateDescription = if (active) "In use" else "Not in use" }) {
+                            RecordSummary(adapter.name, adapter.settings.connectionSummary(), if (active) "In use" else "",
+                                icon = adapterTransportIcon(adapter.settings.transport))
+                        }
+                    }
+                }
+                if (operation != null) {
+                    Text("Stop the active vehicle recording before switching or registering an adapter.")
+                    TaskAction({ ObdMonitoringService.stop(context, operation) }, label = "Stop vehicle recording")
                 }
             }
-        }
-        if (operation != null) {
-            Text("Stop the active vehicle recording before switching or registering an adapter.")
-            TaskAction({ ObdMonitoringService.stop(context, operation) },
-                label = "Stop vehicle recording", primary = false)
         }
     }
 }
