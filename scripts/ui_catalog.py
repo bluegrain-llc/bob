@@ -38,7 +38,7 @@ TYPES = {
     'Surface': 'container', 'Canvas': 'graph', 'LazyColumn': 'scroll', 'LazyVerticalGrid': 'scroll',
     'verticalScroll': 'scroll', 'horizontalScroll': 'scroll', 'Dialog': 'page', 'AlertDialog': 'page',
     'ModalBottomSheet': 'page', 'DropdownMenu': 'page', 'pointerInput': 'gesture', 'SettingRow': 'button', 'WorkbenchRow': 'button',
-    'DongleAction': 'button', 'DeviceChoice': 'choice', 'DongleChoice': 'choice', 'PreferenceChoice': 'choice',
+    'uiLink': 'button', 'GarageAidIconButton': 'button', 'DongleAction': 'button', 'DeviceChoice': 'choice', 'DongleChoice': 'choice', 'PreferenceChoice': 'choice',
 }
 FUNCTION_PAGES = {
     'TaskAction.kt': '/shared', 'DeviceAccessUi.kt': '/shared',
@@ -48,14 +48,15 @@ FUNCTION_PAGES = {
     'LibraryWorkspace': '/library', 'CaptureWorkspace': '/capture', 'DevicesScreen': '/devices',
     'HelperNameDialog': '/settings/helper-name', 'AppViewChooser': '/settings/app-view',
     'GarageAidScreen': '/home',
-    'SettingSheet': '/settings', 'SettingsDialog': '/settings/speech-recognition',
+    'SettingSheet': '/settings', 'RecognitionSettings': '/settings/speech-recognition',
     'SettingsOverview': '/settings', 'SettingsWorkspacePage': '/settings/app-view',
     'SettingsAppearancePage': '/settings/appearance', 'SettingsPermissionsPage': '/settings/permissions',
     'StorageCachePage': '/settings/app-storage/cache', 'StorageDownloadsPage': '/settings/app-storage/downloads',
     'RecordingStoragePage': '/capture',
     'PhoneActivitySettings': '/settings/appearance/activity-status',
     'PhoneBluetoothPage': '/diagnostics/adapter/bluetooth',
-    'PhoneVideoViewfinder': '/capture/video', 'VideoStatusPage': '/capture/video',
+    'PhoneVideoViewfinder': '/capture', 'VideoStatusPage': '/capture',
+    'ClientFiltersDialog': '/clients',
 }
 
 @dataclass
@@ -133,7 +134,68 @@ def slug(value):
     return re.sub(r'[^\w-]+', '-', value.lower()).strip('-')[:70] or 'widget'
 
 
-def definitions(text, page, filename):
+SETTING_LINK_PAGES = {
+    'Helper name': '/settings/voice-helper', 'Voice assistance': '/settings/voice-helper',
+    'Local playback': '/settings/voice-helper', 'Check voice': '/settings/voice-helper',
+    'Speech recognition': '/settings/advanced',
+    'Recover camera': '/settings/help', 'Open onboarding guide': '/settings/help',
+}
+CLIENT_CONTROLS = {'Clients', 'Add client', 'Edit client', 'Filter clients', 'Linked cars', 'Work history', 'Add or link a car'}
+
+
+def literal_at(call, index, titles):
+    if index >= len(call):
+        return None
+    token = call[index]
+    if token.string and token.value.strip() and '$' not in token.value:
+        return token.value
+    if [t.value for t in call[index:index+2]] == ['UiCatalog', '.'] and index+2 < len(call):
+        return titles.get(call[index+2].value)
+    return None
+
+
+def widget_label(widget, call, titles):
+    # Read the displayed label from its argument, not nearby captions, state or hints.
+    if widget in ('Text', 'BasicText'):
+        return literal_at(call, 0, titles)
+    for j, token in enumerate(call[:-1]):
+        if token.value in ('label', 'title', 'contentDescription') and call[j+1].value == '=':
+            index = j+2
+            if index+2 < len(call) and [t.value for t in call[index:index+2]] == ['{', 'Text']:
+                index += 3
+            name = literal_at(call, index, titles)
+            if name:
+                return name
+    for j, token in enumerate(call[:-2]):
+        if token.value == 'uiHelp':
+            end = paired(call, j+1) if call[j+1].value == '(' else j+1
+            for k in range(j+2, end-2):
+                if [t.value for t in call[k:k+2]] == ['name', '=']:
+                    return literal_at(call, k+2, titles)
+    argument = {
+        'SettingRow': 1, 'WorkbenchRow': 0, 'DongleAction': 0, 'DongleChoice': 0,
+        'DeviceChoice': 0, 'PreferenceChoice': 0, 'DeviceAccessRow': 0,
+        'PermissionAccessRow': 0, 'GarageAidIconButton': 1, 'uiLink': 0,
+    }.get(widget)
+    if argument is not None:
+        index = 0
+        while index < len(call) and argument:
+            if not call[index].string and call[index].value == ',':
+                argument -= 1
+            elif not call[index].string and call[index].value in ('(', '{', '['):
+                index = paired(call, index)
+            index += 1
+        return literal_at(call, index, titles)
+    if widget in ('Button', 'OutlinedButton', 'TextButton', 'FilledTonalButton', 'DropdownMenuItem',
+                  'FilterChip', 'AssistChip', 'InputChip', 'SuggestionChip'):
+        for j in range(len(call)-2):
+            if [t.value for t in call[j:j+2]] == ['Text', '(']:
+                return literal_at(call, j+2, titles)
+    return None
+
+
+def definitions(text, page, filename, titles=None):
+    titles = titles or {}
     ts = tokens(text)
     rows = []
     regions = []
@@ -159,54 +221,48 @@ def definitions(text, page, filename):
         end = paired(ts, i+1)
         if end+1 < len(ts) and ts[end+1].value == '{': end = paired(ts, end+1)
         call = ts[i+2:end]
-        labels = []
-        # Accessible names, labels and literal alternatives; user values are never in this build-time index.
-        for j, t in enumerate(call):
-            if t.value in ('Text', 'GarageAidIcon', 'contentDescription', 'label', 'title', 'name'):
-                following = call[j+1:]
-                for label in following[:8]:
-                    if label.string and len(label.value) > 1:
-                        clean = re.sub(r'\$\{.*?\}|\$[\w.]+', '{dynamic}', label.value)
-                        if clean not in labels: labels.append(clean)
-                        break
-        if token.value in ('Text','BasicText') and call and call[0].string: labels.insert(0,call[0].value)
-        if not labels:
-            labels = [t.value for t in call if t.string and 1 < len(t.value) < 160][:2]
-        name = ' / '.join(labels[:3]) if labels else re.sub(r'([a-z])([A-Z])', r'\1 \2', token.value)
-        name = re.sub(r'\$\{.*?\}|\$[\w.]+', '{dynamic}', name)[:240]
+        name = widget_label(token.value, call, titles)
+        if not name:
+            continue
         explanation = f'{name}. Native {kind} in {function}; inspect the mounted page for its current state and exact instance.'
         for j,t in enumerate(call):
             if t.value == 'uiHelp' and j+2 < len(call) and call[j+2].string:
                 explanation = re.sub(r'\$\{.*?\}|\$[\w.]+', '{dynamic}', call[j+2].value)
         destination = FUNCTION_PAGES.get(function,page)
+        if function == 'SettingsLinksPage':
+            destination = SETTING_LINK_PAGES.get(name, destination)
         if function == 'SettingSheet':
             if any(word in name.lower() for word in ('duration','file size','recording stops','recording limit')):
                 destination = '/settings/video-limits'
             elif any(word in name.lower() for word in ('voice','speech','gemini')):
                 destination = '/settings/voice'
         if filename == 'WorkbenchUi.kt' and function == 'WorkbenchScreen':
-            destination = '/clients' if 'client' in name.lower() else '/worklog'
-        if destination == '/shared': destination = '/home'
+            destination = '/clients' if name in CLIENT_CONTROLS else '/worklog'
+            if name in ('Cars', 'Diagnostics', 'Capture media', 'Library', 'Settings'):
+                destination = '/home'
         code = text[token.start:ts[end].end]
         identity = hashlib.sha256((function+'|'+code).encode()).hexdigest()[:12]
         occurrence = seen.get(identity,0); seen[identity] = occurrence+1
         path = f'{destination}/definitions/{slug(function)}/{slug(name)}~{identity}' + (f'-{occurrence}' if occurrence else '')
         rows.append({'path':path,'name':name,'type':'definition','widget_type':kind,
                      'description':explanation,'open_path':destination,'mounted':False,
-                     'source':filename,'definition_id':identity})
+                     'source':filename,'definition_id':identity,
+                     **({'workshop_only': True} if filename == 'WorkshopAdapters.kt' else {})})
     return rows
 
 
 def catalog(root=ROOT):
     rows = []
     files = []
+    title_file = root/SOURCE/'UiCatalog.kt'
+    titles = dict(re.findall(r'const val (\w+) = "([^"]+)"', title_file.read_text())) if title_file.exists() else {}
     for source in sorted((root/SOURCE).glob('*.kt')):
         text = source.read_text()
         if '@Composable' not in text: continue
         if source.name not in PAGES: raise ValueError(f'Unclassified native UI file: {source.name}; add its page to PAGES')
         page = PAGES[source.name]
         if page is None: continue
-        found = definitions(text,page,source.name)
+        found = definitions(text,page,source.name,titles)
         files.append({'source':source.name,'page':page,'widgets':len(found)})
         rows.extend(found)
     if len({r['path'] for r in rows}) != len(rows): raise ValueError('Duplicate UI definition paths')

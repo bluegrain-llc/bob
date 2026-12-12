@@ -471,7 +471,7 @@ class VehicleUiDeviceTest {
         navigate("vehicles"); tap("Add car"); field("Make", "Toyota")
         tap("Scan VIN with camera")
         find(By.desc("Live camera preview"), scrolling = false)
-        navigate("connections"); find(By.text("Connections"))
+        navigate("connections"); find(By.text("Connection status"))
         val release = CameraAccess.acquire(); release()
         assertFalse(device.hasObject(By.desc("Live camera preview")))
         device.pressBack()

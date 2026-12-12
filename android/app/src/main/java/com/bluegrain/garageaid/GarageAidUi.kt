@@ -108,7 +108,7 @@ private val GarageAidDark = darkColorScheme(primary=Color(0xFFAFC6FF), onPrimary
 }
 internal class WorkspaceTitles {
     private val entries = mutableStateListOf<Pair<Any, String>>()
-    val title: String get() = entries.lastOrNull()?.second ?: "GarageAid"
+    val title: String get() = entries.lastOrNull()?.second ?: UiCatalog.HOME
     fun add(key: Any, title: String) { entries.add(key to title) }
     fun remove(key: Any) { entries.removeAll { it.first === key } }
 }
@@ -141,12 +141,12 @@ internal val LocalWorkspaceUp = staticCompositionLocalOf<WorkspaceUp?> { null }
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        if(onBack != null) GarageAidIconButton(R.drawable.ui_back, "Back", onBack)
+        if(onBack != null) GarageAidIconButton(R.drawable.ui_back, "Back", onBack, modifier = Modifier.uiNavigates())
         if(title != null) Text(title, Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() },
             style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         else Spacer(Modifier.weight(1f))
         actions()
-        if(pinned != null) IconToggleButton(checked = pinned, onCheckedChange = onPin, modifier = Modifier.size(48.dp),
+        if(pinned != null) IconToggleButton(checked = pinned, onCheckedChange = onPin, modifier = Modifier.size(48.dp).uiHelp("Pin or unpin this screen on the phone.", localConsent = true),
             colors = IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = MaterialTheme.colorScheme.primaryContainer, checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer)) {
             GarageAidIcon(R.drawable.ui_pin, if(pinned) "Unpin UI" else "Pin UI")
         }
@@ -353,13 +353,13 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
             if(sessions.isEmpty())item { EmptyState(if(query.isBlank())"No dialogs yet" else "Nothing found",if(query.isBlank())"Create a dialog for your next task." else "Try another word or search conversation messages.");if(query.isNotBlank())TaskAction(onClick={onSearch(query)},enabled=available, label = "Search messages", primary = false) }
             items(sessions,key={it.id}) { item ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if(item.id==state.selectedDialog)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface),verticalAlignment=Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).clickable(enabled=available){onSelect(item.id)}.padding(12.dp)) {
+                    Column(Modifier.weight(1f).uiNavigates(explicit = true).uiHelp("Open this conversation.", name = item.title).clickable(enabled=available){onSelect(item.id)}.padding(12.dp)) {
                         Text(item.title,style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.Medium,maxLines=2,overflow=TextOverflow.Ellipsis)
                         state.dialogPreviews[item.id]?.takeIf { it.isNotBlank() }?.let { preview -> Text(preview,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=4.dp)) }
                         Text((if(item.id==state.selectedDialog)"Current · " else "")+dateLabel(item.created),style=MaterialTheme.typography.labelMedium,color=if(item.id==state.selectedDialog)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=8.dp))
                     }
                     Box { GarageAidIconButton(R.drawable.ui_more,"Actions: ${item.title}",{menu=item.id});DropdownMenu(menu==item.id,{menu=null}) {
-                        DropdownMenuItem({Text("Open")},{menu=null;onSelect(item.id)},enabled=available)
+                        DropdownMenuItem({Text("Open")},{menu=null;onSelect(item.id)}, modifier=Modifier.uiNavigates(explicit = true, destination = item.title), enabled=available)
                         if(!item.closed)DropdownMenuItem({Text("Finish")},{menu=null;onClose(item.id)},enabled=available)
                         DropdownMenuItem({Text("Delete…")},{menu=null;onDelete(item.id)},enabled=available)
                     } }

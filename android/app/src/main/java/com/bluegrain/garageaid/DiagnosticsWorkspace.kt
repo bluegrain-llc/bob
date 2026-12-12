@@ -31,12 +31,12 @@ import kotlinx.coroutines.withContext
             prefs.workshopAdapters.firstOrNull { it.id == prefs.selectedWorkshopAdapter }?.name
         }.getOrNull() else DongleDraft.from(prefs.obdSetupDraft).adapter
         Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
-            SettingRow(R.drawable.ui_obd, if (workshop) "Adapters" else "Adapter",
+            SettingRow(R.drawable.ui_obd, if (workshop) UiCatalog.ADAPTERS else UiCatalog.ADAPTER,
                 adapterName?.takeIf(String::isNotBlank)
                     ?: if (workshop) "Register and switch adapters" else "Connection settings and vehicle test",
                 { navigate("obd-connection") }, modifier = Modifier.padding(horizontal = 12.dp))
         }
-        SettingRow(R.drawable.ui_metrics_graph, "Metrics", "Live signals, graphs and recording", { navigate("obd-metrics") }, enabled = loaded)
+        SettingRow(R.drawable.ui_metrics_graph, UiCatalog.METRICS, "Live signals, graphs and recording", { navigate("obd-metrics") }, enabled = loaded)
         HorizontalDivider()
         SettingRow(R.drawable.ui_history, "Saved readings", "", { navigate("saved-scans") })
     }

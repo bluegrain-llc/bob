@@ -33,11 +33,11 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
     ),
     "Devices & access" to listOf(
         PreferenceItem("permissions", R.drawable.ui_devices, "Permissions", "Microphone, camera and device access", "allow deny android"),
-        PreferenceItem("connections", R.drawable.ui_devices, "Connection status", "Network and AI availability", "network offline internet")
+        PreferenceItem("connections", R.drawable.ui_devices, UiCatalog.CONNECTION_STATUS, "Network and AI availability", "network offline internet")
     ),
     "Storage & app" to listOf(
         PreferenceItem("storage", R.drawable.ui_devices, "App storage", "Saved media, downloads and cache", "recording space files library free space"),
-        PreferenceItem("advanced", R.drawable.ui_settings, "Advanced", "Speech recognition and server access", "transcription provider token https"),
+        PreferenceItem("advanced", R.drawable.ui_settings, "Advanced", "Speech recognition", "transcription provider android vosk"),
         PreferenceItem("settings-help", R.drawable.ui_chat, "Help", "Onboarding guide and recovery", "help guide"),
         PreferenceItem("about", R.drawable.ui_chat, "About GarageAid", "App version and Android compatibility", "version")
     )
@@ -100,7 +100,7 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
 }
 
 @Composable internal fun PreferenceChoice(title: String, detail: String, selected: Boolean, enabled: Boolean = true, choose: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 80.dp).selectable(selected, enabled, Role.RadioButton, choose).padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 80.dp).uiHelp(detail).uiName(title).selectable(selected, enabled, Role.RadioButton, choose).padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         RadioButton(selected, null, enabled = enabled)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = if(selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
@@ -155,19 +155,14 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
             "voice-settings" -> {
                 Text("Choose how your helper speaks and see what works when you are offline.")
                 SettingRow(R.drawable.ui_mic, "Helper name", "${prefs.helperName} · “${prefs.helperName}, wake up”", { open("helper-name") })
-                SettingRow(R.drawable.ui_chat, "Voice assistance", if(prefs.voiceProvider == VoiceProvider.GEMINI_LIVE) "Automatic · Gemini with local fallback" else "Local commands only", { open("tts") })
+                SettingRow(R.drawable.ui_chat, UiCatalog.VOICE_ASSISTANCE, if(prefs.voiceProvider == VoiceProvider.GEMINI_LIVE) "Automatic · Gemini with local fallback" else "Local commands only", { open("tts") })
                 Text("Gemini is preferred automatically. When unavailable, Vosk keeps local commands useful; it cannot answer AI questions offline. Accepted work is never replayed.", style = MaterialTheme.typography.bodySmall)
                 PreferenceSection("Troubleshooting")
                 SettingRow(R.drawable.ui_mic, "Check voice", "Microphone, speech volume and local fallback", { open("voice-check") })
                 SettingRow(R.drawable.ui_play, "Local playback", "Voice and speech speed on this phone", { open("playback") })
             }
             "advanced" -> {
-                Text("Additional controls for speech and managed installations. Most people can leave these as they are.")
-                PreferenceSection("Speech")
                 SettingRow(R.drawable.ui_mic, "Speech recognition", prefs.transcriptionEngine.label, { open("recognition") })
-                PreferenceSection("Deployment")
-                SettingRow(R.drawable.ui_settings, "Server access", "Preconfigured app connection", { open("server") })
-                Text("Normal installs are ready without entering an address or AI key. Provider keys stay on the backend.", style = MaterialTheme.typography.bodySmall)
             }
             "about" -> {
                 Text("GarageAid ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)

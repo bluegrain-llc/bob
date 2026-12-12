@@ -54,7 +54,7 @@ import java.time.format.FormatStyle
         state.saved != null -> R.drawable.ui_knowledge_ready
         else -> R.drawable.ui_knowledge_download
     }
-    IconButton(onClick, enabled = enabled, modifier = Modifier.size(48.dp).semantics { stateDescription = description }) {
+    IconButton(onClick, enabled = enabled, modifier = Modifier.size(48.dp).uiNavigates().semantics { stateDescription = description }) {
         Icon(androidx.compose.ui.res.painterResource(drawable), "Car knowledge for ${car.name}", tint = when {
             state.readFailed || state.error || failedUpdate -> MaterialTheme.colorScheme.error
             state.saved != null || state.busy -> MaterialTheme.colorScheme.primary
@@ -65,7 +65,7 @@ import java.time.format.FormatStyle
 
 /** One package in the user's vocabulary; source components appear only in issue details. */
 @Composable internal fun CarKnowledgePanel(prefs: GarageAidPreferences, car: ObdVehicle, state: CarKnowledgeUiState, scope: CoroutineScope) {
-    UiLocation("${UiFilesystem.basePath()}/knowledge", "Inspect source-labeled knowledge and coverage for the selected car.")
+    UiLocation("${UiFilesystem.basePath()}/knowledge", "Car knowledge", "Inspect source-labeled knowledge and coverage for the selected car.")
     val context = LocalContext.current.applicationContext
     val account = prefs.accountKey
     val store = remember(account) { CarKnowledgeStore(context, account) }

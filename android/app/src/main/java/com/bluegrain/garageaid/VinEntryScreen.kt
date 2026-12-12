@@ -37,7 +37,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.*
 
 @Composable internal fun VinReview(value: String, source: String, current: String, change: (String) -> Unit, apply: () -> Unit, rescan: () -> Unit, cancel: () -> Unit) {
-    UiLocation("${UiFilesystem.basePath()}/vin-review", "Review and correct recognized VIN characters before explicitly applying them.")
+    UiLocation("${UiFilesystem.basePath()}/vin-review", "Review VIN", "Review and correct recognized VIN characters before explicitly applying them.")
     var acknowledged by remember(value) { mutableStateOf(false) }
     val warning = VinText.warning(value)
     androidx.activity.compose.BackHandler(onBack = cancel)
@@ -63,7 +63,7 @@ import kotlinx.coroutines.*
 @Composable internal fun VinScannerScreen(
     prefs: GarageAidPreferences, candidate: (String, String) -> Unit, cancel: () -> Unit, photoOnly: Boolean = false,
 ) {
-    UiLocation("${UiFilesystem.basePath()}/vin-scanner", "Live local VIN scanner and image review. Opening starts the shared camera; Android access and applying characters remain local.")
+    UiLocation("${UiFilesystem.basePath()}/vin-scanner", if (photoOnly) "Read VIN from image" else "Scan VIN", "Live local VIN scanner and image review. Opening starts the shared camera; Android access and applying characters remain local.")
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()

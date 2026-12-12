@@ -52,7 +52,17 @@ import java.util.UUID
     var filter by rememberSaveable(account, root) { mutableStateOf("All") }
     var showWorklogFilters by rememberSaveable(account, root) { mutableStateOf(false) }
     DisposableEffect(account, root, route) { onTaskChanged(route); onDispose { onTaskChanged("") } }
-    if(route.isNotEmpty()) UiLocation("${UiFilesystem.basePath()}/$route", when(route) {
+    val routeTitle = when (route) {
+        "client" -> "Client"
+        "client-cars" -> "Linked cars"
+        "client-history" -> "Client work history"
+        "job-status" -> "Job status"
+        "client-form" -> "Client details"
+        "job" -> "Job"
+        "job-form" -> "Job details"
+        else -> "Work entry"
+    }
+    if(route.isNotEmpty()) UiLocation("${UiFilesystem.basePath()}/$route", routeTitle, when(route) {
         "client-form" -> "Edit a client's contact information. Save validates and keeps it on this phone."
         "client" -> "Review the selected client contact information. Linked cars and work history have separate destinations."
         "client-cars" -> "Review cars linked to the selected client."
@@ -94,20 +104,20 @@ import java.util.UUID
         onApply = { filter = it; showWorklogFilters = false },
     )
     Column(Modifier.fillMaxSize()) {
-        if (route.isNotEmpty()) PageBar(when(route) { "client" -> "Client"; "client-cars" -> "Linked cars"; "client-history" -> "Client work history"; "job-status" -> "Job status"; "client-form" -> "Client details"; "job" -> if(workshop) "Job" else "Maintenance record"; "job-form" -> if(workshop) "Job details" else "Maintenance record"; else -> "Work entry" }, ::backToPrevious, onUp = ::back)
+        if (route.isNotEmpty()) PageBar(routeTitle, ::backToPrevious, onUp = ::back)
         else if(root == "clients") PageBar("Clients", onBack) {
             TaskAction({ showClientFilters = true }, Modifier.semantics {
                 stateDescription = if (activeClientFilters == 0) "No filters applied" else "$activeClientFilters filters applied"
             }, label = "Filter clients", icon = R.drawable.ui_filter)
             Spacer(Modifier.width(8.dp))
-            TaskAction({ selected = ""; route = "client-form" }, label = "Add client", primary = true)
+            TaskAction({ selected = ""; route = "client-form" }, navigates = true, label = "Add client", primary = true)
         }
-        else if(root == "worklog") PageBar(if(workshop) "Worklog" else "Maintenance history", onBack) {
+        else if(root == "worklog") PageBar("Worklog", onBack) {
             TaskAction({ showWorklogFilters = true }, Modifier.semantics {
                 stateDescription = if(filter == "All") "No filters applied" else "Status: $filter"
-            }, label = if(workshop) "Filter worklog" else "Filter maintenance history", icon = R.drawable.ui_filter)
+            }, label = "Filter worklog", icon = R.drawable.ui_filter)
             Spacer(Modifier.width(8.dp))
-            TaskAction({ selected = ""; route = "job-form" }, label = if(workshop) "New job" else "New record", primary = true, icon = R.drawable.ui_plus)
+            TaskAction({ selected = ""; route = "job-form" }, navigates = true, label = "New job", primary = true, icon = R.drawable.ui_plus)
         }
         Column(Modifier.weight(1f).widthIn(max = if(worklogList) 688.dp else 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally).verticalScroll(rememberScrollState())
             .padding(horizontal = if(worklogList) 16.dp else 24.dp, vertical = if(worklogList) 8.dp else 24.dp), verticalArrangement = Arrangement.spacedBy(if(worklogList) 8.dp else 16.dp)) {
@@ -124,7 +134,7 @@ import java.util.UUID
                     if(client.phone.isNotBlank()) Text(client.phone)
                     if(client.email.isNotBlank()) Text(client.email)
                     if(client.notes.isNotBlank()) Text(client.notes)
-                    TaskAction({ route = "client-form" }, label = "Edit client", primary = false)
+                    TaskAction({ route = "client-form" }, navigates = true, label = "Edit client", primary = false)
                     SettingRow(R.drawable.ui_car, "Linked cars", "${cars.count { doc.carClients[it.id] == client.id }} cars", { route = "client-cars" })
                     SettingRow(R.drawable.ui_history, "Work history", "${doc.jobs.count { it.clientId == client.id }} jobs", { route = "client-history" })
                 }
@@ -133,7 +143,7 @@ import java.util.UUID
                     val linked = cars.filter { doc.carClients[it.id] == client.id }
                     if(linked.isEmpty()) Text("No cars linked to this client.")
                     linked.forEach { c -> WorkbenchRow(c.name, c.year.toString()) { prefs.workingVehicleId = c.id; navigate("vehicles") } }
-                    TaskAction({ store.saveDraft("new_car_client", JSONObject().put("client", client.id)); navigate("vehicles") }, label = "Add or link a car", icon = R.drawable.ui_plus)
+                    TaskAction({ store.saveDraft("new_car_client", JSONObject().put("client", client.id)); navigate("vehicles") }, navigates = true, label = "Add or link a car", icon = R.drawable.ui_plus)
                 }
                 "client-history" -> if(client != null) {
                     Text(client.name, style = MaterialTheme.typography.titleMedium)
@@ -157,8 +167,8 @@ import java.util.UUID
                     Text(job.title, style = MaterialTheme.typography.headlineSmall)
                     Text("${job.status} · ${carLabel(job.carId)}"); if(workshop) Text(clientLabel(job.clientId))
                     if(job.notes.isNotBlank()) Text(job.notes)
-                    TaskAction({ jobFormFromList = false; route = "job-form" }, label = "Edit details", primary = false)
-                    TaskAction({ route = "entry" }, label = "Add work entry", primary = true)
+                    TaskAction({ jobFormFromList = false; route = "job-form" }, navigates = true, label = "Edit details", primary = false)
+                    TaskAction({ route = "entry" }, navigates = true, label = "Add work entry", primary = true)
                     Text("Work entries", style = MaterialTheme.typography.titleMedium)
                     if(job.entries.isEmpty()) Text("No work recorded yet.")
                     job.entries.forEach { entry ->
@@ -170,7 +180,7 @@ import java.util.UUID
                 "job-status" -> if(job != null) {
                     var chosen by rememberSaveable(job.id) { mutableStateOf(job.status) }
                     WorkshopJob.statuses.forEach { status -> PreferenceChoice(status, "Update the current job status.", chosen == status) { chosen = status } }
-                    TaskAction({ save { old -> old.copy(jobs = old.jobs.map { if(it.id == job.id) it.copy(status = chosen) else it }) }; if(error.isEmpty()) route = "job" }, label = "Save job status", primary = true)
+                    TaskAction({ save { old -> old.copy(jobs = old.jobs.map { if(it.id == job.id) it.copy(status = chosen) else it }) }; if(error.isEmpty()) route = "job" }, navigates = true, label = "Save job status", primary = true)
                 }
                 "entry" -> if(job != null) WorkshopForm(store, "entry:${job.id}", JSONObject().put("type", "Inspection"), listOf("text" to "What happened?", "hours" to "Time spent, hours (optional)"), mapOf("type" to ("Entry type" to WorkEntry.types.map { it to it })), "Save entry") { draft ->
                     try {
@@ -247,7 +257,7 @@ import java.util.UUID
                 Text(assignment, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("${job.status} · ${job.entries.size} ${if(job.entries.size == 1) "entry" else "entries"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            GarageAidIconButton(R.drawable.ui_edit, "Edit ${job.title}", onEdit)
+            GarageAidIconButton(R.drawable.ui_edit, "Edit ${job.title}", onEdit, modifier = Modifier.uiNavigates())
         }
     }
 }

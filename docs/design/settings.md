@@ -37,9 +37,8 @@ Appearance and text-size controls are proposed preferences for this design.
 | Devices & access | Permissions | Microphone, camera, nearby devices and notification states; simulated consent |
 | Devices & access | Connection status | Separate server, AI, camera and adapter checks |
 | Storage & app | Storage & saved work | Example storage, Library link and working-file review |
-| Storage & app | Advanced | Entry points for speech recognition and server access |
+| Storage & app | Advanced | Speech recognition |
 | Storage & app | Speech recognition | Vosk, Android on-device and backend OpenAI transcription |
-| Storage & app | Server access | Built-in server address and local access token editing |
 | Storage & app | Help & about | Local recovery and existing setup-guide entry |
 
 The overview plus these sixteen detail pages make seventeen screens. The existing
@@ -60,10 +59,9 @@ unavailable, not as a connected camera. Permission decisions remain explicit;
 this draft simulates them without requesting browser access.
 
 OBD pairing, vehicle testing, reading and sending remain separate actions. A
-saved car is optional. Custom server controls are advanced and optional; normal
-installations use preconfigured access. The draft validates example connection
-input without connecting anywhere or persisting an access token. AI provider
-keys remain backend-managed.
+saved car is optional. The app uses the server address and access token embedded
+at build time. Connection status shows service availability. AI provider keys
+stay on the backend.
 
 ## Preview
 
@@ -118,7 +116,7 @@ overflow checks passed again. No native functionality is claimed by this verdict
 
 The settings design is now implemented in Compose in `SettingsUi.kt` and the
 existing activity. Settings uses ordinary task pages within the shared native
-toolbar; helper name, voice assistance, recognition, server access, recording
+toolbar; helper name, voice assistance, recognition, recording
 limits and the shared camera no longer use preference dialogs. Wide windows add
 a category pane. The established native app navigation remains authoritative;
 the browser preview’s outer review controls and sample data are not installed.
@@ -134,13 +132,13 @@ Appearance has system/light/dark modes. Text size opens Android display settings
 and follows native font scaling rather than substituting browser sizing.
 Permission requests are explicit, with Android Settings recovery. No app permission
 is granted during installation or merely by opening these pages. First-run setup
-remains the illustrated assistant guide; server access and provider controls are
-post-setup advanced preferences.
+remains the illustrated assistant guide. Speech recognition is a post-setup
+advanced preference.
 
 The native form state uses saveable page state for interruption and recreation.
 Cancel resets the editor’s draft generation without invalidating unrelated task
-pages. Access tokens are not put into saveable UI state. Name validation and the
-safe stop-before-server/recognition changes retain existing implementations.
+pages. Name validation and the safe stop before recognition changes retain
+existing implementations.
 Selecting automatic assistance remains possible when Gemini is unavailable, so
 bundled Vosk can provide the required local fallback.
 Speech recognition explains that the engine choice applies to Local commands;
