@@ -3,25 +3,25 @@
 Open the native metrics workspace from **Diagnostics → Metrics** or from
 **Metrics** on a saved OBD conversation view.
 
-Selected metrics is an account-private ordered dashboard. Choose metrics opens
-the 24 standard OBD metrics currently decoded by GarageAid; a vehicle may support
-only a subset. Availability comes from retained PID support responses for that
-connection and ECU. It is not an exhaustive list of manufacturer-specific signals
-or a fresh adapter probe. Apply explicitly updates active collection. Merely
-opening a page, changing its presentation or reordering it never starts a read.
+Add metrics layout opens a page to name a layout and choose from the standard
+OBD metrics decoded by GarageAid. Select available includes metrics advertised
+by the ECU on the retained connection. Each layout is private to the account
+and has its own metric order and display modes. The options beside its title
+open Rename and Delete. A previously saved selection becomes My metrics.
+Choose recording metrics and Add to recording explicitly change collection.
 
 Each metric has one display toggle. Its icon shows the current mode and tapping
-it switches between a value and a graph. The name, help and display toggle share
-one line. Hold its arrangement handle and drag,
+it switches between a value and a graph. The metric header puts the unit between
+Help and the display toggle. Hold its arrangement handle and drag,
 or tap the handle for Move up/down; equivalent accessibility actions are exposed.
 Order and presentation persist per account. Focused Warm-up, Fuel & air and
 Electrical pages arrange the same observations around a task, with an explicit
 Add action for collecting their metrics.
 
 The Metrics menu uses the same full-width `SettingRow` component as the
-Diagnostics page. Recording comes first, followed by Selected metrics, Warm-up,
-Fuel & air and Electrical. Each row has
-a leading icon, title, supporting text, trailing arrow and separator, with an
+Diagnostics page. Recording comes first, followed by Warm-up, Fuel & air,
+Electrical, saved layouts and Add metrics layout. Each row has
+a leading icon, title, trailing arrow and separator, with an
 80dp minimum height that grows for enlarged text. The Metrics landing page is
 a category menu: it shows no metric values, graphs or sample cursor. Selecting
 a type opens its readings on a separate view, and Back returns to the menu.
@@ -61,8 +61,9 @@ Unsupported readings and decoder holds have concise status labels.
 Graphs use actual time coordinates, preserve gaps and separate ECU identities.
 Historical availability never uses future support evidence.
 
-Warm-up compares temperatures from the same ECU. Fuel trim uses a labeled zero
-reference and scale without invented health bands. Electrical identifies voltage
+Warm-up compares temperatures from the same ECU and lets you choose current
+values or a graph. Each fuel-trim metric explains the meaning of its percentage
+in Help. Electrical identifies voltage
 as ECU-reported and does not claim battery-terminal voltage or battery health.
 Vehicle identity is the session snapshot, including an unassigned vehicle.
 

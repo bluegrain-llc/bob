@@ -93,8 +93,8 @@ import org.json.JSONObject
                 val matching = rows.filter { it.optString("request") == metric.request }
                 val evidence = matching.lastOrNull()
                 val status = evidence?.let { if (it.has("reading")) "Reply retained" else it.optString("status").replace('_', ' ') }
-                    ?: "Not read in this window"
-                Text("${metric.name} · $status", style = MaterialTheme.typography.bodyMedium)
+                Text(listOfNotNull(metric.name, status?.takeIf(String::isNotBlank)).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium)
                 if (mechanic && evidence != null) Text(listOfNotNull(metric.request,
                     evidence.optString("ecu").takeUnless { evidence.isNull("ecu") || it.isBlank() }?.let { "ECU $it" },
                     evidence.optString("observed_at").takeIf(String::isNotBlank)).joinToString(" · "), style = MaterialTheme.typography.bodySmall)

@@ -6,6 +6,8 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
@@ -32,9 +34,10 @@ class ObdMetricsDeviceTest {
         val oldMetrics = ObdMonitoringService.selectedMetrics.value
         val prefs = GarageAidPreferences(context)
         val variant = InstrumentationRegistry.getArguments().getString("metricsVariant") ?: "phone"
+        val appView = InstrumentationRegistry.getArguments().getString("metricsAppView")
+            ?.let(AppView::valueOf) ?: AppView.PERSONAL
         val fake = MetricAdapter()
         var account = ""
-        var activity: android.app.Activity? = null
         fun await(predicate: () -> Boolean) {
             val until = SystemClock.uptimeMillis()+20000
             while(!predicate() && SystemClock.uptimeMillis()<until) Thread.sleep(100)
@@ -59,6 +62,13 @@ class ObdMetricsDeviceTest {
         fun click(selector: androidx.test.uiautomator.BySelector) {
             find(selector).click(); Thread.sleep(250)
         }
+        fun recreate() {
+            instrumentation.runOnMainSync {
+                ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                    .filterIsInstance<MainActivity>().single().recreate()
+            }
+            instrumentation.waitForIdleSync()
+        }
         fun capture(name: String) {
             val root = context.getExternalFilesDir(null)!!
             device.takeScreenshot(File(root,"metrics-$variant-$name.png"))
@@ -68,7 +78,7 @@ class ObdMetricsDeviceTest {
             device.wakeUp(); device.executeShellCommand("wm dismiss-keyguard")
             prefs.saveServer("http://127.0.0.1:19891","metrics-fixture-${java.util.UUID.randomUUID()}")
             account = prefs.accountKey
-            prefs.appView = AppView.PERSONAL
+            prefs.appView = appView
             prefs.finishSetup(); prefs.workingVehicleId = ""
             prefs.obdTransport = "tcp"; prefs.obdHost = "127.0.0.1"; prefs.obdPort = fake.port
             PhoneActivities.report(context, account, PhoneActivity.VIDEO, "metrics-fixture", ActivityPhase.RECORDING)
@@ -86,9 +96,9 @@ class ObdMetricsDeviceTest {
                 val base = Instant.now().minusSeconds(100)
                 for(request in listOf("0100","0120","0140")) store.append(session,JSONObject().put("request",request).put("status","support_evidence")
                     .put("observed_at",base.toString()).put("protocol",6).put("segment",1).put("raw_reply",fake.reply(request)).put("origin","simulator"))
-                repeat(24) { cycle -> selected.forEachIndexed { index, request ->
+                repeat(24) { cycle -> (selected + "010F").forEachIndexed { index, request ->
                     val value = when(request) { "010C" -> 1200.0-cycle*15; "0105" -> if(cycle == 8) null else 42.0+cycle*2
-                        "0104" -> 19.0+Math.sin(cycle.toDouble()); "0142" -> 14.1; "0106" -> 2.0+Math.sin(cycle*.8); else -> 0.0 }
+                        "010F" -> 19.0 + cycle / 3.0; "0104" -> 19.0+Math.sin(cycle.toDouble()); "0142" -> 14.1; "0106" -> 2.0+Math.sin(cycle*.8); else -> 0.0 }
                     store.append(session,metricSample(request,value,base.plusMillis(cycle*3000L+index*100),1))
                 } }
                 store.state(session,"complete")
@@ -96,7 +106,7 @@ class ObdMetricsDeviceTest {
             }
             choices.saveSession(id)
             GarageAidRuntime.state.value = GarageAidState(needsResume = true)
-            activity = instrumentation.startActivitySync(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            instrumentation.startActivitySync(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             instrumentation.runOnMainSync { GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("diagnostics")) }
             await { device.hasObject(By.text("Metrics")) }
             assertFalse(device.hasObject(By.text("Read and monitor")))
@@ -113,7 +123,10 @@ class ObdMetricsDeviceTest {
             assertFalse("The Metrics menu must not show readings",device.hasObject(By.descStartsWith("Metric widget ")))
             val recording = find(By.desc("Recording"))
             val menuRowWidth = recording.visibleBounds.width()
-            assertTrue(recording.visibleBounds.bottom <= find(By.text("Selected metrics")).visibleBounds.top)
+            assertTrue(recording.visibleBounds.bottom <= find(By.text("Warm-up")).visibleBounds.top)
+            assertFalse(device.hasObject(By.text("Selected metrics")))
+            assertEquals(menuRowWidth, find(By.desc("Add metrics layout")).visibleBounds.width())
+            assertEquals(selected, choices.layouts().single { it.name == "My metrics" }.requests)
             assertFalse(device.hasObject(By.desc("Start OBD recording")))
             assertFalse(device.hasObject(By.textStartsWith("OBD Stopped")))
             capture("menu")
@@ -128,10 +141,48 @@ class ObdMetricsDeviceTest {
             capture("recording-idle")
             device.pressBack()
             await { device.hasObject(By.text("Warm-up")) }
-            instrumentation.runOnMainSync { activity!!.recreate() }
+            recreate()
             await { device.hasObject(By.text("Warm-up")) }
             assertFalse("Recreation must keep the Metrics menu",device.hasObject(By.descStartsWith("Metric widget ")))
-            click(By.text("Selected metrics"))
+            click(By.desc("Add metrics layout"))
+            await { device.hasObject(By.text("New metrics layout")) }
+            await { device.findObjects(By.clazz("android.widget.EditText")).size >= 2 }
+            val fields = device.findObjects(By.clazz("android.widget.EditText")).sortedBy { it.visibleBounds.top }
+            fields.first().text = "Road test"
+            fields.last().text = "airflow"
+            click(By.desc("Select Mass airflow"))
+            recreate()
+            assertTrue(find(By.text("Save layout")).isEnabled)
+            capture("new-layout")
+            click(By.text("Save layout"))
+            await { device.hasObject(By.text("Road test")) }
+            assertEquals(listOf("0110"), choices.layouts().single { it.name == "Road test" }.requests)
+            assertFalse(device.hasObject(By.text("Not read in this window")))
+            assertTrue(device.hasObject(By.desc("Unit: g/s")))
+            click(By.desc("Layout options"))
+            capture("layout-options")
+            click(By.text("Rename"))
+            find(By.clazz("android.widget.EditText")).text = "Airflow check"
+            await { find(By.clazz("android.widget.EditText")).text == "Airflow check" }
+            capture("rename-layout")
+            click(By.text("Save name"))
+            assertEquals("Airflow check", choices.layouts().single { it.id != "migrated" }.name)
+            await { device.hasObject(By.text("Airflow check")) }
+            recreate()
+            await { device.hasObject(By.text("Airflow check")) }
+            device.pressBack()
+            await { device.hasObject(By.desc("Airflow check")) }
+            click(By.desc("Airflow check"))
+            click(By.desc("Layout options"))
+            click(By.text("Delete"))
+            click(By.text("Cancel"))
+            assertTrue(device.hasObject(By.text("Airflow check")))
+            click(By.desc("Layout options"))
+            click(By.text("Delete"))
+            click(By.text("Delete layout"))
+            assertFalse(choices.layouts().any { it.name == "Airflow check" })
+            assertEquals(selected, choices.selection())
+            click(By.desc("My metrics"))
             val engineMode = By.desc("Display mode for Engine speed ECU 7E8")
             await { device.hasObject(engineMode) }
             assertFalse(device.hasObject(By.desc("Start OBD recording")))
@@ -140,12 +191,18 @@ class ObdMetricsDeviceTest {
             assertFalse(device.hasObject(By.textContains("· 23 samples")))
             capture("selected")
             click(engineMode)
-            assertTrue(choices.graphs().contains("010C"))
+            await { find(engineMode).isChecked }
+            assertTrue(choices.layouts().single().graphs.contains("010C"))
+            assertFalse(choices.graphs().contains("010C"))
             click(By.descStartsWith("Arrange Engine speed"))
             click(By.text("Move down"))
-            await { choices.selection().first() == "0105" }
+            await { choices.layouts().single().requests.first() == "0105" }
             // Long-press drag is separate from the accessible move menu.
             if(variant == "phone") {
+                await {
+                    find(By.descStartsWith("Arrange Coolant temperature")).visibleCenter.y <
+                        find(By.descStartsWith("Arrange Engine speed")).visibleCenter.y
+                }
                 find(By.descStartsWith("Arrange Calculated load"))
                 val start = device.findObject(By.descStartsWith("Arrange Engine speed")).visibleCenter
                 val target = device.findObject(By.descStartsWith("Arrange Calculated load")).visibleCenter
@@ -158,22 +215,23 @@ class ObdMetricsDeviceTest {
                 pointer(MotionEvent.ACTION_DOWN,start.x.toFloat(),start.y.toFloat()); Thread.sleep(700)
                 repeat(18) { i -> pointer(MotionEvent.ACTION_MOVE,start.x.toFloat(),start.y+(target.y-start.y)*(i+1)/18f);Thread.sleep(24) }
                 pointer(MotionEvent.ACTION_UP,start.x.toFloat(),target.y.toFloat())
-                await { choices.selection().indexOf("010C") > choices.selection().indexOf("0104") }
+                await { choices.layouts().single().requests.run { indexOf("010C") > indexOf("0104") } }
             }
-            click(By.desc("Choose metrics"))
+            click(By.text("Choose metrics"))
             capture("choose")
-            val apply = find(By.descStartsWith("Apply (")).visibleBounds
+            val apply = find(By.text("Apply")).visibleBounds
             assertFalse(device.hasObject(By.desc("Start OBD recording")))
             val choicesGrid = device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }!!
             choicesGrid.scroll(androidx.test.uiautomator.Direction.DOWN,.65f)
-            assertEquals(apply, device.findObject(By.descStartsWith("Apply (")).visibleBounds)
+            assertEquals(apply, device.findObject(By.text("Apply")).visibleBounds)
             choicesGrid.scroll(androidx.test.uiautomator.Direction.UP,.95f)
             device.waitForIdle(1000)
             val search = find(By.clazz("android.widget.EditText"))
             search.text = "Intake air"
             click(By.desc("Select Intake air temperature"))
-            click(By.descStartsWith("Apply ("))
-            await { choices.selection().contains("010F") }
+            click(By.text("Apply"))
+            await { "010F" in choices.layouts().single().requests }
+            assertEquals(selected, choices.selection())
             assertEquals(0,fake.commands.get())
             click(By.desc("Inspect Engine speed ECU 7E8"))
             val slider = find(By.desc("Shared metric time cursor"))
@@ -183,26 +241,47 @@ class ObdMetricsDeviceTest {
             await { ObdTelemetry(context,account).use { store -> store.views(dialog).any { it.optLong("selected_seq") > 0 } } }
             capture("inspected-sample")
             device.pressBack()
-            await { device.hasObject(By.desc("Choose metrics")) }
+            await { device.hasObject(By.text("Choose metrics")) }
             for((label,name) in listOf("Warm-up" to "warmup","Fuel & air" to "fuel","Electrical" to "electrical")) {
                 device.pressBack()
-                await { device.hasObject(By.text("Selected metrics")) && device.hasObject(By.text("Warm-up")) &&
+                await { device.hasObject(By.text("My metrics")) && device.hasObject(By.text("Warm-up")) &&
                     !device.hasObject(By.descStartsWith("Metric widget ")) }
                 click(By.text(label))
                 val graph = when (name) {
                     "warmup" -> "Temperatures"
-                    "fuel" -> "Fuel trim"
+                    "fuel" -> "Short-term fuel trim bank 1"
                     else -> "Control module voltage"
                 }
                 find(By.desc("Graph help for $graph"))
+                if (name == "warmup") {
+                    val mode = By.desc("Display mode for Temperatures")
+                    val plot = By.descStartsWith("Temperatures time graph")
+                    assertTrue(find(mode).isChecked)
+                    assertNotNull(find(plot))
+                    click(mode)
+                    assertFalse(find(mode).isChecked)
+                    assertFalse(device.hasObject(plot))
+                    assertTrue(device.hasObject(By.desc("Unit: °C")))
+                    assertFalse(choices.warmupGraph())
+                    capture("temperatures-current")
+                    recreate()
+                    assertFalse(find(mode).isChecked)
+                    click(mode)
+                    assertNotNull(find(plot))
+                    assertTrue(choices.warmupGraph())
+                }
                 assertFalse(device.hasObject(By.desc("Video")))
                 assertFalse(device.hasObject(By.desc("OBD connection settings")))
-                assertFalse(device.hasObject(By.textContains("A bar to the right")))
+                if (name == "fuel") {
+                    assertFalse(device.hasObject(By.text("0%")))
+                    assertFalse(device.hasObject(By.desc("Graph help for Fuel trim")))
+                    assertFalse(device.hasObject(By.textStartsWith("Fuel trim shows how much fuel")))
+                }
                 capture(name)
                 click(By.desc("Graph help for $graph"))
                 val help = when (name) {
                     "warmup" -> "Coolant temperature uses the solid line."
-                    "fuel" -> "The center line is 0%."
+                    "fuel" -> "Fuel trim shows how much fuel the ECU adds or removes"
                     else -> "The ECU reports its own voltage."
                 }
                 assertTrue(device.wait(Until.hasObject(By.textStartsWith(help)),5000))
@@ -214,10 +293,12 @@ class ObdMetricsDeviceTest {
             assertTrue(device.wait(Until.hasObject(By.desc("Shared metric time cursor")),5000))
             capture("detail")
             device.pressBack()
-            instrumentation.runOnMainSync { activity!!.recreate() }
+            recreate()
             await { device.hasObject(By.text("Electrical")) && device.hasObject(By.descStartsWith("Inspect Control module voltage")) }
-            assertTrue(choices.graphs().contains("010C"))
-            assertTrue(choices.selection().contains("010F"))
+            assertTrue(choices.layouts().single().graphs.contains("010C"))
+            assertFalse(choices.graphs().contains("010C"))
+            assertTrue("010F" in choices.layouts().single().requests)
+            assertEquals(selected, choices.selection())
             assertEquals(0,fake.commands.get())
             assertFalse(device.hasObject(By.desc("Start OBD recording")))
             device.pressBack()
@@ -289,7 +370,10 @@ class ObdMetricsDeviceTest {
                 while(ObdMonitoringService.active.value != null && SystemClock.uptimeMillis()<until) Thread.sleep(50)
             }
             fake.close()
-            activity?.let { runCatching { instrumentation.runOnMainSync { it.finish() } } }
+            runCatching { instrumentation.runOnMainSync {
+                ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                    .filterIsInstance<MainActivity>().forEach { it.finish() }
+            } }
             ObdMonitoringService.selectedMetrics.value = oldMetrics
             if(account.isNotBlank()) {
                 val manager = androidx.work.WorkManager.getInstance(context)

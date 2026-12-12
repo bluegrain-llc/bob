@@ -5,11 +5,18 @@ import java.time.Instant
 import java.util.Locale
 
 internal enum class ObdMetricPage(val label: String, val requests: List<String>) {
-    SELECTED("Selected metrics", emptyList()),
     WARMUP("Warm-up", listOf("0105", "010F", "010C", "011F")),
     FUEL("Fuel & air", listOf("0106", "0107", "0108", "0109", "0110", "010B", "0104", "0111")),
     ELECTRICAL("Electrical", listOf("0142", "010C"))
 }
+internal data class ObdMetricLayout(
+    val id: String,
+    val name: String,
+    val requests: List<String>,
+    val graphs: Set<String> = emptySet(),
+)
+
+internal enum class ObdMetricEditor { CREATE, LAYOUT, RECORDING }
 internal data class ObdMetricTrace(val request: String, val ecu: String) {
     val key get() = "$request:$ecu"
     val name get() = ObdPlan.metrics.first { it.request == request }.name
@@ -90,7 +97,7 @@ internal object ObdMetricsModel {
         val row = observations(before, trace).lastOrNull()
         if (held) return ObdMetricValue(row, null, "Held for decoder review")
         if (row == null) return ObdMetricValue(null, null,
-            if (availability(trace.request, support, before) == "Not supported") "Not supported" else "Not read in this window")
+            if (availability(trace.request, support, before) == "Not supported") "Not supported" else "")
         if (before.any { it.optString("status") == "connection_gap" && it.optLong("seq") > row.optLong("seq") })
             return ObdMetricValue(row, null, "No sample after connection loss")
         val value = number(row)

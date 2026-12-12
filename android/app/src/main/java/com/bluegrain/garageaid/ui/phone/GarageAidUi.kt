@@ -111,10 +111,12 @@ private val GarageAidDark = darkColorScheme(primary=Color(0xFFAFC6FF), onPrimary
 }
 internal class WorkspaceTitles {
     var filter by mutableStateOf<RecordFilterAction?>(null)
-    private val entries = mutableStateListOf<Pair<Any, String>>()
-    val title: String get() = entries.lastOrNull()?.second ?: UiCatalog.HOME
-    fun add(key: Any, title: String) { entries.add(key to title) }
-    fun remove(key: Any) { entries.removeAll { it.first === key } }
+    private data class Entry(val title: State<String>, val action: State<(@Composable () -> Unit)?>)
+    private val entries = mutableStateListOf<Entry>()
+    val title: String get() = entries.lastOrNull()?.title?.value ?: UiCatalog.HOME
+    val titleAction: (@Composable () -> Unit)? get() = entries.lastOrNull()?.action?.value
+    fun add(title: State<String>, action: State<(@Composable () -> Unit)?>) { entries.add(Entry(title, action)) }
+    fun remove(title: State<String>) { entries.removeAll { it.title === title } }
 }
 internal val LocalWorkspaceTitles = staticCompositionLocalOf<WorkspaceTitles?> { null }
 
@@ -142,13 +144,16 @@ internal val LocalWorkspaceUp = staticCompositionLocalOf<WorkspaceUp?> { null }
 @Composable internal fun WorkspaceTopBar(
     onBack: (() -> Unit)? = null, pinned: Boolean? = null, onPin: (Boolean) -> Unit = {},
     title: String? = null,
+    titleAction: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         if(onBack != null) GarageAidIconButton(R.drawable.ui_back, "Back", onBack, modifier = Modifier.uiNavigates())
-        if(title != null) Text(title, Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() },
-            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        else Spacer(Modifier.weight(1f))
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            if (title != null) Text(title, Modifier.weight(1f, fill = false).padding(horizontal = 8.dp).semantics { heading() },
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            titleAction?.invoke()
+        }
         actions()
         if(pinned != null) IconToggleButton(checked = pinned, onCheckedChange = onPin, modifier = Modifier.size(48.dp).uiHelp("Pin or unpin this screen on the phone.", localConsent = true),
             colors = IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = MaterialTheme.colorScheme.primaryContainer, checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer)) {
@@ -158,18 +163,23 @@ internal val LocalWorkspaceUp = staticCompositionLocalOf<WorkspaceUp?> { null }
     HorizontalDivider()
 }
 
-@Composable internal fun PageBar(title:String,onBack:(()->Unit)?=null,subtitle:String?=null,onUp:(()->Unit)?=null,actions:(@Composable RowScope.()->Unit)?=null) {
+@Composable internal fun PageBar(title:String,onBack:(()->Unit)?=null,subtitle:String?=null,onUp:(()->Unit)?=null,titleAction:(@Composable ()->Unit)?=null,actions:(@Composable RowScope.()->Unit)?=null) {
     androidx.activity.compose.BackHandler(onBack != null) { onBack?.invoke() }
     WorkspaceUpHandler(onUp)
     val workspaceTitles = LocalWorkspaceTitles.current
-    if (workspaceTitles != null) DisposableEffect(workspaceTitles, title) {
-        val key = Any()
-        workspaceTitles.add(key, title)
-        onDispose { workspaceTitles.remove(key) }
+    val currentTitle = rememberUpdatedState(title)
+    val currentTitleAction = rememberUpdatedState(titleAction)
+    if (workspaceTitles != null) DisposableEffect(workspaceTitles) {
+        workspaceTitles.add(currentTitle, currentTitleAction)
+        onDispose { workspaceTitles.remove(currentTitle) }
     }
     if (workspaceTitles == null || subtitle != null || actions != null) Row(Modifier.fillMaxWidth().heightIn(min=if(workspaceTitles == null) 72.dp else 48.dp).padding(start=24.dp,end=12.dp),verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical=12.dp)) {
-            if(workspaceTitles == null) Text(title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis)
+            if (workspaceTitles == null) Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                titleAction?.invoke()
+            }
             if(subtitle!=null)Text(subtitle,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=4.dp))
         }
         actions?.invoke(this)
