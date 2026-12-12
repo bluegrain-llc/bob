@@ -40,7 +40,7 @@ data class GarageAidState(
     val photoSource: String = "",
     val videoSource: String = "",
 )
-data class NavigationRequest(val destination: String, val explicit: Boolean = true, val id: String = java.util.UUID.randomUUID().toString())
+data class NavigationRequest(val destination: String, val explicit: Boolean = true, val id: String = java.util.UUID.randomUUID().toString(), val viewRevision: Long? = null)
 object GarageAidRuntime {
     @Volatile internal var voiceDiagnostics: ((String) -> Unit)? = null
     val state = MutableStateFlow(GarageAidState())
@@ -56,7 +56,7 @@ enum class VoiceProvider(val label: String) {
     GEMINI_LIVE("AI service (paid)"),
 }
 internal data class ServerConnection(val url: String, val token: String)
-class GarageAidPreferences(context: Context) {
+class GarageAidPreferences(private val context: Context) {
     private companion object {
         val cameraProcessOwner = java.util.UUID.randomUUID().toString()
         val cameraLock = Any()
@@ -166,18 +166,22 @@ class GarageAidPreferences(context: Context) {
             check(data.edit().putString(to, text).remove(from).commit())
         }
     }
+    internal val appViewRevision: Long get() = data.getLong("app_view_revision:$accountKey", 0)
     internal var appView: AppView?
         get() = AppView.entries.firstOrNull { it.name == data.getString("app_view:$accountKey", null) }
         set(value) {
             if (value == appView) return
             check(!ObdMonitoringService.sourceBusy) { "Stop the active vehicle recording before switching app views." }
             check(currentAdapterSettings().usbPending == null) { "Review unresolved USB access before switching app views." }
+            VinEntryStore(context, accountKey, appView ?: value)
             val edit = data.edit()
             retainAdapterSettings(edit)
             val incoming = if (value == AppView.WORKSHOP) workshopAdapters.firstOrNull { it.id == selectedWorkshopAdapter }?.settings else
                 data.getString("obd_personal:$accountKey", null)?.let { DongleDraft.from(it) }
             writeAdapterSettings(edit, (incoming ?: if (appView == null) currentAdapterSettings() else DongleDraft()).copy(wifiAcknowledged = false))
-            check(edit.putString("app_view:$accountKey", value?.name).commit())
+            check(edit.putString("app_view:$accountKey", value?.name)
+                .putLong("app_view_revision:$accountKey", appViewRevision + 1).commit())
+            AppViewPolicy.changed()
             releasePreviousAdapter(currentAdapterSettings())
         }
     internal var aiAccess: Boolean

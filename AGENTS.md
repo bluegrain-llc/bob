@@ -58,5 +58,23 @@ voice providers, speech recognition, fallback, permissions or defaults. Its
   configuration and recovery UI. Shared components do not merge their pages.
 
 Do not violate or weaken these rules without an explicit owner instruction.
-The browser design in `design/onboarding/` is a prototype; do not describe its
-simulated behavior as shipped native functionality.
+
+## Native UI ownership — binding owner rule
+
+Use the repo-local [garageaid-native-ui skill](.agents/skills/garageaid-native-ui/SKILL.md)
+for UI changes and previews. `ui.phone` and `ui.tablet` own their screens, widgets,
+navigation chrome, dialogs and illustrated onboarding. MainActivity selects the tablet
+root at a smallest screen width of 600dp or more. Keep one APK and share data,
+services, AI integration, accessibility semantics, test utilities and icon assets.
+
+Mark Clients, client assignment, Worklog, jobs, work entries and registered
+Adapters as `WORKSHOP_ONLY`. Apply the same policy to rendering, navigation,
+restoration, and AI discovery and actions. Personal keeps the single Adapter
+flow. Changing modes invalidates stale UI actions and preserves records, links,
+adapter registrations and drafts.
+
+Use Android captures for requested previews and publish them with the
+[show-to-human skill](/home/dkropachev/.codex/skills/show-to-human/SKILL.md).
+The native app and its assets are the source for UI work. Keep browser mockups,
+browser-only assets, review files and their serving instructions out of the
+repository. Verify both device families in both modes.

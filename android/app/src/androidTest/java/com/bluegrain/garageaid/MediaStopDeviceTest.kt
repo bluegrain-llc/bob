@@ -1,4 +1,7 @@
 package com.bluegrain.garageaid
+import com.bluegrain.garageaid.ui.phone.GarageAidTheme
+
+import com.bluegrain.garageaid.ui.phone.Dialogs
 
 import android.Manifest
 import android.content.Context

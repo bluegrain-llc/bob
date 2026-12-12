@@ -35,6 +35,34 @@ pub(super) async fn read(mut response: reqwest::Response) -> Result<Vec<u8>, Api
     Ok(bytes)
 }
 
+pub(super) fn workshop_available(device: &Value) -> bool {
+    device["app_ui"]["view"] == "WORKSHOP"
+        && device["capabilities"]["workshop"]
+            .as_bool()
+            .unwrap_or(device["capabilities"]["workbench"] == true)
+}
+
+pub(super) fn destination_available(device: &Value, destination: &str) -> bool {
+    let workshop_only = matches!(destination, "clients" | "worklog" | "adapters" | "tools");
+    (!workshop_only || workshop_available(device))
+        && device["app_ui"]["destinations"]
+            .as_array()
+            .is_none_or(|destinations| destinations.iter().any(|value| value == destination))
+}
+
+pub(super) fn schema_for_prompt(prompt: &str) -> Result<Value, ApiError> {
+    let prompt: Value = serde_json::from_str(prompt).map_err(|_| invalid())?;
+    let mut schema: Value =
+        serde_json::from_str(include_str!("answer_schema.json")).map_err(|_| invalid())?;
+    if !workshop_available(&prompt["device_context"]) {
+        schema["properties"]["tool"]["enum"]
+            .as_array_mut()
+            .ok_or_else(invalid)?
+            .retain(|tool| tool != "workshop.query");
+    }
+    Ok(schema)
+}
+
 pub(super) fn validate(raw: &str) -> Result<String, ApiError> {
     if raw.len() > 64 * 1024 {
         return Err(invalid());

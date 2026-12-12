@@ -35,6 +35,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Verify native UI surfaces
+        run: python3 scripts/check_native_ui.py
       - name: Require a main commit and a matching version tag
         id: metadata
         env:

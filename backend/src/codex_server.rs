@@ -423,7 +423,7 @@ impl Server {
         for image in images {
             input.push(json!({"type":"image","url":format!("data:image/jpeg;base64,{}",BASE64_STANDARD.encode(image))}));
         }
-        let turn = self.call("turn/start", json!({"threadId":thread_id,"input":input,"effort":"none","serviceTier":"fast","outputSchema":serde_json::from_str::<Value>(include_str!("answer_schema.json")).map_err(|_| failed())?})).await?;
+        let turn = self.call("turn/start", json!({"threadId":thread_id,"input":input,"effort":"none","serviceTier":"fast","outputSchema":model_output::schema_for_prompt(prompt)?})).await?;
         let turn_id = turn["turn"]["id"].as_str().ok_or_else(failed)?;
         let mut answer = None;
         loop {

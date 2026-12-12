@@ -39,7 +39,7 @@ class WorkshopAdapterDeviceTest {
         assertFalse(DongleDraft.from(restored.obdSetupDraft).wifiAcknowledged)
         restored.appView = AppView.PERSONAL
         assertEquals(personal.host, restored.obdHost); assertEquals(35001, restored.obdPort)
-        assertFalse(UiCatalog.available(false).any { it.route in setOf("clients", "worklog") })
+        assertFalse(UiCatalog.available(AppView.PERSONAL).any { it.route in setOf("clients", "worklog") })
         restored.appView = AppView.WORKSHOP
         assertEquals(first, restored.selectedWorkshopAdapter)
         assertEquals("192.168.0.10", restored.obdHost)

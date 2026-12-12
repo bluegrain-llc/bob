@@ -34,7 +34,7 @@ pub(super) async fn run(
         let thinking = if ["gemini-3.5-flash-lite","gemini-3.6-flash"].contains(&model) { "minimal" } else { "low" };
         let body = json!({
             "model":model,"input":input,"system_instruction":include_str!("garageaid_instructions.txt"),
-            "response_format":{"type":"text","mime_type":"application/json","schema":serde_json::from_str::<Value>(include_str!("answer_schema.json")).map_err(|_|failed())?},
+            "response_format":{"type":"text","mime_type":"application/json","schema":model_output::schema_for_prompt(prompt)?},
             "generation_config":{"thinking_level":thinking,"max_output_tokens":8192},
             "store":false,"stream":false
         });

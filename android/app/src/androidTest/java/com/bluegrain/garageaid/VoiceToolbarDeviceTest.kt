@@ -1,4 +1,8 @@
 package com.bluegrain.garageaid
+import com.bluegrain.garageaid.ui.phone.GarageAidTheme
+
+import com.bluegrain.garageaid.ui.phone.VoiceToolbarButton
+import com.bluegrain.garageaid.ui.phone.WorkspaceTopBar
 
 import android.os.Build
 import androidx.compose.foundation.layout.*

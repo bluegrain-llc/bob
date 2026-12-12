@@ -52,6 +52,11 @@ media, readings, conversations and unfinished drafts. Returning to Workshop
 restores its registrations and selection. View switching must not retarget a
 running operation.
 
+Phone and tablet apply the same app-view policy to ordinary navigation, saved
+navigation state and AI requests. A view change discards prior UI discovery
+and invalidates outstanding UI actions. Personal and Workshop keep separate
+car-editor drafts. Saving a Personal car edit keeps its Workshop client link.
+
 ## Acceptance
 
 - Personal shows its own cars and single Adapter flow, without Clients,

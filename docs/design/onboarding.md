@@ -5,7 +5,6 @@ the native Android app for 0.9.0. The 2026-12-10 native UI adoption also impleme
 the shared access controls and separate guide structure in binding rules 14–15.
 Native evidence and its limits are recorded below and in
 [the UI unification adoption record](ui-unification.md#native-adoption).
-The public browser preview remains simulated.
 
 ## Binding product rules
 
@@ -80,71 +79,7 @@ over older statements that local voice is the default or provider fallback is fo
     settings and recovery use their own page hierarchy. Reusing the one access
     button does not justify merging or removing an onboarding consent step.
 
-## Scope and visitor mode
-
-Operate. English-speaking mechanics configure the helper name, shared photo/video
-camera, permissions and recording limits, then learn the wake phrase. Gemini
-selection and the preconfigured server are explained as automatic settings.
-Advanced OBD, USB and model administration remain contextual later settings.
-
-## Direction contract
-
-THESIS: An assistant teaches each choice in the same conversation it helps set
-up; no provider questionnaire. OWN-WORLD: inherit GarageAid's cobalt, white and
-slate semantic colors, native-sized buttons and system type; workshop-object
-illustrations explain speech, cameras and media. STORY: meet the guide, choose a
-name and view, understand permissions and storage, review, then enter the app.
-FIRST VIEWPORT: the phone preview opens with assistant identity, one contextual
-illustration, a short welcome, automatic voice status and one setup action;
-desktop review controls and notes sit outside the phone. FORM: seed: none
-(pinned), “initial configuration work via AI assistent with good imagery ... it
-should be guide”; a local extension of the existing first-run flow. Signature
-interaction: an availability switch demonstrates automatic Vosk fallback while
-preserving the current step and choices. Motion: a short step fade respects
-reduced motion. FINISH: unreviewed and undocumented is unfinished; this build ends
-with the finish review, the verdict, DESIGN.md, and every shipping raster
-carrying its provenance.
-
-## Prototype boundaries
-
-`design/onboarding/` contains only public design files. The assistant replies,
-provider availability, device list and Android permission dialogs are simulated
-and visibly labeled outside the app preview. No backend token, AI key, real
-account, device access, upload or recording is used. Optional speech playback
-uses the browser's installed speech synthesis. Questions have contextual,
-scripted answers, not model-generated replies.
-
-The review controls can switch Gemini availability, revisit steps, restart the
-demo and inspect the final configuration. Browser choices persist locally for
-review convenience. These simulated controls are separate from the native implementation.
-
-## Run the design preview
-
-From the repository root:
-
-```sh
-python3 -m http.server 19080 --bind 0.0.0.0 --directory design/onboarding
-```
-
-Open `http://<workstation-LAN-IP>:19080/` on the same network. The directory being
-served contains only public prototype assets. `?step=2` opens the shared-camera
-step; `?step=3&gemini=off` opens the Vosk fallback demonstration.
-
-Artwork provenance and the exact generation prompt are recorded in
-[onboarding-assets.md](onboarding-assets.md). The existing native `DESIGN.md`
-remains the system authority; this draft extends its cobalt/white visual language.
-
-## Draft verification
-
-The browser interaction check covers the complete guide, one shared camera,
-permission denial/grant, conversational name changes with confirmation,
-Gemini-to-Vosk fallback and recovery, reload persistence and completion. All six
-steps were checked for horizontal overflow at 320, 390 and 1440 pixels.
-
-Desktop, mobile, shared-camera, fallback and final-review screens were visually
-captured. The independent review requested one mobile start-button correction;
-that fix was recaptured and scored resolved, with `disposition: ship` for the
-scored fix. These checks validate the browser draft only.
+Illustration provenance is recorded in [onboarding-assets.md](onboarding-assets.md).
 
 ## Native implementation and verification
 

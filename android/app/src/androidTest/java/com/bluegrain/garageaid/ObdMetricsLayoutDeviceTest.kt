@@ -1,4 +1,12 @@
 package com.bluegrain.garageaid
+import com.bluegrain.garageaid.ui.phone.GarageAidTheme as PhoneTheme
+import com.bluegrain.garageaid.ui.phone.GarageAidIconButton as PhoneIconButton
+import com.bluegrain.garageaid.ui.phone.MetricNavigation as PhoneMetricNavigation
+import com.bluegrain.garageaid.ui.phone.MetricWidget as PhoneMetricWidget
+import com.bluegrain.garageaid.ui.tablet.GarageAidTheme as TabletTheme
+import com.bluegrain.garageaid.ui.tablet.GarageAidIconButton as TabletIconButton
+import com.bluegrain.garageaid.ui.tablet.MetricNavigation as TabletMetricNavigation
+import com.bluegrain.garageaid.ui.tablet.MetricWidget as TabletMetricWidget
 
 import android.os.Build
 import android.os.SystemClock
@@ -8,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
@@ -20,6 +29,7 @@ import androidx.test.uiautomator.UiDevice
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -31,6 +41,26 @@ import java.time.Instant
 class ObdMetricsLayoutDeviceTest {
     @get:Rule val compose = createComposeRule()
     private val appearance get() = InstrumentationRegistry.getArguments().getString("metricsAppearance") ?: "light"
+
+    @Composable private fun FixtureTheme(content: @Composable () -> Unit) {
+        if (LocalConfiguration.current.smallestScreenWidthDp < TABLET_MIN_WIDTH_DP) PhoneTheme(appearance, content)
+        else TabletTheme(appearance, content)
+    }
+
+    @Composable private fun FixtureMetric(
+        trace: ObdMetricTrace, rows: List<JSONObject>, held: Boolean, historical: Boolean,
+        graph: Boolean, setGraph: (Boolean) -> Unit, arrange: Boolean = false, onSelect: (Long) -> Unit = {},
+    ) {
+        if (LocalConfiguration.current.smallestScreenWidthDp < TABLET_MIN_WIDTH_DP) {
+            PhoneMetricWidget(trace, rows, emptyMap(), null, held, historical, graph, setGraph, {}, onSelect,
+                arrangement = if (arrange) {{ PhoneIconButton(R.drawable.ui_metrics_drag, "Arrange", {}) }} else null,
+                showEcu = arrange)
+        } else {
+            TabletMetricWidget(trace, rows, emptyMap(), null, held, historical, graph, setGraph, {}, onSelect,
+                arrangement = if (arrange) {{ TabletIconButton(R.drawable.ui_metrics_drag, "Arrange", {}) }} else null,
+                showEcu = arrange)
+        }
+    }
 
     @Before fun emulatorOnly() {
         assumeTrue("Run layout fixtures only on an emulator", Build.HARDWARE in setOf("ranchu", "goldfish"))
@@ -47,15 +77,16 @@ class ObdMetricsLayoutDeviceTest {
         check(device.takeScreenshot(File(directory, "$appearance-$name.png")))
     }
 
-    private fun assertTextFits() {
+    private fun assertTextFits(ellipsizedTitle: String? = null) {
         compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
             .fetchSemanticsNodes().forEach { node ->
                 val layouts = mutableListOf<TextLayoutResult>()
                 node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
                 // Native paragraph dimensions can exceed their rounded pixel size by a fraction of a pixel.
                 val clipped = layouts.filter { layout ->
-                    layout.multiParagraph.didExceedMaxLines || (0 until layout.lineCount).any { line ->
-                        layout.isLineEllipsized(line) || layout.getLineRight(line) - layout.getLineLeft(line) > layout.size.width + 1f ||
+                    val truncated = layout.multiParagraph.didExceedMaxLines || (0 until layout.lineCount).any(layout::isLineEllipsized)
+                    (truncated && layout.layoutInput.text.text != ellipsizedTitle) || (0 until layout.lineCount).any { line ->
+                        layout.getLineRight(line) - layout.getLineLeft(line) > layout.size.width + 1f ||
                             layout.getLineBottom(line) > layout.size.height + 1f
                     }
                 }
@@ -76,11 +107,10 @@ class ObdMetricsLayoutDeviceTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                GarageAidTheme(appearance) { Surface(Modifier.fillMaxSize()) {
+                FixtureTheme { Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())) {
                         Column(Modifier.requiredWidth(width.dp)) {
-                            MetricWidget(ObdMetricTrace(request, "7E8"), rows, emptyMap(), null, held, historical, graph,
-                                setGraph = {}, open = {}, onSelect = {}, arrangement = null)
+                            FixtureMetric(ObdMetricTrace(request, "7E8"), rows, held, historical, graph, setGraph = {})
                         }
                     }
                 } }
@@ -107,13 +137,79 @@ class ObdMetricsLayoutDeviceTest {
                 "missing" to listOf(first, second, missing), "warning" to listOf(warning), "gap" to listOf(first, gap))) {
                 compose.runOnIdle { rows = samples }
                 assertEquals("$name: width=$testWidth font=$testScale graph=$showGraph", expected, widget.fetchSemanticsNode().size)
-                assertTextFits()
+                assertTextFits(trace.name)
                 if (testRequest == "010C" && name == "several" && testWidth == 400 && testScale == 1f) capture(if (showGraph) "graph-data" else "current-data")
             }
             compose.runOnIdle { rows = listOf(warning); held = true; historical = true }
             assertEquals("Held historical data: width=$testWidth font=$testScale graph=$showGraph", expected, widget.fetchSemanticsNode().size)
-            assertTextFits()
+            assertTextFits(trace.name)
         }
+        }
+    }
+
+    @Test fun metricHeaderKeepsHelpAndOneModeToggleBesideTheName() {
+        val trace = ObdMetricTrace("0107", "7E8")
+        val readings = listOf(sample(1, 2.0, trace.request), sample(2, 3.5, trace.request))
+        var fontScale by mutableStateOf(1f)
+        var width by mutableStateOf(400.dp)
+        var graph by mutableStateOf(false)
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                FixtureTheme { Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
+                        Column(Modifier.requiredWidth(width)) {
+                            FixtureMetric(trace, readings, false, false, graph, { graph = it }, arrange = true)
+                        }
+                    }
+                } }
+            }
+        }
+        val title = compose.onNodeWithContentDescription("Inspect ${trace.name} ECU 7E8")
+        val help = compose.onNodeWithContentDescription("Graph help for ${trace.name}")
+        val toggle = compose.onNodeWithContentDescription("Display mode for ${trace.name} ECU 7E8")
+        fun assertHeader() {
+            val (name, question, mode) = listOf(title, help, toggle).map { it.fetchSemanticsNode().boundsInRoot }
+            assertTrue(name.right <= question.left && question.right <= mode.left)
+            assertEquals(name.center.y, question.center.y, 1f)
+            assertEquals(question.center.y, mode.center.y, 1f)
+            compose.onAllNodes(isToggleable()).assertCountEquals(1)
+        }
+        assertHeader()
+        toggle.assertIsOff().performClick().assertIsOn()
+        compose.onNodeWithContentDescription("${trace.name} time graph", substring = true).assertIsDisplayed()
+        capture("header-graph")
+        help.performClick()
+        compose.onNodeWithText("Dots are recorded values.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Close").performClick()
+        toggle.performClick().assertIsOff()
+        capture("header-current")
+        compose.runOnIdle { fontScale = 2f; width = 280.dp }
+        assertHeader()
+        toggle.performClick().assertIsOn()
+        assertHeader()
+        capture("header-narrow-large-text")
+    }
+
+    @Test fun graphAccessibilityUsesObservationTimeWhenTheClockMovesBack() {
+        val trace = ObdMetricTrace("0107", "7E8")
+        val readings = listOf(
+            sample(1, 2.0, trace.request).put("observed_at", "2026-01-01T12:00:10Z"),
+            sample(2, 3.5, trace.request).put("observed_at", "2026-01-01T12:00:00Z"),
+        )
+        val selections = mutableListOf<Long>()
+        compose.setContent {
+            FixtureTheme {
+                FixtureMetric(trace, readings, false, false, true, {}, onSelect = { selections.add(it) })
+            }
+        }
+        val plot = compose.onNodeWithContentDescription("${trace.name} time graph", substring = true)
+        val actions = plot.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        compose.runOnIdle {
+            for (label in listOf("Inspect earliest sample", "Inspect latest sample")) {
+                assertTrue(actions.single { it.label == label }.action())
+            }
+            assertEquals(listOf(2L, 1L), selections)
         }
     }
 
@@ -123,9 +219,11 @@ class ObdMetricsLayoutDeviceTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                GarageAidTheme(appearance) { Surface(Modifier.fillMaxSize()) {
+                FixtureTheme { Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(12.dp)) {
-                        MetricNavigation(page, { page = it }, null)
+                        if (LocalConfiguration.current.smallestScreenWidthDp < TABLET_MIN_WIDTH_DP)
+                            PhoneMetricNavigation(page, { page = it }, null)
+                        else TabletMetricNavigation(page, { page = it }, null)
                     }
                 } }
             }

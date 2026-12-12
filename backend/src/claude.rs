@@ -67,7 +67,7 @@ pub(super) async fn run(
             "--system-prompt",
             include_str!("garageaid_instructions.txt"),
             "--json-schema",
-            include_str!("answer_schema.json"),
+            &model_output::schema_for_prompt(prompt)?.to_string(),
             "--output-format",
             "stream-json",
             "--input-format",

@@ -13,6 +13,7 @@ internal enum class ObdMetricPage(val label: String, val requests: List<String>)
 internal data class ObdMetricTrace(val request: String, val ecu: String) {
     val key get() = "$request:$ecu"
     val name get() = ObdPlan.metrics.first { it.request == request }.name
+    val source get() = ecu.takeIf(String::isNotBlank)?.let { "ECU $it" }
 }
 internal data class ObdMetricValue(val row: JSONObject?, val value: Double?, val label: String)
 
@@ -84,7 +85,8 @@ internal object ObdMetricsModel {
         val before = rows.filter { it.optLong("seq") <= cutoff && (time(it) ?: Long.MAX_VALUE) <= at }
         val row = observations(before, trace).lastOrNull()
         if (held) return ObdMetricValue(row, null, "Held for decoder review")
-        if (row == null) return ObdMetricValue(null, null, if (availability(trace.request, support, before) == "Not supported") "Not supported" else "Not read in this window")
+        if (row == null) return ObdMetricValue(null, null,
+            if (availability(trace.request, support, before) == "Not supported") "Not supported" else "Not read in this window")
         if (before.any { it.optString("status") == "connection_gap" && it.optLong("seq") > row.optLong("seq") })
             return ObdMetricValue(row, null, "No sample after connection loss")
         val value = number(row)

@@ -10,6 +10,24 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal object ObdTelemetryActions {
+    private const val METRICS_GROUP = "Metrics"
+
+    fun metricsView(store: ObdTelemetry, dialog: String, session: String, requests: List<String>): JSONObject =
+        store.views(dialog).lastOrNull {
+            it.getString("session_id") == session && it.optString("signal_group").startsWith(METRICS_GROUP)
+        } ?: store.view(dialog, session, "summary", requests)
+            .put("lens", ObdLens.SIGNALS.name).put("signal_group", METRICS_GROUP).also(store::focus)
+
+    fun focusMetrics(store: ObdTelemetry, id: String, requests: List<String>, page: String, cursor: Long, before: Long) {
+        val view = store.savedView(id) ?: return
+        view.put("requests", JSONArray(requests)).put("lens", ObdLens.SIGNALS.name)
+            .put("signal_group", "$METRICS_GROUP · $page")
+        if (cursor > 0) view.put("selected_seq", cursor) else view.remove("selected_seq")
+        view.remove("cutoff_seq")
+        if (before == Long.MAX_VALUE) view.remove("before_seq") else view.put("before_seq", before)
+        store.focus(view)
+    }
+
     /** A local button uses the same acquisition path as an explicit assistant read. */
     suspend fun readFromPhone(context: Context, prefs: GarageAidPreferences): String {
         val account = prefs.accountKey
@@ -85,7 +103,11 @@ internal object ObdTelemetryActions {
             .put("metric_dashboard", ObdMetricPreferences(context,prefs.accountKey).context())
     }
     suspend fun execute(context: Context,prefs: GarageAidPreferences,dialog: String,name: String,args: JSONObject,
-        createRecordingDialog: Boolean = false): JSONObject = ObdTelemetry(context,prefs.accountKey).use { store ->
+        createRecordingDialog: Boolean = false, viewRevision: Long = prefs.appViewRevision,
+        loadWorkingVehicle: suspend () -> ObdVehicle? = {
+            withContext(Dispatchers.IO) { VehicleStore(context,prefs.accountKey).workingVehicle(prefs) }
+        }): JSONObject =
+        ObdTelemetry(context,prefs.accountKey).use { store ->
         if (name == "obd.query") {
             val id = args.getString("session_id")
             check(store.isSaved(id)) { "No saved OBD session with this ID" }
@@ -107,12 +129,13 @@ internal object ObdTelemetryActions {
         val supplied=args.optString("session_id").takeIf { it.isNotBlank() }
         val newAcquisition = name == "obd.read" || name == "obd.monitor" && args.optString("operation") == "start"
         val car = if (newAcquisition && ObdMonitoringService.active.value == null) try {
-            withContext(Dispatchers.IO) { VehicleStore(context,prefs.accountKey).workingVehicle(prefs) }
+            loadWorkingVehicle()
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
             GarageAidRuntime.status("Saved cars could not be loaded. This OBD session will remain unassigned.")
             null
         } else null
+        check(viewRevision == prefs.appViewRevision) { "The app view changed. Review the adapter before starting a read." }
         val focusedSession = if (name == "obd.present") store.views(dialog).maxByOrNull { ObdTelemetry.focusOrder(it) }?.getString("session_id") else null
         val id=supplied ?: focusedSession ?: ObdMonitoringService.active.value
         if(name=="obd.monitor" && args.getString("operation")=="stop") {
@@ -143,7 +166,8 @@ internal object ObdTelemetryActions {
                     else -> true
                 }
                 if(needsSetup) {
-                    GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(navigationRequest=NavigationRequest("obd", explicit = false))
+                    GarageAidRuntime.state.value=GarageAidRuntime.state.value.copy(
+                        navigationRequest=NavigationRequest("obd", explicit = false, viewRevision = viewRevision))
                     throw ObdTransportException("Select your adapter and allow Android access in OBD setup. Your conversation stays open.")
                 }
                 stream=store.create(dialog,car,requireMetric=name=="obd.monitor")

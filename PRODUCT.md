@@ -59,14 +59,13 @@ The Camera destination exposes shared photo/video camera selection. Diagnostics 
 
 - The owner selected **GarageAid** and Android application ID **com.bluegrain.garageaid** on 2026-12-07. GarageAid is the product name in every language.
 - On 2026-12-07 the owner requested English defaults for the UI, recognition, commands, TTS, and AI replies, with first-run helper-name selection. The default spoken name is **Garage Aid**; Max, Sam, Jack, and Bob are also available. Settings can change the name after setup. Voice hints and grammars follow the chosen name.
-- On 2026-12-07 the owner made illustrated, assistant-led initial setup a paramount rule: explain every setting being established, default to Gemini with Vosk fallback, and do not ask for a provider choice. The design draft and mandatory rules are in [docs/design/onboarding.md](docs/design/onboarding.md); future changes must preserve them.
+- On 2026-12-07 the owner made illustrated, assistant-led initial setup a paramount rule: explain every setting being established, default to Gemini with Vosk fallback, and do not ask for a provider choice. The mandatory rules are in [docs/design/onboarding.md](docs/design/onboarding.md); future changes must preserve them.
 - The assistant, controls, status messages and recovery instructions are English-first. Assistant answers are direct and concise by default.
 - Keep established command terminology, especially **Asleep**, **Listening**, **Stop**, **Dialogs**, **Media** and **Settings**.
 - The existing app icon is at `android/app/src/main/res/drawable/ic_garageaid.xml`.
 
 ## Evidence on Hand
 
-- `.impeccable/mocks/decision/light-conversation/`: approved browser references for the main screen, Configuration, Dialogs, Media and asset details, now implemented with native Compose in GarageAid 0.5.0.
 - `README.md`: current product overview, setup, supported sources and operating constraints.
 - `docs/dialogs-and-media.md`: dialog, media, configuration and API behavior. Some older lifecycle paragraphs describe earlier behavior; reconcile against current implementation and verification notes before relying on them.
 - `docs/verification.md`: dated backend and physical-phone checks, including direct USB capture, shared microphone ownership and recording while the activity is backgrounded. These checks do not establish compatibility with every camera or workshop noise conditions.

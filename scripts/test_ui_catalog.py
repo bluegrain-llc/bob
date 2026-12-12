@@ -47,6 +47,30 @@ class UiCatalogTest(unittest.TestCase):
         self.assertTrue(any(r['name']=='Maximum duration' and r['open_path']=='/settings/video-limits' for r in catalog))
         self.assertFalse(any(r['source']=='MainActivity.kt' and '/settingsheet/' in r['path'] and r['open_path']=='/home' for r in catalog))
 
+    def test_workshop_control_on_shared_page_requires_a_mode_guard(self):
+        source = """
+            @Composable fun VehiclesScreen(view: AppView) {
+                WorkshopChoice("Client (optional)", "", emptyList()) {}
+            }
+        """
+        rows = ui_catalog.definitions(source, '/cars', 'VehiclesScreen.kt')
+        with self.assertRaisesRegex(ValueError, 'Workshop control exposed in Personal'):
+            ui_catalog.check_availability(rows)
+
+        gated = source.replace('WorkshopChoice', 'if (UiAvailability.WORKSHOP_ONLY.allows(view)) { WorkshopChoice')
+        gated = gated.replace('emptyList()) {}', 'emptyList()) {} }')
+        rows = ui_catalog.definitions(gated, '/cars', 'VehiclesScreen.kt')
+        ui_catalog.check_availability(rows)
+        self.assertEqual('WORKSHOP_ONLY', rows[0]['availability'])
+        for condition in ('allows(view) || true)', 'allows(AppView.WORKSHOP))'):
+            with self.subTest(condition=condition), self.assertRaisesRegex(ValueError, 'Workshop control exposed in Personal'):
+                permissive = gated.replace('allows(view))', condition)
+                ui_catalog.check_availability(ui_catalog.definitions(permissive, '/cars', 'VehiclesScreen.kt'))
+        otherwise = source.replace('WorkshopChoice',
+            'if (UiAvailability.WORKSHOP_ONLY.allows(view)) Text("Workshop") else WorkshopChoice')
+        with self.assertRaisesRegex(ValueError, 'Workshop control exposed in Personal'):
+            ui_catalog.check_availability(ui_catalog.definitions(otherwise, '/cars', 'VehiclesScreen.kt'))
+
     def test_source_names_and_parent_pages_match_native_controls(self):
         catalog = ui_catalog.catalog()['definitions']
         for name, parent in (
@@ -55,7 +79,7 @@ class UiCatalogTest(unittest.TestCase):
             ('Take photo', '/capture'),
         ):
             self.assertTrue(any(row['name'] == name and row['open_path'] == parent for row in catalog), name)
-        self.assertTrue(any(row['name'] == 'Register adapter' and row['workshop_only'] for row in catalog))
+        self.assertTrue(any(row['name'] == 'Register adapter' and row['availability'] == 'WORKSHOP_ONLY' for row in catalog))
         self.assertTrue(any(row['open_path'] == '/shared' for row in catalog))
         self.assertTrue(all(row['open_path'] != '/capture/video' for row in catalog))
 
@@ -65,9 +89,10 @@ class UiCatalogTest(unittest.TestCase):
         routes = set(re.findall(r'UiPage\("[^"\n]+", (?:"[^"\n]+"|[A-Z_]+), "[^"\n]+", "([^"\n]+)"',catalog))
         settings = set(re.findall(r'setting = "([^"]+)"',catalog))
         aliases = {'typing','obd','obd-metrics','media','voice-config','local-voice','tools','activity-metrics','video-status'}
-        for filename in ui_catalog.PAGES:
-            path = source/filename
-            if not path.exists(): continue
+        for path in sorted(source.rglob('*.kt')):
+            filename = path.relative_to(source)
+            if path.name not in ui_catalog.PAGES and path.name != 'MainActivity.kt':
+                continue
             text = path.read_text()
             for route in re.findall(r'\b(?:navigate|onSetting)\("([a-z][a-z-]+)"\)',text):
                 self.assertIn(route,routes|settings|aliases,f'{filename}: {route} needs a UI directory')

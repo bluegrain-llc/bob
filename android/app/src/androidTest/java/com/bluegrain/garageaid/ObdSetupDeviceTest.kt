@@ -1,5 +1,7 @@
 package com.bluegrain.garageaid
 
+import com.bluegrain.garageaid.ui.phone.preferenceGroups
+
 import android.content.Context
 import android.content.Intent
 import androidx.test.platform.app.InstrumentationRegistry
@@ -373,8 +375,8 @@ class ObdSetupDeviceTest {
         find("Diagnostics")
         assertNull(freshSetupNode(device, By.text("Adapters"), 300))
         assertTrue(preferenceGroups(prefs).flatMap { it.second }.none { it.key == "obd" })
-        assertEquals(listOf("/diagnostics/adapter"), UiCatalog.available(workshop = true).filter { it.route == "obd-connection" }.map { it.path })
-        assertFalse(UiCatalog.available(workshop = true).any { it.path == "/adapters" })
+        assertEquals(listOf("/diagnostics/adapter"), UiCatalog.available(AppView.WORKSHOP).filter { it.route == "obd-connection" }.map { it.path })
+        assertFalse(UiCatalog.available(AppView.WORKSHOP).any { it.path == "/adapters" })
         tap("Diagnostics"); tap("Adapters"); find("Adapters"); shot("workshop-empty")
         tap("Register adapter")
         control("Adapter name").text = "Bench Wi-Fi"

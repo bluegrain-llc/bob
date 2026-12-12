@@ -74,6 +74,7 @@ android {
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 dependencies {
+    lintChecks(project(":ui-boundary-lint"))
     implementation(project(":obd-script-runtime"))
     implementation("com.herohan:UVCAndroid:1.0.13")
     implementation("androidx.room:room-runtime:2.6.1")

@@ -8,21 +8,6 @@ existing contracts; a VIN does not verify the car.
 
 ## Direction
 
-A compact roster exposes selection and two management actions per car. Profile
-editing and knowledge management open separate native views. The surface contract is
-[Compact Cars workspace](../../.impeccable/surfaces/com-bluegrain-garageaid-vehiclesscreen-kt-47577e62.md).
-
-The current source was checked against [DESIGN.md](../../DESIGN.md) and
-`.impeccable/design.json`: semantic colors, native type and existing shape rules
-are preserved within the cobalt/slate Material system.
-Selected rows use `primaryContainer`, a cobalt outline and a check. Other rows
-use the normal surface; secondary text uses `onSurfaceVariant`. Cards use the
-existing 12dp shape, quiet outlines and Material type.
-Controls retain native targets of at least 48dp. There are no new global tokens
-or shipping raster assets; controls use the existing native vector icons.
-The registry's pre-existing Russian narrative and button copy differ from the
-English-first product and design records; that unrelated prose drift is unchanged.
-
 ## Roster and knowledge
 
 The Cars bar exposes **Add car** at the far right, without a sync action or overflow menu. Each nonexpandable
@@ -66,28 +51,7 @@ character review. Saving disables acquisition actions, and active dictation
 disables Save. Compact copy does not remove VIN validity guidance or the warning
 that a VIN does not verify a car.
 
-## Browser studies and native verification
-
-The prepared [browser drafts](car-drafts.md) in `design/cars/` record the compact
-row, full-VIN and separate knowledge direction. They use synthetic data and
-simulated operations; their transient LAN server and browser controls are design
-evidence, not shipped Android features or proof of native behavior. The native
-implementation uses its own Compose controls, persistence and backend operations.
-
-Final validation on 2026-12-09 passed 228 JVM tests with zero failures, Android
-lint, and debug app/instrumentation APK builds. The repaired APK passed all 15
-API 35 emulator checks: seven phone, three dark phone at 130% text, two narrow
-320dp phone at 130% text, and three 1280×800dp tablet checks. The current
-26-capture manifest is local generated evidence at
-`.impeccable/review/compact-native/review-packet.json`; the build log is
-`/tmp/garageaid-compact-final-checks.log`. Independent native finish review
-returned **ship** with no material fixes after opening all 26 required captures
-and confirming production source hashes match the packet. The prior download
-cancellation race is resolved, with cancellation guards and a deterministic
-regression test for the final installation lock. Its local generated record is
-`.impeccable/review/compact-native/finish-review.md`. This verdict covers the
-reviewed compact native Cars and knowledge change. Earlier expandable-workspace
-results remain historical evidence only.
+## Native verification
 
 Synthetic fixtures and emulator evidence establish no physical vehicle,
 physical phone or TalkBack coverage. Native screenshots are review evidence,

@@ -1,4 +1,9 @@
 package com.bluegrain.garageaid
+import com.bluegrain.garageaid.ui.phone.GarageAidTheme
+
+import com.bluegrain.garageaid.ui.phone.ActionRail
+import com.bluegrain.garageaid.ui.phone.Conversation
+import com.bluegrain.garageaid.ui.phone.PageBar
 
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*

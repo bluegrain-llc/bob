@@ -1,0 +1,132 @@
+package com.bluegrain.garageaid.ui.phone
+
+import com.bluegrain.garageaid.*
+
+import android.bluetooth.BluetoothAdapter
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
+
+internal val LocalTaskWorkspace = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+@Composable internal fun RecoveryPage(dismiss: () -> Unit, maxWidth: androidx.compose.ui.unit.Dp = 640.dp, onUp: (() -> Unit)? = null, content: @Composable () -> Unit) {
+    if (LocalTaskWorkspace.current) {
+        androidx.activity.compose.BackHandler { dismiss() }
+        WorkspaceUpHandler(onUp)
+        Surface(Modifier.fillMaxSize()) { content() }
+        return
+    }
+    androidx.compose.ui.window.Dialog(onDismissRequest = dismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = true, decorFitsSystemWindows = false)) {
+        // Compose 1.7 measures against display dimensions when its default-width
+        // policy is disabled. Keep window measurement, then expand the window itself.
+        val view = LocalView.current
+        DisposableEffect(view) {
+            val listener = object : android.view.View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(attached: android.view.View) {
+                    // The provider is attached after the first composition.
+                    val window = generateSequence(attached) { it.parent as? android.view.View }
+                        .filterIsInstance<androidx.compose.ui.window.DialogWindowProvider>().firstOrNull()?.window
+                    window?.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+                }
+                override fun onViewDetachedFromWindow(detached: android.view.View) = Unit
+            }
+            view.addOnAttachStateChangeListener(listener)
+            if (view.isAttachedToWindow) listener.onViewAttachedToWindow(view)
+            onDispose { view.removeOnAttachStateChangeListener(listener) }
+        }
+        androidx.activity.compose.BackHandler { dismiss() }
+        Surface(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+            Column(Modifier.fillMaxSize()) {
+            WorkspaceTopBar(onBack = onUp ?: dismiss)
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
+                Box(Modifier.widthIn(max = maxWidth).fillMaxHeight()) { content() }
+            }
+            }
+        }
+    }
+}
+
+/** Recheck foreground/system-return state without authorizing a dependent operation. */
+@Composable internal fun readinessRevision(): Int {
+    var revision by remember { mutableIntStateOf(0) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) { owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+        while (isActive) { revision++; delay(1500) }
+    } }
+    return revision
+}
+
+@Composable internal fun RecoveryCard(title: String, detail: String, action: String? = null, enabled: Boolean = true, onAction: () -> Unit = {}, content: @Composable ColumnScope.() -> Unit = {}) {
+    OutlinedCard(Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            content()
+            if (action != null) TaskAction(onClick = onAction, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = action, primary = true)
+        }
+    }
+}
+
+internal fun openRecoverySettings(context: android.content.Context, action: String): Boolean = runCatching {
+    val intent = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (action == Settings.ACTION_APPLICATION_DETAILS_SETTINGS) intent.data = Uri.parse("package:${context.packageName}")
+    context.startActivity(intent)
+}.isSuccess
+
+@Composable internal fun ConnectionHealth(prefs: GarageAidPreferences) {
+    val context = LocalContext.current
+    val revision = readinessRevision()
+    var ai by rememberSaveable { mutableStateOf("Not checked") }
+    var checking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val network = remember(revision) { runCatching {
+        val manager = context.getSystemService(ConnectivityManager::class.java)
+        val caps = manager.getNetworkCapabilities(manager.activeNetwork)
+        when {
+            caps == null -> "No active network"
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) -> "Internet reported by Android"
+            else -> "Network selected · Internet not verified"
+        }
+    }.getOrDefault("Network state unavailable") }
+    Text("$network\nAI service: $ai", style = MaterialTheme.typography.bodyMedium)
+    Text("Local capture, saved media and supported readings remain available without AI. Vosk recognizes local commands; it cannot answer AI questions offline.", style = MaterialTheme.typography.bodySmall)
+    TaskAction(enabled = !checking, onClick = {
+        checking = true
+        scope.launch {
+            val client = BackendClient(prefs)
+            try {
+                val reply = JSONObject(withTimeout(5000) { client.json("/v1/voice") })
+                ai = if (reply.optJSONObject("gemini_live")?.optBoolean("available") == true) "Gemini configured · Account availability is checked on use" else "Gemini unavailable · Local commands remain useful"
+            } catch (_: Exception) { currentCoroutineContext().ensureActive(); ai = "Unreachable · No saved action was retried" }
+            finally { client.close(); checking = false }
+        }
+    }, modifier = Modifier.heightIn(min = 48.dp), label = if (checking) "Checking AI connection…" else "Check AI connection", primary = false)
+    TaskAction(onClick = { openRecoverySettings(context, Settings.ACTION_WIFI_SETTINGS) }, modifier = Modifier.heightIn(min = 48.dp), label = "Review Wi-Fi connection", primary = false)
+}

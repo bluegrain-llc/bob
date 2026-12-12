@@ -172,6 +172,9 @@ pub(super) fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
             if entry["tool"] == "obd.pair" && data["device_context"]["obd"]["guide"].is_object() {
                 return false;
             }
+            if entry["tool"] == "workshop.query" && !model_output::workshop_available(&data["device_context"]) {
+                return false;
+            }
             let capability = match entry["tool"].as_str() {
                 Some("app.ui") => Some("ui_filesystem"),
                 Some("app.navigate" | "vehicles.list" | "vehicles.draft" | "vehicles.save" | "vehicles.select" | "workshop.query") => Some("workbench"),
@@ -194,6 +197,11 @@ pub(super) fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
         })
         .map(|entry| {
             let mut function = entry["function"].clone();
+            if entry["tool"] == "app.navigate" {
+                function["parameters"]["properties"]["destination"]["enum"].as_array_mut().unwrap()
+                    .retain(|destination| destination.as_str().is_some_and(|destination|
+                        model_output::destination_available(&data["device_context"], destination)));
+            }
             if entry["tool"] == "obd.present" && data["device_context"]["capabilities"]["obd_evidence"] != true {
                 function["parameters"]["properties"].as_object_mut().unwrap().remove("focus");
                 function["parameters"]["required"].as_array_mut().unwrap().retain(|field| field != "focus");
@@ -472,6 +480,43 @@ mod tests {
                 .any(|tool| ["obd_query", "obd_present"].contains(&tool["name"].as_str().unwrap()))
         );
     }
+    #[test]
+    fn workshop_tools_and_legacy_destinations_follow_the_device_view() {
+        let mut prompt = json!({"device_context": {
+            "capabilities": {"workbench": true, "workshop": true},
+            "app_ui": {"view": "PERSONAL", "destinations": ["home", "vehicles"]}
+        }});
+        for workshop in [false, true] {
+            if workshop {
+                prompt["device_context"]["app_ui"] = json!({"view": "WORKSHOP", "destinations": ["home", "vehicles", "clients", "worklog"]});
+            }
+            let input = prompt.to_string();
+            let declared = tools(&input).unwrap();
+            assert_eq!(
+                declared.iter().any(|tool| tool["name"] == "workshop_query"),
+                workshop
+            );
+            let navigate = declared
+                .iter()
+                .find(|tool| tool["name"] == "app_navigate")
+                .unwrap();
+            let destinations = navigate["parameters"]["properties"]["destination"]["enum"]
+                .as_array()
+                .unwrap();
+            assert!(destinations.contains(&json!("vehicles")));
+            assert_eq!(destinations.contains(&json!("clients")), workshop);
+            assert_eq!(destinations.contains(&json!("worklog")), workshop);
+            let schema = model_output::schema_for_prompt(&input).unwrap();
+            assert_eq!(
+                schema["properties"]["tool"]["enum"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!("workshop.query")),
+                workshop
+            );
+        }
+    }
+
     #[test]
     fn native_registry_preserves_every_app_tool_and_validates_parameters() {
         let entries = registry().unwrap();

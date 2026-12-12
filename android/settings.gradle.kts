@@ -22,4 +22,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "GarageAid"
 include(":app")
+include(":ui-boundary-lint")
 include(":obd-script-runtime")

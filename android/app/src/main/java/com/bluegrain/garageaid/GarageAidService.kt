@@ -593,7 +593,13 @@ class GarageAidService : LifecycleService() {
                 library.index.save(LibraryDatabase.Message().apply { id = message.id + ":assistant"; this.session = session; role = "assistant"; text = response.getString("answer"); created = System.currentTimeMillis(); status = "sent" })
                 selected.forEach { library.index.clearStaged(it.id, session) }
                 val action = response.optJSONObject("action")
-                val actionResult = if (action != null) executeAction(action, response.getString("transcript")) else null
+                val actionResult = action?.let {
+                    // Reflect operations already committed by the server even when the app view changes.
+                    val committed = it.optString("name") in setOf("sessions.close", "sessions.deleted", "configuration.applied")
+                    if (committed || turnViewRevision(payload) == prefs.appViewRevision) {
+                        executeAction(it, response.getString("transcript"))
+                    } else staleViewAction()
+                }
                 if (action != null && actionResult != null) runCatching { backend!!.json("/v1/tool-results", JSONObject().put("id", action.getString("id")).put("turn_id", message.id).put("revision", revision).put("result", actionResult).put("expires_at", action.getLong("expires_at"))) }
                 GarageAidRuntime.state.update { it.copy(transcript = message.text, answer = actionResult?.optString("message")?.takeIf { it.isNotEmpty() } ?: response.getString("answer")) }
                 refresh()
@@ -634,20 +640,26 @@ class GarageAidService : LifecycleService() {
         try { talker.initialize(); talker.configure(prefs.ttsVoice, prefs.ttsRate); speaker = talker }
         catch (e: Exception) { talker.close(); currentCoroutineContext().ensureActive(); GarageAidRuntime.state.update { it.copy(voiceMissing = true) } }
     }
+    private fun turnViewRevision(payload: JSONObject) = payload.getJSONObject("device_context").getLong("app_view_revision")
+    private fun staleViewAction() =
+        JSONObject().put("error", "The app view changed. Rediscover the current view before requesting another action.")
+
     /** Tool requests arrive immediately on the same connection as the model turn. */
     private suspend fun requestTurn(payload: JSONObject, message: LibraryDatabase.Message, session: String, revision: Long, beforeAction: (JSONObject) -> Unit = {}, voiceEvent: (JSONObject) -> Unit = {}): JSONObject {
         val handled = mutableSetOf<String>()
+        val viewRevision = turnViewRevision(payload)
         return backend!!.turn(payload, voiceEvent) { action ->
             check(interaction.accepts(session, revision)) { "The dialog changed" }
             check(handled.add(action.getString("id"))) { "Action already accepted" }
+            if (viewRevision != prefs.appViewRevision) return@turn staleViewAction()
             beforeAction(action)
-            captureForModel(action, message, session, revision).also {
+            captureForModel(action, message, session, revision, viewRevision).also {
                 currentCoroutineContext().ensureActive()
                 check(interaction.accepts(session, revision)) { "The dialog changed" }
             }
         }
     }
-    private suspend fun captureForModel(action: JSONObject, message: LibraryDatabase.Message, session: String, revision: Long): JSONObject {
+    private suspend fun captureForModel(action: JSONObject, message: LibraryDatabase.Message, session: String, revision: Long, viewRevision: Long): JSONObject {
         val name = action.getString("name")
         val arguments = action.getJSONObject("arguments")
         check(if(name == "app.ui") true else if(name in WorkbenchActions.tools) true else if (name == "knowledge.query") arguments.length() == 3 else if (name == "knowledge.report") arguments.length() == 6 else if (name == "obd.guide") arguments.length() == 4 else if (name in setOf("obd.read", "obd.monitor", "obd.present", "obd.query")) arguments.length() in 3..4 else if (name in setOf("cameras.list", "obd.status", "obd.setup", "obd.pair")) arguments.length() == 0
@@ -663,17 +675,18 @@ class GarageAidService : LifecycleService() {
         library.index.save(LibraryDatabase.Action().apply { this.id = id; result = JSONObject().put("error", "The device action was already accepted. Check its status before requesting another attempt").toString() })
         val result = try {
             when (name) {
-                "app.ui" -> UiFilesystem.execute(prefs, arguments, action.optString("confirmed_user_text", message.text))
+                "app.ui" -> UiFilesystem.execute(prefs, arguments, action.optString("confirmed_user_text", message.text), viewRevision)
                 in WorkbenchActions.tools -> WorkbenchActions.execute(this,prefs,name,arguments,action.optString("confirmed_user_text", message.text))
                 "knowledge.query", "knowledge.report" -> CarKnowledgeActions.execute(this, prefs, name, arguments)
-                "obd.read", "obd.monitor", "obd.present", "obd.query" -> ObdTelemetryActions.execute(this,prefs,session,name,arguments)
+                "obd.read", "obd.monitor", "obd.present", "obd.query" ->
+                    ObdTelemetryActions.execute(this,prefs,session,name,arguments,viewRevision = viewRevision)
                 "obd.guide" -> ObdGuide.execute(prefs, id, arguments)
                 "obd.status" -> (ObdGuide.snapshot(prefs) ?: ObdAssistant.status(this, prefs)).put("telemetry",ObdTelemetryActions.context(this,prefs,session))
                 "obd.setup" -> {
                     check(WorkbenchIntent.requestsAdapterSetup(action.optString("confirmed_user_text", message.text))) {
                         "Ask the user before opening Adapter setup."
                     }
-                    GarageAidRuntime.state.update { it.copy(navigationRequest = NavigationRequest("obd-guide", explicit = true)) }
+                    GarageAidRuntime.state.update { it.copy(navigationRequest = NavigationRequest("obd-guide", explicit = true, viewRevision = viewRevision)) }
                     var guide: JSONObject? = null
                     repeat(20) { if (guide == null) { delay(100); guide = ObdGuide.snapshot(prefs) } }
                     (guide ?: ObdAssistant.status(this, prefs)).put("message", if (guide == null)
@@ -912,8 +925,9 @@ class GarageAidService : LifecycleService() {
         val camera = cameras.getString("selected")
         val guide = ObdGuide.snapshot(prefs)
         return JSONObject().put("helper_name", prefs.helperName).put("cameras", cameras).put("obd", guide ?: ObdAssistant.status(this, prefs))
+        .put("app_view_revision", prefs.appViewRevision)
         .put("app_ui", WorkbenchActions.context(this,prefs).put("filesystem",UiFilesystem.summary(prefs)))
-        .put("capabilities", JSONObject().put("ui_filesystem",captureEnabled() && prefs.setupComplete && GarageAidRuntime.state.value.uiProtocolAvailable && GarageAidRuntime.state.value.uiProtocolAccount == prefs.accountKey).put("workbench",captureEnabled()).put("obd_guide", guide != null && interaction.mode == ListeningMode.AWAKE && recording == null).put("obd_telemetry", captureEnabled()).put("obd_evidence", captureEnabled()).put("car_knowledge", captureEnabled()).put("obd", interaction.mode == ListeningMode.AWAKE && recording == null).put("cameras", captureEnabled() && recording == null).put("capture_photo", captureEnabled() && recording == null)
+        .put("capabilities", JSONObject().put("ui_filesystem",captureEnabled() && prefs.setupComplete && GarageAidRuntime.state.value.uiProtocolAvailable && GarageAidRuntime.state.value.uiProtocolAccount == prefs.accountKey).put("workbench",captureEnabled()).put("workshop", captureEnabled() && AppViewPolicy.toolAllowed(prefs.appView, "workshop.query")).put("obd_guide", guide != null && interaction.mode == ListeningMode.AWAKE && recording == null).put("obd_telemetry", captureEnabled()).put("obd_evidence", captureEnabled()).put("car_knowledge", captureEnabled()).put("obd", interaction.mode == ListeningMode.AWAKE && recording == null).put("cameras", captureEnabled() && recording == null).put("capture_photo", captureEnabled() && recording == null)
             .put("view_photo", captureEnabled() && photos.isNotEmpty())
             .put("video_start", captureEnabled() && recording == null && supportsVideo(camera))
             .put("video_stop", captureEnabled() && recording != null))

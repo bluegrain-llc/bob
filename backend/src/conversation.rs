@@ -647,7 +647,13 @@ pub(super) async fn run_turn(
         }
         let previous_results = {
             let db = s.store.0.lock().unwrap();
-            let mut statement=db.prepare("SELECT t.name,t.result,t.turn_id FROM tools t JOIN turns r ON t.owner=r.owner AND t.turn_id=r.id WHERE r.owner=?1 AND r.session=?2 AND r.status='complete' AND t.name!='app.ui' ORDER BY t.rowid DESC LIMIT 12").map_err(storage)?;
+            // Live UI and adapter discovery belongs to the current view and turn.
+            let mut statement = db.prepare(
+                "SELECT t.name,t.result,t.turn_id FROM tools t JOIN turns r ON t.owner=r.owner AND t.turn_id=r.id
+                 WHERE r.owner=?1 AND r.session=?2 AND r.status='complete'
+                 AND t.name NOT IN ('app.ui','obd.setup','obd.guide','obd.status','obd.pair')
+                 ORDER BY t.rowid DESC LIMIT 12"
+            ).map_err(storage)?;
             let mut rows = statement
                 .query_map(params![u.0, session], |r| {
                     Ok((
@@ -664,6 +670,22 @@ pub(super) async fn run_turn(
                 .filter_map(|(name, result, turn_id)| {
                     serde_json::from_str::<Value>(&result)
                         .ok()
+                        .filter(|result| match name.as_str() {
+                            "workshop.query" => model_output::workshop_available(&b.device_context),
+                            "app.navigate" => {
+                                result["destination"].as_str().is_none_or(|destination| {
+                                    model_output::destination_available(
+                                        &b.device_context,
+                                        destination,
+                                    )
+                                })
+                            }
+                            "vehicles.draft" => {
+                                model_output::workshop_available(&b.device_context)
+                                    || result["draft"].get("client_id").is_none()
+                            }
+                            _ => true,
+                        })
                         .map(|v| json!({"turn_id":turn_id,"tool":name,"result":v}))
                 })
                 .collect::<Vec<_>>()
@@ -834,6 +856,19 @@ pub(super) async fn run_turn(
                 })
             {
                 results.push(json!({"tool":"app.ui","operation":args["operation"],"result":{"error":"First use app_ui list, read or search in THIS question. Historical UI paths, definitions and revisions are stale. Discover the current page, then open the returned ordinary directory and inspect its mounted widgets."}}));
+                continue;
+            }
+            if output.tool == "workshop.query"
+                && !model_output::workshop_available(&b.device_context)
+                || output.tool == "app.navigate"
+                    && args["destination"].as_str().is_some_and(|destination| {
+                        !model_output::destination_available(&b.device_context, destination)
+                    })
+            {
+                results.push(json!({
+                    "tool": output.tool,
+                    "result": {"error": "This task is unavailable in the current app view"}
+                }));
                 continue;
             }
             if capture_capability.is_some_and(|cap| b.device_context["capabilities"][cap] != true)

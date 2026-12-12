@@ -1,7 +1,11 @@
 package com.bluegrain.garageaid
+import com.bluegrain.garageaid.ui.phone.GarageAidTheme
 
+import android.app.Activity
+import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -12,9 +16,18 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.*
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.Dispatcher
@@ -25,6 +38,8 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 /** The real production bridge drives real native pages. No accessibility service or model is mocked in it. */
 @RunWith(AndroidJUnit4::class)
@@ -40,7 +55,7 @@ class UiFilesystemDeviceTest {
         val text = userText ?: if (args.getString("operation") == "open") {
             val target = args.getString("path")
             val page = if (target == "/settings/recording-space") "App storage" else
-                UiCatalog.available(prefs.appView == AppView.WORKSHOP, context.usesPhoneActivities())
+                UiCatalog.available(prefs.appView, context.usesPhoneActivities())
                     .firstOrNull { it.path == target }?.name
             "Open ${page.orEmpty()}"
         } else "Use this control"
@@ -65,37 +80,43 @@ class UiFilesystemDeviceTest {
         error("Too many UI pages")
     }
     private fun act(prefs: GarageAidPreferences, name: String, action: String = "click", value: String = "", type: String? = null, userText: String = name): JSONObject {
-        val (page,widget) = widget(prefs,name,type)
-        return call(prefs,request("act",widget.getString("path"),revision=page.getString("revision"),action=action,value=value), userText)
-    }
-    private fun clickWhenReady(prefs: GarageAidPreferences, name: String, type: String? = null): JSONObject {
-        repeat(3) { attempt ->
+        repeat(5) { attempt ->
+            val (page, widget) = widget(prefs, name, type)
             try {
-                return act(prefs, name, type = type)
-            } catch (failure: IllegalStateException) {
-                if (attempt == 2 || failure.message?.startsWith("The UI changed.") != true) throw failure
+                return call(prefs, request("act", widget.getString("path"),
+                    revision = page.getString("revision"), action = action, value = value), userText)
+            } catch (error: IllegalStateException) {
+                // A transient layout update can invalidate discovery before the action runs.
+                // Re-discover only after a rejection that occurs before invoking the control.
+                if (attempt == 4 || error.message?.startsWith("The UI changed.") != true) throw error
+                instrumentation.waitForIdleSync()
             }
         }
-        error("Could not activate $name")
+        error("No current revision for $name")
     }
     private fun await(message: String = "Native UI did not reach the expected state", test: () -> Boolean) {
         val end = SystemClock.uptimeMillis()+8000
         while(!test() && SystemClock.uptimeMillis()<end) Thread.sleep(50)
         assertTrue(message, test())
     }
-    private fun fixture(test: (GarageAidPreferences,MainActivity) -> Unit) {
+    private fun fixture(socketListener: WebSocketListener? = null, test: (GarageAidPreferences,MainActivity) -> Unit) {
         val storage = context.getSharedPreferences("garageaid",Context.MODE_PRIVATE)
         val previous = storage.all.toMap()
         val previousRuntime = GarageAidRuntime.state.value
         var activity: MainActivity? = null
         val server = MockWebServer().apply {
             dispatcher = object : Dispatcher() {
-                override fun dispatch(request: RecordedRequest): MockResponse = MockResponse().setHeader("Content-Type","application/json").setBody(when(request.path) {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    if (request.path == "/v1/socket" && socketListener != null) {
+                        return MockResponse().withWebSocketUpgrade(socketListener)
+                    }
+                    return MockResponse().setHeader("Content-Type","application/json").setBody(when(request.path) {
                     "/v1/access" -> "{\"ai\":true,\"plan\":\"paid\"}"
                     "/v1/ui" -> "{\"protocol\":1,\"tool\":\"app.ui\",\"enabled\":true,\"operations\":[\"list\",\"read\",\"search\",\"open\",\"point\",\"act\"]}"
-                    "/v1/voice" -> "{\"gemini_live\":{\"available\":false}}"
+                    "/v1/voice" -> "{\"gemini_live\":{\"available\":${socketListener != null}}}"
                     else -> "{}"
-                })
+                    })
+                }
             }
             start()
         }
@@ -116,11 +137,25 @@ class UiFilesystemDeviceTest {
             device.waitForIdle()
             test(prefs,activity)
         } finally {
-            instrumentation.runOnMainSync { activity?.finish() }
+            instrumentation.runOnMainSync {
+                activity?.finish()
+                ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                    .filterIsInstance<MainActivity>().forEach { it.finish() }
+            }
             val edit = storage.edit().clear()
             previous.forEach { (k,v) -> when(v) { is String -> edit.putString(k,v); is Boolean -> edit.putBoolean(k,v); is Int -> edit.putInt(k,v); is Long -> edit.putLong(k,v); is Float -> edit.putFloat(k,v); is Set<*> -> edit.putStringSet(k,v.filterIsInstance<String>().toSet()) } }
             edit.commit(); GarageAidRuntime.state.value = previousRuntime
-            if(account.isNotEmpty()) VinEntryStore(context,account).clear()
+            if (account.isNotEmpty()) {
+                val drafts = context.getSharedPreferences("vehicle-editor", Context.MODE_PRIVATE)
+                val cleanup = drafts.edit()
+                drafts.all.keys.filter { key ->
+                    key.substringAfter(':').substringBefore(':') == account
+                }.forEach(cleanup::remove)
+                cleanup.commit()
+                val digest = CarKnowledgeStore.sha(account.toByteArray())
+                File(context.filesDir, "workshop/$digest.json").delete()
+                File(context.filesDir, "vehicles/$digest").deleteRecursively()
+            }
             server.shutdown()
         }
     }
@@ -190,7 +225,7 @@ class UiFilesystemDeviceTest {
         expect("/cars")
         act(prefs, "Resume car draft")
         expect("/cars/editor")
-        assertEquals("Honda", VinEntryStore(context, prefs.accountKey).load().getString("make"))
+        assertEquals("Honda", VinEntryStore(context, prefs).load().getString("make"))
     }
 
     @Test fun uiFilesystemOpensRealPagesEditsAndSavesUsingNativeValidation() = fixture { prefs,_ ->
@@ -211,7 +246,7 @@ class UiFilesystemDeviceTest {
         Thread.sleep(250)
         val dir = File(context.getExternalFilesDir(null),"ui-filesystem").apply { mkdirs() }
         assertTrue(device.takeScreenshot(File(dir,"point-save-car.png")))
-        val accepted = clickWhenReady(prefs, "Save car", "button")
+        val accepted = act(prefs, "Save car", type = "button")
         assertTrue(accepted.getBoolean("accepted"))
         await { VehicleStore(context,prefs.accountKey).vehicles().size == before+1 }
         assertEquals("Civic",VehicleStore(context,prefs.accountKey).vehicles().last().model)
@@ -228,7 +263,7 @@ class UiFilesystemDeviceTest {
         assertTrue(scanCall(request("open","/cars")).getBoolean("opened"))
         act(prefs,"Add car")
         act(prefs,"Make","set_text","Toyota","field")
-        val original = VinEntryStore(context,prefs.accountKey).load().toString()
+        val original = VinEntryStore(context, prefs).load().toString()
         val (page,scan) = widget(prefs,"Scan VIN with camera","button")
         assertFalse(scan.getBoolean("requires_local_confirmation"))
         assertTrue(scan.getBoolean("requires_vin_scan_request"))
@@ -240,7 +275,7 @@ class UiFilesystemDeviceTest {
         device.pressBack()
         await { UiFilesystem.summary(prefs).getString("current_path") == "/cars/editor" }
         val release = CameraAccess.acquire(); release()
-        assertEquals(original,VinEntryStore(context,prefs.accountKey).load().toString())
+        assertEquals(original,VinEntryStore(context, prefs).load().toString())
         assertTrue(VehicleStore(context,prefs.accountKey).vehicles().isEmpty())
     }
 
@@ -312,8 +347,8 @@ class UiFilesystemDeviceTest {
         assertTrue(opened.toString(),opened.getBoolean("opened"))
         assertNull("Discovering and opening metrics must never start acquisition",ObdMonitoringService.active.value)
     }
-    @Test fun uiFilesystemEveryOpenablePageAndSettingHasAWorkingNativeDestination() = fixture { prefs, _ ->
-        for(page in UiCatalog.available(false, context.usesPhoneActivities()).filter { (it.route.isNotEmpty() || it.setting.isNotEmpty()) && it.route != "app-view" }) {
+    @Test fun uiFilesystemEveryOpenablePageAndSettingHasAWorkingNativeDestination() = fixture { prefs,_ ->
+        for(page in UiCatalog.available(AppView.PERSONAL, context.usesPhoneActivities()).filter { (it.route.isNotEmpty() || it.setting.isNotEmpty()) && it.route != "app-view" }) {
             val result = call(prefs,request("open",page.path))
             assertTrue("${page.path}: $result",result.getBoolean("opened"))
             val path = result.getString("current_path")
@@ -328,19 +363,21 @@ class UiFilesystemDeviceTest {
             assertTrue("Incomplete widgets on ${page.path}: $incomplete", incomplete.isEmpty())
         }
         call(prefs,request("open","/settings/app-view"))
-        assertTrue(clickWhenReady(prefs, "Workshop", "choice").getBoolean("accepted"))
+        val chooser = listing(prefs)
+        val workshop = entries(chooser).first { it.getString("type") == "choice" && it.getString("name").startsWith("Workshop") }
+        assertTrue(act(prefs, workshop.getString("name"), type = "choice").getBoolean("accepted"))
         assertEquals("Selecting a view must remain a draft until Save", AppView.PERSONAL, prefs.appView)
-        assertTrue(clickWhenReady(prefs, "Save changes").getBoolean("accepted"))
+        assertTrue(act(prefs, "Save changes").getBoolean("accepted"))
         assertEquals(AppView.WORKSHOP,prefs.appView)
         val bench = prefs.registerWorkshopAdapter("Bench Wi-Fi")
         prefs.applyObdConnection(DongleDraft(transport = "tcp", host = "192.168.0.10", port = "35001", adapter = "Wi-Fi OBD adapter"))
         val trolley = prefs.registerWorkshopAdapter("Trolley Bluetooth")
-        assertFalse(UiCatalog.available(workshop = true).any { it.path == "/adapters" })
+        assertFalse(UiCatalog.available(AppView.WORKSHOP).any { it.path == "/adapters" })
         assertTrue(call(prefs,request("open","/diagnostics")).getBoolean("opened"))
-        assertTrue(clickWhenReady(prefs, "Adapters").getBoolean("accepted"))
+        assertTrue(act(prefs, "Adapters").getBoolean("accepted"))
         await { entries(listing(prefs)).any { it.optString("name") == "Trolley Bluetooth" && it.optString("state") == "In use" } }
         assertEquals(trolley, prefs.selectedWorkshopAdapter)
-        val selection = clickWhenReady(prefs, "Bench Wi-Fi", "choice")
+        val selection = act(prefs, "Bench Wi-Fi", type = "choice")
         assertFalse(selection.getBoolean("accepted"))
         assertTrue(selection.getBoolean("requires_local_confirmation"))
         val row = device.wait(Until.findObject(By.textContains("Bench Wi-Fi").pkg(context.packageName)), 8000)
@@ -352,6 +389,364 @@ class UiFilesystemDeviceTest {
         assertTrue(call(prefs,request("open","/clients")).getBoolean("opened"))
         await { entries(listing(prefs)).any { it.getString("name") == "Add client" } }
         assertNull(ObdMonitoringService.active.value)
+    }
+
+    @Test fun workshopAvailabilitySurvivesTouchSwitchesRestorationAndStaleAiRequests() = fixture { prefs, activity ->
+        val expectedFamily = InstrumentationRegistry.getArguments().getString("nativeUiFamily")
+        if (expectedFamily != null) {
+            assertEquals(expectedFamily == "phone", activity.resources.configuration.smallestScreenWidthDp < 600)
+        }
+        fun open(path: String) {
+            val result = call(prefs, request("open", path))
+            assertTrue(result.toString(), result.getBoolean("opened"))
+        }
+        fun tap(selector: BySelector) {
+            checkNotNull(device.wait(Until.findObject(selector.pkg(context.packageName)), 8_000)) {
+                "Missing touch control $selector on ${UiFilesystem.summary(prefs).optString("current_path")}"
+            }.click()
+        }
+        fun switchTo(view: AppView) {
+            open("/settings/app-view")
+            tap(By.text(view.label))
+            tap(By.desc("Save changes"))
+            await { prefs.appView == view }
+            open("/home")
+        }
+        fun reject(request: JSONObject) {
+            assertTrue("Unexpected UI access: $request", runCatching { call(prefs, request) }.isFailure)
+        }
+        val workshopPaths = listOf("/clients", "/worklog", "/diagnostics/adapter/registered")
+        val workshopQueries = listOf("Clients", "Worklog", "Client (optional)", "Register adapter", "In use", "New job")
+        fun verifyPersonal() {
+            open("/home")
+            for (label in listOf("Clients", "Worklog", "Maintenance history")) {
+                assertFalse("Personal touch exposed $label", device.hasObject(By.text(label).pkg(context.packageName)))
+            }
+            for (path in workshopPaths) {
+                reject(request("open", path))
+                reject(request("read", path))
+            }
+            for (query in workshopQueries) {
+                val results = entries(call(prefs, request("search", query = query, by = "name")))
+                assertFalse("Personal search exposed $query: $results", results.any {
+                    it.optString("name").split(" / ").contains(query)
+                })
+            }
+            val contextJson = WorkbenchActions.context(context, prefs)
+            val destinations = contextJson.getJSONArray("destinations").toString()
+            assertFalse(destinations.contains("clients"))
+            assertFalse(destinations.contains("worklog"))
+            assertTrue(runCatching { WorkbenchActions.execute(context, prefs, "workshop.query",
+                JSONObject().put("kind", "jobs"), "Show worklog") }.isFailure)
+            assertTrue(runCatching { WorkbenchActions.execute(context, prefs, "app.navigate",
+                JSONObject().put("destination", "clients"), "Open Clients") }.isFailure)
+            open("/diagnostics")
+            tap(By.text("Adapter"))
+            await { UiFilesystem.summary(prefs).getString("current_path").startsWith("/diagnostics/adapter") }
+            assertFalse(device.hasObject(By.desc("Register adapter").pkg(context.packageName)))
+            open("/cars")
+            val addCar = By.desc("Add car").pkg(context.packageName)
+            fun editorOpen() = UiFilesystem.summary(prefs).getString("current_path") == "/cars/editor"
+            await { editorOpen() || device.hasObject(addCar) }
+            if (!editorOpen()) tap(By.desc("Add car"))
+            await { editorOpen() }
+            assertFalse(device.hasObject(By.text("Client (optional)").pkg(context.packageName)))
+        }
+
+        verifyPersonal()
+        switchTo(AppView.WORKSHOP)
+        val client = WorkshopClient(UUID.randomUUID().toString(), "Boundary customer")
+        val car = ObdVehicle.profile(UUID.randomUUID().toString(), "Toyota", "Corolla", 2020, "", "")
+        val job = WorkshopJob(UUID.randomUUID().toString(), "Boundary job", client.id, car.id,
+            entries = listOf(WorkEntry(UUID.randomUUID().toString(), "Inspection", "Boundary entry", "")))
+        val store = WorkshopStore(context, prefs.accountKey)
+        store.update {
+            it.copy(clients = listOf(client), jobs = listOf(job), carClients = mapOf(car.id to client.id))
+                .withDraft("job:new", JSONObject().put("title", "Unfinished job"))
+        }
+        VehicleStore(context, prefs.accountKey).saveVehicles(listOf(car))
+        val adapter = prefs.registerWorkshopAdapter("Boundary adapter")
+        val workshopDraft = VinEntryStore(context, prefs)
+        workshopDraft.save(JSONObject().put("id", car.id).put("make", car.make).put("model", car.model)
+            .put("year", car.year.toString()).put("client_id", client.id))
+
+        open("/cars")
+        await { device.hasObject(By.text("Client (optional)").pkg(context.packageName)) }
+        open("/diagnostics/adapter/registered")
+        tap(By.desc("Boundary adapter"))
+        open("/home")
+        tap(By.text("Clients"))
+        await { device.hasObject(By.text(client.name).pkg(context.packageName)) }
+        val workshopRevision = prefs.appViewRevision
+        val (clientPage, addClient) = widget(prefs, "Add client")
+        val stale = request("act", addClient.getString("path"), revision = clientPage.getString("revision"), action = "click")
+
+        // Stay on the same native page across the round trip so navigation cannot rotate the widget revision.
+        instrumentation.runOnMainSync {
+            prefs.appView = AppView.PERSONAL
+            prefs.appView = AppView.WORKSHOP
+        }
+        await { UiFilesystem.summary(prefs).getString("current_path") == "/clients" }
+        val staleError = assertThrows(IllegalStateException::class.java) { call(prefs, stale, "Add client") }
+        assertTrue(staleError.message.orEmpty().startsWith("The UI changed."))
+        val (currentPage, currentWidget) = widget(prefs, "Add client")
+        assertTrue(call(prefs, request("point", currentWidget.getString("path"),
+            revision = currentPage.getString("revision"))).getBoolean("highlighted"))
+
+        switchTo(AppView.PERSONAL)
+        reject(stale)
+        verifyPersonal()
+        val draft = VinEntryStore(context, prefs)
+        draft.save(JSONObject().put("id", car.id).put("make", car.make).put("model", car.model)
+            .put("year", car.year.toString()).put("notes", "Personal edit"))
+        draft.authorize(car.id)
+        WorkbenchActions.execute(context, prefs, "vehicles.save",
+            JSONObject().put("draft_revision", draft.assistantRevision(prefs.appViewRevision)), "Save this car")
+        assertEquals(client.id, store.load().carClients[car.id])
+
+        switchTo(AppView.WORKSHOP)
+        open("/clients")
+        assertTrue(runCatching {
+            runBlocking { UiFilesystem.execute(prefs, request("list"), "Show current controls", workshopRevision) }
+        }.isFailure)
+        await { device.hasObject(By.text(client.name).pkg(context.packageName)) }
+        open("/worklog")
+        tap(By.text(job.title))
+        await { device.hasObject(By.text("Boundary entry").pkg(context.packageName)) }
+        assertEquals("Unfinished job", store.load().draft("job:new").getString("title"))
+        assertEquals(client.id, VinEntryStore(context, prefs).load().getString("client_id"))
+        assertEquals(adapter, prefs.selectedWorkshopAdapter)
+        assertTrue(WorkbenchActions.execute(context, prefs, "workshop.query",
+            JSONObject().put("kind", "jobs"), "Show worklog").getJSONArray("rows").length() == 1)
+
+        // Change view after Android saves the Workshop Activity and before its replacement restores.
+        var savedRoute: String? = null
+        val lifecycle = object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityPostSaveInstanceState(saved: Activity, state: Bundle) {
+                if (saved === activity) {
+                    savedRoute = state.getString("garageaid-page")
+                    prefs.appView = AppView.PERSONAL
+                }
+            }
+            override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
+            override fun onActivityStarted(activity: Activity) = Unit
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        }
+        instrumentation.runOnMainSync {
+            activity.application.registerActivityLifecycleCallbacks(lifecycle)
+            activity.recreate()
+        }
+        try {
+            await { activity.isDestroyed && UiFilesystem.summary(prefs).getString("current_path") == "/home" }
+            assertEquals("worklog", savedRoute)
+        } finally {
+            instrumentation.runOnMainSync { activity.application.unregisterActivityLifecycleCallbacks(lifecycle) }
+        }
+        verifyPersonal()
+        assertEquals("Personal edit", VehicleStore(context, prefs.accountKey).vehicles().single().notes)
+        assertEquals(listOf(job), store.load().jobs)
+    }
+
+    @Test fun aLegacyPersonalCarDraftStaysInPersonalEvenWithAClientLink() = fixture { prefs, _ ->
+        val carId = UUID.randomUUID().toString()
+        val pending = JSONObject().put("id", carId).put("client_id", "workshop-client").put("notes", "Unsaved edit")
+        val owner = prefs.accountKey
+        val legacy = context.getSharedPreferences("vehicle-editor", Context.MODE_PRIVATE)
+        assertTrue(legacy.edit().putString("draft:$owner", pending.toString())
+            .putString("authorized:$owner", carId).putLong("revision:$owner", 7).commit())
+
+        val migrated = VinEntryStore(context, prefs)
+        assertEquals("Unsaved edit", migrated.load().getString("notes"))
+        assertTrue(migrated.authorized(carId))
+        assertEquals(7L, migrated.revision)
+        assertFalse(legacy.contains("draft:$owner"))
+        assertFalse(VinEntryStore(context, owner, AppView.WORKSHOP).load().has("id"))
+    }
+
+    @Test fun aDraftRevisionCannotCrossViewsWithEqualLocalRevisions() = fixture { prefs, _ ->
+        fun saveDraft(): VinEntryStore {
+            val id = UUID.randomUUID().toString()
+            return VinEntryStore(context, prefs).apply {
+                save(JSONObject().put("id", id).put("make", "Toyota").put("model", "Corolla"))
+                authorize(id)
+            }
+        }
+        instrumentation.runOnMainSync { prefs.appView = AppView.WORKSHOP }
+        val workshop = saveDraft()
+        val old = WorkbenchActions.execute(context, prefs, "vehicles.list", JSONObject(), "List cars")
+        instrumentation.runOnMainSync { prefs.appView = AppView.PERSONAL }
+        val personal = saveDraft()
+        assertEquals(workshop.revision, personal.revision)
+        assertThrows(IllegalStateException::class.java) {
+            WorkbenchActions.execute(context, prefs, "vehicles.save",
+                JSONObject().put("draft_revision", old.getLong("draft_revision")), "Save this car")
+        }
+        assertTrue(VehicleStore(context, prefs.accountKey).vehicles().isEmpty())
+    }
+
+    @Test fun delayedSocketActionsKeepTheViewRevisionOfTheOriginalTurn() {
+        val turns = LinkedBlockingQueue<Pair<WebSocket, JSONObject>>()
+        val receipts = LinkedBlockingQueue<JSONObject>()
+        val listener = object : WebSocketListener() {
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                val frame = JSONObject(text)
+                when (frame.getString("type")) {
+                    "turn" -> turns.add(webSocket to frame.getJSONObject("request"))
+                    "tool_result" -> receipts.add(frame.getJSONObject("request").getJSONObject("result"))
+                }
+            }
+
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                webSocket.close(code, null)
+            }
+        }
+        fixture(listener) { prefs, activity ->
+            val service = Intent(context, GarageAidService::class.java)
+            prefs.voiceProvider = VoiceProvider.GEMINI_LIVE
+            instrumentation.runOnMainSync { prefs.appView = AppView.WORKSHOP }
+            val startingRevision = prefs.appViewRevision
+            try {
+                androidx.core.content.ContextCompat.startForegroundService(context,
+                    service.putExtra(GarageAidService.TYPED_ONLY, true)
+                        .putExtra(GarageAidService.TEXT, "Please close this conversation"))
+                val (socket, turn) = checkNotNull(turns.poll(12, TimeUnit.SECONDS)) {
+                    GarageAidRuntime.state.value.status
+                }
+                assertEquals(startingRevision, turn.getJSONObject("device_context").getLong("app_view_revision"))
+                instrumentation.runOnMainSync {
+                    prefs.appView = AppView.PERSONAL
+                    prefs.appView = AppView.WORKSHOP
+                }
+                fun rejectDelayed(name: String, arguments: JSONObject) {
+                    val action = JSONObject().put("id", UUID.randomUUID().toString()).put("name", name)
+                        .put("revision", turn.getLong("revision")).put("expires_at", System.currentTimeMillis() / 1000 + 30)
+                        .put("arguments", arguments)
+                    assertTrue(socket.send(JSONObject().put("type", "action").put("request_id", turn.getString("id"))
+                        .put("action", action).toString()))
+                    val result = checkNotNull(receipts.poll(10, TimeUnit.SECONDS))
+                    assertTrue(result.toString(), result.getString("error").startsWith("The app view changed."))
+                }
+                rejectDelayed("app.ui", request("open", "/clients"))
+                rejectDelayed("obd.present", JSONObject().put("session_id", "").put("format", "table").put("focus", ""))
+                instrumentation.runOnMainSync { assertEquals("home", activity.page) }
+                val session = turn.getString("session_id")
+                val closeAction = JSONObject().put("id", UUID.randomUUID().toString()).put("name", "sessions.close")
+                    .put("revision", turn.getLong("revision")).put("expires_at", System.currentTimeMillis() / 1000 + 30)
+                    .put("arguments", JSONObject())
+                val response = JSONObject().put("request_id", turn.getString("id")).put("session_id", session)
+                    .put("revision", turn.getLong("revision")).put("transcript", "Please close this conversation")
+                    .put("answer", "Conversation closed.").put("action", closeAction)
+                assertTrue(socket.send(JSONObject().put("type", "result").put("request_id", turn.getString("id"))
+                    .put("response", response).toString()))
+                await("The phone did not reflect the server's closed conversation") {
+                    LocalLibrary(context, prefs).use { it.index.session(session)?.closed == true }
+                }
+                await { prefs.selectedDialog == null }
+            } finally {
+                context.stopService(service)
+                try {
+                    await { !GarageAidRuntime.state.value.running }
+                } finally {
+                    LocalLibrary(context, prefs).use { library ->
+                        library.index.sessions().forEach { library.deleteSession(it.id) }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun pendingWorkshopAdapterGuideDoesNotOpenInPersonal() = fixture { prefs, _ ->
+        instrumentation.runOnMainSync {
+            prefs.appView = AppView.WORKSHOP
+            assertTrue(prefs.selectedWorkshopAdapter.isBlank())
+            GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(
+                navigationRequest = NavigationRequest("obd-guide", viewRevision = prefs.appViewRevision))
+        }
+        await { UiFilesystem.summary(prefs).getString("current_path") == "/diagnostics/adapter/registered" }
+        instrumentation.runOnMainSync {
+            assertTrue(ObdGuide.requested(prefs))
+            prefs.appView = AppView.PERSONAL
+            assertFalse(ObdGuide.requested(prefs))
+        }
+    }
+
+    @Test fun workshopGuideOpensTheMigratedAdapterOnTheFirstRequest() = fixture { prefs, _ ->
+        instrumentation.runOnMainSync {
+            prefs.appView = AppView.WORKSHOP
+            prefs.obdTransport = "tcp"
+            prefs.obdHost = "192.168.0.10"
+            prefs.obdSetupDraft = ""
+            assertTrue(prefs.workshopAdapters.isEmpty())
+            GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(
+                navigationRequest = NavigationRequest("obd-guide", viewRevision = prefs.appViewRevision))
+        }
+        await { runBlocking { ObdGuide.snapshot(prefs) }?.has("guide") == true }
+        assertEquals("192.168.0.10", prefs.workshopAdapters.single().settings.host)
+    }
+
+    @Test fun adapterReadRechecksViewAfterLoadingTheWorkingCar() = fixture { prefs, _ ->
+        runBlocking {
+            withTimeout(8_000) {
+                val loading = CompletableDeferred<Unit>()
+                val resume = CompletableDeferred<Unit>()
+                val result = async(Dispatchers.Main.immediate) {
+                    runCatching {
+                        ObdTelemetryActions.execute(context, prefs, UUID.randomUUID().toString(),
+                            "obd.read", JSONObject(), loadWorkingVehicle = {
+                                loading.complete(Unit)
+                                resume.await()
+                                null
+                            })
+                    }
+                }
+                loading.await()
+                withContext(Dispatchers.Main.immediate) { prefs.appView = AppView.WORKSHOP }
+                resume.complete(Unit)
+                assertEquals("The app view changed. Review the adapter before starting a read.",
+                    result.await().exceptionOrNull()?.message)
+                assertFalse(ObdMonitoringService.sourceBusy)
+            }
+        }
+    }
+
+    @Test fun tabletRestoresTheExactRecordingOpenedByThePhoneActivityRoute() = fixture { prefs, activity ->
+        org.junit.Assume.assumeFalse(context.usesPhoneActivities())
+        val id = ObdTelemetry(context, prefs.accountKey).use { store ->
+            store.create(UUID.randomUUID().toString()).also { store.finish(it, "complete") }
+        }
+        val item = ActivityStatus(PhoneActivity.OBD, ActivityPhase.STOPPED, id)
+        fun recordingIsOpen() = UiFilesystem.summary(prefs).getString("current_path").endsWith("/sessions/$id")
+        instrumentation.runOnMainSync { activity.openActivity(item) }
+        await { recordingIsOpen() }
+        instrumentation.runOnMainSync { activity.recreate() }
+        await { activity.isDestroyed && recordingIsOpen() }
+    }
+
+    @Test fun tabletRestoresTheExactSavedVideoOpenedByThePhoneActivityRoute() = fixture { prefs, activity ->
+        org.junit.Assume.assumeFalse(context.usesPhoneActivities())
+        val id = UUID.randomUUID().toString()
+        val saved = By.desc("Open saved video").pkg(context.packageName)
+        try {
+            PhoneActivities.report(context, prefs.accountKey, PhoneActivity.VIDEO, id, ActivityPhase.RECORDING)
+            PhoneActivities.report(context, prefs.accountKey, PhoneActivity.VIDEO, id, ActivityPhase.SAVED)
+            val item = PhoneActivities.snapshot(context, prefs.accountKey).single { it.kind == PhoneActivity.VIDEO }
+            instrumentation.runOnMainSync { activity.openActivity(item) }
+            await { device.hasObject(saved) }
+            instrumentation.runOnMainSync { activity.recreate() }
+            await { activity.isDestroyed && device.hasObject(saved) }
+            instrumentation.runOnMainSync {
+                val restored = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                    .filterIsInstance<MainActivity>().single()
+                assertEquals(id, restored.openedVideoStatus?.id)
+            }
+        } finally {
+            context.getSharedPreferences("activity_status", Context.MODE_PRIVATE).edit()
+                .remove("${prefs.accountKey}:VIDEO").commit()
+        }
     }
 
     @Test fun uiFilesystemUsesNativeNamesAndFiltersPreviousViewResults() = fixture { prefs, _ ->
@@ -368,17 +763,17 @@ class UiFilesystemDeviceTest {
         assertThrows(IllegalArgumentException::class.java) { call(prefs, request("open", "/settings/server"), "Open Server access") }
         assertTrue(entries(call(prefs, request("search", query = "Register adapter", by = "name"))).isEmpty())
         call(prefs, request("open", "/settings/app-view"))
-        act(prefs, "Workshop")
+        act(prefs, entries(listing(prefs)).first { it.optString("name").startsWith("Workshop") && it.optString("type") == "choice" }.getString("name"))
         assertTrue(act(prefs, "Save changes").getBoolean("accepted"))
         assertEquals(AppView.WORKSHOP, prefs.appView)
         call(prefs, request("open", "/clients"))
         await { entries(listing(prefs)).any { it.getString("name") == "Add client" } }
-        val adapter = call(prefs, request("read", "/diagnostics/adapter")).getJSONObject("entry")
+        val adapter = call(prefs, request("read", "/diagnostics/adapter/registered")).getJSONObject("entry")
         assertEquals("Adapters", adapter.getString("name"))
         act(prefs, "Add client")
         assertEquals("Client details", call(prefs, request("read", "/clients/client-form")).getJSONObject("entry").getString("name"))
         call(prefs, request("open", "/settings/app-view"))
-        act(prefs, "Personal")
+        act(prefs, entries(listing(prefs)).first { it.optString("name").startsWith("Personal") && it.optString("type") == "choice" }.getString("name"))
         assertTrue(act(prefs, "Save changes").getBoolean("accepted"))
         for (query in listOf("Add client", "Register adapter")) {
             assertTrue(entries(call(prefs, request("search", query = query, by = "name"))).isEmpty())
@@ -424,6 +819,26 @@ class UiFilesystemDeviceTest {
             assertNull(ObdMonitoringService.active.value)
         } finally {
             PhoneActivities.report(context, prefs.accountKey, PhoneActivity.BLUETOOTH, id, ActivityPhase.DISCONNECTED)
+        }
+    }
+
+    @Test fun phoneMetricsKeepsTheActiveVideoStopControlReachable() = fixture { prefs, _ ->
+        org.junit.Assume.assumeTrue(context.usesPhoneActivities())
+        assertTrue(call(prefs, request("open", "/diagnostics/metrics")).getBoolean("opened"))
+        val id = UUID.randomUUID().toString()
+        val video = By.desc("Video").pkg(context.packageName)
+        try {
+            PhoneActivities.report(context, prefs.accountKey, PhoneActivity.VIDEO, id, ActivityPhase.RECORDING, assistant = true)
+            checkNotNull(device.wait(Until.findObject(video), 5_000)).click()
+            await { device.hasObject(By.desc("Stop recording").pkg(context.packageName)) }
+            device.pressBack()
+            await { UiFilesystem.summary(prefs).getString("current_path") == "/diagnostics/metrics" }
+            PhoneActivities.report(context, prefs.accountKey, PhoneActivity.VIDEO, id, ActivityPhase.SAVED)
+            await { !device.hasObject(video) }
+        } finally {
+            PhoneActivities.report(context, prefs.accountKey, PhoneActivity.VIDEO, id, ActivityPhase.SAVED)
+            context.getSharedPreferences("activity_status", Context.MODE_PRIVATE).edit()
+                .remove("${prefs.accountKey}:VIDEO").commit()
         }
     }
 }

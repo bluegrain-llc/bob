@@ -53,7 +53,8 @@ impl Provider {
                     assert!(!rules.contains("Use only JSON with this schema:"));
                 } else {
                 assert_eq!(body["tool_choice"]["function"]["name"], "garageaid_response");
-                let schema: Value = serde_json::from_str(include_str!("../../src/answer_schema.json")).unwrap();
+                let mut schema: Value = serde_json::from_str(include_str!("../../src/answer_schema.json")).unwrap();
+                schema["properties"]["tool"]["enum"].as_array_mut().unwrap().retain(|name| name != "workshop.query");
                 assert_eq!(body["tools"][0]["function"]["parameters"], schema);
                 }
                 assert_eq!(body["messages"].as_array().unwrap().len(), 2);
