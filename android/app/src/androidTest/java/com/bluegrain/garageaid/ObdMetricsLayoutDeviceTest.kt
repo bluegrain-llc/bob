@@ -147,7 +147,7 @@ class ObdMetricsLayoutDeviceTest {
         }
     }
 
-    @Test fun metricHeaderKeepsHelpAndOneModeToggleBesideTheName() {
+    @Test fun metricHeaderKeepsUnitBetweenHelpAndDisplayMode() {
         val trace = ObdMetricTrace("0107", "7E8")
         val readings = listOf(sample(1, 2.0, trace.request), sample(2, 3.5, trace.request))
         var fontScale by mutableStateOf(1f)
@@ -167,12 +167,14 @@ class ObdMetricsLayoutDeviceTest {
         }
         val title = compose.onNodeWithContentDescription("Inspect ${trace.name} ECU 7E8")
         val help = compose.onNodeWithContentDescription("Graph help for ${trace.name}")
+        val unit = compose.onNodeWithContentDescription("Unit: %", useUnmergedTree = true)
         val toggle = compose.onNodeWithContentDescription("Display mode for ${trace.name} ECU 7E8")
         fun assertHeader() {
-            val (name, question, mode) = listOf(title, help, toggle).map { it.fetchSemanticsNode().boundsInRoot }
-            assertTrue(name.right <= question.left && question.right <= mode.left)
+            val (name, question, badge, mode) = listOf(title, help, unit, toggle).map { it.fetchSemanticsNode().boundsInRoot }
+            assertTrue(name.right <= question.left && question.right <= badge.left && badge.right <= mode.left)
             assertEquals(name.center.y, question.center.y, 1f)
-            assertEquals(question.center.y, mode.center.y, 1f)
+            assertEquals(question.center.y, badge.center.y, 1f)
+            assertEquals(badge.center.y, mode.center.y, 1f)
             compose.onAllNodes(isToggleable()).assertCountEquals(1)
         }
         assertHeader()
@@ -214,7 +216,7 @@ class ObdMetricsLayoutDeviceTest {
     }
 
     @Test fun metricTypesUseFullWidthDiagnosticRowsWithScalableLabels() {
-        var page by mutableStateOf(ObdMetricPage.SELECTED)
+        var page by mutableStateOf(ObdMetricPage.WARMUP)
         var fontScale by mutableStateOf(1f)
         compose.setContent {
             val density = LocalDensity.current
@@ -222,14 +224,14 @@ class ObdMetricsLayoutDeviceTest {
                 FixtureTheme { Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(12.dp)) {
                         if (LocalConfiguration.current.smallestScreenWidthDp < TABLET_MIN_WIDTH_DP)
-                            PhoneMetricNavigation(page, { page = it }, null)
-                        else TabletMetricNavigation(page, { page = it }, null)
+                            PhoneMetricNavigation(page) { page = it }
+                        else TabletMetricNavigation(page) { page = it }
                     }
                 } }
             }
         }
         capture("metric-type-buttons")
-        val rowWidth = compose.onNodeWithText("Selected metrics").fetchSemanticsNode().size.width
+        val rowWidth = compose.onNodeWithText("Warm-up").fetchSemanticsNode().size.width
         for (scale in listOf(1f, 1.3f, 2f)) {
             compose.runOnIdle { fontScale = scale }
             ObdMetricPage.entries.forEach { option ->

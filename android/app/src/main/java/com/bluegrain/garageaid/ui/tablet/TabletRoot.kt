@@ -164,6 +164,7 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                 onBack = workspaceUp.action ?: if(page != "home" || setting != null) ({ navigateUp(savedPages::removeState) }) else null,
                 pinned = pinned, onPin = { pinned = it },
                 title = workspaceTitles.title,
+                titleAction = workspaceTitles.titleAction,
             ) {
                 workspaceTitles.filter?.let { RecordFilterButton(it) }
                 if(aiEnabled) VoiceToolbarButton(state, { if(state.running && !state.textOnly && state.mode == ListeningMode.AWAKE) command("${prefs.helperName}, sleep") else if(state.running && !state.textOnly) command("${prefs.helperName}, wake up") else { queuedCommand = "${prefs.helperName}, wake up"; if(state.textOnly) stopThen(PendingStopAction(prefs.accountKey, "voice")) else requestStart() } }, enabled = captureMode.isBlank())

@@ -18,6 +18,37 @@ internal class ObdMetricPreferences(context: Context, account: String) {
         ObdMetricsModel.selection((0 until array.length()).map { array.getString(it) }).toSet()
     }.getOrDefault(emptySet())
     fun saveGraphs(graphs: Set<String>) { data.edit().putString("graphs", JSONArray(graphs.toList()).toString()).apply() }
+    fun warmupGraph() = data.getBoolean("warmup_graph", true)
+    fun saveWarmupGraph(graph: Boolean) { data.edit().putBoolean("warmup_graph", graph).apply() }
+
+    fun layouts(): List<ObdMetricLayout> = runCatching {
+        val saved = data.getString("layouts", null)
+        if (saved == null) {
+            val legacySelection = selection()
+            val migrated = if (data.contains("selection") && legacySelection.isNotEmpty()) {
+                listOf(ObdMetricLayout("migrated", "My metrics", legacySelection, graphs().intersect(legacySelection.toSet())))
+            } else emptyList()
+            saveLayouts(migrated)
+            return migrated
+        }
+        val array = JSONArray(saved)
+        (0 until array.length()).map { index ->
+            val layout = array.getJSONObject(index)
+            val requests = layout.getJSONArray("requests")
+            val graphs = layout.getJSONArray("graphs")
+            ObdMetricLayout(layout.getString("id"), layout.getString("name"),
+                ObdMetricsModel.selection((0 until requests.length()).map(requests::getString)),
+                ObdMetricsModel.selection((0 until graphs.length()).map(graphs::getString)).toSet())
+        }
+    }.getOrDefault(emptyList())
+
+    fun saveLayouts(layouts: List<ObdMetricLayout>) {
+        val saved = layouts.map { layout ->
+            JSONObject().put("id", layout.id).put("name", layout.name)
+                .put("requests", JSONArray(layout.requests)).put("graphs", JSONArray(layout.graphs.toList()))
+        }
+        data.edit().putString("layouts", JSONArray(saved).toString()).apply()
+    }
     fun lastSession() = data.getString("session", "").orEmpty()
     fun saveSession(id: String) { data.edit().putString("session", id).apply() }
     fun context(): JSONObject = JSONObject().put("ordered_requests",JSONArray(selection())).put("graph_requests",JSONArray(graphs().toList()))
