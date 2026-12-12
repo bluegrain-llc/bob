@@ -731,6 +731,7 @@ class UiFilesystemDeviceTest {
         val id = UUID.randomUUID().toString()
         val saved = By.desc("Open saved video").pkg(context.packageName)
         try {
+            PhoneActivities.report(context, prefs.accountKey, PhoneActivity.VIDEO, id, ActivityPhase.RECORDING)
             PhoneActivities.report(context, prefs.accountKey, PhoneActivity.VIDEO, id, ActivityPhase.SAVED)
             val item = PhoneActivities.snapshot(context, prefs.accountKey).single { it.kind == PhoneActivity.VIDEO }
             instrumentation.runOnMainSync { activity.openActivity(item) }
