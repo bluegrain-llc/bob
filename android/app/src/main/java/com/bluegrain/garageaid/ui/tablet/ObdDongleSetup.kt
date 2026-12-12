@@ -10,6 +10,7 @@ import org.json.JSONObject
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
@@ -195,7 +196,6 @@ import androidx.compose.ui.unit.Dp
 
 @Composable internal fun ObdDongleSetup(
     prefs: GarageAidPreferences, connection: ObdConnectionState, close: () -> Unit, readings: () -> Unit,
-    openBluetooth: (() -> Unit)? = null,
     workshop: Boolean = false,
     onRegistrationRemoved: () -> Unit = {},
 ) {
@@ -504,19 +504,29 @@ import androidx.compose.ui.unit.Dp
                                 SettingRow(R.drawable.ui_edit, if (d.transport == "udp") "IPv4 address and UDP port" else "IPv4 address and TCP port", d.connectionIdentity(), { go(DonglePage.ENDPOINT) })
                             }
                             else -> {
-                                SettingRow(R.drawable.ui_bluetooth, "Selected adapter", d.adapter, { go(DonglePage.DEVICES) })
-                                SettingRow(R.drawable.ui_edit, "Bluetooth address", d.address, { go(DonglePage.ADDRESS) })
+                                val adapterDetails = if (BluetoothReadiness.validAddress(d.address)) {
+                                    Modifier.uiHelp("Choose the Bluetooth adapter. ${d.adapter} · Bluetooth address ${d.address}.")
+                                } else Modifier
+                                SettingRow(R.drawable.ui_bluetooth, "Selected adapter", d.adapter, { go(DonglePage.DEVICES) },
+                                    modifier = adapterDetails)
                                 BluetoothAccessRow(available)
-                                if (openBluetooth != null) SettingRow(R.drawable.ui_bluetooth, "Bluetooth connection", "", openBluetooth, available)
                             }
                         }
-                        DongleDisclosure("Supported profile") { Detail(when (d.transport) {
+                        var packageExpanded by rememberSaveable { mutableStateOf(false) }
+                        SettingRowContent(icon = R.drawable.ui_devices, title = "Device package", value = "",
+                            modifier = Modifier.uiNavigates(safeLink = true)
+                                .semantics { stateDescription = if (packageExpanded) "Expanded" else "Collapsed" }
+                                .clickable(role = Role.Button) { packageExpanded = !packageExpanded }) {
+                            GarageAidIcon(R.drawable.ui_arrow, modifier = Modifier.size(18.dp)
+                                .rotate(if (packageExpanded) 270f else 90f))
+                        }
+                        if (packageExpanded) Detail(when (d.transport) {
                             "usb" -> "FTDI 0403:6001 or 0403:6015, one vendor serial interface and matching 64-byte bulk endpoints. Fixed 8N1, no flow control. Cameras, composite devices and other serial chips are unsupported. A bridge match does not verify vehicle support."
                             "tcp" -> "ELM-compatible TCP over the adapter’s Wi-Fi network. Selecting a network is separate from testing vehicle communication."
                             "udp" -> "In WiCAN PRO’s settings, connect the OBD chip to a UDP port. Enter that port and join the adapter’s Wi-Fi here."
                             "ble" -> "OBDLink CX only: FFF0 service, FFF1 notifications and FFF2 writes. Other BLE layouts and J1850 are unsupported."
                             else -> "ELM-compatible Bluetooth Serial Port Profile (SPP). Pair before opening the serial connection. Device names do not prove compatibility."
-                        }) }
+                        })
                     }
                     DonglePage.ADDRESS -> {
                         SetupHeading("Enter the Bluetooth address", "Manual entry does not verify proximity or compatibility.")

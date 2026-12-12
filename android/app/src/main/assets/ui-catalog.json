@@ -64,7 +64,7 @@
     {
       "source": "ui/phone/ObdDongleSetup.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 43
+      "widgets": 42
     },
     {
       "source": "ui/phone/ObdEvidence.kt",
@@ -234,7 +234,7 @@
     {
       "source": "ui/tablet/ObdDongleSetup.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 43
+      "widgets": 42
     },
     {
       "source": "ui/tablet/ObdEvidence.kt",
@@ -2653,7 +2653,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/adapter/definitions/phone/obddonglesetup/selected-adapter~606d8fdf7803",
+      "path": "/diagnostics/adapter/definitions/phone/obddonglesetup/selected-adapter~7be1f72be439",
       "name": "Selected adapter",
       "type": "definition",
       "widget_type": "button",
@@ -2661,33 +2661,20 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ui/phone/ObdDongleSetup.kt",
-      "definition_id": "606d8fdf7803",
+      "definition_id": "7be1f72be439",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/diagnostics/adapter/definitions/phone/obddonglesetup/bluetooth-address~64b1dd662292",
-      "name": "Bluetooth address",
+      "path": "/diagnostics/adapter/definitions/phone/obddonglesetup/device-package~c434fe245856",
+      "name": "Device package",
       "type": "definition",
       "widget_type": "button",
-      "description": "Bluetooth address. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "description": "Device package. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ui/phone/ObdDongleSetup.kt",
-      "definition_id": "64b1dd662292",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/adapter/definitions/phone/obddonglesetup/bluetooth-connection~e84b409bfe4f",
-      "name": "Bluetooth connection",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Bluetooth connection. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "ui/phone/ObdDongleSetup.kt",
-      "definition_id": "e84b409bfe4f",
+      "definition_id": "c434fe245856",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -5591,7 +5578,7 @@
       "family": "phone"
     },
     {
-      "path": "/home/definitions/phone/garageaidscreen/finish~2f357e062565",
+      "path": "/home/definitions/phone/garageaidscreen/finish~fc3749c6dfc7",
       "name": "Finish",
       "type": "definition",
       "widget_type": "container",
@@ -5599,7 +5586,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "2f357e062565",
+      "definition_id": "fc3749c6dfc7",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -11441,7 +11428,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/adapter/definitions/tablet/obddonglesetup/selected-adapter~606d8fdf7803",
+      "path": "/diagnostics/adapter/definitions/tablet/obddonglesetup/selected-adapter~7be1f72be439",
       "name": "Selected adapter",
       "type": "definition",
       "widget_type": "button",
@@ -11449,33 +11436,20 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ui/tablet/ObdDongleSetup.kt",
-      "definition_id": "606d8fdf7803",
+      "definition_id": "7be1f72be439",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/adapter/definitions/tablet/obddonglesetup/bluetooth-address~64b1dd662292",
-      "name": "Bluetooth address",
+      "path": "/diagnostics/adapter/definitions/tablet/obddonglesetup/device-package~c434fe245856",
+      "name": "Device package",
       "type": "definition",
       "widget_type": "button",
-      "description": "Bluetooth address. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "description": "Device package. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ui/tablet/ObdDongleSetup.kt",
-      "definition_id": "64b1dd662292",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/adapter/definitions/tablet/obddonglesetup/bluetooth-connection~e84b409bfe4f",
-      "name": "Bluetooth connection",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Bluetooth connection. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "ui/tablet/ObdDongleSetup.kt",
-      "definition_id": "e84b409bfe4f",
+      "definition_id": "c434fe245856",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },

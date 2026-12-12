@@ -20,7 +20,7 @@ import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 
 @Composable internal fun ObdSettings(prefs: GarageAidPreferences, dismiss: () -> Unit, openVehicles: () -> Unit,
-    openBluetooth: (() -> Unit)? = null, registryRequested: Boolean = false,
+    registryRequested: Boolean = false,
     consumeRegistryRequest: () -> Unit = {}) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
@@ -87,7 +87,7 @@ import org.json.JSONObject
             readings = false
         }) { readings = false }
     } else ObdDongleSetup(prefs, connection, { connection.cancel(); if (workshop) adapterOpen = false else dismiss() },
-        { if (selectionLoaded) readings = true }, openBluetooth = openBluetooth, workshop = workshop,
+        { if (selectionLoaded) readings = true }, workshop = workshop,
         onRegistrationRemoved = { connection.cancel(); adapterOpen = false })
 }
 
