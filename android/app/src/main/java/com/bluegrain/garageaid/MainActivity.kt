@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
     internal var selectedVideo by mutableStateOf("")
     private var cameraPermissionPending = false
     private var initialLaunch = true
-    internal var page by mutableStateOf("home")
+    internal var page by mutableStateOf("chat")
     internal var captureMode by mutableStateOf("")
     internal var pageHistory by mutableStateOf<List<String>>(emptyList())
     private var pendingFileAccount: String? = null
@@ -380,7 +380,7 @@ class MainActivity : ComponentActivity() {
         if (typing) { typing = false; return }
         val previous = AppViewPolicy.previousPage(prefs.appView, usesPhoneActivities(), pageHistory)
         val origin = pageOrigins[previous + 1]
-        page = pageHistory.getOrNull(previous) ?: "home"
+        page = pageHistory.getOrNull(previous) ?: if (page == "home") "chat" else "home"
         trimHistory(previous.coerceAtLeast(0))
         setting = origin?.setting
         typing = origin?.typing ?: false
@@ -401,8 +401,11 @@ class MainActivity : ComponentActivity() {
 
     internal fun navigateUp(removeSavedPage: (String) -> Unit) {
         if (setting == "limits") { closePreference(); return }
-        val parent = if (setting == null && page == "metrics" && metricSession != null) "metrics"
-            else workspaceParent(setting ?: page) ?: return
+        val parent = when {
+            setting == null && page == "metrics" && metricSession != null -> "metrics"
+            setting == null && page == "sessions" && pageHistory.lastOrNull() == "chat" -> "chat"
+            else -> workspaceParent(setting ?: page) ?: return
+        }
         if (setting != null) {
             closePreference()
             if (page == parent) return
@@ -430,6 +433,17 @@ class MainActivity : ComponentActivity() {
             command(text)
         }
     }
+    internal fun toggleConversationVoice() {
+        val state = GarageAidRuntime.state.value
+        when {
+            state.running && !state.textOnly && state.mode == ListeningMode.AWAKE -> command("${prefs.helperName}, sleep")
+            state.running && !state.textOnly -> command("${prefs.helperName}, wake up")
+            else -> {
+                queuedCommand = "${prefs.helperName}, wake up"
+                if (state.textOnly) stopThen(PendingStopAction(prefs.accountKey, "voice")) else requestStart()
+            }
+        }
+    }
     internal fun createDialog(title: String) {
         val id = LocalLibrary(this, prefs).use { library ->
             library.newSession(title.trim().ifBlank { "New dialog" }).id
@@ -443,7 +457,14 @@ class MainActivity : ComponentActivity() {
             GarageAidRuntime.state.update { it.copy(answer = "", transcript = "", pendingConfirmation = false, recovery = null) }
             refreshFiles()
         }
-        navigate("dialog")
+        openSelectedConversationPage()
+    }
+    internal fun openSelectedConversationPage() {
+        when {
+            page == "chat" -> Unit
+            page == "sessions" && pageHistory.lastOrNull() == "chat" -> goBack()
+            else -> navigate("dialog")
+        }
     }
     internal fun railAction(action: String) {
         when (action) {
@@ -499,7 +520,16 @@ class MainActivity : ComponentActivity() {
     }
     internal fun openSavedDialog(id: String) {
         if(GarageAidRuntime.state.value.running) startService(Intent(this,GarageAidService::class.java).setAction(GarageAidService.OPEN_DIALOG).putExtra("session",id))
-        else LocalLibrary(this,prefs).use { library -> library.index.session(id)?.let { prefs.selectedDialog = id; prefs.selectionRevision += 1; refreshFiles() } }
+        else LocalLibrary(this, prefs).use { library ->
+            if (library.index.session(id) != null) {
+                if (prefs.selectedDialog != id) {
+                    GarageAidRuntime.state.update { it.copy(answer = "", transcript = "", pendingConfirmation = false, recovery = null) }
+                }
+                prefs.selectedDialog = id
+                prefs.selectionRevision += 1
+                refreshFiles()
+            }
+        }
     }
     internal fun sourceLabel(id: String): String = when {
         id.isEmpty() -> "Disabled"

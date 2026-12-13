@@ -18,7 +18,7 @@ internal object AppViewPolicy {
     private val workshopPaths = setOf("/clients", "/worklog", "/adapters", "/diagnostics/adapter/registered")
     private val phoneRoutes = setOf("obd-bluetooth", "settings-activities")
     private val navigation = setOf(
-        "home", "vehicles", "diagnostics", "metrics", "saved-scans", "obd-connection",
+        "chat", "home", "vehicles", "diagnostics", "metrics", "saved-scans", "obd-connection",
         "library", "sessions", "capture", "configuration", "clients", "worklog", "tools",
     )
 
@@ -31,7 +31,8 @@ internal object AppViewPolicy {
 
     fun restoredRoute(view: AppView?, route: String?, phone: Boolean): String = when {
         route == "adapters" -> if (routeAllowed(view, route)) "obd-connection" else "diagnostics"
-        route == null || route == "media" || !routeAllowed(view, route) -> "home"
+        route == null -> "chat"
+        route == "media" || !routeAllowed(view, route) -> "home"
         !phone && route in phoneRoutes ->
             workspaceParent(route) ?: "home"
         else -> route

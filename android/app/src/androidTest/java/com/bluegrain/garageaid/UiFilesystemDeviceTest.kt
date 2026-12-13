@@ -138,6 +138,11 @@ class UiFilesystemDeviceTest {
             InstrumentationRegistry.getArguments().getString("appStorageScreenshot")?.let { prefs.appearance = it }
             GarageAidRuntime.state.value = GarageAidState(needsResume=true)
             activity = instrumentation.startActivitySync(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as MainActivity
+            await { UiFilesystem.summary(prefs).getString("current_path") == "/chat" }
+            val chatMenu = device.wait(Until.findObject(By.desc("Chat menu")), 5000) ?: error("Chat menu is missing")
+            chatMenu.click()
+            val garage = device.wait(Until.findObject(By.text("Garage")), 5000) ?: error("Garage is missing from the chat menu")
+            garage.click()
             await { UiFilesystem.summary(prefs).getString("current_path") == "/home" }
             if (failFirstUiProbe) {
                 await { GarageAidRuntime.state.value.status.startsWith("UI assistance could not verify") }

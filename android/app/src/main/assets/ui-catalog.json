@@ -27,6 +27,11 @@
       "widgets": 19
     },
     {
+      "source": "ui/phone/ChatWorkspace.kt",
+      "page": "/chat",
+      "widgets": 11
+    },
+    {
       "source": "ui/phone/DeviceAccessUi.kt",
       "page": "/shared",
       "widgets": 3
@@ -49,7 +54,7 @@
     {
       "source": "ui/phone/GarageAidUi.kt",
       "page": "/shared",
-      "widgets": 26
+      "widgets": 27
     },
     {
       "source": "ui/phone/MediaCaptureUi.kt",
@@ -197,6 +202,11 @@
       "widgets": 19
     },
     {
+      "source": "ui/tablet/ChatWorkspace.kt",
+      "page": "/chat",
+      "widgets": 11
+    },
+    {
       "source": "ui/tablet/DeviceAccessUi.kt",
       "page": "/shared",
       "widgets": 3
@@ -219,7 +229,7 @@
     {
       "source": "ui/tablet/GarageAidUi.kt",
       "page": "/shared",
-      "widgets": 26
+      "widgets": 27
     },
     {
       "source": "ui/tablet/MediaCaptureUi.kt",
@@ -1236,6 +1246,149 @@
       "family": "phone"
     },
     {
+      "path": "/chat/definitions/phone/chattopbar/chat-menu~c8084c77dcb3",
+      "name": "Chat menu",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Chat menu. Native button in ChatTopBar; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/phone/ChatWorkspace.kt",
+      "definition_id": "c8084c77dcb3",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/chat/definitions/phone/chattopbar/garageaid~351c833b2703",
+      "name": "GarageAid",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "GarageAid. Native text in ChatTopBar; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/phone/ChatWorkspace.kt",
+      "definition_id": "351c833b2703",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/chat/definitions/phone/chatmenu/new-chat~955c29c44f77",
+      "name": "New chat",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Create an empty local conversation.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/phone/ChatWorkspace.kt",
+      "definition_id": "955c29c44f77",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/chat/definitions/phone/chatmenu/new-chat~0b31698ee275",
+      "name": "New chat",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "New chat. Native text in ChatMenu; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/phone/ChatWorkspace.kt",
+      "definition_id": "0b31698ee275",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/chat/definitions/phone/chatmenu/close-chat-menu~2903192a5f02",
+      "name": "Close chat menu",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Close chat menu. Native button in ChatMenu; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/phone/ChatWorkspace.kt",
+      "definition_id": "2903192a5f02",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/chat/definitions/phone/chatmenu/garage~c4bc6b49f114",
+      "name": "Garage",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Garage. Native button in ChatMenu; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/phone/ChatWorkspace.kt",
+      "definition_id": "c4bc6b49f114",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/chat/definitions/phone/chatmenu/garage~ea1d2f3177ff",
+      "name": "Garage",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Garage. Native text in ChatMenu; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/phone/ChatWorkspace.kt",
+      "definition_id": "ea1d2f3177ff",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/chat/definitions/phone/chatmenu/conversation-history~3c07a336dbb8",
+      "name": "Conversation history",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Conversation history. Native button in ChatMenu; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/phone/ChatWorkspace.kt",
+      "definition_id": "3c07a336dbb8",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/chat/definitions/phone/chatmenu/conversation-history~f57271c46892",
+      "name": "Conversation history",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Conversation history. Native text in ChatMenu; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/phone/ChatWorkspace.kt",
+      "definition_id": "f57271c46892",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/chat/definitions/phone/chatmenu/no-saved-conversations~b303c90108dc",
+      "name": "No saved conversations",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No saved conversations. Native text in ChatMenu; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/phone/ChatWorkspace.kt",
+      "definition_id": "b303c90108dc",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/chat/definitions/phone/chatworkspace/attach-files~809c2f3d9ae3",
+      "name": "Attach files",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Choose local files to attach to the next question.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/phone/ChatWorkspace.kt",
+      "definition_id": "809c2f3d9ae3",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
       "path": "/shared/definitions/phone/cameraaccessrow/usb-camera~d425b5a1326b",
       "name": "USB camera",
       "type": "definition",
@@ -1362,6 +1515,19 @@
       "mounted": false,
       "source": "ui/phone/GarageAidUi.kt",
       "definition_id": "04f61dd714e5",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/library/conversation/definitions/phone/conversation/what-are-we-working-on~944f1e927c8c",
+      "name": "What are we working on?",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "What are we working on?. Native text in Conversation; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversation",
+      "mounted": false,
+      "source": "ui/phone/GarageAidUi.kt",
+      "definition_id": "944f1e927c8c",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -5578,7 +5744,7 @@
       "family": "phone"
     },
     {
-      "path": "/home/definitions/phone/garageaidscreen/finish~a073c9c6ea3a",
+      "path": "/home/definitions/phone/garageaidscreen/finish~3bbcf0298963",
       "name": "Finish",
       "type": "definition",
       "widget_type": "container",
@@ -5586,7 +5752,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "a073c9c6ea3a",
+      "definition_id": "3bbcf0298963",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -10089,6 +10255,149 @@
       "family": "tablet"
     },
     {
+      "path": "/chat/definitions/tablet/chattopbar/chat-menu~c8084c77dcb3",
+      "name": "Chat menu",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Chat menu. Native button in ChatTopBar; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/tablet/ChatWorkspace.kt",
+      "definition_id": "c8084c77dcb3",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/chat/definitions/tablet/chattopbar/garageaid~351c833b2703",
+      "name": "GarageAid",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "GarageAid. Native text in ChatTopBar; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/tablet/ChatWorkspace.kt",
+      "definition_id": "351c833b2703",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/chat/definitions/tablet/chatmenu/new-chat~955c29c44f77",
+      "name": "New chat",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Create an empty local conversation.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/tablet/ChatWorkspace.kt",
+      "definition_id": "955c29c44f77",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/chat/definitions/tablet/chatmenu/new-chat~0b31698ee275",
+      "name": "New chat",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "New chat. Native text in ChatMenu; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/tablet/ChatWorkspace.kt",
+      "definition_id": "0b31698ee275",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/chat/definitions/tablet/chatmenu/close-chat-menu~2903192a5f02",
+      "name": "Close chat menu",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Close chat menu. Native button in ChatMenu; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/tablet/ChatWorkspace.kt",
+      "definition_id": "2903192a5f02",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/chat/definitions/tablet/chatmenu/garage~c4bc6b49f114",
+      "name": "Garage",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Garage. Native button in ChatMenu; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/tablet/ChatWorkspace.kt",
+      "definition_id": "c4bc6b49f114",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/chat/definitions/tablet/chatmenu/garage~ea1d2f3177ff",
+      "name": "Garage",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Garage. Native text in ChatMenu; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/tablet/ChatWorkspace.kt",
+      "definition_id": "ea1d2f3177ff",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/chat/definitions/tablet/chatmenu/conversation-history~3c07a336dbb8",
+      "name": "Conversation history",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Conversation history. Native button in ChatMenu; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/tablet/ChatWorkspace.kt",
+      "definition_id": "3c07a336dbb8",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/chat/definitions/tablet/chatmenu/conversation-history~f57271c46892",
+      "name": "Conversation history",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Conversation history. Native text in ChatMenu; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/tablet/ChatWorkspace.kt",
+      "definition_id": "f57271c46892",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/chat/definitions/tablet/chatmenu/no-saved-conversations~b303c90108dc",
+      "name": "No saved conversations",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "No saved conversations. Native text in ChatMenu; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/tablet/ChatWorkspace.kt",
+      "definition_id": "b303c90108dc",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/chat/definitions/tablet/chatworkspace/attach-files~809c2f3d9ae3",
+      "name": "Attach files",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Choose local files to attach to the next question.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/tablet/ChatWorkspace.kt",
+      "definition_id": "809c2f3d9ae3",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
       "path": "/shared/definitions/tablet/cameraaccessrow/usb-camera~d425b5a1326b",
       "name": "USB camera",
       "type": "definition",
@@ -10215,6 +10524,19 @@
       "mounted": false,
       "source": "ui/tablet/GarageAidUi.kt",
       "definition_id": "04f61dd714e5",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/library/conversation/definitions/tablet/conversation/what-are-we-working-on~944f1e927c8c",
+      "name": "What are we working on?",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "What are we working on?. Native text in Conversation; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/library/conversation",
+      "mounted": false,
+      "source": "ui/tablet/GarageAidUi.kt",
+      "definition_id": "944f1e927c8c",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -15497,7 +15819,7 @@
       "family": "tablet"
     },
     {
-      "path": "/home/definitions/tablet/garageaidscreen/finish~743146231be8",
+      "path": "/home/definitions/tablet/garageaidscreen/finish~52d5b9116c0e",
       "name": "Finish",
       "type": "definition",
       "widget_type": "container",
@@ -15505,7 +15827,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "743146231be8",
+      "definition_id": "52d5b9116c0e",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },

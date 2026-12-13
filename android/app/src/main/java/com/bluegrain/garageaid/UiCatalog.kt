@@ -13,7 +13,8 @@ internal object UiCatalog {
     const val CONNECTION_STATUS = "Connection status"
 
     val pages = listOf(
-        UiPage("/home", HOME, "Home. Resume work and open cars, diagnostics, capture and saved work.", "home"),
+        UiPage("/chat", "Chat", "Read the current chat, ask a question, or open the Garage.", "chat"),
+        UiPage("/home", HOME, "Garage. Resume work and open cars, diagnostics, capture and saved work.", "home"),
         UiPage("/cars", "Cars", "Choose a car, add or edit its profile, review VIN, files and knowledge.", "vehicles"),
         UiPage("/diagnostics", "Diagnostics", "Read, monitor and review vehicle evidence. Opening starts no vehicle read.", "diagnostics"),
         UiPage("/diagnostics/metrics", METRICS, "Select measurements, inspect live graphs and retained history, and manage recording.", "metrics"),
@@ -56,7 +57,7 @@ internal object UiCatalog {
         pages.firstOrNull { it.setting == setting && it.setting.isNotEmpty() }
         else pages.firstOrNull { it.route == (if (route == "activity-metrics") "metrics" else route) && it.route.isNotEmpty() }
     fun navigationNames(page: UiPage): List<String> = listOf(page.name) + when (page.path) {
-        "/home" -> listOf("Home")
+        "/home" -> listOf("Home", "Garage")
         "/cars" -> listOf("Vehicles", "Car list")
         "/settings" -> listOf("Configuration")
         "/devices" -> listOf("Camera settings")

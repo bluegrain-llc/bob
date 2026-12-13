@@ -37,6 +37,10 @@ class WorkbenchDeviceTest {
         assertTrue("Control must be enabled: $text", target.wait(Until.enabled(true), 8000))
         target.click(); device.waitForIdle()
     }
+    private fun tapChatMenuItem(label: String) {
+        tap("Chat menu")
+        tap(label)
+    }
     private fun field(label: String, value: String) {
         val control = node(By.clazz("android.widget.EditText").hasDescendant(By.desc(label)))
         control.click(); control.text = value
@@ -60,7 +64,12 @@ class WorkbenchDeviceTest {
         assertTrue(captured)
         device.dumpWindowHierarchy(File(dir, "$variant-$name.xml"))
     }
-    private fun fixture(paid: Boolean = false, view: AppView? = null, block: (GarageAidPreferences) -> Unit) {
+    private fun fixture(
+        paid: Boolean = false,
+        view: AppView? = null,
+        serverUrl: String = "http://127.0.0.1:19891",
+        block: (GarageAidPreferences) -> Unit,
+    ) {
         val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
         val previous = storage.all.toMap()
         val runtime = GarageAidRuntime.state.value
@@ -69,7 +78,7 @@ class WorkbenchDeviceTest {
         try {
             storage.edit().clear().commit()
             val prefs = GarageAidPreferences(context)
-            prefs.saveServer("http://127.0.0.1:19891", "workbench-test-${UUID.randomUUID()}")
+            prefs.saveServer(serverUrl, "workbench-test-${UUID.randomUUID()}")
             account = prefs.accountKey
             prefs.aiAccess = paid
             prefs.finishSetup(); prefs.helperName = "Sam"; prefs.setConfiguredCamera("camera:0")
@@ -229,6 +238,7 @@ class WorkbenchDeviceTest {
     @Test fun workshopShowsAgentProgressBelowTheToolbar() = verifyAgentProgress(AppView.WORKSHOP)
 
     private fun verifyAgentProgress(view: AppView) = fixture(paid = true, view = view) { prefs ->
+        tapChatMenuItem("Garage")
         node(By.text(if (view == AppView.PERSONAL) "Cars" else "Clients"))
         val tablet = context.resources.configuration.smallestScreenWidthDp >= 600
         val short = "Checking your service history"
@@ -250,7 +260,7 @@ class WorkbenchDeviceTest {
 
     @Test fun personalAndWorkshopUseRealFormsAndKeepDataAcrossViewSwitches() = fixture { prefs ->
         node(By.text("How will you use GarageAid?")); shot("choose-view")
-        tap("Personal"); node(By.text("Cars")); shot("personal-home")
+        tap("Personal"); tapChatMenuItem("Garage"); node(By.text("Cars")); shot("personal-home")
         assertFalse(device.hasObject(By.text("Talk")))
         navigate("vehicles"); tap("Add car")
         field("Make", "Honda"); field("Model", "Civic"); field("Year", "2020")
@@ -331,14 +341,14 @@ class WorkbenchDeviceTest {
     }
 
     @Test fun focusedHomeKeepsEveryTaskReachableWithoutBottomNavigation() = fixture { prefs ->
-        tap("Workshop")
+        tap("Workshop"); tapChatMenuItem("Garage")
         node(By.text("Clients"))
         node(By.text("GarageAid"))
         assertFalse(device.hasObject(By.text("Home")))
         assertFalse(device.hasObject(By.text("Your workshop.")))
         assertFalse(device.hasObject(By.text("New job")))
         assertFalse(device.hasObject(By.text("Tools")))
-        assertSharedToolbar(back = false)
+        assertSharedToolbar(back = true)
         shot("focused-workshop-home")
         listOf("Clients", "Cars", "Diagnostics", "Capture media", "Worklog", "Library", "Settings").forEach { title ->
             tap(title)
@@ -365,7 +375,7 @@ class WorkbenchDeviceTest {
             shot("focused-${title.lowercase().replace(' ', '-')}")
             node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
             node(By.text("GarageAid"))
-            assertSharedToolbar(back = false)
+            assertSharedToolbar(back = true)
         }
         tap("Settings")
         node(By.text("Settings")); node(By.text("App view"))
@@ -386,7 +396,7 @@ class WorkbenchDeviceTest {
     }
 
     @Test fun sharedPinControlsBackgroundNavigationOnEveryWorkspace() = fixture { prefs ->
-        tap("Personal")
+        tap("Personal"); tapChatMenuItem("Garage")
         node(By.desc("Pin UI")).click(); device.waitForIdle()
         node(By.desc("Unpin UI")); assertTrue(WorkbenchFocus.context(prefs.accountKey).getBoolean("protected"))
         navigate("library", explicit = false)
@@ -404,14 +414,14 @@ class WorkbenchDeviceTest {
     }
 
     @Test fun sharedToolbarBackPreservesNestedFormsAndReturnsFromRecovery() = fixture { prefs ->
-        tap("Personal"); assertSharedToolbar(back = false)
+        tap("Personal"); tapChatMenuItem("Garage"); assertSharedToolbar(back = true)
         tap("Cars"); tap("Add car"); field("Make", "Honda")
         assertSharedToolbar(back = true); shot("toolbar-car-editor")
         node(By.desc("Back").pkg(context.packageName)).click(); device.waitForIdle()
         node(By.text("Cars")); assertSharedToolbar(back = true)
         tap("Resume car draft"); node(By.text("Honda")); assertSharedToolbar(back = true)
         device.pressBack(); node(By.desc("Resume car draft"))
-        device.pressBack(); node(By.text("Diagnostics")); assertSharedToolbar(back = false)
+        device.pressBack(); node(By.text("Diagnostics")); assertSharedToolbar(back = true)
         prefs.appView = AppView.WORKSHOP; navigate("worklog"); tap("New job")
         field("Title / concern", "Retained toolbar draft")
         assertSharedToolbar(back = true)
@@ -442,7 +452,7 @@ class WorkbenchDeviceTest {
     }
 
     @Test fun worklogJobFormProtectsFocusAndPreservesItsDraft() = fixture(true) { prefs ->
-        tap("Workshop"); tap("Worklog"); tap("New job")
+        tap("Workshop"); tapChatMenuItem("Garage"); tap("Worklog"); tap("New job")
         field("Title / concern", "Protected worklog draft")
         val focus = WorkbenchFocus.context(prefs.accountKey)
         assertEquals("worklog",focus.getString("page")); assertEquals("job-form",focus.getString("task")); assertTrue(focus.getBoolean("protected"))
@@ -507,6 +517,106 @@ class WorkbenchDeviceTest {
         prefs.appView = AppView.WORKSHOP; navigate("worklog"); node(By.text(job.title))
         assertEquals(1, store.load().clients.size); assertEquals(1, store.load().jobs.size)
         shot("workshop-retained-after-personal")
+    }
+
+    @Test fun chatOpensGarageAndKeepsTheConversationInBothViews() {
+        okhttp3.mockwebserver.MockWebServer().use { server ->
+            server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest) =
+                    okhttp3.mockwebserver.MockResponse().setBody(when (request.path) {
+                        "/v1/access" -> """{"ai":true}"""
+                        "/v1/ui" -> """{"tool":"app.ui","protocol":1,"enabled":true,"operations":["list","read","search","open","point","act"]}"""
+                        else -> "{}"
+                    })
+            }
+            server.start()
+            for (view in AppView.entries) fixture(paid = true, view = view, serverUrl = server.url("/").toString()) { prefs ->
+                val mode = view.name.lowercase()
+                val field = By.clazz("android.widget.EditText")
+                val empty = By.text("What are we working on?")
+                node(empty)
+                val attach = node(By.desc("Attach files")).visibleBounds
+                val menuButton = node(By.desc("Chat menu")).visibleBounds
+                val voice = node(By.desc("Talk")).visibleBounds
+                val collapsed = node(field).visibleBounds.height()
+                assertTrue(voice.centerX() > device.displayWidth / 2)
+                assertEquals(menuButton.centerY(), voice.centerY())
+                assertEquals(attach.centerY(), node(By.desc("Send question")).visibleBounds.centerY())
+                assertFalse(device.hasObject(By.text("New chat")))
+                assertFalse(device.hasObject(By.text("Garage")))
+
+                val title = "Idle vibration at a stop"
+                val question = "My car shakes at a stop, but smooths out in Neutral. What should I check first?"
+                val reply = "Start by checking what changes between Drive and Neutral. " +
+                    "A rough idle in both gears points toward the engine. A steady idle with more vibration in Drive makes the engine mounts worth inspecting.\n\n" +
+                    "Does it also shake in Reverse?"
+                val session = LocalLibrary(context, prefs).use { library ->
+                    library.newSession("Brakes squeak in reverse")
+                    library.newSession("Battery drain overnight")
+                    library.newSession("Engine fan after shutdown").apply {
+                        closed = true
+                        library.index.save(this)
+                    }
+                    library.newSession("Setup notes fixture", configuration = true)
+                    val item = library.newSession(title)
+                    listOf("user" to question, "assistant" to reply).forEachIndexed { index, (author, body) ->
+                        library.index.save(LibraryDatabase.Message().apply {
+                            id = UUID.randomUUID().toString()
+                            session = item.id
+                            role = author
+                            text = body
+                            created = item.created + index
+                            status = "sent"
+                        })
+                    }
+                    instrumentation.runOnMainSync {
+                        GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(sessions = library.index.sessions())
+                    }
+                    item
+                }
+                tap("Chat menu")
+                val listTop = node(By.text(title)).visibleBounds.top
+                for (action in listOf("New chat", "Garage", "Conversation history")) {
+                    assertTrue(node(By.text(action)).visibleBounds.bottom <= listTop)
+                }
+                node(By.text("Battery drain overnight"))
+                node(By.text("Brakes squeak in reverse"))
+                node(By.text("Engine fan after shutdown"))
+                assertFalse(device.hasObject(By.text("Setup notes fixture")))
+                tap(title)
+                node(By.text(question)); node(By.text(reply))
+                assertEquals("/chat", UiFilesystem.summary(prefs).getString("current_path"))
+                node(field).text = "It also shakes in Reverse."
+                val send = node(By.desc("Send question"))
+                assertTrue(generateSequence(send) { it.parent }.any { it.isClickable && it.isEnabled })
+
+                val multiline = "It also shakes in Reverse.\nIt starts after warming up.\nThe idle stays steady."
+                node(field).click()
+                node(field).text = multiline
+                device.waitForIdle()
+                assertTrue("The focused composer expands for multiline text", node(field).visibleBounds.height() > collapsed)
+                device.pressBack()
+                device.waitForIdle()
+                assertEquals("The composer collapses when the keyboard closes", collapsed, node(field).visibleBounds.height())
+                assertEquals(multiline, prefs.draft(session.id))
+                node(field).text = "It also shakes in Reverse."
+
+                tap("Chat menu")
+                node(By.text(title))
+                shot("chat-$mode-menu")
+                tap("Garage")
+                node(By.text("Cars"))
+                assertEquals(view == AppView.WORKSHOP, device.hasObject(By.text("Clients")))
+                assertEquals(view == AppView.WORKSHOP, device.hasObject(By.text("Worklog")))
+                device.pressBack()
+                assertEquals("It also shakes in Reverse.", node(field).text)
+                tapChatMenuItem("New chat")
+                node(empty)
+                assertFalse(device.hasObject(By.text(question)))
+                assertEquals("It also shakes in Reverse.", prefs.draft(session.id))
+                assertFalse(GarageAidRuntime.state.value.running)
+            }
+        }
     }
 
 }
