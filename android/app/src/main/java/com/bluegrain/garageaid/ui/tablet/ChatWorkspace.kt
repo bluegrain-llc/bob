@@ -35,7 +35,7 @@ internal fun ChatTopBar(openMenu: () -> Unit, voiceAction: @Composable () -> Uni
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GarageAidIconButton(R.drawable.ui_menu, "Chat menu", openMenu, modifier = Modifier.uiNavigates())
-        Text("GarageAid", Modifier.weight(1f).semantics { heading() },
+        Text("GarageAid", Modifier.weight(1f).uiName("Chat").semantics { heading() },
             style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         voiceAction()
     }

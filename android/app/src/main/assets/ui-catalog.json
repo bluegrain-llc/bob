@@ -1259,7 +1259,7 @@
       "family": "phone"
     },
     {
-      "path": "/chat/definitions/phone/chattopbar/garageaid~351c833b2703",
+      "path": "/chat/definitions/phone/chattopbar/garageaid~cfcd394345f6",
       "name": "GarageAid",
       "type": "definition",
       "widget_type": "text",
@@ -1267,7 +1267,7 @@
       "open_path": "/chat",
       "mounted": false,
       "source": "ui/phone/ChatWorkspace.kt",
-      "definition_id": "351c833b2703",
+      "definition_id": "cfcd394345f6",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -10268,7 +10268,7 @@
       "family": "tablet"
     },
     {
-      "path": "/chat/definitions/tablet/chattopbar/garageaid~351c833b2703",
+      "path": "/chat/definitions/tablet/chattopbar/garageaid~cfcd394345f6",
       "name": "GarageAid",
       "type": "definition",
       "widget_type": "text",
@@ -10276,7 +10276,7 @@
       "open_path": "/chat",
       "mounted": false,
       "source": "ui/tablet/ChatWorkspace.kt",
-      "definition_id": "351c833b2703",
+      "definition_id": "cfcd394345f6",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
