@@ -1,9 +1,9 @@
 # GarageAid on Google Cloud
 
 One HTTPS hostname serves the backoffice, its vehicle onboarding workspace and
-the app API. Caddy sends `/v1/*` to the main API and serves the browser portal
-and its staff API on the same origin. Staff sign in with Google. The mobile API
-accepts the existing app bearer token.
+the app API. Caddy sends `/v1/*` and `/api/obd/scripts/v1/*` to the main API
+and serves the browser portal and its staff API on the same origin. Staff sign
+in with Google. The mobile API accepts the existing app bearer token.
 
 A Compute Engine VM in `us-central1` runs both services. The app keeps SQLite
 on its attached disk. Cloud SQL holds onboarding state, and a private regional
@@ -51,12 +51,17 @@ GitHub if necessary.
 | `GARAGEAID_WIF_PROVIDER` | Provider resource name printed by provisioning |
 | `GARAGEAID_DEPLOY_SERVICE_ACCOUNT` | `garageaid-deploy@PROJECT.iam.gserviceaccount.com` |
 
-Store the systemd environment bundles as **environment secrets**. Use private
-files outside the repository and send their contents over standard input.
+Store the systemd environment bundles and Google OAuth credentials as
+**environment secrets**. Add the OAuth client ID and secret as individual
+values so they can be rotated without editing the backoffice bundle. For
+command-line uploads, use private files outside the repository and pass their
+contents over standard input.
 
 ```sh
 gh secret set --repo bluegrain-llc/bob --env production GARAGEAID_MAIN_ENV < /private/main.env
 gh secret set --repo bluegrain-llc/bob --env production GARAGEAID_BACKOFFICE_ENV < /private/backoffice.env
+gh secret set --repo bluegrain-llc/bob --env production GARAGEAID_GOOGLE_CLIENT_ID < /private/google-client-id
+gh secret set --repo bluegrain-llc/bob --env production GARAGEAID_GOOGLE_CLIENT_SECRET < /private/google-client-secret
 ```
 
 Use systemd `EnvironmentFile` syntax with one assignment per line. Use the same
@@ -69,7 +74,8 @@ random `BACKOFFICE_CONSUMER_KEY` of at least 32 characters in both bundles.
 | Both | `GEMINI_API_KEY` | Server-side Gemini key for the app and AI onboarding. |
 | Both | `BACKOFFICE_CONSUMER_KEY` | Shared key for the two loopback services. |
 | `GARAGEAID_BACKOFFICE_ENV` | `BACKOFFICE_DATABASE_URL` | `"host=127.0.0.1 port=5432 dbname=garageaid_backoffice user=garageaid_app password=GENERATED_PASSWORD"`. |
-| `GARAGEAID_BACKOFFICE_ENV` | `BACKOFFICE_GOOGLE_CLIENT_ID`, `BACKOFFICE_GOOGLE_CLIENT_SECRET` | Google OAuth Web application credentials. |
+| `GARAGEAID_GOOGLE_CLIENT_ID` | `BACKOFFICE_GOOGLE_CLIENT_ID` | Google OAuth Web application client ID. |
+| `GARAGEAID_GOOGLE_CLIENT_SECRET` | `BACKOFFICE_GOOGLE_CLIENT_SECRET` | Google OAuth Web application client secret. |
 | `GARAGEAID_BACKOFFICE_ENV` | `BACKOFFICE_STAFF` | Quoted JSON map of Google subjects to role arrays, for example `'{"GOOGLE_SUB":["admin"]}'`. |
 | `GARAGEAID_BACKOFFICE_ENV` | `BACKOFFICE_RAW_BUCKET` | The provisioned bucket name without `gs://`. |
 | `GARAGEAID_BACKOFFICE_ENV` | `BACKOFFICE_GEMINI_MODEL` | Optional model override for AI stage selection. |

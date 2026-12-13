@@ -98,10 +98,13 @@ jobs:
           DEPLOY_ACCOUNT: ${{ vars.GARAGEAID_DEPLOY_SERVICE_ACCOUNT }}
           GARAGEAID_MAIN_ENV: ${{ secrets.GARAGEAID_MAIN_ENV }}
           GARAGEAID_BACKOFFICE_ENV: ${{ secrets.GARAGEAID_BACKOFFICE_ENV }}
+          GARAGEAID_GOOGLE_CLIENT_ID: ${{ secrets.GARAGEAID_GOOGLE_CLIENT_ID }}
+          GARAGEAID_GOOGLE_CLIENT_SECRET: ${{ secrets.GARAGEAID_GOOGLE_CLIENT_SECRET }}
         run: |
           set +x
           missing=false
-          for name in PROJECT ZONE INSTANCE WIF_PROVIDER DEPLOY_ACCOUNT GARAGEAID_MAIN_ENV GARAGEAID_BACKOFFICE_ENV; do
+          for name in PROJECT ZONE INSTANCE WIF_PROVIDER DEPLOY_ACCOUNT \
+            GARAGEAID_MAIN_ENV GARAGEAID_BACKOFFICE_ENV GARAGEAID_GOOGLE_CLIENT_ID GARAGEAID_GOOGLE_CLIENT_SECRET; do
             if [[ -z ${!name} ]]; then
               echo "::error::Missing production configuration for $name"
               missing=true
@@ -121,4 +124,6 @@ jobs:
         env:
           GARAGEAID_MAIN_ENV: ${{ secrets.GARAGEAID_MAIN_ENV }}
           GARAGEAID_BACKOFFICE_ENV: ${{ secrets.GARAGEAID_BACKOFFICE_ENV }}
+          GARAGEAID_GOOGLE_CLIENT_ID: ${{ secrets.GARAGEAID_GOOGLE_CLIENT_ID }}
+          GARAGEAID_GOOGLE_CLIENT_SECRET: ${{ secrets.GARAGEAID_GOOGLE_CLIENT_SECRET }}
         run: bash deploy/gcp/deploy-release.sh garageaid.tar.gz
