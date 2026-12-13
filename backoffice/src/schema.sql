@@ -64,3 +64,45 @@ CREATE TABLE IF NOT EXISTS audit (
   target text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS stage_job_events (
+  seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  run_id text NOT NULL,
+  stage text NOT NULL,
+  event text NOT NULL CHECK (event IN ('queued','running','resumed','review','reviewed','failed','canceled','retried','published')),
+  message text,
+  occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  FOREIGN KEY (run_id, stage) REFERENCES stage_jobs (run_id, stage)
+);
+CREATE INDEX IF NOT EXISTS stage_job_event_history ON stage_job_events (run_id, stage, seq DESC);
+CREATE INDEX IF NOT EXISTS vehicle_run_history ON runs (vehicle_id, created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS vehicle_stage_history ON stage_jobs (vehicle_id, stage, run_id);
+
+CREATE OR REPLACE FUNCTION record_stage_job_event() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  next_event text;
+BEGIN
+  next_event := NEW.status;
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW.status = OLD.status THEN
+      IF NEW.status = 'running' AND NEW.lease IS DISTINCT FROM OLD.lease THEN
+        next_event := 'resumed';
+      ELSIF NEW.status = 'review' AND NEW.result->'accepted' IS DISTINCT FROM OLD.result->'accepted' THEN
+        next_event := 'reviewed';
+      ELSE
+        RETURN NULL;
+      END IF;
+    ELSIF NEW.status = 'queued' THEN
+      next_event := 'retried';
+    END IF;
+  END IF;
+  INSERT INTO stage_job_events (run_id, stage, event, message)
+    VALUES (NEW.run_id, NEW.stage, next_event,
+      CASE WHEN next_event = 'failed' THEN NEW.result->>'error' END);
+  RETURN NULL;
+END
+$$;
+
+CREATE OR REPLACE TRIGGER stage_job_state_change
+  AFTER INSERT OR UPDATE ON stage_jobs
+  FOR EACH ROW EXECUTE FUNCTION record_stage_job_event();

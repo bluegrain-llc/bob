@@ -48,14 +48,16 @@ let sources = {};
 const state = {
   page:"detail", vehicle:"traverse", stage:"wiring", filter:"all", inspectMobile:false,
   vehicles:[], runs:[], staff:null, local:false, ai:false, raw:false,
-  listQuery:"", type:"all", sourceFilter:"all", onlyVehicle:""
+  listQuery:"", type:"all", sourceFilter:"all", onlyVehicle:"", progress:null, progressError:""
 };
 let toastTimer;
 let dialogStart;
+let progressRead=0;
+let busy=0;
 const vehicle = () => state.vehicles.find(record=>record.id===state.vehicle);
 const vehicleLabel = record => [record.year,record.make,record.model].join(" ");
 const releaseLabel = record => record.release ? "Release "+record.release : "Not published";
-const stagesFor = record => record.stages;
+const stagesFor = record => state.progress?.vehicle===record.id ? state.progress.stages : record.stages;
 const selectedStage = () => stagesFor(vehicle()).find(stage=>stage.id===state.stage);
 const eligibleIn = (stage, method) => method==="AI" ? stage.can_fetch : stage.can_fetch || stage.manual_sources.length;
 const titleFor = page => page==="detail" ? "Vehicle Information" : nav.find(v=>v[0]===page)?.[2] || "Backoffice";
@@ -64,6 +66,52 @@ const stageName = (id,run) => state.vehicles.find(v=>v.id===run.vehicle)?.stages
 const runLabel = run => run.created+" UTC";
 const runId = run => run.id.slice(0,8);
 const endpoint = (id, stage, action) => "/api/runs/"+encodeURIComponent(id)+"/stages/"+encodeURIComponent(stage)+"/"+action;
+const vehicleRuns = () => state.progress?.vehicle===state.vehicle ? state.progress.runs : state.runs.filter(run=>run.vehicle===state.vehicle);
+const findRun = id => vehicleRuns().find(run=>run.id===id) || state.runs.find(run=>run.id===id);
+const inProgress = job => ["queued","running"].includes(job.status);
+const openJob = job => inProgress(job) || job.status==="review";
+const reviewed = job => Array.isArray(job.result?.accepted);
+const readyToPublish = run => run.jobs.some(job=>job.status==="review") &&
+  run.jobs.every(job=>!inProgress(job) && (job.status!=="review" || reviewed(job)));
+
+function currentWork() {
+  const stages=new Map();
+  for (const run of vehicleRuns()) {
+    for (const job of run.jobs) {
+      const previous=stages.get(job.stage);
+      const newer=previous && ((job.updated || run.created)>(previous.job.updated || previous.run.created) ||
+        ((job.updated || run.created)===(previous.job.updated || previous.run.created) && BigInt(job.event_seq || 0)>BigInt(previous.job.event_seq || 0)));
+      if (!previous || (openJob(job) && !openJob(previous.job)) || (openJob(job)===openJob(previous.job) && newer)) {
+        stages.set(job.stage,{run,job});
+      }
+    }
+  }
+  return stages;
+}
+function jobBadge(run,job) {
+  if(job.status==="published") return badge("verified","Published");
+  if(job.status==="queued") return badge("pending");
+  if(job.status==="review" && readyToPublish(run)) return badge("verified","Ready to publish");
+  if(job.status==="review" && reviewed(job)) return badge("partial","Reviewed");
+  return badge(job.status);
+}
+function stageProgress(stage,work) {
+  if(work) return jobBadge(work.run,work.job);
+  if(state.progress?.vehicle!==state.vehicle) return badge("inactive","Unknown");
+  if(!eligibleIn(stage,"Manual")) return badge("inactive","Unavailable");
+  return badge("inactive","Not started");
+}
+function jobActions(run,job) {
+  const attrs='data-id="'+esc(run.id)+'" data-stage="'+esc(job.stage)+'"';
+  const controls=[];
+  if(job.status==="review") controls.push(button(reviewed(job)?"Inspect review":"Review evidence","review-run",{attrs,style:"small tonal"}));
+  if(job.status==="review" && readyToPublish(run) && can("reviewer")) controls.push(button("Publish release","release",{attrs,style:"small primary"}));
+  if(can("operator") && openJob(job)) controls.push(button("Cancel stage","cancel-stage",{attrs,style:"small"}));
+  if(can("operator") && ["failed","canceled"].includes(job.status) && job.retryable) controls.push(button("Retry stage","retry",{attrs,style:"small tonal"}));
+  controls.push(button("Activity","stage-events",{attrs,icon:"clock",style:"small"}));
+  return '<div class="section-actions job-actions">'+controls.join("")+'</div>';
+}
+
 
 async function request(path, body, binary=false) {
   const options={credentials:"same-origin"};
@@ -89,6 +137,40 @@ async function refresh() {
   state.ai=data.ai_configured;
   state.raw=data.raw_configured;
   if(!vehicle()) state.vehicle=state.vehicles[0]?.id;
+  if(state.vehicle && (state.page==="detail" || state.onlyVehicle)) await refreshProgress();
+}
+async function refreshProgress() {
+  const id=state.vehicle;
+  const read=++progressRead;
+  try {
+    const progress=await request("/api/vehicles/"+encodeURIComponent(id)+"/onboarding");
+    if(read!==progressRead || id!==state.vehicle) return false;
+    const changed=!!state.progressError || JSON.stringify(progress)!==JSON.stringify(state.progress);
+    state.progress=progress;
+    sources=progress.sources;
+    state.progressError="";
+    return changed;
+  } catch(error) {
+    if(read!==progressRead || id!==state.vehicle) return false;
+    const changed=state.progressError!==error.message || !state.staff;
+    state.progressError=error.message;
+    return changed;
+  }
+}
+function progressNotice() {
+  return state.progressError?'<div class="notice-box error progress-alert" role="status"><span>Could not refresh onboarding progress. '+esc(state.progressError)+'</span>'+button("Refresh","refresh-progress",{style:"small"})+'</div>':"";
+}
+function renderProgress() {
+  const focused=document.activeElement;
+  const actionName=focused?.dataset.action;
+  const id=focused?.dataset.id;
+  const stage=focused?.dataset.stage;
+  const value=focused?.dataset.value;
+  render();
+  if(!focused || focused===document.body) return;
+  const match=focused.id?document.getElementById(focused.id):actionName && [...app.querySelectorAll("[data-action]")].find(el=>
+    el.dataset.action===actionName && el.dataset.id===id && el.dataset.stage===stage && el.dataset.value===value);
+  (match && !match.disabled?match:document.querySelector('[data-action="stage"][aria-pressed="true"]') || document.querySelector("#workspace"))?.focus({preventScroll:true});
 }
 async function action(actionFn) {
   try { await actionFn(); }
@@ -124,10 +206,10 @@ function heading(title, description="", action="") {
   return '<div class="subpage"><div><h1>'+esc(title)+'</h1>'+(description?'<p>'+esc(description)+'</p>':"")+'</div>'+action+'</div>';
 }
 
-function stageTable(list) {
-  if (!list.length) return '<div class="empty"><h3>No stages need attention</h3><p>View all stages to see reviewed coverage and sources.</p>'+button("Show all","filter",{attrs:'data-value="all"'})+'</div>';
-  return '<div class="table-scroll"><table class="stage-table"><thead><tr><th scope="col">Information stage</th><th scope="col">Coverage</th><th scope="col">Source access</th><th scope="col"><span class="skip">Details</span></th></tr></thead><tbody>'
-    +list.map(stage=>'<tr class="stage-row" data-stage="'+stage.id+'" data-selected="'+(state.stage===stage.id)+'"><td><button class="row-button" data-action="stage" data-id="'+stage.id+'" aria-pressed="'+(state.stage===stage.id)+'" aria-controls="stage-inspector">'+icon(stage.icon,true)+'<span class="stage-title">'+esc(stage.name)+'</span></button><span class="stage-note">'+esc(stage.pending ? "Candidate evidence ready" : stage.detail)+'</span></td><td>'+coverage(stage.coverage)+'</td><td>'+badge(stage.access)+'</td><td>'+icon("chevron",true)+'</td></tr>').join("")
+function stageTable(list,work) {
+  if (!list.length) return '<div class="empty"><h3>No stages match this filter</h3>'+button("Show all stages","filter",{attrs:'data-value="all"'})+'</div>';
+  return '<div class="table-scroll"><table class="stage-table"><thead><tr><th scope="col">Information stage</th><th scope="col">Progress</th><th scope="col">Coverage</th><th scope="col" class="stage-access">Source access</th><th scope="col"><span class="skip">Details</span></th></tr></thead><tbody>'
+    +list.map(stage=>'<tr class="stage-row" data-stage="'+stage.id+'" data-selected="'+(state.stage===stage.id)+'"><td><button class="row-button" data-action="stage" data-id="'+stage.id+'" aria-pressed="'+(state.stage===stage.id)+'" aria-controls="stage-inspector">'+icon(stage.icon,true)+'<span class="stage-title">'+esc(stage.name)+'</span></button><span class="stage-note">'+esc(stage.detail)+'</span></td><td>'+stageProgress(stage,work.get(stage.id))+'</td><td>'+coverage(stage.coverage)+'</td><td class="stage-access">'+badge(stage.access)+'</td><td>'+icon("chevron",true)+'</td></tr>').join("")
     +'</tbody></table></div>';
 }
 
@@ -137,30 +219,47 @@ function sourceItem(key) {
   return '<li>'+name+'<div class="source-access">'+badge(s.status)+(s.mode==="API only" ? badge("api") : s.mode==="Reference only" && s.status!=="reference"?badge("reference"):"")+'</div><p class="source-copy">'+esc(s.reason)+'</p></li>';
 }
 
-function inspector(stage) {
+function inspector(stage,work) {
   function list(title,entries,glyph) {
     return entries.length?'<section class="inspector-section"><h3>'+title+'</h3><ul class="checks">'+entries.map(entry=>'<li>'+icon(glyph,true)+'<span>'+esc(entry)+'</span></li>').join("")+'</ul></section>':"";
   }
-  const next = stage.next || (stage.gaps.length?"Start a run or add reviewed evidence for the selected scope.":"Review the linked evidence before extending coverage.");
-  return '<aside id="stage-inspector" class="stage-sheet inspector" aria-labelledby="stage-title"><div class="inspector-head"><div class="inspector-title">'+icon(stage.icon)+'<h2 id="stage-title" tabindex="-1">'+esc(stage.name)+'</h2></div><div class="inspector-status">'+badge(stage.coverage)+'<span class="priority">'+esc(stage.priority)+'</span></div></div>'
-    +list("Missing information",stage.gaps,"square")+list("Available evidence",stage.verified,"check")
-    +'<section class="inspector-section"><h3>Sources</h3>'+(stage.sources.length?'<ul class="evidence-list">'+stage.sources.map(sourceItem).join("")+'</ul>':'<p>No source has been registered for this scope.</p>')+'</section>'
-    +'<section class="inspector-section"><h3>Next action</h3><p>'+esc(next)+'</p></section>'
-    +'<div class="inspector-foot">'+(eligibleIn(stage,"Manual")?button("Start this stage","start-stage",{icon:"launch",style:"tonal",attrs:can("operator")?"":"disabled"})+(stage.access==="api"?'<button type="button" class="tool-link" data-action="source-nav">View source registry</button>':""):button("View source registry","source-nav",{icon:"database",style:"tonal"}))+'<button type="button" class="tool-link mobile-return" data-action="return-stages">'+icon("back",true)+'Back to information stages</button></div></aside>';
+  const job=work?.job;
+  const run=work?.run;
+  const canStart=(!job || !openJob(job)) && eligibleIn(stage,"Manual") && can("operator");
+  const lastUpdate=job?.updated?'<span>Updated '+esc(job.updated)+' UTC</span>':"";
+  const failed=job && ["failed","canceled"].includes(job.status);
+  return '<aside id="stage-inspector" class="stage-sheet inspector" aria-labelledby="stage-title"><div class="inspector-head"><button type="button" class="tool-link mobile-return" data-action="return-stages">'+icon("back",true)+'Back to information stages</button><div class="inspector-title">'+icon(stage.icon)+'<h2 id="stage-title" tabindex="-1">'+esc(stage.name)+'</h2></div><div class="inspector-status">'+badge(stage.coverage)+badge(stage.access)+'<span class="priority">'+esc(stage.priority)+'</span></div></div>'
+    +'<section class="inspector-section stage-progress"><h3>Stage progress</h3>'+stageProgress(stage,work)
+    +(job?'<div class="job-meta"><span>'+esc(run.method+" · Run "+runId(run))+'</span>'+(sources[job.source_id]?'<span>'+esc(sources[job.source_id].name)+'</span>':"")+lastUpdate+(job.attempts?'<span>Attempt '+esc(job.attempts)+'</span>':"")+'</div>'
+      +(job.result?.error?'<p class="notice-box error stage-error">'+esc(job.result.error)+'</p>':"")
+      +(failed && !job.retryable && job.restart_reason?'<p class="stage-restart">'+esc(job.restart_reason)+'</p>':"")
+      +jobActions(run,job):"")
+    +(canStart?'<div class="section-actions">'+button(job?"Start new run":"Start this stage","start-stage",{icon:"launch",style:"small tonal"})+'</div>':"")
+    +'</section>'+list("Missing information",stage.gaps,"square")+list("Available evidence",stage.verified,"check")
+    +'<section class="inspector-section"><h3>Sources</h3>'+(stage.sources.length?'<ul class="evidence-list">'+stage.sources.filter(key=>sources[key]).map(sourceItem).join("")+'</ul>':'<p>No source has been registered for this scope.</p>')+'</section>'
+    +'<div class="inspector-foot"><button type="button" class="tool-link" data-action="source-nav">View source registry</button></div></aside>';
 }
 
 function detail() {
   const record=vehicle();
   const list=stagesFor(record);
-  const viewed=state.filter==="gaps"?list.filter(s=>s.coverage!=="verified" && s.coverage!=="na"):list;
+  const work=currentWork();
+  const release=state.progress?.vehicle===record.id?state.progress.release:record.release;
+  const viewed=list.filter(stage=>{
+    const job=work.get(stage.id)?.job;
+    if(state.filter==="gaps") return !["verified","na"].includes(stage.coverage);
+    if(state.filter==="active") return job && inProgress(job);
+    if(state.filter==="action") return job && ["failed","review"].includes(job.status);
+    return true;
+  });
   let chosen=list.find(s=>s.id===state.stage && viewed.some(v=>v.id===s.id));
   if (!chosen) {chosen=viewed[0]; if (chosen) state.stage=chosen.id;}
-  return '<button class="backlink" data-action="nav" data-page="vehicles">'+icon("back",true)+'All vehicles</button><section class="record" aria-label="Vehicle scope"><div><h1>'+esc(vehicleLabel(record))+'</h1><div class="record-context">'+icon(record.type==="Motorcycle"?"bike":"car",true)+'<span>'+esc(record.market)+'</span>'+record.context.map(value=>'<span class="separator" aria-hidden="true"></span><span>'+esc(value)+'</span>').join("")+(record.release?badge("verified","Release "+record.release):"")+'</div></div><div class="actions">'
+  return '<button class="backlink" data-action="nav" data-page="vehicles">'+icon("back",true)+'All vehicles</button><section class="record" aria-label="Vehicle scope"><div><h1>'+esc(vehicleLabel(record))+'</h1><div class="record-context">'+icon(record.type==="Motorcycle"?"bike":"car",true)+'<span>'+esc(record.market)+'</span>'+record.context.map(value=>'<span class="separator" aria-hidden="true"></span><span>'+esc(value)+'</span>').join("")+(release?badge("verified","Release "+release):"")+'</div></div><div class="actions">'
     +button("Start manually","manual",{icon:"launch",attrs:can("operator")?"":"disabled"})+button("Start with AI","ai",{icon:"spark",style:"primary",attrs:'id="start-ai"'+(state.ai && can("operator")?"":" disabled"),})+'</div></section>'
     +(!state.ai?'<p class="notice-box configure-ai">AI onboarding is unavailable until a Gemini key is configured.</p>':"")
-    +'<div class="workbench'+(state.inspectMobile?' mobile-inspect':'')+'"><section class="panel stage-panel" aria-labelledby="stages-title"><div class="panel-heading"><h2 id="stages-title">Information stages</h2></div><div class="toolbar"><div class="filters" aria-label="Stage filter">'
-    +[["all","All stages"],["gaps","Needs attention"]].map(([id,text])=>'<button type="button" class="filter" data-action="filter" data-value="'+id+'" aria-pressed="'+(state.filter===id)+'">'+text+'</button>').join("")+'</div><button type="button" class="tool-link" data-action="vehicle-runs">'+icon("clock",true)+'Run history</button></div>'
-    +stageTable(viewed)+'</section>'+(chosen?inspector(chosen):"")+'</div>';
+    +progressNotice()+'<div class="workbench'+(state.inspectMobile?' mobile-inspect':'')+'"><section class="panel stage-panel" aria-labelledby="stages-title"><div class="panel-heading"><h2 id="stages-title">Onboarding stages</h2></div><div class="toolbar"><div class="filters" aria-label="Stage filter">'
+    +[["all","All stages"],["active","In progress"],["action","Needs action"],["gaps","Coverage gaps"]].map(([id,text])=>'<button type="button" class="filter" data-action="filter" data-value="'+id+'" aria-pressed="'+(state.filter===id)+'">'+text+'</button>').join("")+'</div><button type="button" class="tool-link" data-action="vehicle-runs">'+icon("clock",true)+'Run history</button></div>'
+    +stageTable(viewed,work)+'</section>'+(chosen?inspector(chosen,work.get(chosen.id)):"")+'</div>';
 }
 
 function vehicleListRows() {
@@ -182,19 +281,13 @@ function sourceRegistry() {
 }
 
 function runsPage() {
-  const list=state.runs.filter(run=>!state.onlyVehicle || run.vehicle===state.onlyVehicle);
-  const header=heading("Runs",state.onlyVehicle?vehicleLabel(vehicle()):"",state.onlyVehicle?button("Show all runs","nav",{attrs:'data-page="runs"'}):"");
+  const list=state.onlyVehicle?vehicleRuns():state.runs;
+  const header=heading("Runs",state.onlyVehicle?vehicleLabel(vehicle()):"",state.onlyVehicle?button("Back to vehicle","detail",{icon:"back"}):"")+(state.onlyVehicle?progressNotice():"");
   if (!list.length) return header+'<section class="panel empty"><h3>No runs</h3><p>Start an information stage from a vehicle record.</p></section>';
-  return header+'<section class="panel"><div class="table-scroll"><table class="list-table"><thead><tr><th scope="col">Run</th><th scope="col">Vehicle and stage</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody>'
+  return header+'<section class="panel"><div class="table-scroll"><table class="list-table"><thead><tr><th scope="col">Run</th><th scope="col">Vehicle and stage</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody>'
     +list.flatMap(run=>run.jobs.map(job=>{
-      const attrs='data-id="'+run.id+'" data-stage="'+job.stage+'"';
-      let control="";
-      if (["queued","running"].includes(job.status)&&can("operator")) control=button("Cancel","cancel-run",{attrs,style:"small"});
-      if (["failed","canceled"].includes(job.status)&&can("operator")) control=button("Retry","retry",{attrs,style:"small"});
-      if (job.status==="review") control=button("Inspect","review-run",{attrs,style:"small tonal"});
-      if (job.status==="published") control=button("Open vehicle","vehicle",{attrs:'data-id="'+run.vehicle+'"',style:"small"});
       const target=state.vehicles.find(v=>v.id===run.vehicle);
-      return '<tr><td>'+esc(runId(run))+'<span class="secondary-line">'+esc(run.method+" · "+runLabel(run))+'</span></td><td>'+esc(target?vehicleLabel(target):"Vehicle")+'<span class="secondary-line">'+esc(stageName(job.stage,run))+'</span></td><td>'+badge(job.status==="published"?"verified":job.status==="queued"?"pending":job.status,job.status==="published"?"Published":labels[job.status==="queued"?"pending":job.status])+(job.result?.error?'<span class="secondary-line">'+esc(job.result.error)+'</span>':"")+'</td><td>'+control+'</td></tr>';
+      return '<tr><td>'+esc(runId(run))+'<span class="secondary-line">'+esc(run.method+" · "+runLabel(run))+'</span></td><td>'+esc(target?vehicleLabel(target):"Vehicle")+'<span class="secondary-line">'+esc(stageName(job.stage,run))+'</span></td><td>'+jobBadge(run,job)+(job.result?.error?'<span class="secondary-line">'+esc(job.result.error)+'</span>':"")+(!job.retryable && job.restart_reason && ["failed","canceled"].includes(job.status)?'<span class="secondary-line">'+esc(job.restart_reason)+'</span>':"")+'</td><td>'+jobActions(run,job)+'</td></tr>';
     })).join("")+'</tbody></table></div></section>';
 }
 
@@ -203,7 +296,7 @@ function reviewPage() {
   return heading("Review queue","Inspect candidate evidence before a release.")+(waiting.length?'<div class="review-layout"><div class="stack">'+waiting.map(run=>{
     const record=state.vehicles.find(v=>v.id===run.vehicle);
     const jobs=run.jobs.filter(j=>j.status==="review");
-    const ready=jobs.every(j=>Array.isArray(j.result?.accepted)) && run.jobs.every(j=>!["queued","running"].includes(j.status));
+    const ready=readyToPublish(run);
     return '<section class="panel box"><h2>'+esc(vehicleLabel(record))+'</h2><p>'+esc(runId(run)+" · "+run.method)+'</p><ul class="simple-list">'+jobs.map(job=>'<li class="section-actions">'+esc(stageName(job.stage,run))+' '+(Array.isArray(job.result?.accepted)?badge("verified","Reviewed"):badge("review"))+' '+button("Inspect evidence","review-run",{attrs:'data-id="'+run.id+'" data-stage="'+job.stage+'"',style:"small"})+'</li>').join("")+'</ul><div class="section-actions review-actions">'
       +button("Publish partial release","release",{style:"primary small",attrs:'data-id="'+run.id+'"'+(ready && can("reviewer")?"":" disabled")})+'</div></section>';
     }).join("")+'</div><section class="panel box"><h3>Partial releases</h3><p>Missing evidence stays visible in the vehicle’s coverage.</p></section></div>':'<section class="panel empty"><h3>Nothing waiting for review</h3><p>Completed stage runs show up here so staff can check their evidence.</p>'+button("View runs","nav",{attrs:'data-page="runs"'})+'</section>');
@@ -220,9 +313,9 @@ function render() {
   app.innerHTML=shell(pages[state.page]());
 }
 
-function showDialog(title, content, footer) {
+function showDialog(title, content, footer, dismiss="Cancel") {
   if (!dialog.open) dialogStart=document.activeElement;
-  dialog.innerHTML='<div class="dialog-head"><h2 id="dialog-title">'+esc(title)+'</h2><button type="button" class="button icon-button small" data-action="close" aria-label="Close dialog">'+icon("close",true)+'</button></div><div class="dialog-content">'+content+'</div><div class="dialog-foot">'+button("Cancel","close")+footer+'</div>';
+  dialog.innerHTML='<div class="dialog-head"><h2 id="dialog-title">'+esc(title)+'</h2><button type="button" class="button icon-button small" data-action="close" aria-label="Close dialog">'+icon("close",true)+'</button></div><div class="dialog-content">'+content+'</div><div class="dialog-foot">'+button(dismiss,"close")+footer+'</div>';
   if (!dialog.open) dialog.showModal();
   dialog.querySelector("input:not([disabled]), textarea, .dialog-foot .primary")?.focus();
 }
@@ -236,14 +329,17 @@ let prepared;
 function startDialog(method, stageId) {
   const variants=stagesFor(vehicle());
   const selected=variants.find(stage=>stage.id===stageId);
-  const initial=selected && eligibleIn(selected,method) ? selected.id : "";
+  const work=currentWork();
+  const stageOpen=stage=>work.has(stage.id) && openJob(work.get(stage.id).job);
+  const runnableStage=stage=>eligibleIn(stage,method) && !stageOpen(stage);
+  const initial=selected && runnableStage(selected) ? selected.id : "";
   const content='<p>'+esc(vehicleLabel(vehicle())+" · "+vehicle().market)+'</p>'
     +(method==="AI"?'<label class="field">Request for AI<textarea id="ai-request" placeholder="Check recall campaigns for this vehicle."></textarea></label>':"")
     +'<fieldset id="requested-stages"><legend>Information stages</legend>'+variants.map(stage=>{
-      const runnable=eligibleIn(stage,method);
-      return '<label><input type="checkbox" name="stage" value="'+stage.id+'" '+((initial===stage.id || (method==="AI" && stage.id==="recalls" && runnable))?"checked ":"")+(runnable?"":"disabled")+'><span>'+esc(stage.name)+(runnable?"":" "+badge(stage.access))+'</span></label>';
+      const runnable=runnableStage(stage);
+      return '<label><input type="checkbox" name="stage" value="'+stage.id+'" '+((initial===stage.id || (method==="AI" && stage.id==="recalls" && runnable))?"checked ":"")+(runnable?"":"disabled")+'><span>'+esc(stage.name)+(runnable?"":" "+(stageOpen(stage)?stageProgress(stage,work.get(stage.id)):badge(stage.access)))+'</span></label>';
     }).join("")+'</fieldset><label class="field" id="vin-field">VIN <small>Required for an automated identity lookup</small><input class="text-input" id="vin" maxlength="17" autocomplete="off"></label>'
-    +(method==="Manual"?'<details id="manual-evidence"><summary>Add reviewed source evidence</summary><div class="stack manual-fields"><label class="field">Information stage<select class="select-input" id="entry-stage"><option value="">Choose a stage</option>'+variants.filter(stage=>stage.manual_sources.length).map(stage=>'<option value="'+stage.id+'"'+(initial===stage.id?' selected':'')+'>'+esc(stage.name)+'</option>').join("")+'</select></label><label class="field">Approved source<select class="select-input" id="entry-source"></select></label><label class="field">Title<input class="text-input" id="entry-title" maxlength="160"></label><label class="field">Evidence<textarea id="entry-text" maxlength="16000"></textarea></label><label class="field">Citation URL<input class="text-input" id="entry-citation" type="url" maxlength="2048"></label><label class="field">Procedure steps <small>One per line for a guided procedure</small><textarea id="entry-steps" maxlength="16000"></textarea></label></div></details>':"");
+    +(method==="Manual"?'<details id="manual-evidence"><summary>Add source evidence</summary><div class="stack manual-fields"><label class="field">Information stage<select class="select-input" id="entry-stage"><option value="">Choose a stage</option>'+variants.filter(stage=>stage.manual_sources.length && !stageOpen(stage)).map(stage=>'<option value="'+stage.id+'"'+(initial===stage.id?' selected':'')+'>'+esc(stage.name)+'</option>').join("")+'</select></label><label class="field">Approved source<select class="select-input" id="entry-source"></select></label><label class="field">Title<input class="text-input" id="entry-title" maxlength="160"></label><label class="field">Evidence<textarea id="entry-text" maxlength="16000"></textarea></label><label class="field">Citation URL<input class="text-input" id="entry-citation" type="url" maxlength="2048"></label><label class="field">Procedure steps <small>One per line for a guided procedure</small><textarea id="entry-steps" maxlength="16000"></textarea></label></div></details>':"");
   showDialog(method==="AI"?"Start with AI":"Start manually",content,button(method==="AI"?"Review run plan":"Start run","prepare",{style:"primary",attrs:'data-method="'+method+'"'}));
   syncManualSources();
 }
@@ -285,23 +381,40 @@ async function launchPrepared() {
   await request("/api/runs",prepared);
   await refresh();
   closeDialog(false);
-  navigate("runs");
+  state.filter="all";
+  selectStage(prepared.stages[0]);
   toast("Run queued.");
 }
-function inspectRun(id,stage) {
-  const run=state.runs.find(item=>item.id===id);
-  const job=run.jobs.find(item=>item.stage===stage);
+async function inspectRun(id,stage) {
+  const run=findRun(id);
+  const {result}=await request(endpoint(id,stage,"review"));
   const record=state.vehicles.find(v=>v.id===run.vehicle);
-  const options=job.result?.records || [];
-  const lines=options.map((record,index)=>'<li class="candidate"><label class="candidate-choice"><input type="checkbox" name="accept" value="'+index+'" '+(job.result.accepted?.includes(index)?'checked ':'')+(!can("reviewer")?'disabled':'')+'><strong>'+esc(record.title)+'</strong></label><dl class="candidate-fields"><div><dt>Evidence</dt><dd>'+esc(record.text)+'</dd></div><div><dt>Source</dt><dd><a href="'+esc(record.citation)+'" target="_blank" rel="noopener">'+esc(record.attribution)+'</a></dd></div></dl>'+(record.steps?.length?'<ol>'+record.steps.map(step=>'<li>'+esc(step)+'</li>').join("")+'</ol>':"")+'</li>');
-  const gaps=job.result?.gaps || [];
+  const options=result?.records || [];
+  const lines=options.map((record,index)=>'<li class="candidate"><label class="candidate-choice"><input type="checkbox" name="accept" value="'+index+'" '+(result.accepted?.includes(index)?'checked ':'')+(!can("reviewer")?'disabled':'')+'><strong>'+esc(record.title)+'</strong></label><dl class="candidate-fields"><div><dt>Evidence</dt><dd>'+esc(record.text)+'</dd></div><div><dt>Source</dt><dd><a href="'+esc(record.citation)+'" target="_blank" rel="noopener">'+esc(record.attribution)+'</a></dd></div></dl>'+(record.steps?.length?'<ol>'+record.steps.map(step=>'<li>'+esc(step)+'</li>').join("")+'</ol>':"")+'</li>');
+  const gaps=result?.gaps || [];
   showDialog("Review candidate evidence",'<p>'+esc(vehicleLabel(record)+" · "+stageName(stage,run))+'</p>'+ (lines.length?'<ul class="simple-list">'+lines.join("")+'</ul>':'<p>No candidate records. You can review this stage as a gap.</p>')+
     (gaps.length?'<div class="notice-box warning"><strong>Still missing</strong><ul>'+gaps.map(gap=>'<li>'+esc(gap)+'</li>').join("")+'</ul></div>':""),
     can("reviewer")?button("Save review","approve",{style:"primary",attrs:'data-id="'+id+'" data-stage="'+stage+'"'}):"");
 }
 
+const eventLabels={queued:"Queued",running:"Started",resumed:"Resumed",review:"Evidence ready for review",reviewed:"Review saved",failed:"Failed",canceled:"Canceled",retried:"Retry queued",published:"Published"};
+async function showStageEvents(id,stage) {
+  const run=findRun(id);
+  const {events}=await request(endpoint(id,stage,"events"));
+  const entries=events.map(event=>'<li><div><strong>'+esc(eventLabels[event.event] || event.event)+'</strong><span>'+esc(event.at)+' UTC</span></div>'+(event.message?'<p>'+esc(event.message)+'</p>':"")+'</li>').join("");
+  showDialog("Stage activity",'<p>'+esc(stageName(stage,run)+" · Run "+runId(run))+'</p>'+
+    (entries?'<ol class="activity-list">'+entries+'</ol>':'<p>No activity was recorded for this stage.</p>'),"","Close");
+}
+function confirmCancel(id,stage) {
+  const run=findRun(id);
+  const job=run.jobs.find(item=>item.stage===stage);
+  showDialog("Cancel stage",'<p>'+esc(stageName(stage,run)+" · Run "+runId(run))+'</p><p>'+
+    (job.status==="review"?"Canceling removes the candidate evidence and any saved review for this attempt.":"Canceling stops this stage from producing candidate evidence.")+'</p>',
+    button("Cancel stage","cancel-run",{style:"primary",attrs:'data-id="'+esc(id)+'" data-stage="'+esc(stage)+'"'}),"Keep stage");
+}
+
 function showRelease(id) {
-  const run=state.runs.find(item=>item.id===id);
+  const run=findRun(id);
   showDialog("Publish partial release",'<p>'+esc(vehicleLabel(state.vehicles.find(v=>v.id===run.vehicle)))+'</p><div class="notice-box">Only accepted, licensed records are published. Missing and inactive stages stay visible.</div>',button("Publish release","publish",{style:"primary",attrs:'data-id="'+id+'"'}));
 }
 function sourcePolicy(id){
@@ -330,12 +443,17 @@ function navigate(page, focus=true) {
   window.scrollTo(0,0);
   if (focus) document.querySelector("#workspace")?.focus({preventScroll:true});
 }
-function openVehicle(id) {
+async function openVehicle(id) {
+  if(state.vehicle!==id) {
+    state.progress=null;
+    state.progressError="";
+  }
   state.vehicle=id;
   state.stage="wiring";
   state.filter="all";
   state.inspectMobile=false;
   navigate("detail");
+  if(await refreshProgress() && state.page==="detail" && !dialog.open) renderProgress();
 }
 function selectStage(id) {
   state.stage=id;
@@ -359,7 +477,10 @@ const actions = {
   ai:()=>startDialog("AI"),
   "start-stage":()=>startDialog("Manual",state.stage),
   "source-nav":()=>{const stage=selectedStage();state.sourceFilter=stage.access==="api"?"api":stage.access==="inactive"?"inactive":"all";navigate("sources");},
+  detail:()=>navigate("detail"),
   "vehicle-runs":()=>{state.onlyVehicle=state.vehicle;navigate("runs");},
+  "stage-events":e=>showStageEvents(e.dataset.id,e.dataset.stage),
+  "refresh-progress":async ()=>{await refreshProgress();renderProgress();},
   prepare:element=>prepareRun(element.dataset.method),
   launch:launchPrepared,
   close:()=>closeDialog(),
@@ -380,17 +501,23 @@ const actions = {
   },
   "return-stages":()=>{state.inspectMobile=false;render();document.querySelector('[data-action="stage"][data-id="'+state.stage+'"]')?.focus();},
   "clear-filters":()=>{state.listQuery="";state.type="all";render();document.querySelector("#vehicle-search")?.focus();},
-  "cancel-run":async e=>{await request(endpoint(e.dataset.id,e.dataset.stage,"cancel"),{});await refresh();render();toast("Stage canceled.");},
-  retry:async e=>{await request(endpoint(e.dataset.id,e.dataset.stage,"retry"),{});await refresh();render();toast("Stage queued.");},
+  "cancel-stage":e=>confirmCancel(e.dataset.id,e.dataset.stage),
+  "cancel-run":async e=>{
+    await request(endpoint(e.dataset.id,e.dataset.stage,"cancel"),{});
+    await refresh();closeDialog();renderProgress();toast("Stage canceled.");
+  },
+  retry:async e=>{await request(endpoint(e.dataset.id,e.dataset.stage,"retry"),{});await refresh();renderProgress();toast("Stage queued.");},
   "review-run":element=>inspectRun(element.dataset.id,element.dataset.stage),
   approve:async e=>{
     const accept=[...dialog.querySelectorAll('[name="accept"]:checked')].map(input=>Number(input.value));
-    await request(endpoint(e.dataset.id,e.dataset.stage,"review"),{accept});await refresh();closeDialog(false);navigate("review");toast("Stage review saved.");
+    await request(endpoint(e.dataset.id,e.dataset.stage,"review"),{accept});await refresh();closeDialog();renderProgress();toast("Stage review saved.");
   },
   release:element=>showRelease(element.dataset.id),
   publish:async e=>{
-    const run=state.runs.find(item=>item.id===e.dataset.id);
-    await request("/api/runs/"+run.id+"/publish",{});await refresh();closeDialog(false);openVehicle(run.vehicle);toast("Partial release published.");
+    const run=findRun(e.dataset.id);
+    await request("/api/runs/"+run.id+"/publish",{});await refresh();closeDialog();
+    if(state.page==="detail") renderProgress(); else await openVehicle(run.vehicle);
+    toast("Partial release published.");
   },
   account:()=>showDialog("Staff account",'<p><strong>'+esc(state.staff.email || state.staff.subject)+'</strong></p><p>'+esc(state.staff.roles.join(", "))+'</p>',button("Sign out","signout",{style:"primary"})),
   signout:async ()=>{await request("/api/auth/logout",{});closeDialog(false);state.staff=null;render();},
@@ -400,13 +527,13 @@ document.addEventListener("click",event=>{
   const active=event.target.closest("[data-action]");
   if(active && !active.disabled) {
     const perform=actions[active.dataset.action];
-    if(perform) action(async ()=>{active.disabled=true;try{await perform(active);}finally{if(active.isConnected) active.disabled=false;}});
+    if(perform) action(async ()=>{busy++;active.disabled=true;try{await perform(active);}finally{busy--;if(active.isConnected) active.disabled=false;}});
     return;
   }
   const row=event.target.closest("tr[data-stage]");
   if(row){selectStage(row.dataset.stage);return;}
   const vehicleRow=event.target.closest("tr.list-row");
-  if(vehicleRow?.querySelector('[data-action="vehicle"]')) openVehicle(vehicleRow.querySelector('[data-action="vehicle"]').dataset.id);
+  if(vehicleRow?.querySelector('[data-action="vehicle"]')) action(()=>openVehicle(vehicleRow.querySelector('[data-action="vehicle"]').dataset.id));
 });
 document.addEventListener("input",event=>{
   if(event.target.id==="vehicle-search"){
@@ -431,7 +558,7 @@ document.addEventListener("submit",event=>{
       await refresh();closeDialog(false);state.sourceFilter="inactive";navigate("sources");toast("Source registered as inactive.");
     } else {
       const result=await request("/api/vehicles",{id:"new",year:f.year,make:f.make.trim(),model:f.model.trim(),type:f.type,market:f.market.trim(),context:f.config.trim()?[f.config.trim()]:[]});
-      await refresh();closeDialog(false);openVehicle(result.id);toast("Vehicle registered.");
+      await refresh();closeDialog(false);await openVehicle(result.id);toast("Vehicle registered.");
     }
   });
 });
@@ -442,9 +569,28 @@ document.addEventListener("submit",event=>{
   }catch(error){if(state.staff) toast(error.message);}
   render();
 })();
+let polling=false;
+let progressNeedsRender=false;
 setInterval(async()=>{
-  if(!state.staff || dialog.open || !["runs","review"].includes(state.page) ||
-    !state.runs.some(run=>run.jobs.some(job=>["queued","running"].includes(job.status)))) return;
-  try {await refresh();if(!dialog.open && ["runs","review"].includes(state.page)) render();}
-  catch(error){toast(error.message);}
+  if(!state.staff || busy || polling || document.hidden || dialog.open || !["detail","runs","review"].includes(state.page)) return;
+  const {page,onlyVehicle}=state;
+  polling=true;
+  try {
+    if(page==="detail" || onlyVehicle) {
+      const changed=await refreshProgress();
+      if(state.page===page && state.onlyVehicle===onlyVehicle) {
+        progressNeedsRender ||= changed;
+        if(progressNeedsRender && !dialog.open && !busy) {
+          progressNeedsRender=false;
+          renderProgress();
+        }
+      }
+    } else if(state.runs.some(run=>run.jobs.some(inProgress))) {
+      const before=JSON.stringify(state.runs);
+      await refresh();
+      if(before!==JSON.stringify(state.runs) && state.page===page && !dialog.open && !busy) renderProgress();
+    }
+  } catch(error) {
+    if(!state.staff) render();
+  } finally {polling=false;}
 },3000);
