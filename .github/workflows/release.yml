@@ -60,8 +60,12 @@ jobs:
     needs: prepare
     uses: ./.github/workflows/diagnostics.yml
 
+  source-pack-checks:
+    needs: prepare
+    uses: ./.github/workflows/diagnostic-source-packs.yml
+
   android-build:
-    needs: [prepare, android-checks, backend-checks, diagnostics-checks]
+    needs: [prepare, android-checks, backend-checks, diagnostics-checks, source-pack-checks]
     runs-on: ubuntu-24.04
     environment: release
     timeout-minutes: 40
@@ -117,7 +121,7 @@ jobs:
           retention-days: 1
 
   backend-build:
-    needs: [prepare, android-checks, backend-checks, diagnostics-checks]
+    needs: [prepare, android-checks, backend-checks, diagnostics-checks, source-pack-checks]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:

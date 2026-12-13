@@ -2,10 +2,12 @@ name: Diagnostic source packs
 
 on:
   pull_request:
-    paths: ['diagnostics/**', 'docs/diagnostic-source-packs.md', '.github/workflows/diagnostic-source-packs.yml']
+    paths: ['diagnostics/**', 'docs/diagnostic-source-packs.md', '.github/workflows/diagnostic-source-packs.yml', '.github/workflows/diagnostics.yml']
   push:
     branches: [main]
-    paths: ['diagnostics/**', 'docs/diagnostic-source-packs.md', '.github/workflows/diagnostic-source-packs.yml']
+    paths: ['diagnostics/**', 'docs/diagnostic-source-packs.md', '.github/workflows/diagnostic-source-packs.yml', '.github/workflows/diagnostics.yml']
+
+  workflow_call:
 
 permissions:
   contents: read
