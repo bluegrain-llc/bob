@@ -79,14 +79,53 @@ jobs:
       - name: Enable emulator acceleration
         run: |
           if [[ -e /dev/kvm ]]; then sudo chmod a+rw /dev/kvm; fi
+      - name: Identify the hosted runner image
+        id: runner-image
+        run: echo "version=${ImageVersion:-ubuntu-24.04}" >> "$GITHUB_OUTPUT"
+      - name: Restore a clean emulator snapshot
+        id: avd-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        continue-on-error: true
+        with:
+          path: |
+            ~/.android/avd/garageaid-ci.ini
+            ~/.android/avd/garageaid-ci.avd
+            ~/.android/adbkey
+            ~/.android/adbkey.pub
+          key: native-avd-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.runner-image.outputs.version }}-api35-${{ matrix.profile }}
+      - name: Boot a clean emulator for the cache
+        id: prepare-avd
+        if: steps.avd-cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+        uses: ReactiveCircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
+        continue-on-error: true
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          avd-name: garageaid-ci
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: timeout 60 adb shell am wait-for-broadcast-idle
+      - name: Cache the emulator before installing the app
+        if: steps.prepare-avd.outcome == 'success'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        continue-on-error: true
+        with:
+          path: |
+            ~/.android/avd/garageaid-ci.ini
+            ~/.android/avd/garageaid-ci.avd
+            ~/.android/adbkey
+            ~/.android/adbkey.pub
+          key: ${{ steps.avd-cache.outputs.cache-primary-key }}
       - name: Verify native navigation and AI availability in Personal and Workshop
         uses: ReactiveCircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
         with:
           api-level: 35
           arch: x86_64
           profile: ${{ matrix.profile }}
+          avd-name: garageaid-ci
+          force-avd-creation: false
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: >-
             android/gradlew -p android connectedDebugAndroidTest
             -Pandroid.testInstrumentationRunnerArguments.class=com.bluegrain.garageaid.UiFilesystemDeviceTest,com.bluegrain.garageaid.WorkshopAdapterDeviceTest,com.bluegrain.garageaid.ObdMetricsLayoutDeviceTest
