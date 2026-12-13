@@ -3,9 +3,16 @@ package com.bluegrain.garageaid
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -520,6 +527,18 @@ class WorkbenchDeviceTest {
     }
 
     @Test fun chatOpensGarageAndKeepsTheConversationInBothViews() {
+        fun await(check: () -> Boolean) = runBlocking {
+            withTimeout(30_000) { while (!check()) delay(100) }
+        }
+        fun keyboardVisible(): Boolean {
+            var visible = false
+            instrumentation.runOnMainSync {
+                val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single()
+                visible = ViewCompat.getRootWindowInsets(activity.window.decorView)
+                    ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            }
+            return visible
+        }
         okhttp3.mockwebserver.MockWebServer().use { server ->
             server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
                 override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest) =
@@ -592,12 +611,11 @@ class WorkbenchDeviceTest {
 
                 val multiline = "It also shakes in Reverse.\nIt starts after warming up.\nThe idle stays steady."
                 node(field).click()
+                await { keyboardVisible() }
                 node(field).text = multiline
-                device.waitForIdle()
-                assertTrue("The focused composer expands for multiline text", node(field).visibleBounds.height() > collapsed)
+                await { (device.findObject(field)?.visibleBounds?.height() ?: 0) > collapsed }
                 device.pressBack()
-                device.waitForIdle()
-                assertEquals("The composer collapses when the keyboard closes", collapsed, node(field).visibleBounds.height())
+                await { !keyboardVisible() && device.findObject(field)?.visibleBounds?.height() == collapsed }
                 assertEquals(multiline, prefs.draft(session.id))
                 node(field).text = "It also shakes in Reverse."
 
@@ -605,10 +623,12 @@ class WorkbenchDeviceTest {
                 node(By.text(title))
                 shot("chat-$mode-menu")
                 tap("Garage")
+                await { UiFilesystem.summary(prefs).getString("current_path") == "/home" }
                 node(By.text("Cars"))
                 assertEquals(view == AppView.WORKSHOP, device.hasObject(By.text("Clients")))
                 assertEquals(view == AppView.WORKSHOP, device.hasObject(By.text("Worklog")))
                 device.pressBack()
+                await { UiFilesystem.summary(prefs).getString("current_path") == "/chat" }
                 assertEquals("It also shakes in Reverse.", node(field).text)
                 tapChatMenuItem("New chat")
                 node(empty)
