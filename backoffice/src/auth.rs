@@ -113,7 +113,7 @@ async fn session(s: &Shared, subject: &str, email: &str) -> WebResult<Response> 
     })?;
     let token = token();
     s.db.lock().await.execute("INSERT INTO identities (token_hash,subject,email,expires_at) VALUES ($1,$2,$3,now()+interval '8 hours')",&[&hash(token.as_bytes()),&subject,&email]).await?;
-    let mut response = Redirect::to("/").into_response();
+    let mut response = Redirect::to("/onboarding").into_response();
     response
         .headers_mut()
         .append(header::SET_COOKIE, set_cookie(s, "session", &token, 28800));

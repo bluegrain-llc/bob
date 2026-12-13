@@ -1,8 +1,17 @@
-{$MAIN_HOST} {
-	reverse_proxy 127.0.0.1:18787
-}
+{$GARAGEAID_HOST} {
+	@app path /healthz /v1 /v1/*
+	handle @app {
+		reverse_proxy 127.0.0.1:18787 {
+			header_up -Cookie
+		}
+	}
 
-{$ADMIN_HOST} {
-	respond /v1/* 404
-	reverse_proxy 127.0.0.1:8080
+	handle /backoffice-healthz {
+		rewrite * /healthz
+		reverse_proxy 127.0.0.1:8080
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:8080
+	}
 }

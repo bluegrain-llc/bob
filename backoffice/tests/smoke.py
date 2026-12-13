@@ -92,6 +92,9 @@ def stage_events(path):
 
 
 def prepare(env):
+    for path in ("/onboarding", "/onboarding/traverse", "/sources", "/runs", "/review"):
+        assert b'<script src="/app.js"' in request(path)
+    assert request("/api/auth/config") == {"local": True}
     request("/api/workspace", 401)
     request("/api/auth/local", 403, method="POST", origin="https://elsewhere.example")
     request("/api/auth/local", method="POST", actor="staff")

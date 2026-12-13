@@ -36,7 +36,7 @@ const icon = (name, small=false) => '<svg class="icon'+(small?' small':'')+'" ar
 const brandIcon = '<svg class="brand-mark" aria-hidden="true" viewBox="0 0 48 48"><path fill="#2458D5" d="M0 0h48v48H0z"/><path fill="#fff" d="M36,15L32,19C30,16 27,14 24,14A10,10 0,1 0,33.2 28H24V22H40V25A16,16 0,1 1,36 15Z"/></svg>';
 const labels = {active:"Active", inactive:"Inactive", api:"API only", reference:"Reference only", verified:"Verified", partial:"Partial", missing:"Missing", review:"Needs review", running:"Running", pending:"Queued", conflict:"Conflict", canceled:"Canceled", failed:"Failed", na:"Not applicable"};
 const coverageIcons = {verified:"check",partial:"half",missing:"missing",conflict:"missing",review:"clock",running:"clock",pending:"clock",canceled:"square",na:"square",failed:"missing"};
-const nav = [["vehicles","car","Vehicle Information"],["sources","database","Sources"],["runs","runs","Runs"],["review","list","Review queue"]];
+const nav = [["vehicles","car","Vehicle onboarding"],["sources","database","Sources"],["runs","runs","Runs"],["review","list","Review queue"]];
 const app = document.querySelector("#app");
 const dialog = document.querySelector("#dialog");
 const notice = document.querySelector("#notice");
@@ -46,7 +46,7 @@ const coverage = type => '<span class="coverage '+type+'">'+icon(coverageIcons[t
 const button = (text, action, options={}) => '<button type="button" class="button '+(options.style || "")+'" data-action="'+action+'" '+(options.attrs || "")+'>'+(options.icon?icon(options.icon,true):"")+esc(text)+'</button>';
 let sources = {};
 const state = {
-  page:"detail", vehicle:"traverse", stage:"wiring", filter:"all", inspectMobile:false,
+  page:"vehicles", vehicle:null, stage:"wiring", filter:"all", inspectMobile:false,
   vehicles:[], runs:[], staff:null, local:false, ai:false, raw:false,
   listQuery:"", type:"all", sourceFilter:"all", onlyVehicle:"", progress:null, progressError:""
 };
@@ -60,7 +60,7 @@ const releaseLabel = record => record.release ? "Release "+record.release : "Not
 const stagesFor = record => state.progress?.vehicle===record.id ? state.progress.stages : record.stages;
 const selectedStage = () => stagesFor(vehicle()).find(stage=>stage.id===state.stage);
 const eligibleIn = (stage, method) => method==="AI" ? stage.can_fetch : stage.can_fetch || stage.manual_sources.length;
-const titleFor = page => page==="detail" ? "Vehicle Information" : nav.find(v=>v[0]===page)?.[2] || "Backoffice";
+const titleFor = page => page==="detail" ? "Vehicle onboarding" : nav.find(v=>v[0]===page)?.[2] || "Backoffice";
 const can = role => state.staff?.roles.some(r=>r===role || r==="admin");
 const stageName = (id,run) => state.vehicles.find(v=>v.id===run.vehicle)?.stages.find(s=>s.id===id)?.name || id;
 const runLabel = run => run.created+" UTC";
@@ -68,6 +68,26 @@ const runId = run => run.id.slice(0,8);
 const endpoint = (id, stage, action) => "/api/runs/"+encodeURIComponent(id)+"/stages/"+encodeURIComponent(stage)+"/"+action;
 const vehicleRuns = () => state.progress?.vehicle===state.vehicle ? state.progress.runs : state.runs.filter(run=>run.vehicle===state.vehicle);
 const findRun = id => vehicleRuns().find(run=>run.id===id) || state.runs.find(run=>run.id===id);
+const pagePaths={vehicles:"/onboarding",sources:"/sources",runs:"/runs",review:"/review"};
+function readPageURL() {
+  const scoped=location.pathname.match(/^\/onboarding\/([a-z0-9-]+)$/);
+  if(scoped) {
+    state.page="detail";
+    state.vehicle=scoped[1];
+  } else {
+    state.page=Object.keys(pagePaths).find(page=>pagePaths[page]===location.pathname) || "vehicles";
+  }
+  state.onlyVehicle=state.page==="runs"?new URLSearchParams(location.search).get("vehicle") || "":"";
+  if(state.onlyVehicle) state.vehicle=state.onlyVehicle;
+  state.stage="wiring";
+  state.filter="all";
+  state.inspectMobile=false;
+}
+function pageURL() {
+  if(state.page==="detail") return pagePaths.vehicles+"/"+encodeURIComponent(state.vehicle);
+  if(state.onlyVehicle) return pagePaths.runs+"?vehicle="+encodeURIComponent(state.onlyVehicle);
+  return pagePaths[state.page];
+}
 const inProgress = job => ["queued","running"].includes(job.status);
 const openJob = job => inProgress(job) || job.status==="review";
 const reviewed = job => Array.isArray(job.result?.accepted);
@@ -136,7 +156,11 @@ async function refresh() {
   state.runs=data.runs;
   state.ai=data.ai_configured;
   state.raw=data.raw_configured;
-  if(!vehicle()) state.vehicle=state.vehicles[0]?.id;
+  if(!vehicle()) {
+    state.onlyVehicle="";
+    if(state.page==="detail") state.page="vehicles";
+    state.vehicle=state.vehicles[0]?.id;
+  }
   if(state.vehicle && (state.page==="detail" || state.onlyVehicle)) await refreshProgress();
 }
 async function refreshProgress() {
@@ -194,7 +218,7 @@ function toast(message) {
 function shell(content) {
   const selected = state.page==="detail" ? "vehicles" : state.page;
   const crumb = state.page==="detail"
-    ? '<span>Vehicle Information</span>'+icon("chevron",true)+'<strong>Vehicle record</strong>'
+    ? '<span>Vehicle onboarding</span>'+icon("chevron",true)+'<strong>Vehicle record</strong>'
     : '<strong>'+esc(titleFor(state.page))+'</strong>';
   return '<div class="shell"><aside class="rail"><div class="brand">'+brandIcon+'<div><span class="brand-word">GarageAid</span><span class="brand-sub">Backoffice</span></div></div>'
     +'<nav aria-label="Backoffice">'+nav.map(([id,glyph,name])=>'<button class="rail-link" data-action="nav" data-page="'+id+'"'+(id===selected?' aria-current="page"':'')+'>'+icon(glyph)+esc(name)+'</button>').join("")+'</nav>'
@@ -270,7 +294,7 @@ function vehicleListRows() {
     +list.map(record=>'<tr class="list-row"><td><button class="row-button" data-action="vehicle" data-id="'+record.id+'">'+icon(record.type==="Motorcycle"?"bike":"car",true)+esc(vehicleLabel(record))+'</button></td><td>'+esc(record.market)+'</td><td>'+esc(record.type)+'</td><td>'+badge(record.release?"verified":"inactive",releaseLabel(record))+'</td><td class="list-action">'+icon("chevron",true)+'</td></tr>').join("")+'</tbody></table></div>';
 }
 function vehicleList() {
-  return heading("Vehicle Information","",can("operator")?button("Add vehicle","add",{style:"primary",icon:"plus"}):"")+'<section class="panel" aria-label="Vehicle list"><div class="list-toolbar"><div class="input-with-icon find">'+icon("search",true)+'<input class="text-input" id="vehicle-search" type="search" aria-label="Search vehicles" placeholder="Search make, model or year" value="'+esc(state.listQuery)+'"></div><select id="vehicle-type" class="select-input" aria-label="Vehicle type"><option value="all">All vehicle types</option><option value="Car" '+(state.type==="Car"?"selected":"")+'>Cars</option><option value="Motorcycle" '+(state.type==="Motorcycle"?"selected":"")+'>Motorcycles</option><option value="Light truck" '+(state.type==="Light truck"?"selected":"")+'>Light trucks</option></select></div><div id="vehicle-list">'+vehicleListRows()+'</div></section>';
+  return heading("Vehicle onboarding","",can("operator")?button("Add vehicle","add",{style:"primary",icon:"plus"}):"")+'<section class="panel" aria-label="Vehicle list"><div class="list-toolbar"><div class="input-with-icon find">'+icon("search",true)+'<input class="text-input" id="vehicle-search" type="search" aria-label="Search vehicles" placeholder="Search make, model or year" value="'+esc(state.listQuery)+'"></div><select id="vehicle-type" class="select-input" aria-label="Vehicle type"><option value="all">All vehicle types</option><option value="Car" '+(state.type==="Car"?"selected":"")+'>Cars</option><option value="Motorcycle" '+(state.type==="Motorcycle"?"selected":"")+'>Motorcycles</option><option value="Light truck" '+(state.type==="Light truck"?"selected":"")+'>Light trucks</option></select></div><div id="vehicle-list">'+vehicleListRows()+'</div></section>';
 }
 
 function sourceRegistry() {
@@ -439,6 +463,7 @@ function addDialog() {
 function navigate(page, focus=true) {
   state.page=page;
   if (page!=="runs") state.onlyVehicle="";
+  if(pageURL()!==location.pathname+location.search) history.pushState(null,"",pageURL());
   render();
   window.scrollTo(0,0);
   if (focus) document.querySelector("#workspace")?.focus({preventScroll:true});
@@ -562,6 +587,19 @@ document.addEventListener("submit",event=>{
     }
   });
 });
+window.addEventListener("popstate",()=>{
+  closeDialog(false);
+  readPageURL();
+  if(state.staff && !vehicle()) {
+    state.onlyVehicle="";
+    if(state.page==="detail") state.page="vehicles";
+  }
+  render();
+  if(state.staff && (state.page==="detail" || state.onlyVehicle)) {
+    action(async()=>{if(await refreshProgress() && !dialog.open) renderProgress();});
+  }
+});
+readPageURL();
 (async()=>{
   try {
     state.local=(await request("/api/auth/config")).local;
