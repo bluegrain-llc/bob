@@ -21,12 +21,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        family: [phone, tablet]
+        shard: [0, 1]
         include:
           - family: phone
             profile: pixel_6
           - family: tablet
             profile: pixel_tablet
-    name: Android (${{ matrix.family }})
+          # Run checks that do not need an emulator once, alongside the shards.
+          - family: host
+    name: ${{ matrix.family == 'host' && 'Android host checks' || format('Android ({0}) / shard {1}', matrix.family, matrix.shard) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -61,31 +65,30 @@ jobs:
       - name: Verify model availability
         run: scripts/fetch-model.sh
       - name: Verify complete native UI discovery coverage
+        if: matrix.family == 'host'
         run: |
           python3 scripts/check_native_ui.py
           python3 scripts/ui_catalog.py --check
           python3 -m unittest discover -s scripts -p 'test_native_ui.py' -v
           python3 -m unittest discover -s scripts -p 'test_ui*.py' -v
       - name: Verify pinned OBD SDK snapshot
+        if: matrix.family == 'host'
         run: python3 scripts/check-obd-sdk.py
       - name: Verify Android lint rejects forbidden UI references
-        if: matrix.family == 'phone'
+        if: matrix.family == 'host'
         run: bash scripts/test-android-ui-boundary.sh -PgarageaidDistribution=true --max-workers=2
-      - name: Build APKs, run JVM tests and lint
-        if: matrix.family == 'phone'
+      - name: Run JVM tests and lint
+        if: matrix.family == 'host'
         run: >-
           android/gradlew -p android
-          assembleDebug assembleDebugAndroidTest testDebugUnitTest lintDebug :ui-boundary-lint:test
-          -PgarageaidDistribution=true --max-workers=2 --console=plain
-      - name: Build the tablet APKs
-        if: matrix.family == 'tablet'
-        run: >-
-          android/gradlew -p android assembleDebug assembleDebugAndroidTest
+          testDebugUnitTest lintDebug :ui-boundary-lint:test
           -PgarageaidDistribution=true --max-workers=2 --console=plain
       - name: Enable emulator acceleration
+        if: matrix.family != 'host'
         run: |
           if [[ -e /dev/kvm ]]; then sudo chmod a+rw /dev/kvm; fi
       - name: Verify native navigation and AI availability in Personal and Workshop
+        if: matrix.family != 'host'
         uses: ReactiveCircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
         with:
           api-level: 35
@@ -97,12 +100,14 @@ jobs:
             android/gradlew -p android connectedDebugAndroidTest
             -Pandroid.testInstrumentationRunnerArguments.class=com.bluegrain.garageaid.UiFilesystemDeviceTest,com.bluegrain.garageaid.WorkshopAdapterDeviceTest,com.bluegrain.garageaid.ObdMetricsLayoutDeviceTest
             -Pandroid.testInstrumentationRunnerArguments.nativeUiFamily=${{ matrix.family }}
+            -Pandroid.testInstrumentationRunnerArguments.numShards=2
+            -Pandroid.testInstrumentationRunnerArguments.shardIndex=${{ matrix.shard }}
             -PgarageaidDistribution=true --max-workers=2 --console=plain
       - name: Retain failure reports
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: android-${{ matrix.family }}-failure-reports
+          name: ${{ matrix.family == 'host' && 'android-host-failure-reports' || format('android-{0}-shard-{1}-failure-reports', matrix.family, matrix.shard) }}
           path: |
             android/app/build/reports/androidTests/
             android/app/build/outputs/androidTest-results/

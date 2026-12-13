@@ -58,13 +58,14 @@ jobs:
   device:
     needs: scope
     if: needs.scope.outputs.run-device == 'true'
-    name: Isolated script host / API ${{ matrix.api }}
+    name: Isolated script host / API ${{ matrix.api }} / shard ${{ matrix.shard }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
         api: [30, 36]
+        shard: [0, 1]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -95,12 +96,14 @@ jobs:
             android/gradlew -p android :app:connectedDebugAndroidTest
             -PgarageaidDistribution=true -PgarageaidObdQualification=true
             -Pandroid.testInstrumentationRunnerArguments.class=com.bluegrain.garageaid.ObdScriptDeviceTest,com.bluegrain.garageaid.ObdScriptStoreDeviceTest
+            -Pandroid.testInstrumentationRunnerArguments.numShards=2
+            -Pandroid.testInstrumentationRunnerArguments.shardIndex=${{ matrix.shard }}
             --max-workers=2 --console=plain
       - name: Retain device reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: obd-script-api-${{ matrix.api }}
+          name: obd-script-api-${{ matrix.api }}-shard-${{ matrix.shard }}
           path: |
             android/app/build/reports/androidTests/
             android/app/build/outputs/androidTest-results/
