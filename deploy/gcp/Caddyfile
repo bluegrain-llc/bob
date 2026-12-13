@@ -1,3 +1,18 @@
+{
+	log {
+		format filter {
+			wrap json
+			fields {
+				# Google returns the authorization code and CSRF state in the callback URL.
+				request>uri query {
+					delete code
+					delete state
+				}
+			}
+		}
+	}
+}
+
 {$GARAGEAID_HOST} {
 	@app path /healthz /v1 /v1/* /api/obd/scripts/v1/*
 	handle @app {
