@@ -16,7 +16,48 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    name: OBD qualification scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run-device: ${{ steps.changed.outputs.run-device }}
+    steps:
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check whether the pull request only changes presentation
+        id: changed
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          run_device=true
+          paths="$RUNNER_TEMP/obd-changes"
+          if [[ "$EVENT_NAME" == pull_request && -n "$PR_BASE" ]] &&
+              git diff --name-only --no-renames -z "$PR_BASE" HEAD > "$paths"; then
+            run_device=false
+            while IFS= read -r -d '' path; do
+              case "$path" in
+                docs/*|AGENTS.md|DESIGN.md|PRODUCT.md|README.md) ;;
+                android/app/src/main/java/com/bluegrain/garageaid/ui/phone/*) ;;
+                android/app/src/main/java/com/bluegrain/garageaid/ui/tablet/*) ;;
+                android/app/src/main/assets/ui-catalog.json|scripts/ui_catalog.py) ;;
+                android/app/src/androidTest/java/com/bluegrain/garageaid/CarKnowledgeDeviceTest.kt) ;;
+                android/app/src/androidTest/java/com/bluegrain/garageaid/SavedReadingsDeviceTest.kt) ;;
+                android/app/src/androidTest/java/com/bluegrain/garageaid/UiFilesystemDeviceTest.kt) ;;
+                android/app/src/androidTest/java/com/bluegrain/garageaid/WorkbenchDeviceTest.kt) ;;
+                *) run_device=true; break ;;
+              esac
+            done < "$paths"
+          fi
+          echo "run-device=$run_device" >> "$GITHUB_OUTPUT"
+
   device:
+    needs: scope
+    if: needs.scope.outputs.run-device == 'true'
     name: Isolated script host / API ${{ matrix.api }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
