@@ -64,10 +64,21 @@ jobs:
     needs: prepare
     uses: ./.github/workflows/diagnostic-source-packs.yml
 
+  release-checks:
+    name: Release checks passed
+    needs: [android-checks, backend-checks, diagnostics-checks, source-pack-checks]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo 'All required release checks passed.'
+
   android-build:
-    needs: [prepare, android-checks, backend-checks, diagnostics-checks, source-pack-checks]
+    needs: prepare
     runs-on: ubuntu-24.04
     environment: release
+    permissions:
+      actions: read
+      contents: read
     timeout-minutes: 40
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
@@ -95,14 +106,20 @@ jobs:
         with:
           path: android/app/src/main/assets/vosk-model-small-en-us-0.15
           key: vosk-en-us-${{ hashFiles('scripts/fetch-model.sh') }}
-      - name: Require the configured backend UI tool before publishing the app
-        run: python3 scripts/check_ui_service.py
       - name: Build release APK and bundle
         run: |
           python3 scripts/android_connection.py
           scripts/fetch-model.sh
           android/gradlew -p android assembleRelease bundleRelease lintRelease \
             --max-workers=2 --console=plain
+      - name: Wait for the release checks before signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/release.py wait-for-checks \
+            --repo "$GITHUB_REPOSITORY" --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
+      - name: Require the configured backend UI tool before publishing the app
+        run: python3 scripts/check_ui_service.py
       - name: Sign and verify Android artifacts
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -121,7 +138,7 @@ jobs:
           retention-days: 1
 
   backend-build:
-    needs: [prepare, android-checks, backend-checks, diagnostics-checks, source-pack-checks]
+    needs: prepare
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -176,7 +193,7 @@ jobs:
           retention-days: 1
 
   build:
-    needs: [prepare, android-build, backend-build]
+    needs: [prepare, release-checks, android-build, backend-build]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

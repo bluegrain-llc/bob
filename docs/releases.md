@@ -12,17 +12,19 @@ git tag v0.8.1
 git push origin v0.8.1
 ```
 
-The workflow runs the existing Android and backend/diagnostic checks, then
-builds a non-debuggable release APK, a signed AAB and the Linux backend/catalog
-bundle. APKs and AABs include the configured server address and app access token,
+After validating the commit and tag, the workflow compiles Android and builds
+the Linux backend/catalog bundle while the Android and backend/diagnostic checks
+run. Android signing and assembly of the release downloads wait for the checks
+to pass. APKs and AABs include the configured server address and app access token,
 so fresh installs need no server setup. APK and AAB signing use the
 same key; the signer fingerprint and 16 KB ELF/ZIP alignment are checked.
 Artifacts are retained for 14 days. A draft GitHub release is published only
 after all uploaded asset digests match the generated `SHA256SUMS`.
 
-Rerun a failed workflow to resume a draft for the same commit. A published
-release is never overwritten; make a new version/tag instead. Prerelease
-versions such as `0.8.1-rc.1` are published as GitHub prereleases.
+Use **Re-run all jobs** to resume a failed release for the same commit.
+Signing requires the release checks from the same attempt. A published release
+is never overwritten. Make a new version/tag instead. Prerelease versions such
+as `0.8.1-rc.1` are published as GitHub prereleases.
 
 To test signing without publishing, run **Actions → Signed release → Run
 workflow**, select `main` or a matching version tag, and leave **dry_run**
