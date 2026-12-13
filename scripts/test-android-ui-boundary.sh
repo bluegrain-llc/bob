@@ -106,6 +106,18 @@ cat > "$phone_xml" <<'EOF'
 </FrameLayout>
 EOF
 
+# The fixture exercises the detector. Confirm the production app still consumes it.
+android/gradlew -p android :app:dependencyInsight --configuration lintChecks \
+    --dependency ui-boundary-lint --console=plain "$@" > "$log" 2>&1 || {
+        cat "$log"
+        exit 1
+    }
+if ! grep -Fxq 'project :ui-boundary-lint' "$log"; then
+    cat "$log"
+    echo 'The Android app must use the native UI lint plugin' >&2
+    exit 1
+fi
+
 if android/gradlew -p android :ui-boundary-probe:lintDebug --console=plain -PgarageaidUiBoundaryProbeDir="$project" "$@" > "$log" 2>&1; then
     cat "$log"
     echo 'Android lint accepted the forbidden native UI fixtures' >&2
