@@ -1,0 +1,150 @@
+mod auth;
+mod catalog;
+mod ingest;
+mod storage;
+mod web;
+
+use anyhow::{Context, Result};
+use std::{collections::BTreeMap, env, net::SocketAddr, sync::Arc, time::Duration};
+use tokio::sync::Mutex;
+use tokio_postgres::{Client, NoTls};
+
+struct Settings {
+    bind: SocketAddr,
+    origin: reqwest::Url,
+    dev: bool,
+    staff: BTreeMap<String, Vec<String>>,
+    google_id: String,
+    google_secret: String,
+    consumer_key: Option<String>,
+    bucket: Option<String>,
+    gemini_key: Option<String>,
+    gemini_model: String,
+}
+
+impl Settings {
+    fn read() -> Result<Self> {
+        let bind = env::var("BACKOFFICE_BIND")
+            .unwrap_or_else(|_| "127.0.0.1:8080".into())
+            .parse::<SocketAddr>()?;
+        let origin = reqwest::Url::parse(
+            &env::var("BACKOFFICE_ORIGIN").unwrap_or_else(|_| format!("http://{bind}")),
+        )?;
+        let dev = env::var("BACKOFFICE_DEV_LOGIN").as_deref() == Ok("true");
+        anyhow::ensure!(
+            origin.path() == "/"
+                && origin.query().is_none()
+                && origin.fragment().is_none()
+                && origin.username().is_empty()
+                && origin.password().is_none(),
+            "BACKOFFICE_ORIGIN must be an origin"
+        );
+        if dev {
+            anyhow::ensure!(
+                bind.ip().is_loopback()
+                    && origin
+                        .host_str()
+                        .is_some_and(|s| ["localhost", "127.0.0.1", "[::1]"].contains(&s)),
+                "Development sign-in requires loopback"
+            );
+        } else {
+            anyhow::ensure!(
+                origin.scheme() == "https",
+                "Set the HTTPS BACKOFFICE_ORIGIN"
+            );
+        }
+        let staff: BTreeMap<String, Vec<String>> =
+            serde_json::from_str(&env::var("BACKOFFICE_STAFF").unwrap_or_else(|_| "{}".into()))
+                .context("BACKOFFICE_STAFF must map Google subjects to roles")?;
+        let google_id = env::var("BACKOFFICE_GOOGLE_CLIENT_ID").unwrap_or_default();
+        let google_secret = env::var("BACKOFFICE_GOOGLE_CLIENT_SECRET").unwrap_or_default();
+        if !dev {
+            anyhow::ensure!(
+                !staff.is_empty()
+                    && staff.values().all(|roles| !roles.is_empty()
+                        && roles
+                            .iter()
+                            .all(|r| ["operator", "reviewer", "admin"].contains(&r.as_str()))),
+                "Configure valid backoffice staff and roles"
+            );
+            anyhow::ensure!(
+                !google_id.is_empty() && !google_secret.is_empty(),
+                "Configure Google sign-in"
+            );
+        }
+        Ok(Self {
+            bind,
+            origin,
+            dev,
+            staff,
+            google_id,
+            google_secret,
+            consumer_key: env::var("BACKOFFICE_CONSUMER_KEY")
+                .ok()
+                .filter(|s| s.len() >= 32),
+            bucket: env::var("BACKOFFICE_RAW_BUCKET")
+                .ok()
+                .filter(|s| !s.is_empty()),
+            gemini_key: env::var("GEMINI_API_KEY").ok().filter(|s| !s.is_empty()),
+            gemini_model: env::var("BACKOFFICE_GEMINI_MODEL")
+                .unwrap_or_else(|_| "gemini-3.5-flash-lite".into()),
+        })
+    }
+}
+
+struct State {
+    settings: Settings,
+    db: Mutex<Client>,
+    http: reqwest::Client,
+}
+type Shared = Arc<State>;
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    dotenvy::dotenv().ok();
+    let settings = Settings::read()?;
+    let address = settings.bind;
+    let db_url = env::var("BACKOFFICE_DATABASE_URL").context("Set BACKOFFICE_DATABASE_URL")?;
+    let connection = db_url
+        .parse::<tokio_postgres::Config>()
+        .context("Invalid BACKOFFICE_DATABASE_URL")?;
+    anyhow::ensure!(
+        !connection.get_hosts().is_empty()
+            && connection.get_hosts().iter().all(|host| match host {
+                tokio_postgres::config::Host::Tcp(host) =>
+                    ["localhost", "127.0.0.1", "::1"].contains(&host.as_str()),
+                tokio_postgres::config::Host::Unix(path) => path.is_absolute(),
+            }),
+        "Use a local PostgreSQL socket or Cloud SQL Auth Proxy"
+    );
+    let (client, stream) = connection
+        .connect(NoTls)
+        .await
+        .context("Could not connect to the backoffice database")?;
+    tokio::spawn(async move {
+        if stream.await.is_err() {
+            eprintln!("Backoffice database connection closed");
+            std::process::exit(1);
+        }
+    });
+    client.batch_execute(include_str!("schema.sql")).await?;
+    catalog::seed(&client).await?;
+    let state = Arc::new(State {
+        settings,
+        db: Mutex::new(client),
+        http: reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .connect_timeout(Duration::from_secs(8))
+            .timeout(Duration::from_secs(30))
+            .build()?,
+    });
+    tokio::spawn(ingest::worker(state.clone()));
+    let listener = tokio::net::TcpListener::bind(address).await?;
+    eprintln!("GarageAid Backoffice listening on {address}");
+    axum::serve(listener, web::router(state))
+        .with_graceful_shutdown(async {
+            let _ = tokio::signal::ctrl_c().await;
+        })
+        .await?;
+    Ok(())
+}

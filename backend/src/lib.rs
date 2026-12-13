@@ -38,6 +38,7 @@ mod knowledge;
 mod model_output;
 mod module_reads;
 mod obd_investigations;
+mod vehicle_information;
 pub use obd_investigations::review_obd_definition;
 mod obd_observations;
 mod obd_scripts;
@@ -361,6 +362,10 @@ pub fn app(config: Config) -> anyhow::Result<Router> {
         .merge(knowledge::routes())
         .merge(obd_scripts::routes())
         .merge(conversation::routes())
+        .route(
+            "/v1/vehicle-information/{id}",
+            get(vehicle_information::published),
+        )
         .route("/v1/diagnostics/models", get(vehicles::models))
         .route(
             "/v1/diagnostics/vehicles",

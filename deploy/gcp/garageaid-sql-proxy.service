@@ -1,0 +1,16 @@
+[Unit]
+Description=GarageAid Cloud SQL Auth Proxy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=garageaid-admin
+EnvironmentFile=/etc/garageaid/hosts.env
+ExecStart=/usr/local/bin/cloud-sql-proxy --address 127.0.0.1 --port 5432 ${SQL_INSTANCE}
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

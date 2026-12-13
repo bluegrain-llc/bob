@@ -1,0 +1,347 @@
+{
+  "stages": [
+    {
+      "id": "identity",
+      "name": "Vehicle identity & VIN",
+      "icon": "finger",
+      "detail": "Market, generation and engine",
+      "access": "active",
+      "priority": "Critical",
+      "sources": [
+        "vpic",
+        "epa"
+      ],
+      "gaps": []
+    },
+    {
+      "id": "schedule",
+      "name": "Maintenance schedules",
+      "icon": "calendar",
+      "detail": "Intervals and service conditions",
+      "access": "active",
+      "priority": "Critical",
+      "sources": [
+        "open",
+        "author"
+      ],
+      "gaps": [
+        "Severe-use intervals",
+        "Inspection schedule for the selected drivetrain"
+      ]
+    },
+    {
+      "id": "fluids",
+      "name": "Fluids & capacities",
+      "icon": "drop",
+      "detail": "Oil, coolant and service-fill specs",
+      "access": "active",
+      "priority": "Critical",
+      "sources": [
+        "open",
+        "author"
+      ],
+      "gaps": [
+        "Transmission service-fill capacity",
+        "Coolant capacity and fill condition"
+      ]
+    },
+    {
+      "id": "wiring",
+      "name": "Wiring & electrical",
+      "icon": "zap",
+      "detail": "Diagrams, connectors and grounds",
+      "access": "inactive",
+      "priority": "Critical for electrical work",
+      "sources": [
+        "gm"
+      ],
+      "next": "Approve a reusable wiring source for this configuration.",
+      "gaps": [
+        "Power distribution and ground diagrams",
+        "Connector pinouts and splice locations",
+        "Fuse and relay locations"
+      ]
+    },
+    {
+      "id": "parts",
+      "name": "Parts & fitment",
+      "icon": "layers",
+      "detail": "Part numbers and supersessions",
+      "access": "api",
+      "priority": "High",
+      "sources": [
+        "tecdoc",
+        "author"
+      ],
+      "next": "Add reviewed manual evidence or approve a live provider.",
+      "gaps": [
+        "Brake component fitment at the production-date boundary",
+        "Verified OE part numbers and supersessions"
+      ]
+    },
+    {
+      "id": "procedures",
+      "name": "Repair procedures",
+      "icon": "wrench",
+      "detail": "Step-by-step service and repair",
+      "access": "active",
+      "priority": "Critical",
+      "sources": [
+        "author",
+        "gm"
+      ],
+      "gaps": [
+        "Oil and filter service procedure",
+        "Exact prerequisites for gasket replacement"
+      ]
+    },
+    {
+      "id": "torque",
+      "name": "Torque specifications",
+      "icon": "gauge",
+      "detail": "Fasteners and tightening sequences",
+      "access": "inactive",
+      "priority": "Critical",
+      "sources": [
+        "gm"
+      ],
+      "next": "Register a permitted, exact source before enabling this stage.",
+      "gaps": [
+        "Exact wheel fastener specification",
+        "Tightening sequences for engine work"
+      ]
+    },
+    {
+      "id": "tires",
+      "name": "Tires & wheels",
+      "icon": "wheel",
+      "detail": "OE fitment, pressures and wheel sizes",
+      "access": "active",
+      "priority": "High",
+      "sources": [
+        "wheels",
+        "author"
+      ],
+      "gaps": [
+        "Loaded pressure by axle",
+        "Optional wheel package applicability"
+      ]
+    },
+    {
+      "id": "recalls",
+      "name": "Safety recalls",
+      "icon": "shield",
+      "detail": "Campaigns and official VIN lookup",
+      "access": "active",
+      "priority": "High",
+      "sources": [
+        "recalls",
+        "vinRecall"
+      ],
+      "gaps": []
+    },
+    {
+      "id": "bulletins",
+      "name": "Service bulletins",
+      "icon": "file",
+      "detail": "Manufacturer notices and revisions",
+      "access": "active",
+      "priority": "High",
+      "sources": [
+        "bulletins",
+        "gm"
+      ],
+      "gaps": [
+        "Reuse approval for attached service documents"
+      ]
+    },
+    {
+      "id": "diagnostics",
+      "name": "Fault codes & diagnostic checks",
+      "icon": "pulse",
+      "detail": "Codes and scoped test steps",
+      "access": "active",
+      "priority": "High",
+      "sources": [
+        "obds"
+      ],
+      "gaps": [
+        "Controller-specific diagnostic checks"
+      ]
+    },
+    {
+      "id": "owner",
+      "name": "Owner documentation",
+      "icon": "book",
+      "detail": "Manuals and roadside information",
+      "access": "reference",
+      "priority": "High",
+      "sources": [
+        "owner"
+      ],
+      "gaps": []
+    },
+    {
+      "id": "labor",
+      "name": "Labor & pricing",
+      "icon": "cost",
+      "detail": "Book hours and market estimates",
+      "access": "inactive",
+      "priority": "Later",
+      "sources": [
+        "labor"
+      ],
+      "next": "Confirm pricing, commercial rights and exact vehicle coverage.",
+      "gaps": [
+        "Licensed book labor times",
+        "Dated parts price ranges"
+      ]
+    }
+  ],
+  "sources": {
+    "vpic": {
+      "name": "NHTSA vPIC",
+      "status": "active",
+      "mode": "Import",
+      "url": "https://vpic.nhtsa.dot.gov/Downloads",
+      "reason": "Decodes a supplied U.S.-market VIN using the official vPIC API.",
+      "retain_raw": false,
+      "retain_derived": true,
+      "ai": false,
+      "publish": true,
+      "license": "Public NHTSA dataset; normalized factual records"
+    },
+    "epa": {
+      "name": "DOE/EPA vehicle inventory",
+      "status": "inactive",
+      "mode": "Import",
+      "url": "https://www.fueleconomy.gov/feg/download.shtml",
+      "reason": "Reference inventory for U.S. light-duty models. Local snapshot import pending."
+    },
+    "author": {
+      "name": "GarageAid authoring",
+      "status": "active",
+      "mode": "Manual entry",
+      "reason": "Save independently authored material with supporting evidence before review.",
+      "retain_raw": false,
+      "retain_derived": true,
+      "ai": false,
+      "publish": true,
+      "license": "Independently authored GarageAid material with supporting citations"
+    },
+    "open": {
+      "name": "CarDir",
+      "status": "inactive",
+      "mode": "Import",
+      "url": "https://cardir.ru/dannye/",
+      "reason": "Eligible spec and service records with attribution. Check US applicability. Connector inactive until approved and configured."
+    },
+    "recalls": {
+      "name": "NHTSA campaign data",
+      "status": "active",
+      "mode": "Import",
+      "url": "https://www.nhtsa.gov/nhtsa-datasets-and-apis#recalls",
+      "reason": "Model-level campaigns and remedies.",
+      "retain_raw": false,
+      "retain_derived": true,
+      "ai": false,
+      "publish": true,
+      "license": "Public NHTSA dataset; normalized factual records"
+    },
+    "vinRecall": {
+      "name": "NHTSA VIN recall lookup",
+      "status": "active",
+      "mode": "Reference only",
+      "url": "https://www.nhtsa.gov/recalls",
+      "reason": "Operators can use the official site to check a specific VIN."
+    },
+    "bulletins": {
+      "name": "NHTSA manufacturer communications",
+      "status": "inactive",
+      "mode": "Import",
+      "url": "https://www.nhtsa.gov/nhtsa-datasets-and-apis#manufacturer-communications",
+      "reason": "Import metadata. Attachment permissions are reviewed separately. Connector inactive until approved and configured."
+    },
+    "wheels": {
+      "name": "Rims & Tires dataset",
+      "status": "inactive",
+      "mode": "Import",
+      "url": "https://rimsandtires.net/wheel-specs/dataset/",
+      "reason": "Check each candidate against the selected original wheel package. Connector inactive until approved and configured."
+    },
+    "owner": {
+      "name": "GM Owner Center",
+      "status": "active",
+      "mode": "Reference only",
+      "url": "https://experience.gm.com/support/vehicle/manuals-guides",
+      "reason": "Official owner manual and related references."
+    },
+    "gm": {
+      "name": "GM Service Information",
+      "status": "inactive",
+      "mode": "Reference only",
+      "url": "https://www.acdelcotds.com/",
+      "reason": "GarageAid needs reuse permission for this vehicle."
+    },
+    "mitsubishi": {
+      "name": "Mitsubishi TechInfo",
+      "status": "inactive",
+      "mode": "Reference only",
+      "url": "https://www.mitsubishitechinfo.com/epacarb/user.jsp",
+      "reason": "Bulk ingestion is inactive. Record separate permission before retaining material."
+    },
+    "toyota": {
+      "name": "Toyota TIS",
+      "status": "inactive",
+      "mode": "Reference only",
+      "url": "https://one.tis.toyota.com/techInfoPortal/staticcontent/en/techinfo/html/prelogin/footer.legalstuff.html",
+      "reason": "Bulk ingestion is inactive. Record separate permission before retaining material."
+    },
+    "tecdoc": {
+      "name": "TecDoc Web Service",
+      "status": "inactive",
+      "mode": "API only",
+      "url": "https://www.tecalliance.net/products/cards/tecdoc-catalogue",
+      "reason": "Candidate for live part lookups. Requires an approved agreement. No local payload storage by default."
+    },
+    "obds": {
+      "name": "Published GarageAid diagnostics",
+      "status": "inactive",
+      "mode": "Import",
+      "reason": "Reuse reviewed diagnostic evidence with exact controller applicability. Connector inactive until approved and configured."
+    },
+    "labor": {
+      "name": "Car Databases Repair Pricing",
+      "status": "inactive",
+      "mode": "Import",
+      "url": "https://cardatabases.com/repair-pricing",
+      "reason": "Paid download. Coverage and permitted product uses are pending approval. Connector inactive until approved and configured."
+    }
+  },
+  "vehicles": [
+    {
+      "id": "traverse",
+      "year": "2012",
+      "make": "Chevrolet",
+      "model": "Traverse",
+      "type": "Car",
+      "market": "United States",
+      "context": [
+        "First generation",
+        "3.6 L V6"
+      ]
+    },
+    {
+      "id": "montero",
+      "year": "2003",
+      "make": "Mitsubishi",
+      "model": "Montero",
+      "type": "Car",
+      "market": "United States",
+      "context": [
+        "Third generation",
+        "3.8 L V6"
+      ]
+    }
+  ]
+}

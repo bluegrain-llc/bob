@@ -1,0 +1,19 @@
+[Unit]
+Description=GarageAid main API
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/var/lib/garageaid
+ConditionPathIsMountPoint=/var/lib/garageaid
+
+[Service]
+User=garageaid-main
+WorkingDirectory=/var/lib/garageaid/main
+EnvironmentFile=/opt/garageaid/current/main.env
+ExecStart=/usr/bin/env GARAGEAID_BIND=127.0.0.1:18787 GARAGEAID_DB_PATH=/var/lib/garageaid/main/main.sqlite3 /opt/garageaid/current/garageaid-backend
+Restart=on-failure
+RestartSec=5
+PrivateTmp=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,21 @@
+[Unit]
+Description=GarageAid vehicle information backoffice
+After=network-online.target garageaid-sql-proxy.service
+Wants=network-online.target
+Requires=garageaid-sql-proxy.service
+
+[Service]
+User=garageaid-admin
+WorkingDirectory=/var/lib/garageaid/admin
+EnvironmentFile=/opt/garageaid/current/backoffice.env
+EnvironmentFile=/etc/garageaid/hosts.env
+UnsetEnvironment=BACKOFFICE_DEV_LOGIN
+ExecStart=/usr/bin/env BACKOFFICE_BIND=127.0.0.1:8080 /opt/garageaid/current/garageaid-backoffice
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
