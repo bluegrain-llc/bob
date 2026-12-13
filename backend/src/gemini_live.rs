@@ -11,7 +11,7 @@ use tokio_tungstenite::{
 
 pub(super) struct Session {
     socket: WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>,
-    pending: Option<(String, String)>,
+    pending: Option<PendingCall>,
     typed_ui: bool,
     suppress_audio: bool,
     sent_images: usize,
@@ -20,6 +20,12 @@ pub(super) struct Session {
     audio_bytes: usize,
     events: tokio::sync::mpsc::Sender<Value>,
     request_id: Uuid,
+}
+
+struct PendingCall {
+    id: String,
+    name: String,
+    deferred_ui_calls: Vec<String>,
 }
 
 fn failed() -> ApiError {
@@ -42,7 +48,7 @@ fn setup(config: &GeminiLiveConfig, ui_function: Option<&Value>) -> Value {
     // Reuse the tool policy, replacing only the JSON-only presentation contract.
     let policy = include_str!("garageaid_instructions.txt").replace(
         "Use only JSON with this schema: answer, tool (none for an answer), arguments (a JSON object encoded as a string).",
-        "Reply with speech, without JSON. For native UI actions use app_ui when declared, with all nine named arguments from its schema. For other actions call garageaid_action with tool and arguments (a JSON object encoded as a string). Wait for the function result before answering. Do not claim an action succeeded until its result arrives. The question text in context is an approximate local hint; use the user's audio as the primary question. Do not speak technical context.",
+        "Reply with speech, without JSON. For native UI actions use app_ui when declared, with operation and path plus the fields needed by the operation. For other actions call garageaid_action with tool and arguments (a JSON object encoded as a string). Wait for the function result before answering. Do not claim an action succeeded until its result arrives. The question text in context is an approximate local hint; use the user's audio as the primary question. Do not speak technical context.",
     );
     let grounding = "Visual grounding: You do not have a continuous camera stream. Every GarageAid request starts a new Live session. History and previous_tool_results are text and metadata only, not visible images. Never claim to see an object from those descriptions. For a request to inspect what the user is pointing at now, retake, or recheck the current scene, call garageaid_action with tool capture.photo and arguments {} in THIS request before answering, even when history contains an earlier successful capture. For a saved-photo question, reopen that photo with media.view_photo if its image is absent. Only describe actual image bytes supplied in this session, including images inside the matching function response. A previous assistant identification can be wrong; never use it as visual evidence. If no usable image is available, say so without inventing an object. Do not say you took a new photo until this request's capture result confirms it.";
     let mut value = json!({"setup":{
@@ -54,12 +60,14 @@ fn setup(config: &GeminiLiveConfig, ui_function: Option<&Value>) -> Value {
         "tools":[{"functionDeclarations":[{"name":"garageaid_action","description":"Request an allowed GarageAid action. Tool names and restrictions are listed in the system instructions.","behavior":"BLOCKING","parameters":{"type":"OBJECT","properties":{"tool":{"type":"STRING"},"arguments":{"type":"STRING"}},"required":["tool","arguments"]}}]}]
     }});
     if let Some(function) = ui_function {
+        let mut parameters = function["parameters"].clone();
+        parameters["required"] = json!(["operation", "path"]);
         value["setup"]["tools"][0]["functionDeclarations"]
             .as_array_mut()
             .unwrap()
             .push(json!({
                 "name":"app_ui", "description":function["description"], "behavior":"BLOCKING",
-                "parametersJsonSchema":function["parameters"]
+                "parametersJsonSchema":parameters
             }));
     }
     value
@@ -178,7 +186,12 @@ impl Session {
         if pending.is_none() && !parts.is_empty() {
             self.send(json!({"clientContent":{"turns":[{"role":"user","parts":parts}],"turnComplete":first && wav.is_none()}})).await?;
         }
-        if let Some((id, name)) = pending {
+        if let Some(PendingCall {
+            id,
+            name,
+            deferred_ui_calls,
+        }) = pending
+        {
             let mut context: Value = serde_json::from_str(prompt).map_err(|_| failed())?;
             let suppress = context["tool_results"]
                 .as_array()
@@ -200,14 +213,24 @@ impl Session {
                     object.remove(key);
                 }
             }
-            let mut response = json!({"id":id,"name":name,"response":{"context":context}});
+            let mut response = if name == "app_ui" {
+                json!({"id":id,"name":name,"response":context["tool_results"].as_array()
+                    .and_then(|results| results.last()).map(|entry| &entry["result"])})
+            } else {
+                json!({"id":id,"name":name,"response":{"context":context}})
+            };
             if !parts.is_empty() {
                 // Keep the returned images in the matching tool result. A separate
                 // user-content update can leave the resumed tool call without them.
                 response["parts"] = json!(parts);
                 response["response"]["images"] = json!(image_refs);
             }
-            self.send(json!({"toolResponse":{"functionResponses":[response]}}))
+            let mut responses = vec![response];
+            responses.extend(deferred_ui_calls.into_iter().map(|id| {
+                json!({"id":id,"name":"app_ui","response":
+                    {"error":"This call was deferred. Use the preceding result and send one UI call at a time."}})
+            }));
+            self.send(json!({"toolResponse":{"functionResponses":responses}}))
                 .await?;
         } else if first && let Some(wav) = wav {
             let mut reader = hound::WavReader::new(Cursor::new(wav)).map_err(|_| failed())?;
@@ -269,21 +292,39 @@ impl Session {
                 }
             }
             if let Some(calls) = message["toolCall"]["functionCalls"].as_array() {
-                if calls.len() != 1
-                    || (calls[0]["name"] != "garageaid_action"
-                        && !(self.typed_ui && calls[0]["name"] == "app_ui"))
+                let [call, deferred @ ..] = calls.as_slice() else {
+                    return Err(failed());
+                };
+                let name = call["name"].as_str().ok_or_else(failed)?;
+                if (name != "garageaid_action" && !(self.typed_ui && name == "app_ui"))
+                    || (!deferred.is_empty()
+                        && (name != "app_ui"
+                            || calls.len() > 8
+                            || deferred.iter().any(|call| call["name"] != "app_ui")))
                 {
                     return Err(failed());
                 }
-                let call = &calls[0];
-                self.pending = Some((
+                let call_id = |call: &Value| -> Result<String, ApiError> {
                     call["id"]
                         .as_str()
-                        .filter(|id| !id.is_empty())
-                        .ok_or_else(failed)?
-                        .into(),
-                    call["name"].as_str().ok_or_else(failed)?.into(),
-                ));
+                        .filter(|id| !id.is_empty() && id.len() <= 256)
+                        .map(str::to_owned)
+                        .ok_or_else(failed)
+                };
+                let id = call_id(call)?;
+                let mut seen = std::collections::HashSet::from([id.clone()]);
+                let deferred_ui_calls = deferred
+                    .iter()
+                    .map(call_id)
+                    .collect::<Result<Vec<_>, _>>()?;
+                if deferred_ui_calls.iter().any(|id| !seen.insert(id.clone())) {
+                    return Err(failed());
+                }
+                self.pending = Some(PendingCall {
+                    id,
+                    name: name.into(),
+                    deferred_ui_calls,
+                });
                 let typed_ui = call["name"] == "app_ui";
                 let tool = if typed_ui {
                     "app.ui"
@@ -299,7 +340,7 @@ impl Session {
                     serde_json::from_str(call["args"]["arguments"].as_str().ok_or_else(failed)?)
                         .map_err(|_| failed())?
                 };
-                if !arguments.is_object() {
+                if !typed_ui && !arguments.is_object() {
                     return Err(failed());
                 }
                 return Ok(
@@ -308,7 +349,8 @@ impl Session {
                 );
             }
             if content["turnComplete"] == true {
-                if self.spoken.trim().is_empty() || self.audio_bytes == 0 {
+                if !self.suppress_audio && (self.spoken.trim().is_empty() || self.audio_bytes == 0)
+                {
                     return Err(failed());
                 }
                 return Ok(json!({"answer":self.spoken,"tool":"none","arguments":"{}"}).to_string());

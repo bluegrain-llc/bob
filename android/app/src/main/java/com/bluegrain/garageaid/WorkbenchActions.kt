@@ -18,7 +18,7 @@ internal object WorkbenchIntent {
             Regex("\\b(vin|vehicle identification number)\\b").containsMatchIn(words)
     }
     private val navigationCommand = Regex(
-        "^(?:(?:please|can you|could you|would you) )*(?:(?:open|show|view|tap|click|press|select|choose|go to|go back to|return to|take me to|switch to) )?(?:(?:me|the|my|our) )*",
+        "^(?:(?:please|can you|could you|would you) )*(?:(?:open up|open|show|view|display|bring up|tap|click|press|select|choose|navigate to|go to|go back to|return to|take me to|switch to) )?(?:(?:me|the|my|our) )*",
     )
     private val navigationOptOut = Regex(
         "\\b(do not|don t|never|stay here|in the background|in background|without leaving|without navigating|without opening)\\b",
@@ -29,12 +29,14 @@ internal object WorkbenchIntent {
     fun requestsNavigation(text: String, destinations: List<String>): Boolean {
         val words = navigationWords(text)
         if (navigationOptOut.containsMatchIn(words)) return false
-        val requested = navigationCommand.replaceFirst(words, "")
+        fun destinationWords(value: String) = navigationCommand.replaceFirst(value, "")
+            .replace(Regex("""\b(?:a|an|the) \b"""), "")
+        val requested = destinationWords(words)
         return destinations.any { title ->
-            val destination = navigationCommand.replaceFirst(navigationWords(title), "")
+            val destination = destinationWords(navigationWords(title))
             if (destination.isEmpty()) return@any false
             requested == destination || requested.startsWith("$destination ") &&
-                requested.removePrefix("$destination ") in setOf("page", "screen", "please", "now", "page please", "screen please") ||
+                requested.removePrefix("$destination ") in setOf("page", "screen", "please", "now", "page please", "screen please", "for me") ||
                 destination == "back" && requested in setOf("go back", "go back please")
         }
     }

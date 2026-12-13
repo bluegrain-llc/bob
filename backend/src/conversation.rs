@@ -786,11 +786,17 @@ pub(super) async fn run_turn(
                     "Action limit reached. Clarify your request",
                 ));
             }
-            let args: Value = serde_json::from_str(&output.arguments).map_err(|_| invalid())?;
+            let parsed = serde_json::from_str::<Value>(&output.arguments);
             let args = if output.tool == "app.ui" {
-                super::ui_filesystem::canonicalize(args)
-            } else {
+                let args = super::ui_filesystem::canonicalize(parsed.unwrap_or(Value::Null));
+                if let Err(error) = super::ui_filesystem::validate(&args) {
+                    results.push(json!({"tool":"app.ui","operation":args["operation"],
+                        "result":{"error":error.message,"code":error.code}}));
+                    continue;
+                }
                 args
+            } else {
+                parsed.map_err(|_| invalid())?
             };
             if !args.is_object() || output.arguments.len() > 32_000 {
                 return Err(invalid());
@@ -869,6 +875,12 @@ pub(super) async fn run_turn(
                     "tool": output.tool,
                     "result": {"error": "This task is unavailable in the current app view"}
                 }));
+                continue;
+            }
+            if output.tool == "app.ui" && b.device_context["capabilities"]["ui_filesystem"] != true
+            {
+                results.push(json!({"tool":"app.ui","operation":args["operation"],
+                    "result":{"error":"Native UI assistance is unavailable. Check Connection status in GarageAid."}}));
                 continue;
             }
             if capture_capability.is_some_and(|cap| b.device_context["capabilities"][cap] != true)

@@ -233,7 +233,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
             else -> dismiss()
         }
     }
-    val uiBase = UiFilesystem.basePath()
+    val uiBase = LocalUiBasePath.current
     val uiSession = "$uiBase/sessions/${sessionId.ifBlank { "unassigned" }}"
     val title = when {
         editor == ObdMetricEditor.CREATE -> "New metrics layout"

@@ -30,7 +30,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.*
 
 @Composable internal fun CarFilesScreen(prefs: GarageAidPreferences, car: ObdVehicle, back: () -> Unit) {
-    UiLocation("${UiFilesystem.basePath()}/files", "Car files", "Browse and edit files for the selected car. Upload and deletion require their own confirmation.")
+    UiLocation("${LocalUiBasePath.current}/files", "Car files", "Browse and edit files for the selected car. Upload and deletion require their own confirmation.")
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current
     val account = prefs.accountKey
@@ -127,7 +127,7 @@ import kotlinx.coroutines.*
     }
     val editing = items.firstOrNull { it.id == noteId }
     val noteTitle = editing?.let { "Note for ${it.name}" }
-    if (noteTitle != null) UiLocation("${UiFilesystem.basePath()}/files/note", noteTitle, "Edit a note kept on this phone.")
+    if (noteTitle != null) UiLocation("${LocalUiBasePath.current}/files/note", noteTitle, "Edit a note kept on this phone.")
     if (editing != null) AlertDialog(
         onDismissRequest = { if (!busy) noteId = null },
         title = { Text(requireNotNull(noteTitle)) },
