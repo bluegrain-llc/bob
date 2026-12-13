@@ -950,7 +950,7 @@
       "family": "phone"
     },
     {
-      "path": "/cars/definitions/phone/carfilesscreen/delete-file~83891a678b7f",
+      "path": "/cars/definitions/phone/carfilesscreen/delete-file~2a8c695d459d",
       "name": "Delete file",
       "type": "definition",
       "widget_type": "button",
@@ -958,7 +958,7 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/phone/CarFilesScreen.kt",
-      "definition_id": "83891a678b7f",
+      "definition_id": "2a8c695d459d",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -989,7 +989,7 @@
       "family": "phone"
     },
     {
-      "path": "/cars/definitions/phone/carknowledgepanel/remove-download~fc9b180f31ed",
+      "path": "/cars/definitions/phone/carknowledgepanel/remove-download~2a95708931d1",
       "name": "Remove download",
       "type": "definition",
       "widget_type": "page",
@@ -997,7 +997,7 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/phone/CarKnowledgeUi.kt",
-      "definition_id": "fc9b180f31ed",
+      "definition_id": "2a95708931d1",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -1015,7 +1015,7 @@
       "family": "phone"
     },
     {
-      "path": "/cars/definitions/phone/carknowledgepanel/remove-download~ae1117980fc5",
+      "path": "/cars/definitions/phone/carknowledgepanel/remove-download~dd7f364eb381",
       "name": "Remove download",
       "type": "definition",
       "widget_type": "button",
@@ -1023,12 +1023,12 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/phone/CarKnowledgeUi.kt",
-      "definition_id": "ae1117980fc5",
+      "definition_id": "dd7f364eb381",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/cars/definitions/phone/carknowledgepanel/cancel~6741ff5d2d2f",
+      "path": "/cars/definitions/phone/carknowledgepanel/cancel~d0dce8a1b8e2",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -1036,7 +1036,7 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/phone/CarKnowledgeUi.kt",
-      "definition_id": "6741ff5d2d2f",
+      "definition_id": "d0dce8a1b8e2",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -1171,7 +1171,7 @@
       "family": "phone"
     },
     {
-      "path": "/cars/definitions/phone/carknowledgeissueeditor/save-issue-draft~1dab83681ae5",
+      "path": "/cars/definitions/phone/carknowledgeissueeditor/save-issue-draft~cb27a13f5ee0",
       "name": "Save issue draft",
       "type": "definition",
       "widget_type": "button",
@@ -1179,7 +1179,7 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/phone/CarKnowledgeUi.kt",
-      "definition_id": "1dab83681ae5",
+      "definition_id": "cb27a13f5ee0",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -1210,7 +1210,7 @@
       "family": "phone"
     },
     {
-      "path": "/cars/definitions/phone/carknowledgeissueeditor/submit-private-package-issue~e559162ada95",
+      "path": "/cars/definitions/phone/carknowledgeissueeditor/submit-private-package-issue~aa18bfffaa20",
       "name": "Submit private package issue",
       "type": "definition",
       "widget_type": "button",
@@ -1218,7 +1218,7 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/phone/CarKnowledgeUi.kt",
-      "definition_id": "e559162ada95",
+      "definition_id": "aa18bfffaa20",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -2718,7 +2718,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/adapter/definitions/phone/obddonglesetup/remove-registered-adapter~1417123c6d7b",
+      "path": "/diagnostics/adapter/definitions/phone/obddonglesetup/remove-registered-adapter~be3edf99b020",
       "name": "Remove registered adapter",
       "type": "definition",
       "widget_type": "button",
@@ -2726,7 +2726,7 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ui/phone/ObdDongleSetup.kt",
-      "definition_id": "1417123c6d7b",
+      "definition_id": "be3edf99b020",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -4070,7 +4070,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/open-vehicle-test~e9af7987ef1f",
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/open-vehicle-test~6493295ccc52",
       "name": "Open vehicle test",
       "type": "definition",
       "widget_type": "page",
@@ -4078,7 +4078,7 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/phone/ObdReports.kt",
-      "definition_id": "e9af7987ef1f",
+      "definition_id": "6493295ccc52",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -4304,7 +4304,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/save-draft-and-review~de1caed9cc20",
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/save-draft-and-review~68ded2b9b7f3",
       "name": "Save draft and review",
       "type": "definition",
       "widget_type": "button",
@@ -4312,7 +4312,7 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/phone/ObdReports.kt",
-      "definition_id": "de1caed9cc20",
+      "definition_id": "68ded2b9b7f3",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -5318,7 +5318,7 @@
       "family": "phone"
     },
     {
-      "path": "/settings/appearance/activity-status/definitions/phone/phoneactivitysettings/save-changes~8f384b657532",
+      "path": "/settings/appearance/activity-status/definitions/phone/phoneactivitysettings/save-changes~ed996a276ab1",
       "name": "Save changes",
       "type": "definition",
       "widget_type": "button",
@@ -5326,12 +5326,12 @@
       "open_path": "/settings/appearance/activity-status",
       "mounted": false,
       "source": "ui/phone/PhoneActivityUi.kt",
-      "definition_id": "8f384b657532",
+      "definition_id": "ed996a276ab1",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/settings/appearance/activity-status/definitions/phone/phoneactivitysettings/cancel~0023da177877",
+      "path": "/settings/appearance/activity-status/definitions/phone/phoneactivitysettings/cancel~5da0c1a7a6fe",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -5339,7 +5339,7 @@
       "open_path": "/settings/appearance/activity-status",
       "mounted": false,
       "source": "ui/phone/PhoneActivityUi.kt",
-      "definition_id": "0023da177877",
+      "definition_id": "5da0c1a7a6fe",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -5578,7 +5578,7 @@
       "family": "phone"
     },
     {
-      "path": "/home/definitions/phone/garageaidscreen/finish~fc3749c6dfc7",
+      "path": "/home/definitions/phone/garageaidscreen/finish~32b6baf98046",
       "name": "Finish",
       "type": "definition",
       "widget_type": "container",
@@ -5586,7 +5586,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "fc3749c6dfc7",
+      "definition_id": "32b6baf98046",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -5630,7 +5630,7 @@
       "family": "phone"
     },
     {
-      "path": "/home/definitions/phone/garageaidscreen/delete-dialog~6a47d60404a4",
+      "path": "/home/definitions/phone/garageaidscreen/delete-dialog~ae68e99e8686",
       "name": "Delete dialog",
       "type": "definition",
       "widget_type": "button",
@@ -5638,7 +5638,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "6a47d60404a4",
+      "definition_id": "ae68e99e8686",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -5669,7 +5669,7 @@
       "family": "phone"
     },
     {
-      "path": "/home/definitions/phone/garageaidscreen/confirm-deletion~4fe5ddd371b9",
+      "path": "/home/definitions/phone/garageaidscreen/confirm-deletion~d89fea73198d",
       "name": "Confirm deletion",
       "type": "definition",
       "widget_type": "page",
@@ -5677,7 +5677,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "4fe5ddd371b9",
+      "definition_id": "d89fea73198d",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -5695,7 +5695,7 @@
       "family": "phone"
     },
     {
-      "path": "/home/definitions/phone/garageaidscreen/delete~e9967489aa47",
+      "path": "/home/definitions/phone/garageaidscreen/delete~07d0bb120e2a",
       "name": "Delete",
       "type": "definition",
       "widget_type": "button",
@@ -5703,12 +5703,12 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "e9967489aa47",
+      "definition_id": "07d0bb120e2a",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/home/definitions/phone/garageaidscreen/cancel~0a3abc64a1c3",
+      "path": "/home/definitions/phone/garageaidscreen/cancel~180f9637b9af",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -5716,12 +5716,12 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "0a3abc64a1c3",
+      "definition_id": "180f9637b9af",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/home/definitions/phone/garageaidscreen/delete-dialog~3ed93628b7e3",
+      "path": "/home/definitions/phone/garageaidscreen/delete-dialog~c40a103cc964",
       "name": "Delete dialog?",
       "type": "definition",
       "widget_type": "page",
@@ -5729,7 +5729,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "3ed93628b7e3",
+      "definition_id": "c40a103cc964",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -5747,7 +5747,7 @@
       "family": "phone"
     },
     {
-      "path": "/home/definitions/phone/garageaidscreen/continue~246f84612e6c",
+      "path": "/home/definitions/phone/garageaidscreen/continue~9820a5a20c69",
       "name": "Continue",
       "type": "definition",
       "widget_type": "button",
@@ -5755,12 +5755,12 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "246f84612e6c",
+      "definition_id": "9820a5a20c69",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/home/definitions/phone/garageaidscreen/cancel~dd83801824f2",
+      "path": "/home/definitions/phone/garageaidscreen/cancel~038cd7a4bdde",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -5768,7 +5768,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "dd83801824f2",
+      "definition_id": "038cd7a4bdde",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -5916,7 +5916,7 @@
       "family": "phone"
     },
     {
-      "path": "/settings/helper-name/definitions/phone/helpernamedialog/cancel~a5e05bd10d1a",
+      "path": "/settings/helper-name/definitions/phone/helpernamedialog/cancel~4c57483249e8",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -5924,12 +5924,12 @@
       "open_path": "/settings/helper-name",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "a5e05bd10d1a",
+      "definition_id": "4c57483249e8",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/devices/definitions/phone/devicesscreen/save-camera~b001d9c33c8e",
+      "path": "/devices/definitions/phone/devicesscreen/save-camera~8fc6f4abc5c2",
       "name": "Save camera",
       "type": "definition",
       "widget_type": "button",
@@ -5937,12 +5937,12 @@
       "open_path": "/devices",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "b001d9c33c8e",
+      "definition_id": "8fc6f4abc5c2",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/devices/definitions/phone/devicesscreen/cancel~a5747c02cbd4",
+      "path": "/devices/definitions/phone/devicesscreen/cancel~17a9b68b96f1",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -5950,7 +5950,7 @@
       "open_path": "/devices",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "a5747c02cbd4",
+      "definition_id": "17a9b68b96f1",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -6189,7 +6189,7 @@
       "family": "phone"
     },
     {
-      "path": "/settings/definitions/phone/settingsheet/cancel~e76cec16c785",
+      "path": "/settings/definitions/phone/settingsheet/cancel~b48d154b3e67",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -6197,7 +6197,7 @@
       "open_path": "/settings",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "e76cec16c785",
+      "definition_id": "b48d154b3e67",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -6267,7 +6267,7 @@
       "family": "phone"
     },
     {
-      "path": "/settings/speech-recognition/definitions/phone/recognitionsettings/cancel~0b34daae9e15",
+      "path": "/settings/speech-recognition/definitions/phone/recognitionsettings/cancel~61d33cc64f7c",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -6275,7 +6275,7 @@
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "0b34daae9e15",
+      "definition_id": "61d33cc64f7c",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -6553,7 +6553,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/phone/savedreadingsworkspace/delete-saved-reading~9ea80546a6bc",
+      "path": "/diagnostics/saved-readings/definitions/phone/savedreadingsworkspace/delete-saved-reading~3bbd94a80659",
       "name": "Delete saved reading",
       "type": "definition",
       "widget_type": "button",
@@ -6561,7 +6561,7 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/phone/SavedReadingsWorkspace.kt",
-      "definition_id": "9ea80546a6bc",
+      "definition_id": "3bbd94a80659",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -6865,7 +6865,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/phone/savedreadingsworkspace/delete-saved-reading~bbaac7935a71",
+      "path": "/diagnostics/saved-readings/definitions/phone/savedreadingsworkspace/delete-saved-reading~290f6649f85c",
       "name": "Delete saved reading?",
       "type": "definition",
       "widget_type": "page",
@@ -6873,7 +6873,7 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/phone/SavedReadingsWorkspace.kt",
-      "definition_id": "bbaac7935a71",
+      "definition_id": "290f6649f85c",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -6891,7 +6891,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/phone/savedreadingsworkspace/delete-reading-from-device~a229f35a3305",
+      "path": "/diagnostics/saved-readings/definitions/phone/savedreadingsworkspace/delete-reading-from-device~8a38e6518e49",
       "name": "Delete reading from device",
       "type": "definition",
       "widget_type": "button",
@@ -6899,12 +6899,12 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/phone/SavedReadingsWorkspace.kt",
-      "definition_id": "a229f35a3305",
+      "definition_id": "8a38e6518e49",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/phone/savedreadingsworkspace/cancel~aebee3528764",
+      "path": "/diagnostics/saved-readings/definitions/phone/savedreadingsworkspace/cancel~cc0fc99ccd3e",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -6912,7 +6912,7 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/phone/SavedReadingsWorkspace.kt",
-      "definition_id": "aebee3528764",
+      "definition_id": "cc0fc99ccd3e",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -7164,7 +7164,7 @@
       "family": "phone"
     },
     {
-      "path": "/settings/app-view/definitions/phone/settingsworkspacepage/save-changes~204aa7d66fd7",
+      "path": "/settings/app-view/definitions/phone/settingsworkspacepage/save-changes~6644c774580e",
       "name": "Save changes",
       "type": "definition",
       "widget_type": "button",
@@ -7172,12 +7172,12 @@
       "open_path": "/settings/app-view",
       "mounted": false,
       "source": "ui/phone/SettingsUi.kt",
-      "definition_id": "204aa7d66fd7",
+      "definition_id": "6644c774580e",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/settings/app-view/definitions/phone/settingsworkspacepage/cancel~222877de6df3",
+      "path": "/settings/app-view/definitions/phone/settingsworkspacepage/cancel~ffd22544df36",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -7185,7 +7185,7 @@
       "open_path": "/settings/app-view",
       "mounted": false,
       "source": "ui/phone/SettingsUi.kt",
-      "definition_id": "222877de6df3",
+      "definition_id": "ffd22544df36",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -7216,7 +7216,7 @@
       "family": "phone"
     },
     {
-      "path": "/settings/appearance/definitions/phone/settingsappearancepage/save-changes~196a49c37a22",
+      "path": "/settings/appearance/definitions/phone/settingsappearancepage/save-changes~c488e026514e",
       "name": "Save changes",
       "type": "definition",
       "widget_type": "button",
@@ -7224,12 +7224,12 @@
       "open_path": "/settings/appearance",
       "mounted": false,
       "source": "ui/phone/SettingsUi.kt",
-      "definition_id": "196a49c37a22",
+      "definition_id": "c488e026514e",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/settings/appearance/definitions/phone/settingsappearancepage/cancel~9342b82eb6fd",
+      "path": "/settings/appearance/definitions/phone/settingsappearancepage/cancel~ecef802ba300",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -7237,7 +7237,7 @@
       "open_path": "/settings/appearance",
       "mounted": false,
       "source": "ui/phone/SettingsUi.kt",
-      "definition_id": "9342b82eb6fd",
+      "definition_id": "ecef802ba300",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -8581,7 +8581,7 @@
       "family": "phone"
     },
     {
-      "path": "/clients/definitions/phone/workshopscreen/delete-client~4843a9af1c21",
+      "path": "/clients/definitions/phone/workshopscreen/delete-client~1865e56beaca",
       "name": "Delete client",
       "type": "definition",
       "widget_type": "button",
@@ -8589,7 +8589,7 @@
       "open_path": "/clients",
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "4843a9af1c21",
+      "definition_id": "1865e56beaca",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -8659,7 +8659,7 @@
       "family": "phone"
     },
     {
-      "path": "/worklog/definitions/phone/workshopscreen/delete-job~2856e21d33ff",
+      "path": "/worklog/definitions/phone/workshopscreen/delete-job~aecfb88a4817",
       "name": "Delete job",
       "type": "definition",
       "widget_type": "button",
@@ -8667,7 +8667,7 @@
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "2856e21d33ff",
+      "definition_id": "aecfb88a4817",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -8724,7 +8724,7 @@
       "family": "phone"
     },
     {
-      "path": "/worklog/definitions/phone/workshopscreen/delete-work-entry~ad5cd128693c",
+      "path": "/worklog/definitions/phone/workshopscreen/delete-work-entry~4135b0377aa7",
       "name": "Delete work entry",
       "type": "definition",
       "widget_type": "button",
@@ -8732,7 +8732,7 @@
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "ad5cd128693c",
+      "definition_id": "4135b0377aa7",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -8802,7 +8802,7 @@
       "family": "phone"
     },
     {
-      "path": "/worklog/definitions/phone/worklogfiltersdialog/filter-worklog~c9571f9b807e",
+      "path": "/worklog/definitions/phone/worklogfiltersdialog/filter-worklog~062eb4b357c0",
       "name": "Filter worklog",
       "type": "definition",
       "widget_type": "page",
@@ -8810,7 +8810,7 @@
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "c9571f9b807e",
+      "definition_id": "062eb4b357c0",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -8828,7 +8828,7 @@
       "family": "phone"
     },
     {
-      "path": "/worklog/definitions/phone/worklogfiltersdialog/apply-filters~9df382329c70",
+      "path": "/worklog/definitions/phone/worklogfiltersdialog/apply-filters~7efcd45a85f5",
       "name": "Apply filters",
       "type": "definition",
       "widget_type": "button",
@@ -8836,12 +8836,12 @@
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "9df382329c70",
+      "definition_id": "7efcd45a85f5",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
     {
-      "path": "/worklog/definitions/phone/worklogfiltersdialog/cancel~0eb7f1e1e3e1",
+      "path": "/worklog/definitions/phone/worklogfiltersdialog/cancel~79cdd10c4202",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -8849,12 +8849,12 @@
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "0eb7f1e1e3e1",
+      "definition_id": "79cdd10c4202",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
     {
-      "path": "/clients/definitions/phone/clientfiltersdialog/filter-clients~f811139dd277",
+      "path": "/clients/definitions/phone/clientfiltersdialog/filter-clients~5f7179072fe5",
       "name": "Filter clients",
       "type": "definition",
       "widget_type": "page",
@@ -8862,7 +8862,7 @@
       "open_path": "/clients",
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "f811139dd277",
+      "definition_id": "5f7179072fe5",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -8984,7 +8984,7 @@
       "family": "phone"
     },
     {
-      "path": "/clients/definitions/phone/clientfiltersdialog/apply-filters~ec8bd17ac9e6",
+      "path": "/clients/definitions/phone/clientfiltersdialog/apply-filters~f94ef2c0529b",
       "name": "Apply filters",
       "type": "definition",
       "widget_type": "button",
@@ -8992,12 +8992,12 @@
       "open_path": "/clients",
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "ec8bd17ac9e6",
+      "definition_id": "f94ef2c0529b",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
     {
-      "path": "/clients/definitions/phone/clientfiltersdialog/cancel~2b469fe32338",
+      "path": "/clients/definitions/phone/clientfiltersdialog/cancel~796f03b112a9",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -9005,7 +9005,7 @@
       "open_path": "/clients",
       "mounted": false,
       "source": "ui/phone/WorkbenchUi.kt",
-      "definition_id": "2b469fe32338",
+      "definition_id": "796f03b112a9",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -9803,7 +9803,7 @@
       "family": "tablet"
     },
     {
-      "path": "/cars/definitions/tablet/carfilesscreen/delete-file~83891a678b7f",
+      "path": "/cars/definitions/tablet/carfilesscreen/delete-file~2a8c695d459d",
       "name": "Delete file",
       "type": "definition",
       "widget_type": "button",
@@ -9811,7 +9811,7 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/tablet/CarFilesScreen.kt",
-      "definition_id": "83891a678b7f",
+      "definition_id": "2a8c695d459d",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -9842,7 +9842,7 @@
       "family": "tablet"
     },
     {
-      "path": "/cars/definitions/tablet/carknowledgepanel/remove-download~fc9b180f31ed",
+      "path": "/cars/definitions/tablet/carknowledgepanel/remove-download~2a95708931d1",
       "name": "Remove download",
       "type": "definition",
       "widget_type": "page",
@@ -9850,7 +9850,7 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/tablet/CarKnowledgeUi.kt",
-      "definition_id": "fc9b180f31ed",
+      "definition_id": "2a95708931d1",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -9868,7 +9868,7 @@
       "family": "tablet"
     },
     {
-      "path": "/cars/definitions/tablet/carknowledgepanel/remove-download~ae1117980fc5",
+      "path": "/cars/definitions/tablet/carknowledgepanel/remove-download~dd7f364eb381",
       "name": "Remove download",
       "type": "definition",
       "widget_type": "button",
@@ -9876,12 +9876,12 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/tablet/CarKnowledgeUi.kt",
-      "definition_id": "ae1117980fc5",
+      "definition_id": "dd7f364eb381",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/cars/definitions/tablet/carknowledgepanel/cancel~6741ff5d2d2f",
+      "path": "/cars/definitions/tablet/carknowledgepanel/cancel~d0dce8a1b8e2",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -9889,7 +9889,7 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/tablet/CarKnowledgeUi.kt",
-      "definition_id": "6741ff5d2d2f",
+      "definition_id": "d0dce8a1b8e2",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -10024,7 +10024,7 @@
       "family": "tablet"
     },
     {
-      "path": "/cars/definitions/tablet/carknowledgeissueeditor/save-issue-draft~1dab83681ae5",
+      "path": "/cars/definitions/tablet/carknowledgeissueeditor/save-issue-draft~cb27a13f5ee0",
       "name": "Save issue draft",
       "type": "definition",
       "widget_type": "button",
@@ -10032,7 +10032,7 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/tablet/CarKnowledgeUi.kt",
-      "definition_id": "1dab83681ae5",
+      "definition_id": "cb27a13f5ee0",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -10063,7 +10063,7 @@
       "family": "tablet"
     },
     {
-      "path": "/cars/definitions/tablet/carknowledgeissueeditor/submit-private-package-issue~e559162ada95",
+      "path": "/cars/definitions/tablet/carknowledgeissueeditor/submit-private-package-issue~aa18bfffaa20",
       "name": "Submit private package issue",
       "type": "definition",
       "widget_type": "button",
@@ -10071,7 +10071,7 @@
       "open_path": "/cars",
       "mounted": false,
       "source": "ui/tablet/CarKnowledgeUi.kt",
-      "definition_id": "e559162ada95",
+      "definition_id": "aa18bfffaa20",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -11493,7 +11493,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/adapter/definitions/tablet/obddonglesetup/remove-registered-adapter~1417123c6d7b",
+      "path": "/diagnostics/adapter/definitions/tablet/obddonglesetup/remove-registered-adapter~be3edf99b020",
       "name": "Remove registered adapter",
       "type": "definition",
       "widget_type": "button",
@@ -11501,7 +11501,7 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ui/tablet/ObdDongleSetup.kt",
-      "definition_id": "1417123c6d7b",
+      "definition_id": "be3edf99b020",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
@@ -12845,7 +12845,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/open-vehicle-test~e9af7987ef1f",
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/open-vehicle-test~6493295ccc52",
       "name": "Open vehicle test",
       "type": "definition",
       "widget_type": "page",
@@ -12853,7 +12853,7 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/tablet/ObdReports.kt",
-      "definition_id": "e9af7987ef1f",
+      "definition_id": "6493295ccc52",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -13079,7 +13079,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/save-draft-and-review~de1caed9cc20",
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/save-draft-and-review~68ded2b9b7f3",
       "name": "Save draft and review",
       "type": "definition",
       "widget_type": "button",
@@ -13087,7 +13087,7 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/tablet/ObdReports.kt",
-      "definition_id": "de1caed9cc20",
+      "definition_id": "68ded2b9b7f3",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -14288,7 +14288,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/tablet/savedreadingsworkspace/delete-saved-reading~9ea80546a6bc",
+      "path": "/diagnostics/saved-readings/definitions/tablet/savedreadingsworkspace/delete-saved-reading~3bbd94a80659",
       "name": "Delete saved reading",
       "type": "definition",
       "widget_type": "button",
@@ -14296,7 +14296,7 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/tablet/SavedReadingsWorkspace.kt",
-      "definition_id": "9ea80546a6bc",
+      "definition_id": "3bbd94a80659",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -14600,7 +14600,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/tablet/savedreadingsworkspace/delete-saved-reading~bbaac7935a71",
+      "path": "/diagnostics/saved-readings/definitions/tablet/savedreadingsworkspace/delete-saved-reading~290f6649f85c",
       "name": "Delete saved reading?",
       "type": "definition",
       "widget_type": "page",
@@ -14608,7 +14608,7 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/tablet/SavedReadingsWorkspace.kt",
-      "definition_id": "bbaac7935a71",
+      "definition_id": "290f6649f85c",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -14626,7 +14626,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/tablet/savedreadingsworkspace/delete-reading-from-device~a229f35a3305",
+      "path": "/diagnostics/saved-readings/definitions/tablet/savedreadingsworkspace/delete-reading-from-device~8a38e6518e49",
       "name": "Delete reading from device",
       "type": "definition",
       "widget_type": "button",
@@ -14634,12 +14634,12 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/tablet/SavedReadingsWorkspace.kt",
-      "definition_id": "a229f35a3305",
+      "definition_id": "8a38e6518e49",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/tablet/savedreadingsworkspace/cancel~aebee3528764",
+      "path": "/diagnostics/saved-readings/definitions/tablet/savedreadingsworkspace/cancel~cc0fc99ccd3e",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -14647,7 +14647,7 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/tablet/SavedReadingsWorkspace.kt",
-      "definition_id": "aebee3528764",
+      "definition_id": "cc0fc99ccd3e",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -14899,7 +14899,7 @@
       "family": "tablet"
     },
     {
-      "path": "/settings/app-view/definitions/tablet/settingsworkspacepage/save-changes~204aa7d66fd7",
+      "path": "/settings/app-view/definitions/tablet/settingsworkspacepage/save-changes~6644c774580e",
       "name": "Save changes",
       "type": "definition",
       "widget_type": "button",
@@ -14907,12 +14907,12 @@
       "open_path": "/settings/app-view",
       "mounted": false,
       "source": "ui/tablet/SettingsUi.kt",
-      "definition_id": "204aa7d66fd7",
+      "definition_id": "6644c774580e",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/settings/app-view/definitions/tablet/settingsworkspacepage/cancel~222877de6df3",
+      "path": "/settings/app-view/definitions/tablet/settingsworkspacepage/cancel~ffd22544df36",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -14920,7 +14920,7 @@
       "open_path": "/settings/app-view",
       "mounted": false,
       "source": "ui/tablet/SettingsUi.kt",
-      "definition_id": "222877de6df3",
+      "definition_id": "ffd22544df36",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -14951,7 +14951,7 @@
       "family": "tablet"
     },
     {
-      "path": "/settings/appearance/definitions/tablet/settingsappearancepage/save-changes~196a49c37a22",
+      "path": "/settings/appearance/definitions/tablet/settingsappearancepage/save-changes~c488e026514e",
       "name": "Save changes",
       "type": "definition",
       "widget_type": "button",
@@ -14959,12 +14959,12 @@
       "open_path": "/settings/appearance",
       "mounted": false,
       "source": "ui/tablet/SettingsUi.kt",
-      "definition_id": "196a49c37a22",
+      "definition_id": "c488e026514e",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/settings/appearance/definitions/tablet/settingsappearancepage/cancel~9342b82eb6fd",
+      "path": "/settings/appearance/definitions/tablet/settingsappearancepage/cancel~ecef802ba300",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -14972,7 +14972,7 @@
       "open_path": "/settings/appearance",
       "mounted": false,
       "source": "ui/tablet/SettingsUi.kt",
-      "definition_id": "9342b82eb6fd",
+      "definition_id": "ecef802ba300",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -15497,7 +15497,7 @@
       "family": "tablet"
     },
     {
-      "path": "/home/definitions/tablet/garageaidscreen/finish~fcdfedf223f6",
+      "path": "/home/definitions/tablet/garageaidscreen/finish~087195193299",
       "name": "Finish",
       "type": "definition",
       "widget_type": "container",
@@ -15505,7 +15505,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "fcdfedf223f6",
+      "definition_id": "087195193299",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -15549,7 +15549,7 @@
       "family": "tablet"
     },
     {
-      "path": "/home/definitions/tablet/garageaidscreen/delete-dialog~6a47d60404a4",
+      "path": "/home/definitions/tablet/garageaidscreen/delete-dialog~ae68e99e8686",
       "name": "Delete dialog",
       "type": "definition",
       "widget_type": "button",
@@ -15557,7 +15557,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "6a47d60404a4",
+      "definition_id": "ae68e99e8686",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -15588,7 +15588,7 @@
       "family": "tablet"
     },
     {
-      "path": "/home/definitions/tablet/garageaidscreen/confirm-deletion~4fe5ddd371b9",
+      "path": "/home/definitions/tablet/garageaidscreen/confirm-deletion~d89fea73198d",
       "name": "Confirm deletion",
       "type": "definition",
       "widget_type": "page",
@@ -15596,7 +15596,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "4fe5ddd371b9",
+      "definition_id": "d89fea73198d",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -15614,7 +15614,7 @@
       "family": "tablet"
     },
     {
-      "path": "/home/definitions/tablet/garageaidscreen/delete~e9967489aa47",
+      "path": "/home/definitions/tablet/garageaidscreen/delete~07d0bb120e2a",
       "name": "Delete",
       "type": "definition",
       "widget_type": "button",
@@ -15622,12 +15622,12 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "e9967489aa47",
+      "definition_id": "07d0bb120e2a",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/home/definitions/tablet/garageaidscreen/cancel~0a3abc64a1c3",
+      "path": "/home/definitions/tablet/garageaidscreen/cancel~180f9637b9af",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -15635,12 +15635,12 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "0a3abc64a1c3",
+      "definition_id": "180f9637b9af",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/home/definitions/tablet/garageaidscreen/delete-dialog~3ed93628b7e3",
+      "path": "/home/definitions/tablet/garageaidscreen/delete-dialog~c40a103cc964",
       "name": "Delete dialog?",
       "type": "definition",
       "widget_type": "page",
@@ -15648,7 +15648,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "3ed93628b7e3",
+      "definition_id": "c40a103cc964",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -15666,7 +15666,7 @@
       "family": "tablet"
     },
     {
-      "path": "/home/definitions/tablet/garageaidscreen/continue~246f84612e6c",
+      "path": "/home/definitions/tablet/garageaidscreen/continue~9820a5a20c69",
       "name": "Continue",
       "type": "definition",
       "widget_type": "button",
@@ -15674,12 +15674,12 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "246f84612e6c",
+      "definition_id": "9820a5a20c69",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/home/definitions/tablet/garageaidscreen/cancel~dd83801824f2",
+      "path": "/home/definitions/tablet/garageaidscreen/cancel~038cd7a4bdde",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -15687,7 +15687,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "dd83801824f2",
+      "definition_id": "038cd7a4bdde",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -15835,7 +15835,7 @@
       "family": "tablet"
     },
     {
-      "path": "/settings/helper-name/definitions/tablet/helpernamedialog/cancel~a5e05bd10d1a",
+      "path": "/settings/helper-name/definitions/tablet/helpernamedialog/cancel~4c57483249e8",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -15843,12 +15843,12 @@
       "open_path": "/settings/helper-name",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "a5e05bd10d1a",
+      "definition_id": "4c57483249e8",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/devices/definitions/tablet/devicesscreen/save-camera~b001d9c33c8e",
+      "path": "/devices/definitions/tablet/devicesscreen/save-camera~8fc6f4abc5c2",
       "name": "Save camera",
       "type": "definition",
       "widget_type": "button",
@@ -15856,12 +15856,12 @@
       "open_path": "/devices",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "b001d9c33c8e",
+      "definition_id": "8fc6f4abc5c2",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/devices/definitions/tablet/devicesscreen/cancel~a5747c02cbd4",
+      "path": "/devices/definitions/tablet/devicesscreen/cancel~17a9b68b96f1",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -15869,7 +15869,7 @@
       "open_path": "/devices",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "a5747c02cbd4",
+      "definition_id": "17a9b68b96f1",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -16108,7 +16108,7 @@
       "family": "tablet"
     },
     {
-      "path": "/settings/definitions/tablet/settingsheet/cancel~e76cec16c785",
+      "path": "/settings/definitions/tablet/settingsheet/cancel~b48d154b3e67",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -16116,7 +16116,7 @@
       "open_path": "/settings",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "e76cec16c785",
+      "definition_id": "b48d154b3e67",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -16186,7 +16186,7 @@
       "family": "tablet"
     },
     {
-      "path": "/settings/speech-recognition/definitions/tablet/recognitionsettings/cancel~0b34daae9e15",
+      "path": "/settings/speech-recognition/definitions/tablet/recognitionsettings/cancel~61d33cc64f7c",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -16194,7 +16194,7 @@
       "open_path": "/settings/speech-recognition",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "0b34daae9e15",
+      "definition_id": "61d33cc64f7c",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -17057,7 +17057,7 @@
       "family": "tablet"
     },
     {
-      "path": "/clients/definitions/tablet/workshopscreen/delete-client~4843a9af1c21",
+      "path": "/clients/definitions/tablet/workshopscreen/delete-client~1865e56beaca",
       "name": "Delete client",
       "type": "definition",
       "widget_type": "button",
@@ -17065,7 +17065,7 @@
       "open_path": "/clients",
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "4843a9af1c21",
+      "definition_id": "1865e56beaca",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
@@ -17135,7 +17135,7 @@
       "family": "tablet"
     },
     {
-      "path": "/worklog/definitions/tablet/workshopscreen/delete-job~2856e21d33ff",
+      "path": "/worklog/definitions/tablet/workshopscreen/delete-job~aecfb88a4817",
       "name": "Delete job",
       "type": "definition",
       "widget_type": "button",
@@ -17143,7 +17143,7 @@
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "2856e21d33ff",
+      "definition_id": "aecfb88a4817",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
@@ -17200,7 +17200,7 @@
       "family": "tablet"
     },
     {
-      "path": "/worklog/definitions/tablet/workshopscreen/delete-work-entry~ad5cd128693c",
+      "path": "/worklog/definitions/tablet/workshopscreen/delete-work-entry~4135b0377aa7",
       "name": "Delete work entry",
       "type": "definition",
       "widget_type": "button",
@@ -17208,7 +17208,7 @@
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "ad5cd128693c",
+      "definition_id": "4135b0377aa7",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
@@ -17278,7 +17278,7 @@
       "family": "tablet"
     },
     {
-      "path": "/worklog/definitions/tablet/worklogfiltersdialog/filter-worklog~c9571f9b807e",
+      "path": "/worklog/definitions/tablet/worklogfiltersdialog/filter-worklog~062eb4b357c0",
       "name": "Filter worklog",
       "type": "definition",
       "widget_type": "page",
@@ -17286,7 +17286,7 @@
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "c9571f9b807e",
+      "definition_id": "062eb4b357c0",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
@@ -17304,7 +17304,7 @@
       "family": "tablet"
     },
     {
-      "path": "/worklog/definitions/tablet/worklogfiltersdialog/apply-filters~9df382329c70",
+      "path": "/worklog/definitions/tablet/worklogfiltersdialog/apply-filters~7efcd45a85f5",
       "name": "Apply filters",
       "type": "definition",
       "widget_type": "button",
@@ -17312,12 +17312,12 @@
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "9df382329c70",
+      "definition_id": "7efcd45a85f5",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
     {
-      "path": "/worklog/definitions/tablet/worklogfiltersdialog/cancel~0eb7f1e1e3e1",
+      "path": "/worklog/definitions/tablet/worklogfiltersdialog/cancel~79cdd10c4202",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -17325,12 +17325,12 @@
       "open_path": "/worklog",
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "0eb7f1e1e3e1",
+      "definition_id": "79cdd10c4202",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
     {
-      "path": "/clients/definitions/tablet/clientfiltersdialog/filter-clients~f811139dd277",
+      "path": "/clients/definitions/tablet/clientfiltersdialog/filter-clients~5f7179072fe5",
       "name": "Filter clients",
       "type": "definition",
       "widget_type": "page",
@@ -17338,7 +17338,7 @@
       "open_path": "/clients",
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "f811139dd277",
+      "definition_id": "5f7179072fe5",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
@@ -17460,7 +17460,7 @@
       "family": "tablet"
     },
     {
-      "path": "/clients/definitions/tablet/clientfiltersdialog/apply-filters~ec8bd17ac9e6",
+      "path": "/clients/definitions/tablet/clientfiltersdialog/apply-filters~f94ef2c0529b",
       "name": "Apply filters",
       "type": "definition",
       "widget_type": "button",
@@ -17468,12 +17468,12 @@
       "open_path": "/clients",
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "ec8bd17ac9e6",
+      "definition_id": "f94ef2c0529b",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
     {
-      "path": "/clients/definitions/tablet/clientfiltersdialog/cancel~2b469fe32338",
+      "path": "/clients/definitions/tablet/clientfiltersdialog/cancel~796f03b112a9",
       "name": "Cancel",
       "type": "definition",
       "widget_type": "button",
@@ -17481,7 +17481,7 @@
       "open_path": "/clients",
       "mounted": false,
       "source": "ui/tablet/WorkbenchUi.kt",
-      "definition_id": "2b469fe32338",
+      "definition_id": "796f03b112a9",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },

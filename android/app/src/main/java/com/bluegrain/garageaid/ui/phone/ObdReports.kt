@@ -144,7 +144,7 @@ import org.json.JSONObject
                 OutlinedTextField(engine, { if (it.toByteArray().size <= 128) engine = it }, label = { Text("Engine, if known") }, enabled = !busy)
                 OutlinedTextField(transmission, { if (it.toByteArray().size <= 128) transmission = it }, label = { Text("Transmission, if known") }, enabled = !busy)
                 OutlinedTextField(controller, { if (it.toByteArray().size <= 128) controller = it }, label = { Text("Controller, if known") }, enabled = !busy)
-                TaskAction(enabled = !busy && symptom.isNotBlank(), onClick = {
+                EditorAction(enabled = !busy && symptom.isNotBlank(), onClick = {
                     val operation = if (capture == null || capture.optJSONObject("acquisition")?.isNull("ecu") == true) "discovery" else "core_readings"
                     val claims = JSONObject().put("evidence_origin", origin).put("operation", operation)
                         .put("symptom", symptom).put("expected", expected).put("observed_behavior", observed).put("engine", engine).put("transmission", transmission).put("controller", controller)
@@ -153,7 +153,7 @@ import org.json.JSONObject
                         page = 0; selectedId = report.getString("id"); selected = report; reload()
                         status = "Draft saved locally. Review the complete private payload below before submitting."
                     }
-                }, label = "Save draft and review", primary = true)
+                }, label = "Save draft and review", style = EditorActionStyle.Primary)
             }
             if (reports.isNotEmpty()) {
                 Text("Saved local reports · page ${page + 1}. Failed requests keep the same draft and retry ID.")
@@ -178,7 +178,7 @@ import org.json.JSONObject
                 TaskAction(enabled = !busy, onClick = { fullRaw = !fullRaw }, label = if (fullRaw) "Hide full private payload" else "Inspect full private payload", primary = false)
                 if (fullRaw) Text(report.toString(2), style = MaterialTheme.typography.bodySmall)
                 Text(if (receipt == null) "Not confirmed submitted. If a previous response was lost, retry uses this same immutable ID." else "Server receipt: ${receipt!!.getString("id")}. The local report remains saved.")
-                TaskAction(enabled = !busy, onClick = { runTask {
+                EditorAction(enabled = !busy, onClick = { runTask {
                     withContext(Dispatchers.IO) { store.submit(report) { exact -> network { client ->
                         raw?.let { registerObdCaptureVehicle(client, it) }
                         check(prefs.accountKey == account) { "Account changed" }
@@ -187,7 +187,8 @@ import org.json.JSONObject
                     check(prefs.accountKey == account) { "Account changed" }; reload()
                     status = "Private report submitted to your GarageAid account. Nothing was shared publicly."
                     if (target != null) refreshCase(id)
-                } }, label = if (receipt == null) "I agree — submit private report" else "Retry same private report", primary = true)
+                } }, label = if (receipt == null) "I agree — submit private report" else "Retry same private report",
+                    style = EditorActionStyle.Primary)
                 if (receipt != null) {
                     if (target != null) {
                         caseStatus?.takeIf { it.optString("id") == id }?.optJSONObject("finding")?.let { finding ->
@@ -301,13 +302,14 @@ import org.json.JSONObject
                     }
                     OutlinedTextField(outcomeNote, { if (it.toByteArray().size <= 512) outcomeNote = it }, label = { Text("Outcome/correction note (private)") }, enabled = !busy && savedOutcome == null)
                     if (savedOutcome != null) Text("Pending exact outcome: $savedOutcome. Retry will send this saved content.")
-                    TaskAction(enabled = !busy, onClick = { runTask {
+                    EditorAction(enabled = !busy, onClick = { runTask {
                         withContext(Dispatchers.IO) { store.submitOutcome(id, outcomeResult, outcomeNote) { exact ->
                             network { JSONObject(it.json("/v1/diagnostics/reports/$id/outcomes", exact)) }
                         } }
                         check(prefs.accountKey == account) { "Account changed" }; reload(); outcomeNote = ""
                         status = "Outcome appended to this report's scoped applicability evidence. No broader compatibility was inferred."
-                    } }, label = if (savedOutcome == null) "Save and submit this outcome" else "Retry saved outcome", primary = false)
+                    } }, label = if (savedOutcome == null) "Save and submit this outcome" else "Retry saved outcome",
+                        style = EditorActionStyle.Primary)
                     TaskAction(enabled = !busy, onClick = { runTask {
                         export = network { JSONObject(it.json("/v1/diagnostics/reports/$id/export")).toString(2) }
                         status = "Preview only: the export excludes raw replies, all free text, identifiers, timestamps and model/adapter labels. Share only after reviewing it."
@@ -324,5 +326,5 @@ import org.json.JSONObject
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(status, style = MaterialTheme.typography.bodySmall)
         }
-    }, confirmButton = { TaskAction(onClick = ::close, label = if (busy) "Cancel and close" else "Close", primary = false) })
+    }, confirmButton = { EditorAction(onClick = ::close, label = if (busy) "Cancel and close" else "Close") })
 }

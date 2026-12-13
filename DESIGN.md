@@ -507,9 +507,9 @@ When users can create a record from a list, the first card uses the same dimensi
 and has a centered plus. It opens the existing form or Android file picker.
 Returning before the create action leaves the list free of unsaved records.
 Existing drafts remain available according to the form's draft rules.
-Delete and remove actions appear inside the selected record and explain their
-effects before changing saved data. Saved readings are collected in Diagnostics,
-and offline packages are downloaded from Car knowledge.
+Delete and remove actions use visible text inside the selected record and in its
+confirmation. Explain their effects before changing saved data. Saved readings
+are collected in Diagnostics, and offline packages are downloaded from Car knowledge.
 
 Worklog cards show the assigned car and client when available, the status and
 the work-entry count. A card opens the job and its pencil opens the editor.

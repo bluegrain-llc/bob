@@ -134,7 +134,8 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
     RecoveryPage(::back, maxWidth = 840.dp, onUp = if (recordKey != null || section.isNotBlank() || traceKey != null) ::back else null) {
         Column(Modifier.fillMaxSize()) {
             PageBar(pageTitle, ::back, actions = if (selected != null && section.isBlank()) ({
-                TaskAction({ deleteTarget = selected }, label = "Delete saved reading", enabled = !deleting && selected.state != "recording")
+                EditorAction({ deleteTarget = selected }, label = "Delete saved reading", text = "Delete",
+                    enabled = !deleting && selected.state != "recording", style = EditorActionStyle.Destructive)
             }) else null)
             RecordListFilter(if (filter.active) "Filter saved readings, filters applied" else "Filter saved readings",
                 filter.active, if (recordKey == null) ({ filtering = true }) else null)
@@ -290,8 +291,10 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
                     else "Delete this recording, its samples and saved views from this device? This cannot be undone. Any server copy remains and will not be downloaded again on this device.")
                 if(deleting) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-        },confirmButton = { TaskAction({ deleteRecord(record) },label = "Delete reading from device",enabled = !deleting) },
-            dismissButton = { TaskAction({ deleteTarget = null },label = "Cancel",enabled = !deleting) })
+        }, confirmButton = {
+            EditorAction({ deleteRecord(record) }, label = "Delete reading from device", text = "Delete",
+                enabled = !deleting, style = EditorActionStyle.Destructive)
+        }, dismissButton = { EditorAction({ deleteTarget = null }, label = "Cancel", enabled = !deleting) })
     }
 }
 

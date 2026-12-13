@@ -280,8 +280,9 @@ internal fun StorageDownloadsPage(prefs: GarageAidPreferences, back: () -> Unit)
                     val (car, bytes) = selected
                     Text("${car.year} ${car.name}", style = MaterialTheme.typography.titleMedium)
                     bytes?.takeIf { it > 0 }?.let { Text("${storageSize(it)} can be freed") }
-                    TaskAction({ confirmId = car.id }, enabled = !removing && monitoring == null,
-                        label = "Remove download for ${car.year} ${car.name}", icon = R.drawable.ui_trash)
+                    EditorAction({ confirmId = car.id }, enabled = !removing && monitoring == null,
+                        label = "Remove download for ${car.year} ${car.name}", text = "Remove download",
+                        style = EditorActionStyle.Destructive)
                     if (monitoring != null) Text("Stop monitoring before removing downloads.")
                 }
                 selectedId != null -> Text("This offline download is no longer available.")

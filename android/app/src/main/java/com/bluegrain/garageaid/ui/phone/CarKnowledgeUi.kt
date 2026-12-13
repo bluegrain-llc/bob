@@ -91,7 +91,7 @@ import java.time.format.FormatStyle
         onDismissRequest = { confirmRemoval = false },
         title = { Text("Remove knowledge for ${car.name}?") },
         text = { Text("Remove this car's download and automatic update subscription. Your car, readings and issue drafts stay saved. Later diagnostic use can download knowledge again.") },
-        confirmButton = { TaskAction(enabled = !state.busy && active == null, onClick = {
+        confirmButton = { EditorAction(enabled = !state.busy && active == null, onClick = {
             confirmRemoval = false
             run {
                 check(ObdMonitoringService.active.value == null) { "Stop monitoring before removing knowledge." }
@@ -99,8 +99,8 @@ import java.time.format.FormatStyle
                 state.status = if (cleared) "Download removed. Saved readings and car details are kept."
                     else "Download removed. Some offline files could not be cleared."
             }
-        }, label = "Remove download", primary = false) },
-        dismissButton = { TaskAction(onClick = { confirmRemoval = false }, label = "Cancel", primary = false) },
+        }, label = "Remove download", style = EditorActionStyle.Destructive) },
+        dismissButton = { EditorAction(onClick = { confirmRemoval = false }, label = "Cancel") },
     )
     Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -170,11 +170,11 @@ import java.time.format.FormatStyle
     if (draftId.isBlank()) {
         OutlinedTextField(summary, { if (it.toByteArray().size <= 512) summary = it }, label = { Text("What is wrong?") }, enabled = !busy, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(details, { if (it.toByteArray().size <= 8192) details = it }, label = { Text("Expected and observed behavior") }, enabled = !busy, modifier = Modifier.fillMaxWidth())
-        TaskAction(onClick = { run {
+        EditorAction(onClick = { run {
             val draft = withContext(Dispatchers.IO) { reports.draft(car, runCatching { store.installed(car) }.getOrNull(), summary, details, "manual",
                 packageDigest = store.summary(car)?.getString("sha256")) }
             draftId = draft.getString("id"); status = "Draft saved on this phone. Review it before submitting."
-        } }, enabled = !busy && summary.isNotBlank(), modifier = Modifier.heightIn(min = 48.dp), label = "Save issue draft", primary = false)
+        } }, enabled = !busy && summary.isNotBlank(), label = "Save issue draft", style = EditorActionStyle.Primary)
     }
     drafts.take(visibleDrafts).forEach { draft ->
         SettingRow(R.drawable.ui_chat, draft.getString("summary"), "Review this saved issue draft", { draftId = draft.getString("id"); showPayload = false }, !busy)
@@ -187,14 +187,14 @@ import java.time.format.FormatStyle
         TaskAction(onClick = { showPayload = !showPayload }, modifier = Modifier.heightIn(min = 48.dp), label = if (showPayload) "Hide private payload" else "Inspect private payload", primary = false)
         if (showPayload) Text(draft.toString(2), style = MaterialTheme.typography.bodySmall)
         if (submitted) Text("Received by GarageAid. The draft remains saved.")
-        TaskAction(onClick = { run {
+        EditorAction(onClick = { run {
             val client = BackendClient(prefs)
             try { withTimeout(20_000) { withContext(Dispatchers.IO) { reports.submit(draftId) { exact ->
                 check(prefs.accountKey == account)
                 JSONObject(client.json("/v1/knowledge/reports", exact))
             } } }; status = "Package issue received by GarageAid." }
             finally { client.close() }
-        } }, enabled = !busy && !submitted, modifier = Modifier.heightIn(min = 48.dp), label = "Submit private package issue", primary = true)
+        } }, enabled = !busy && !submitted, label = "Submit private package issue", style = EditorActionStyle.Primary)
         TaskAction(onClick = { draftId = ""; summary = ""; details = ""; showPayload = false }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp), label = "Create another issue", primary = false)
     }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
