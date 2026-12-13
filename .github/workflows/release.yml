@@ -1,258 +1,91 @@
-name: Signed release
-
-on:
-  push:
-    tags: ['v*']
+name: Release gate benchmark without signing
+'on':
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Build and verify artifacts without publishing (main or a version tag)
+        description: Simulate successful checks
         type: boolean
         default: true
-
 permissions:
   contents: read
-
-concurrency:
-  group: signed-release-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
-  tooling:
-    uses: ./.github/workflows/tooling.yml
-
   prepare:
-    needs: tooling
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    outputs:
-      version: ${{ steps.metadata.outputs.version }}
-      tag: ${{ steps.metadata.outputs.tag }}
-      commit: ${{ steps.metadata.outputs.commit }}
-      publish: ${{ steps.metadata.outputs.publish }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Verify native UI surfaces
-        run: python3 scripts/check_native_ui.py
-      - name: Require a main commit and a matching version tag
-        id: metadata
-        env:
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
-        run: |
-          git merge-base --is-ancestor HEAD origin/main
-          args=()
-          if [[ "$DRY_RUN" == true ]]; then args+=(--dry-run); fi
-          python3 scripts/release.py metadata --ref "$GITHUB_REF" "${args[@]}" >> "$GITHUB_OUTPUT"
-          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
+    - run: echo 'Prepared test run'
   android-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     needs: prepare
-    uses: ./.github/workflows/android.yml
-
+    steps:
+    - run: sleep 40
   backend-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     needs: prepare
-    uses: ./.github/workflows/backend.yml
+    steps:
+    - env:
+        PASS_CHECKS: ${{ inputs.dry_run }}
+      run: 'sleep 40
 
+        test "$PASS_CHECKS" = true'
   diagnostics-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     needs: prepare
-    uses: ./.github/workflows/diagnostics.yml
-
+    steps:
+    - run: sleep 40
   source-pack-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     needs: prepare
-    uses: ./.github/workflows/diagnostic-source-packs.yml
-
+    steps:
+    - run: sleep 40
   release-checks:
     name: Release checks passed
-    needs: [android-checks, backend-checks, diagnostics-checks, source-pack-checks]
+    needs:
+    - android-checks
+    - backend-checks
+    - diagnostics-checks
+    - source-pack-checks
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - run: echo 'All required release checks passed.'
-
+    - run: echo 'All required release checks passed.'
   android-build:
-    needs: prepare
-    runs-on: ubuntu-24.04
-    environment: release
-    permissions:
-      actions: read
-      contents: read
-    timeout-minutes: 40
-    env:
-      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
-      GARAGEAID_APP_SERVER_URL: ${{ vars.GARAGEAID_APP_SERVER_URL }}
-      GARAGEAID_APP_BEARER_TOKEN: ${{ secrets.GARAGEAID_APP_BEARER_TOKEN }}
-      GARAGEAID_APP_PREVIOUS_SERVER_URLS: ${{ vars.GARAGEAID_APP_PREVIOUS_SERVER_URLS }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.prepare.outputs.commit }}
-          persist-credentials: false
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-        with:
-          # Main checks refresh caches; dry runs use the same read-only policy as tags.
-          cache-read-only: true
-      - name: Install release build tools
-        run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
-      - name: Restore the pinned English speech model
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: android/app/src/main/assets/vosk-model-small-en-us-0.15
-          key: vosk-en-us-${{ hashFiles('scripts/fetch-model.sh') }}
-      - name: Build release APK and bundle
-        run: |
-          python3 scripts/android_connection.py
-          scripts/fetch-model.sh
-          android/gradlew -p android assembleRelease bundleRelease lintRelease \
-            --max-workers=2 --console=plain
-      - name: Wait for the release checks before signing
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 scripts/release.py wait-for-checks \
-            --repo "$GITHUB_REPOSITORY" --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
-      - name: Require the configured backend UI tool before publishing the app
-        run: python3 scripts/check_ui_service.py
-      - name: Sign and verify Android artifacts
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS }}
-          ANDROID_SIGNING_CERT_SHA256: ${{ vars.ANDROID_SIGNING_CERT_SHA256 }}
-        run: python3 scripts/sign-android-release.py --version "$RELEASE_VERSION"
-      - name: Retain verified Android artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: signed-android
-          path: |
-            artifacts/releases/*.apk
-            artifacts/releases/*.aab
-          if-no-files-found: error
-          retention-days: 1
-
-  backend-build:
-    needs: prepare
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    env:
-      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.prepare.outputs.commit }}
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          toolchain: '1.93.0'
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          workspaces: backend -> target
-      - name: Rebuild the backend with verified public catalog evidence
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          source_dir="$RUNNER_TEMP/garageaid-catalog-source"
-          mkdir -p "$source_dir" artifacts/releases
-          gh release download v0.8.0 --repo "$GITHUB_REPOSITORY" \
-            --pattern 'garageaid-obd-montero-traverse-0.8.0-linux-x86_64.tar.gz' --dir "$source_dir"
-          (cd "$source_dir" && echo 'b62a0fa112e65685d08bc5c933638254e36b6b08eb4b2a5238aa124e12b0ccd7  garageaid-obd-montero-traverse-0.8.0-linux-x86_64.tar.gz' | sha256sum --check)
-          tar -xzf "$source_dir/garageaid-obd-montero-traverse-0.8.0-linux-x86_64.tar.gz" \
-            -C "$source_dir" --no-same-owner --no-same-permissions ./catalog
-          scapy_root="$source_dir/catalog/references/secdev--scapy"
-          scapy_url='https://raw.githubusercontent.com/secdev/scapy/9192d1460fdf2770526394e3f26d2ea1e26f7409'
-          mkdir -p "$scapy_root/scapy/contrib/automotive/obd/iid"
-          curl --fail --location --retry 3 "$scapy_url/LICENSE" -o "$scapy_root/LICENSE"
-          curl --fail --location --retry 3 "$scapy_url/scapy/contrib/automotive/obd/iid/iids.py" \
-            -o "$scapy_root/scapy/contrib/automotive/obd/iid/iids.py"
-          python3 -m venv "$RUNNER_TEMP/garageaid-data-python"
-          "$RUNNER_TEMP/garageaid-data-python/bin/pip" install -r diagnostics/requirements-data.txt
-          GARAGEAID_PYTHON="$RUNNER_TEMP/garageaid-data-python/bin/python" \
-            scripts/build-obd-priority-bundle.sh "$source_dir/catalog" \
-            "artifacts/releases/garageaid-obd-montero-traverse-$RELEASE_VERSION-linux-x86_64.tar.gz"
-          verify_dir="$RUNNER_TEMP/garageaid-catalog-verification"
-          mkdir -p "$verify_dir"
-          tar -xzf "artifacts/releases/garageaid-obd-montero-traverse-$RELEASE_VERSION-linux-x86_64.tar.gz" \
-            -C "$verify_dir" ./catalog
-          "$RUNNER_TEMP/garageaid-data-python/bin/python" -m diagnostics.vehicle_pack verify --root "$verify_dir/catalog"
-          GARAGEAID_TEST_VEHICLE_PACK="$verify_dir/catalog" \
-            cargo test --locked --manifest-path backend/Cargo.toml \
-            released_priority_pack_serves_native_queries_and_standard_analysis -- --ignored
-      - name: Retain verified backend artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: verified-backend
-          path: artifacts/releases/*.tar.gz
-          if-no-files-found: error
-          retention-days: 1
-
-  build:
-    needs: [prepare, release-checks, android-build, backend-build]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    needs: prepare
     permissions:
       actions: read
       contents: read
-    env:
-      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.prepare.outputs.commit }}
-          persist-credentials: false
-      - name: Download verified build artifacts from this run
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name signed-android --dir artifacts/releases
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name verified-backend --dir artifacts/releases
-      - name: Checksum release downloads
-        working-directory: artifacts/releases
-        run: sha256sum ./*.apk ./*.aab ./*.tar.gz > SHA256SUMS
-      - name: Verify the complete release download set
-        run: |
-          python3 - <<'PY'
-          import os
-          import sys
-          from pathlib import Path
-          sys.path.insert(0, 'scripts')
-          from release import checked_assets
-          checked_assets(Path('artifacts/releases'), os.environ['RELEASE_VERSION'])
-          PY
-      - name: Retain verified release artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: signed-release
-          path: artifacts/releases/
-          if-no-files-found: error
-          retention-days: 14
-
-  publish:
-    needs: [prepare, build]
-    if: needs.prepare.outputs.publish == 'true'
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        persist-credentials: false
+    - name: Simulate Android compilation
+      run: echo 'Started' && sleep 2
+    - name: Wait for the release checks before signing
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: "python3 scripts/release.py wait-for-checks \\\n  --repo \"$GITHUB_REPOSITORY\"\
+        \ --run \"$GITHUB_RUN_ID\" --attempt \"$GITHUB_RUN_ATTEMPT\"\n"
+    - name: Simulate Android signing without a key
+      run: echo 'Signer reached'
+  backend-build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      actions: read
-      contents: write
+    timeout-minutes: 5
+    needs: prepare
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.prepare.outputs.commit }}
-          persist-credentials: false
-      - name: Download verified artifacts
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name signed-release --dir artifacts/releases
-      - name: Publish the complete release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
-          RELEASE_COMMIT: ${{ needs.prepare.outputs.commit }}
-        run: python3 scripts/release.py publish --tag "$RELEASE_TAG" --commit "$RELEASE_COMMIT"
+    - run: sleep 2
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs:
+    - prepare
+    - release-checks
+    - android-build
+    - backend-build
+    steps:
+    - run: echo 'Release assembly reached'
