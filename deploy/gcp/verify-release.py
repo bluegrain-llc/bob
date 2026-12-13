@@ -27,6 +27,7 @@ def verify(origin):
     request(origin, "/api/workspace", 401)
     request(origin, "/api/auth/local", 404, method="POST")
     request(origin, "/v1/vehicle-information/traverse", 401)
+    request(origin, "/api/obd/scripts/v1/catalog?channel=stable&bridge_major=1", 401)
     headers, _ = request(origin, "/auth/google", 303)
     target = urlsplit(headers.get("Location", ""))
     callback = parse_qs(target.query).get("redirect_uri")

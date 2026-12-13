@@ -1,9 +1,9 @@
 # GarageAid on Google Cloud
 
 One HTTPS hostname serves the backoffice, its vehicle onboarding workspace and
-the app API. Caddy sends `/v1/*` to the main API and serves the browser portal
-and its staff API on the same origin. Staff sign in with Google. The mobile API
-accepts the existing app bearer token.
+the app API. Caddy sends `/v1/*` and `/api/obd/scripts/v1/*` to the main API
+and serves the browser portal and its staff API on the same origin. Staff sign
+in with Google. The mobile API accepts the existing app bearer token.
 
 A Compute Engine VM in `us-central1` runs both services. The app keeps SQLite
 on its attached disk. Cloud SQL holds onboarding state, and a private regional

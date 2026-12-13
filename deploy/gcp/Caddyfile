@@ -1,5 +1,5 @@
 {$GARAGEAID_HOST} {
-	@app path /healthz /v1 /v1/*
+	@app path /healthz /v1 /v1/* /api/obd/scripts/v1/*
 	handle @app {
 		reverse_proxy 127.0.0.1:18787 {
 			header_up -Cookie
