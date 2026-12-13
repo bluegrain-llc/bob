@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import org.json.JSONObject
 
 /** UI state survives activity recreation; durable choices live in private preferences. */
 data class GarageAidState(
@@ -31,6 +32,7 @@ data class GarageAidState(
     val needsCameraPermission: Boolean = false,
     val pendingConfirmation: Boolean = false,
     val status: String = "Choose what GarageAid can see",
+    val agentStatus: AgentStatus? = null,
     val transcript: String = "",
     val answer: String = "",
     val needsResume: Boolean = false,
@@ -40,6 +42,37 @@ data class GarageAidState(
     val photoSource: String = "",
     val videoSource: String = "",
 )
+
+data class AgentStatus(val requestId: String, val viewRevision: Long, val short: String, val detail: String?) {
+    companion object {
+        internal fun fromEvent(event: JSONObject, requestId: String, viewRevision: Long): AgentStatus? {
+            if (event.optString("request_id") != requestId) return null
+            val short = line(event.opt("short"), 32) ?: return null
+            return AgentStatus(requestId, viewRevision, short, line(event.opt("detail"), 72))
+        }
+
+        private fun line(value: Any?, limit: Int): String? {
+            val text = value as? String ?: return null
+            return text.takeIf {
+                it.isNotBlank() && it.codePointCount(0, it.length) <= limit &&
+                    it.none { char -> char.isISOControl() || (char.isWhitespace() && char != ' ') }
+            }?.trim()
+        }
+    }
+}
+
+internal enum class VoiceChatPhase(val label: String) {
+    LISTENING("Listening"), THINKING("Thinking"), REPLYING("Replying")
+}
+
+internal val GarageAidState.voiceChatPhase: VoiceChatPhase?
+    get() = if (!running || mode != ListeningMode.AWAKE) null else when (activity) {
+        InteractionActivity.IDLE -> VoiceChatPhase.LISTENING.takeUnless { textOnly || voiceMissing }
+        InteractionActivity.THINKING -> VoiceChatPhase.THINKING
+        InteractionActivity.SPEAKING -> VoiceChatPhase.REPLYING
+        InteractionActivity.RECORDING, InteractionActivity.FINALIZING -> null
+    }
+
 data class NavigationRequest(val destination: String, val explicit: Boolean = true, val id: String = java.util.UUID.randomUUID().toString(), val viewRevision: Long? = null)
 object GarageAidRuntime {
     @Volatile internal var voiceDiagnostics: ((String) -> Unit)? = null

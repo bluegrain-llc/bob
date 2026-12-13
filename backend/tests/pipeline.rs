@@ -4316,6 +4316,68 @@ async fn ws_event(socket: &mut TestSocket) -> serde_json::Value {
     .await
     .unwrap()
 }
+
+#[tokio::test]
+async fn agent_status_is_validated_scoped_to_the_socket_and_ephemeral() {
+    const SCRIPT: &str = r#"
+import json
+args=sys.argv
+payload=json.loads(sys.stdin.read().split('\n')[-1])
+schema=json.loads(pathlib.Path(args[args.index('--output-schema')+1]).read_text())
+results=payload['tool_results']
+enabled=payload['question']=='stream' and len(results)<2
+assert ('agent.status' in schema['properties']['tool']['enum'])==enabled
+output={'answer':'Done','tool':'none','arguments':'{}'}
+if enabled:
+    if results:
+        assert results[0]['tool']=='agent.status' and 'error' in results[0]['result']
+    status={'short':'x'*32,'detail':'y'*72} if results else {'short':'x'*33,'detail':None}
+    output={'answer':'','tool':'agent.status','arguments':json.dumps(status)}
+elif payload['question']=='stream':
+    assert results[-1]['result']=={'reported':True}
+pathlib.Path(args[args.index('--output-last-message')+1]).write_text(json.dumps(output),encoding='utf-8')
+"#;
+    let f = Fixture::with_key(SCRIPT, Duration::ZERO, StatusCode::OK, "").await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let mut body = f.turn_body(device, session, 1, "stream");
+    body["device_context"] = serde_json::json!({"capabilities":{"agent_status":true}});
+    let mut socket = f.socket().await;
+    ws_send(
+        &mut socket,
+        serde_json::json!({"type":"turn","request":body}),
+    )
+    .await;
+    let status = ws_event(&mut socket).await;
+    assert_eq!(status["type"], "agent_status");
+    assert_eq!(status["request_id"], body["id"]);
+    assert_eq!(status["short"], "x".repeat(32));
+    assert_eq!(status["detail"], "y".repeat(72));
+    let result = ws_event(&mut socket).await;
+    assert_eq!(result["type"], "result", "{result}");
+    assert_eq!(result["response"]["answer"], "Done");
+
+    let mut http_body = f.turn_body(device, session, 1, "http");
+    http_body["device_context"] = body["device_context"].clone();
+    let http = f.post_json("/v1/turns", http_body).await;
+    assert_eq!(http.status(), StatusCode::OK);
+    assert_eq!(
+        http.json::<serde_json::Value>().await.unwrap()["answer"],
+        "Done"
+    );
+    let db = rusqlite::Connection::open(f.config.work_root.with_extension("sqlite3")).unwrap();
+    let receipts: i64 = db
+        .query_row(
+            "SELECT count(*) FROM tools WHERE name='agent.status'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(receipts, 0);
+}
+
 #[tokio::test]
 async fn websocket_auth_capture_image_validation_and_reused_connection() {
     let f = Fixture::with_key(CAPTURE_TOOLS, Duration::ZERO, StatusCode::OK, "").await;

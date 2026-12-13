@@ -260,7 +260,7 @@ mod tests {
                 .count(),
             1
         );
-        let workshop = json!({"device_context":{"app_ui":{"view":"WORKSHOP"},"capabilities":{"workshop":true}}});
+        let workshop = json!({"device_context":{"app_ui":{"view":"WORKSHOP"},"capabilities":{"workshop":true,"agent_status":true}}});
         let tools =
             split_tools(&model_output::schema_for_prompt(&workshop.to_string()).unwrap()).unwrap();
         assert_eq!(tools.as_array().unwrap().len(), 2);

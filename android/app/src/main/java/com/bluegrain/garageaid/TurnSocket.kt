@@ -69,7 +69,7 @@ internal class TurnSocket(private val client: OkHttpClient, private val prefs: G
             active?.cancel(CancellationException(error.message, error))
         }
     }
-    suspend fun turn(payload: JSONObject, voiceEvent: (JSONObject) -> Unit = {}, action: suspend (JSONObject) -> JSONObject): JSONObject = turns.withLock {
+    suspend fun turn(payload: JSONObject, onEvent: (JSONObject) -> Unit = {}, action: suspend (JSONObject) -> JSONObject): JSONObject = turns.withLock {
         val connection = connect()
         val id = payload.getString("id")
         val messages = Channel<JSONObject>(16)
@@ -82,7 +82,7 @@ internal class TurnSocket(private val client: OkHttpClient, private val prefs: G
                     currentCoroutineContext().ensureActive()
                     synchronized(lock) { check(active === messages && socket === connection) { "Connection interrupted. Your draft is saved" } }
                     when (message.getString("type")) {
-                        "audio", "voice_text" -> voiceEvent(message)
+                        "audio", "voice_text", "agent_status" -> onEvent(message)
                         "action" -> {
                             val request = message.getJSONObject("action")
                             val result = action(request)

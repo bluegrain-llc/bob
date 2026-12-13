@@ -60,7 +60,7 @@ class WorkbenchDeviceTest {
         assertTrue(captured)
         device.dumpWindowHierarchy(File(dir, "$variant-$name.xml"))
     }
-    private fun fixture(paid: Boolean = false, block: (GarageAidPreferences) -> Unit) {
+    private fun fixture(paid: Boolean = false, view: AppView? = null, block: (GarageAidPreferences) -> Unit) {
         val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
         val previous = storage.all.toMap()
         val runtime = GarageAidRuntime.state.value
@@ -73,6 +73,7 @@ class WorkbenchDeviceTest {
             account = prefs.accountKey
             prefs.aiAccess = paid
             prefs.finishSetup(); prefs.helperName = "Sam"; prefs.setConfiguredCamera("camera:0")
+            if (view != null) prefs.appView = view
             GarageAidRuntime.state.value = GarageAidState(needsResume = true)
             activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             block(prefs)
@@ -222,6 +223,29 @@ class WorkbenchDeviceTest {
         tap("Delete")
         node(By.desc("Register adapter"))
         assertEquals(listOf(retained), prefs.workshopAdapters.map { it.id })
+    }
+
+    @Test fun personalShowsAgentProgressBelowTheToolbar() = verifyAgentProgress(AppView.PERSONAL)
+    @Test fun workshopShowsAgentProgressBelowTheToolbar() = verifyAgentProgress(AppView.WORKSHOP)
+
+    private fun verifyAgentProgress(view: AppView) = fixture(paid = true, view = view) { prefs ->
+        node(By.text(if (view == AppView.PERSONAL) "Cars" else "Clients"))
+        val tablet = context.resources.configuration.smallestScreenWidthDp >= 600
+        val short = "Checking your service history"
+        val detail = "Checking the service history for this car"
+        instrumentation.runOnMainSync {
+            GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(
+                running = true,
+                mode = ListeningMode.AWAKE,
+                activity = InteractionActivity.THINKING,
+                agentStatus = AgentStatus("fixture", prefs.appViewRevision, short, detail)
+            )
+        }
+        val status = node(By.text(if (tablet) detail else short))
+        val pin = node(By.desc("Pin UI"), By.desc("Unpin UI"))
+        assertTrue(status.visibleBounds.top >= pin.visibleBounds.bottom)
+        node(By.desc("Stop"))
+        shot("voice-progress-${view.name.lowercase()}")
     }
 
     @Test fun personalAndWorkshopUseRealFormsAndKeepDataAcrossViewSwitches() = fixture { prefs ->

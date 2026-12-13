@@ -100,10 +100,10 @@ class BackendClient internal constructor(private val prefs: GarageAidPreferences
             }
         })
     }
-    suspend fun turn(payload: JSONObject, voiceEvent: (JSONObject) -> Unit = {}, action: suspend (JSONObject) -> JSONObject): JSONObject {
+    suspend fun turn(payload: JSONObject, onEvent: (JSONObject) -> Unit = {}, action: suspend (JSONObject) -> JSONObject): JSONObject {
         // OkHttp limits its WebSocket send queue to 16 MiB. Preserve the HTTP
         // upload path for unusually large valid attachments, before any send.
-        if (payload.toString().toByteArray().size <= 16 * 1024 * 1024 - 1024) return socket.turn(payload, voiceEvent, action)
+        if (payload.toString().toByteArray().size <= 16 * 1024 * 1024 - 1024) return socket.turn(payload, onEvent, action)
         check(payload.optString("voice_provider") != VoiceProvider.GEMINI_LIVE.name) { "Reduce attachment count or size to use the AI voice service" }
         return coroutineScope {
             val response = async { JSONObject(json("/v1/turns", payload)) }
