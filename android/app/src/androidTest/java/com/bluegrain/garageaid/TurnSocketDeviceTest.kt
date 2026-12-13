@@ -129,7 +129,7 @@ class TurnSocketDeviceTest {
             val release = java.util.concurrent.CountDownLatch(1)
             val captures = java.util.concurrent.atomic.AtomicInteger()
             val payload = f.payload()
-            val result = async(Dispatchers.Default) { runCatching { f.socket.turn(payload, voiceEvent = {
+            val result = async(Dispatchers.Default) { runCatching { f.socket.turn(payload, onEvent = {
                 paused.countDown(); check(release.await(5, TimeUnit.SECONDS))
             }) { captures.incrementAndGet(); JSONObject().put("status", "saved") } } }
             try {
@@ -156,20 +156,22 @@ class TurnSocketDeviceTest {
             assertTrue(result.await().exceptionOrNull() is IOException)
         } }
     }
-    @Test fun voiceChunksStayOrderedAndLateAudioCannotReachAnotherTurn(): Unit = runBlocking {
+    @Test fun statusAndVoiceStayOrderedAndLateEventsCannotReachAnotherTurn(): Unit = runBlocking {
         Fixture().use { f -> withTimeout(15_000) {
             f.connection()
             val payload = f.payload()
             val heard = mutableListOf<String>()
-            val first = async { f.socket.turn(payload, voiceEvent = { heard.add(it.getString("type")) }) { error("No capture expected") } }
+            val first = async { f.socket.turn(payload, onEvent = { heard.add(it.getString("type")) }) { error("No capture expected") } }
             val (ws, _) = f.next()
-            for (type in listOf("voice_text", "audio", "audio")) ws.send(JSONObject().put("type", type).put("request_id", payload.getString("id")).toString())
+            val types = listOf("agent_status", "voice_text", "audio", "audio")
+            for (type in types) ws.send(JSONObject().put("type", type).put("request_id", payload.getString("id")).toString())
             f.result(ws, payload); first.await()
-            assertEquals(listOf("voice_text", "audio", "audio"), heard)
+            assertEquals(types, heard)
             val next = f.payload()
-            val second = async { f.socket.turn(next, voiceEvent = { error("Late audio reached another turn") }) { error("No capture expected") } }
+            val second = async { f.socket.turn(next, onEvent = { error("Late event reached another turn") }) { error("No capture expected") } }
             f.next()
             ws.send(JSONObject().put("type", "audio").put("request_id", payload.getString("id")).toString())
+            ws.send(JSONObject().put("type", "agent_status").put("request_id", payload.getString("id")).toString())
             f.result(ws, next); second.await()
         } }
     }

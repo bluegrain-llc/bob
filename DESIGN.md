@@ -478,12 +478,15 @@ Apply commits the filters, Cancel keeps the previous filters, and Clear filters
 restores the complete list. Applied criteria remain visible above the list and
 survive opening a client's details and returning.
 
-Paid Talk/Stop stays in the app bar and reserves layout space.
-The microphone is a 48dp stateful toggle: awake voice control has a cobalt tonal
-background, stopped or typed-only input uses a crossed-out microphone, and sleep
-mode keeps an unfilled microphone because wake-phrase listening remains enabled.
-Accessibility reports active, off, wake-phrase listening, unavailable or paused
-for capture. The existing Talk/Stop actions and permission flow stay the same.
+Paid Talk/Stop stays in the app bar as a 48dp stateful toggle. Listening uses a
+tonal microphone, Thinking uses an ellipsis, and Replying uses a filled speaker.
+Stopped or typed-only input uses a crossed-out microphone, and sleep mode keeps
+an unfilled microphone for wake-phrase listening. Accessibility announces
+the current phase, microphone access, or capture pause.
+During a conversation, one line below the app bar shows the current phase or the
+assistant's task in progress. Phone status updates have up to 32 characters.
+Tablets can show up to 72 characters. Text ellipsizes when the available width or
+Android text size requires it. Progress clears when the turn ends or the app view changes.
 Manual navigation and assistant navigation open exactly the same task screens. There is no
 assistant panel, popup, dock or action-hint overlay in this shell. Diagnostic
 metrics, saved evidence and car forms remain inside the shell; conversations are

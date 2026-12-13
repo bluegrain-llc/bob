@@ -176,6 +176,7 @@ pub(super) fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
                 return false;
             }
             let capability = match entry["tool"].as_str() {
+                Some("agent.status") => Some("agent_status"),
                 Some("app.ui") => Some("ui_filesystem"),
                 Some("app.navigate" | "vehicles.list" | "vehicles.draft" | "vehicles.save" | "vehicles.select" | "workshop.query") => Some("workbench"),
                 Some("knowledge.query" | "knowledge.report") => Some("car_knowledge"),

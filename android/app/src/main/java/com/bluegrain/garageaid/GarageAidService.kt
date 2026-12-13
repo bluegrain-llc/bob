@@ -180,6 +180,10 @@ class GarageAidService : LifecycleService() {
         prefs.selectedDialog = interaction.selected; prefs.selectionRevision = interaction.revision
         val camera = recordingCamera ?: prefs.source
         GarageAidRuntime.state.update { it.copy(recoveryHistory = prefs.recoveries(), helperName = prefs.helperName, mode = interaction.mode, activity = interaction.activity, selectedDialog = interaction.selected,
+            agentStatus = it.agentStatus?.takeIf { status ->
+                interaction.activity == InteractionActivity.THINKING && status.requestId == requestId &&
+                    it.selectedDialog == interaction.selected && status.viewRevision == prefs.appViewRevision
+            },
             pendingConfirmation = interaction.confirmation != null, sessions = library.index.sessions(), history = interaction.selected?.let { id -> library.index.messages(id) }.orEmpty(),
             media = library.index.media(), attachments = staged().map { item -> item.label }, photoSource = camera, videoSource = camera.takeIf(::supportsVideo).orEmpty()) }
         val previews = library.index.sessions().associate { it.id to library.index.messages(it.id).lastOrNull()?.text.orEmpty().take(160) }
@@ -540,7 +544,7 @@ class GarageAidService : LifecycleService() {
                 message.status = "sending"; draft = message; library.index.save(message)
                 originalDraft?.let { prefs.consumeDraft(session, it, library.accountKey) }
                 refresh()
-                GarageAidRuntime.status("Preparing an answer…")
+                GarageAidRuntime.status("Thinking")
                 val payloadFile = java.io.File(library.root, "drafts/${message.id}.json")
                 val savedPayload = if (retry != null && payloadFile.exists()) JSONObject(withContext(Dispatchers.IO) { payloadFile.readText() }) else null
                 val attachments = savedPayload?.getJSONArray("attachments") ?: JSONArray()
@@ -648,14 +652,31 @@ class GarageAidService : LifecycleService() {
     private suspend fun requestTurn(payload: JSONObject, message: LibraryDatabase.Message, session: String, revision: Long, beforeAction: (JSONObject) -> Unit = {}, voiceEvent: (JSONObject) -> Unit = {}): JSONObject {
         val handled = mutableSetOf<String>()
         val viewRevision = turnViewRevision(payload)
-        return backend!!.turn(payload, voiceEvent) { action ->
-            check(interaction.accepts(session, revision)) { "The dialog changed" }
-            check(handled.add(action.getString("id"))) { "Action already accepted" }
-            if (viewRevision != prefs.appViewRevision) return@turn staleViewAction()
-            beforeAction(action)
-            captureForModel(action, message, session, revision, viewRevision).also {
-                currentCoroutineContext().ensureActive()
+        return try {
+            backend!!.turn(payload, onEvent = { event ->
+                if (event.optString("type") != "agent_status") {
+                    voiceEvent(event)
+                } else if (requestId == message.id && interaction.accepts(session, revision) &&
+                    interaction.activity == InteractionActivity.THINKING &&
+                    viewRevision == prefs.appViewRevision && prefs.accountKey == library.accountKey
+                ) {
+                    AgentStatus.fromEvent(event, message.id, viewRevision)?.let { report ->
+                        GarageAidRuntime.state.update { it.copy(agentStatus = report) }
+                    }
+                }
+            }) { action ->
                 check(interaction.accepts(session, revision)) { "The dialog changed" }
+                check(handled.add(action.getString("id"))) { "Action already accepted" }
+                if (viewRevision != prefs.appViewRevision) return@turn staleViewAction()
+                beforeAction(action)
+                captureForModel(action, message, session, revision, viewRevision).also {
+                    currentCoroutineContext().ensureActive()
+                    check(interaction.accepts(session, revision)) { "The dialog changed" }
+                }
+            }
+        } finally {
+            GarageAidRuntime.state.update {
+                if (it.agentStatus?.requestId == message.id) it.copy(agentStatus = null) else it
             }
         }
     }
@@ -931,7 +952,8 @@ class GarageAidService : LifecycleService() {
         return JSONObject().put("helper_name", prefs.helperName).put("cameras", cameras).put("obd", guide ?: ObdAssistant.status(this, prefs))
         .put("app_view_revision", prefs.appViewRevision)
         .put("app_ui", WorkbenchActions.context(this,prefs).put("filesystem",UiFilesystem.summary(prefs)))
-        .put("capabilities", JSONObject().put("ui_filesystem", uiAssistance).put("workbench",captureEnabled()).put("workshop", captureEnabled() && AppViewPolicy.toolAllowed(prefs.appView, "workshop.query")).put("obd_guide", guide != null && interaction.mode == ListeningMode.AWAKE && recording == null).put("obd_telemetry", captureEnabled()).put("obd_evidence", captureEnabled()).put("car_knowledge", captureEnabled()).put("obd", interaction.mode == ListeningMode.AWAKE && recording == null).put("cameras", captureEnabled() && recording == null).put("capture_photo", captureEnabled() && recording == null)
+        .put("capabilities", JSONObject().put("agent_status", prefs.setupComplete)
+            .put("ui_filesystem", uiAssistance).put("workbench",captureEnabled()).put("workshop", captureEnabled() && AppViewPolicy.toolAllowed(prefs.appView, "workshop.query")).put("obd_guide", guide != null && interaction.mode == ListeningMode.AWAKE && recording == null).put("obd_telemetry", captureEnabled()).put("obd_evidence", captureEnabled()).put("car_knowledge", captureEnabled()).put("obd", interaction.mode == ListeningMode.AWAKE && recording == null).put("cameras", captureEnabled() && recording == null).put("capture_photo", captureEnabled() && recording == null)
             .put("view_photo", captureEnabled() && photos.isNotEmpty())
             .put("video_start", captureEnabled() && recording == null && supportsVideo(camera))
             .put("video_stop", captureEnabled() && recording != null))
@@ -1059,7 +1081,7 @@ class GarageAidService : LifecycleService() {
             try { pendingTurn?.join(); if (current != null) current.abort() } finally { library.close() }
         }
         wakeLock?.let { if (it.isHeld) it.release() }
-        GarageAidRuntime.state.update { it.copy(running = false, textOnly = false, mode = ListeningMode.ASLEEP, activity = InteractionActivity.IDLE, needsResume = true, preview = null, audioLevel = 0f) }
+        GarageAidRuntime.state.update { it.copy(running = false, textOnly = false, mode = ListeningMode.ASLEEP, activity = InteractionActivity.IDLE, agentStatus = null, needsResume = true, preview = null, audioLevel = 0f) }
         stopForeground(STOP_FOREGROUND_REMOVE); super.onDestroy()
     }
 

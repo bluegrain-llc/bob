@@ -195,6 +195,24 @@ impl LiveProvider {
                         .any(|f| f["name"] == "app_ui")
                 );
             }
+            if mode == "agent-status" {
+                let functions = setup["setup"]["tools"][0]["functionDeclarations"]
+                    .as_array()
+                    .unwrap();
+                assert!(
+                    functions
+                        .iter()
+                        .any(|function| function["name"] == "agent_status")
+                );
+                ws_send(&mut socket, json!({"toolCall":{"functionCalls":[
+                    {"id":"working","name":"agent_status","args":{"short":"Checking your service history","detail":null}}
+                ]}})).await;
+                let receipt = ws_event(&mut socket).await;
+                let response = &receipt["toolResponse"]["functionResponses"][0];
+                assert_eq!(response["id"], "working");
+                assert_eq!(response["name"], "agent_status");
+                assert!(response.to_string().contains("\"reported\":true"));
+            }
             if ["photo", "denied"].contains(&mode) {
                 ws_send(&mut socket, json!({"toolCall":{"functionCalls":[{"id":"capture-one","name":"garageaid_action","args":{"tool":"capture.photo","arguments":"{}"}}]}})).await;
                 if mode == "photo" {
@@ -370,6 +388,27 @@ fn seed_old_ui_snapshot(f: &Fixture, device: uuid::Uuid, session: uuid::Uuid) {
         ],
     )
     .unwrap();
+}
+
+#[tokio::test]
+async fn live_agent_status_arrives_before_reply_audio() {
+    let provider = LiveProvider::new("agent-status").await;
+    let f = provider.fixture().await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let mut socket = f.socket().await;
+    let mut body = voice_body(&f, device, session, true);
+    body["device_context"]["capabilities"]["agent_status"] = json!(true);
+    ws_send(&mut socket, json!({"type":"turn","request":body})).await;
+    let status = ws_event(&mut socket).await;
+    assert_eq!(status["type"], "agent_status", "{status}");
+    assert_eq!(status["request_id"], body["id"]);
+    assert_eq!(status["short"], "Checking your service history");
+    assert_eq!(ws_event(&mut socket).await["type"], "voice_text");
+    assert_eq!(ws_event(&mut socket).await["type"], "audio");
+    assert_eq!(ws_event(&mut socket).await["type"], "result");
 }
 
 #[tokio::test]

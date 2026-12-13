@@ -31,7 +31,7 @@ impl Provider {
                 assert!(body.get("tools").is_none());
                 assert_eq!(body["system_instruction"], include_str!("../../src/garageaid_instructions.txt"));
                 let mut schema: Value = serde_json::from_str(include_str!("../../src/answer_schema.json")).unwrap();
-                schema["properties"]["tool"]["enum"].as_array_mut().unwrap().retain(|name| name != "workshop.query");
+                schema["properties"]["tool"]["enum"].as_array_mut().unwrap().retain(|name| name != "workshop.query" && name != "agent.status");
                 assert_eq!(body["response_format"]["schema"], schema);
                 let payload: Value = serde_json::from_str(body["input"][0]["text"].as_str().unwrap()).unwrap();
                 captured.lock().unwrap().push(body.clone());

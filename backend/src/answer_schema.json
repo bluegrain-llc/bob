@@ -8,6 +8,7 @@
       "type": "string",
       "enum": [
         "none",
+        "agent.status",
         "sessions.search",
         "sessions.create",
         "sessions.switch",

@@ -594,6 +594,15 @@ pub(super) async fn run_turn(
         let config_session = selected_dialog["configuration"]
             .as_bool()
             .ok_or_else(invalid)?;
+        let status_events = live_events.as_ref().filter(|_| {
+            b.device_context["capabilities"]["agent_status"] == true
+                && !config_session
+                && b.device_context["setup_guide"] != true
+                && b.device_context["obd_guide_only"] != true
+        });
+        if status_events.is_none() && b.device_context["capabilities"]["agent_status"] == true {
+            b.device_context["capabilities"]["agent_status"] = json!(false);
+        }
         if b.device_context.is_null() {
             b.device_context = json!({});
         }
@@ -703,10 +712,12 @@ pub(super) async fn run_turn(
                         .gemini_live
                         .as_ref()
                         .ok_or_else(gemini_live::unavailable)?,
-                    live_events.ok_or_else(gemini_live::unavailable)?,
+                    live_events.clone().ok_or_else(gemini_live::unavailable)?,
                     b.id,
                     openai::tools(&json!({"configuration_dialog":config_session,"device_context":b.device_context}).to_string())?
-                        .into_iter().find(|function| function["name"] == "app_ui"),
+                        .into_iter()
+                        .filter(|function| matches!(function["name"].as_str(), Some("app_ui" | "agent_status")))
+                        .collect(),
                 )
                 .await?,
             )
@@ -720,8 +731,10 @@ pub(super) async fn run_turn(
         } else {
             6
         };
+        let max_status_updates = if status_events.is_some() { 2 } else { 0 };
+        let mut status_updates = 0;
         let mut domain_actions = 0;
-        for step in 0..=max_steps {
+        for step in 0..=max_steps + max_status_updates {
             let prompt = json!({"history":history,"question":text,"attachments":references,"previous_tool_results":previous_results,"tool_results":results,"device_context":b.device_context,"configuration_dialog":config_session,"settings":settings}).to_string();
             let raw = if let Some(live) = live.as_mut() {
                 let output = live
@@ -776,15 +789,35 @@ pub(super) async fn run_turn(
             if output.tool == "none" {
                 break;
             }
+            if output.tool == "agent.status" && status_updates < max_status_updates {
+                status_updates += 1;
+                let result = match agent_status_event(b.id, &output.arguments) {
+                    Some(event) => json!({
+                        "reported": status_events.is_some_and(|events| events.try_send(event).is_ok())
+                    }),
+                    None => {
+                        json!({"error":"Use one line of at most 32 characters for short and one of at most 72 characters or null for detail."})
+                    }
+                };
+                results.push(json!({"tool":"agent.status","result":result}));
+                if status_updates == max_status_updates {
+                    b.device_context["capabilities"]["agent_status"] = json!(false);
+                }
+                continue;
+            }
             if output.tool != "app.ui" {
                 domain_actions += 1;
             }
-            if step == max_steps || domain_actions > 6 {
+            if step - status_updates >= max_steps || domain_actions > 6 {
                 return Err(ApiError::new(
                     StatusCode::UNPROCESSABLE_ENTITY,
                     "tool_limit",
                     "Action limit reached. Clarify your request",
                 ));
+            }
+            if output.tool == "agent.status" {
+                results.push(json!({"tool":"agent.status","result":{"error":"Progress updates are unavailable. Continue with the question."}}));
+                continue;
             }
             let parsed = serde_json::from_str::<Value>(&output.arguments);
             let args = if output.tool == "app.ui" {
@@ -1189,6 +1222,37 @@ struct Output {
     answer: String,
     tool: String,
     arguments: String,
+}
+
+fn agent_status_event(id: Uuid, arguments: &str) -> Option<Value> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Status {
+        short: String,
+        detail: Option<String>,
+    }
+
+    fn valid_line(text: &str, max_chars: usize) -> bool {
+        !text.trim().is_empty()
+            && text.chars().count() <= max_chars
+            && !text
+                .chars()
+                .any(|ch| ch.is_control() || (ch.is_whitespace() && ch != ' '))
+    }
+
+    let status: Status = serde_json::from_str(arguments).ok()?;
+    if !valid_line(&status.short, 32)
+        || status
+            .detail
+            .as_deref()
+            .is_some_and(|detail| !valid_line(detail, 72))
+    {
+        return None;
+    }
+    Some(json!({
+        "type":"agent_status", "request_id":id, "short":status.short.trim(),
+        "detail":status.detail.as_deref().map(str::trim)
+    }))
 }
 
 fn persist_narration(

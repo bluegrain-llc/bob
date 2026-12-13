@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.focus.FocusRequester
@@ -90,12 +91,20 @@ private val GarageAidDark = darkColorScheme(primary=Color(0xFFAFC6FF), onPrimary
     val voiceRunning = state.running && !state.textOnly && !state.voiceMissing
     val awake = state.running && !state.textOnly && state.mode == ListeningMode.AWAKE
     val active = voiceRunning && awake && enabled
+    val phase = state.voiceChatPhase.takeIf { active }
     val status = when {
         !enabled -> "Voice control paused for capture"
         state.voiceMissing -> "Voice input unavailable"
         !voiceRunning -> "Voice input off"
-        active -> "Voice control active"
+        active -> phase?.label ?: "Voice control active"
         else -> "Listening for wake phrase"
+    }
+    val colors = MaterialTheme.colorScheme
+    val icon = when {
+        !voiceRunning -> R.drawable.ui_mic_off
+        phase == VoiceChatPhase.THINKING -> R.drawable.ui_more
+        phase == VoiceChatPhase.REPLYING -> R.drawable.ui_volume
+        else -> R.drawable.ui_mic
     }
     IconToggleButton(checked = active, onCheckedChange = { onClick() }, enabled = enabled,
         modifier = Modifier.size(48.dp).semantics {
@@ -103,11 +112,36 @@ private val GarageAidDark = darkColorScheme(primary=Color(0xFFAFC6FF), onPrimary
             stateDescription = status
         },
         colors = IconButtonDefaults.iconToggleButtonColors(
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer)) {
-        GarageAidIcon(if(voiceRunning) R.drawable.ui_mic else R.drawable.ui_mic_off)
+            contentColor = colors.onSurfaceVariant,
+            checkedContainerColor = when (phase) {
+                VoiceChatPhase.THINKING -> colors.surfaceContainer
+                VoiceChatPhase.REPLYING -> colors.primary
+                else -> colors.primaryContainer
+            },
+            checkedContentColor = when (phase) {
+                VoiceChatPhase.THINKING -> colors.onSurface
+                VoiceChatPhase.REPLYING -> colors.onPrimary
+                else -> colors.onPrimaryContainer
+            })) {
+        GarageAidIcon(icon, modifier = if (phase == VoiceChatPhase.THINKING) Modifier.rotate(90f) else Modifier)
     }
+}
+
+@Composable internal fun VoiceChatStatus(state: GarageAidState, viewRevision: Long) {
+    val phase = state.voiceChatPhase ?: return
+    val report = state.agentStatus?.takeIf {
+        phase == VoiceChatPhase.THINKING && it.viewRevision == viewRevision
+    }
+    val label = if (report == null) phase.label else report.short
+    Text(
+        label,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.labelMedium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
 }
 internal class WorkspaceTitles {
     var filter by mutableStateOf<RecordFilterAction?>(null)

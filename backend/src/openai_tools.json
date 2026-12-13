@@ -21,6 +21,30 @@
     }
   },
   {
+    "tool": "agent.status",
+    "function": {
+      "type": "function",
+      "name": "agent_status",
+      "description": "Show a brief user-visible progress update before a longer task, or when the work changes. This only updates the status line for this turn.",
+      "strict": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "short": {
+            "type": "string",
+            "description": "Phone status, at most 32 characters on one line, e.g. Checking saved readings."
+          },
+          "detail": {
+            "type": ["string", "null"],
+            "description": "Optional tablet version, at most 72 characters on one line. Use null if the short version is enough."
+          }
+        },
+        "required": ["short", "detail"],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
     "tool": "sessions.search",
     "function": {
       "type": "function",

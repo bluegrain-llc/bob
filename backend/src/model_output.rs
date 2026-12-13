@@ -54,12 +54,20 @@ pub(super) fn schema_for_prompt(prompt: &str) -> Result<Value, ApiError> {
     let prompt: Value = serde_json::from_str(prompt).map_err(|_| invalid())?;
     let mut schema: Value =
         serde_json::from_str(include_str!("answer_schema.json")).map_err(|_| invalid())?;
-    if !workshop_available(&prompt["device_context"]) {
-        schema["properties"]["tool"]["enum"]
-            .as_array_mut()
-            .ok_or_else(invalid)?
-            .retain(|tool| tool != "workshop.query");
-    }
+    let device = &prompt["device_context"];
+    schema["properties"]["tool"]["enum"]
+        .as_array_mut()
+        .ok_or_else(invalid)?
+        .retain(|tool| match tool.as_str() {
+            Some("workshop.query") => workshop_available(device),
+            Some("agent.status") => {
+                device["capabilities"]["agent_status"] == true
+                    && prompt["configuration_dialog"] != true
+                    && device["setup_guide"] != true
+                    && device["obd_guide_only"] != true
+            }
+            _ => true,
+        });
     Ok(schema)
 }
 
