@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import time
 
 
 VERSION = r'(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[A-Za-z0-9][A-Za-z0-9.-]*)?'
@@ -24,6 +25,25 @@ def metadata(root, ref, dry_run=False):
 
 def run(*args):
     return subprocess.run(args, check=True, capture_output=True, text=True).stdout
+
+
+def wait_for_checks(repo, run_id, attempt, wait_seconds=1500):
+    # Poll this run's declarative gate without moving unsigned APKs or credentials
+    # out of the Android build job.
+    endpoint = f'repos/{repo}/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100'
+    deadline = time.monotonic() + wait_seconds
+    while time.monotonic() < deadline:
+        pages = json.loads(run('gh', 'api', '--paginate', '--slurp', endpoint))
+        gates = [job for page in pages for job in page['jobs']
+                 if job['name'] == 'Release checks passed']
+        if len(gates) > 1:
+            raise ValueError('Multiple release check gates in this workflow attempt')
+        if gates and gates[0]['status'] == 'completed':
+            if gates[0]['conclusion'] != 'success':
+                raise ValueError('Release checks did not pass: ' + gates[0]['conclusion'])
+            return
+        time.sleep(max(0, min(15, deadline - time.monotonic())))
+    raise TimeoutError('Timed out waiting for required release checks')
 
 
 def checked_assets(directory, version):
@@ -105,6 +125,10 @@ if __name__ == '__main__':
     prepare = commands.add_parser('metadata')
     prepare.add_argument('--ref', required=True)
     prepare.add_argument('--dry-run', action='store_true')
+    wait = commands.add_parser('wait-for-checks')
+    wait.add_argument('--repo', required=True)
+    wait.add_argument('--run', type=int, required=True)
+    wait.add_argument('--attempt', type=int, required=True)
     release = commands.add_parser('publish')
     release.add_argument('--tag', required=True)
     release.add_argument('--commit', required=True)
@@ -113,5 +137,7 @@ if __name__ == '__main__':
     if args.command == 'metadata':
         for key, value in metadata(root, args.ref, args.dry_run).items():
             print(f'{key}={value}')
+    elif args.command == 'wait-for-checks':
+        wait_for_checks(args.repo, args.run, args.attempt)
     else:
         publish(root, args.tag, args.commit)
