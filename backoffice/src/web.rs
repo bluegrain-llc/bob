@@ -82,15 +82,12 @@ impl IntoResponse for Error {
 
 pub fn router(s: Shared) -> Router {
     Router::new()
-        .route(
-            "/",
-            get(|| async {
-                file(
-                    "text/html; charset=utf-8",
-                    include_bytes!("../web/index.html"),
-                )
-            }),
-        )
+        .route("/", get(index))
+        .route("/onboarding", get(index))
+        .route("/onboarding/{id}", get(index))
+        .route("/sources", get(index))
+        .route("/runs", get(index))
+        .route("/review", get(index))
         .route(
             "/style.css",
             get(|| async {
@@ -156,6 +153,12 @@ pub fn router(s: Shared) -> Router {
         .route("/v1/vehicle-information/search", get(search))
         .with_state(s)
         .layer(middleware::from_fn(security_headers))
+}
+async fn index() -> impl IntoResponse {
+    file(
+        "text/html; charset=utf-8",
+        include_bytes!("../web/index.html"),
+    )
 }
 fn file(kind: &'static str, body: &'static [u8]) -> impl IntoResponse {
     ([(header::CONTENT_TYPE, kind)], body)

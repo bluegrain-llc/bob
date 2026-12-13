@@ -1,71 +1,49 @@
 # GarageAid on Google Cloud
 
-A Compute Engine VM in `us-central1` runs the main API and the separate
-backoffice behind Caddy HTTPS. The main API keeps its existing SQLite format
-on an attached persistent disk. Cloud SQL holds onboarding state and versioned
-publications. A private, same-region Cloud Storage bucket holds permitted source
-artifacts. GitHub Actions authenticates with Workload Identity Federation and
-uses IAP and OS Login for deployments. There are two runtime environment
-bundles in Secret Manager.
+One HTTPS hostname serves the backoffice, its vehicle onboarding workspace and
+the app API. Caddy sends `/v1/*` to the main API and serves the browser portal
+and its staff API on the same origin. Staff sign in with Google. The mobile API
+accepts the existing app bearer token.
+
+A Compute Engine VM in `us-central1` runs both services. The app keeps SQLite
+on its attached disk. Cloud SQL holds onboarding state, and a private regional
+Cloud Storage bucket holds permitted source files. GitHub Actions uses workload
+identity federation and IAP to reach the VM.
 
 ## Provision once
 
-1. Use a dedicated billing-enabled GCP project. From its owner account, run
-   `deploy/gcp/provision.sh PROJECT PERSONAL_GCLOUD_ACCOUNT`. This creates
-   billable resources. If a command fails after provisioning has started,
-   resume at the failed command after checking the resources already created.
-2. Point two DNS A records, one for the API and one for the backoffice, to the
-   reported VM address. Google sign-in needs an OAuth **Web application**
-   client. Register `https://ADMIN_HOST/auth/google/callback` as an authorized
-   redirect URI and configure the consent screen for the intended staff. The
-   backoffice authorizes Google account subjects from verified ID tokens.
-3. In Cloud SQL, create the built-in application user and grant it
-   `USAGE, CREATE` on the `public` schema **in the `garageaid_backoffice`
-   database**. Use a generated password. Keep Cloud SQL authorized networks
-   empty. The VM's Cloud SQL Auth Proxy connects using its attached service
-   account.
-4. On the VM, initialize the new blank `garageaid-data` disk with an ext4
-   filesystem, mount it at `/var/lib/garageaid`, and add its filesystem UUID
-   to `/etc/fstab` so it remounts on reboot. If the disk is already formatted,
-   mount the existing filesystem. The main API service checks that this
-   directory is a mount point before opening SQLite.
+1. From the owner account of a dedicated billing-enabled GCP project, run
+   `deploy/gcp/provision.sh PROJECT PERSONAL_GCLOUD_ACCOUNT`. This command
+   creates billable resources. If provisioning stops partway through, check
+   what exists before resuming the remaining commands.
+2. Point the production hostname's DNS A record to the reported VM address.
+   Create a Google OAuth **Web application** client and register
+   `https://GARAGEAID_HOST/auth/google/callback` as the authorized redirect URI.
+   Configure the consent screen for the intended staff. The backoffice
+   authorizes Google subjects from verified ID tokens.
+3. In Cloud SQL, create an application user with a generated password and grant
+   it `USAGE, CREATE` on the `public` schema in `garageaid_backoffice`. Keep
+   authorized networks empty. The VM uses its Cloud SQL Auth Proxy and attached
+   service account.
+4. Format the new blank `garageaid-data` disk as ext4, mount it at
+   `/var/lib/garageaid` and add its filesystem UUID to `/etc/fstab`. When
+   migrating a VM with an existing filesystem, mount that filesystem.
 5. Install the [Cloud SQL Auth Proxy v2](https://docs.cloud.google.com/sql/docs/postgres/connect-auth-proxy)
-   Linux amd64 binary at `/usr/local/bin/cloud-sql-proxy`. Copy the
-   `deploy/gcp` directory to the VM using `gcloud compute scp` through IAP.
-   There, run `sudo ./setup-vm.sh API_HOST ADMIN_HOST PROJECT:us-central1:garageaid-backoffice`.
-   The script configures the loopback services and HTTPS proxy.
-6. Add both environment bundles to Secret Manager as their first versions,
-   using the values below. Use the same generated `BACKOFFICE_CONSUMER_KEY`
-   in both bundles. Keep the OAuth client secret, DB password, app bearer
-   token and provider keys in Secret Manager. The installer reads the bundles
-   on the VM into root-owned mode-0600 systemd environment files. GitHub
-   Actions needs only the deployment metadata.
+   Linux amd64 binary at `/usr/local/bin/cloud-sql-proxy`. Copy `deploy/gcp`
+   to the VM over IAP and run
+   `sudo ./setup-vm.sh GARAGEAID_HOST PROJECT:us-central1:garageaid-backoffice`.
+   Rerun setup to migrate a VM from the earlier two-host configuration or to
+   install updated service definitions. Use the hostname registered with Google.
 
-## Runtime environment
+## GitHub production environment
 
-Use systemd `EnvironmentFile` syntax, one assignment per line. Keep local
-files with actual values outside the checkout and restrict them to the owner.
+Use [the production environment](https://github.com/bluegrain-llc/bob/settings/environments)
+and allow deployments from the `prod` branch. For an existing GCP identity
+provider, run `deploy/gcp/configure-wif.sh PROJECT PERSONAL_GCLOUD_ACCOUNT` to
+authorize the `prod` workflow and update its printed provider identifier in
+GitHub if necessary.
 
-| Secret | Variable | Value |
-| --- | --- | --- |
-| `garageaid-main-env` | `GARAGEAID_BEARER_TOKEN` | API bearer token, at least 32 characters. Existing clients must be configured for the production API host and token. |
-| `garageaid-main-env` | `GARAGEAID_CONVERSATION_PROVIDER` | For a clean VM, use a configured hosted provider such as `gemini`. Choosing Codex also requires provisioning its CLI and authentication on the VM. |
-| `garageaid-main-env` | `GEMINI_API_KEY` | Server-side Gemini key when using Gemini. |
-| Both | `BACKOFFICE_CONSUMER_KEY` | Shared server-to-server secret, at least 32 characters. |
-| `garageaid-backoffice-env` | `BACKOFFICE_DATABASE_URL` | `host=127.0.0.1 port=5432 dbname=garageaid_backoffice user=garageaid_app password=GENERATED_PASSWORD`. Quote the whole assignment value with double quotes. |
-| `garageaid-backoffice-env` | `BACKOFFICE_GOOGLE_CLIENT_ID`, `BACKOFFICE_GOOGLE_CLIENT_SECRET` | OAuth Web application credentials. |
-| `garageaid-backoffice-env` | `BACKOFFICE_STAFF` | JSON map of stable Google subjects to role arrays, e.g. `BACKOFFICE_STAFF='{"GOOGLE_SUB":["admin"]}'`. Admin can run and review stages and manage permissions. Operator and reviewer can be granted independently. |
-| `garageaid-backoffice-env` | `BACKOFFICE_RAW_BUCKET` | The provisioned bucket name without `gs://`. |
-| `garageaid-backoffice-env` | `GEMINI_API_KEY`, `BACKOFFICE_GEMINI_MODEL` | Gemini key and model for AI-assisted stage selection. |
-
-Add versions using Secret Manager or `gcloud secrets versions add SECRET --data-file=PATH --project=PROJECT --account=ACCOUNT`. A deployment picks up the latest versions. On a failed rollout the previous binary pair and its environment files are restored. Old successful release directories retain the environment versions used for rollback. Remove retired directories and obsolete secret versions after the rollback window. Back office rows are backed up by Cloud SQL scheduled backups. Snapshot the main server's attached disk for recovery.
-
-## Enable deployment
-
-Create a GitHub environment named `production` with deployments from `main`.
-Set these environment variables.
-
-| Variable | Value |
+| Environment variable | Value |
 | --- | --- |
 | `GARAGEAID_GCP_PROJECT` | Project ID |
 | `GARAGEAID_GCP_ZONE` | `us-central1-a` |
@@ -73,15 +51,48 @@ Set these environment variables.
 | `GARAGEAID_WIF_PROVIDER` | Provider resource name printed by provisioning |
 | `GARAGEAID_DEPLOY_SERVICE_ACCOUNT` | `garageaid-deploy@PROJECT.iam.gserviceaccount.com` |
 
-Set the **repository Actions variable** `GARAGEAID_GCP_DEPLOY_ENABLED` to
-`true` when DNS, the VM and runtime secrets are ready. Run **GCP backend and
-backoffice** from `main` for the first rollout. Subsequent backend, diagnostics,
-backoffice or deployment changes on `main` run the pipeline automatically. The
-workflow checks both local and public health endpoints before keeping a release.
-VM service definitions are installed with `setup-vm.sh` when infrastructure is
-provisioned. Rerun that script when updating the VM service configuration.
+Store the systemd environment bundles as **environment secrets**. Use private
+files outside the repository and send their contents over standard input.
 
-The API bridge is `GET /v1/vehicle-information/{scope-id}` on the main host,
-with optional `q` and `stage` parameters. Use the existing main API bearer
-token. The published response includes exact vehicle scope, individual records,
-citations, ordered steps when supplied, and coverage gaps.
+```sh
+gh secret set --repo bluegrain-llc/bob --env production GARAGEAID_MAIN_ENV < /private/main.env
+gh secret set --repo bluegrain-llc/bob --env production GARAGEAID_BACKOFFICE_ENV < /private/backoffice.env
+```
+
+Use systemd `EnvironmentFile` syntax with one assignment per line. Use the same
+random `BACKOFFICE_CONSUMER_KEY` of at least 32 characters in both bundles.
+
+| Secret | Variable | Value |
+| --- | --- | --- |
+| `GARAGEAID_MAIN_ENV` | `GARAGEAID_BEARER_TOKEN` | App API bearer token with at least 32 characters. |
+| `GARAGEAID_MAIN_ENV` | `GARAGEAID_CONVERSATION_PROVIDER` | A provisioned provider such as `gemini`. |
+| Both | `GEMINI_API_KEY` | Server-side Gemini key for the app and AI onboarding. |
+| Both | `BACKOFFICE_CONSUMER_KEY` | Shared key for the two loopback services. |
+| `GARAGEAID_BACKOFFICE_ENV` | `BACKOFFICE_DATABASE_URL` | `"host=127.0.0.1 port=5432 dbname=garageaid_backoffice user=garageaid_app password=GENERATED_PASSWORD"`. |
+| `GARAGEAID_BACKOFFICE_ENV` | `BACKOFFICE_GOOGLE_CLIENT_ID`, `BACKOFFICE_GOOGLE_CLIENT_SECRET` | Google OAuth Web application credentials. |
+| `GARAGEAID_BACKOFFICE_ENV` | `BACKOFFICE_STAFF` | Quoted JSON map of Google subjects to role arrays, for example `'{"GOOGLE_SUB":["admin"]}'`. |
+| `GARAGEAID_BACKOFFICE_ENV` | `BACKOFFICE_RAW_BUCKET` | The provisioned bucket name without `gs://`. |
+| `GARAGEAID_BACKOFFICE_ENV` | `BACKOFFICE_GEMINI_MODEL` | Optional model override for AI stage selection. |
+
+Credentials are available to the rollout job through the production
+environment. The build artifact contains the tested binaries. The rollout
+transfers the private environment files over IAP and installs root-owned
+mode-0600 runtime copies. The installer restores the previous release and
+environment files on failure. Retire old release directories after the rollback
+window, and rotate credentials previously used by an older deployment.
+
+## Release
+
+Push the desired commit to `prod`. Every push builds and tests both services,
+then deploys the tested binaries. Missing environment variables or secrets fail
+the deployment with the setting names. The rollout checks both services,
+`/onboarding`, the public staff and mobile API access gates, and the Google
+sign-in redirect before keeping the release. You can also run **GCP backend and
+backoffice** manually from `prod` to apply rotated secrets.
+
+Open `https://GARAGEAID_HOST/onboarding` for the staff portal. Configure app
+clients with the same base URL and their app bearer token. Published vehicle
+information is available at `/v1/vehicle-information/{scope-id}`, with optional
+`q` and `stage` query parameters.
+
+Back up the Cloud SQL database and snapshot the main API's attached disk.

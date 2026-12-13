@@ -4,8 +4,7 @@ on:
   pull_request:
     paths: ['backend/**', 'backoffice/**', 'diagnostics/**', 'deploy/gcp/**', '.github/workflows/gcp-deploy.yml']
   push:
-    branches: [main]
-    paths: ['backend/**', 'backoffice/**', 'diagnostics/**', 'deploy/gcp/**', '.github/workflows/gcp-deploy.yml']
+    branches: [prod]
   workflow_dispatch:
 
 permissions:
@@ -48,6 +47,9 @@ jobs:
           bash -n deploy/gcp/setup-vm.sh
           bash -n deploy/gcp/provision.sh
           bash -n deploy/gcp/install-release.sh
+          bash -n deploy/gcp/deploy-release.sh
+          bash -n deploy/gcp/configure-wif.sh
+          python3 -m py_compile deploy/gcp/verify-release.py
       - name: Build release binaries
         run: |
           cargo build --locked --release --manifest-path backend/Cargo.toml --bin garageaid-backend
@@ -57,13 +59,13 @@ jobs:
           BACKOFFICE_DATABASE_URL: host=127.0.0.1 port=${{ job.services.postgres.ports['5432'] }} user=postgres dbname=garageaid
         run: python3 backoffice/tests/smoke.py backoffice/target/release/garageaid-backoffice backend/target/release/garageaid-backend
       - name: Package the tested binaries
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/prod' && github.event_name != 'pull_request'
         run: |
           mkdir release
           install backend/target/release/garageaid-backend backoffice/target/release/garageaid-backoffice release/
           tar -czf garageaid.tar.gz -C release garageaid-backend garageaid-backoffice
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/prod' && github.event_name != 'pull_request'
         with:
           name: garageaid-gcp
           path: garageaid.tar.gz
@@ -72,7 +74,7 @@ jobs:
 
   deploy:
     needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.GARAGEAID_GCP_DEPLOY_ENABLED == 'true'
+    if: github.ref == 'refs/heads/prod' && github.event_name != 'pull_request'
     environment: production
     concurrency:
       group: garageaid-gcp-production
@@ -90,6 +92,22 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Check production environment
+        env:
+          WIF_PROVIDER: ${{ vars.GARAGEAID_WIF_PROVIDER }}
+          DEPLOY_ACCOUNT: ${{ vars.GARAGEAID_DEPLOY_SERVICE_ACCOUNT }}
+          GARAGEAID_MAIN_ENV: ${{ secrets.GARAGEAID_MAIN_ENV }}
+          GARAGEAID_BACKOFFICE_ENV: ${{ secrets.GARAGEAID_BACKOFFICE_ENV }}
+        run: |
+          set +x
+          missing=false
+          for name in PROJECT ZONE INSTANCE WIF_PROVIDER DEPLOY_ACCOUNT GARAGEAID_MAIN_ENV GARAGEAID_BACKOFFICE_ENV; do
+            if [[ -z ${!name} ]]; then
+              echo "::error::Missing production configuration for $name"
+              missing=true
+            fi
+          done
+          [[ $missing == false ]]
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: garageaid-gcp
@@ -100,11 +118,7 @@ jobs:
           project_id: ${{ vars.GARAGEAID_GCP_PROJECT }}
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
       - name: Roll out and verify the production services
-        run: |
-          [[ "$PROJECT" =~ ^[a-z0-9-]+$ && "$ZONE" =~ ^[a-z0-9-]+$ && "$INSTANCE" =~ ^[a-z0-9-]+$ ]]
-          release="$GITHUB_SHA-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
-          archive="garageaid-$release.tar.gz"
-          args=(--project="$PROJECT" --zone="$ZONE" --quiet --tunnel-through-iap --ssh-key-expire-after=15m)
-          gcloud compute scp "${args[@]}" garageaid.tar.gz "$INSTANCE:$archive"
-          gcloud compute ssh "${args[@]}" "$INSTANCE" \
-            --command="trap 'rm -f -- $archive' EXIT; sudo /usr/local/sbin/garageaid-install-release $archive $release"
+        env:
+          GARAGEAID_MAIN_ENV: ${{ secrets.GARAGEAID_MAIN_ENV }}
+          GARAGEAID_BACKOFFICE_ENV: ${{ secrets.GARAGEAID_BACKOFFICE_ENV }}
+        run: bash deploy/gcp/deploy-release.sh garageaid.tar.gz

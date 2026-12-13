@@ -24,7 +24,7 @@ billing=$(cloud billing projects describe "$project" --format='value(billingEnab
 }
 
 cloud services enable compute.googleapis.com sqladmin.googleapis.com iam.googleapis.com \
-    iamcredentials.googleapis.com sts.googleapis.com secretmanager.googleapis.com storage.googleapis.com \
+    iamcredentials.googleapis.com sts.googleapis.com storage.googleapis.com \
     iap.googleapis.com oslogin.googleapis.com
 cloud iam service-accounts create garageaid-runtime
 cloud iam service-accounts create garageaid-deploy
@@ -54,10 +54,6 @@ cloud storage buckets create "gs://$bucket" --location="$region" --uniform-bucke
 for role in roles/storage.objectCreator roles/storage.objectViewer; do
     cloud storage buckets add-iam-policy-binding "gs://$bucket" --member="serviceAccount:$runtime" --role="$role"
 done
-for name in garageaid-main-env garageaid-backoffice-env; do
-    cloud secrets create "$name" --replication-policy=user-managed --locations="$region"
-    cloud secrets add-iam-policy-binding "$name" --member="serviceAccount:$runtime" --role=roles/secretmanager.secretAccessor
-done
 
 cloud sql instances create "$sql" --database-version=POSTGRES_16 --edition=ENTERPRISE \
     --region="$region" --tier=db-f1-micro --storage-size=10 --storage-auto-increase \
@@ -72,13 +68,6 @@ cloud projects add-iam-policy-binding "$project" --member="serviceAccount:$deplo
     --role=roles/iap.tunnelResourceAccessor \
     --condition="expression=destination.port == 22 && destination.ip == '$internal_ip',title=GarageAid SSH only"
 
-cloud iam workload-identity-pools create garageaid-github --location=global --display-name="GarageAid GitHub"
-cloud iam workload-identity-pools providers create-oidc deploy --location=global \
-    --workload-identity-pool=garageaid-github --issuer-uri=https://token.actions.githubusercontent.com \
-    --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id" \
-    --attribute-condition="assertion.repository_id == '1484506275' && assertion.repository_owner_id == '354142279' && assertion.workflow_ref == 'bluegrain-llc/bob/.github/workflows/gcp-deploy.yml@refs/heads/main' && assertion.environment == 'production'"
-number=$(cloud projects describe "$project" --format='value(projectNumber)')
-principal="principalSet://iam.googleapis.com/projects/$number/locations/global/workloadIdentityPools/garageaid-github/attribute.repository_id/1484506275"
-cloud iam service-accounts add-iam-policy-binding "$deployer" --role=roles/iam.workloadIdentityUser --member="$principal"
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+bash "$script_dir/configure-wif.sh" "$project" "$account"
 printf 'VM address %s\nRaw bucket %s\nSQL connection %s:%s:%s\n' "$ip" "$bucket" "$project" "$region" "$sql"
-printf 'WIF provider projects/%s/locations/global/workloadIdentityPools/garageaid-github/providers/deploy\n' "$number"

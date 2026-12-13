@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
+set +x
 umask 077
 
 [[ $# == 2 && $2 =~ ^[a-f0-9]{40}-[0-9]+-[0-9]+$ ]]
-archive=$1
+upload=$1
+[[ $upload =~ ^\.garageaid-[a-f0-9]{40}-[0-9]+-[0-9]+\.[A-Za-z0-9]+$ && -d $upload ]]
+archive=$upload/garageaid.tar.gz
+for bundle in main.env backoffice.env; do
+    [[ -s $upload/$bundle ]]
+done
 root=/opt/garageaid
 release=$root/releases/$2
 services=(garageaid-main garageaid-backoffice)
@@ -17,7 +23,9 @@ if [[ -n $previous ]]; then
     current_id=${previous##*/}
     current_sequence=${current_id#*-}
     requested_sequence=${2#*-}
-    if (( ${current_sequence%-*} > ${requested_sequence%-*} )); then
+    if (( ${current_sequence%-*} > ${requested_sequence%-*} ||
+        (${current_sequence%-*} == ${requested_sequence%-*} &&
+        ${current_sequence##*-} >= ${requested_sequence##*-}) )); then
         printf 'A newer run is already deployed.\n'
         exit 0
     fi
@@ -49,8 +57,7 @@ for binary in garageaid-backend garageaid-backoffice; do
     tar -xOzf "$archive" "$binary" > "$release/$binary"
     chmod 0755 "$release/$binary"
 done
-/usr/bin/python3 /usr/local/lib/garageaid/read-secret.py garageaid-main-env > "$release/main.env"
-/usr/bin/python3 /usr/local/lib/garageaid/read-secret.py garageaid-backoffice-env > "$release/backoffice.env"
+install -m 0600 "$upload/main.env" "$upload/backoffice.env" "$release/"
 chmod 0755 "$release"
 switch_release "$release"
 switched=true
@@ -60,9 +67,10 @@ systemctl restart "${services[@]}"
 # shellcheck source=/dev/null
 source /etc/garageaid/hosts.env
 for endpoint in http://127.0.0.1:18787/healthz http://127.0.0.1:8080/healthz \
-    "https://$MAIN_HOST/healthz" "https://$ADMIN_HOST/healthz"; do
+    "https://$GARAGEAID_HOST/healthz" "https://$GARAGEAID_HOST/backoffice-healthz"; do
     curl --fail --silent --show-error --max-time 5 --retry 15 --retry-all-errors \
         --retry-delay 3 --retry-max-time 55 "$endpoint" >/dev/null
 done
+/usr/bin/python3 /usr/local/lib/garageaid/verify-release.py "https://$GARAGEAID_HOST"
 systemctl enable "${services[@]}"
 trap - ERR
