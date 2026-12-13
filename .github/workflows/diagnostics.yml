@@ -33,4 +33,18 @@ jobs:
           python3 -m venv .venv-diagnostics
           .venv-diagnostics/bin/pip install -r diagnostics/requirements-data.txt
       - name: Run generated diagnostic tests
-        run: .venv-diagnostics/bin/python -m unittest discover -s diagnostics -p 'test_*.py'
+        run: |
+          .venv-diagnostics/bin/python - <<'PY'
+          import unittest
+
+          class DiagnosticLoader(unittest.TestLoader):
+              def loadTestsFromModule(self, module, *, pattern=None):
+                  # The separate source-pack job runs this suite without site packages.
+                  if module.__name__ == "test_source_pack":
+                      return self.suiteClass()
+                  return super().loadTestsFromModule(module, pattern=pattern)
+
+          suite = DiagnosticLoader().discover("diagnostics")
+          result = unittest.TextTestRunner().run(suite)
+          raise SystemExit(not result.wasSuccessful())
+          PY
