@@ -1,0 +1,450 @@
+const icons = {
+  car:'<path d="M5 16H3v-4l2-2 2-4h10l2 4 2 2v4h-2M7 16h10M7 17v2H4v-3m16 0v3h-3v-2M5 11h14M6 14h1m10 0h1"/>',
+  bike:'<circle cx="5.5" cy="16" r="3.5"/><circle cx="18.5" cy="16" r="3.5"/><path d="m5.5 16 4-7 4 7h-8m8 0 3.5-7 1.5 7M15 6h2l1.5 3M8 9h3"/>',
+  database:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  runs:'<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+  list:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 13l2 2 4-4"/>',
+  book:'<path d="M4 19a2 2 0 0 1 2-2h14V3H6a2 2 0 0 0-2 2v14Zm0 0a2 2 0 0 0 2 2h14"/><path d="M8 7h7m-7 4h5"/>',
+  chevron:'<path d="m9 6 6 6-6 6"/>',
+  back:'<path d="M20 12H4m6-6-6 6 6 6"/>',
+  launch:'<path d="m9 5 11 7-11 7V5Z"/><path d="M5 6v12"/>',
+  spark:'<path d="M12 2 14 9l7 3-7 2-2 8-2-8-7-2 7-3 2-7ZM20 3v4m-2-2h4"/>',
+  finger:'<path d="M4 8a8 8 0 0 1 16 0M7 11V9a5 5 0 0 1 10 0v3m-7 8c2-3 2-7 2-11m3 12c2-3 3-6 3-8M4 12c0 3-.2 5-1 7m4-6c0 3-.3 5-1 7"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3m3 0h2"/>',
+  drop:'<path d="M12 3C8 8 5 12 5 15a7 7 0 1 0 14 0c0-3-3-7-7-12Z"/><path d="M9 15a3 3 0 0 0 3 3"/>',
+  zap:'<path d="m13 2-9 12h7l-1 8 10-12h-8l1-8Z"/>',
+  layers:'<path d="m12 3 9 5-9 5-9-5 9-5zm-9 9 9 5 9-5M3 16l9 5 9-5"/>',
+  wrench:'<path d="M21 6a5 5 0 0 1-6.6 6.6l-7.2 7.2a2.1 2.1 0 0 1-3-3l7.2-7.2A5 5 0 0 1 18 3l-3 3 3 3 3-3Z"/>',
+  gauge:'<path d="M4 18a9 9 0 1 1 16 0H4Zm8-2 4-5M6 13h1m5-5v1m6 4h1"/>',
+  wheel:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6m7 9-5-4M5 18l5-4"/>',
+  shield:'<path d="M12 22s7-3 7-9V5l-7-3-7 3v8c0 6 7 9 7 9Z"/><path d="m9 12 2 2 4-4"/>',
+  file:'<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6"/>',
+  pulse:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M5 12h4l2-4 2 8 2-4h4"/>',
+  cost:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 12h1m8 0h1"/><circle cx="12" cy="12" r="2"/>',
+  check:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  half:'<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18V3Z" fill="currentColor" stroke="none"/>',
+  missing:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5m0 4h.01"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6l3 2"/>',
+  ext:'<path d="M13 4h7v7m0-7-9 9m7 0v6H5V6h6"/>',
+  search:'<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  close:'<path d="m6 6 12 12M18 6 6 18"/>',
+  square:'<rect x="5" y="5" width="14" height="14" rx="2"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>'
+};
+const icon = (name, small=false) => '<svg class="icon'+(small?' small':'')+'" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+icons[name]+'</svg>';
+const brandIcon = '<svg class="brand-mark" aria-hidden="true" viewBox="0 0 48 48"><path fill="#2458D5" d="M0 0h48v48H0z"/><path fill="#fff" d="M36,15L32,19C30,16 27,14 24,14A10,10 0,1 0,33.2 28H24V22H40V25A16,16 0,1 1,36 15Z"/></svg>';
+const labels = {active:"Active", inactive:"Inactive", api:"API only", reference:"Reference only", verified:"Verified", partial:"Partial", missing:"Missing", review:"Needs review", running:"Running", pending:"Queued", conflict:"Conflict", canceled:"Canceled", failed:"Failed", na:"Not applicable"};
+const coverageIcons = {verified:"check",partial:"half",missing:"missing",conflict:"missing",review:"clock",running:"clock",pending:"clock",canceled:"square",na:"square",failed:"missing"};
+const nav = [["vehicles","car","Vehicle Information"],["sources","database","Sources"],["runs","runs","Runs"],["review","list","Review queue"]];
+const app = document.querySelector("#app");
+const dialog = document.querySelector("#dialog");
+const notice = document.querySelector("#notice");
+const esc = value => String(value ?? "").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const badge = (type, text=labels[type]) => '<span class="badge '+type+'">'+esc(text)+'</span>';
+const coverage = type => '<span class="coverage '+type+'">'+icon(coverageIcons[type] || "info",true)+esc(labels[type] || type)+'</span>';
+const button = (text, action, options={}) => '<button type="button" class="button '+(options.style || "")+'" data-action="'+action+'" '+(options.attrs || "")+'>'+(options.icon?icon(options.icon,true):"")+esc(text)+'</button>';
+let sources = {};
+const state = {
+  page:"detail", vehicle:"traverse", stage:"wiring", filter:"all", inspectMobile:false,
+  vehicles:[], runs:[], staff:null, local:false, ai:false, raw:false,
+  listQuery:"", type:"all", sourceFilter:"all", onlyVehicle:""
+};
+let toastTimer;
+let dialogStart;
+const vehicle = () => state.vehicles.find(record=>record.id===state.vehicle);
+const vehicleLabel = record => [record.year,record.make,record.model].join(" ");
+const releaseLabel = record => record.release ? "Release "+record.release : "Not published";
+const stagesFor = record => record.stages;
+const selectedStage = () => stagesFor(vehicle()).find(stage=>stage.id===state.stage);
+const eligibleIn = (stage, method) => method==="AI" ? stage.can_fetch : stage.can_fetch || stage.manual_sources.length;
+const titleFor = page => page==="detail" ? "Vehicle Information" : nav.find(v=>v[0]===page)?.[2] || "Backoffice";
+const can = role => state.staff?.roles.some(r=>r===role || r==="admin");
+const stageName = (id,run) => state.vehicles.find(v=>v.id===run.vehicle)?.stages.find(s=>s.id===id)?.name || id;
+const runLabel = run => run.created+" UTC";
+const runId = run => run.id.slice(0,8);
+const endpoint = (id, stage, action) => "/api/runs/"+encodeURIComponent(id)+"/stages/"+encodeURIComponent(stage)+"/"+action;
+
+async function request(path, body, binary=false) {
+  const options={credentials:"same-origin"};
+  if (body!==undefined) {
+    options.method="POST"; options.headers={"Content-Type":binary?"application/octet-stream":"application/json"};
+    options.body=binary?body:JSON.stringify(body);
+  }
+  const response=await fetch(path,options);
+  if (response.status===204) return null;
+  const payload=await response.json().catch(()=>null);
+  if (!response.ok) {
+    if (response.status===401) state.staff=null;
+    throw new Error(payload?.error || "The backoffice could not complete the request.");
+  }
+  return payload;
+}
+async function refresh() {
+  const data=await request("/api/workspace");
+  state.staff=data.staff;
+  sources=data.sources;
+  state.vehicles=data.vehicles;
+  state.runs=data.runs;
+  state.ai=data.ai_configured;
+  state.raw=data.raw_configured;
+  if(!vehicle()) state.vehicle=state.vehicles[0]?.id;
+}
+async function action(actionFn) {
+  try { await actionFn(); }
+  catch (error) {
+    if(!state.staff && !dialog.open) render();
+    if(dialog.open) {
+      const block=dialog.querySelector(".dialog-content");
+      let alert=block.querySelector(".server-error");
+      if(!alert) {alert=document.createElement("p");alert.className="notice-box error server-error";alert.role="alert";block.append(alert);}
+      alert.textContent=error.message;
+      alert.scrollIntoView({block:"nearest"});
+    } else toast(error.message);
+  }
+}
+function toast(message) {
+  clearTimeout(toastTimer);
+  notice.textContent = message;
+  toastTimer = setTimeout(()=>{ notice.textContent=""; },4600);
+}
+
+function shell(content) {
+  const selected = state.page==="detail" ? "vehicles" : state.page;
+  const crumb = state.page==="detail"
+    ? '<span>Vehicle Information</span>'+icon("chevron",true)+'<strong>Vehicle record</strong>'
+    : '<strong>'+esc(titleFor(state.page))+'</strong>';
+  return '<div class="shell"><aside class="rail"><div class="brand">'+brandIcon+'<div><span class="brand-word">GarageAid</span><span class="brand-sub">Backoffice</span></div></div>'
+    +'<nav aria-label="Backoffice">'+nav.map(([id,glyph,name])=>'<button class="rail-link" data-action="nav" data-page="'+id+'"'+(id===selected?' aria-current="page"':'')+'>'+icon(glyph)+esc(name)+'</button>').join("")+'</nav>'
+    +'<div class="rail-footer"><a class="rail-link" href="https://github.com/bluegrain-llc/bob/issues/163" target="_blank" rel="noopener">'+icon("book")+'Project plan'+icon("ext",true)+'</a></div></aside>'
+    +'<div class="main"><header class="topbar"><div class="crumbs">'+crumb+'</div><div class="mobile-nav"><select class="select-input" id="mobile-nav" aria-label="Backoffice sections">'+nav.map(([id,,name])=>'<option value="'+id+'"'+(id===selected?' selected':'')+'>'+esc(name)+'</option>').join("")+'</select></div><div class="top-actions"><span class="draft-label">Staff workspace</span><button class="avatar" type="button" aria-label="Staff account" data-action="account">GA</button></div></header><main id="workspace" class="workspace" tabindex="-1">'+content+'</main></div></div>';
+}
+
+function heading(title, description="", action="") {
+  return '<div class="subpage"><div><h1>'+esc(title)+'</h1>'+(description?'<p>'+esc(description)+'</p>':"")+'</div>'+action+'</div>';
+}
+
+function stageTable(list) {
+  if (!list.length) return '<div class="empty"><h3>No stages need attention</h3><p>View all stages to see reviewed coverage and sources.</p>'+button("Show all","filter",{attrs:'data-value="all"'})+'</div>';
+  return '<div class="table-scroll"><table class="stage-table"><thead><tr><th scope="col">Information stage</th><th scope="col">Coverage</th><th scope="col">Source access</th><th scope="col"><span class="skip">Details</span></th></tr></thead><tbody>'
+    +list.map(stage=>'<tr class="stage-row" data-stage="'+stage.id+'" data-selected="'+(state.stage===stage.id)+'"><td><button class="row-button" data-action="stage" data-id="'+stage.id+'" aria-pressed="'+(state.stage===stage.id)+'" aria-controls="stage-inspector">'+icon(stage.icon,true)+'<span class="stage-title">'+esc(stage.name)+'</span></button><span class="stage-note">'+esc(stage.pending ? "Candidate evidence ready" : stage.detail)+'</span></td><td>'+coverage(stage.coverage)+'</td><td>'+badge(stage.access)+'</td><td>'+icon("chevron",true)+'</td></tr>').join("")
+    +'</tbody></table></div>';
+}
+
+function sourceItem(key) {
+  const s=sources[key];
+  const name=s.url?'<a href="'+esc(s.url)+'" target="_blank" rel="noopener" class="source-name">'+esc(s.name)+icon("ext",true)+'</a>':'<span class="source-name">'+esc(s.name)+'</span>';
+  return '<li>'+name+'<div class="source-access">'+badge(s.status)+(s.mode==="API only" ? badge("api") : s.mode==="Reference only" && s.status!=="reference"?badge("reference"):"")+'</div><p class="source-copy">'+esc(s.reason)+'</p></li>';
+}
+
+function inspector(stage) {
+  function list(title,entries,glyph) {
+    return entries.length?'<section class="inspector-section"><h3>'+title+'</h3><ul class="checks">'+entries.map(entry=>'<li>'+icon(glyph,true)+'<span>'+esc(entry)+'</span></li>').join("")+'</ul></section>':"";
+  }
+  const next = stage.next || (stage.gaps.length?"Start a run or add reviewed evidence for the selected scope.":"Review the linked evidence before extending coverage.");
+  return '<aside id="stage-inspector" class="stage-sheet inspector" aria-labelledby="stage-title"><div class="inspector-head"><div class="inspector-title">'+icon(stage.icon)+'<h2 id="stage-title" tabindex="-1">'+esc(stage.name)+'</h2></div><div class="inspector-status">'+badge(stage.coverage)+'<span class="priority">'+esc(stage.priority)+'</span></div></div>'
+    +list("Missing information",stage.gaps,"square")+list("Available evidence",stage.verified,"check")
+    +'<section class="inspector-section"><h3>Sources</h3>'+(stage.sources.length?'<ul class="evidence-list">'+stage.sources.map(sourceItem).join("")+'</ul>':'<p>No source has been registered for this scope.</p>')+'</section>'
+    +'<section class="inspector-section"><h3>Next action</h3><p>'+esc(next)+'</p></section>'
+    +'<div class="inspector-foot">'+(eligibleIn(stage,"Manual")?button("Start this stage","start-stage",{icon:"launch",style:"tonal",attrs:can("operator")?"":"disabled"})+(stage.access==="api"?'<button type="button" class="tool-link" data-action="source-nav">View source registry</button>':""):button("View source registry","source-nav",{icon:"database",style:"tonal"}))+'<button type="button" class="tool-link mobile-return" data-action="return-stages">'+icon("back",true)+'Back to information stages</button></div></aside>';
+}
+
+function detail() {
+  const record=vehicle();
+  const list=stagesFor(record);
+  const viewed=state.filter==="gaps"?list.filter(s=>s.coverage!=="verified" && s.coverage!=="na"):list;
+  let chosen=list.find(s=>s.id===state.stage && viewed.some(v=>v.id===s.id));
+  if (!chosen) {chosen=viewed[0]; if (chosen) state.stage=chosen.id;}
+  return '<button class="backlink" data-action="nav" data-page="vehicles">'+icon("back",true)+'All vehicles</button><section class="record" aria-label="Vehicle scope"><div><h1>'+esc(vehicleLabel(record))+'</h1><div class="record-context">'+icon(record.type==="Motorcycle"?"bike":"car",true)+'<span>'+esc(record.market)+'</span>'+record.context.map(value=>'<span class="separator" aria-hidden="true"></span><span>'+esc(value)+'</span>').join("")+(record.release?badge("verified","Release "+record.release):"")+'</div></div><div class="actions">'
+    +button("Start manually","manual",{icon:"launch",attrs:can("operator")?"":"disabled"})+button("Start with AI","ai",{icon:"spark",style:"primary",attrs:'id="start-ai"'+(state.ai && can("operator")?"":" disabled"),})+'</div></section>'
+    +(!state.ai?'<p class="notice-box configure-ai">AI onboarding is unavailable until a Gemini key is configured.</p>':"")
+    +'<div class="workbench'+(state.inspectMobile?' mobile-inspect':'')+'"><section class="panel stage-panel" aria-labelledby="stages-title"><div class="panel-heading"><h2 id="stages-title">Information stages</h2></div><div class="toolbar"><div class="filters" aria-label="Stage filter">'
+    +[["all","All stages"],["gaps","Needs attention"]].map(([id,text])=>'<button type="button" class="filter" data-action="filter" data-value="'+id+'" aria-pressed="'+(state.filter===id)+'">'+text+'</button>').join("")+'</div><button type="button" class="tool-link" data-action="vehicle-runs">'+icon("clock",true)+'Run history</button></div>'
+    +stageTable(viewed)+'</section>'+(chosen?inspector(chosen):"")+'</div>';
+}
+
+function vehicleListRows() {
+  const query=state.listQuery.trim().toLowerCase();
+  const list=state.vehicles.filter(record=>vehicleLabel(record).toLowerCase().includes(query)&&(state.type==="all"||record.type===state.type));
+  if (!list.length) return '<div class="empty"><h3>No matching vehicles</h3><p>Change the search or choose a different vehicle type.</p>'+button("Clear filters","clear-filters")+'</div>';
+  return '<div class="table-scroll"><table class="list-table"><thead><tr><th scope="col">Vehicle</th><th scope="col">Market</th><th scope="col">Type</th><th scope="col">App coverage</th><th scope="col"></th></tr></thead><tbody>'
+    +list.map(record=>'<tr class="list-row"><td><button class="row-button" data-action="vehicle" data-id="'+record.id+'">'+icon(record.type==="Motorcycle"?"bike":"car",true)+esc(vehicleLabel(record))+'</button></td><td>'+esc(record.market)+'</td><td>'+esc(record.type)+'</td><td>'+badge(record.release?"verified":"inactive",releaseLabel(record))+'</td><td class="list-action">'+icon("chevron",true)+'</td></tr>').join("")+'</tbody></table></div>';
+}
+function vehicleList() {
+  return heading("Vehicle Information","",can("operator")?button("Add vehicle","add",{style:"primary",icon:"plus"}):"")+'<section class="panel" aria-label="Vehicle list"><div class="list-toolbar"><div class="input-with-icon find">'+icon("search",true)+'<input class="text-input" id="vehicle-search" type="search" aria-label="Search vehicles" placeholder="Search make, model or year" value="'+esc(state.listQuery)+'"></div><select id="vehicle-type" class="select-input" aria-label="Vehicle type"><option value="all">All vehicle types</option><option value="Car" '+(state.type==="Car"?"selected":"")+'>Cars</option><option value="Motorcycle" '+(state.type==="Motorcycle"?"selected":"")+'>Motorcycles</option><option value="Light truck" '+(state.type==="Light truck"?"selected":"")+'>Light trucks</option></select></div><div id="vehicle-list">'+vehicleListRows()+'</div></section>';
+}
+
+function sourceRegistry() {
+  const list = Object.entries(sources).filter(([,s])=> state.sourceFilter==="all" || (state.sourceFilter==="api"?s.mode==="API only":state.sourceFilter==="reference"?s.mode==="Reference only":s.status===state.sourceFilter));
+  return heading("Sources","",can("operator")?button("Register source","add-source",{style:"primary",icon:"plus"}):"")+'<section class="panel" aria-label="Source registry"><div class="list-toolbar"><select id="source-filter" class="select-input" aria-label="Filter sources">'
+    +[["all","All sources"],["active","Active"],["inactive","Inactive"],["api","API only"],["reference","Reference only"]].map(([id,label])=>'<option value="'+id+'"'+(id===state.sourceFilter?' selected':'')+'>'+label+'</option>').join("")+'</select></div>'
+    +'<div class="table-scroll"><table class="list-table"><thead><tr><th scope="col">Source</th><th scope="col">Availability</th><th scope="col">Access</th><th scope="col">Use and limits</th></tr></thead><tbody>'+list.map(([key,s])=>'<tr id="src-'+key+'"><td>'+(s.url?'<a class="source-name" href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.name)+icon("ext",true)+'</a>':'<span class="source-name">'+esc(s.name)+'</span>')+'</td><td>'+badge(s.status)+'</td><td>'+(s.mode==="API only"?badge("api"):esc(s.mode))+'</td><td>'+esc(s.reason)+(can("admin") || state.raw && s.status==="active" && s.retain_raw ? '<div class="section-actions source-actions">'+(can("admin")?button("Permissions","source-policy",{style:"small",attrs:'data-id="'+key+'"'}):"")+(state.raw && s.status==="active" && s.retain_raw?button("Archive file","raw",{style:"small",attrs:'data-id="'+key+'"'}):"")+'</div>':"")+'</td></tr>').join("")+'</tbody></table></div></section>';
+}
+
+function runsPage() {
+  const list=state.runs.filter(run=>!state.onlyVehicle || run.vehicle===state.onlyVehicle);
+  const header=heading("Runs",state.onlyVehicle?vehicleLabel(vehicle()):"",state.onlyVehicle?button("Show all runs","nav",{attrs:'data-page="runs"'}):"");
+  if (!list.length) return header+'<section class="panel empty"><h3>No runs</h3><p>Start an information stage from a vehicle record.</p></section>';
+  return header+'<section class="panel"><div class="table-scroll"><table class="list-table"><thead><tr><th scope="col">Run</th><th scope="col">Vehicle and stage</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody>'
+    +list.flatMap(run=>run.jobs.map(job=>{
+      const attrs='data-id="'+run.id+'" data-stage="'+job.stage+'"';
+      let control="";
+      if (["queued","running"].includes(job.status)&&can("operator")) control=button("Cancel","cancel-run",{attrs,style:"small"});
+      if (["failed","canceled"].includes(job.status)&&can("operator")) control=button("Retry","retry",{attrs,style:"small"});
+      if (job.status==="review") control=button("Inspect","review-run",{attrs,style:"small tonal"});
+      if (job.status==="published") control=button("Open vehicle","vehicle",{attrs:'data-id="'+run.vehicle+'"',style:"small"});
+      const target=state.vehicles.find(v=>v.id===run.vehicle);
+      return '<tr><td>'+esc(runId(run))+'<span class="secondary-line">'+esc(run.method+" · "+runLabel(run))+'</span></td><td>'+esc(target?vehicleLabel(target):"Vehicle")+'<span class="secondary-line">'+esc(stageName(job.stage,run))+'</span></td><td>'+badge(job.status==="published"?"verified":job.status==="queued"?"pending":job.status,job.status==="published"?"Published":labels[job.status==="queued"?"pending":job.status])+(job.result?.error?'<span class="secondary-line">'+esc(job.result.error)+'</span>':"")+'</td><td>'+control+'</td></tr>';
+    })).join("")+'</tbody></table></div></section>';
+}
+
+function reviewPage() {
+  const waiting=state.runs.filter(run=>run.jobs.some(job=>job.status==="review"));
+  return heading("Review queue","Inspect candidate evidence before a release.")+(waiting.length?'<div class="review-layout"><div class="stack">'+waiting.map(run=>{
+    const record=state.vehicles.find(v=>v.id===run.vehicle);
+    const jobs=run.jobs.filter(j=>j.status==="review");
+    const ready=jobs.every(j=>Array.isArray(j.result?.accepted)) && run.jobs.every(j=>!["queued","running"].includes(j.status));
+    return '<section class="panel box"><h2>'+esc(vehicleLabel(record))+'</h2><p>'+esc(runId(run)+" · "+run.method)+'</p><ul class="simple-list">'+jobs.map(job=>'<li class="section-actions">'+esc(stageName(job.stage,run))+' '+(Array.isArray(job.result?.accepted)?badge("verified","Reviewed"):badge("review"))+' '+button("Inspect evidence","review-run",{attrs:'data-id="'+run.id+'" data-stage="'+job.stage+'"',style:"small"})+'</li>').join("")+'</ul><div class="section-actions review-actions">'
+      +button("Publish partial release","release",{style:"primary small",attrs:'data-id="'+run.id+'"'+(ready && can("reviewer")?"":" disabled")})+'</div></section>';
+    }).join("")+'</div><section class="panel box"><h3>Partial releases</h3><p>Missing evidence stays visible in the vehicle’s coverage.</p></section></div>':'<section class="panel empty"><h3>Nothing waiting for review</h3><p>Completed stage runs show up here so staff can check their evidence.</p>'+button("View runs","nav",{attrs:'data-page="runs"'})+'</section>');
+}
+
+function signin() {
+  return '<main class="signin" id="workspace"><section class="panel signin-panel">'+brandIcon+'<h1>GarageAid Backoffice</h1><p>Sign in with an approved staff Google account.</p>'+
+    (state.local?button("Open local development session","local-auth",{style:"primary"}):'<a class="button" href="/auth/google">Continue with Google</a>')+'</section></main>';
+}
+function render() {
+  if (!state.staff) {app.innerHTML=signin();return;}
+  if (!vehicle() && state.page==="detail") state.page="vehicles";
+  const pages={detail,vehicles:vehicleList,sources:sourceRegistry,runs:runsPage,review:reviewPage};
+  app.innerHTML=shell(pages[state.page]());
+}
+
+function showDialog(title, content, footer) {
+  if (!dialog.open) dialogStart=document.activeElement;
+  dialog.innerHTML='<div class="dialog-head"><h2 id="dialog-title">'+esc(title)+'</h2><button type="button" class="button icon-button small" data-action="close" aria-label="Close dialog">'+icon("close",true)+'</button></div><div class="dialog-content">'+content+'</div><div class="dialog-foot">'+button("Cancel","close")+footer+'</div>';
+  if (!dialog.open) dialog.showModal();
+  dialog.querySelector("input:not([disabled]), textarea, .dialog-foot .primary")?.focus();
+}
+function closeDialog(restore=true) {
+  if (dialog.open) dialog.close();
+  if (restore && dialogStart?.isConnected) dialogStart.focus();
+}
+dialog.addEventListener("cancel",event=>{event.preventDefault();closeDialog();});
+
+let prepared;
+function startDialog(method, stageId) {
+  const variants=stagesFor(vehicle());
+  const selected=variants.find(stage=>stage.id===stageId);
+  const initial=selected && eligibleIn(selected,method) ? selected.id : "";
+  const content='<p>'+esc(vehicleLabel(vehicle())+" · "+vehicle().market)+'</p>'
+    +(method==="AI"?'<label class="field">Request for AI<textarea id="ai-request" placeholder="Check recall campaigns for this vehicle."></textarea></label>':"")
+    +'<fieldset id="requested-stages"><legend>Information stages</legend>'+variants.map(stage=>{
+      const runnable=eligibleIn(stage,method);
+      return '<label><input type="checkbox" name="stage" value="'+stage.id+'" '+((initial===stage.id || (method==="AI" && stage.id==="recalls" && runnable))?"checked ":"")+(runnable?"":"disabled")+'><span>'+esc(stage.name)+(runnable?"":" "+badge(stage.access))+'</span></label>';
+    }).join("")+'</fieldset><label class="field" id="vin-field">VIN <small>Required for an automated identity lookup</small><input class="text-input" id="vin" maxlength="17" autocomplete="off"></label>'
+    +(method==="Manual"?'<details id="manual-evidence"><summary>Add reviewed source evidence</summary><div class="stack manual-fields"><label class="field">Information stage<select class="select-input" id="entry-stage"><option value="">Choose a stage</option>'+variants.filter(stage=>stage.manual_sources.length).map(stage=>'<option value="'+stage.id+'"'+(initial===stage.id?' selected':'')+'>'+esc(stage.name)+'</option>').join("")+'</select></label><label class="field">Approved source<select class="select-input" id="entry-source"></select></label><label class="field">Title<input class="text-input" id="entry-title" maxlength="160"></label><label class="field">Evidence<textarea id="entry-text" maxlength="16000"></textarea></label><label class="field">Citation URL<input class="text-input" id="entry-citation" type="url" maxlength="2048"></label><label class="field">Procedure steps <small>One per line for a guided procedure</small><textarea id="entry-steps" maxlength="16000"></textarea></label></div></details>':"");
+  showDialog(method==="AI"?"Start with AI":"Start manually",content,button(method==="AI"?"Review run plan":"Start run","prepare",{style:"primary",attrs:'data-method="'+method+'"'}));
+  syncManualSources();
+}
+
+function syncManualSources(){
+  const field=dialog.querySelector("#entry-stage");
+  if(!field) return;
+  const metadata=stagesFor(vehicle()).find(stage=>stage.id===field.value);
+  dialog.querySelector("#entry-source").innerHTML=(metadata?.manual_sources || []).map(id=>'<option value="'+esc(id)+'">'+esc(sources[id].name)+'</option>').join("");
+}
+async function prepareRun(method) {
+  const stages=[...dialog.querySelectorAll('input[name="stage"]:checked')].map(element=>element.value);
+  const vin=dialog.querySelector("#vin").value.trim().toUpperCase();
+  const prompt=dialog.querySelector("#ai-request")?.value.trim() || "";
+  const title=dialog.querySelector("#entry-title")?.value.trim() || "";
+  const text=dialog.querySelector("#entry-text")?.value.trim() || "";
+  const citation=dialog.querySelector("#entry-citation")?.value.trim() || "";
+  const entryStage=dialog.querySelector("#entry-stage")?.value;
+  let entry;
+  if (title || text || citation) {
+    if (!entryStage || !title || !text || !citation) throw new Error("Enter a stage, title, evidence, and citation URL.");
+    const source_id=dialog.querySelector("#entry-source").value;
+    entry={stage:entryStage,source_id,title,text,citation,steps:dialog.querySelector("#entry-steps").value.split("\n").map(s=>s.trim()).filter(Boolean)};
+    if(!stages.includes(entryStage)) stages.push(entryStage);
+  }
+  if(!stages.length) throw new Error("Choose at least one available stage.");
+  const missing=stagesFor(vehicle()).filter(stage=>stages.includes(stage.id) && entry?.stage!==stage.id &&
+    (!stage.can_fetch || (stage.id==="identity" && vin.length!==17)));
+  if(missing.length) throw new Error("Add evidence or VIN for "+missing.map(stage=>stage.name).join(", ")+".");
+  prepared={id:crypto.randomUUID(),method,stages,vin,entry,vehicle:state.vehicle};
+  if(method==="Manual") return launchPrepared();
+  const result=await request("/api/ai/plan",{vehicle:state.vehicle,request:prompt,stages,vin_set:vin.length===17});
+  prepared.stages=result.stages;
+  const chosen=stagesFor(vehicle()).filter(stage=>prepared.stages.includes(stage.id));
+  const omitted=stagesFor(vehicle()).filter(stage=>!stage.can_fetch || stages.includes(stage.id) && !prepared.stages.includes(stage.id));
+  showDialog("Review AI run",'<p>'+esc(vehicleLabel(vehicle())+" · "+vehicle().market)+'</p><dl class="preflight"><div><dt>Stages</dt><dd>'+chosen.map(stage=>esc(stage.name)).join(", ")+'</dd></div><div><dt>Sources</dt><dd>'+chosen.map(stage=>esc(stage.id==="identity"?"NHTSA vPIC":"NHTSA campaign data")).join(", ")+'</dd></div><div><dt>Skipped</dt><dd>'+esc(omitted.map(s=>s.name).join(", ") || "None")+'</dd></div></dl>',button("Start AI run","launch",{style:"primary",icon:"spark"}));
+}
+async function launchPrepared() {
+  await request("/api/runs",prepared);
+  await refresh();
+  closeDialog(false);
+  navigate("runs");
+  toast("Run queued.");
+}
+function inspectRun(id,stage) {
+  const run=state.runs.find(item=>item.id===id);
+  const job=run.jobs.find(item=>item.stage===stage);
+  const record=state.vehicles.find(v=>v.id===run.vehicle);
+  const options=job.result?.records || [];
+  const lines=options.map((record,index)=>'<li class="candidate"><label class="candidate-choice"><input type="checkbox" name="accept" value="'+index+'" '+(job.result.accepted?.includes(index)?'checked ':'')+(!can("reviewer")?'disabled':'')+'><strong>'+esc(record.title)+'</strong></label><dl class="candidate-fields"><div><dt>Evidence</dt><dd>'+esc(record.text)+'</dd></div><div><dt>Source</dt><dd><a href="'+esc(record.citation)+'" target="_blank" rel="noopener">'+esc(record.attribution)+'</a></dd></div></dl>'+(record.steps?.length?'<ol>'+record.steps.map(step=>'<li>'+esc(step)+'</li>').join("")+'</ol>':"")+'</li>');
+  const gaps=job.result?.gaps || [];
+  showDialog("Review candidate evidence",'<p>'+esc(vehicleLabel(record)+" · "+stageName(stage,run))+'</p>'+ (lines.length?'<ul class="simple-list">'+lines.join("")+'</ul>':'<p>No candidate records. You can review this stage as a gap.</p>')+
+    (gaps.length?'<div class="notice-box warning"><strong>Still missing</strong><ul>'+gaps.map(gap=>'<li>'+esc(gap)+'</li>').join("")+'</ul></div>':""),
+    can("reviewer")?button("Save review","approve",{style:"primary",attrs:'data-id="'+id+'" data-stage="'+stage+'"'}):"");
+}
+
+function showRelease(id) {
+  const run=state.runs.find(item=>item.id===id);
+  showDialog("Publish partial release",'<p>'+esc(vehicleLabel(state.vehicles.find(v=>v.id===run.vehicle)))+'</p><div class="notice-box">Only accepted, licensed records are published. Missing and inactive stages stay visible.</div>',button("Publish release","publish",{style:"primary",attrs:'data-id="'+id+'"'}));
+}
+function sourcePolicy(id){
+  const s=sources[id];
+  showDialog("Source permissions",'<p>'+esc(s.name)+'</p><label class="field">Availability<select class="select-input" id="source-status"><option value="inactive">Inactive</option><option value="active" '+(s.status==="active"?"selected":"")+'>Active</option></select></label><label class="field">License or agreement<textarea id="source-license" maxlength="2000">'+esc(s.license)+'</textarea></label><fieldset><legend>Permitted uses</legend>'+[["retain_raw","Retain source files"],["retain_derived","Retain normalized records"],["publish","Publish reviewed records"]].map(([key,label])=>'<label><input type="checkbox" name="'+key+'" '+(s[key]?"checked":"")+'>'+label+'</label>').join("")+'</fieldset>',
+    button("Save permissions","save-policy",{style:"primary",attrs:'data-id="'+id+'"'}));
+}
+function archiveDialog(id){
+  showDialog("Archive source file",'<p>'+esc(sources[id].name)+'</p><label class="field">Original source file<input id="raw-file" type="file"></label><small>The private archive accepts files up to 8 MiB.</small>',button("Archive file","save-raw",{style:"primary",attrs:'data-id="'+id+'"'}));
+}
+
+function sourceDialog() {
+  const record=vehicle();
+  const scope=stagesFor(record);
+  showDialog("Register source",'<form id="source-form" class="stack"><label class="field">Source name<input class="text-input" name="name" maxlength="70" required></label><label class="field">Source URL<input class="text-input" name="url" type="url" placeholder="https://…" required></label><label class="field">Access mode<select class="select-input" name="mode"><option>Reference only</option><option>Import</option><option>API only</option><option>Manual entry</option></select></label><label class="field">Information stage <small>'+esc(vehicleLabel(record))+'</small><select class="select-input" name="stage"><option value="">Source registry only</option>'+scope.map(stage=>'<option value="'+stage.id+'"'+(state.stage===stage.id?" selected":"")+'>'+esc(stage.name)+'</option>').join("")+'</select></label><label class="field">Notes on permitted use<textarea name="reason" maxlength="220" placeholder="Record the scope, rights or approval needed."></textarea></label><div class="notice-box">New sources start inactive until their permitted uses are reviewed.</div></form>','<button type="submit" class="button primary" form="source-form">Save source</button>');
+}
+
+function addDialog() {
+  showDialog("Add vehicle",'<form id="vehicle-form" class="stack"><div class="field-grid"><label class="field">Make<input class="text-input" name="make" maxlength="40" required></label><label class="field">Model<input class="text-input" name="model" maxlength="50" required></label></div><div class="field-grid"><label class="field">Model year<input class="text-input" name="year" type="number" min="1900" max="2050" required></label><label class="field">Vehicle type<select class="select-input" name="type"><option>Car</option><option>Motorcycle</option><option>Light truck</option></select></label></div><label class="field">Market<input class="text-input" name="market" value="United States" maxlength="55" required></label><label class="field">Configuration <small>Optional</small><input class="text-input" name="config" maxlength="60" placeholder="Engine, generation or other applicability"></label></form>', '<button type="submit" class="button primary" form="vehicle-form">Save vehicle</button>');
+}
+
+function navigate(page, focus=true) {
+  state.page=page;
+  if (page!=="runs") state.onlyVehicle="";
+  render();
+  window.scrollTo(0,0);
+  if (focus) document.querySelector("#workspace")?.focus({preventScroll:true});
+}
+function openVehicle(id) {
+  state.vehicle=id;
+  state.stage="wiring";
+  state.filter="all";
+  state.inspectMobile=false;
+  navigate("detail");
+}
+function selectStage(id) {
+  state.stage=id;
+  const compact=window.matchMedia("(max-width:880px)").matches;
+  state.inspectMobile=compact;
+  render();
+  if(compact) {
+    document.querySelector("#stage-title")?.focus({preventScroll:true});
+    document.querySelector("#stage-inspector")?.scrollIntoView({block:"start"});
+  } else {
+    document.querySelector('[data-action="stage"][data-id="'+id+'"]')?.focus({preventScroll:true});
+  }
+}
+
+const actions = {
+  nav:element=>{state.onlyVehicle="";state.sourceFilter="all";navigate(element.dataset.page);},
+  vehicle:element=>openVehicle(element.dataset.id),
+  stage:element=>selectStage(element.dataset.id),
+  filter:element=>{state.filter=element.dataset.value;state.inspectMobile=false;render();document.querySelector('[data-action="filter"][data-value="'+state.filter+'"]')?.focus({preventScroll:true});},
+  manual:()=>startDialog("Manual"),
+  ai:()=>startDialog("AI"),
+  "start-stage":()=>startDialog("Manual",state.stage),
+  "source-nav":()=>{const stage=selectedStage();state.sourceFilter=stage.access==="api"?"api":stage.access==="inactive"?"inactive":"all";navigate("sources");},
+  "vehicle-runs":()=>{state.onlyVehicle=state.vehicle;navigate("runs");},
+  prepare:element=>prepareRun(element.dataset.method),
+  launch:launchPrepared,
+  close:()=>closeDialog(),
+  add:addDialog,
+  "add-source":sourceDialog,
+  "source-policy":element=>sourcePolicy(element.dataset.id),
+  raw:element=>archiveDialog(element.dataset.id),
+  "save-raw":async element=>{
+    const file=dialog.querySelector("#raw-file").files[0];
+    if(!file || file.size>8388608) throw new Error("Select a file up to 8 MiB.");
+    await request("/api/sources/"+element.dataset.id+"/raw",file,true);closeDialog();toast("Source file archived.");
+  },
+  "save-policy":async element=>{
+    const id=element.dataset.id;
+    const body={revision:sources[id].revision,status:dialog.querySelector("#source-status").value,license:dialog.querySelector("#source-license").value.trim()};
+    for(const name of ["retain_raw","retain_derived","publish"]) body[name]=dialog.querySelector('[name="'+name+'"]').checked;
+    await request("/api/sources/"+id,body);await refresh();closeDialog(false);render();toast("Source permissions updated.");
+  },
+  "return-stages":()=>{state.inspectMobile=false;render();document.querySelector('[data-action="stage"][data-id="'+state.stage+'"]')?.focus();},
+  "clear-filters":()=>{state.listQuery="";state.type="all";render();document.querySelector("#vehicle-search")?.focus();},
+  "cancel-run":async e=>{await request(endpoint(e.dataset.id,e.dataset.stage,"cancel"),{});await refresh();render();toast("Stage canceled.");},
+  retry:async e=>{await request(endpoint(e.dataset.id,e.dataset.stage,"retry"),{});await refresh();render();toast("Stage queued.");},
+  "review-run":element=>inspectRun(element.dataset.id,element.dataset.stage),
+  approve:async e=>{
+    const accept=[...dialog.querySelectorAll('[name="accept"]:checked')].map(input=>Number(input.value));
+    await request(endpoint(e.dataset.id,e.dataset.stage,"review"),{accept});await refresh();closeDialog(false);navigate("review");toast("Stage review saved.");
+  },
+  release:element=>showRelease(element.dataset.id),
+  publish:async e=>{
+    const run=state.runs.find(item=>item.id===e.dataset.id);
+    await request("/api/runs/"+run.id+"/publish",{});await refresh();closeDialog(false);openVehicle(run.vehicle);toast("Partial release published.");
+  },
+  account:()=>showDialog("Staff account",'<p><strong>'+esc(state.staff.email || state.staff.subject)+'</strong></p><p>'+esc(state.staff.roles.join(", "))+'</p>',button("Sign out","signout",{style:"primary"})),
+  signout:async ()=>{await request("/api/auth/logout",{});closeDialog(false);state.staff=null;render();},
+  "local-auth":async ()=>{await request("/api/auth/local",{});await refresh();render();}
+};
+document.addEventListener("click",event=>{
+  const active=event.target.closest("[data-action]");
+  if(active && !active.disabled) {
+    const perform=actions[active.dataset.action];
+    if(perform) action(async ()=>{active.disabled=true;try{await perform(active);}finally{if(active.isConnected) active.disabled=false;}});
+    return;
+  }
+  const row=event.target.closest("tr[data-stage]");
+  if(row){selectStage(row.dataset.stage);return;}
+  const vehicleRow=event.target.closest("tr.list-row");
+  if(vehicleRow?.querySelector('[data-action="vehicle"]')) openVehicle(vehicleRow.querySelector('[data-action="vehicle"]').dataset.id);
+});
+document.addEventListener("input",event=>{
+  if(event.target.id==="vehicle-search"){
+    state.listQuery=event.target.value;
+    document.querySelector("#vehicle-list").innerHTML=vehicleListRows();
+  }
+});
+document.addEventListener("change",event=>{
+  if(event.target.id==="mobile-nav"){state.onlyVehicle="";navigate(event.target.value);}
+  if(event.target.id==="vehicle-type"){state.type=event.target.value;document.querySelector("#vehicle-list").innerHTML=vehicleListRows();}
+  if(event.target.id==="source-filter"){state.sourceFilter=event.target.value;render();document.querySelector("#source-filter").focus();}
+  if(event.target.id==="entry-stage") syncManualSources();
+});
+document.addEventListener("submit",event=>{
+  if(!["vehicle-form","source-form"].includes(event.target.id)) return;
+  event.preventDefault();
+  const form=event.target;
+  const f=Object.fromEntries(new FormData(form));
+  action(async()=>{
+    if(form.id==="source-form"){
+      await request("/api/sources",{...f,vehicle:f.stage?state.vehicle:null,stage:f.stage||null,status:"inactive"});
+      await refresh();closeDialog(false);state.sourceFilter="inactive";navigate("sources");toast("Source registered as inactive.");
+    } else {
+      const result=await request("/api/vehicles",{id:"new",year:f.year,make:f.make.trim(),model:f.model.trim(),type:f.type,market:f.market.trim(),context:f.config.trim()?[f.config.trim()]:[]});
+      await refresh();closeDialog(false);openVehicle(result.id);toast("Vehicle registered.");
+    }
+  });
+});
+(async()=>{
+  try {
+    state.local=(await request("/api/auth/config")).local;
+    await refresh();
+  }catch(error){if(state.staff) toast(error.message);}
+  render();
+})();
+setInterval(async()=>{
+  if(!state.staff || dialog.open || !["runs","review"].includes(state.page) ||
+    !state.runs.some(run=>run.jobs.some(job=>["queued","running"].includes(job.status)))) return;
+  try {await refresh();if(!dialog.open && ["runs","review"].includes(state.page)) render();}
+  catch(error){toast(error.message);}
+},3000);

@@ -1,0 +1,66 @@
+CREATE TABLE IF NOT EXISTS vehicles (
+  id text PRIMARY KEY,
+  scope jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS sources (
+  id text PRIMARY KEY,
+  details jsonb NOT NULL,
+  revision integer NOT NULL DEFAULT 1,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS identities (
+  token_hash text PRIMARY KEY,
+  subject text NOT NULL,
+  email text NOT NULL,
+  expires_at timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sign_in (
+  state_hash text PRIMARY KEY,
+  verifier text NOT NULL,
+  nonce text NOT NULL,
+  expires_at timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS runs (
+  id text PRIMARY KEY,
+  vehicle_id text NOT NULL REFERENCES vehicles (id),
+  actor text NOT NULL,
+  method text NOT NULL CHECK (method IN ('Manual','AI')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS stage_jobs (
+  run_id text NOT NULL REFERENCES runs (id),
+  vehicle_id text NOT NULL REFERENCES vehicles (id),
+  stage text NOT NULL,
+  status text NOT NULL CHECK (status IN ('queued','running','review','failed','canceled','published')),
+  input jsonb NOT NULL,
+  result jsonb,
+  lease text,
+  leased_at timestamptz,
+  PRIMARY KEY (run_id, stage)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS active_stage_job ON stage_jobs (vehicle_id, stage) WHERE status IN ('queued','running','review');
+CREATE INDEX IF NOT EXISTS queued_stage_job ON stage_jobs (status, leased_at);
+CREATE TABLE IF NOT EXISTS releases (
+  seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  vehicle_id text NOT NULL REFERENCES vehicles (id),
+  run_id text NOT NULL REFERENCES runs (id) UNIQUE,
+  actor text NOT NULL,
+  snapshot jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS vehicle_release ON releases (vehicle_id, seq DESC);
+CREATE TABLE IF NOT EXISTS raw_artifacts (
+  source_id text NOT NULL REFERENCES sources (id),
+  sha256 text NOT NULL,
+  generation text NOT NULL,
+  object_name text NOT NULL,
+  PRIMARY KEY (source_id, sha256)
+);
+CREATE TABLE IF NOT EXISTS audit (
+  seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  actor text NOT NULL,
+  action text NOT NULL,
+  target text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);

@@ -1,0 +1,8 @@
+{$MAIN_HOST} {
+	reverse_proxy 127.0.0.1:18787
+}
+
+{$ADMIN_HOST} {
+	respond /v1/* 404
+	reverse_proxy 127.0.0.1:8080
+}
