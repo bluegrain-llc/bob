@@ -408,13 +408,18 @@ class UiFilesystemDeviceTest {
 
         prefs.applyObdConnection(DongleDraft(adapter = "Personal adapter", address = "11:22:33:44:55:66"))
         assertTrue(call(prefs, request("open", "/diagnostics")).getBoolean("opened"))
+        await { UiFilesystem.summary(prefs).getString("current_path") == "/diagnostics" }
         assertTrue(act(prefs, "Adapter").getBoolean("accepted"))
+        await { UiFilesystem.summary(prefs).getString("current_path") == "/diagnostics/adapter/overview" }
         verifyDetails("11:22:33:44:55:66", "Bluetooth Serial Port Profile")
 
         instrumentation.runOnMainSync {
             prefs.appView = AppView.WORKSHOP
             prefs.registerWorkshopAdapter("Workshop adapter")
             prefs.applyObdConnection(DongleDraft(transport = "ble", adapter = "CX", address = "AA:BB:CC:DD:EE:FF"))
+        }
+        await("Workshop native UI did not mount after the app view changed") {
+            UiFilesystem.summary(prefs).getString("current_path") != "/background"
         }
         assertTrue(call(prefs, request("open", "/diagnostics/adapter/registered")).getBoolean("opened"))
         checkNotNull(device.wait(Until.findObject(By.text("Workshop adapter").pkg(context.packageName)), 8_000)).click()

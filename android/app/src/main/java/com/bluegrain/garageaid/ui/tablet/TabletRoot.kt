@@ -231,8 +231,9 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                                         }
                                         refreshFiles()
                                     }, enabled = available, label = "Finish dialog", icon = R.drawable.ui_check)
-                                    TaskAction({ deleteDialog = item }, enabled = available,
-                                        modifier = Modifier.uiHelp("Review deleting this conversation.", localConsent = true), label = "Delete dialog")
+                                    EditorAction({ deleteDialog = item }, enabled = available,
+                                        label = "Delete dialog", text = "Delete", style = EditorActionStyle.Destructive,
+                                        modifier = Modifier.padding(start = 8.dp).uiHelp("Review deleting this conversation.", localConsent = true))
                                 } })
                             Box(Modifier.weight(1f)) { Conversation(state) { request ->
                                 if (request.task == RecoveryTask.STORAGE) {
@@ -267,8 +268,20 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
         }
     }
     }
-    if(state.pendingConfirmation) AlertDialog(onDismissRequest = { command("cancel") }, title = { Text("Confirm deletion") }, text = { Text(state.status) }, confirmButton = { TaskAction({ awakeCommand("Confirm deletion") }, label = "Delete", primary = false) }, dismissButton = { TaskAction({ awakeCommand("cancel") }, label = "Cancel", primary = false) })
-    deleteDialog?.let { item -> AlertDialog(onDismissRequest = { deleteDialog = null }, title = { Text("Delete dialog?") }, text = { Text("${item.title}\nSaved files remain on your phone.") }, confirmButton = { TaskAction({ deleteDialog = null; awakeCommand("@delete-session:${item.id}") }, label = "Continue", primary = false) }, dismissButton = { TaskAction({ deleteDialog = null }, label = "Cancel", primary = false) }) }
+    if (state.pendingConfirmation) AlertDialog(
+        onDismissRequest = { command("cancel") },
+        title = { Text("Confirm deletion") },
+        text = { Text(state.status) },
+        confirmButton = { EditorAction({ awakeCommand("Confirm deletion") }, label = "Delete", style = EditorActionStyle.Destructive) },
+        dismissButton = { EditorAction({ awakeCommand("cancel") }, label = "Cancel") },
+    )
+    deleteDialog?.let { item -> AlertDialog(
+        onDismissRequest = { deleteDialog = null },
+        title = { Text("Delete dialog?") },
+        text = { Text("${item.title}\nSaved files remain on your phone.") },
+        confirmButton = { EditorAction({ deleteDialog = null; awakeCommand("@delete-session:${item.id}") }, label = "Continue", style = EditorActionStyle.Primary) },
+        dismissButton = { EditorAction({ deleteDialog = null }, label = "Cancel") },
+    ) }
 }
 
 @Composable private fun MainActivity.LibraryWorkspace(state: GarageAidState, open: (String) -> Unit) {
@@ -341,14 +354,14 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                 else if (state.running) Text("Listening will stop when you save the new name.")
             }
         },
-        confirmButton = { TaskAction(enabled = editable && AssistantName.valid(chosen), onClick = {
-            if (GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@TaskAction
+        confirmButton = { EditorAction(enabled = editable && AssistantName.valid(chosen), onClick = {
+            if (GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@EditorAction
             if (GarageAidRuntime.state.value.running) stop()
             prefs.helperName = chosen
             GarageAidRuntime.state.update { it.copy(helperName = prefs.helperName, recoveryHistory = prefs.recoveries()) }
             settingsRevision++; showHelperSetup = false; closePreference()
-        }, label = if (firstRun) "Continue" else "Save", primary = false) },
-        dismissButton = { if (!firstRun) TaskAction(onClick = { showHelperSetup = false; closePreference() }, label = "Cancel", primary = false) },
+        }, label = if (firstRun) "Continue" else "Save", style = EditorActionStyle.Primary) },
+        dismissButton = { if (!firstRun) EditorAction(onClick = { showHelperSetup = false; closePreference() }, label = "Cancel") },
     )
 }
 
@@ -359,11 +372,11 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
     val editable = state.activity == InteractionActivity.IDLE
     val available = (cameras + headsets).filter { it.first != "screen" }
     PreferenceEditor("Camera", ::goBack, {
-        TaskAction(enabled = editable && available.any { it.first == chosen }, onClick = {
-            if(GarageAidRuntime.state.value.activity != InteractionActivity.IDLE) return@TaskAction
+        EditorAction(enabled = editable && available.any { it.first == chosen }, onClick = {
+            if(GarageAidRuntime.state.value.activity != InteractionActivity.IDLE) return@EditorAction
             saveCaptureSources(chosen, chosen.takeIf(::supportsVideo).orEmpty()); settingsRevision++; goBack()
-        }, label = "Save camera", primary = true)
-    }, { TaskAction(::goBack, label = "Cancel", primary = false) }) {
+        }, label = "Save camera", text = "Save", style = EditorActionStyle.Primary)
+    }, { EditorAction(::goBack, label = "Cancel") }) {
         Text("One default camera for photos and video.")
         CameraAccessRow(chosen, editable)
         PreferenceSection("Default camera")
@@ -446,13 +459,13 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
             }
         }
     },confirmButton={
-        TaskAction(enabled=(key!="limits"||state.activity==InteractionActivity.IDLE)&&(key !in setOf("tts","playback")||state.activity !in setOf(InteractionActivity.RECORDING,InteractionActivity.FINALIZING)),onClick={
-            if (key in setOf("tts","playback") && GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@TaskAction
-            if (key == "limits" && GarageAidRuntime.state.value.activity != InteractionActivity.IDLE) return@TaskAction
+        EditorAction(enabled=(key!="limits"||state.activity==InteractionActivity.IDLE)&&(key !in setOf("tts","playback")||state.activity !in setOf(InteractionActivity.RECORDING,InteractionActivity.FINALIZING)),onClick={
+            if (key in setOf("tts","playback") && GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@EditorAction
+            if (key == "limits" && GarageAidRuntime.state.value.activity != InteractionActivity.IDLE) return@EditorAction
             when(key) { "tts"->{if(state.running)stop();prefs.voiceProvider=voiceProvider};"playback"->{if(state.running)stop();prefs.ttsRate=rate};"limits"->{prefs.recordingSeconds=seconds;prefs.recordingMiB=mib} }
             settingsRevision++;closePreference()
-        }, label = if(key in listOf("tts","playback","limits"))if(key=="tts"&&state.running)"Stop and save" else "Save changes" else "Close", primary = true)
-    },dismissButton={if(key in listOf("tts","playback","limits"))TaskAction(onClick=::closePreference, label = "Cancel", primary = false)})
+        }, label = if(key in listOf("tts","playback","limits"))if(key=="tts"&&state.running)"Stop and save" else "Save changes" else "Close", style = EditorActionStyle.Primary)
+    },dismissButton={if(key in listOf("tts","playback","limits"))EditorAction(onClick=::closePreference, label = "Cancel")})
 }
 
 @Composable private fun MainActivity.RecognitionSettings() {
@@ -513,10 +526,10 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
             if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         }
     }, confirmButton = {
-        TaskAction(enabled = liveState.activity !in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING), onClick = {
-            if (GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@TaskAction
+        EditorAction(enabled = liveState.activity !in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING), onClick = {
+            if (GarageAidRuntime.state.value.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) return@EditorAction
             if (transcriptionEngine == TranscriptionEngine.ANDROID && androidAvailability?.ready != true) error = androidAvailability?.message ?: "Wait for the Android English check to finish"
             else saveRecognition(transcriptionEngine)
-        }, label = if (liveState.running) "Stop and save" else "Save", primary = false)
-    }, dismissButton = { TaskAction(onClick = ::closePreference, label = "Cancel", primary = false) })
+        }, label = if (liveState.running) "Stop and save" else "Save", style = EditorActionStyle.Primary)
+    }, dismissButton = { EditorAction(onClick = ::closePreference, label = "Cancel") })
 }

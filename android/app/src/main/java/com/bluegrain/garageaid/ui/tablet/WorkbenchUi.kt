@@ -292,9 +292,10 @@ import java.util.UUID
                         if(client.phone.isNotBlank()) Text(client.phone)
                         if(client.email.isNotBlank()) Text(client.email)
                         if(client.notes.isNotBlank()) Text(client.notes)
-                        Row {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TaskAction({ route = "client-form" }, navigates = true, label = "Edit client")
-                            TaskAction({ deleting = true }, Modifier.uiHelp("Review what deleting this client removes.", localConsent = true), label = "Delete client")
+                            EditorAction({ deleting = true }, label = "Delete client", text = "Delete",
+                                modifier = Modifier.uiHelp("Review what deleting this client removes.", localConsent = true), style = EditorActionStyle.Destructive)
                         }
                         SettingRow(R.drawable.ui_car, "Linked cars", "${cars.count { doc.carClients[it.id] == client.id }} cars", { route = "client-cars" })
                         SettingRow(R.drawable.ui_history, "Work history", "${doc.jobs.count { it.clientId == client.id }} jobs", { route = "client-history" })
@@ -318,9 +319,10 @@ import java.util.UUID
                         Text(job.title, style = MaterialTheme.typography.headlineSmall)
                         assignment(job).takeIf(String::isNotBlank)?.let { Text(it) }
                         if (job.notes.isNotBlank()) Text(job.notes)
-                        Row {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TaskAction({ jobFormFromList = false; route = "job-form" }, navigates = true, label = "Edit details")
-                            TaskAction({ deleting = true }, Modifier.uiHelp("Review what deleting this job removes.", localConsent = true), label = "Delete job")
+                            EditorAction({ deleting = true }, label = "Delete job", text = "Delete",
+                                modifier = Modifier.uiHelp("Review what deleting this job removes.", localConsent = true), style = EditorActionStyle.Destructive)
                         }
                         SettingRow(R.drawable.ui_check, "Status", job.status, { route = "job-status" })
                         Text("Work entries", style = MaterialTheme.typography.titleMedium)
@@ -336,7 +338,8 @@ import java.util.UUID
                         Text(entry.text)
                         Text(workEntryDate(entry))
                         if (entry.hours.isNotBlank()) Text("${entry.hours} h")
-                        TaskAction({ deleting = true }, Modifier.uiHelp("Review deleting this work entry.", localConsent = true), label = "Delete work entry")
+                        EditorAction({ deleting = true }, label = "Delete work entry", text = "Delete",
+                            modifier = Modifier.uiHelp("Review deleting this work entry.", localConsent = true), style = EditorActionStyle.Destructive)
                     }
                     else -> when (root) {
                         "clients" -> {
@@ -377,8 +380,8 @@ import java.util.UUID
                 PreferenceChoice(value, if(value == "All") "Show all saved work." else "Show work with this status.", draftStatus == value) { draftStatus = value }
             }
         } },
-        confirmButton = { TaskAction({ onApply(draftStatus) }, label = "Apply filters", primary = true, icon = R.drawable.ui_check) },
-        dismissButton = { TaskAction(onDismiss, label = "Cancel") },
+        confirmButton = { EditorAction({ onApply(draftStatus) }, label = "Apply filters", text = "Apply", style = EditorActionStyle.Primary) },
+        dismissButton = { EditorAction(onDismiss, label = "Cancel") },
     )
 }
 
@@ -409,8 +412,8 @@ private fun workEntryDate(entry: WorkEntry): String =
                 TaskAction({ onApply("", "", "") }, label = "Clear filters", icon = R.drawable.ui_close)
             }
         },
-        confirmButton = { TaskAction({ onApply(draftName, draftPhone, draftEmail) }, label = "Apply filters", primary = true, icon = R.drawable.ui_check) },
-        dismissButton = { TaskAction(onDismiss, label = "Cancel") },
+        confirmButton = { EditorAction({ onApply(draftName, draftPhone, draftEmail) }, label = "Apply filters", text = "Apply", style = EditorActionStyle.Primary) },
+        dismissButton = { EditorAction(onDismiss, label = "Cancel") },
     )
 }
 

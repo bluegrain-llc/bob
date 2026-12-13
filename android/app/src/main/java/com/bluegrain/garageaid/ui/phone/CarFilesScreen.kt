@@ -163,11 +163,12 @@ import kotlinx.coroutines.*
             if (detail != null) {
                 Text(detail.name, style = MaterialTheme.typography.titleMedium)
                 if (detail.note.isNotBlank()) Text(detail.note)
-                Row {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TaskAction({ open(detail) }, enabled = !busy, label = "Open file", icon = R.drawable.ui_arrow, navigates = true)
                     TaskAction({ error = false; note = detail.note; noteId = detail.id }, enabled = !busy,
                         label = "${if (detail.note.isBlank()) "Add" else "Edit"} note for ${detail.name}", icon = R.drawable.ui_edit)
-                    TaskAction({ deleting = true }, enabled = !busy, label = "Delete file")
+                    EditorAction({ deleting = true }, enabled = !busy, label = "Delete file", text = "Delete",
+                        style = EditorActionStyle.Destructive)
                 }
             } else if (fileId == null) {
                 Text("${car.name} · ${car.year}", style = MaterialTheme.typography.titleMedium)

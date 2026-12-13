@@ -68,6 +68,7 @@ class CarKnowledgeDeviceTest {
             storage.edit().clear().commit()
             prefs.saveServer(server.url("/").toString().trimEnd('/'),"knowledge-device-${UUID.randomUUID()}")
             account = prefs.accountKey; prefs.finishSetup(); prefs.helperName = "Sam"; prefs.setConfiguredCamera("camera:0")
+            prefs.appView = AppView.PERSONAL
             prefs.workingVehicleId = car.id
             ObdCaptureStore(context,account).saveVehicles(listOf(car))
             // Keep voice stopped while exercising package management without
@@ -80,13 +81,18 @@ class CarKnowledgeDeviceTest {
                 // while retaining a local bound on every failed transition.
                 repeat(60) {
                     if (android.os.Build.VERSION.SDK_INT >= 33) instrumentation.uiAutomation.clearCache()
-                    val selector = if (text in setOf("Download car knowledge", "Check for knowledge updates")) By.desc(text) else By.text(text)
-                    device.wait(Until.findObject(selector),500)?.let { return it }
+                    device.findObject(By.desc(text))?.let { return it }
+                    device.wait(Until.findObject(By.text(text)),500)?.let { return it }
                     device.findObjects(By.scrollable(true)).firstOrNull()?.scroll(Direction.DOWN,0.5f)
                 }
                 error("Missing package control: $text")
             }
-            fun tap(text: String) { find(text).click(); device.waitForIdle() }
+            fun tap(text: String) {
+                val item = find(text)
+                val control = generateSequence(item) { it.parent }.firstOrNull { it.isClickable } ?: item
+                control.click()
+                device.waitForIdle()
+            }
             val variant = InstrumentationRegistry.getArguments().getString("knowledgeVariant") ?: "phone"
             val out = File(context.getExternalFilesDir(null),"car-knowledge").apply { mkdirs() }
             fun shot(name: String) { device.waitForIdle(); device.takeScreenshot(File(out,"$variant-$name.png")) }

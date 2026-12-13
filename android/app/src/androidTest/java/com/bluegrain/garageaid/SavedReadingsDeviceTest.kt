@@ -165,8 +165,11 @@ class SavedReadingsDeviceTest {
         assertEquals(captureBytes,captures.savedCaptures().associate { it.first to it.second.toString() })
 
         val recording = ObdTelemetry(context,account).use { it.sessions(all = true).getJSONObject(0) }
-        compose.onAllNodesWithText("Mitsubishi Montero")[1].performScrollTo().performClick()
+        val recordingCard = hasText("Mitsubishi Montero") and hasText(" · Recording", substring = true)
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(recordingCard)
+        compose.onNode(recordingCard).performClick()
         compose.onNodeWithContentDescription("Delete saved reading").performClick()
+        compose.onNodeWithText("Delete this recording, its samples and saved views", substring = true).assertExists()
         compose.onNodeWithContentDescription("Delete reading from device").performClick()
         compose.waitUntil(20000) { compose.onAllNodesWithText("Saved readings").fetchSemanticsNodes().isNotEmpty() }
         expectedRecordings = 0

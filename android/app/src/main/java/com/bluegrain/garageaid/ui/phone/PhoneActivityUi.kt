@@ -127,9 +127,9 @@ internal fun PhoneActivitySettings(back: () -> Unit) {
     val minutes = if (choice == 0) custom.toIntOrNull()?.takeIf { it in 1..PhoneActivities.MAX_MINUTES } else choice
     BackHandler(onBack = back)
     PreferenceEditor("Activity status bar", back, confirmButton = {
-        TaskAction({ minutes?.let { PhoneActivities.setMinutes(context, it); back() } },
-            enabled = minutes != null, label = "Save changes", primary = true)
-    }, dismissButton = { TaskAction(back, label = "Cancel", primary = false) }) {
+        EditorAction({ minutes?.let { PhoneActivities.setMinutes(context, it); back() } },
+            enabled = minutes != null, label = "Save changes", text = "Save", style = EditorActionStyle.Primary)
+    }, dismissButton = { EditorAction(back, label = "Cancel") }) {
         Text("Keep each stopped recording or disconnected Bluetooth status visible for this long.")
         presets.forEach { value ->
             PreferenceChoice("$value ${if (value == 1) "minute" else "minutes"}",

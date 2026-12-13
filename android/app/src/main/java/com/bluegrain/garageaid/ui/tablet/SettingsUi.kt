@@ -86,8 +86,7 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
     Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp))
 }
 
-/** The same task surface as other workspaces, with ordinary scrollable content and inline actions. */
-@OptIn(ExperimentalLayoutApi::class)
+/** A settings form with its actions below the scrollable fields. */
 @Composable internal fun PreferenceEditor(
     title: String, onBack: () -> Unit, confirmButton: @Composable () -> Unit,
     dismissButton: @Composable () -> Unit = {}, text: @Composable () -> Unit,
@@ -97,8 +96,10 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
         Column(Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             text()
         }
-        HorizontalDivider()
-        Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 24.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) { dismissButton(); confirmButton() }
+        EditorFooter {
+            dismissButton()
+            confirmButton()
+        }
     }
 }
 
@@ -115,7 +116,7 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
 @Composable internal fun SettingsWorkspacePage(prefs: GarageAidPreferences, onBack: () -> Unit, onSaved: () -> Unit) {
     var chosen by rememberSaveable { mutableStateOf(prefs.appView?.name ?: AppView.PERSONAL.name) }
     var error by remember { mutableStateOf("") }
-    PreferenceEditor("App view", onBack, { TaskAction({ runCatching { prefs.appView = AppView.valueOf(chosen); onSaved() }.onFailure { error = it.message.orEmpty() } }, label = "Save changes", primary = true) }, { TaskAction(onBack, label = "Cancel", primary = false) }) {
+    PreferenceEditor("App view", onBack, { EditorAction({ runCatching { prefs.appView = AppView.valueOf(chosen); onSaved() }.onFailure { error = it.message.orEmpty() } }, label = "Save changes", text = "Save", style = EditorActionStyle.Primary) }, { EditorAction(onBack, label = "Cancel") }) {
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         Text("Choose the tools you see first. Both views keep your cars, saved work and conversations.")
         AppView.entries.forEach { view -> PreferenceChoice(view.label, if(view == AppView.PERSONAL) "Your own cars and garage tools." else "Adapters, cars, clients and a worklog.", chosen == view.name) { chosen = view.name } }
@@ -127,7 +128,7 @@ internal fun preferenceGroups(prefs: GarageAidPreferences) = listOf(
     onSaved: () -> Unit) {
     val context = LocalContext.current
     var chosen by rememberSaveable { mutableStateOf(prefs.appearance) }
-    PreferenceEditor("Appearance", onBack, { TaskAction({ prefs.appearance = chosen; onSaved() }, label = "Save changes", primary = true) }, { TaskAction(onBack, label = "Cancel", primary = false) }) {
+    PreferenceEditor("Appearance", onBack, { EditorAction({ prefs.appearance = chosen; onSaved() }, label = "Save changes", text = "Save", style = EditorActionStyle.Primary) }, { EditorAction(onBack, label = "Cancel") }) {
         Text("Keep controls easy to read, in the workshop or on the road.")
         PreferenceSection("Theme")
         listOf("system" to "Use device theme", "light" to "Light", "dark" to "Dark").forEach { (key, title) ->

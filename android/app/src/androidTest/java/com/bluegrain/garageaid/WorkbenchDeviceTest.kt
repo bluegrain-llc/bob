@@ -203,6 +203,27 @@ class WorkbenchDeviceTest {
         assertTrue(store.load().jobs.isEmpty())
     }
 
+    @Test fun adapterDeletionRequiresConfirmationAndKeepsOtherRegistrations() = fixture { prefs ->
+        tap("Workshop")
+        node(By.text("Worklog"))
+        val retained = prefs.registerWorkshopAdapter("Spare adapter")
+        val selected = prefs.registerWorkshopAdapter("Lift adapter")
+        navigate("obd-connection")
+        tap("Lift adapter")
+        val deleteBounds = node(By.desc("Remove registered adapter")).visibleBounds
+        assertTrue("The adapter Delete button must show a text label", deleteBounds.width() > deleteBounds.height())
+        tap("Remove registered adapter")
+        node(By.text("Remove Lift adapter?"))
+        tap("Cancel")
+        assertEquals(selected, prefs.selectedWorkshopAdapter)
+        assertEquals(setOf(retained, selected), prefs.workshopAdapters.map { it.id }.toSet())
+
+        tap("Remove registered adapter")
+        tap("Delete")
+        node(By.desc("Register adapter"))
+        assertEquals(listOf(retained), prefs.workshopAdapters.map { it.id })
+    }
+
     @Test fun personalAndWorkshopUseRealFormsAndKeepDataAcrossViewSwitches() = fixture { prefs ->
         node(By.text("How will you use GarageAid?")); shot("choose-view")
         tap("Personal"); node(By.text("Cars")); shot("personal-home")

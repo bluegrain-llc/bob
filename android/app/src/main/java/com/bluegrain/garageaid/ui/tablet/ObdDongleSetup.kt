@@ -545,8 +545,8 @@ import androidx.compose.ui.unit.Dp
             if (validation.isNotBlank()) Text(validation, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             if (d.error && d.status.isNotBlank() && !(d.page == DonglePage.ACCESS && denied && d.status.startsWith("Access was not allowed."))) DongleNote(d.status, error = true)
             if (registration != null) {
-                TaskAction({ removing = true }, enabled = available && recording == null && starting == null,
-                    label = "Remove registered adapter")
+                EditorAction({ removing = true }, enabled = available && recording == null && starting == null,
+                    label = "Remove registered adapter", text = "Delete", style = EditorActionStyle.Destructive)
             }
         }
         ObdGuideHelp(prefs, connection)
