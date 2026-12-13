@@ -51,7 +51,7 @@ class VoiceToolbarDeviceTest {
                         TabletTopBar(title = "Diagnostics", pinned = false) {
                             TabletVoiceToolbarButton(state, { clicks++ }, enabled)
                         }
-                        TabletVoiceChatStatus(state, 7)
+                        TabletVoiceChatStatus(state, 7, capturePaused = !enabled)
                     }
                 } }
             } else {
@@ -60,7 +60,7 @@ class VoiceToolbarDeviceTest {
                         WorkspaceTopBar(title = "Diagnostics", pinned = false) {
                             VoiceToolbarButton(state, { clicks++ }, enabled)
                         }
-                        VoiceChatStatus(state, 7)
+                        VoiceChatStatus(state, 7, capturePaused = !enabled)
                     }
                 } }
             }
@@ -75,13 +75,28 @@ class VoiceToolbarDeviceTest {
             instrumentation.waitForIdleSync()
             assertTrue(device.takeScreenshot(File(directory, "$family-$appearance-$name.png")))
         }
-        button("Talk", "Voice input off", false)
+        button("Talk", "Tap mic to talk", false)
+        compose.onNodeWithText("Tap mic to talk").assertIsDisplayed()
         compose.onNodeWithContentDescription("Talk").performClick()
         compose.runOnIdle { assertEquals(1, clicks) }
-        compose.runOnIdle { state = GarageAidState(running = true, mode = ListeningMode.AWAKE) }
+        compose.runOnIdle { state = state.copy(running = true, voiceInput = VoiceInputPhase.STARTING) }
+        button("Talk", "Starting microphone…", false).assertIsNotEnabled()
+        compose.runOnIdle { state = state.copy(voiceInput = VoiceInputPhase.LISTENING) }
+        button("Talk", "Say “${state.helperName}, wake up”", false)
+        compose.onNodeWithText("Say “${state.helperName}, wake up”").assertIsDisplayed()
+        capture("wake")
+        compose.runOnIdle { state = state.copy(mode = ListeningMode.AWAKE) }
         button("Stop", "Listening", true)
         compose.onNodeWithText("Listening").assertIsDisplayed()
         capture("listening")
+        compose.runOnIdle { state = state.copy(voiceInput = VoiceInputPhase.HEARING_AUDIO) }
+        button("Stop", "Capturing audio", true)
+        compose.onNodeWithText("Capturing audio").assertIsDisplayed()
+        capture("hearing")
+        compose.runOnIdle { state = state.copy(voiceInput = VoiceInputPhase.TRANSCRIBING) }
+        button("Stop", "Transcribing…", true)
+        compose.onNodeWithText("Transcribing…").assertIsDisplayed()
+        capture("transcribing")
         val short = "Checking your service history"
         val detail = "Checking the service history for this car"
         val report = AgentStatus("turn", 7, short, detail)
@@ -104,14 +119,20 @@ class VoiceToolbarDeviceTest {
         capture("replying")
         compose.onNodeWithContentDescription("Stop").performClick()
         compose.runOnIdle { assertEquals(2, clicks) }
-        compose.runOnIdle { state = state.copy(mode = ListeningMode.ASLEEP, activity = InteractionActivity.IDLE) }
-        button("Talk", "Listening for wake phrase", false)
-        compose.runOnIdle { state = state.copy(mode = ListeningMode.AWAKE, textOnly = true) }
-        button("Talk", "Voice input off", false)
-        compose.runOnIdle { state = state.copy(textOnly = false, voiceMissing = true) }
-        button("Stop", "Voice input unavailable", false)
-        compose.runOnIdle { state = state.copy(voiceMissing = false); enabled = false }
-        button("Stop", "Voice control paused for capture", false).assertIsNotEnabled().performTouchInput { click() }
+        compose.runOnIdle { state = state.copy(activity = InteractionActivity.IDLE, voiceInput = VoiceInputPhase.LISTENING, voiceInputUnclear = true) }
+        button("Stop", "Say it again or type", true)
+        compose.onNodeWithText("Say it again or type").assertIsDisplayed()
+        capture("retry")
+        compose.runOnIdle { state = state.copy(textOnly = true, voiceInput = VoiceInputPhase.OFF) }
+        button("Talk", "Tap mic to talk", false)
+        compose.runOnIdle { state = state.copy(running = false, textOnly = false, voiceInput = VoiceInputPhase.UNAVAILABLE) }
+        button("Talk", "Mic unavailable. Tap to retry", false).assertIsEnabled()
+        compose.onNodeWithText("Mic unavailable. Tap to retry").assertIsDisplayed()
+        compose.runOnIdle {
+            state = state.copy(running = true, voiceInput = VoiceInputPhase.LISTENING, voiceInputUnclear = false)
+            enabled = false
+        }
+        button("Stop", "Voice paused for capture", false).assertIsNotEnabled().performTouchInput { click() }
         compose.runOnIdle { assertEquals("Disabled control must not dispatch", 2, clicks) }
     }
 }

@@ -43,12 +43,16 @@ class ContinuousVoiceDeviceTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val clips = Channel<VoiceClip>(8)
         val failures = Channel<String>(1)
+        val phases = Channel<VoiceInputPhase>(Channel.UNLIMITED)
         val opens = AtomicInteger()
         val videoSamples = AtomicLong()
         val engine = VoiceEngine(context, scope, {}, { check(clips.trySend(it).isSuccess) },
             { failures.trySend(it) }, dialogMode = true,
             onPcm = { _, length, _ -> videoSamples.addAndGet(length.toLong()) },
             microphone = { opens.incrementAndGet(); input })
+        scope.launch(Dispatchers.Unconfined) {
+            engine.inputPhase.collect { phases.send(it) }
+        }
         suspend fun question(): VoiceClip {
             input.feed(ShortArray(16000) + fixture + ShortArray(32000))
             return withTimeout(30_000) { clips.receive() }.also {
@@ -59,6 +63,13 @@ class ContinuousVoiceDeviceTest {
         try {
             engine.start(); engine.setAwake(true)
             val ordinary = question()
+            withTimeout(10_000) {
+                assertEquals(VoiceInputPhase.STARTING, phases.receive())
+                assertEquals(VoiceInputPhase.LISTENING, phases.receive())
+                assertEquals(VoiceInputPhase.HEARING_AUDIO, phases.receive())
+                assertEquals(VoiceInputPhase.TRANSCRIBING, phases.receive())
+                assertEquals(VoiceInputPhase.LISTENING, phases.receive())
+            }
             val expected = CommandRouter.normalized(ordinary.localTranscript!!.getOrThrow())
             // Reply and photo/model work no longer pause or restrict the decoder.
             engine.playback("The test answer is on the screen")

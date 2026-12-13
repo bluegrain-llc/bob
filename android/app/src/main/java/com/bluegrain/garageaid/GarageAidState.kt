@@ -39,6 +39,9 @@ data class GarageAidState(
     val voiceMissing: Boolean = false,
     val preview: Bitmap? = null,
     val audioLevel: Float = 0f,
+    val voiceInput: VoiceInputPhase = VoiceInputPhase.OFF,
+    val voiceInputUnclear: Boolean = false,
+    val transcribingForTurn: Boolean = false,
     val photoSource: String = "",
     val videoSource: String = "",
 )
@@ -61,17 +64,57 @@ data class AgentStatus(val requestId: String, val viewRevision: Long, val short:
     }
 }
 
-internal enum class VoiceChatPhase(val label: String) {
-    LISTENING("Listening"), THINKING("Thinking"), REPLYING("Replying")
+enum class VoiceInputPhase {
+    OFF, STARTING, LISTENING, HEARING_AUDIO, TRANSCRIBING, PAUSED, UNAVAILABLE
 }
 
-internal val GarageAidState.voiceChatPhase: VoiceChatPhase?
-    get() = if (!running || mode != ListeningMode.AWAKE) null else when (activity) {
-        InteractionActivity.IDLE -> VoiceChatPhase.LISTENING.takeUnless { textOnly || voiceMissing }
-        InteractionActivity.THINKING -> VoiceChatPhase.THINKING
-        InteractionActivity.SPEAKING -> VoiceChatPhase.REPLYING
-        InteractionActivity.RECORDING, InteractionActivity.FINALIZING -> null
+internal enum class VoiceChatPhase {
+    OFF, STARTING, WAKE_PHRASE, LISTENING, LISTENING_WITH_VOSK, HEARING_AUDIO, TRANSCRIBING, THINKING, REPLYING,
+    TRY_AGAIN, PAUSED_FOR_VIN, PAUSED_FOR_CAPTURE, UNAVAILABLE, RECORDING, SAVING_VIDEO, STOPPING
+}
+
+internal fun GarageAidState.voiceChatPhase(capturePaused: Boolean = false): VoiceChatPhase = when {
+    capturePaused -> VoiceChatPhase.PAUSED_FOR_CAPTURE
+    activity == InteractionActivity.THINKING ->
+        if (transcribingForTurn) VoiceChatPhase.TRANSCRIBING else VoiceChatPhase.THINKING
+    activity == InteractionActivity.SPEAKING -> VoiceChatPhase.REPLYING
+    activity == InteractionActivity.RECORDING -> VoiceChatPhase.RECORDING
+    activity == InteractionActivity.FINALIZING ->
+        if (voiceInput == VoiceInputPhase.OFF) VoiceChatPhase.STOPPING else VoiceChatPhase.SAVING_VIDEO
+    else -> when (voiceInput) {
+        VoiceInputPhase.OFF -> VoiceChatPhase.OFF
+        VoiceInputPhase.STARTING -> VoiceChatPhase.STARTING
+        VoiceInputPhase.LISTENING -> when {
+            mode == ListeningMode.ASLEEP -> VoiceChatPhase.WAKE_PHRASE
+            voiceInputUnclear -> VoiceChatPhase.TRY_AGAIN
+            voiceFallback -> VoiceChatPhase.LISTENING_WITH_VOSK
+            else -> VoiceChatPhase.LISTENING
+        }
+        VoiceInputPhase.HEARING_AUDIO -> VoiceChatPhase.HEARING_AUDIO
+        VoiceInputPhase.TRANSCRIBING -> VoiceChatPhase.TRANSCRIBING
+        VoiceInputPhase.PAUSED -> VoiceChatPhase.PAUSED_FOR_VIN
+        VoiceInputPhase.UNAVAILABLE -> VoiceChatPhase.UNAVAILABLE
     }
+}
+
+internal fun VoiceChatPhase.label(helperName: String): String = when (this) {
+    VoiceChatPhase.OFF -> "Tap mic to talk"
+    VoiceChatPhase.STARTING -> "Starting microphone…"
+    VoiceChatPhase.WAKE_PHRASE -> "Say “$helperName, wake up”"
+    VoiceChatPhase.LISTENING -> "Listening"
+    VoiceChatPhase.LISTENING_WITH_VOSK -> "Listening with Vosk"
+    VoiceChatPhase.HEARING_AUDIO -> "Capturing audio"
+    VoiceChatPhase.TRANSCRIBING -> "Transcribing…"
+    VoiceChatPhase.THINKING -> "Thinking"
+    VoiceChatPhase.REPLYING -> "Replying"
+    VoiceChatPhase.TRY_AGAIN -> "Say it again or type"
+    VoiceChatPhase.PAUSED_FOR_VIN -> "Microphone in use for VIN"
+    VoiceChatPhase.PAUSED_FOR_CAPTURE -> "Voice paused for capture"
+    VoiceChatPhase.UNAVAILABLE -> "Mic unavailable. Tap to retry"
+    VoiceChatPhase.RECORDING -> "Say “$helperName, stop recording”"
+    VoiceChatPhase.SAVING_VIDEO -> "Saving video…"
+    VoiceChatPhase.STOPPING -> "Stopping microphone…"
+}
 
 data class NavigationRequest(val destination: String, val explicit: Boolean = true, val id: String = java.util.UUID.randomUUID().toString(), val viewRevision: Long? = null)
 object GarageAidRuntime {

@@ -118,7 +118,9 @@ class GarageAidService : LifecycleService() {
         textOnly = intent?.getBooleanExtra(TYPED_ONLY, false) == true
         try {
             startForeground(1, notification(), captureServiceTypes())
-            GarageAidRuntime.state.update { it.copy(running = true, textOnly = textOnly, needsResume = false, voiceMissing = false, mode = ListeningMode.ASLEEP, status = if (textOnly) "Typing · Microphone off" else "Loading the English model…") }
+            GarageAidRuntime.state.update { it.copy(running = true, textOnly = textOnly, needsResume = false, voiceMissing = false,
+                voiceInput = if (textOnly) VoiceInputPhase.OFF else VoiceInputPhase.STARTING, voiceInputUnclear = false,
+                mode = ListeningMode.ASLEEP, status = if (textOnly) "Typing · Microphone off" else "Loading the English model…") }
             if (textOnly) {
                 wake(); idle("Typing · Microphone off")
                 intent?.getStringExtra(TEXT)?.takeIf { it.isNotBlank() }?.let(::acceptText)
@@ -139,7 +141,15 @@ class GarageAidService : LifecycleService() {
                         onAudioLevel = { level -> GarageAidRuntime.state.update { it.copy(audioLevel = level) } },
                         onHypothesis = { GarageAidRuntime.voiceDiagnostics?.invoke("wake: $it") },
                         helperName = prefs.helperName, dialogMode = true, onPcm = { samples, length, offset -> recording?.append(samples, length, offset, voice?.sampleTimeNanos ?: android.os.SystemClock.elapsedRealtimeNanos()); recordingCamera?.let { if (System.currentTimeMillis() - recordingLastTouch >= 1000) { recordingLastTouch = System.currentTimeMillis(); prefs.cameraUsed(it) } } })
-                    voice = engine; engine.start(); idle()
+                    voice = engine
+                    scope.launch {
+                        engine.inputPhase.collect { phase ->
+                            if (voice === engine && !stopping) GarageAidRuntime.state.update {
+                                it.copy(voiceInput = phase, voiceInputUnclear = it.voiceInputUnclear && phase != VoiceInputPhase.HEARING_AUDIO)
+                            }
+                        }
+                    }
+                    engine.start(); idle()
                 } catch (e: Exception) { currentCoroutineContext().ensureActive(); fail(e.userMessage("Could not start GarageAid. Check permissions")) }
             }
         } catch (_: Exception) { fail("Allow microphone access and tap Continue") }
@@ -156,6 +166,7 @@ class GarageAidService : LifecycleService() {
         recordingCamera?.let { prefs.cameraUsed(it) }; recordingCamera = null
         voice?.close(); voice = null
         interaction.activity(InteractionActivity.FINALIZING); refresh()
+        GarageAidRuntime.state.update { it.copy(voiceInput = VoiceInputPhase.OFF, voiceInputUnclear = false) }
         GarageAidRuntime.status(if (current != null) "Stopping GarageAid. Saving video locally…" else "Stopping GarageAid…")
         turn = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             var status = "GarageAid stopped"
@@ -202,6 +213,7 @@ class GarageAidService : LifecycleService() {
         cancelCameraLookup()
         historyLookup?.cancel(); historyLookup = null
         voice?.invalidatePending()
+        GarageAidRuntime.state.update { it.copy(voiceInputUnclear = false) }
         preparation?.cancel(); preparation = null
         queuedSend = null; turn?.cancel(); turn = null
         val pending = requestId; requestId = null
@@ -505,6 +517,7 @@ class GarageAidService : LifecycleService() {
         }
         if (interaction.activity !in setOf(InteractionActivity.IDLE, InteractionActivity.RECORDING) || interaction.mode != ListeningMode.AWAKE) return
         val originalDraft = composerDraft
+        GarageAidRuntime.state.update { it.copy(voiceInputUnclear = false) }
         interaction.activity(InteractionActivity.THINKING); refresh()
         turn = scope.launch {
             var draft: LibraryDatabase.Message? = null
@@ -520,8 +533,20 @@ class GarageAidService : LifecycleService() {
                 val session = ensureDialog(); val revision = interaction.revision
                 requestRevision = revision
                 val transcript = if (clip == null) local else if (liveVoice) null else when (if (prefs.voiceProvider == VoiceProvider.GEMINI_LIVE) TranscriptionEngine.VOSK else prefs.transcriptionEngine) {
-                    TranscriptionEngine.VOSK -> if (waking) local else clip.localTranscript!!.getOrThrow()
-                    TranscriptionEngine.ANDROID -> AndroidSpeechTranscriber.transcribe(this@GarageAidService, clip.wav).let { if (waking) CommandRouter.stripWake(it, prefs.helperName) else it }
+                    TranscriptionEngine.VOSK -> if (waking) local else clip.localTranscript?.getOrNull() ?: run {
+                        GarageAidRuntime.state.update { it.copy(voiceInputUnclear = true) }
+                        idle()
+                        return@launch
+                    }
+                    TranscriptionEngine.ANDROID -> {
+                        GarageAidRuntime.state.update { it.copy(transcribingForTurn = true) }
+                        try {
+                            val text = AndroidSpeechTranscriber.transcribe(this@GarageAidService, clip.wav)
+                            if (waking) CommandRouter.stripWake(text, prefs.helperName) else text
+                        } finally {
+                            GarageAidRuntime.state.update { it.copy(transcribingForTurn = false) }
+                        }
+                    }
                     TranscriptionEngine.OPENAI -> null
                 }
                 val selected = explicitIds?.map { id -> checkNotNull(library.index.media(id)) { "Attachment unavailable" } } ?: staged()
@@ -609,7 +634,7 @@ class GarageAidService : LifecycleService() {
                 refresh()
                 if (liveVoice) {
                     if (!liveMuted && interaction.accepts(session, revision)) liveSpeaker?.finish()
-                } else if (interaction.mode == ListeningMode.AWAKE && recording == null && queuedSend == null) {
+                } else if (speaker != null && interaction.mode == ListeningMode.AWAKE && recording == null && queuedSend == null) {
                     interaction.activity(InteractionActivity.SPEAKING); voice?.playback(GarageAidRuntime.state.value.answer); refresh()
                     try { speaker?.speak(GarageAidRuntime.state.value.answer) } finally { voice?.playback(null) }
                 }
@@ -1052,7 +1077,13 @@ class GarageAidService : LifecycleService() {
         return "Applied: ${applied.joinToString()}." + if (failed.isNotEmpty()) " Not applied on your phone: ${failed.joinToString()}. Server changes were applied separately." else ""
     }
     private fun date(time: Long) = java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.forLanguageTag("en")).format(java.util.Date(time))
-    private fun fail(message: String) { requestRecovery(RecoveryTask.VOICE); GarageAidRuntime.state.update { it.copy(needsResume = true, status = message) }; stopSelf() }
+    private fun fail(message: String) {
+        requestRecovery(RecoveryTask.VOICE)
+        GarageAidRuntime.state.update {
+            it.copy(needsResume = true, status = message, voiceInput = if (textOnly) VoiceInputPhase.OFF else VoiceInputPhase.UNAVAILABLE)
+        }
+        stopSelf()
+    }
     private fun notification(): Notification {
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("garageaid", "GarageAid listening", NotificationManager.IMPORTANCE_LOW))
         val activity = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -1081,7 +1112,10 @@ class GarageAidService : LifecycleService() {
             try { pendingTurn?.join(); if (current != null) current.abort() } finally { library.close() }
         }
         wakeLock?.let { if (it.isHeld) it.release() }
-        GarageAidRuntime.state.update { it.copy(running = false, textOnly = false, mode = ListeningMode.ASLEEP, activity = InteractionActivity.IDLE, agentStatus = null, needsResume = true, preview = null, audioLevel = 0f) }
+        GarageAidRuntime.state.update { it.copy(running = false, textOnly = false, mode = ListeningMode.ASLEEP,
+            activity = InteractionActivity.IDLE, agentStatus = null, needsResume = true, preview = null, audioLevel = 0f,
+            voiceInput = if (it.voiceInput == VoiceInputPhase.UNAVAILABLE) it.voiceInput else VoiceInputPhase.OFF,
+            voiceInputUnclear = false) }
         stopForeground(STOP_FOREGROUND_REMOVE); super.onDestroy()
     }
 
