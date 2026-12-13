@@ -411,14 +411,27 @@ async fn recalls(s: &Shared, scope: &Scope) -> WebResult<(Vec<Value>, Vec<String
     let results = response["results"]
         .as_array()
         .ok_or_else(Error::provider_result)?;
-    let records:Vec<Value>=results.iter().filter_map(|r|{
-        let campaign=r["NHTSACampaignNumber"].as_str()?;
-        let summary=r["Summary"].as_str()?;
-        if campaign.len()>24 || !campaign.bytes().all(|b|b.is_ascii_alphanumeric()) || summary.len()>12000 {return None;}
-        let scope_match=[("Make",scope.make.as_str()),("Model",scope.model.as_str()),("ModelYear",scope.year.as_str())]
-            .into_iter().all(|(k,v)|r[k].as_str().is_none_or(|x|same(x,v)));
-        scope_match.then(||json!({"title":format!("NHTSA campaign {campaign}"),"text":summary,
-            "citation":format!("https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber={campaign}")}))
+    let records: Vec<Value> = results.iter().filter_map(|row| {
+        let campaign = row["NHTSACampaignNumber"].as_str()?;
+        if campaign.is_empty() || campaign.len() > 24 || !campaign.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            return None;
+        }
+        let matches_scope = [("Make", &scope.make), ("Model", &scope.model), ("ModelYear", &scope.year)]
+            .into_iter().all(|(key, expected)| row[key].as_str().is_some_and(|value| same(value, expected)));
+        if !matches_scope {
+            return None;
+        }
+        let facts = [("Component", "Component"), ("Manufacturer", "Manufacturer"), ("ReportReceivedDate", "Report received")]
+            .into_iter().filter_map(|(key, label)| {
+                let value = row[key].as_str()?.trim();
+                (!value.is_empty() && value.len() <= 200).then(|| format!("{label}: {value}"))
+            }).collect::<Vec<_>>();
+        let text = if facts.is_empty() { format!("NHTSA campaign {campaign}") } else { facts.join(" · ") };
+        Some(json!({
+            "title":format!("NHTSA campaign {campaign}"),
+            "text":text,
+            "citation":format!("https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber={campaign}")
+        }))
     }).take(50).collect();
     Ok((
         records,
