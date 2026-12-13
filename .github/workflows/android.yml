@@ -72,9 +72,15 @@ jobs:
         if: matrix.family == 'phone'
         run: bash scripts/test-android-ui-boundary.sh -PgarageaidDistribution=true --max-workers=2
       - name: Build APKs, run JVM tests and lint
+        if: matrix.family == 'phone'
         run: >-
           android/gradlew -p android
           assembleDebug assembleDebugAndroidTest testDebugUnitTest lintDebug :ui-boundary-lint:test
+          -PgarageaidDistribution=true --max-workers=2 --console=plain
+      - name: Build the tablet APKs
+        if: matrix.family == 'tablet'
+        run: >-
+          android/gradlew -p android assembleDebug assembleDebugAndroidTest
           -PgarageaidDistribution=true --max-workers=2 --console=plain
       - name: Enable emulator acceleration
         run: |
