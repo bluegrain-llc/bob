@@ -117,11 +117,11 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
         }
     }
     if (currentView == null) {
-        Surface(Modifier.fillMaxSize().systemBarsPadding()) { AppViewChooser(null) { chosen -> prefs.appView = chosen; page = "home"; trimHistory(0) } }
+        Surface(Modifier.fillMaxSize().systemBarsPadding()) { AppViewChooser(null) { chosen -> prefs.appView = chosen; page = "chat"; trimHistory(0) } }
         return
     }
     if (showHelperSetup) {
-        Surface(Modifier.fillMaxSize()) { SetupGuide(prefs) { showHelperSetup = false; selected = prefs.source; selectedVideo = prefs.videoSource; page = "home"; settingsRevision++ } }
+        Surface(Modifier.fillMaxSize()) { SetupGuide(prefs) { showHelperSetup = false; selected = prefs.source; selectedVideo = prefs.videoSource; page = "chat"; settingsRevision++ } }
         return
     }
     val state by GarageAidRuntime.state.collectAsStateWithLifecycle()
@@ -138,7 +138,7 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
         onDispose { lifecycle.removeObserver(observer); WorkbenchFocus.clear(owner) }
     }
     var deleteDialog by remember { mutableStateOf<LibraryDatabase.Session?>(null) }
-    androidx.activity.compose.BackHandler(pageHistory.isNotEmpty() || page != "home" || setting != null || typing) { if(setting != null) closePreference() else goBack() }
+    androidx.activity.compose.BackHandler(pageHistory.isNotEmpty() || page != "chat" || setting != null || typing) { if(setting != null) closePreference() else goBack() }
     LaunchedEffect(state.navigationRequest) {
         state.navigationRequest?.let { request ->
             if ((request.viewRevision == null || request.viewRevision == prefs.appViewRevision) && (request.explicit || !protected)) {
@@ -159,17 +159,22 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
     val savedPages = rememberSaveableStateHolder()
     val workspaceTitles = remember(prefs.accountKey, page, setting, metricSession) { WorkspaceTitles() }
     val workspaceUp = remember(workspaceTitles) { WorkspaceUp() }
+    ChatNavigation(state) { openChatMenu ->
     Surface(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
         Column(Modifier.fillMaxSize()) {
-            WorkspaceTopBar(
-                onBack = workspaceUp.action ?: if(page != "home" || setting != null) ({ navigateUp(savedPages::removeState) }) else null,
+            if (page == "chat" && setting == null) {
+                ChatTopBar(openChatMenu) {
+                    if (aiEnabled) VoiceToolbarButton(state, ::toggleConversationVoice)
+                }
+            } else WorkspaceTopBar(
+                onBack = workspaceUp.action ?: { navigateUp(savedPages::removeState) },
                 pinned = pinned, onPin = { pinned = it },
                 title = workspaceTitles.title,
                 titleAction = workspaceTitles.titleAction,
             ) {
                 workspaceTitles.filter?.let { RecordFilterButton(it) }
-                if(aiEnabled) VoiceToolbarButton(state, { if(state.running && !state.textOnly && state.mode == ListeningMode.AWAKE) command("${prefs.helperName}, sleep") else if(state.running && !state.textOnly) command("${prefs.helperName}, wake up") else { queuedCommand = "${prefs.helperName}, wake up"; if(state.textOnly) stopThen(PendingStopAction(prefs.accountKey, "voice")) else requestStart() } }, enabled = captureMode.isBlank())
+                if(aiEnabled) VoiceToolbarButton(state, ::toggleConversationVoice, enabled = captureMode.isBlank())
             }
             if (aiEnabled && captureMode.isBlank()) VoiceChatStatus(state, viewRevision)
             if(state.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -187,6 +192,7 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                             else -> SettingSheet(key, state)
                         }
                     } else when(page.takeIf { AppViewPolicy.routeAllowed(currentView, it) }) {
+                        "chat" -> ChatWorkspace(state, aiEnabled)
                         "home" -> WorkbenchHome(prefs, currentView, ::navigate)
                         "clients", "worklog" -> WorkshopScreen(prefs, page, ::navigate, ::goBack) { workbenchTask = it }
                         "vehicles" -> key(currentView) {
@@ -216,7 +222,7 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                         "permissions" -> SettingsPermissionsPage(::goBack)
                         "voice-settings", "advanced", "settings-help", "about" -> SettingsLinksPage(page, prefs, ::goBack, ::openPreference)
                         "library" -> LibraryWorkspace(state) { destination -> navigate(destination) }
-                        "sessions" -> Dialogs(state, { id -> openSavedDialog(id); navigate("dialog") },
+                        "sessions" -> Dialogs(state, { id -> openSavedDialog(id); openSelectedConversationPage() },
                             ::createDialog, ::searchSavedDialogs, ::goBack)
                         "capture" -> CaptureWorkspace()
                         "video-status" -> openedVideoStatus?.let { VideoStatusPage(it) }
@@ -239,18 +245,7 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                                         modifier = Modifier.padding(start = 8.dp).uiHelp("Review deleting this conversation.", localConsent = true))
                                 } })
                             Box(Modifier.weight(1f)) { Conversation(state) { request ->
-                                if (request.task == RecoveryTask.STORAGE) {
-                                    RecoveryCard("Check space for video", "Check available space before recording.", "Review recording", onAction = {
-                                        navigate("capture")
-                                        captureMode = "video"
-                                    })
-                                } else RecoveryCard("Review access", "Your accepted work and conversation are kept.", "Open recovery", onAction = {
-                                    navigate(when (request.task) {
-                                        RecoveryTask.CAMERA -> "camera-recovery"
-                                        RecoveryTask.VOICE -> "voice-check"
-                                        else -> "connections"
-                                    })
-                                })
+                                ConversationRecovery(request)
                             } }
                             AttachmentTray(state, state.importingAttachments, ::detachFile)
                             if (typing) {
@@ -265,10 +260,11 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                 }
                 }
                 }
-                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(8.dp))
+                SnackbarHost(snackbar, Modifier.align(if (page == "chat") Alignment.TopCenter else Alignment.BottomCenter).padding(8.dp))
             }
 
         }
+    }
     }
     }
     if (state.pendingConfirmation) AlertDialog(

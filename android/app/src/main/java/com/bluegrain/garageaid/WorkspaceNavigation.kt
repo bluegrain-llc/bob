@@ -2,7 +2,8 @@ package com.bluegrain.garageaid
 
 /** The parent of each task reached through the shared toolbar. */
 internal fun workspaceParent(page: String): String? = when (page) {
-    "home" -> null
+    "chat" -> null
+    "home" -> "chat"
     "metrics", "saved-scans", "obd-connection" -> "diagnostics"
     "activity-metrics" -> "metrics"
     "obd-bluetooth" -> "obd-connection"

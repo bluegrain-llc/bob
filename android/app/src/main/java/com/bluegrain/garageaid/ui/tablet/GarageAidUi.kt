@@ -39,8 +39,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -259,19 +262,39 @@ internal val LocalWorkspaceUp = staticCompositionLocalOf<WorkspaceUp?> { null }
 internal fun dateLabel(time:Long,pattern:String="dd.MM · HH:mm")=SimpleDateFormat(pattern,Locale.forLanguageTag("en")).format(Date(time))
 internal fun durationLabel(ms:Long)="%02d:%02d".format(ms/60000,ms/1000%60)
 
-@Composable internal fun Conversation(state:GarageAidState,recovery:@Composable (RecoveryRequest)->Unit = {}) {
+@Composable internal fun Conversation(
+    state: GarageAidState, chatLayout: Boolean = false, recovery: @Composable (RecoveryRequest) -> Unit = {},
+) {
     val list=rememberLazyListState()
     // Keep requests durable, but never render an empty audio attempt as a message.
     val history = state.history.filter { it.text.isNotBlank() || org.json.JSONArray(it.attachments).length() > 0 }
     LaunchedEffect(state.selectedDialog,history.size,state.answer,state.recovery) { if(list.layoutInfo.totalItemsCount>0)list.animateScrollToItem(list.layoutInfo.totalItemsCount-1) }
     LazyColumn(state=list,modifier=Modifier.fillMaxSize(),contentPadding=PaddingValues(24.dp),verticalArrangement=Arrangement.spacedBy(24.dp)) {
-        if(history.isEmpty() && state.answer.isBlank())item { EmptyState(if(state.mode==ListeningMode.AWAKE)"What are we working on?" else "GarageAid nearby",if(state.running)if(state.mode==ListeningMode.AWAKE)"Ask a question or show a part." else "Say: ${state.helperName}, wake up" else "Tap the microphone to start GarageAid.") }
+        if (history.isEmpty() && state.answer.isBlank()) {
+            item {
+                if (chatLayout) {
+                    Box(Modifier.fillParentMaxHeight(0.84f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text("What are we working on?", Modifier.semantics { heading() },
+                            style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center)
+                    }
+                } else {
+                    EmptyState(if(state.mode==ListeningMode.AWAKE)"What are we working on?" else "GarageAid nearby",if(state.running)if(state.mode==ListeningMode.AWAKE)"Ask a question or show a part." else "Say: ${state.helperName}, wake up" else "Tap the microphone to start GarageAid.")
+                }
+            }
+        }
         val requests = state.recoveryHistory.filter { it.session == state.selectedDialog }
         items(history,key={it.id}) { message ->
             val user=message.role=="user"
             Column(Modifier.fillMaxWidth(),horizontalAlignment=if(user)Alignment.End else Alignment.Start) {
                 if(!user)Text("GarageAid",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary,modifier=Modifier.padding(bottom=10.dp))
-                if(message.text.isNotBlank()) Text(message.text,style=MaterialTheme.typography.bodyLarge,modifier=if(user)Modifier.widthIn(max=320.dp).clip(RoundedCornerShape(16.dp,16.dp,4.dp,16.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(16.dp) else Modifier.fillMaxWidth())
+                if (message.text.isNotBlank()) {
+                    val bubbleWidth = if (chatLayout) Modifier.widthIn(max = 448.dp).fillMaxWidth(0.85f)
+                        .wrapContentWidth(Alignment.End) else Modifier.widthIn(max = 320.dp)
+                    Text(message.text, style = MaterialTheme.typography.bodyLarge,
+                        modifier = if (user) bubbleWidth.clip(RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer).padding(16.dp) else Modifier.fillMaxWidth())
+                }
                 if(org.json.JSONArray(message.attachments).length() > 0)Row(Modifier.padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) { GarageAidIcon(R.drawable.ui_attach,modifier=Modifier.size(16.dp));Text("Dialog attachments",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant) }
                 requests.filter { it.message == message.id }.forEach { request ->
                     Spacer(Modifier.height(12.dp))
@@ -365,22 +388,94 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
     }
 }
 
-@Composable internal fun Composer(state:GarageAidState,prefs:GarageAidPreferences,onSend:(String)->Unit,placeholder:String = "Ask GarageAid…") {
+@Composable internal fun Composer(
+    state: GarageAidState,
+    prefs: GarageAidPreferences,
+    onSend: (String) -> Unit,
+    placeholder: String = "Ask GarageAid…",
+    chatLeading: (@Composable () -> Unit)? = null,
+) {
     // Preferences already persist each edit under its account and dialog.
     // Saved Compose state cannot safely restore text without that identity.
     var text by remember(prefs.accountKey, state.selectedDialog) { mutableStateOf(prefs.draft(state.selectedDialog)) }
     LaunchedEffect(state.activity, state.selectedDialog, state.history) { text = prefs.draft(state.selectedDialog) }
-    val focus=remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    val canSend = state.activity == InteractionActivity.IDLE && !state.importingAttachments
-    fun send(){if(text.isNotBlank()&&canSend){onSend(text);text=""}}
-    Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        Surface(shape=RoundedCornerShape(28.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.weight(1f)) {
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                androidx.compose.foundation.text.BasicTextField(text,{text=it;prefs.draft(state.selectedDialog,it)},modifier=Modifier.weight(1f).focusRequester(focus).padding(horizontal=16.dp,vertical=14.dp).heightIn(max=140.dp),textStyle=MaterialTheme.typography.bodyLarge.copy(color=MaterialTheme.colorScheme.onSurface),cursorBrush=SolidColor(MaterialTheme.colorScheme.onSurface),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={send()}),decorationBox={inner->if(text.isEmpty())Text(placeholder,color=MaterialTheme.colorScheme.onSurfaceVariant);inner()})
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    var inputFocused by remember { mutableStateOf(false) }
+    if (chatLeading == null) {
+        LaunchedEffect(Unit) { focus.requestFocus() }
+    } else {
+        val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        var keyboardWasVisible by remember { mutableStateOf(false) }
+        LaunchedEffect(inputFocused, keyboardVisible) {
+            when {
+                !inputFocused -> keyboardWasVisible = false
+                keyboardVisible -> keyboardWasVisible = true
+                keyboardWasVisible -> focusManager.clearFocus()
             }
         }
-        FilledIconButton(onClick={send()},enabled=canSend&&text.isNotBlank(),modifier=Modifier.size(48.dp)){GarageAidIcon(R.drawable.ui_send,"Send question")}
+    }
+    val canSend = state.activity == InteractionActivity.IDLE && !state.importingAttachments
+    fun send() {
+        if (text.isNotBlank() && canSend) {
+            onSend(text)
+            text = ""
+            if (chatLeading != null) {
+                keyboard?.hide()
+                focusManager.clearFocus()
+            }
+        }
+    }
+    val field: @Composable (Modifier) -> Unit = { modifier ->
+        androidx.compose.foundation.text.BasicTextField(
+            value = text,
+            onValueChange = { text = it; prefs.draft(state.selectedDialog, it) },
+            modifier = modifier.focusRequester(focus).onFocusChanged { inputFocused = it.isFocused }
+                .padding(horizontal = if (chatLeading == null) 16.dp else 8.dp, vertical = 14.dp)
+                .heightIn(max = 140.dp),
+            maxLines = if (chatLeading != null && !inputFocused) 1 else Int.MAX_VALUE,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { send() }),
+            decorationBox = { inner ->
+                if (text.isEmpty()) Text(placeholder, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyLarge)
+                inner()
+            },
+        )
+    }
+    val sendButton: @Composable () -> Unit = {
+        FilledIconButton(onClick = ::send, enabled = canSend && text.isNotBlank(), modifier = Modifier.size(48.dp)) {
+            GarageAidIcon(if (chatLeading == null) R.drawable.ui_send else R.drawable.ui_send_up, "Send question")
+        }
+    }
+    if (chatLeading == null) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.weight(1f)) {
+                field(Modifier.fillMaxWidth())
+            }
+            sendButton()
+        }
+    } else {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp, top = 4.dp),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                chatLeading()
+                field(Modifier.weight(1f))
+                sendButton()
+            }
+        }
     }
 }
 

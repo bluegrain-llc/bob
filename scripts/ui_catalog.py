@@ -15,7 +15,7 @@ PAGES = {
     'TaskAction.kt': '/shared', 'EditorFooter.kt': '/shared', 'DeviceAccessUi.kt': '/shared',
     'AppStorageUi.kt': '/settings/app-storage', 'RecordList.kt': '/shared',
     'AssistantNameInput.kt': '/settings/helper-name', 'CameraRecovery.kt': '/settings/recover-camera',
-    'CarFilesScreen.kt': '/cars', 'CarKnowledgeUi.kt': '/cars', 'DiagnosticsWorkspace.kt': '/diagnostics',
+    'CarFilesScreen.kt': '/cars', 'CarKnowledgeUi.kt': '/cars', 'ChatWorkspace.kt': '/chat', 'DiagnosticsWorkspace.kt': '/diagnostics',
     'DialogNavigation.kt': '/shared', 'GarageAidUi.kt': '/shared', 'PhoneRoot.kt': '/shared', 'TabletRoot.kt': '/shared',
     'ObdDataView.kt': '/diagnostics', 'ObdDongleSetup.kt': '/diagnostics/adapter',
     'ObdEvidence.kt': '/diagnostics/saved-readings', 'ObdMetricsWorkspace.kt': '/diagnostics/metrics',

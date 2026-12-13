@@ -458,8 +458,14 @@ monitoring. No car is a valid selection for finite reads and monitoring.
 
 ## Personal and Workshop task shell
 
-This navigation replaces the conversation-first action strip described in earlier
-sections. Home is a task directory: Personal links to Cars, Diagnostics, Capture,
+Chat opens first in both views. The left menu places New chat, Garage and
+Conversation history above a scrollable list of saved conversations. Selecting
+a conversation opens it directly in Chat. The top-right voice control keeps its
+listening and reply states. The bottom composer places attachment, text and Send
+on one row at rest, expands while editing, and preserves the full draft when
+the keyboard closes.
+
+Garage is the task directory. Personal links to Cars, Diagnostics, Capture,
 Library and Settings. Workshop adds Clients and Worklog. Diagnostics is the
 entry for the single Personal Adapter and the Workshop Adapters registry.
 The binding view specification is [docs/design/app-views.md](docs/design/app-views.md).
