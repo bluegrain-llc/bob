@@ -44,6 +44,31 @@ class NativeSurfaceTest(unittest.TestCase):
             self.assertEqual([f"{path}: remove the relocated browser artifact." for path in sorted(fixtures)],
                              list(violations(root, (*fixtures, NATIVE_ATLAS))))
 
+    def test_allows_only_backoffice_runtime_entrypoints(self):
+        files = {
+            "backoffice/web/index.html": "<main></main>",
+            "backoffice/web/style.css": "body { margin: 0; }",
+            "backoffice/web/app.js": "document.querySelector('main');",
+            "backoffice/web/preview.html": "<main>Preview</main>",
+            "android/preview.js": "document.querySelector('main');",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name, content in files.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content)
+            self.assertEqual(
+                ["android/preview.js", "backoffice/web/preview.html"],
+                [error.split(":", 1)[0] for error in violations(root, map(Path, files))],
+            )
+            retired = files["backoffice/web/index.html"].encode()
+            with patch("check_native_ui.RETIRED_DIGESTS", {len(retired): {hashlib.sha256(retired).hexdigest()}}):
+                self.assertEqual(
+                    ["backoffice/web/index.html: remove the relocated browser artifact."],
+                    list(violations(root, [Path("backoffice/web/index.html")])),
+                )
+
     def test_keeps_native_sources_and_product_documents(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

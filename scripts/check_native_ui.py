@@ -19,6 +19,9 @@ for line in Path(__file__).with_name("retired-native-ui-surface-sha256.txt").rea
     size, digest, _ = line.split(maxsplit=2)
     RETIRED_DIGESTS[int(size)].add(digest)
 NATIVE_ATLAS = Path("android/app/src/main/res/drawable-nodpi/setup_atlas.png")
+BACKOFFICE_ENTRYPOINTS = {
+    Path("backoffice/web") / name for name in ("index.html", "style.css", "app.js")
+}
 
 
 def violations(root, paths):
@@ -26,13 +29,17 @@ def violations(root, paths):
         file = root / path
         if not file.is_file():
             continue
-        if path.parts[0] in {"design", ".impeccable"} or path.suffix.lower() in BROWSER_SUFFIXES:
+        if path.parts[0] in {"design", ".impeccable"} or (
+            path not in BACKOFFICE_ENTRYPOINTS and path.suffix.lower() in BROWSER_SUFFIXES
+        ):
             yield f"{path}: GarageAid UI must use native Android source and captures."
         elif path != NATIVE_ATLAS and (digests := RETIRED_DIGESTS.get(file.stat().st_size)) and (
             hashlib.sha256(file.read_bytes()).hexdigest() in digests
         ):
             yield f"{path}: remove the relocated browser artifact."
-        elif path.suffix.lower() in {".js", ".mjs", ".cjs", ".ts"} and BROWSER_SCRIPT.search(file.read_text(encoding="utf-8")):
+        elif (path not in BACKOFFICE_ENTRYPOINTS
+              and path.suffix.lower() in {".js", ".mjs", ".cjs", ".ts"}
+              and BROWSER_SCRIPT.search(file.read_text(encoding="utf-8"))):
             yield f"{path}: browser UI scripts do not belong in GarageAid."
         elif path.suffix.lower() == ".md":
             continued = ""
