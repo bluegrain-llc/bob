@@ -29,6 +29,35 @@ class ReleaseTest(unittest.TestCase):
         (self.assets / 'SHA256SUMS').write_text('\n'.join(lines) + '\n')
         self.commit = 'a' * 40
 
+    def test_release_check_gate_waits_for_success_in_this_attempt(self):
+        replies = [[{'jobs': []}], [{'jobs': [
+            {'name': 'Release checks passed', 'status': 'queued', 'conclusion': None},
+        ]}], [{'jobs': []}, {'jobs': [
+            {'name': 'Release checks passed', 'status': 'completed', 'conclusion': 'success'},
+        ]}]]
+        with patch.object(release, 'run', side_effect=map(json.dumps, replies)) as api, \
+             patch.object(release.time, 'sleep') as sleep:
+            release.wait_for_checks('bluegrain-llc/bob', 123, 2)
+        self.assertEqual(2, sleep.call_count)
+        self.assertEqual(3, api.call_count)
+        api.assert_called_with('gh', 'api', '--paginate', '--slurp',
+                               'repos/bluegrain-llc/bob/actions/runs/123/attempts/2/jobs?per_page=100')
+
+    def test_failed_or_skipped_release_check_gate_blocks_signing(self):
+        for conclusion in ('failure', 'cancelled', 'skipped'):
+            jobs = [{'name': 'Release checks passed', 'status': 'completed', 'conclusion': conclusion}]
+            with self.subTest(conclusion=conclusion), \
+                 patch.object(release, 'run', return_value=json.dumps([{'jobs': jobs}])), \
+                 self.assertRaisesRegex(ValueError, 'Release checks did not pass'):
+                release.wait_for_checks('bluegrain-llc/bob', 123, 2)
+
+    def test_absent_release_check_gate_times_out(self):
+        with patch.object(release, 'run', return_value=json.dumps([{'jobs': []}])), \
+             patch.object(release.time, 'monotonic', side_effect=[0, 0, 1, 1]), \
+             patch.object(release.time, 'sleep'), \
+             self.assertRaisesRegex(TimeoutError, 'required release checks'):
+            release.wait_for_checks('bluegrain-llc/bob', 123, 2, wait_seconds=1)
+
     def test_only_matching_tag_can_publish(self):
         self.assertEqual('true', release.metadata(self.root, 'refs/tags/v0.8.1')['publish'])
         for ref in ('refs/heads/main', 'refs/heads/v0.8.1', 'refs/tags/v0.8.0',
