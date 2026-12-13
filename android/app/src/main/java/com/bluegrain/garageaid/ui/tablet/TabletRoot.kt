@@ -176,7 +176,9 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                 workspaceTitles.filter?.let { RecordFilterButton(it) }
                 if(aiEnabled) VoiceToolbarButton(state, ::toggleConversationVoice, enabled = captureMode.isBlank())
             }
-            if (aiEnabled && captureMode.isBlank()) VoiceChatStatus(state, viewRevision)
+            if (aiEnabled) {
+                VoiceChatStatus(state, viewRevision, capturePaused = captureMode.isNotBlank(), showIdle = page == "chat")
+            }
             if(state.activity in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if(state.activity == InteractionActivity.RECORDING) "Recording video with audio" else "Saving video…", Modifier.weight(1f)); TaskAction({ command("${prefs.helperName}, stop video") }, enabled = state.activity == InteractionActivity.RECORDING, label = "Finish", primary = false)
             }

@@ -485,14 +485,16 @@ restores the complete list. Applied criteria remain visible above the list and
 survive opening a client's details and returning.
 
 Paid Talk/Stop stays in the app bar as a 48dp stateful toggle. Listening uses a
-tonal microphone, Thinking uses an ellipsis, and Replying uses a filled speaker.
-Stopped or typed-only input uses a crossed-out microphone, and sleep mode keeps
-an unfilled microphone for wake-phrase listening. Accessibility announces
-the current phase, microphone access, or capture pause.
-During a conversation, one line below the app bar shows the current phase or the
-assistant's task in progress. Phone status updates have up to 32 characters.
-Tablets can show up to 72 characters. Text ellipsizes when the available width or
-Android text size requires it. Progress clears when the turn ends or the app view changes.
+tonal microphone. Audio capture fills it with the primary color. Transcribing
+and Thinking use an ellipsis, and Replying uses a filled speaker. Stopped or
+typed-only input uses a crossed-out microphone. The wake phrase is visible
+while the microphone waits for it. Accessibility announces the current phase,
+microphone access, or capture pause.
+One line below the app bar shows the microphone's current phase, a retry
+instruction, or the assistant's task in progress. Assistant progress messages
+have up to 32 characters on phones and up to 72 on tablets. Text ellipsizes when
+the available width or Android text size requires it. Assistant progress clears
+when the turn ends or the app view changes.
 Manual navigation and assistant navigation open exactly the same task screens. There is no
 assistant panel, popup, dock or action-hint overlay in this shell. Diagnostic
 metrics, saved evidence and car forms remain inside the shell; conversations are

@@ -250,10 +250,25 @@ class WorkbenchDeviceTest {
         val tablet = context.resources.configuration.smallestScreenWidthDp >= 600
         val short = "Checking your service history"
         val detail = "Checking the service history for this car"
+        val mode = view.name.lowercase()
+        for ((phase, label) in listOf(
+            VoiceInputPhase.LISTENING to "Listening",
+            VoiceInputPhase.HEARING_AUDIO to "Capturing audio",
+            VoiceInputPhase.TRANSCRIBING to "Transcribing…",
+        )) {
+            instrumentation.runOnMainSync {
+                GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(
+                    running = true, mode = ListeningMode.AWAKE, voiceInput = phase,
+                )
+            }
+            node(By.text(label))
+            shot("voice-$mode-${phase.name.lowercase()}")
+        }
         instrumentation.runOnMainSync {
             GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(
                 running = true,
                 mode = ListeningMode.AWAKE,
+                voiceInput = VoiceInputPhase.LISTENING,
                 activity = InteractionActivity.THINKING,
                 agentStatus = AgentStatus("fixture", prefs.appViewRevision, short, detail)
             )
@@ -262,7 +277,7 @@ class WorkbenchDeviceTest {
         val pin = node(By.desc("Pin UI"), By.desc("Unpin UI"))
         assertTrue(status.visibleBounds.top >= pin.visibleBounds.bottom)
         node(By.desc("Stop"))
-        shot("voice-progress-${view.name.lowercase()}")
+        shot("voice-progress-$mode")
     }
 
     @Test fun personalAndWorkshopUseRealFormsAndKeepDataAcrossViewSwitches() = fixture { prefs ->

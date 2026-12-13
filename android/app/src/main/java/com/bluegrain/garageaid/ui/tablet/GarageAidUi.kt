@@ -91,57 +91,59 @@ private val GarageAidDark = darkColorScheme(primary=Color(0xFFAFC6FF), onPrimary
 }
 /** Reflect voice control without implying that sleep mode turns off wake-word listening. */
 @Composable internal fun VoiceToolbarButton(state: GarageAidState, onClick: () -> Unit, enabled: Boolean = true) {
-    val voiceRunning = state.running && !state.textOnly && !state.voiceMissing
-    val awake = state.running && !state.textOnly && state.mode == ListeningMode.AWAKE
-    val active = voiceRunning && awake && enabled
-    val phase = state.voiceChatPhase.takeIf { active }
-    val status = when {
-        !enabled -> "Voice control paused for capture"
-        state.voiceMissing -> "Voice input unavailable"
-        !voiceRunning -> "Voice input off"
-        active -> phase?.label ?: "Voice control active"
-        else -> "Listening for wake phrase"
-    }
+    val phase = state.voiceChatPhase(capturePaused = !enabled)
+    val available = enabled && phase !in setOf(VoiceChatPhase.STARTING, VoiceChatPhase.STOPPING,
+        VoiceChatPhase.SAVING_VIDEO, VoiceChatPhase.PAUSED_FOR_VIN)
+    val awake = state.running && !state.textOnly && state.mode == ListeningMode.AWAKE && state.voiceInput != VoiceInputPhase.UNAVAILABLE
+    val active = awake && enabled
+    val processing = phase == VoiceChatPhase.THINKING || phase == VoiceChatPhase.TRANSCRIBING
     val colors = MaterialTheme.colorScheme
     val icon = when {
-        !voiceRunning -> R.drawable.ui_mic_off
-        phase == VoiceChatPhase.THINKING -> R.drawable.ui_more
+        processing -> R.drawable.ui_more
         phase == VoiceChatPhase.REPLYING -> R.drawable.ui_volume
+        phase in setOf(VoiceChatPhase.OFF, VoiceChatPhase.UNAVAILABLE, VoiceChatPhase.PAUSED_FOR_CAPTURE,
+            VoiceChatPhase.PAUSED_FOR_VIN, VoiceChatPhase.STOPPING) -> R.drawable.ui_mic_off
         else -> R.drawable.ui_mic
     }
-    IconToggleButton(checked = active, onCheckedChange = { onClick() }, enabled = enabled,
+    IconToggleButton(checked = active, onCheckedChange = { onClick() }, enabled = available,
         modifier = Modifier.size(48.dp).semantics {
-            contentDescription = if(awake) "Stop" else "Talk"
-            stateDescription = status
+            contentDescription = if (awake) "Stop" else "Talk"
+            stateDescription = phase.label(state.helperName)
         },
         colors = IconButtonDefaults.iconToggleButtonColors(
             contentColor = colors.onSurfaceVariant,
-            checkedContainerColor = when (phase) {
-                VoiceChatPhase.THINKING -> colors.surfaceContainer
-                VoiceChatPhase.REPLYING -> colors.primary
+            checkedContainerColor = when {
+                processing -> colors.surfaceContainer
+                phase == VoiceChatPhase.HEARING_AUDIO || phase == VoiceChatPhase.REPLYING -> colors.primary
                 else -> colors.primaryContainer
             },
-            checkedContentColor = when (phase) {
-                VoiceChatPhase.THINKING -> colors.onSurface
-                VoiceChatPhase.REPLYING -> colors.onPrimary
+            checkedContentColor = when {
+                processing -> colors.onSurface
+                phase == VoiceChatPhase.HEARING_AUDIO || phase == VoiceChatPhase.REPLYING -> colors.onPrimary
                 else -> colors.onPrimaryContainer
             })) {
-        GarageAidIcon(icon, modifier = if (phase == VoiceChatPhase.THINKING) Modifier.rotate(90f) else Modifier)
+        GarageAidIcon(icon, modifier = if (processing) Modifier.rotate(90f) else Modifier)
     }
 }
 
-@Composable internal fun VoiceChatStatus(state: GarageAidState, viewRevision: Long) {
-    val phase = state.voiceChatPhase ?: return
+@Composable internal fun VoiceChatStatus(
+    state: GarageAidState,
+    viewRevision: Long,
+    capturePaused: Boolean = false,
+    showIdle: Boolean = true,
+) {
+    val phase = state.voiceChatPhase(capturePaused)
+    if (phase == VoiceChatPhase.OFF && !showIdle) return
     val report = state.agentStatus?.takeIf {
         phase == VoiceChatPhase.THINKING && it.viewRevision == viewRevision
     }
-    val label = if (report == null) phase.label else report.detail ?: report.short
+    val label = if (report == null) phase.label(state.helperName) else report.detail ?: report.short
     Text(
         label,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.labelMedium,
+        color = if (phase == VoiceChatPhase.UNAVAILABLE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )

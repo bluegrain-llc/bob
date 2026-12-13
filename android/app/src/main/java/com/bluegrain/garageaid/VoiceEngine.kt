@@ -6,6 +6,10 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
@@ -48,6 +52,9 @@ internal class VoiceEngine(
     private val awake = AtomicBoolean(false)
     private val filming = AtomicBoolean(false)
     private val playback = SpeechEchoGuard()
+    private data class InputProgress(val phase: VoiceInputPhase, val utteranceEnd: Long? = null)
+    private val inputProgress = MutableStateFlow(InputProgress(VoiceInputPhase.STARTING))
+    val inputPhase = inputProgress.map { it.phase }.distinctUntilChanged()
     @Volatile var samplePosition: Long = 0; private set
     @Volatile var sampleTimeNanos: Long = 0; private set
     fun setAwake(value: Boolean) { if (awake.getAndSet(value) != value) generation.incrementAndGet() }
@@ -78,6 +85,7 @@ internal class VoiceEngine(
                         ensureActive()
                         input.start()
                         VinDictation.sourceStarted(input)
+                        inputProgress.value = InputProgress(VoiceInputPhase.LISTENING)
                         ready.complete(Unit)
                         val ring = PcmRing()
                         val buffer = ShortArray(1600)
@@ -108,28 +116,35 @@ internal class VoiceEngine(
                                         }
                                         is DecoderEvent.End -> {
                                             val pending = event.utterance
-                                            val current = speech; speech = null
-                                            if (current == null) continue
-                                            val result = current.use {
-                                                if (pending.generation != activeGeneration || pending.generation != generation.get() || !listening.get()) return@use null
-                                                it.finish()
-                                            } ?: continue
-                                            if (decodedGeneration != pending.generation) { recordingControls.reset(); decodedGeneration = pending.generation }
-                                            val (decoded, constrained) = result
-                                            val text = decoded.getOrNull().orEmpty()
-                                            if (playback.isEcho(text, pending.playback)) {
-                                                GarageAidRuntime.voiceDiagnostics?.invoke("playback_echo_ignored")
-                                                continue
+                                            try {
+                                                val current = speech; speech = null
+                                                if (current == null) continue
+                                                val result = current.use {
+                                                    if (pending.generation != activeGeneration || pending.generation != generation.get() || !listening.get()) return@use null
+                                                    it.finish()
+                                                } ?: continue
+                                                if (decodedGeneration != pending.generation) { recordingControls.reset(); decodedGeneration = pending.generation }
+                                                val (decoded, constrained) = result
+                                                val text = decoded.getOrNull().orEmpty()
+                                                if (playback.isEcho(text, pending.playback)) {
+                                                    GarageAidRuntime.voiceDiagnostics?.invoke("playback_echo_ignored")
+                                                    continue
+                                                }
+                                                val wakeConfirmed = !pending.awake && WakePhrases.confirm(text, constrained, helperName)
+                                                GarageAidRuntime.voiceDiagnostics?.invoke("decoded: $text; wakeConfirmed=$wakeConfirmed; tail_ms=${(android.os.SystemClock.elapsedRealtimeNanos() - event.queuedNanos) / 1_000_000}")
+                                                val localCommand = LocalCommandGrammar.confirm(text, constrained, helperName)
+                                                val controlText = text
+                                                val recordingControl = if (pending.filming) recordingControls.feed(controlText, pending.start, pending.end) else null
+                                                val command = if (wakeConfirmed) RoutedCommand(LocalCommand.WAKE, CommandRouter.route(text, false, helperName)?.remainder ?: CommandRouter.normalized(text).substringAfter("wake up").trim()) else recordingControl?.command ?: localCommand ?: CommandRouter.route(text, pending.awake, helperName).takeIf { pending.awake }
+                                                val control = command?.command in setOf(LocalCommand.SLEEP, LocalCommand.CANCEL, LocalCommand.VIDEO_STOP)
+                                                if (pending.generation == generation.get() && (pending.awake || wakeConfirmed || control)) onClip(VoiceClip(pending.wav, decoded, recordingControl?.start ?: pending.start, pending.end, command, pending.generation))
+                                                else if (!pending.awake && pending.generation == generation.get()) onClip(VoiceClip(pending.wav, null, pending.start, pending.end, generation = pending.generation))
+                                            } finally {
+                                                // An older decoder can finish while the reader is capturing a new utterance.
+                                                inputProgress.update {
+                                                    if (it.utteranceEnd == pending.end) InputProgress(VoiceInputPhase.LISTENING) else it
+                                                }
                                             }
-                                            val wakeConfirmed = !pending.awake && WakePhrases.confirm(text, constrained, helperName)
-                                            GarageAidRuntime.voiceDiagnostics?.invoke("decoded: $text; wakeConfirmed=$wakeConfirmed; tail_ms=${(android.os.SystemClock.elapsedRealtimeNanos() - event.queuedNanos) / 1_000_000}")
-                                            val localCommand = LocalCommandGrammar.confirm(text, constrained, helperName)
-                                            val controlText = text
-                                            val recordingControl = if (pending.filming) recordingControls.feed(controlText, pending.start, pending.end) else null
-                                            val command = if (wakeConfirmed) RoutedCommand(LocalCommand.WAKE, CommandRouter.route(text, false, helperName)?.remainder ?: CommandRouter.normalized(text).substringAfter("wake up").trim()) else recordingControl?.command ?: localCommand ?: CommandRouter.route(text, pending.awake, helperName).takeIf { pending.awake }
-                                            val control = command?.command in setOf(LocalCommand.SLEEP, LocalCommand.CANCEL, LocalCommand.VIDEO_STOP)
-                                            if (pending.generation == generation.get() && (pending.awake || wakeConfirmed || control)) onClip(VoiceClip(pending.wav, decoded, recordingControl?.start ?: pending.start, pending.end, command, pending.generation))
-                                            else if (!pending.awake && pending.generation == generation.get()) onClip(VoiceClip(pending.wav, null, pending.start, pending.end, generation = pending.generation))
                                         }
                                     }
                                 }
@@ -154,7 +169,11 @@ internal class VoiceEngine(
                             sampleTimeNanos = audioEpoch + offset * 1_000_000_000L / 16000
                             onPcm(buffer, read, offset)
                             val dictating = VinDictation.offer(buffer, read)
-                            if (dictating != vinMode) { generation.incrementAndGet(); vinMode = dictating }
+                            if (dictating != vinMode) {
+                                generation.incrementAndGet()
+                                vinMode = dictating
+                                if (dictating) inputProgress.value = InputProgress(VoiceInputPhase.PAUSED)
+                            }
                             if (dictating) { ring.clear(); clip = null; continue }
                             val energy = rms(buffer, read)
                             onAudioLevel(if (listening.get()) (energy / 5000.0).coerceIn(0.0, 1.0).toFloat() else 0f)
@@ -162,6 +181,7 @@ internal class VoiceEngine(
                             if (seenGeneration != generation.get()) {
                                 seenGeneration = generation.get()
                                 recognizer.reset(); ring.clear(); clip = null
+                                inputProgress.value = InputProgress(VoiceInputPhase.LISTENING)
                             }
                             val current = clip
                             if (current != null) {
@@ -169,6 +189,7 @@ internal class VoiceEngine(
                                 enqueue(DecoderEvent.Audio(pcmBytes(buffer, used), seenGeneration))
                                 if (current.append(buffer, read)) {
                                     clip = null
+                                    inputProgress.value = InputProgress(VoiceInputPhase.TRANSCRIBING, samplePosition)
                                     enqueue(DecoderEvent.End(PendingUtterance(current.wav(), clipStart, samplePosition, seenGeneration, awake.get(), filming.get(), clipPlayback), android.os.SystemClock.elapsedRealtimeNanos()))
                                     recognizer.reset(); ring.clear()
                                 }
@@ -181,6 +202,7 @@ internal class VoiceEngine(
                                     clipStart = samplePosition - preRoll.size
                                     clipPlayback = playback.snapshot()
                                     clip = ClipRecorder(preRoll, maxOf(250.0, noise * 2.5))
+                                    inputProgress.value = InputProgress(VoiceInputPhase.HEARING_AUDIO)
                                     enqueue(DecoderEvent.Begin(pcmBytes(preRoll), seenGeneration, true))
                                 } else if (energy < noise * 2) noise = noise * 0.98 + energy * 0.02
                                 continue
@@ -193,6 +215,7 @@ internal class VoiceEngine(
                                 clipStart = samplePosition - preRoll.size
                                 clipPlayback = playback.snapshot()
                                 clip = ClipRecorder(preRoll, maxOf(250.0, noise * 2.5))
+                                inputProgress.value = InputProgress(VoiceInputPhase.HEARING_AUDIO)
                                 enqueue(DecoderEvent.Begin(pcmBytes(preRoll), seenGeneration, awake.get()))
                                 onTrigger()
                             } else if (energy < noise * 2 || noise < 100) noise = noise * 0.98 + energy * 0.02

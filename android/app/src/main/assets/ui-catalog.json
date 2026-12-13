@@ -5744,7 +5744,7 @@
       "family": "phone"
     },
     {
-      "path": "/home/definitions/phone/garageaidscreen/finish~3bbcf0298963",
+      "path": "/home/definitions/phone/garageaidscreen/finish~289830ac790a",
       "name": "Finish",
       "type": "definition",
       "widget_type": "container",
@@ -5752,7 +5752,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "3bbcf0298963",
+      "definition_id": "289830ac790a",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -15819,7 +15819,7 @@
       "family": "tablet"
     },
     {
-      "path": "/home/definitions/tablet/garageaidscreen/finish~52d5b9116c0e",
+      "path": "/home/definitions/tablet/garageaidscreen/finish~2bf7679ef267",
       "name": "Finish",
       "type": "definition",
       "widget_type": "container",
@@ -15827,7 +15827,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "52d5b9116c0e",
+      "definition_id": "2bf7679ef267",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
