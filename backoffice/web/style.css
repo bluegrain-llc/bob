@@ -208,3 +208,23 @@ textarea{min-height:88px;resize:vertical}
 .review-actions,.source-actions,.manual-fields{margin-top:8px}
 .candidate-choice{display:flex;gap:8px;align-items:flex-start}
 .candidate-choice input{accent-color:var(--primary)}
+
+.stage-progress .job-meta{display:grid;gap:3px;margin-top:9px;color:var(--muted);font-size:.77rem}
+.stage-progress .section-actions,.stage-progress .stage-restart,.stage-progress .stage-error{margin-top:10px}
+.stage-progress .stage-error{color:var(--red);overflow-wrap:anywhere}
+.job-actions{gap:6px}
+.progress-alert{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:13px}
+.activity-list{margin:14px 0 0;padding:0;list-style:none}
+.activity-list li{padding:10px 0;border-top:1px solid var(--outline);overflow-wrap:anywhere}
+.activity-list li div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
+.activity-list li span{color:var(--muted);font-size:.79rem}
+.activity-list li p{margin:4px 0 0;color:var(--red);font-size:.82rem}
+@media(max-width:1060px){.stage-table .stage-access{display:none}}
+@media(max-width:880px) and (min-width:641px){.stage-table .stage-access{display:table-cell}}
+@media(max-width:640px){
+  .filters{flex-wrap:wrap}
+  .filter{padding-inline:7px;font-size:.74rem}
+  .stage-table .row-button>.icon{display:none}
+  .stage-table td:nth-child(2) .badge{white-space:normal}
+}
+.inspector-head .mobile-return{margin:-4px 0 8px;padding-inline:0}

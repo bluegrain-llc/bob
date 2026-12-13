@@ -75,6 +75,22 @@ def check_release(backoffice, main, env):
     assert previous is None and main.poll() is None
 
 
+def wait_for_stage(onboarding, run_id, status):
+    for _ in range(40):
+        progress = request(onboarding, actor="staff")
+        run = next(item for item in progress["runs"] if item["id"] == run_id)
+        job = run["jobs"][0]
+        if job["status"] == status:
+            return job
+        assert job["status"] != "failed", run
+        time.sleep(0.15)
+    raise AssertionError(f"Stage did not reach {status}")
+
+
+def stage_events(path):
+    return [event["event"] for event in request(path + "/events", actor="staff")["events"]]
+
+
 def prepare(env):
     request("/api/workspace", 401)
     request("/api/auth/local", 403, method="POST", origin="https://elsewhere.example")
@@ -105,19 +121,31 @@ def prepare(env):
     assert request("/api/runs", actor="staff", body=body)["id"] == RUN_ID
     assert request("/api/runs", actor="staff", body=body)["id"] == RUN_ID
     request("/api/runs", 409, actor="staff", body={**body, "id": str(uuid.uuid4())})
-    for attempt in range(30):
-        run = next(row for row in request("/api/workspace", actor="staff")["runs"] if row["id"] == RUN_ID)
-        if run["jobs"][0]["status"] == "review":
-            break
-        assert run["jobs"][0]["status"] != "failed", run
-        time.sleep(0.15)
-    else:
-        raise AssertionError("Stage did not reach review")
+    onboarding = f"/api/vehicles/{vehicle}/onboarding"
     path = f"/api/runs/{RUN_ID}"
+    stage = path + "/stages/procedures"
+    request(onboarding, 401)
+    request(stage + "/events", 401)
+    job = wait_for_stage(onboarding, RUN_ID, "review")
+    assert job["attempts"] == 1 and job["source_id"] == source
+    assert "records" not in job["result"]
+    assert request(stage + "/review", actor="staff")["result"]["records"][0]["title"] == "Fixture procedure"
+    assert stage_events(stage) == ["review", "running", "queued"]
+    request(stage + "/cancel", 204, actor="staff", body={})
+    assert wait_for_stage(onboarding, RUN_ID, "canceled")["retryable"]
+    request(stage + "/retry", 204, actor="staff", body={})
+    assert wait_for_stage(onboarding, RUN_ID, "review")["attempts"] == 2
     request(path + "/publish", 409, actor="staff", method="POST")
-    request(path + "/stages/procedures/review", 204, actor="staff", body={"accept": [0]})
+    request(stage + "/review", 204, actor="staff", body={"accept": [0]})
     release = request(path + "/publish", actor="staff", method="POST")["release"]
     assert request(path + "/publish", actor="staff", method="POST")["release"] == release
+    progress = request(onboarding, actor="staff")
+    assert progress["release"] == release and progress["vehicle"] == vehicle
+    assert next(item for item in progress["stages"] if item["id"] == "procedures")["verified"] == ["Fixture procedure"]
+    assert progress["runs"][0]["jobs"][0]["status"] == "published"
+    assert stage_events(stage) == [
+        "published", "reviewed", "review", "running", "retried", "canceled", "review", "running", "queued"
+    ]
     env["SMOKE_VEHICLE"] = vehicle
     return source
 
@@ -146,6 +174,8 @@ def main():
                     try:
                         wait_ready(backoffice, ORIGIN)
                         check_release(backoffice, main_server, env)
+                        stage = f"/api/runs/{RUN_ID}/stages/procedures"
+                        assert stage_events(stage)[:2] == ["published", "reviewed"]
                         request(f"/api/sources/{source}", 204, actor="staff", body={
                             "revision": 2, "status": "inactive", "license": "Fixture removed",
                             "retain_raw": False, "retain_derived": False, "publish": False
@@ -156,7 +186,7 @@ def main():
                         backoffice.terminate()
             finally:
                 main_server.terminate()
-    print("Verified review gates, publication, scoped search and source removal across restart")
+    print("Verified stage progress, cancel and retry history, review gates, publication, scoped search and source removal across restart")
 
 
 if __name__ == "__main__":

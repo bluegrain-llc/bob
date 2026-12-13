@@ -135,6 +135,8 @@ pub fn router(s: Shared) -> Router {
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/workspace", get(workspace))
         .route("/api/vehicles", post(add_vehicle))
+        .route("/api/vehicles/{id}/onboarding", get(vehicle_onboarding))
+        .route("/api/runs/{id}/stages/{stage}/events", get(stage_events))
         .route("/api/sources", post(add_source))
         .route("/api/sources/{id}", post(change_source))
         .route(
@@ -145,7 +147,10 @@ pub fn router(s: Shared) -> Router {
         .route("/api/ai/plan", post(plan))
         .route("/api/runs/{id}/stages/{stage}/cancel", post(cancel))
         .route("/api/runs/{id}/stages/{stage}/retry", post(retry))
-        .route("/api/runs/{id}/stages/{stage}/review", post(review))
+        .route(
+            "/api/runs/{id}/stages/{stage}/review",
+            get(review_details).post(review),
+        )
         .route("/api/runs/{id}/publish", post(publish))
         .route("/v1/vehicle-information/{id}", get(consumer))
         .route("/v1/vehicle-information/search", get(search))
@@ -190,16 +195,6 @@ async fn workspace(State(s): State<Shared>, headers: HeaderMap) -> WebResult<Jso
     let staff = auth::staff(&s, &headers).await?;
     let db = s.db.lock().await;
     let raw_registry = ingest::source_rows(&*db).await?;
-    let registry = Value::Object(
-        raw_registry
-            .iter()
-            .map(|(id, source, rev)| {
-                let mut data = serde_json::to_value(source).expect("source is serializable");
-                data["revision"] = json!(rev);
-                (id.clone(), data)
-            })
-            .collect(),
-    );
     let rows=db.query("SELECT v.scope, r.seq, r.snapshot FROM vehicles v LEFT JOIN LATERAL
           (SELECT seq,snapshot FROM releases WHERE vehicle_id=v.id ORDER BY seq DESC LIMIT 1) r ON true
           ORDER BY v.scope->>'make',v.scope->>'model',v.scope->>'year' LIMIT 5000",&[]).await?;
@@ -220,33 +215,199 @@ async fn workspace(State(s): State<Shared>, headers: HeaderMap) -> WebResult<Jso
             .map_err(Error::data)?;
         vehicles.push(result);
     }
-    let runs=db.query("WITH recent AS (SELECT * FROM runs ORDER BY created_at DESC LIMIT 100)
-        SELECT r.id,r.vehicle_id,r.method,to_char(r.created_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI') AS created_at,
-        jsonb_agg(jsonb_build_object('stage', j.stage,'status',j.status,'result',j.result,
-            'source_id',j.input->>'source_id','source_revision',j.input->'source_revision') ORDER BY j.stage)
-        FROM recent r JOIN stage_jobs j ON j.run_id=r.id GROUP BY r.id,r.vehicle_id,r.method,r.created_at ORDER BY r.created_at DESC",&[]).await?
-        .into_iter().map(|r|json!({"id":r.get::<_,String>(0),"vehicle":r.get::<_,String>(1),"method":r.get::<_,String>(2),
-            "created":r.get::<_,String>(3),"jobs":review_payload(r.get(4),&raw_registry)})).collect::<Vec<_>>();
+    let runs = onboarding_runs(&*db, None, &raw_registry).await?;
     Ok(Json(
-        json!({"staff":staff,"sources":registry,"vehicles":vehicles,"runs":runs,
+        json!({"staff":staff,"sources":registry_payload(&raw_registry),"vehicles":vehicles,"runs":runs,
         "ai_configured":s.settings.gemini_key.is_some(),"raw_configured":s.settings.bucket.is_some()}),
     ))
 }
+fn registry_payload(registry: &[(String, catalog::Source, i32)]) -> Value {
+    Value::Object(
+        registry
+            .iter()
+            .map(|(id, source, rev)| {
+                let mut data = serde_json::to_value(source).expect("source is serializable");
+                data["revision"] = json!(rev);
+                (id.clone(), data)
+            })
+            .collect(),
+    )
+}
+async fn vehicle_onboarding(
+    State(s): State<Shared>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> WebResult<Json<Value>> {
+    auth::staff(&s, &headers).await?;
+    let db = s.db.lock().await;
+    let scope = catalog::scope(&*db, &id).await?;
+    let registry = ingest::source_rows(&*db).await?;
+    let published = db
+        .query_opt(
+            "SELECT seq,snapshot FROM releases WHERE vehicle_id=$1 ORDER BY seq DESC LIMIT 1",
+            &[&id],
+        )
+        .await?;
+    let release = published.as_ref().map(|row| row.get::<_, i64>(0));
+    let snapshot = published
+        .map(|row| catalog::visible_snapshot(row.get(1), &registry))
+        .unwrap_or(Value::Null);
+    let runs = onboarding_runs(&*db, Some(&id), &registry).await?;
+    Ok(Json(json!({
+        "vehicle": id, "runs": runs, "release": release, "sources": registry_payload(&registry),
+        "stages": stages_for(&scope, &registry, &snapshot)
+    })))
+}
+
+async fn onboarding_runs(
+    db: &impl GenericClient,
+    vehicle: Option<&str>,
+    registry: &[(String, catalog::Source, i32)],
+) -> WebResult<Vec<Value>> {
+    let rows = db.query(
+        "WITH recent AS (
+            SELECT id FROM runs WHERE $1::text IS NULL OR vehicle_id=$1
+            ORDER BY created_at DESC,id DESC LIMIT 100
+        ), active AS (
+            SELECT DISTINCT run_id AS id FROM stage_jobs
+            WHERE status IN ('queued','running','review') AND ($1::text IS NULL OR vehicle_id=$1)
+        ), latest_stages AS (
+            SELECT DISTINCT ON (j.stage) j.run_id AS id
+            FROM stage_jobs j JOIN runs r ON r.id=j.run_id
+            LEFT JOIN LATERAL (
+                SELECT occurred_at FROM stage_job_events
+                WHERE run_id=j.run_id AND stage=j.stage ORDER BY seq DESC LIMIT 1
+            ) e ON true
+            WHERE j.vehicle_id=$1
+            ORDER BY j.stage,coalesce(e.occurred_at,r.created_at) DESC,r.id DESC
+        ), selected AS (
+            SELECT id FROM recent UNION SELECT id FROM active UNION SELECT id FROM latest_stages
+        )
+        SELECT r.id,r.vehicle_id,r.method,to_char(r.created_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS'),
+            jsonb_agg(jsonb_build_object(
+                'stage',j.stage,'status',j.status,'source_id',j.input->>'source_id',
+                'result',CASE WHEN $1 IS NULL THEN j.result ELSE
+                    jsonb_strip_nulls(jsonb_build_object('accepted',j.result->'accepted','error',j.result->'error')) END,
+                'source_revision',j.input->'source_revision',
+                'input_ready',CASE WHEN j.input->>'source_id'='vpic' THEN coalesce(length(j.input->>'vin')=17,false) ELSE true END,
+                'updated',to_char(e.updated AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS'),
+                'event_seq',e.seq::text,'attempts',e.attempts,'run_released',released.seq IS NOT NULL
+            ) ORDER BY j.stage)
+        FROM selected q JOIN runs r ON r.id=q.id JOIN stage_jobs j ON j.run_id=r.id
+        LEFT JOIN releases released ON released.run_id=r.id
+        LEFT JOIN LATERAL (
+            SELECT max(occurred_at) AS updated,max(seq) AS seq,
+                count(*) FILTER (WHERE event IN ('running','resumed')) AS attempts
+            FROM stage_job_events WHERE run_id=j.run_id AND stage=j.stage
+        ) e ON true
+        GROUP BY r.id ORDER BY r.created_at DESC,r.id DESC",
+        &[&vehicle],
+    ).await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            json!({
+                "id":row.get::<_, String>(0), "vehicle":row.get::<_, String>(1),
+                "method":row.get::<_, String>(2), "created":row.get::<_, String>(3),
+                "jobs":review_payload(row.get(4), registry)
+            })
+        })
+        .collect())
+}
+
+async fn stage_events(
+    State(s): State<Shared>,
+    headers: HeaderMap,
+    Path((id, stage)): Path<(String, String)>,
+) -> WebResult<Json<Value>> {
+    auth::staff(&s, &headers).await?;
+    let db = s.db.lock().await;
+    let row = db.query_opt(
+        "SELECT coalesce(jsonb_agg(history.entry ORDER BY history.seq DESC) FILTER (WHERE history.seq IS NOT NULL),'[]') FROM stage_jobs j
+         LEFT JOIN LATERAL (
+            SELECT seq, jsonb_build_object('event',event,'message',message,
+              'at',to_char(occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS')) AS entry
+            FROM stage_job_events WHERE run_id=j.run_id AND stage=j.stage
+            ORDER BY seq DESC LIMIT 50
+         ) history ON true
+         WHERE j.run_id=$1 AND j.stage=$2 GROUP BY j.run_id,j.stage",
+        &[&id, &stage],
+    ).await?.ok_or_else(|| Error::not_found("Stage run not found."))?;
+    Ok(Json(json!({"events":row.get::<_, Value>(0)})))
+}
+
+async fn review_details(
+    State(s): State<Shared>,
+    headers: HeaderMap,
+    Path((id, stage)): Path<(String, String)>,
+) -> WebResult<Json<Value>> {
+    auth::staff(&s, &headers).await?;
+    let db = s.db.lock().await;
+    let row = db
+        .query_opt(
+            "SELECT status,result,input->>'source_id',input->'source_revision'
+         FROM stage_jobs WHERE run_id=$1 AND stage=$2",
+            &[&id, &stage],
+        )
+        .await?
+        .ok_or_else(|| Error::not_found("Stage run not found."))?;
+    let status: String = row.get(0);
+    if status != "review" {
+        return Err(Error::conflict(
+            "This stage is no longer waiting for review.",
+        ));
+    }
+    let mut result: Option<Value> = row.get(1);
+    let id: Option<String> = row.get(2);
+    let revision: Option<Value> = row.get(3);
+    let registry = ingest::source_rows(&*db).await?;
+    let usable = registry.iter().any(|(key, source, rev)| {
+        id.as_ref() == Some(key)
+            && revision.as_ref() == Some(&json!(rev))
+            && source.permits_record()
+    });
+    if !usable && let Some(value) = result.as_mut() {
+        *value = unavailable_evidence(value);
+    }
+    Ok(Json(json!({"result":result})))
+}
+
+fn unavailable_evidence(result: &Value) -> Value {
+    let mut hidden = json!({
+        "records": [],
+        "gaps": ["Source permission changed. Review this stage as a gap or cancel it."]
+    });
+    if result["accepted"] == json!([]) {
+        hidden["accepted"] = json!([]);
+    }
+    hidden
+}
+
 fn review_payload(jobs: Value, registry: &[(String, catalog::Source, i32)]) -> Value {
     let mut jobs = jobs.as_array().cloned().unwrap_or_default();
     for job in &mut jobs {
-        if job["result"].is_null() || job["status"] == "failed" {
-            continue;
-        }
         let usable = registry.iter().any(|(id, source, rev)| {
             job["source_id"] == *id && job["source_revision"] == *rev && source.permits_record()
         });
-        if !usable {
-            job["result"] = json!({"records":[],"gaps":["Source permission changed. Review this stage as a gap or cancel it."]});
+        let input_ready = job["input_ready"] == true;
+        let run_released = job["run_released"] == true;
+        job["retryable"] = json!(usable && input_ready && !run_released);
+        job["restart_reason"] = if run_released {
+            json!("This run already has a release. Start a new run to publish this stage.")
+        } else if !usable {
+            json!("Source permissions changed. Start a new run with an approved source.")
+        } else if !input_ready {
+            json!("The VIN is no longer available. Start a new run and enter it again.")
+        } else {
+            Value::Null
+        };
+        if !job["result"].is_null() && job["status"] != "failed" && !usable {
+            job["result"] = unavailable_evidence(&job["result"]);
         }
-        job.as_object_mut()
-            .expect("job object")
-            .remove("source_revision");
+        let object = job.as_object_mut().expect("job object");
+        object.remove("source_revision");
+        object.remove("input_ready");
+        object.remove("run_released");
     }
     json!(jobs)
 }
@@ -504,7 +665,7 @@ async fn retry(
     Path((id, stage)): Path<(String, String)>,
 ) -> WebResult<StatusCode> {
     update_job(s,headers,id,stage,"retry_stage",
-        "UPDATE stage_jobs SET status='queued',lease=NULL,result=NULL,leased_at=NULL WHERE run_id=$1 AND stage=$2 AND status IN ('failed','canceled')").await
+        "UPDATE stage_jobs SET status='queued',lease=NULL,result=NULL,leased_at=NULL WHERE run_id=$1 AND stage=$2 AND status IN ('failed','canceled') AND (input->>'source_id'<>'vpic' OR length(input->>'vin')=17) AND NOT EXISTS (SELECT 1 FROM releases WHERE run_id=$1)").await
 }
 async fn update_job(
     s: Shared,
@@ -517,6 +678,10 @@ async fn update_job(
     let actor = write_access(&s, &headers, "operator").await?;
     let mut db = s.db.lock().await;
     let tx = db.transaction().await?;
+    if kind == "retry_stage" {
+        tx.query_opt("SELECT id FROM runs WHERE id=$1 FOR UPDATE", &[&id])
+            .await?;
+    }
     if tx.execute(sql, &[&id, &stage]).await? != 1 {
         return Err(Error::conflict(
             "The stage has moved. Refresh its current status.",
