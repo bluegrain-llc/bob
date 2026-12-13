@@ -40,6 +40,7 @@ import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** The real production bridge drives real native pages. No accessibility service or model is mocked in it. */
 @RunWith(AndroidJUnit4::class)
@@ -99,16 +100,21 @@ class UiFilesystemDeviceTest {
         while(!test() && SystemClock.uptimeMillis()<end) Thread.sleep(50)
         assertTrue(message, test())
     }
-    private fun fixture(socketListener: WebSocketListener? = null, test: (GarageAidPreferences,MainActivity) -> Unit) {
+    private fun fixture(socketListener: WebSocketListener? = null, failFirstUiProbe: Boolean = false,
+        test: (GarageAidPreferences, MainActivity) -> Unit) {
         val storage = context.getSharedPreferences("garageaid",Context.MODE_PRIVATE)
         val previous = storage.all.toMap()
         val previousRuntime = GarageAidRuntime.state.value
         var activity: MainActivity? = null
+        val firstProbe = AtomicBoolean(failFirstUiProbe)
         val server = MockWebServer().apply {
             dispatcher = object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest): MockResponse {
                     if (request.path == "/v1/socket" && socketListener != null) {
                         return MockResponse().withWebSocketUpgrade(socketListener)
+                    }
+                    if (request.path == "/v1/ui" && firstProbe.getAndSet(false)) {
+                        return MockResponse().setResponseCode(503)
                     }
                     return MockResponse().setHeader("Content-Type","application/json").setBody(when(request.path) {
                     "/v1/access" -> "{\"ai\":true,\"plan\":\"paid\"}"
@@ -133,7 +139,12 @@ class UiFilesystemDeviceTest {
             GarageAidRuntime.state.value = GarageAidState(needsResume=true)
             activity = instrumentation.startActivitySync(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as MainActivity
             await { UiFilesystem.summary(prefs).getString("current_path") == "/home" }
-            await { GarageAidRuntime.state.value.uiProtocolAvailable }
+            if (failFirstUiProbe) {
+                await { GarageAidRuntime.state.value.status.startsWith("UI assistance could not verify") }
+                assertFalse(GarageAidRuntime.state.value.uiProtocolAvailable)
+            } else {
+                await { GarageAidRuntime.state.value.uiProtocolAvailable }
+            }
             device.waitForIdle()
             test(prefs,activity)
         } finally {
@@ -343,6 +354,9 @@ class UiFilesystemDeviceTest {
         val ecus = entries(matches).filter { it.optBoolean("dynamic") }
         assertEquals(setOf("7E8","7E9"),ecus.map { it.getJSONObject("context").getString("ecu") }.toSet())
         assertTrue(ecus.all { it.getString("path").contains(id) && it.getJSONObject("context").getString("session_id") == id })
+        val signalDirectory = ecus.first().getString("path").substringBeforeLast('/')
+        val sessionDirectory = signalDirectory.substringBeforeLast('/')
+        assertTrue(entries(call(prefs, request("list", sessionDirectory))).any { it.getString("path") == signalDirectory })
         val opened = call(prefs,request("open",ecus.first().getString("path"),revision=matches.getString("revision")), "Open ${ecus.first().getString("name")}")
         assertTrue(opened.toString(),opened.getBoolean("opened"))
         assertNull("Discovering and opening metrics must never start acquisition",ObdMonitoringService.active.value)
@@ -640,7 +654,7 @@ class UiFilesystemDeviceTest {
                 webSocket.close(code, null)
             }
         }
-        fixture(listener) { prefs, activity ->
+        fixture(listener, failFirstUiProbe = true) { prefs, activity ->
             val service = Intent(context, GarageAidService::class.java)
             prefs.voiceProvider = VoiceProvider.GEMINI_LIVE
             instrumentation.runOnMainSync { prefs.appView = AppView.WORKSHOP }
@@ -652,18 +666,26 @@ class UiFilesystemDeviceTest {
                 val (socket, turn) = checkNotNull(turns.poll(12, TimeUnit.SECONDS)) {
                     GarageAidRuntime.state.value.status
                 }
-                assertEquals(startingRevision, turn.getJSONObject("device_context").getLong("app_view_revision"))
-                instrumentation.runOnMainSync {
-                    prefs.appView = AppView.PERSONAL
-                    prefs.appView = AppView.WORKSHOP
-                }
-                fun rejectDelayed(name: String, arguments: JSONObject) {
+                val deviceContext = turn.getJSONObject("device_context")
+                assertEquals(startingRevision, deviceContext.getLong("app_view_revision"))
+                assertTrue(deviceContext.getJSONObject("capabilities").getBoolean("ui_filesystem"))
+                fun sendAction(name: String, arguments: JSONObject): JSONObject {
                     val action = JSONObject().put("id", UUID.randomUUID().toString()).put("name", name)
                         .put("revision", turn.getLong("revision")).put("expires_at", System.currentTimeMillis() / 1000 + 30)
                         .put("arguments", arguments)
                     assertTrue(socket.send(JSONObject().put("type", "action").put("request_id", turn.getString("id"))
                         .put("action", action).toString()))
-                    val result = checkNotNull(receipts.poll(10, TimeUnit.SECONDS))
+                    return checkNotNull(receipts.poll(10, TimeUnit.SECONDS))
+                }
+                val home = sendAction("app.ui", request("list", "/home"))
+                assertEquals("/home", home.getString("current_path"))
+                assertTrue(entries(home).any { it.optBoolean("mounted") && it.optString("name") == "Cars" })
+                instrumentation.runOnMainSync {
+                    prefs.appView = AppView.PERSONAL
+                    prefs.appView = AppView.WORKSHOP
+                }
+                fun rejectDelayed(name: String, arguments: JSONObject) {
+                    val result = sendAction(name, arguments)
                     assertTrue(result.toString(), result.getString("error").startsWith("The app view changed."))
                 }
                 rejectDelayed("app.ui", request("open", "/clients"))

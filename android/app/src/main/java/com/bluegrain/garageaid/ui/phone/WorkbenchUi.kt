@@ -108,7 +108,7 @@ import java.util.UUID
         "entry-detail" -> "Work entry"
         else -> "Work entry"
     }
-    if(route.isNotEmpty()) UiLocation("${UiFilesystem.basePath()}/$route", routeTitle, when(route) {
+    if(route.isNotEmpty()) UiLocation("${LocalUiBasePath.current}/$route", routeTitle, when(route) {
         "client-form" -> "Edit a client's contact information. Save validates and keeps it on this phone."
         "client" -> "Review the selected client contact information. Linked cars and work history have separate destinations."
         "client-cars" -> "Review cars linked to the selected client."

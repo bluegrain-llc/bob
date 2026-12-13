@@ -366,6 +366,7 @@ internal data class RailAction(val id:String,@DrawableRes val icon:Int,val title
     val available = state.activity !in setOf(InteractionActivity.RECORDING, InteractionActivity.FINALIZING)
     val filtered = closed || query.isNotBlank()
     fun cancelCreation() { title = ""; creating = false }
+    if (creating) UiLocation("/library/conversations/new", "New dialog", "Name and create a new local conversation.")
     Column(Modifier.fillMaxSize()) {
         PageBar(if (creating) "New dialog" else "Conversations",
             if (creating) ::cancelCreation else onBack, onUp = if (creating) ::cancelCreation else null)

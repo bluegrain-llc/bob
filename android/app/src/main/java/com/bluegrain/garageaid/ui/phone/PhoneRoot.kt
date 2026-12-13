@@ -63,7 +63,9 @@ internal fun PhoneRoot(host: MainActivity) = with(host) {
             navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark },
         )
     }
-    GarageAidTheme(appearance) { GarageAidScreen() }
+    GarageAidTheme(appearance) {
+        CompositionLocalProvider(LocalUiBasePath provides uiBasePath()) { GarageAidScreen() }
+    }
 }
 
 @Composable

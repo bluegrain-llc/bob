@@ -197,13 +197,10 @@ class MainActivity : ComponentActivity() {
         listHeadsets()
         listCameras()
         refreshFiles()
-        UiFilesystem.attach(this, prefs.accountKey, {
-            if (showHelperSetup) "/setup" else if (page == "video-status") "/capture/video"
-            else UiCatalog.forRoute(page, setting)?.path ?: "/$page"
-        }, { target ->
+        UiFilesystem.attach(this, prefs.accountKey, ::uiBasePath) { target ->
             if(target.setting.isNotEmpty()) { setting = null; navigate("configuration"); setting = target.setting }
             else { setting = null; navigate(target.route) }
-        })
+        }
         // Rotation and background/foreground transitions attach to the same running service.
         if (initialLaunch) {
             initialLaunch = false
@@ -211,6 +208,12 @@ class MainActivity : ComponentActivity() {
             if (prefs.wanted && !state.running && selected.isNotEmpty() && !showHelperSetup && !state.needsResume) requestStart()
         }
     }
+    internal fun uiBasePath(): String = when {
+        showHelperSetup -> "/setup"
+        page == "video-status" -> "/capture/video"
+        else -> UiCatalog.forRoute(page, setting)?.path ?: "/home"
+    }
+
     override fun onPause() {
         UiFilesystem.detach(this)
         super.onPause()

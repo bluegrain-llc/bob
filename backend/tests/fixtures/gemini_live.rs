@@ -127,9 +127,23 @@ impl LiveProvider {
                         .as_array()
                         .unwrap()
                         .len(),
-                    9
+                    2
                 );
                 assert!(ui.to_string().len() < 3000);
+                if mode == "ui-filesystem-invalid" {
+                    ws_send(&mut socket,json!({"toolCall":{"functionCalls":[
+                        {"id":"invalid-open","name":"app_ui","args":{"operation":"open"}},
+                        {"id":"deferred-act","name":"app_ui","args":{"operation":"act","path":"/cars/save","action":"click"}}
+                    ]}})).await;
+                    let response = ws_event(&mut socket).await;
+                    let receipts = response["toolResponse"]["functionResponses"]
+                        .as_array()
+                        .unwrap();
+                    assert_eq!(receipts[0]["id"], "invalid-open");
+                    assert_eq!(receipts[0]["response"]["code"], "invalid_ui_tool");
+                    assert_eq!(receipts[1]["id"], "deferred-act");
+                    assert!(receipts[1]["response"]["error"].is_string());
+                }
                 if mode == "ui-filesystem-stale" {
                     ws_send(&mut socket,json!({"toolCall":{"functionCalls":[{"id":"stale-open","name":"app_ui","args":{"operation":"open","path":"/stale-definition"}}]}})).await;
                     let response = ws_event(&mut socket).await;
@@ -148,6 +162,11 @@ impl LiveProvider {
                         "app_ui"
                     };
                     let args = if name == "app_ui" {
+                        if mode == "ui-filesystem-invalid" {
+                            for key in ["search_by", "cursor", "limit"] {
+                                arguments.as_object_mut().unwrap().remove(key);
+                            }
+                        }
                         arguments
                     } else {
                         for key in ["search_by", "cursor", "limit"] {
@@ -659,6 +678,10 @@ async fn committed_settings_survive_live_disconnect_during_narration() {
 async fn ui_filesystem_live_voice_discovers_opens_points_and_edits_through_authenticated_receipts()
 {
     ui_filesystem_round_trip("ui-filesystem").await;
+}
+#[tokio::test]
+async fn ui_filesystem_live_recovers_from_invalid_and_batched_calls() {
+    ui_filesystem_round_trip("ui-filesystem-invalid").await;
 }
 #[tokio::test]
 async fn ui_filesystem_legacy_voice_fills_only_unused_discovery_arguments() {

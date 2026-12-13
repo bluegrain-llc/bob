@@ -116,7 +116,7 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
         section == "signals" -> "Signals"; section == "comparison" -> "Compare readings"; section == "coverage" -> "Coverage"
         section == "costs" -> "Running costs"; else -> "Saved reading"
     }
-    val uiBase = UiFilesystem.basePath()
+    val uiBase = LocalUiBasePath.current
     val recordPath = "$uiBase/records/${recordKey.orEmpty().replace(':','-')}/${section.ifBlank { "summary" }}"
     val uiPath = when {
         recordKey == null -> uiBase

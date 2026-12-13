@@ -248,7 +248,7 @@ import java.util.UUID
             knowledgeCar != null -> "Car knowledge"
             else -> "Cars"
         }
-        if (editing) UiLocation("${UiFilesystem.basePath()}/editor", title, "Edit the car profile. Saving validates the fields.")
+        if (editing) UiLocation("${LocalUiBasePath.current}/editor", title, "Edit the car profile. Saving validates the fields.")
         PageBar(title, ::back, onUp = if (editing || knowledgeId != null || busy) ::up else null)
         RecordListFilter("Filter cars", query.isNotBlank(), if (roster) ({ filtering = true }) else null)
         Column(Modifier.weight(1f).widthIn(max = RecordListWidth).fillMaxWidth().align(Alignment.CenterHorizontally)

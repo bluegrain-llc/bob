@@ -924,10 +924,14 @@ class GarageAidService : LifecycleService() {
         val cameras = cameraContext()
         val camera = cameras.getString("selected")
         val guide = ObdGuide.snapshot(prefs)
+        val account = library.accountKey
+        val uiAssistance = captureEnabled() && prefs.setupComplete && prefs.accountKey == account &&
+            (GarageAidRuntime.state.value.let { it.uiProtocolAvailable && it.uiProtocolAccount == account } ||
+                verifyUiProtocol(prefs, account, checkNotNull(backend)))
         return JSONObject().put("helper_name", prefs.helperName).put("cameras", cameras).put("obd", guide ?: ObdAssistant.status(this, prefs))
         .put("app_view_revision", prefs.appViewRevision)
         .put("app_ui", WorkbenchActions.context(this,prefs).put("filesystem",UiFilesystem.summary(prefs)))
-        .put("capabilities", JSONObject().put("ui_filesystem",captureEnabled() && prefs.setupComplete && GarageAidRuntime.state.value.uiProtocolAvailable && GarageAidRuntime.state.value.uiProtocolAccount == prefs.accountKey).put("workbench",captureEnabled()).put("workshop", captureEnabled() && AppViewPolicy.toolAllowed(prefs.appView, "workshop.query")).put("obd_guide", guide != null && interaction.mode == ListeningMode.AWAKE && recording == null).put("obd_telemetry", captureEnabled()).put("obd_evidence", captureEnabled()).put("car_knowledge", captureEnabled()).put("obd", interaction.mode == ListeningMode.AWAKE && recording == null).put("cameras", captureEnabled() && recording == null).put("capture_photo", captureEnabled() && recording == null)
+        .put("capabilities", JSONObject().put("ui_filesystem", uiAssistance).put("workbench",captureEnabled()).put("workshop", captureEnabled() && AppViewPolicy.toolAllowed(prefs.appView, "workshop.query")).put("obd_guide", guide != null && interaction.mode == ListeningMode.AWAKE && recording == null).put("obd_telemetry", captureEnabled()).put("obd_evidence", captureEnabled()).put("car_knowledge", captureEnabled()).put("obd", interaction.mode == ListeningMode.AWAKE && recording == null).put("cameras", captureEnabled() && recording == null).put("capture_photo", captureEnabled() && recording == null)
             .put("view_photo", captureEnabled() && photos.isNotEmpty())
             .put("video_start", captureEnabled() && recording == null && supportsVideo(camera))
             .put("video_stop", captureEnabled() && recording != null))

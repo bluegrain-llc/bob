@@ -153,6 +153,7 @@ internal fun RecordingStoragePage(prefs: GarageAidPreferences, back: () -> Unit,
     val revision = readinessRevision()
     var recheck by remember { mutableIntStateOf(0) }
     val space = remember(revision, recheck) { TaskReadiness.storage(context, prefs) }
+    UiLocation("/capture/recording-space", "Capture media", "Review available recording space before opening the video viewfinder.")
     WorkspacePage("Capture media", back) {
         Text("Free on this phone · ${space.available?.let(::storageSize) ?: "Unavailable"}")
         Text("Estimated space to record · ${recordingHeadroom(space.required)}")

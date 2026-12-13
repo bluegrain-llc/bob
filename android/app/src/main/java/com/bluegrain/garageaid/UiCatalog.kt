@@ -55,6 +55,15 @@ internal object UiCatalog {
     fun forRoute(route: String, setting: String? = null): UiPage? = if (setting != null)
         pages.firstOrNull { it.setting == setting && it.setting.isNotEmpty() }
         else pages.firstOrNull { it.route == (if (route == "activity-metrics") "metrics" else route) && it.route.isNotEmpty() }
+    fun navigationNames(page: UiPage): List<String> = listOf(page.name) + when (page.path) {
+        "/home" -> listOf("Home")
+        "/cars" -> listOf("Vehicles", "Car list")
+        "/settings" -> listOf("Configuration")
+        "/devices" -> listOf("Camera settings")
+        "/library/conversation" -> listOf("Current conversation")
+        else -> emptyList()
+    }
+
     fun validPath(path: String) = path.startsWith('/') && path.length <= 512 &&
         !path.contains("//") && path.split('/').none { it == "." || it == ".." } &&
         path.none { it.isISOControl() || it == '\\' }

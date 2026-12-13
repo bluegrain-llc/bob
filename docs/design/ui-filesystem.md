@@ -4,12 +4,14 @@ The assistant uses `app.ui` to discover and operate the native Android interface
 Its initial context contains only the current path, top-level directories and a
 short discovery hint. The tool schema contains operations, not a copy of the UI.
 
-Gemini Live receives the same compact `app_ui` parameter schema as the other
-typed providers when the client advertises this capability. Function responses
-retain the matching function name and call ID. Older unified provider calls may
-omit unused discovery fields; the backend fills those defaults before validating
-the request. It never invents a page target, action, current revision or missing
-text/numeric edit value. Both provider paths run through the same device receipts.
+Gemini Live receives a typed `app_ui` function. Operation and path are
+required. The backend defaults unused discovery fields and validates the
+operation before sending it to the phone. It requires a current revision and
+actual edit value where the operation needs them. Invalid arguments produce a
+function result so the assistant can recover within the same turn. If Gemini
+batches UI calls, only the first is considered for execution. Each deferred
+call receives a matching response instructing the assistant to continue with
+fresh discovery. All providers use the same authenticated device receipts.
 An unconfirmed UI action cannot receive a successful final confirmation. The
 backend returns the native failure and preserves earlier accepted work. Gemini
 speech after that failure is withheld until an action actually recovers, so an
@@ -53,7 +55,8 @@ editing; other domain actions retain their six-call limit.
 Native merged Compose semantics provide the current widgets and their original
 handlers, including dialogs and popup windows. Only the topmost owned native
 window accepts tool actions. Disabled and offscreen controls cannot be activated.
-Scrolling discovers lazy content. Password values are omitted. The app uses
+Scrolling discovers lazy content, including on pages where executing changes
+requires local consent. Password values are omitted. The app uses
 build-time server credentials. The bridge points to setup consent, permissions,
 uploads, destructive actions and other local confirmations for the user to
 review on the phone.
@@ -114,7 +117,7 @@ the Gemini live device-action round trip.
 Before publishing Android artifacts, the release workflow requires the configured
 authenticated backend to advertise protocol 1, `app.ui` and all six operations
 at `/v1/ui`. Deploy the compatible backend first. Native runtime readiness is
-verified for the active account; a failed probe gives a visible recovery message
-instead of advertising an unavailable tool. These checks prevent the covered
+verified for the active account. A failed startup probe gives a visible recovery
+message. The next ordinary turn rechecks availability if needed. These checks prevent the covered
 regressions; they do not establish that every future custom gesture or external
 Android screen is automatically operable.
