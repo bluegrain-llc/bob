@@ -21,9 +21,10 @@ same key; the signer fingerprint and 16 KB ELF/ZIP alignment are checked.
 Artifacts are retained for 14 days. A draft GitHub release is published only
 after all uploaded asset digests match the generated `SHA256SUMS`.
 
-Rerun a failed workflow to resume a draft for the same commit. A published
-release is never overwritten; make a new version/tag instead. Prerelease
-versions such as `0.8.1-rc.1` are published as GitHub prereleases.
+Use **Re-run all jobs** to resume a failed release for the same commit.
+Signing requires the release checks from the same attempt. A published release
+is never overwritten. Make a new version/tag instead. Prerelease versions such
+as `0.8.1-rc.1` are published as GitHub prereleases.
 
 To test signing without publishing, run **Actions → Signed release → Run
 workflow**, select `main` or a matching version tag, and leave **dry_run**
