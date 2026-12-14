@@ -46,6 +46,9 @@ class ObdSetupDeviceTest {
         bluetoothAccessIssue(TaskReadiness.bluetooth(context, ""), bluetoothRestricted(context))?.title
             ?: "Choose a Bluetooth adapter",
     )
+    private fun waitForDialog(title: String) {
+        assertNotNull("Missing confirmation: $title", freshSetupNode(device, By.text(title), 5_000))
+    }
     private fun recreate() {
         instrumentation.runOnMainSync {
             androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
@@ -297,8 +300,9 @@ class ObdSetupDeviceTest {
         assertNull(freshSetupNode(device, By.text("Bluetooth LE"), 300))
         repeat(4) { scrollPage(Direction.UP) }
         tap("Bluetooth")
+        bluetoothStep()
         assertEquals(DonglePage.DEVICES, DongleDraft.from(prefs.obdSetupDraft).page)
-        bluetoothStep(); shot("phone-access")
+        shot("phone-access")
         val beforeHelp = DongleDraft.from(prefs.obdSetupDraft)
         tap("Setup help"); find("A hand with this step"); tap("What do I do here?"); shot("local-help")
         assertEquals(beforeHelp, DongleDraft.from(prefs.obdSetupDraft))
@@ -312,7 +316,12 @@ class ObdSetupDeviceTest {
         tap("Use this network"); find("Add its network address")
         control("Adapter IPv4 address").text = "192.168.0.10"
         control("TCP port").text = "35001"
-        if (device.hasObject(By.pkg("com.google.android.inputmethod.latin"))) device.pressBack()
+        instrumentation.runOnMainSync {
+            val activity = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single()
+            context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                .hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+        }
         assertEquals("192.168.0.10", prefs.obdHost)
         assertEquals(35001, prefs.obdPort)
         recreate(); find("Add its network address")
@@ -392,7 +401,7 @@ class ObdSetupDeviceTest {
         tap("Register adapter"); tap("Bluetooth"); bluetoothStep()
         assertTrue(control("Talk").isEnabled)
         assertTrue(control("Delete registration for Bluetooth adapter").isEnabled)
-        tap("Delete registration for Bluetooth adapter"); find("Delete Bluetooth adapter?"); tap("Cancel")
+        tap("Delete registration for Bluetooth adapter"); waitForDialog("Delete Bluetooth adapter?"); tap("Cancel")
         bluetoothStep()
         device.pressBack(); device.pressBack(); find("Adapters")
         recreate(); find("Adapters"); find("Wi-Fi adapter"); find("Bluetooth adapter")
@@ -430,10 +439,11 @@ class ObdSetupDeviceTest {
         find("Couldn’t connect to the adapter")
         tap("Faulty adapter")
         tap("Delete registration for Faulty adapter")
-        find("Delete Faulty adapter?")
+        waitForDialog("Delete Faulty adapter?")
         tap("Cancel")
         assertEquals(failed, prefs.selectedWorkshopAdapter)
         tap("Delete registration for Faulty adapter")
+        waitForDialog("Delete Faulty adapter?")
         tap("Delete")
         find("Spare adapter")
         assertEquals(listOf(spare), prefs.workshopAdapters.map { it.id })

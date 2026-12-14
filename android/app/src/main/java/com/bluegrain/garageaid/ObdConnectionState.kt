@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -254,7 +255,19 @@ import org.json.JSONObject
         if (!ready || draft.transport == "udp" || ObdMonitoringService.sourceBusy) return
         operate("Checking the adapter connection…") {
             message("")
-            buildConnector(null, transportOnly = true, authorize = {}).open().use { /* The vehicle test sends diagnostic commands separately. */ }
+            try {
+                buildConnector(null, transportOnly = true, authorize = {}).open().use {
+                    // The vehicle test sends diagnostic commands separately.
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                currentCoroutineContext().ensureActive()
+                if (prefs.accountKey == account && prefs.obdScope == settingsScope) {
+                    linkCheck = AdapterLinkCheck.FAILED
+                    if (error is ObdTransportException) error.message?.let { message(it, error = true) }
+                }
+            }
         }
     }
 

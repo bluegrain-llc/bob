@@ -23,6 +23,8 @@ class ObdAdapterStatusTest {
 
         assertEquals(AdapterIssue.BLUETOOTH_OFF, issue(paired.copy(power = BluetoothPower.OFF)))
         assertEquals(AdapterIssue.BLUETOOTH_ACCESS, issue(paired.copy(power = BluetoothPower.PERMISSION_REQUIRED)))
+        assertEquals(AdapterIssue.BLUETOOTH_LOCATION_ACCESS, issue(paired.copy(scanPermission = false, locationEnabled = true)))
+        assertEquals(AdapterIssue.BLUETOOTH_LOCATION, issue(paired.copy(locationEnabled = false)))
         assertEquals(AdapterIssue.BLUETOOTH_RESTRICTED, issue(paired, restricted = true))
         assertEquals(AdapterIssue.NOT_PAIRED, issue(paired.copy(bond = BluetoothDevice.BOND_NONE)))
         assertEquals(AdapterIssue.PAIRING_UNKNOWN, issue(paired.copy(bond = BluetoothDevice.BOND_NONE), pending = true))
