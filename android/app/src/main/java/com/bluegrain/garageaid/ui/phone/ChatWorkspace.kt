@@ -161,7 +161,7 @@ private fun ChatMenu(
 }
 
 @Composable
-internal fun MainActivity.ChatWorkspace(state: GarageAidState, aiEnabled: Boolean) {
+internal fun MainActivity.ChatWorkspace(state: GarageAidState, aiEnabled: Boolean, viewRevision: Long) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().weight(1f)) {
             Box(Modifier.weight(1f)) {
@@ -172,7 +172,7 @@ internal fun MainActivity.ChatWorkspace(state: GarageAidState, aiEnabled: Boolea
                 placeholder = if (aiEnabled) "Ask GarageAid…" else "Enter a local command…",
                 chatLeading = {
                     if (aiEnabled) {
-                        ChatAttachmentMenu(state)
+                        ChatAttachmentMenu(state, viewRevision)
                     }
                 })
         }
@@ -180,9 +180,9 @@ internal fun MainActivity.ChatWorkspace(state: GarageAidState, aiEnabled: Boolea
 }
 
 @Composable
-private fun MainActivity.ChatAttachmentMenu(state: GarageAidState) {
+private fun MainActivity.ChatAttachmentMenu(state: GarageAidState, viewRevision: Long) {
     val enabled = !state.importingAttachments && state.activity == InteractionActivity.IDLE
-    var expanded by remember(prefs.accountKey, prefs.appViewRevision, state.selectedDialog, enabled) {
+    var expanded by remember(viewRevision, state.selectedDialog, enabled) {
         mutableStateOf(false)
     }
     Box {

@@ -195,7 +195,7 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                             else -> SettingSheet(key, state)
                         }
                     } else when(page.takeIf { AppViewPolicy.routeAllowed(currentView, it) }) {
-                        "chat" -> ChatWorkspace(state, aiEnabled)
+                        "chat" -> ChatWorkspace(state, aiEnabled, viewRevision)
                         "home" -> WorkbenchHome(prefs, currentView, ::navigate)
                         "clients", "worklog" -> WorkshopScreen(prefs, page, ::navigate, ::goBack) { workbenchTask = it }
                         "vehicles" -> key(currentView) {

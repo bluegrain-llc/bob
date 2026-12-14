@@ -198,7 +198,8 @@ class UiFilesystemDeviceTest {
             expect("/chat")
             tap(By.desc("Add attachment"))
             for (label in listOf("Attach a file", "Take a photo", "Take a video")) {
-                assertTrue("Missing $label in ${view.label}", device.hasObject(By.text(label).pkg(context.packageName)))
+                assertTrue("Missing $label in ${view.label}",
+                    device.wait(Until.hasObject(By.text(label).pkg(context.packageName)), 8_000))
             }
             device.pressBack()
             assertTrue(device.wait(Until.gone(By.text("Attach a file").pkg(context.packageName)), 5_000))
