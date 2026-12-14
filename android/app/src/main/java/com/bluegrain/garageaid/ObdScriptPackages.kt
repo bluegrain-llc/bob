@@ -11,7 +11,10 @@ import java.security.SecureRandom
 import java.time.Instant
 import java.util.Base64
 
-internal data class ObdSelectedScript(val bytes: ByteArray, val digest: String)
+internal data class ObdSelectedScript(val bytes: ByteArray, val digest: String,
+    val family: ObdAdapterFamily? = null) {
+    val bleMapping get() = family?.mapping
+}
 
 /** Trust/selection journal is a single atomic transaction, never reset on parse failure. */
 internal class ObdScriptPackages(private val context: Context) {
@@ -56,7 +59,7 @@ internal class ObdScriptPackages(private val context: Context) {
         require(!denied) { "OBD script withdrawn" }
         require(!Json.array(state["quarantined"]).contains(sourceDigest + ":" + BuildConfig.OBD_SCRIPT_HOST_SHA256)) { "OBD script quarantined" }
     }
-    fun selectedPayload(): ObdSelectedScript = synchronized(lock) {
+    fun selectedPayload(accept: (ObdSelectedScript) -> Boolean = { true }): ObdSelectedScript = synchronized(lock) {
         val state = load()
         if (state["staged"] != null && !ObdScriptProcesses.alive()) {
             if (state["staged"] != state["active"]) {
@@ -77,7 +80,8 @@ internal class ObdScriptPackages(private val context: Context) {
                 Trust.packagePayload(bytes, BuildConfig.VERSION_CODE, capabilities)
                 val source = Trust.sha(bytes)
                 checkAllowed(digest ?: source, source, newConnection = true)
-                return@synchronized ObdSelectedScript(bytes, digest ?: source)
+                val selection = ObdSelectedScript(bytes, digest ?: source, obdPackageFamily(bytes))
+                if (accept(selection)) return@synchronized selection
             } catch (error: Exception) {
                 if (digest == null) throw ObdTransportException("No authorized compatible OBD package: ${error.message}")
             }
@@ -133,6 +137,7 @@ internal class ObdScriptPackages(private val context: Context) {
             require(envelope.size == length && Trust.sha(envelope) == digest)
             val payload = root.verify(envelope, "PACKAGE", Trust.PACKAGE_LIMIT)
             val pack = Trust.packagePayload(payload, BuildConfig.VERSION_CODE, capabilities)
+            require(obdPackageFamily(payload)?.transport != "private_only") { "A private-only adapter fix cannot enter the shared catalog" }
             require(pack["id"] == "standard-elm" && pack["version"] == entry[if (candidate) "version" else "baseline_version"])
             val source = Trust.sha(payload)
             require(!root.denied(source))

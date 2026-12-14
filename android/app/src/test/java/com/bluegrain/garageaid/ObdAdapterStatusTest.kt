@@ -13,7 +13,9 @@ class ObdAdapterStatusTest {
         assertEquals("classic", ObdBluetoothDevice(address, "CX", true, BluetoothDevice.DEVICE_TYPE_CLASSIC).transport)
         assertEquals("ble", ObdBluetoothDevice(address, "ELM327", false, BluetoothDevice.DEVICE_TYPE_LE).transport)
         assertEquals("ble", ObdBluetoothDevice(address, "Adapter", false, BluetoothDevice.DEVICE_TYPE_DUAL, true).transport)
-        assertEquals(listOf("classic", "tcp", "usb"), DongleTransport.connectionChoices.map { it.id })
+        val choices = if (BuildConfig.OBD_TRIALS_ENABLED) listOf("classic", "tcp", "udp", "usb")
+            else listOf("classic", "tcp", "usb")
+        assertEquals(choices, DongleTransport.connectionChoices.map { it.id })
     }
 
     @Test fun bluetoothRecoveryReportsTheCurrentBlockBeforeALastFailure() {

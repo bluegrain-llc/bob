@@ -39,6 +39,7 @@ mod live_voice;
 pub use live_voice::verify_worker;
 mod model_output;
 mod module_reads;
+mod obd_adapter_setup;
 mod obd_investigations;
 mod vehicle_information;
 pub mod voice_metrics;
@@ -449,6 +450,12 @@ pub fn app_with_live_metrics(
         .route(
             "/v1/diagnostics/reports/{id}/trial",
             get(problem_reports::trial),
+        )
+        .route(
+            "/v1/diagnostics/reports/{id}/trial-result",
+            get(problem_reports::trial_archive)
+                .post(problem_reports::record_trial_result)
+                .layer(DefaultBodyLimit::max(192 * 1024)),
         )
         .route(
             "/v1/diagnostics/reports/{id}/outcomes",

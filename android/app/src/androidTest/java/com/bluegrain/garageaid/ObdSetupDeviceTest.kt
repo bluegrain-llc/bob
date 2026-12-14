@@ -88,7 +88,10 @@ class ObdSetupDeviceTest {
         device.takeScreenshot(File(context.getExternalFilesDir(null), "dongle-$variant-$name.png"))
         device.dumpWindowHierarchy(File(context.getExternalFilesDir(null), "dongle-$variant-$name.xml"))
     }
-    private fun fixture(test: (GarageAidPreferences, android.app.Activity, okhttp3.mockwebserver.MockWebServer) -> Unit) {
+    private fun fixture(
+        openDefaultAdapter: Boolean = true,
+        test: (GarageAidPreferences, android.app.Activity, okhttp3.mockwebserver.MockWebServer) -> Unit,
+    ) {
         val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
         val before = storage.all.toMap(); val runtime = GarageAidRuntime.state.value
         val automation = androidx.test.uiautomator.Configurator.getInstance()
@@ -117,9 +120,13 @@ class ObdSetupDeviceTest {
             ObdCaptureStore(context, prefs.accountKey).saveVehicles(listOf(car)); prefs.workingVehicleId = car.id
             GarageAidRuntime.state.value = GarageAidState(needsResume = true)
             val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("obd"))
-            find("Adapter")
-            try { test(prefs, activity, server) } catch (e: Throwable) { shot("failure"); throw e }
+            try {
+                if (openDefaultAdapter) {
+                    GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("obd"))
+                    find("Adapter")
+                }
+                test(prefs, activity, server)
+            } catch (e: Throwable) { shot("failure"); throw e }
             assertFalse("Setup must not start voice or camera", GarageAidRuntime.state.value.running)
             assertEquals("camera:0", prefs.configuredCamera)
         } finally {
@@ -493,6 +500,98 @@ class ObdSetupDeviceTest {
         recreate(); find("Test vehicle connection again")
         assertNull(freshSetupNode(device, By.text("Retry snapshot"), 300)); shot("changed-adapter-scrolled")
         assertEquals(saved.toString(), store.load()!!.toString()); assertNoSideEffectRequests(backend)
+    }
+
+    @Test fun guidedAdapterSetupPersonal() = guidedAdapterSetup(AppView.PERSONAL)
+
+    @Test fun guidedAdapterSetupWorkshop() = guidedAdapterSetup(AppView.WORKSHOP)
+
+    @Test fun recoveredAdapterCompletesGuidedSetupPersonal() = guidedAdapterSetup(AppView.PERSONAL, recovers = true)
+
+    @Test fun recoveredAdapterCompletesGuidedSetupWorkshop() = guidedAdapterSetup(AppView.WORKSHOP, recovers = true)
+
+    private fun guidedAdapterSetup(view: AppView, recovers: Boolean = false) = fixture(openDefaultAdapter = false) { prefs, _, backend ->
+        org.junit.Assume.assumeTrue(BuildConfig.OBD_TRIALS_ENABLED)
+        val offlinePort = ServerSocket(0).use { it.localPort }
+        prefs.appView = view
+        if (view == AppView.WORKSHOP) prefs.registerWorkshopAdapter("Adapter setup fixture")
+        prefs.applyObdConnection(DongleDraft(transport = "tcp", adapter = "Adapter setup fixture",
+            host = "127.0.0.1", port = offlinePort.toString(), wifiAcknowledged = true))
+        recreate()
+        instrumentation.runOnMainSync {
+            val resumed = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single() as MainActivity
+            resumed.navigate("obd")
+        }
+        if (view == AppView.WORKSHOP) {
+            find("Adapters")
+            tap("Adapter setup fixture")
+        } else find("Adapter setup fixture")
+        tap("Check adapter connection")
+        find("Set up this adapter")
+        tap("Set up this adapter")
+        find("Collect setup evidence")
+        assertNoSideEffectRequests(backend)
+        if (!recovers) shot("guided-check-${view.name.lowercase()}")
+        if (recovers) {
+            ServerSocket(offlinePort).use { socket ->
+                val commands = Collections.synchronizedList(mutableListOf<String>())
+                val executor = Executors.newSingleThreadExecutor()
+                val server = executor.submit {
+                    socket.accept().use { client ->
+                        val input = client.getInputStream()
+                        val output = client.getOutputStream()
+                        while (true) {
+                            val command = StringBuilder()
+                            var byte = input.read()
+                            while (byte != -1 && byte != '\r'.code) {
+                                command.append(byte.toChar())
+                                byte = input.read()
+                            }
+                            if (byte == -1) break
+                            commands += command.toString()
+                            val reply = when (commands.last()) {
+                                "ATDPN" -> "A6"
+                                "0100" -> "7E8 06 41 00 00 10 00 00"
+                                else -> "OK"
+                            }
+                            output.write("$reply\r>".toByteArray(Charsets.US_ASCII))
+                            output.flush()
+                        }
+                    }
+                }
+                try {
+                    tap("Collect setup evidence")
+                    find("Test vehicle connection")
+                    server.get(5, java.util.concurrent.TimeUnit.SECONDS)
+                    assertEquals(1, commands.count { it == "0100" })
+                    assertTrue(ObdReportStore(context, prefs.accountKey).reports().isEmpty())
+                    assertNoSideEffectRequests(backend)
+                } finally {
+                    server.cancel(true)
+                    executor.shutdownNow()
+                }
+            }
+            return@fixture
+        }
+        tap("Collect setup evidence")
+        find("Review setup evidence")
+        find("Send setup evidence")
+        assertNoSideEffectRequests(backend)
+        val report = ObdReportStore(context, prefs.accountKey).reports().single()
+        assertTrue(report.isNull("capture"))
+        assertTrue(report.getJSONObject("investigation").has("setup"))
+        assertFalse(report.toString().contains("Toyota-Camry"))
+        assertFalse(report.toString().contains("127.0.0.1"))
+        tap("View what will be sent")
+        find("Android access")
+        find("View technical details")
+        shot("guided-evidence-${view.name.lowercase()}")
+        device.pressBack()
+        find("Set up this adapter")
+        tap("Set up this adapter")
+        find("Send setup evidence")
+        assertNoSideEffectRequests(backend)
     }
 
     @Test fun explicitVehicleTestFailedSnapshotRecoveryAndUploadRemainSeparateAndExplicit() = fixture { prefs, _, backend ->

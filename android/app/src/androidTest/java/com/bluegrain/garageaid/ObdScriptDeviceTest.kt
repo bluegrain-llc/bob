@@ -76,6 +76,32 @@ class ObdScriptDeviceTest {
         try { assertEquals(6, link.initialize(mutableListOf()).first); assertTrue(configured) }
         finally { link.close(); withTimeout(5000) { while (ObdScriptProcesses.alive()) delay(20) } }
     }
+    @Test fun failedTransportOpenLeavesTheBridgeAvailableForAnotherExplicitCheck() = runBlocking(Dispatchers.IO) {
+        withTimeout(5000) { while (ObdScriptProcesses.alive()) delay(20) }
+        val packages = ObdScriptPackages(context)
+        val baseline = packages.selectedPayload()
+        var attempted = 0
+        val disconnected = object : ObdConnector {
+            override val description = "Synthetic disconnected Bluetooth adapter"
+            override val transport = "ble.gatt"
+            override suspend fun open(): ObdLink {
+                attempted++
+                throw ObdTransportException("Bluetooth connect timed out")
+            }
+        }
+        val commandLink = ObdScriptConnector(context, disconnected, baseline).open() as ObdCommandLink
+        try {
+            val trace = mutableListOf<ObdSetupEvent>()
+            val failure = runCatching { commandLink.initialize(trace) }.exceptionOrNull()
+            assertTrue(failure is ObdTransportException)
+            assertTrue(trace.isEmpty())
+            assertEquals(1, attempted)
+        } finally {
+            commandLink.close()
+            withTimeout(5000) { while (ObdScriptProcesses.alive()) delay(20) }
+        }
+        assertEquals(baseline.digest, packages.selectedPayload().digest)
+    }
     @Test fun cancellingAcceptedReadKeepsPrefixAndNeverReplaysCommand() = runBlocking(Dispatchers.IO) {
         withTimeout(5000) { while (ObdScriptProcesses.alive()) delay(20) }
         val commands = mutableListOf<String>(); val partial = CompletableDeferred<Unit>(); var closed = false

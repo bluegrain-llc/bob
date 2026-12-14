@@ -20,8 +20,15 @@ internal interface ObdCommandLink : ObdLink {
     suspend fun exchange(command: String, timeoutMillis: Long): String
 }
 
+internal class ObdScriptRuntimeException : IOException(MESSAGE) {
+    companion object {
+        const val MESSAGE = "The adapter software stopped. Run a fresh setup check. If it happens again, update GarageAid."
+    }
+}
+
 internal class ObdScriptConnector(private val context: Context, private val native: ObdConnector,
     private val selection: ObdSelectedScript, override val transport: String? = native.transport,
+    private val observeBle: (List<Map<String, Any?>>) -> Unit = {},
     private val authorize: () -> Unit = {}) : ObdConnector {
     private val packageBytes = selection.bytes
     private val digest = MessageDigest.getInstance("SHA-256").digest(packageBytes).joinToString("") { "%02x".format(it) }
@@ -31,14 +38,15 @@ internal class ObdScriptConnector(private val context: Context, private val nati
         val manifest = com.bluegrain.obdscript.Trust.packagePayload(packageBytes, BuildConfig.VERSION_CODE, ObdScriptPackages.capabilities)
         require(transport == null || Json.array(manifest["supported_transports"]).contains(transport)) { "Script does not support selected transport" }
         authorize()
-        return ObdScriptLink(context.applicationContext, native, packageBytes, digest, selection.digest, transport, authorize).also { it.bind() }
+        return ObdScriptLink(context.applicationContext, native, packageBytes, digest, selection.digest, transport, observeBle, authorize).also { it.bind() }
     }
 }
 
 /** One connection, one generation, no reconnect/retry. Cancellation closes before unbinding. */
 internal class ObdScriptLink(private val context: Context, private val connector: ObdConnector,
     private val payload: ByteArray, private val digest: String, private val packageDigest: String,
-    private val transport: String?, private val authorize: () -> Unit) : ObdCommandLink {
+    private val transport: String?, private val observeBle: (List<Map<String, Any?>>) -> Unit,
+    private val authorize: () -> Unit) : ObdCommandLink {
     private val generation = System.nanoTime()
     private val stopped = AtomicBoolean()
     private val signals = Channel<String>(32)
@@ -83,24 +91,27 @@ internal class ObdScriptLink(private val context: Context, private val connector
             val service = IObdScriptRuntime.Stub.asInterface(binder)
             runtime = service; connected.complete(service)
         }
-        override fun onServiceDisconnected(name: ComponentName) { fail("Script process disconnected") }
-        override fun onBindingDied(name: ComponentName) { fail("Script process died") }
-        override fun onNullBinding(name: ComponentName) { fail("Script binding unavailable") }
+        override fun onServiceDisconnected(name: ComponentName) { fail() }
+        override fun onBindingDied(name: ComponentName) { fail() }
+        override fun onNullBinding(name: ComponentName) { fail() }
     }
     private val callback = object : IObdScriptCallback.Stub() {
         override fun onActions(gen: Long, actions: String) {
             if (gen != generation || stopped.get()) return
-            if (actions.toByteArray().size > 32768 || !signals.trySend(actions).isSuccess) fail("Script event queue overflow")
+            if (actions.toByteArray().size > 32768 || !signals.trySend(actions).isSuccess) fail()
         }
         override fun onFailure(gen: Long, reason: String) {
             if (gen == generation && !stopped.get()) {
-                if (reason in setOf("script_failed", "script_watchdog")) runCatching { ObdScriptPackages(context).quarantine(digest) }
-                fail("Script stopped: ${reason.take(64)}")
+                if (reason in setOf("startup_failed", "script_failed", "script_watchdog"))
+                    runCatching { ObdScriptPackages(context).quarantine(digest) }
+                fail()
             }
         }
     }
-    private fun fail(message: String) {
-        signals.close(ObdTransportException(message)); connected.completeExceptionally(ObdTransportException(message))
+    private fun fail() {
+        val error = ObdScriptRuntimeException()
+        signals.close(error)
+        connected.completeExceptionally(error)
         runCatching { link?.close() }
     }
     suspend fun bind() {
@@ -109,14 +120,15 @@ internal class ObdScriptLink(private val context: Context, private val connector
             bound = context.bindIsolatedService(Intent(context, ObdScriptService::class.java), Context.BIND_AUTO_CREATE,
                 "obd" + UUID.randomUUID().toString().replace("-", ""), context.mainExecutor, connection)
             check(bound) { "Script service could not bind" }
-            val remote = withTimeout(5000) { connected.await() }
+            val remote = withTimeoutOrNull(5000) { connected.await() } ?: throw ObdScriptRuntimeException()
             val file = AppCache.createTemporaryFile(context.cacheDir, "obd-script-", ".json")
             try {
                 file.outputStream().use { it.write(payload); it.fd.sync() }
                 ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
                     remote.start(fd, digest, generation, callback)
                 }
-                withTimeout(5000) { check(signals.receive() == "[]") }
+                val started = withTimeoutOrNull(5000) { signals.receive() }
+                if (started != "[]") throw ObdScriptRuntimeException()
             } finally { AppCache.release(file) }
         } catch (error: Throwable) { close(); throw error }
     }
@@ -155,7 +167,9 @@ internal class ObdScriptLink(private val context: Context, private val connector
                                 }
                                 link = opened
                             }
-                            (opened as? ObdConfigurableLink)?.let { event["services"] = it.services() }
+                            (opened as? ObdConfigurableLink)?.let {
+                                event["services"] = it.services().also(observeBle)
+                            }
                         }
                         "configure" -> {
                             require(args.size == 2 && initializing && !configured && setupWire.isEmpty())

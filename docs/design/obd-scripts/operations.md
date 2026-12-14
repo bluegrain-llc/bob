@@ -57,3 +57,58 @@ Renew unchanged catalog selections every six hours; health checks fail below 12 
    dongle combination before requesting a shared release. Treat the reporting
    phone's comparison as case evidence and use the existing signed lab and
    staged rollout gates for wider release.
+
+## Guided adapter setup qualification
+
+Build the separate qualification APK against the test backend with
+`-PgarageaidObdQualification=true -PgarageaidObdScripts=true`. Pass the
+test installation's signed public root as
+`-PgarageaidObdQualificationRoot=/path/to/root.gaobd`. This option never embeds
+a private key and is available only for the qualification debug APK.
+
+Use the private diagnostics database and keep an exact baseline payload
+archive indexed by its source SHA-256. Run the bridge tooling on the test
+backend on a recurring schedule:
+
+1. Run `tooling/guided_repair.py draft --data … --baselines …` in the
+   worker with the repair model credentials. The model chooses a structured
+   repair from the properties observed on the selected adapter. It receives
+   neither raw replies nor account or vehicle records.
+2. Run `tooling/guided_repair.py validate --data … --baselines …
+   --reviewed-fixtures …` without model or signing credentials. The validator
+   builds the candidate from fixed change templates, checks the observed
+   hardware, replays the case and runs the standard regressions. An early BLE
+   mapping failure requires a reviewed continuation with the same service
+   inventory. An early ELM failure requires every received exchange to match
+   the reviewed continuation. Keep raw case evidence private.
+3. Run `tooling/sign_guided_trials.py --data … --baselines …
+   --reviewed-fixtures … --root … --key … --origin … --ledger …` in the
+   isolated signing environment. Provide a consistent SQLite backup if the
+   signer uses a separate host. The signer reads the queue, rebuilds the
+   approved candidate and repeats qualification before signing the exact
+   digest. Give the backend read access to the private origin through its
+   service group. Use a setgid origin directory and keep the issuance ledger
+   outside that origin. If issuance is interrupted after the ledger is written,
+   verify and publish those exact ledger bytes if the trial is still valid
+   and its absence was caused by the interruption. Removing a trial from the
+   origin withdraws it. The signer does not recreate a previously issued grant.
+4. Open **Set up this adapter** at the connection failure. Check access and
+   pairing explicitly, collect and review setup evidence, and send it. Leave
+   the same adapter on the same vehicle during **Test fix**. The app resumes
+   case polling when it regains internet access and verifies the trial before
+   offering the test. A passing comparison can be sent twice safely. The app
+   reads back the private archive receipt before offering **Use this fix**.
+
+The first physical run uses the owner's unknown dongle and a known-good
+control. Record the unknown dongle's transport and native support, the
+reproducible failure, signed trial digest, ECU support reply and archive
+receipt. An emulator or replay result does not qualify hardware.
+
+For shared release, keep independent hardware qualification, signed-install
+smoke and staged promotion. A family-scoped BLE candidate includes signed
+family metadata and requires a host with family matching. The host checks
+the exact GATT inventory and the unique supported notification and
+acknowledged-write characteristics before using that candidate. A generic
+ELM banner or USB serial descriptor cannot identify a firmware family across
+installations. Those repairs remain private. Verify reuse from a second
+installation through the signed catalog after reviewed promotion.

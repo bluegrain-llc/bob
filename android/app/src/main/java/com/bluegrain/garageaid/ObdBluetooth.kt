@@ -134,7 +134,8 @@ internal object ObdBluetooth {
 
 @SuppressLint("MissingPermission")
 internal class ObdBluetoothConnector(private val context: Context, private val address: String, private val ble: Boolean,
-    private val bleProfile: ObdDriverProfile? = null, private val scriptDiscovery: Boolean = false) : ObdConnector {
+    private val bleProfile: ObdDriverProfile? = null, private val scriptDiscovery: Boolean = false,
+    private val expectedMapping: ObdBleMapping? = null) : ObdConnector {
     override val transport get() = if (ble) "ble.gatt" else "classic.spp"
     override val description = if (ble) "User-selected ${bleProfile?.label ?: "OBDLink CX BLE FFF0"} profile, unverified" else "User-selected ELM-compatible Bluetooth Classic SPP profile, unverified"
     override val protocols get() = if (ble) bleProfile?.protocols ?: (3..9) else 1..9
@@ -144,7 +145,7 @@ internal class ObdBluetoothConnector(private val context: Context, private val a
         adapter.cancelDiscovery()
         val device = adapter.getRemoteDevice(address)
         if (ble) {
-            val link = ObdGattLink(AndroidObdGattDriver(context, device, bleProfile))
+            val link = ObdGattLink(AndroidObdGattDriver(context, device, bleProfile, expectedMapping))
             try { link.connect(scriptDiscovery); link } catch (error: Throwable) { link.close(); throw error }
         } else {
             if (device.type == BluetoothDevice.DEVICE_TYPE_LE) throw ObdTransportException("This is a BLE device. Select the supported BLE profile instead")
@@ -160,7 +161,7 @@ internal class ObdBluetoothConnector(private val context: Context, private val a
 
 @SuppressLint("MissingPermission")
 private class AndroidObdGattDriver(private val context: Context, private val device: BluetoothDevice,
-    private val profile: ObdDriverProfile?) : ObdGattDriver {
+    private val profile: ObdDriverProfile?, private val expectedMapping: ObdBleMapping?) : ObdGattDriver {
     override var desiredMtu = 23; private set
     override var packetBytes = 20; private set
     override fun requestMtu() = gatt?.requestMtu(desiredMtu) == true
@@ -174,17 +175,22 @@ private class AndroidObdGattDriver(private val context: Context, private val dev
     override fun select(options: Map<String, Any?>) {
         require(options.keys == setOf("service_uuid", "notify_uuid", "write_uuid", "notify_mode", "write_mode", "mtu"))
         fun uuid(key: String): String = (options[key] as String).also { require(it.length == 36 && UUID.fromString(it).toString() == it) }
-        require(uuid("service_uuid") == serviceId && uuid("notify_uuid") == notifyId && uuid("write_uuid") == writeId) {
+        val standard = ObdBleMapping(profile?.service ?: ObdCxProfile.SERVICE,
+            profile?.notify ?: ObdCxProfile.NOTIFY, profile?.write ?: ObdCxProfile.WRITE)
+        val requested = ObdBleMapping(uuid("service_uuid"), uuid("notify_uuid"), uuid("write_uuid"))
+        require(requested == standard || requested == expectedMapping && obdBleMapping(services()) == requested) {
             "BLE characteristics must match the reviewed adapter profile"
         }
         require(options["notify_mode"] == "notification" && options["write_mode"] == "acknowledged") {
             "BLE write mode must match the reviewed adapter profile"
         }
+        mapping = requested
         desiredMtu = com.bluegrain.obdscript.Json.integer(options["mtu"]).also { require(it in 23..517) }.toInt()
     }
-    private val serviceId get() = profile?.service ?: ObdCxProfile.SERVICE
-    private val notifyId get() = profile?.notify ?: ObdCxProfile.NOTIFY
-    private val writeId get() = profile?.write ?: ObdCxProfile.WRITE
+    private var mapping: ObdBleMapping? = null
+    private val serviceId get() = mapping?.service ?: profile?.service ?: ObdCxProfile.SERVICE
+    private val notifyId get() = mapping?.notify ?: profile?.notify ?: ObdCxProfile.NOTIFY
+    private val writeId get() = mapping?.write ?: profile?.write ?: ObdCxProfile.WRITE
     override val pipe = ObdBytePipe()
     override val events = ObdGattEvents()
     private var gatt: BluetoothGatt? = null

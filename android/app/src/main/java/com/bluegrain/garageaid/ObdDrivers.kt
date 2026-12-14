@@ -19,19 +19,20 @@ internal object ObdDrivers {
     }
     fun connector(context: Context, target: ObdDriverTarget, catalog: ObdDriverCatalog = catalog(context),
         adapterDigest: String? = null, scriptOverride: ObdSelectedScript? = null, transportOnly: Boolean = false,
-        authorize: () -> Unit = {}): ObdConnector {
+        observeBle: (List<Map<String, Any?>>) -> Unit = {}, authorize: () -> Unit = {}): ObdConnector {
         val profile = catalog.profile(target.profileId)
-        val engine = when (profile.engine) {
+        fun engine(mapping: ObdBleMapping? = null): ObdConnector = when (profile.engine) {
             "tcp_elm" -> ObdTcpConnector(target.host, target.port) { socket, address -> wifiNetwork(context, address)?.bindSocket(socket) }
             "udp_elm" -> {
                 check(BuildConfig.OBD_TRIALS_ENABLED) { "The WiCAN PRO UDP transport requires a qualification build" }
                 ObdUdpConnector(target.host, target.port) { socket, address -> wifiNetwork(context, address)?.bindSocket(socket) }
             }
             "classic_spp_elm" -> ObdBluetoothConnector(context, target.address, false)
-            "ble_uart_elm" -> ObdBluetoothConnector(context, target.address, true, profile, BuildConfig.OBD_SCRIPTS_ENABLED && !transportOnly)
+            "ble_uart_elm" -> ObdBluetoothConnector(context, target.address, true, profile, BuildConfig.OBD_SCRIPTS_ENABLED && !transportOnly, mapping)
             "ftdi_elm" -> ObdUsb.connector(context, requireNotNull(target.usb), target.baud)
             else -> throw ObdTransportException("Unsupported OBD engine")
         }
+        val engine = engine()
         return object : ObdConnector {
             override val transport = when (profile.engine) { "tcp_elm" -> "wifi.tcp"; "udp_elm" -> "wifi.udp"; "classic_spp_elm" -> "classic.spp"; "ble_uart_elm" -> "ble.gatt"; else -> "usb.serial" }
             override val phoneBluetooth = if (context.usesPhoneActivities() && transport in setOf("classic.spp", "ble.gatt"))
@@ -52,8 +53,31 @@ internal object ObdDrivers {
                 val trials = if (BuildConfig.OBD_TRIALS_ENABLED && scriptOverride == null && adapterDigest != null)
                     ObdTrialStore(context, owner) else null
                 val trial = adapterDigest?.let { trials?.active(prefs.deviceId, it) }
-                val payload = scriptOverride ?: trial?.selection ?: ObdScriptPackages(context).selectedPayload()
-                val bridge = ObdScriptConnector(context, engine, payload, transport) {
+                val packages = ObdScriptPackages(context)
+                var inventory: List<Map<String, Any?>>? = null
+                val payload = scriptOverride ?: trial?.selection ?: run {
+                    val preferred = packages.selectedPayload()
+                    if (preferred.family == null) preferred
+                    else {
+                        if (transport == "ble.gatt" && preferred.family.transport == "ble") {
+                            authorize()
+                            // Identify the family from GATT descriptors before applying any settings.
+                            inventory = try { engine.open().use { (it as ObdConfigurableLink).services() } }
+                            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                            catch (_: java.io.IOException) { null }
+                        }
+                        packages.selectedPayload { candidate ->
+                            candidate.family == null || inventory?.let { candidate.family.matches(transport, it) } == true
+                        }
+                    }
+                }
+                val native = if (payload.bleMapping == null) engine else engine(payload.bleMapping)
+                val bridge = ObdScriptConnector(context, native, payload, transport, { services ->
+                    observeBle(services)
+                    if (payload.family?.transport == "ble") {
+                        check(payload.family.matches(transport, services)) { "Bluetooth adapter family changed" }
+                    }
+                }) {
                     authorize()
                     if (trial != null) {
                         check(prefs.accountKey == owner && prefs.obdScope == scope &&
@@ -69,7 +93,7 @@ internal object ObdDrivers {
     }
 
     @Suppress("DEPRECATION")
-    private fun wifiNetwork(context: Context, address: InetAddress): Network? {
+    internal fun wifiNetwork(context: Context, address: InetAddress): Network? {
         if (BuildConfig.DEBUG && address.isLoopbackAddress) return null // Local ELM fixture.
         require(!address.isMulticastAddress && !address.isAnyLocalAddress && (address.address[0].toInt() and 255) < 224)
         val connectivity = context.getSystemService(ConnectivityManager::class.java)

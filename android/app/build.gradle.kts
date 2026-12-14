@@ -10,6 +10,12 @@ val garageaid = Properties().apply {
         ?: rootProject.file("bob.properties")
     file.takeIf { it.exists() }?.reader(Charsets.UTF_8)?.use { load(it) }
 }
+val obdQualification = providers.gradleProperty("garageaidObdQualification").orNull == "true"
+val obdQualificationRoot = providers.gradleProperty("garageaidObdQualificationRoot").orNull
+check(obdQualificationRoot == null || obdQualification &&
+    providers.gradleProperty("garageaidObdScripts").orNull == "true") {
+    "A test OBD root requires the qualification application with scripts enabled"
+}
 val distributionBuild = providers.gradleProperty("garageaidDistribution").orNull == "true"
 val deployment = providers.gradleProperty("garageaidEnvironment").orElse("local").get()
 check(deployment in setOf("local", "prod", "testenv")) { "Choose prod or testenv with garageaidEnvironment" }
@@ -62,6 +68,9 @@ val obdReaderHash = obdFingerprint(listOf("android/app/src/main/java/com/bluegra
 val obdSourceHash = MessageDigest.getInstance("SHA-256").digest(rootProject.file("../diagnostics/standard-core-reviews.json").readBytes())
     .joinToString("") { "%02x".format(it) }
 val obdScriptHostHash = obdFingerprint(listOf("android/obd-script-lock.json",
+    "android/app/src/main/java/com/bluegrain/garageaid/ObdAdapterSetup.kt",
+    "android/app/src/main/java/com/bluegrain/garageaid/ObdBluetooth.kt",
+    "android/app/src/main/java/com/bluegrain/garageaid/ObdDrivers.kt",
     "android/app/src/main/java/com/bluegrain/garageaid/ObdScriptLink.kt",
     "android/app/src/main/java/com/bluegrain/garageaid/ObdScriptReadPolicy.kt",
     "android/app/src/main/java/com/bluegrain/garageaid/ObdScriptPackages.kt",
@@ -72,19 +81,19 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = if (deployment == "testenv") "com.bluegrain.garageaid.testenv" else "com.bluegrain.garageaid"
-        if (providers.gradleProperty("garageaidObdQualification").orNull == "true") applicationId = "com.bluegrain.garageaid.obdqualification"
+        if (obdQualification) applicationId = "com.bluegrain.garageaid.obdqualification"
         minSdk = 30
         targetSdk = 36
         buildConfigField("String", "OBD_READER_SHA256", "\"$obdReaderHash\"")
         buildConfigField("String", "OBD_SOURCE_REVIEW_SHA256", "\"$obdSourceHash\"")
         buildConfigField("String", "OBD_SCRIPT_HOST_SHA256", "\"$obdScriptHostHash\"")
-        versionCode = 50
-        versionName = "0.11.16"
+        versionCode = 51
+        versionName = "0.11.17"
         // Parked until explicitly re-enabled in source; no runtime setting enables it.
         buildConfigField("boolean", "HEADSET_ENABLED", "false")
         buildConfigField("boolean", "OBD_SCRIPTS_ENABLED", (providers.gradleProperty("garageaidObdScripts").orNull == "true").toString())
         buildConfigField("boolean", "OBD_TRIALS_ENABLED",
-            (providers.gradleProperty("garageaidObdQualification").orNull == "true" &&
+            (obdQualification &&
                 providers.gradleProperty("garageaidObdScripts").orNull == "true").toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "DEFAULT_SERVER_URL", configString("serverUrl"))
@@ -160,3 +169,26 @@ val verifyUiCatalog by tasks.registering(Exec::class) {
     commandLine("python3", "scripts/ui_catalog.py", "--check")
 }
 tasks.named("preBuild").configure { dependsOn(verifyUiCatalog) }
+
+abstract class StageObdQualificationRoot : DefaultTask() {
+    @get:InputFile abstract val rootFile: RegularFileProperty
+    @get:OutputDirectory abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun stage() {
+        rootFile.get().asFile.copyTo(assets.file("obd/scripts/root.gaobd").get().asFile, overwrite = true)
+    }
+}
+
+// A separately supplied public test root is packaged only in the qualification debug APK.
+if (obdQualificationRoot != null) {
+    val input = rootProject.file(obdQualificationRoot)
+    check(input.isFile && input.length() in 1..65536) { "Provide a signed public OBD qualification root" }
+    val stageObdQualificationRoot = tasks.register<StageObdQualificationRoot>("stageObdQualificationRoot") {
+        rootFile.set(input)
+        assets.set(layout.buildDirectory.dir("generated/obd-qualification-assets"))
+    }
+    androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(stageObdQualificationRoot, StageObdQualificationRoot::assets)
+    }
+}

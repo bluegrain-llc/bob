@@ -45,6 +45,7 @@ internal fun obdConnectionInvestigation(prefs: GarageAidPreferences, connection:
         usb != null && usb.profile == null -> "unidentified"
         draft.transport == "usb" && connection.selectedUsb != null -> if (connection.usbAllowed) "granted" else "denied"
         draft.bluetooth && connection.phone.power == BluetoothPower.PERMISSION_REQUIRED -> "denied"
+        draft.bluetooth && connection.phone.power == BluetoothPower.ON && BluetoothReadiness.validAddress(draft.address) -> "granted"
         draft.bluetooth && !BluetoothReadiness.validAddress(draft.address) -> "unidentified"
         else -> "unknown"
     }
