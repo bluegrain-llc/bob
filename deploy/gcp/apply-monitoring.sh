@@ -33,6 +33,32 @@ if [[ -z $policy ]]; then
         --policy-from-file="$files/live-voice-availability.json"
 else
     [[ $policy != *$'\n'* ]]
-    gcloud monitoring policies update "$policy" --project="$project" --fields=conditions,combiner \
-        --policy-from-file="$files/live-voice-availability.json"
+    python3 - "$policy" "$files/live-voice-availability.json" <<'PY'
+import json
+import subprocess
+import sys
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+name, config = sys.argv[1:]
+policy = json.loads(Path(config).read_text())
+token = subprocess.check_output(["gcloud", "auth", "print-access-token"], text=True).strip()
+url = f"https://monitoring.googleapis.com/v3/{name}"
+headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+with urlopen(Request(url, headers=headers), timeout=30) as response:
+    current = json.load(response)
+existing_names = {condition["displayName"]: condition["name"] for condition in current["conditions"]}
+for condition in policy["conditions"]:
+    if condition["displayName"] in existing_names:
+        condition["name"] = existing_names[condition["displayName"]]
+policy["name"] = name
+request = Request(
+    url + "?updateMask=conditions,combiner",
+    data=json.dumps(policy).encode(),
+    headers=headers,
+    method="PATCH",
+)
+with urlopen(request, timeout=30) as response:
+    print(f'Updated alerting policy {json.load(response)["name"]}')
+PY
 fi
