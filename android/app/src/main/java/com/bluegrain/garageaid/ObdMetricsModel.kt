@@ -24,23 +24,50 @@ internal data class ObdMetricTrace(val request: String, val ecu: String) {
 }
 internal data class ObdMetricValue(val row: JSONObject?, val value: Double?, val label: String)
 
-internal class ObdMetricView(view: JSONObject, layouts: List<ObdMetricLayout>) {
-    private val group = view.optString("signal_group").removePrefix("${UiCatalog.METRICS} · ")
-    private val page = ObdMetricPage.entries.firstOrNull {
-        it.label == group || (it == ObdMetricPage.FUEL && group == "Fuel / air")
-    }
-    val layout = layouts.firstOrNull { it.name == group }
-    val title = layout?.name ?: page?.label ?: UiCatalog.METRICS
-    val format = view.optString("format")
-    val before = ObdTelemetryActions.before(view)
-    val selected = view.optLong("selected_seq")
-    private val requests = view.optJSONArray("requests")?.let { requests ->
-        ObdMetricsModel.selection((0 until requests.length()).map { requests.getString(it) })
-    }.orEmpty()
+internal data class ObdMetricPanel(
+    val id: String, val title: String, val requests: List<String>,
+    val page: ObdMetricPage? = null, val layout: ObdMetricLayout? = null,
+) {
+    fun showsGraph(request: String, graphs: Set<String>) = request in (layout?.graphs ?: graphs)
 
-    fun requests(rows: List<JSONObject>): List<String> = requests.ifEmpty {
-        ObdMetricsModel.selection(rows.map { it.optString("request") })
-            .ifEmpty { layout?.requests ?: page?.requests.orEmpty() }
+    fun traces(order: List<String>, rows: List<JSONObject>, support: Map<String, Map<String, Boolean?>>,
+        cursor: JSONObject?, includeUnobserved: Boolean = false): List<ObdMetricTrace> {
+        val observed = rows.map { it.optString("request") }.toSet()
+        val available = order.filter { request ->
+            includeUnobserved || request in observed || support[request]?.values?.any { it == true } == true
+        }
+        return ObdMetricsModel.previewTraces(available, rows, support, cursor)
+    }
+
+    companion object {
+        fun all(layouts: List<ObdMetricLayout>): List<ObdMetricPanel> =
+            ObdMetricPage.entries.map { ObdMetricPanel(it.name, it.label, it.requests, page = it) } +
+                layouts.map { ObdMetricPanel(it.id, it.name, it.requests, layout = it) }
+
+        fun explicit(view: JSONObject, panels: List<ObdMetricPanel>): ObdMetricPanel? {
+            val id = view.optString("panel_id")
+            if (id.isNotEmpty()) return panels.firstOrNull { it.id == id }
+            val legacy = view.optString("signal_group").removePrefix("${UiCatalog.METRICS} · ")
+            val title = if (legacy == "Fuel / air") ObdMetricPage.FUEL.label else legacy
+            return panels.firstOrNull { it.title == title }
+        }
+
+        fun matching(view: JSONObject, rows: List<JSONObject>, panels: List<ObdMetricPanel>): List<ObdMetricPanel> {
+            explicit(view, panels)?.let { return listOf(it) }
+            if (view.optString("panel_id").isNotEmpty()) return emptyList()
+            val requests = view.optJSONArray("requests")
+            val requested = (0 until (requests?.length() ?: 0)).mapNotNull { requests?.optString(it) }
+            val remaining = ObdMetricsModel.selection(requested.ifEmpty { rows.map { it.optString("request") } }).toMutableSet()
+            return buildList {
+                while (remaining.isNotEmpty()) {
+                    val panel = panels.maxByOrNull { definition -> definition.requests.count { it in remaining } } ?: break
+                    if (!remaining.removeAll(panel.requests.toSet())) break
+                    add(panel)
+                }
+            }
+        }
+
+        fun isMetricLens(lens: ObdLens) = lens in setOf(ObdLens.OVERVIEW, ObdLens.SIGNALS, ObdLens.COMPARE)
     }
 }
 
@@ -123,6 +150,15 @@ internal object ObdMetricsModel {
     }
     fun observations(rows: List<JSONObject>, trace: ObdMetricTrace) = rows.filter {
         it.optString("request") == trace.request && (it.isNull("ecu") || it.optString("ecu") == trace.ecu)
+    }
+    fun comparisonPairs(earlier: List<JSONObject>, rows: List<JSONObject>, cursor: JSONObject?, held: Boolean):
+        Map<String, Pair<JSONObject, JSONObject>> {
+        if (held || earlier.isEmpty()) return emptyMap()
+        val cutoff = cursor?.optLong("seq") ?: Long.MAX_VALUE
+        val at = cursor?.let(::time) ?: Long.MAX_VALUE
+        return ObdEvidenceComparison.pairs(earlier, rows.filter {
+            it.optLong("seq") <= cutoff && (time(it) ?: Long.MAX_VALUE) <= at
+        }).associateBy { (_, current) -> "${current.optString("request")}:${current.optString("ecu")}" }
     }
     fun current(trace: ObdMetricTrace, rows: List<JSONObject>, cursor: JSONObject?, held: Boolean,
         support: Map<String, Map<String, Boolean?>>): ObdMetricValue {

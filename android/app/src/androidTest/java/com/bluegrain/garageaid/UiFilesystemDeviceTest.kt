@@ -354,14 +354,28 @@ class UiFilesystemDeviceTest {
         }
         ObdMetricPreferences(context,prefs.accountKey).saveSession(id)
         assertTrue(call(prefs,request("open","/diagnostics/metrics")).getBoolean("opened"))
-        await { entries(call(prefs,request("search","/diagnostics/metrics",query="Engine speed",by="name"))).count { it.optBoolean("dynamic") } >= 2 }
-        val matches = call(prefs,request("search","/diagnostics/metrics",query="Engine speed",by="name"))
-        val ecus = entries(matches).filter { it.optBoolean("dynamic") }
+        val panelPath = "/diagnostics/metrics/panels"
+        await { entries(call(prefs, request("list", "/diagnostics/metrics"))).any { it.getString("path") == panelPath } }
+        val panels = call(prefs, request("list", panelPath))
+        val warmup = entries(panels).single { it.getString("name") == "Warm-up" }
+        assertEquals("WARMUP", warmup.getJSONObject("context").getString("panel_id"))
+        assertFalse(entries(call(prefs, request("search", "/diagnostics/metrics", query = "Engine speed", by = "name")))
+            .any { it.optBoolean("dynamic") || it.getString("type") == "metric_definition" })
+        val panelResult = call(prefs, request("open", warmup.getString("path"), revision = panels.getString("revision")), "Open Warm-up")
+        assertTrue(panelResult.toString(), panelResult.getBoolean("opened"))
+        val search = request("search", "/diagnostics/metrics", query = "Engine speed", by = "name")
+        fun readings(matches: JSONObject) = entries(matches).filter {
+            it.optBoolean("dynamic") && it.getString("name") == "Engine speed"
+        }
+        await { readings(call(prefs, search)).size == 2 }
+        val matches = call(prefs, search)
+        val ecus = readings(matches)
         assertEquals(setOf("7E8","7E9"),ecus.map { it.getJSONObject("context").getString("ecu") }.toSet())
-        assertTrue(ecus.all { it.getString("path").contains(id) && it.getJSONObject("context").getString("session_id") == id })
+        assertEquals(setOf(id), ecus.map { it.getJSONObject("context").getString("session_id") }.toSet())
         val signalDirectory = ecus.first().getString("path").substringBeforeLast('/')
-        val sessionDirectory = signalDirectory.substringBeforeLast('/')
-        assertTrue(entries(call(prefs, request("list", sessionDirectory))).any { it.getString("path") == signalDirectory })
+        val panelDirectory = signalDirectory.substringBeforeLast('/')
+        assertEquals("/diagnostics/metrics/sessions/$id/panels/WARMUP", panelDirectory)
+        assertTrue(entries(call(prefs, request("list", panelDirectory))).any { it.getString("path") == signalDirectory })
         val opened = call(prefs,request("open",ecus.first().getString("path"),revision=matches.getString("revision")), "Open ${ecus.first().getString("name")}")
         assertTrue(opened.toString(),opened.getBoolean("opened"))
         assertNull("Discovering and opening metrics must never start acquisition",ObdMonitoringService.active.value)

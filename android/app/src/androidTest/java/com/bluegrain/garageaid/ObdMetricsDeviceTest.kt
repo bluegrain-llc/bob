@@ -45,27 +45,35 @@ class ObdMetricsDeviceTest {
             val dialog = LocalLibrary(context, prefs).use { it.newSession("Compact metrics fixture").id }
             prefs.selectedDialog = dialog
             val firstSampleTime = Instant.now().minusSeconds(182)
-            ObdTelemetry(context, prefs.accountKey).use { store ->
+            val choices = ObdMetricPreferences(context, prefs.accountKey)
+            val layout = ObdMetricLayout(java.util.UUID.randomUUID().toString(), "Road test", listOf("010C", "010B"))
+            choices.saveLayouts(listOf(layout))
+            choices.saveGraphs(setOf("0106"))
+            val session = ObdTelemetry(context, prefs.accountKey).use { store ->
                 val session = store.create(dialog)
                 store.append(session, JSONObject().put("request", "0100").put("status", "support_evidence")
                     .put("observed_at", firstSampleTime.minusSeconds(2).toString()).put("protocol", 6).put("segment", 1)
-                    .put("raw_reply", "7E8 06 41 00 05 00 00 00").put("origin", "simulator"))
+                    .put("raw_reply", "7E8 06 41 00 15 30 00 00").put("origin", "simulator"))
                 for ((request, status) in listOf("0107" to "unsupported_or_unknown", "0108" to "interrupted")) {
                     val failure = metricSample(request, null, firstSampleTime.minusSeconds(1), 1).put("status", status)
                     failure.remove("reading")
                     store.append(session, failure)
                 }
+                store.append(session, metricSample("010C", 844.0, firstSampleTime, 1))
+                store.append(session, metricSample("010B", 34.0, firstSampleTime, 1))
+                store.append(session, metricSample("0104", 19.2, firstSampleTime, 1))
                 val older = metricSample("0106", 3.0, firstSampleTime, 1)
                 older.getJSONObject("reading").put("source_review_required", true)
                 store.append(session, older)
                 store.append(session, metricSample("0106", 8.0, firstSampleTime.plusSeconds(1), 1))
                 store.state(session, "complete")
-                store.view(dialog, session, "summary", listOf("0106"))
+                store.view(dialog, session, "summary", listOf("0106", "0107", "0108", "010C", "010B", "0104"))
                 store.focus(store.view(dialog, session, "graph", listOf("0106", "0107", "0108"))
-                    .put("signal_group", "Fuel / air").put("selected_seq", 4L).put("cutoff_seq", 5L))
+                    .put("signal_group", "Fuel / air").put("selected_seq", 7L).put("cutoff_seq", 8L))
                 val other = store.create(dialog)
                 store.append(other, metricSample("010C", 2000.0, Instant.now(), 1))
                 store.state(other, "complete")
+                session
             }
             GarageAidRuntime.state.value = GarageAidState(needsResume = true)
             activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -79,9 +87,9 @@ class ObdMetricsDeviceTest {
             val graph = By.descStartsWith("Short-term fuel trim bank 1 time graph")
             assertTrue(device.wait(Until.hasObject(open), 12000))
             assertTrue(device.wait(Until.hasObject(graph), 5000))
-            assertEquals(2, device.findObjects(By.descStartsWith("Metric widget ")).size)
             assertFalse(device.hasObject(By.text("Long-term fuel trim bank 1")))
-            assertTrue(device.hasObject(By.text("Short-term fuel trim bank 2")))
+            assertTrue("Visible metrics: " + device.findObjects(By.descStartsWith("Metric widget ")).map { it.contentDescription },
+                device.hasObject(By.desc("Metric widget Short-term fuel trim bank 2")))
             assertFalse(device.hasObject(By.text("OBD readings")))
             assertFalse(device.hasObject(By.text("Owner")))
             assertFalse(device.hasObject(By.text("Earlier readings")))
@@ -95,13 +103,42 @@ class ObdMetricsDeviceTest {
             val timestamp = DateTimeFormatter.ofPattern("MMM d · HH:mm:ss")
                 .withZone(ZoneId.systemDefault()).format(firstSampleTime)
             assertFalse(device.hasObject(By.text(timestamp)))
+            val graphTimestamp = DateTimeFormatter.ofPattern("HH:mm:ss")
+                .withZone(ZoneId.systemDefault()).format(firstSampleTime)
+            assertFalse(device.hasObject(By.text(graphTimestamp)))
             assertNotNull(device.findObject(By.text("3.0")))
+            val ecu = By.text("ECU 7E8")
+            val help = By.desc("Graph help for Short-term fuel trim bank 1")
+            assertFalse(device.hasObject(ecu))
+            assertFalse(device.hasObject(By.descContains("ECU 7E8")))
+            device.findObject(help).click()
+            assertTrue(device.wait(Until.hasObject(ecu), 5000))
+            device.findObject(By.text("Close")).click()
+            assertTrue(device.wait(Until.gone(ecu), 5000))
+            val fourth = By.desc("Metric widget Calculated load")
+            if (!device.hasObject(fourth)) {
+                val scrollable = device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }
+                scrollable?.scroll(androidx.test.uiautomator.Direction.DOWN, 0.35f)
+            }
+            assertTrue(device.wait(Until.hasObject(fourth), 5000))
+            if (!device.hasObject(open)) {
+                val scrollable = device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }
+                scrollable?.scroll(androidx.test.uiautomator.Direction.UP, 0.35f)
+                assertTrue(device.wait(Until.hasObject(open), 5000))
+            }
             device.findObject(open).click()
-            val full = By.desc("Inspect Short-term fuel trim bank 1 ECU 7E8")
+            val full = By.desc("Inspect Short-term fuel trim bank 1")
             assertTrue(device.wait(Until.hasObject(full), 12000))
             assertTrue(device.hasObject(By.text("Fuel & air")))
             assertTrue(device.hasObject(graph))
+            assertTrue(device.hasObject(By.text(graphTimestamp)))
             assertTrue(device.hasObject(sourceWarning))
+            assertFalse(device.hasObject(ecu))
+            assertFalse(device.hasObject(By.descContains("ECU 7E8")))
+            device.findObject(help).click()
+            assertTrue(device.wait(Until.hasObject(ecu), 5000))
+            device.findObject(By.text("Close")).click()
+            assertTrue(device.wait(Until.gone(ecu), 5000))
             assertFalse(device.hasObject(By.descStartsWith("Inspect Engine speed")))
             val back = By.desc("Back")
             assertTrue(device.wait(Until.hasObject(back), 5000))
@@ -112,6 +149,43 @@ class ObdMetricsDeviceTest {
             device.pressBack()
             assertTrue(device.wait(Until.hasObject(open), 12000))
             assertTrue(device.hasObject(By.text("3.0")))
+            ObdTelemetry(context, prefs.accountKey).use { store ->
+                val named = store.views(dialog).first { it.optString("signal_group") == "Fuel / air" }
+                val current = store.views(dialog).first { view ->
+                    view.getString("session_id") == named.getString("session_id") && view.optString("format") == "summary"
+                }
+                store.focus(current)
+            }
+            assertTrue(device.wait(Until.hasObject(By.text("8.0")), 12000))
+            assertTrue(device.hasObject(open))
+            val warmup = By.desc("Open Warm-up")
+            if (!device.hasObject(warmup)) {
+                val x = device.displayWidth / 2
+                device.swipe(x, device.displayHeight * 80 / 100, x, device.displayHeight / 3, 24)
+                device.waitForIdle()
+                if (android.os.Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
+            }
+            assertTrue(device.wait(Until.hasObject(warmup), 5000))
+            assertFalse(device.hasObject(By.desc("Open Signals")))
+            assertFalse(device.hasObject(By.desc("Open Metrics")))
+            val shown = kotlinx.coroutines.runBlocking {
+                ObdTelemetryActions.execute(context, prefs, dialog, "obd.present", JSONObject()
+                    .put("session_id", session).put("requests", JSONObject.NULL).put("format", "graph")
+                    .put("focus", JSONObject().put("panel_id", layout.id)))
+            }
+            assertEquals(layout.id, shown.getJSONObject("view").getString("panel_id"))
+            val visible = shown.getJSONObject("data")
+            assertEquals("Road test", visible.getJSONArray("panels").getJSONObject(0).getString("title"))
+            assertFalse(SavedReadingsModel.rows(visible.getJSONArray("samples")).any { it.optString("request") == "0106" })
+            val custom = By.desc("Open Road test")
+            assertTrue(device.wait(Until.hasObject(custom), 12000))
+            assertFalse(device.hasObject(open))
+            assertTrue(device.hasObject(By.text("34")))
+            assertFalse(device.hasObject(By.descStartsWith("Engine speed time graph")))
+            device.findObject(custom).click()
+            assertTrue(device.wait(Until.hasObject(By.desc("Inspect Engine speed")), 12000))
+            assertTrue(device.hasObject(By.text("Road test")))
+            assertFalse(device.hasObject(By.descStartsWith("Inspect Short-term fuel trim bank 1")))
         } finally {
             activity?.let { instrumentation.runOnMainSync { it.finish() } }
             val edit = settings.edit().clear()
@@ -287,7 +361,7 @@ class ObdMetricsDeviceTest {
             assertFalse(choices.layouts().any { it.name == "Airflow check" })
             assertEquals(selected, choices.selection())
             click(By.desc("My metrics"))
-            val engineMode = By.desc("Display mode for Engine speed ECU 7E8")
+            val engineMode = By.desc("Display mode for Engine speed")
             await { device.hasObject(engineMode) }
             assertFalse(device.hasObject(By.desc("Start OBD recording")))
             assertFalse(device.hasObject(By.textStartsWith("Current · PID")))
@@ -337,7 +411,7 @@ class ObdMetricsDeviceTest {
             await { "010F" in choices.layouts().single().requests }
             assertEquals(selected, choices.selection())
             assertEquals(0,fake.commands.get())
-            click(By.desc("Inspect Engine speed ECU 7E8"))
+            click(By.desc("Inspect Engine speed"))
             val slider = find(By.desc("Shared metric time cursor"))
             assertNotNull(slider)
             val bounds = slider.visibleBounds
@@ -393,7 +467,7 @@ class ObdMetricsDeviceTest {
                 if (name == "warmup") device.pressBack() else click(By.text("Close"))
                 await { !device.hasObject(By.textStartsWith(help)) }
             }
-            click(By.desc("Inspect Control module voltage ECU 7E8"))
+            click(By.desc("Inspect Control module voltage"))
             assertTrue(device.wait(Until.hasObject(By.desc("Shared metric time cursor")),5000))
             capture("detail")
             device.pressBack()
@@ -448,20 +522,25 @@ class ObdMetricsDeviceTest {
             val stopped = fake.commands.get(); Thread.sleep(1200)
             assertEquals("Stop must end acquisition",stopped,fake.commands.get())
             assertNull(fake.failure)
-            // Explicit retained-session links bypass the menu and keep inspection access.
+            // A retained-session link selects a source. The same Metrics menu selects its panel.
             instrumentation.runOnMainSync { GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("diagnostics")) }
             await { device.hasObject(By.text("Saved readings")) }
             capture("diagnostics")
             instrumentation.runOnMainSync { GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("obd-metrics:$id")) }
+            await { device.hasObject(By.desc("Warm-up")) }
+            assertFalse(device.hasObject(By.descStartsWith("Metric widget ")))
+            click(By.desc("Warm-up"))
             await { device.hasObject(By.textContains("Viewing saved data")) }
-            find(By.desc("Inspect Engine speed ECU 7E8"))
+            find(By.desc("Inspect Engine speed"))
             capture("history")
+            device.pressBack()
+            await { device.hasObject(By.desc("Warm-up")) }
             device.pressBack()
             await { device.hasObject(By.text("Saved readings")) }
             instrumentation.runOnMainSync { GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("obd-metrics:$id")) }
-            await { device.hasObject(By.textContains("Viewing saved data")) }
+            await { device.hasObject(By.desc("Warm-up")) }
             click(By.desc("Back").pkg(context.packageName))
-            await { device.hasObject(By.text("Warm-up")) }
+            await { device.hasObject(By.text("Saved readings")) }
             assertFalse(device.hasObject(By.descStartsWith("Metric widget ")))
             assertEquals("Opening retained history must not acquire",stopped,fake.commands.get())
         } catch(error: Throwable) {

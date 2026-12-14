@@ -369,17 +369,9 @@ internal object UiFilesystem {
                         .put("dynamic", true).put("context", entry.state)
                 }
         }
-        // Cold search can find a metric before its page is mounted. This is a definition,
-        // never a claim that an ECU supports it or that a reading has been acquired.
-        val metricDefinitions = listOf(JSONObject().put("path","/diagnostics/metrics/signals").put("name","Metric definitions")
-            .put("type","directory").put("description","Search candidate metrics by name or PID. Inspect a session for support and exact ECU traces.")) + ObdPlan.metrics.map { metric ->
-            JSONObject().put("path","/diagnostics/metrics/signals/${metric.request}").put("name",metric.name)
-                .put("type","metric_definition").put("description","${metric.name}, PID ${metric.request}, in ${ObdMetricsModel.unit(metric.request)}. Open metrics and inspect the selected session for ECU-specific support and readings.")
-                .put("request",metric.request).put("mounted",false).put("open_path","/diagnostics/metrics").put("availability","unknown_until_session_inspected")
-        }
         val live = now.widgets.map { JSONObject(it.json.toString()).put("mounted", true) }
         val entries = linkedMapOf<String, JSONObject>()
-        for (entry in dynamic + mounted + directories + live + metricDefinitions + availableDefinitions +
+        for (entry in dynamic + mounted + directories + live + availableDefinitions +
             if (operation == "search" || operation == "read") remembered.values else emptyList()) {
             entries.putIfAbsent(entry.getString("path"), entry)
         }

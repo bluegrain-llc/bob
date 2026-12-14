@@ -20,16 +20,18 @@ restores the full list. Criteria and list position survive record inspection.
 No current-car picker or acquisition control appears in this workspace.
 
 Each record carries its original car, collection time and ECU context through
-fault evidence, freeze frames, readiness, signals, comparisons, coverage and
+fault evidence, freeze frames, readiness, Metrics panels, comparisons, coverage and
 running costs. Original replies can be expanded. Unknown values and incomplete
 replies never establish zero faults, completed monitors or zero cost. Simulator
-observations are labeled. Recording signal windows are bounded to 600 retained
+observations are labeled. Metrics opens the same built-in and custom panels
+with the selected record as their source. Recording windows are bounded to 600 retained
 samples, with earlier/latest navigation; decoder disagreements hold values.
 
 Comparisons require an earlier record of the same type and original car.
 Unassigned records are not paired automatically. Decoded request, ECU, protocol,
 decoder version and units must match; differing operating conditions prevent a
-numerical difference from establishing repair improvement.
+numerical difference from establishing repair improvement. Compatible pairs
+appear with the corresponding measurements in the same Metrics panels.
 
 Browsing never starts collection, opens an adapter or uploads evidence. Sending
 one selected snapshot requires explicit confirmation identifying the car,

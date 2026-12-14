@@ -51,5 +51,7 @@ internal class ObdMetricPreferences(context: Context, account: String) {
     }
     fun lastSession() = data.getString("session", "").orEmpty()
     fun saveSession(id: String) { data.edit().putString("session", id).apply() }
-    fun context(): JSONObject = JSONObject().put("ordered_requests",JSONArray(selection())).put("graph_requests",JSONArray(graphs().toList()))
+    fun context(): JSONObject = JSONObject().put("panels", JSONArray(ObdMetricPanel.all(layouts()).map {
+        JSONObject().put("id", it.id).put("title", it.title).put("requests", JSONArray(it.requests))
+    }))
 }

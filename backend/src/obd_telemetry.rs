@@ -18,6 +18,7 @@ struct ToolArguments {
 #[serde(deny_unknown_fields)]
 struct ViewFocus {
     lens: Option<String>,
+    panel_id: Option<String>,
     audience: Option<String>,
     before_seq: Option<u64>,
     selected_seq: Option<u64>,
@@ -58,6 +59,10 @@ pub(super) fn validate_tool(name: &str, args: &Value) -> Result<(), ApiError> {
                     "COVERAGE",
                 ]
                 .contains(&lens)
+            })
+            || focus.panel_id.as_deref().is_some_and(|id| {
+                !["WARMUP", "FUEL", "ELECTRICAL", "migrated"].contains(&id)
+                    && Uuid::parse_str(id).is_err()
             })
             || focus
                 .audience
@@ -730,8 +735,11 @@ mod tests {
         present["focus"] = json!({"lens":"COMPARE","audience":"mechanic","before_seq":0,"selected_seq":10,"comparison_session":Uuid::new_v4()});
         assert!(validate_tool("obd.present", &present).is_ok());
         assert!(validate_tool("obd.read", &present).is_err());
+        present["focus"]["panel_id"] = json!("WARMUP");
+        assert!(validate_tool("obd.present", &present).is_ok());
         for focus in [
             json!({"lens":"invented"}),
+            json!({"panel_id":"summary"}),
             json!({"audience":"expert"}),
             json!({"selected_seq":-1}),
             json!({"before_seq":true}),

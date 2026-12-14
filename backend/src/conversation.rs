@@ -1056,6 +1056,9 @@ async fn run_turn_inner(
                 || output.tool == "obd.present"
                     && args["focus"].is_object()
                     && b.device_context["capabilities"]["obd_evidence"] != true
+                || output.tool == "obd.present"
+                    && args["focus"]["panel_id"].is_string()
+                    && b.device_context["capabilities"]["obd_metric_panels"] != true
                 || output.tool == "cameras.inspect"
                     && b.device_context["vision"]["supported"] == false
             {

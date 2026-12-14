@@ -64,7 +64,7 @@
     {
       "source": "ui/phone/ObdDataView.kt",
       "page": "/diagnostics",
-      "widgets": 3
+      "widgets": 4
     },
     {
       "source": "ui/phone/ObdDongleSetup.kt",
@@ -74,7 +74,7 @@
     {
       "source": "ui/phone/ObdEvidence.kt",
       "page": "/diagnostics/saved-readings",
-      "widgets": 26
+      "widgets": 16
     },
     {
       "source": "ui/phone/ObdGraphHelp.kt",
@@ -84,7 +84,7 @@
     {
       "source": "ui/phone/ObdMetricsWorkspace.kt",
       "page": "/diagnostics/metrics",
-      "widgets": 50
+      "widgets": 51
     },
     {
       "source": "ui/phone/ObdObservations.kt",
@@ -134,7 +134,7 @@
     {
       "source": "ui/phone/SavedReadingsWorkspace.kt",
       "page": "/diagnostics/saved-readings",
-      "widgets": 41
+      "widgets": 36
     },
     {
       "source": "ui/phone/SettingsUi.kt",
@@ -239,7 +239,7 @@
     {
       "source": "ui/tablet/ObdDataView.kt",
       "page": "/diagnostics",
-      "widgets": 3
+      "widgets": 4
     },
     {
       "source": "ui/tablet/ObdDongleSetup.kt",
@@ -249,7 +249,7 @@
     {
       "source": "ui/tablet/ObdEvidence.kt",
       "page": "/diagnostics/saved-readings",
-      "widgets": 26
+      "widgets": 16
     },
     {
       "source": "ui/tablet/ObdGraphHelp.kt",
@@ -259,7 +259,7 @@
     {
       "source": "ui/tablet/ObdMetricsWorkspace.kt",
       "page": "/diagnostics/metrics",
-      "widgets": 50
+      "widgets": 51
     },
     {
       "source": "ui/tablet/ObdObservations.kt",
@@ -299,7 +299,7 @@
     {
       "source": "ui/tablet/SavedReadingsWorkspace.kt",
       "page": "/diagnostics/saved-readings",
-      "widgets": 41
+      "widgets": 36
     },
     {
       "source": "ui/tablet/SettingsUi.kt",
@@ -2039,6 +2039,19 @@
       "family": "phone"
     },
     {
+      "path": "/diagnostics/definitions/phone/conversationreadingcard/operating-conditions-have-not-been-matched~2188343bc5fb",
+      "name": "Operating conditions have not been matched.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Operating conditions have not been matched.. Native text in ConversationReadingCard; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics",
+      "mounted": false,
+      "source": "ui/phone/ObdDataView.kt",
+      "definition_id": "2188343bc5fb",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
       "path": "/diagnostics/adapter/definitions/phone/donglescaffold/help~176f20059866",
       "name": "Help",
       "type": "definition",
@@ -2637,45 +2650,6 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/phone/obdevidencesummary/what-did-the-car-report~10f0035fe5cb",
-      "name": "What did the car report?",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "What did the car report?. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/phone/ObdEvidence.kt",
-      "definition_id": "10f0035fe5cb",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/phone/obdevidencesummary/a-separate-snapshot-is-saved-for-this-car-fault-and-readiness-evidence~640fd06c0b1b",
-      "name": "A separate snapshot is saved for this car. Fault and readiness evidence use that snapshot; they are not refreshed by continuous monitoring.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "A separate snapshot is saved for this car. Fault and readiness evidence use that snapshot; they are not refreshed by continuous monitoring.. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/phone/ObdEvidence.kt",
-      "definition_id": "640fd06c0b1b",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/phone/obdevidencesummary/no-fault-or-readiness-snapshot-is-saved-for-this-car-use-test-vehicle-~8e2a325be537",
-      "name": "No fault or readiness snapshot is saved for this car. Use Test vehicle connection, then review and save the read plan.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "No fault or readiness snapshot is saved for this car. Use Test vehicle connection, then review and save the read plan.. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/phone/ObdEvidence.kt",
-      "definition_id": "8e2a325be537",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
       "path": "/diagnostics/saved-readings/definitions/phone/obdevidencesummary/no-saved-snapshot-for-this-car-return-to-the-vehicle-test-to-acquire-f~9d898f846b12",
       "name": "No saved snapshot for this car. Return to the vehicle test to acquire fault, readiness and freeze-frame replies. Continuous signals do not include these requests.",
       "type": "definition",
@@ -2685,97 +2659,6 @@
       "mounted": false,
       "source": "ui/phone/ObdEvidence.kt",
       "definition_id": "9d898f846b12",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/phone/obdevidencesummary/what-changed-after-the-work~a2e818b9bed5",
-      "name": "What changed after the work?",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "What changed after the work?. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/phone/ObdEvidence.kt",
-      "definition_id": "a2e818b9bed5",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/phone/obdevidencesummary/compare-this-car-s-visits-using-the-same-signal-ecu-protocol-and-decod~98c70491ad12",
-      "name": "Compare this car’s visits using the same signal, ECU, protocol and decoder. RPM and temperature still need to match before interpreting a difference.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Compare this car’s visits using the same signal, ECU, protocol and decoder. RPM and temperature still need to match before interpreting a difference.. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/phone/ObdEvidence.kt",
-      "definition_id": "98c70491ad12",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/phone/obdevidencesummary/no-second-visit-saved-for-this-car-readings-from-another-car-are-never~f86c10764aa1",
-      "name": "No second visit saved for this car. Readings from another car are never used as a substitute.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "No second visit saved for this car. Readings from another car are never used as a substitute.. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/phone/ObdEvidence.kt",
-      "definition_id": "f86c10764aa1",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/phone/obdevidencesummary/earlier-visits~91fab6c0c9e9",
-      "name": "Earlier visits",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Earlier visits. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/phone/ObdEvidence.kt",
-      "definition_id": "91fab6c0c9e9",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/phone/obdevidencesummary/choose-an-earlier-visit-to-place-its-evidence-beside-this-window~c54a792ab5a1",
-      "name": "Choose an earlier visit to place its evidence beside this window.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Choose an earlier visit to place its evidence beside this window.. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/phone/ObdEvidence.kt",
-      "definition_id": "c54a792ab5a1",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/phone/obdevidencesummary/no-compatible-measurements-to-compare-check-source-ecu-protocol-and-av~a82273d4ce52",
-      "name": "No compatible measurements to compare. Check source, ECU, protocol and available values.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "No compatible measurements to compare. Check source, ECU, protocol and available values.. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/phone/ObdEvidence.kt",
-      "definition_id": "a82273d4ce52",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/phone/obdevidencesummary/operating-conditions-have-not-been-matched-these-are-observations-no-r~ff6c39ed71f8",
-      "name": "Operating conditions have not been matched. These are observations; no repair improvement is established.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Operating conditions have not been matched. These are observations; no repair improvement is established.. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/phone/ObdEvidence.kt",
-      "definition_id": "ff6c39ed71f8",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -3274,7 +3157,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/metrics/definitions/phone/obdmetricsworkspace/available~9771a301ea8f",
+      "path": "/diagnostics/metrics/definitions/phone/obdmetricsworkspace/available~bfe501717637",
       "name": "Available",
       "type": "definition",
       "widget_type": "scroll",
@@ -3282,12 +3165,12 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/phone/ObdMetricsWorkspace.kt",
-      "definition_id": "9771a301ea8f",
+      "definition_id": "bfe501717637",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
     {
-      "path": "/diagnostics/metrics/definitions/phone/obdmetricsworkspace/recording~7476bd4c61c1",
+      "path": "/diagnostics/metrics/definitions/phone/obdmetricsworkspace/recording~ef59c4a9f6ad",
       "name": "Recording",
       "type": "definition",
       "widget_type": "button",
@@ -3295,7 +3178,7 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/phone/ObdMetricsWorkspace.kt",
-      "definition_id": "7476bd4c61c1",
+      "definition_id": "ef59c4a9f6ad",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -3426,6 +3309,19 @@
       "mounted": false,
       "source": "ui/phone/ObdMetricsWorkspace.kt",
       "definition_id": "2f7c29aecd27",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/metrics/definitions/phone/obdmetricsworkspace/operating-conditions-have-not-been-matched~9cebc2fe5df1",
+      "name": "Operating conditions have not been matched.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Operating conditions have not been matched.. Native text in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/metrics",
+      "mounted": false,
+      "source": "ui/phone/ObdMetricsWorkspace.kt",
+      "definition_id": "9cebc2fe5df1",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -5471,7 +5367,7 @@
       "family": "phone"
     },
     {
-      "path": "/home/definitions/phone/garageaidscreen/finish~97a7eb28a659",
+      "path": "/home/definitions/phone/garageaidscreen/finish~65d3ef16318c",
       "name": "Finish",
       "type": "definition",
       "widget_type": "container",
@@ -5479,7 +5375,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "97a7eb28a659",
+      "definition_id": "65d3ef16318c",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -6589,84 +6485,6 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/phone/savedreadingsworkspace/readings-held-for-decoder-review~e7c70ff1678c",
-      "name": "Readings held for decoder review",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Readings held for decoder review. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/phone/SavedReadingsWorkspace.kt",
-      "definition_id": "e7c70ff1678c",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/phone/savedreadingsworkspace/no-saved-signals~88c348758657",
-      "name": "No saved signals",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "No saved signals. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/phone/SavedReadingsWorkspace.kt",
-      "definition_id": "88c348758657",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/phone/savedreadingsworkspace/earlier~877465680ede",
-      "name": "Earlier",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Earlier. Native button in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/phone/SavedReadingsWorkspace.kt",
-      "definition_id": "877465680ede",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/phone/savedreadingsworkspace/earlier~dcbd2239415c",
-      "name": "Earlier",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Earlier. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/phone/SavedReadingsWorkspace.kt",
-      "definition_id": "dcbd2239415c",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/phone/savedreadingsworkspace/latest~fbb85d8c6204",
-      "name": "Latest",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Latest. Native button in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/phone/SavedReadingsWorkspace.kt",
-      "definition_id": "fbb85d8c6204",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/phone/savedreadingsworkspace/latest~246e9307579f",
-      "name": "Latest",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Latest. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/phone/SavedReadingsWorkspace.kt",
-      "definition_id": "246e9307579f",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
       "path": "/diagnostics/saved-readings/definitions/phone/savedreadingsworkspace/compare-the-same-car-and-reading-type-original-ecu-protocol-decoder-an~ccbf5c28a939",
       "name": "Compare the same car and reading type. Original ECU, protocol, decoder and units must match.",
       "type": "definition",
@@ -6689,6 +6507,19 @@
       "mounted": false,
       "source": "ui/phone/SavedReadingsWorkspace.kt",
       "definition_id": "1823c4038a9f",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/savedreadingsworkspace/metrics~2d2a1eacb770",
+      "name": "Metrics",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Metrics. Native button in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/SavedReadingsWorkspace.kt",
+      "definition_id": "2d2a1eacb770",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -10619,6 +10450,19 @@
       "family": "tablet"
     },
     {
+      "path": "/diagnostics/definitions/tablet/conversationreadingcard/operating-conditions-have-not-been-matched~2188343bc5fb",
+      "name": "Operating conditions have not been matched.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Operating conditions have not been matched.. Native text in ConversationReadingCard; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics",
+      "mounted": false,
+      "source": "ui/tablet/ObdDataView.kt",
+      "definition_id": "2188343bc5fb",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
       "path": "/diagnostics/adapter/definitions/tablet/donglescaffold/help~176f20059866",
       "name": "Help",
       "type": "definition",
@@ -11217,45 +11061,6 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/tablet/obdevidencesummary/what-did-the-car-report~10f0035fe5cb",
-      "name": "What did the car report?",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "What did the car report?. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/tablet/ObdEvidence.kt",
-      "definition_id": "10f0035fe5cb",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/tablet/obdevidencesummary/a-separate-snapshot-is-saved-for-this-car-fault-and-readiness-evidence~640fd06c0b1b",
-      "name": "A separate snapshot is saved for this car. Fault and readiness evidence use that snapshot; they are not refreshed by continuous monitoring.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "A separate snapshot is saved for this car. Fault and readiness evidence use that snapshot; they are not refreshed by continuous monitoring.. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/tablet/ObdEvidence.kt",
-      "definition_id": "640fd06c0b1b",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/tablet/obdevidencesummary/no-fault-or-readiness-snapshot-is-saved-for-this-car-use-test-vehicle-~8e2a325be537",
-      "name": "No fault or readiness snapshot is saved for this car. Use Test vehicle connection, then review and save the read plan.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "No fault or readiness snapshot is saved for this car. Use Test vehicle connection, then review and save the read plan.. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/tablet/ObdEvidence.kt",
-      "definition_id": "8e2a325be537",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
       "path": "/diagnostics/saved-readings/definitions/tablet/obdevidencesummary/no-saved-snapshot-for-this-car-return-to-the-vehicle-test-to-acquire-f~9d898f846b12",
       "name": "No saved snapshot for this car. Return to the vehicle test to acquire fault, readiness and freeze-frame replies. Continuous signals do not include these requests.",
       "type": "definition",
@@ -11265,97 +11070,6 @@
       "mounted": false,
       "source": "ui/tablet/ObdEvidence.kt",
       "definition_id": "9d898f846b12",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/tablet/obdevidencesummary/what-changed-after-the-work~a2e818b9bed5",
-      "name": "What changed after the work?",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "What changed after the work?. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/tablet/ObdEvidence.kt",
-      "definition_id": "a2e818b9bed5",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/tablet/obdevidencesummary/compare-this-car-s-visits-using-the-same-signal-ecu-protocol-and-decod~98c70491ad12",
-      "name": "Compare this car’s visits using the same signal, ECU, protocol and decoder. RPM and temperature still need to match before interpreting a difference.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Compare this car’s visits using the same signal, ECU, protocol and decoder. RPM and temperature still need to match before interpreting a difference.. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/tablet/ObdEvidence.kt",
-      "definition_id": "98c70491ad12",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/tablet/obdevidencesummary/no-second-visit-saved-for-this-car-readings-from-another-car-are-never~f86c10764aa1",
-      "name": "No second visit saved for this car. Readings from another car are never used as a substitute.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "No second visit saved for this car. Readings from another car are never used as a substitute.. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/tablet/ObdEvidence.kt",
-      "definition_id": "f86c10764aa1",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/tablet/obdevidencesummary/earlier-visits~91fab6c0c9e9",
-      "name": "Earlier visits",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Earlier visits. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/tablet/ObdEvidence.kt",
-      "definition_id": "91fab6c0c9e9",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/tablet/obdevidencesummary/choose-an-earlier-visit-to-place-its-evidence-beside-this-window~c54a792ab5a1",
-      "name": "Choose an earlier visit to place its evidence beside this window.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Choose an earlier visit to place its evidence beside this window.. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/tablet/ObdEvidence.kt",
-      "definition_id": "c54a792ab5a1",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/tablet/obdevidencesummary/no-compatible-measurements-to-compare-check-source-ecu-protocol-and-av~a82273d4ce52",
-      "name": "No compatible measurements to compare. Check source, ECU, protocol and available values.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "No compatible measurements to compare. Check source, ECU, protocol and available values.. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/tablet/ObdEvidence.kt",
-      "definition_id": "a82273d4ce52",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/tablet/obdevidencesummary/operating-conditions-have-not-been-matched-these-are-observations-no-r~ff6c39ed71f8",
-      "name": "Operating conditions have not been matched. These are observations; no repair improvement is established.",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Operating conditions have not been matched. These are observations; no repair improvement is established.. Native text in ObdEvidenceSummary; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/tablet/ObdEvidence.kt",
-      "definition_id": "ff6c39ed71f8",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -11854,7 +11568,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/metrics/definitions/tablet/obdmetricsworkspace/available~9771a301ea8f",
+      "path": "/diagnostics/metrics/definitions/tablet/obdmetricsworkspace/available~bfe501717637",
       "name": "Available",
       "type": "definition",
       "widget_type": "scroll",
@@ -11862,12 +11576,12 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/tablet/ObdMetricsWorkspace.kt",
-      "definition_id": "9771a301ea8f",
+      "definition_id": "bfe501717637",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/metrics/definitions/tablet/obdmetricsworkspace/recording~7476bd4c61c1",
+      "path": "/diagnostics/metrics/definitions/tablet/obdmetricsworkspace/recording~ef59c4a9f6ad",
       "name": "Recording",
       "type": "definition",
       "widget_type": "button",
@@ -11875,7 +11589,7 @@
       "open_path": "/diagnostics/metrics",
       "mounted": false,
       "source": "ui/tablet/ObdMetricsWorkspace.kt",
-      "definition_id": "7476bd4c61c1",
+      "definition_id": "ef59c4a9f6ad",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -12006,6 +11720,19 @@
       "mounted": false,
       "source": "ui/tablet/ObdMetricsWorkspace.kt",
       "definition_id": "2f7c29aecd27",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/metrics/definitions/tablet/obdmetricsworkspace/operating-conditions-have-not-been-matched~9cebc2fe5df1",
+      "name": "Operating conditions have not been matched.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Operating conditions have not been matched.. Native text in ObdMetricsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/metrics",
+      "mounted": false,
+      "source": "ui/tablet/ObdMetricsWorkspace.kt",
+      "definition_id": "9cebc2fe5df1",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -14129,84 +13856,6 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/tablet/savedreadingsworkspace/readings-held-for-decoder-review~e7c70ff1678c",
-      "name": "Readings held for decoder review",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Readings held for decoder review. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/tablet/SavedReadingsWorkspace.kt",
-      "definition_id": "e7c70ff1678c",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/tablet/savedreadingsworkspace/no-saved-signals~88c348758657",
-      "name": "No saved signals",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "No saved signals. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/tablet/SavedReadingsWorkspace.kt",
-      "definition_id": "88c348758657",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/tablet/savedreadingsworkspace/earlier~877465680ede",
-      "name": "Earlier",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Earlier. Native button in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/tablet/SavedReadingsWorkspace.kt",
-      "definition_id": "877465680ede",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/tablet/savedreadingsworkspace/earlier~dcbd2239415c",
-      "name": "Earlier",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Earlier. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/tablet/SavedReadingsWorkspace.kt",
-      "definition_id": "dcbd2239415c",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/tablet/savedreadingsworkspace/latest~fbb85d8c6204",
-      "name": "Latest",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Latest. Native button in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/tablet/SavedReadingsWorkspace.kt",
-      "definition_id": "fbb85d8c6204",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/saved-readings/definitions/tablet/savedreadingsworkspace/latest~246e9307579f",
-      "name": "Latest",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Latest. Native text in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/saved-readings",
-      "mounted": false,
-      "source": "ui/tablet/SavedReadingsWorkspace.kt",
-      "definition_id": "246e9307579f",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
       "path": "/diagnostics/saved-readings/definitions/tablet/savedreadingsworkspace/compare-the-same-car-and-reading-type-original-ecu-protocol-decoder-an~ccbf5c28a939",
       "name": "Compare the same car and reading type. Original ECU, protocol, decoder and units must match.",
       "type": "definition",
@@ -14229,6 +13878,19 @@
       "mounted": false,
       "source": "ui/tablet/SavedReadingsWorkspace.kt",
       "definition_id": "1823c4038a9f",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/savedreadingsworkspace/metrics~2d2a1eacb770",
+      "name": "Metrics",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Metrics. Native button in SavedReadingsWorkspace; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/SavedReadingsWorkspace.kt",
+      "definition_id": "2d2a1eacb770",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -15195,7 +14857,7 @@
       "family": "tablet"
     },
     {
-      "path": "/home/definitions/tablet/garageaidscreen/finish~f812353a5a67",
+      "path": "/home/definitions/tablet/garageaidscreen/finish~ec62d49d2e22",
       "name": "Finish",
       "type": "definition",
       "widget_type": "container",
@@ -15203,7 +14865,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "f812353a5a67",
+      "definition_id": "ec62d49d2e22",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
