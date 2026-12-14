@@ -21,11 +21,13 @@ import androidx.compose.ui.unit.dp
 
 /** Workshop selection restores settings without starting a permission request or vehicle operation. */
 @AvailableIn(UiAvailability.WORKSHOP_ONLY)
-@Composable internal fun WorkshopAdapters(prefs: GarageAidPreferences, dismiss: () -> Unit, open: () -> Unit) {
+@Composable internal fun WorkshopAdapters(
+    prefs: GarageAidPreferences, dismiss: () -> Unit,
+    linkResult: (ObdAdapterRegistration) -> AdapterLinkCheck?, open: () -> Unit,
+) {
     var query by rememberSaveable(prefs.accountKey) { mutableStateOf("") }
     var filtering by rememberSaveable(prefs.accountKey) { mutableStateOf(false) }
     var adding by rememberSaveable(prefs.accountKey) { mutableStateOf(false) }
-    var name by rememberSaveable(prefs.accountKey) { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     val recording by ObdMonitoringService.active.collectAsState()
     val starting by ObdMonitoringService.starting.collectAsState()
@@ -42,38 +44,39 @@ import androidx.compose.ui.unit.dp
     androidx.activity.compose.BackHandler(adding, ::cancelRegistration)
     WorkspaceUpHandler(if (adding) ::cancelRegistration else null)
     if (adding) {
-        UiLocation("$registryPath/register", "Register adapter", "Name a workshop adapter, then configure its connection.")
+        UiLocation("$registryPath/register", "Register adapter", "Choose a connection type for a new Workshop adapter.")
         Column(Modifier.fillMaxSize()) {
-            PageBar("Register adapter", ::cancelRegistration)
+            PageBar("Add adapter", ::cancelRegistration)
             Column(Modifier.weight(1f).widthIn(max = RecordListWidth).fillMaxWidth().align(Alignment.CenterHorizontally)
-                .verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Use a name that identifies the adapter in your workshop.")
-                OutlinedTextField(name, { name = it.take(80); error = "" }, label = { Text("Adapter name") },
-                    supportingText = { Text("For example, Lift 2 Bluetooth") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                .verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AdapterConnectionChoices(!busy) { transport -> select { prefs.registerWorkshopAdapter(transport) } }
                 if (busy) DongleNote("Stop the active vehicle recording before registering an adapter.")
                 if (error.isNotBlank()) DongleNote(error, error = true)
             }
-            EditorFooter {
-                EditorAction(::cancelRegistration, label = "Cancel")
-                EditorAction({ select { prefs.registerWorkshopAdapter(name) } }, label = "Register adapter",
-                    text = "Register", enabled = name.isNotBlank() && !busy, style = EditorActionStyle.Primary)
-            }
         }
     } else {
+        val loaded = runCatching { prefs.workshopAdapters }
+        val selectedId = prefs.selectedWorkshopAdapter
+        val revision = readinessRevision()
+        val wifi = remember(revision) { AdapterWifi.observe(context) }
+        val restricted = remember(revision) { bluetoothRestricted(context) }
+        val usb = remember(revision) { runCatching { ObdUsb.inventory(context).any { it.profile != null } }.getOrNull() }
         if (filtering) RecordSearchDialog("Filter adapters", "Name, connection type or address", query, { filtering = false }) {
             query = it; filtering = false
         }
         Column(Modifier.fillMaxSize()) {
-            PageBar(UiCatalog.ADAPTERS, dismiss)
+            PageBar(UiCatalog.ADAPTERS, dismiss, toolbarAction = {
+                GarageAidIconButton(R.drawable.ui_plus, "Register adapter", {
+                    adding = true; error = ""
+                }, enabled = !busy && loaded.isSuccess,
+                    modifier = Modifier.uiNavigates().uiHelp("Choose the connection type for a new adapter.", name = "Register adapter"))
+            })
             RecordListFilter("Filter adapters", query.isNotBlank()) { filtering = true }
             Column(Modifier.weight(1f).widthIn(max = RecordListWidth).fillMaxWidth().align(Alignment.CenterHorizontally)
                 .uiName("Scroll page").verticalScroll(rememberScrollState()).padding(RecordListPadding), verticalArrangement = Arrangement.spacedBy(RecordListSpacing)) {
-                val loaded = runCatching { prefs.workshopAdapters }
-                val selectedId = prefs.selectedWorkshopAdapter
                 if (loaded.isFailure) DongleNote("Adapter registrations could not be opened. Reopen Adapters to retry.", error = true)
                 if (error.isNotBlank()) DongleNote(error, error = true)
-                AddRecordCard("Register adapter", !busy && loaded.isSuccess) { adding = true; name = ""; error = "" }
+                if (loaded.isSuccess && loaded.getOrThrow().isEmpty()) Text("No registered adapters")
                 Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(RecordListSpacing)) {
                     val visible = loaded.getOrDefault(emptyList()).filter {
                         "${it.name} ${it.settings.connectionSummary()}".contains(query, ignoreCase = true)
@@ -81,12 +84,22 @@ import androidx.compose.ui.unit.dp
                     if (visible.isEmpty() && query.isNotBlank()) Text("No adapters match this filter.")
                     visible.sortedByDescending { it.id == selectedId }.forEach { adapter ->
                         val active = adapter.id == selectedId
-                        RecordCard(active, Modifier.uiNavigates().uiHelp("Open ${adapter.name}.",
+                        val settings = adapter.settings
+                        val phone = remember(revision, settings.address) { TaskReadiness.bluetooth(context, settings.address) }
+                        val link = linkResult(adapter)
+                        val issue = adapterIssue(settings, phone, restricted, wifi, active && prefs.obdPairingPending.isNotBlank(),
+                            usb, usbSelected = false, usbAllowed = false, link = link)
+                        val summary = issue?.title ?: when {
+                            link == AdapterLinkCheck.REACHED -> "Adapter reached"
+                            active -> "In use"
+                            else -> ""
+                        }
+                        RecordCard(active, Modifier.uiNavigates().uiHelp(listOf("Open ${adapter.name}.", summary).filter(String::isNotBlank).joinToString(" "),
                             if (active) "active-adapter" else adapter.id, name = adapter.name)
                             .selectable(selected = active, enabled = !busy, role = Role.RadioButton) {
                                 if (active) open() else select { prefs.selectWorkshopAdapter(adapter.id) }
                             }.semantics { stateDescription = if (active) "In use" else "Not in use" }) {
-                            RecordSummary(adapter.name, adapter.settings.connectionSummary(), if (active) "In use" else "",
+                            RecordSummary(adapter.name, adapter.settings.connectionSummary(), summary,
                                 icon = adapterTransportIcon(adapter.settings.transport))
                         }
                     }
@@ -114,28 +127,7 @@ internal fun DongleDraft.connectionIdentity(): String = when (transport) {
 }
 
 private fun DongleDraft.connectionSummary(): String {
-    val identity = connectionIdentity()
-    return if (identity.isBlank()) "Choose connection type" else "${DongleTransport.from(transport).title} · $identity"
-}
-
-@Composable internal fun AdapterIdentity(
-    name: String, detail: String, transport: String, modifier: Modifier = Modifier, inUse: Boolean = false
-) {
-    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer) {
-        Row(Modifier.padding(16.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            GarageAidIcon(adapterTransportIcon(transport))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (inUse) RegisteredAdapterBadge()
-                Text(name, style = MaterialTheme.typography.titleMedium)
-                if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodySmall)
-            }
-            if (inUse) GarageAidIcon(R.drawable.ui_arrow, modifier = Modifier.size(18.dp))
-        }
-    }
-}
-
-@AvailableIn(UiAvailability.WORKSHOP_ONLY)
-@Composable private fun RegisteredAdapterBadge() {
-    Text("In use", style = MaterialTheme.typography.labelMedium)
+    val deviceName = adapter.takeIf { bluetooth && it.isNotBlank() && it != address }
+    return listOfNotNull(DongleTransport.from(transport).title, deviceName, connectionIdentity().takeIf(String::isNotBlank))
+        .joinToString(" · ")
 }

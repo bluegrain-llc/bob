@@ -13,6 +13,8 @@ import urllib.error
 import urllib.request
 import uuid
 
+from source_api_fixture import source_api_fixture
+
 def available_port():
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -153,11 +155,93 @@ def prepare(env):
     return source
 
 
+def verify_source_api(fixture):
+    _, objects, calls = fixture
+    source = "/api/sources/tecdoc"
+    policy = {
+        "revision": 1, "status": "active", "license": "Synthetic cache permission",
+        "retain_raw": False, "retain_derived": False, "publish": False, "cache_hours": 24,
+    }
+    lookup = {"vehicle": "traverse"}
+    request(source + "/lookup", 401, body=lookup)
+    request(source + "/lookup", 403, actor="staff", body=lookup)
+    request(source, 204, actor="staff", body=policy)
+    assert api_readiness() == "untested"
+    request(source + "/lookup", 409, actor="staff", body=lookup)
+    request(source + "/confirm", 409, actor="staff", body={"test_id": "missing"})
+    result = request(source + "/test", actor="staff", body=lookup)
+    assert result["served_from"] == "provider" and result["cache_status"] == "stored"
+    assert api_readiness() == "awaiting_confirmation"
+    assert len(objects) == 1 and calls["Traverse"] == 1
+    assert list(map(json.loads, objects.values())) == [result["data"]]
+    request(source + "/lookup", 409, actor="staff", body=lookup)
+    request(source + "/confirm", 204, actor="staff", body={"test_id": result["test_id"]})
+    assert api_readiness() == "ready"
+    assert request("/api/vehicles/traverse/onboarding", actor="staff")["sources"]["tecdoc"]["readiness"]["status"] == "ready"
+    verify_source_cache_hit(fixture)
+
+    montero = {"vehicle": "montero"}
+    first = request(source + "/lookup", actor="staff", body=montero)
+    assert first["served_from"] == "provider" and first["cache_status"] == "stored"
+    time.sleep(1.1)
+    second = request(source + "/lookup", actor="staff", body=montero)
+    assert second["served_from"] == "provider" and second["data"] != first["data"]
+    assert calls["Montero"] == 2
+
+    def add_vehicle(model):
+        return request("/api/vehicles", actor="staff", body={
+            "id": "", "year": "2024", "make": "Fixture", "model": model,
+            "type": "Car", "market": "United States", "context": []
+        })["id"]
+
+    no_store = {"vehicle": add_vehicle("No store fixture")}
+    for _ in range(2):
+        result = request(source + "/lookup", actor="staff", body=no_store)
+        assert result["cache_status"] == "provider_policy" and result["served_from"] == "provider"
+    assert calls["No store fixture"] == 2
+
+    invalid = {"vehicle": add_vehicle("Invalid fixture")}
+    request(source + "/test", 502, actor="staff", body=invalid)
+    assert api_readiness() == "failed"
+    request(source + "/lookup", 409, actor="staff", body=lookup)
+
+    result = request(source + "/test", actor="staff", body=lookup)
+    request(source + "/confirm", 204, actor="staff", body={"test_id": result["test_id"]})
+    assert calls["Traverse"] == 2
+
+
+def api_readiness():
+    return request("/api/workspace", actor="staff")["sources"]["tecdoc"]["readiness"]["status"]
+
+
+def verify_source_cache_hit(fixture):
+    _, _, calls = fixture
+    before = calls["Traverse"]
+    result = request("/api/sources/tecdoc/lookup", actor="staff", body={"vehicle": "traverse"})
+    assert result["served_from"] == "cache" and calls["Traverse"] == before
+
+
+def revoke_source_cache():
+    source = "/api/sources/tecdoc"
+    request(source, 204, actor="staff", body={
+        "revision": 2, "status": "inactive", "license": "Fixture removed",
+        "retain_raw": False, "retain_derived": False, "publish": False, "cache_hours": 0,
+    })
+    request(source + "/lookup", 403, actor="staff", body={"vehicle": "traverse"})
+    assert api_readiness() == "inactive"
+
+
 def main():
     backoffice_bin, main_bin = map(lambda path: str(Path(path).resolve()), sys.argv[1:])
-    with tempfile.TemporaryDirectory(prefix="garageaid-smoke-") as root:
+    with tempfile.TemporaryDirectory(prefix="garageaid-smoke-") as root, source_api_fixture() as fixture:
         env = dict(os.environ, BACKOFFICE_BIND=f"127.0.0.1:{BACKOFFICE_PORT}", BACKOFFICE_ORIGIN=ORIGIN,
                    BACKOFFICE_DEV_LOGIN="true", BACKOFFICE_CONSUMER_KEY=KEY,
+                   BACKOFFICE_DEV_STORAGE_ORIGIN=fixture[0],
+                   BACKOFFICE_API_CACHE_BUCKET="fixture-api-cache",
+                   BACKOFFICE_API_CONNECTORS=json.dumps({"tecdoc": {
+                       "url": fixture[0] + "/provider", "result_pointer": "/records",
+                       "bearer_token": "fixture-provider-key"
+                   }}),
                    GARAGEAID_BIND=f"127.0.0.1:{MAIN_PORT}", GARAGEAID_BEARER_TOKEN=MAIN_TOKEN,
                    BACKOFFICE_LOCAL_PORT=str(BACKOFFICE_PORT),
                    GARAGEAID_DB_PATH=root + "/main.sqlite3", GARAGEAID_WORK_ROOT=root + "/work",
@@ -170,6 +254,12 @@ def main():
                     try:
                         wait_ready(backoffice, ORIGIN)
                         source = prepare(env)
+                        verify_source_api(fixture)
+                        expired_objects = {
+                            key for key, payload in fixture[1].items()
+                            if json.loads(payload)[0]["call"] == 1
+                        }
+                        assert len(expired_objects) == 2
                         check_release(backoffice, main_server, env)
                     finally:
                         backoffice.terminate()
@@ -177,6 +267,13 @@ def main():
                     try:
                         wait_ready(backoffice, ORIGIN)
                         check_release(backoffice, main_server, env)
+                        verify_source_cache_hit(fixture)
+                        for _ in range(40):
+                            if expired_objects.isdisjoint(fixture[1]):
+                                break
+                            time.sleep(0.05)
+                        assert expired_objects.isdisjoint(fixture[1]), "Expired cache objects were not collected"
+                        revoke_source_cache()
                         stage = f"/api/runs/{RUN_ID}/stages/procedures"
                         assert stage_events(stage)[:2] == ["published", "reviewed"]
                         request(f"/api/sources/{source}", 204, actor="staff", body={
@@ -189,7 +286,7 @@ def main():
                         backoffice.terminate()
             finally:
                 main_server.terminate()
-    print("Verified stage progress, cancel and retry history, review gates, publication, scoped search and source removal across restart")
+    print("Verified stage progress, cancel and retry history, review gates, publication, API source readiness, cache hits and expiry, and source removal across restart")
 
 
 if __name__ == "__main__":

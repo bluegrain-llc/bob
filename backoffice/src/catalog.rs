@@ -70,6 +70,8 @@ pub struct Source {
     pub ai: bool,
     #[serde(default)]
     pub publish: bool,
+    #[serde(default)]
+    pub cache_hours: u16,
 }
 
 impl Source {
@@ -97,6 +99,11 @@ impl Source {
         {
             return Err(Error::bad(
                 "Reference and API-only sources cannot grant corpus rights.",
+            ));
+        }
+        if self.cache_hours > 168 || self.cache_hours > 0 && self.mode != "API only" {
+            return Err(Error::bad(
+                "API caching accepts a retention period of up to 168 hours.",
             ));
         }
         Ok(())

@@ -18,7 +18,8 @@ internal object ObdDrivers {
         ObdDriverCatalog.parse(it.readBytes())
     }
     fun connector(context: Context, target: ObdDriverTarget, catalog: ObdDriverCatalog = catalog(context),
-        adapterDigest: String? = null, scriptOverride: ObdSelectedScript? = null, authorize: () -> Unit = {}): ObdConnector {
+        adapterDigest: String? = null, scriptOverride: ObdSelectedScript? = null, transportOnly: Boolean = false,
+        authorize: () -> Unit = {}): ObdConnector {
         val profile = catalog.profile(target.profileId)
         val engine = when (profile.engine) {
             "tcp_elm" -> ObdTcpConnector(target.host, target.port) { socket, address -> wifiNetwork(context, address)?.bindSocket(socket) }
@@ -27,7 +28,7 @@ internal object ObdDrivers {
                 ObdUdpConnector(target.host, target.port) { socket, address -> wifiNetwork(context, address)?.bindSocket(socket) }
             }
             "classic_spp_elm" -> ObdBluetoothConnector(context, target.address, false)
-            "ble_uart_elm" -> ObdBluetoothConnector(context, target.address, true, profile, BuildConfig.OBD_SCRIPTS_ENABLED)
+            "ble_uart_elm" -> ObdBluetoothConnector(context, target.address, true, profile, BuildConfig.OBD_SCRIPTS_ENABLED && !transportOnly)
             "ftdi_elm" -> ObdUsb.connector(context, requireNotNull(target.usb), target.baud)
             else -> throw ObdTransportException("Unsupported OBD engine")
         }
@@ -41,7 +42,7 @@ internal object ObdDrivers {
                 else engine.description
             override val protocols = maxOf(profile.protocols.first, engine.protocols.first)..minOf(profile.protocols.last, engine.protocols.last)
             override suspend fun open(): ObdLink {
-                if (!BuildConfig.OBD_SCRIPTS_ENABLED || transport == "wifi.udp") {
+                if (transportOnly || !BuildConfig.OBD_SCRIPTS_ENABLED || transport == "wifi.udp") {
                     authorize()
                     return engine.open()
                 }
