@@ -27,10 +27,12 @@ billing=$(cloud billing projects describe "$project" --format='value(billingEnab
 
 cloud services enable compute.googleapis.com sqladmin.googleapis.com iam.googleapis.com \
     iamcredentials.googleapis.com sts.googleapis.com storage.googleapis.com \
-    iap.googleapis.com oslogin.googleapis.com
+    iap.googleapis.com oslogin.googleapis.com monitoring.googleapis.com logging.googleapis.com
 cloud iam service-accounts create garageaid-runtime
 cloud iam service-accounts create garageaid-deploy
-cloud projects add-iam-policy-binding "$project" --member="serviceAccount:$runtime" --role=roles/cloudsql.client
+for role in roles/cloudsql.client roles/monitoring.metricWriter roles/logging.logWriter; do
+    cloud projects add-iam-policy-binding "$project" --member="serviceAccount:$runtime" --role="$role"
+done
 cloud iam service-accounts add-iam-policy-binding "$runtime" --member="serviceAccount:$deployer" \
     --role=roles/iam.serviceAccountUser
 cloud compute networks create "$network" --subnet-mode=custom
@@ -67,7 +69,9 @@ cloud sql instances create "$sql" --database-version=POSTGRES_16 --edition=ENTER
 cloud sql databases create garageaid_backoffice --instance="$sql"
 
 # OS Login requires project visibility for gcloud and OS privileges on this VM.
-cloud projects add-iam-policy-binding "$project" --member="serviceAccount:$deployer" --role=roles/compute.viewer
+for role in roles/compute.viewer roles/monitoring.dashboardEditor roles/monitoring.alertPolicyEditor; do
+    cloud projects add-iam-policy-binding "$project" --member="serviceAccount:$deployer" --role="$role"
+done
 cloud compute instances add-iam-policy-binding "$vm" --zone="$zone" --member="serviceAccount:$deployer" \
     --role=roles/compute.osAdminLogin
 cloud projects add-iam-policy-binding "$project" --member="serviceAccount:$deployer" \

@@ -49,6 +49,9 @@ class GarageAidService : LifecycleService() {
         set(value) { field = value; if (::prefs.isInitialized) prefs.pinRecordingCamera(value) }
     private var recordingLastTouch = 0L
     private val voiceAvailability = VoiceAvailability()
+    private data class PreparedVoice(val id: String, val revision: Long, val expiresAt: Long)
+    private var preparedVoice: PreparedVoice? = null
+    private var voicePreparation: Job? = null
     override fun onCreate() {
         super.onCreate(); prefs = GarageAidPreferences(this); library = LocalLibrary(this, prefs); library.recover()
         interaction = InteractionCoordinator(prefs.selectedDialog?.takeIf { library.index.session(it) != null }, prefs.selectionRevision + 1)
@@ -135,7 +138,11 @@ class GarageAidService : LifecycleService() {
                         catch (e: Exception) { currentCoroutineContext().ensureActive(); GarageAidRuntime.state.update { it.copy(voiceMissing = true) }; throw e }
                     }
                     val engine = VoiceEngine(this@GarageAidService, scope,
-                        onTrigger = { GarageAidRuntime.status("Listening for the wake phrase…") },
+                        onTrigger = {
+                            GarageAidRuntime.status("Listening for the wake phrase…")
+                            scope.launch { prepareLiveVoice(wakePhraseDetected = true) }
+                        },
+                        onSpeechStart = { scope.launch { prepareLiveVoice() } },
                         onClip = { clip -> scope.launch { acceptClip(clip) } },
                         onError = { message -> scope.launch { fail(message) } },
                         onAudioLevel = { level -> GarageAidRuntime.state.update { it.copy(audioLevel = level) } },
@@ -215,6 +222,7 @@ class GarageAidService : LifecycleService() {
         voice?.invalidatePending()
         GarageAidRuntime.state.update { it.copy(voiceInputUnclear = false) }
         preparation?.cancel(); preparation = null
+        voicePreparation?.cancel(); voicePreparation = null; preparedVoice = null
         queuedSend = null; turn?.cancel(); turn = null
         val pending = requestId; requestId = null
         if (pending != null) scope.launch { runCatching { backend?.cancel(pending) } }
@@ -277,6 +285,50 @@ class GarageAidService : LifecycleService() {
         // may delay local commands. A turn joins the same synchronization mutex.
         scope.launch { runCatching { backend?.warm() } }
         preparation = scope.launch { runCatching { withTimeout(5000) { syncSelection(expectedRevision = revision) } } }
+        prepareLiveVoice()
+    }
+    private fun voiceRevision(): Long = interaction.revision + if (interaction.selected == null) 1 else 0
+
+    private fun readyVoice(revision: Long): PreparedVoice? =
+        preparedVoice?.takeIf {
+            it.revision == revision && it.expiresAt > SystemClock.elapsedRealtime()
+        }
+
+    private fun prepareLiveVoice(wakePhraseDetected: Boolean = false) {
+        // Wake creates a dialog if needed, advancing its selection revision once.
+        val revision = voiceRevision()
+        val account = library.accountKey
+        val client = backend ?: return
+        if (stopping || !prefs.aiAccess || !prefs.setupComplete || prefs.accountKey != account ||
+            prefs.voiceProvider != VoiceProvider.GEMINI_LIVE || !voiceAvailability.canProbe(SystemClock.elapsedRealtime()) ||
+            (interaction.mode != ListeningMode.AWAKE && !wakePhraseDetected) ||
+            interaction.selected?.let { library.index.session(it)?.configuration } == true ||
+            interaction.activity !in setOf(InteractionActivity.IDLE, InteractionActivity.RECORDING) ||
+            voicePreparation?.isActive == true || readyVoice(revision) != null
+        ) return
+        voicePreparation = scope.launch {
+            try {
+                withTimeout(5000) {
+                    val ui = GarageAidRuntime.state.value.let { it.uiProtocolAvailable && it.uiProtocolAccount == account } ||
+                        verifyUiProtocol(prefs, account, client)
+                    if (voiceRevision() != revision || prefs.accountKey != account) return@withTimeout
+                    // Send only capability flags. Audio, prompts and history wait for the accepted turn.
+                    val started = SystemClock.elapsedRealtime()
+                    val body = JSONObject().put("device_id", prefs.deviceId).put("revision", revision)
+                        .put("app_ui", ui).put("agent_status", true)
+                    val response = JSONObject(client.json("/v1/voice/prepare", body))
+                    if (response.isNull("preparation_id") || voiceRevision() != revision ||
+                        prefs.accountKey != account) return@withTimeout
+                    val id = response.getString("preparation_id")
+                    UUID.fromString(id)
+                    val validFor = response.getLong("valid_for_ms").coerceIn(0L, 25_000L)
+                    preparedVoice = PreparedVoice(id, revision, started + validFor)
+                }
+            } catch (_: Exception) {
+                currentCoroutineContext().ensureActive()
+                // An older or unavailable server still supports a normal turn.
+            }
+        }
     }
     private fun acceptText(text: String, clip: VoiceClip? = null, composerDraft: String? = text.takeIf { clip == null }) {
         if (stopping) return
@@ -596,6 +648,10 @@ class GarageAidService : LifecycleService() {
                     payloadFile.parentFile?.mkdirs()
                     payloadFile.outputStream().use { it.write(payload.toString().toByteArray()); it.fd.sync() }
                 }
+                if (liveVoice) {
+                    readyVoice(revision)?.let { payload.put("live_preparation_id", it.id) }
+                    voicePreparation?.cancel(); voicePreparation = null; preparedVoice = null
+                }
                 val response = requestTurn(payload, message, session, revision, beforeAction = { action ->
                     if (liveVoice && action.optString("name") == "capture.video_start") { liveMuted = true; liveSpeaker?.close(); voice?.playback(null) }
                 }) { event ->
@@ -658,7 +714,8 @@ class GarageAidService : LifecycleService() {
     private suspend fun useGeminiVoice(): Boolean {
         if (prefs.voiceProvider != VoiceProvider.GEMINI_LIVE) { GarageAidRuntime.state.update { it.copy(voiceFallback = false) }; return false }
         val available = voiceAvailability.check(true, android.os.SystemClock.elapsedRealtime()) {
-            JSONObject(backend!!.json("/v1/voice")).getJSONObject("gemini_live").getBoolean("available")
+            readyVoice(voiceRevision()) != null ||
+                JSONObject(backend!!.json("/v1/voice")).getJSONObject("gemini_live").getBoolean("available")
         }
         GarageAidRuntime.state.update { it.copy(voiceFallback = !available) }
         return available
@@ -940,6 +997,7 @@ class GarageAidService : LifecycleService() {
     private fun select(id: String?, synchronize: Boolean = true) {
         val item = id?.let { checkNotNull(library.index.session(it)) { "Dialog not found" } }
         preparation?.cancel(); preparation = null
+        voicePreparation?.cancel(); voicePreparation = null; preparedVoice = null
         historyLookup?.cancel(); historyLookup = null
         voice?.invalidatePending()
         item?.let { it.closed = false; library.index.save(it) }

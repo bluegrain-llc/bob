@@ -1,20 +1,23 @@
-//! Native audio in/out, proxied through the authenticated GarageAid turn connection.
-//! Each turn has one Google session; tools share GarageAid's existing validation and receipts.
+//! Standalone Gemini Live worker. The API retains authorization, tools and storage.
 use super::*;
 use base64::{Engine, prelude::BASE64_STANDARD};
 use futures_util::{SinkExt, StreamExt};
+use live_voice::{Command, PREPARATION_TTL, Reply, SERVICE_DEADLINE, Socket, socket_config};
 use serde_json::{Value, json};
+use tokio::{net::UnixListener, sync::mpsc};
 use tokio_tungstenite::{
     MaybeTlsStream, WebSocketStream,
-    tungstenite::{Message, client::IntoClientRequest},
+    tungstenite::{Error, Message, client::IntoClientRequest, protocol::WebSocketConfig},
 };
+use voice_metrics::{Trace, VoiceMetrics};
 
-pub(super) struct Session {
+struct Session {
     socket: WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>,
     pending: Option<PendingCall>,
     typed_functions: Vec<String>,
     suppress_audio: bool,
     sent_images: usize,
+    first_input: Option<std::time::Instant>,
     pub transcript: String,
     spoken: String,
     audio_bytes: usize,
@@ -28,20 +31,25 @@ struct PendingCall {
     deferred_ui_calls: Vec<String>,
 }
 
-fn failed() -> ApiError {
-    ApiError::new(
-        StatusCode::BAD_GATEWAY,
-        "gemini_live_failed",
-        "The AI service is unavailable. Check the network or contact the server administrator",
-    )
+type VoiceError = &'static str;
+
+fn failed() -> VoiceError {
+    "upstream_protocol_error"
 }
 
-pub(super) fn unavailable() -> ApiError {
-    ApiError::new(
-        StatusCode::SERVICE_UNAVAILABLE,
-        "gemini_live_unavailable",
-        "The AI service is not configured. Choose the local voice or contact the server administrator",
-    )
+fn upstream_error(error: Error) -> VoiceError {
+    match error {
+        Error::Http(response) => match response.status().as_u16() {
+            401 | 403 => "upstream_auth",
+            429 => "upstream_rate_limit",
+            500..=599 => "upstream_server_error",
+            _ => "upstream_http_error",
+        },
+        Error::ConnectionClosed | Error::AlreadyClosed => "upstream_closed",
+        Error::Io(_) => "upstream_io_error",
+        Error::Tls(_) => "upstream_tls_error",
+        _ => failed(),
+    }
 }
 
 fn setup(config: &GeminiLiveConfig, typed_functions: &[Value]) -> Value {
@@ -76,18 +84,13 @@ fn setup(config: &GeminiLiveConfig, typed_functions: &[Value]) -> Value {
 }
 
 impl Session {
-    pub async fn connect(
+    async fn connect(
         config: &GeminiLiveConfig,
         events: tokio::sync::mpsc::Sender<Value>,
         request_id: Uuid,
         typed_functions: Vec<Value>,
-    ) -> Result<Self, ApiError> {
-        if !model_output::valid_model(&config.model, "gemini-")
-            || config.voice.is_empty()
-            || config.voice.len() > 100
-        {
-            return Err(failed());
-        }
+        trace: &mut Trace,
+    ) -> Result<Self, VoiceError> {
         let mut request = config
             .endpoint
             .as_str()
@@ -97,13 +100,19 @@ impl Session {
             "x-goog-api-key",
             config.api_key.parse().map_err(|_| failed())?,
         );
-        let (socket, _) = timeout(
+        let started = trace.begin("upstream_connect");
+        let ws_config = WebSocketConfig::default()
+            .max_message_size(Some(2_000_000))
+            .max_frame_size(Some(2_000_000));
+        let connected = timeout(
             Duration::from_secs(15),
-            tokio_tungstenite::connect_async(request),
+            tokio_tungstenite::connect_async_with_config(request, Some(ws_config), false),
         )
-        .await
-        .map_err(|_| failed())?
-        .map_err(|_| failed())?;
+        .await;
+        trace.observe("upstream_connect", started);
+        let (socket, _) = connected
+            .map_err(|_| "upstream_connect_timeout")?
+            .map_err(upstream_error)?;
         let mut session = Self {
             socket,
             pending: None,
@@ -113,28 +122,35 @@ impl Session {
                 .collect(),
             suppress_audio: false,
             sent_images: 0,
+            first_input: None,
             transcript: String::new(),
             spoken: String::new(),
             audio_bytes: 0,
             events,
             request_id,
         };
-        session.send(setup(config, &typed_functions)).await?;
-        let response = session.message().await?;
+        let started = trace.begin("upstream_setup");
+        let response = timeout(Duration::from_secs(15), async {
+            session.send(setup(config, &typed_functions)).await?;
+            session.message().await
+        })
+        .await;
+        trace.observe("upstream_setup", started);
+        let response = response.map_err(|_| "upstream_setup_timeout")??;
         if response.get("setupComplete").is_none() {
             return Err(failed());
         }
         Ok(session)
     }
 
-    async fn send(&mut self, value: Value) -> Result<(), ApiError> {
+    async fn send(&mut self, value: Value) -> Result<(), VoiceError> {
         self.socket
             .send(Message::Text(value.to_string().into()))
             .await
-            .map_err(|_| failed())
+            .map_err(upstream_error)
     }
 
-    async fn message(&mut self) -> Result<Value, ApiError> {
+    async fn message(&mut self) -> Result<Value, VoiceError> {
         loop {
             let value: Value = match self.socket.next().await {
                 Some(Ok(Message::Text(text))) if text.len() <= 2_000_000 => {
@@ -144,30 +160,35 @@ impl Session {
                 Some(Ok(Message::Binary(bytes))) if bytes.len() <= 2_000_000 => {
                     serde_json::from_slice(&bytes).map_err(|_| failed())?
                 }
-                Some(Ok(Message::Ping(data))) => {
-                    self.socket
-                        .send(Message::Pong(data))
-                        .await
-                        .map_err(|_| failed())?;
-                    continue;
-                }
-                Some(Ok(Message::Pong(_))) => continue,
+                Some(Ok(Message::Ping(_) | Message::Pong(_))) => continue,
+                Some(Ok(Message::Close(_))) | None => return Err("upstream_closed"),
+                Some(Err(error)) => return Err(upstream_error(error)),
                 _ => return Err(failed()),
             };
-            if value.get("error").is_some() || value.get("goAway").is_some() {
-                return Err(failed());
+            if let Some(error) = value.get("error") {
+                return Err(match error["code"].as_u64() {
+                    Some(401 | 403) => "upstream_auth",
+                    Some(429) => "upstream_rate_limit",
+                    Some(500..=599) => "upstream_server_error",
+                    _ => "upstream_rejected",
+                });
+            }
+            if value.get("goAway").is_some() {
+                return Err("upstream_go_away");
             }
             return Ok(value);
         }
     }
 
-    pub async fn step(
+    async fn step(
         &mut self,
         prompt: &str,
-        images: &[Vec<u8>],
+        images: Vec<String>,
         wav: Option<&[u8]>,
         first: bool,
-    ) -> Result<String, ApiError> {
+        trace: &mut Trace,
+    ) -> Result<String, VoiceError> {
+        let started = trace.begin("upstream_input");
         let pending = self.pending.take();
         let mut parts = if first && pending.is_none() {
             vec![json!({"text":format!(
@@ -178,8 +199,10 @@ impl Session {
             Vec::new()
         };
         let mut image_refs = Vec::new();
-        for (index, image) in images.iter().enumerate().skip(self.sent_images) {
-            let mut data = json!({"mimeType":"image/jpeg","data":BASE64_STANDARD.encode(image)});
+        let image_count = images.len();
+        for (offset, image) in images.into_iter().enumerate() {
+            let index = self.sent_images + offset;
+            let mut data = json!({"mimeType":"image/jpeg","data":image});
             if pending.is_some() {
                 let name = format!("image-{index}.jpg");
                 data["displayName"] = json!(name);
@@ -187,7 +210,7 @@ impl Session {
             }
             parts.push(json!({"inlineData":data}));
         }
-        self.sent_images = images.len();
+        self.sent_images += image_count;
         if pending.is_none() && !parts.is_empty() {
             self.send(json!({"clientContent":{"turns":[{"role":"user","parts":parts}],"turnComplete":first && wav.is_none()}})).await?;
         }
@@ -254,13 +277,17 @@ impl Session {
             self.send(json!({"realtimeInput":{"activityEnd":{}}}))
                 .await?;
         }
+        trace.observe("upstream_input", started);
+        let waiting = trace.begin("upstream_response");
+        let first_input = *self.first_input.get_or_insert(waiting);
         loop {
             let message = self.message().await?;
             let content = &message["serverContent"];
             if content["interrupted"] == true || message.get("toolCallCancellation").is_some() {
-                return Err(failed());
+                return Err("upstream_interrupted");
             }
             if let Some(text) = content["inputTranscription"]["text"].as_str() {
+                trace.milestone_since("upstream_first_input_text", first_input);
                 self.transcript.push_str(text);
             }
             if self.transcript.len() > 16_000 {
@@ -272,6 +299,7 @@ impl Session {
                     return Err(failed());
                 }
                 if !self.suppress_audio {
+                    trace.milestone_since("upstream_first_text", first_input);
                     self.events.send(json!({"type":"voice_text","request_id":self.request_id,"text":self.spoken})).await.map_err(|_| failed())?;
                 }
             }
@@ -291,6 +319,7 @@ impl Session {
                             return Err(failed());
                         }
                         for chunk in bytes.chunks(24000).filter(|_| !self.suppress_audio) {
+                            trace.milestone_since("upstream_first_audio", first_input);
                             self.events.send(json!({"type":"audio","request_id":self.request_id,"sample_rate":24000,"data":BASE64_STANDARD.encode(chunk)})).await.map_err(|_| failed())?;
                         }
                     }
@@ -310,7 +339,7 @@ impl Session {
                 {
                     return Err(failed());
                 }
-                let call_id = |call: &Value| -> Result<String, ApiError> {
+                let call_id = |call: &Value| -> Result<String, VoiceError> {
                     call["id"]
                         .as_str()
                         .filter(|id| !id.is_empty() && id.len() <= 256)
@@ -348,6 +377,8 @@ impl Session {
                 if !typed && !arguments.is_object() {
                     return Err(failed());
                 }
+                trace.milestone_since("upstream_first_tool", first_input);
+                trace.observe("upstream_response", waiting);
                 return Ok(
                     json!({"answer":self.spoken,"tool":tool,"arguments":arguments.to_string()})
                         .to_string(),
@@ -356,10 +387,234 @@ impl Session {
             if content["turnComplete"] == true {
                 if !self.suppress_audio && (self.spoken.trim().is_empty() || self.audio_bytes == 0)
                 {
-                    return Err(failed());
+                    return Err("upstream_empty_response");
                 }
+                trace.observe("upstream_response", waiting);
                 return Ok(json!({"answer":self.spoken,"tool":"none","arguments":"{}"}).to_string());
             }
         }
+    }
+}
+
+impl GeminiLiveConfig {
+    pub fn from_env() -> anyhow::Result<Self> {
+        let api_key = env::var("GEMINI_API_KEY")
+            .or_else(|_| env::var("GOOGLE_API_KEY"))
+            .ok()
+            .filter(|key| !key.trim().is_empty())
+            .ok_or_else(|| anyhow::anyhow!("Set GEMINI_API_KEY for the Live voice worker"))?;
+        Ok(Self {
+            api_key,
+            endpoint: "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent".into(),
+            model: crate::environment::var("GARAGEAID_GEMINI_LIVE_MODEL")
+                .unwrap_or_else(|_| "gemini-4-live".into()),
+            voice: crate::environment::var("GARAGEAID_GEMINI_LIVE_VOICE")
+                .unwrap_or_else(|_| "Kore".into()),
+        })
+    }
+
+    pub fn validate(&self) -> anyhow::Result<()> {
+        anyhow::ensure!(
+            model_output::valid_model(&self.model, "gemini-")
+                && !self.voice.trim().is_empty()
+                && self.voice.len() <= 100
+                && !self.api_key.trim().is_empty()
+                && self.api_key.parse::<axum::http::HeaderValue>().is_ok(),
+            "Invalid Gemini Live model, voice or credentials"
+        );
+        Ok(())
+    }
+}
+
+pub async fn serve(
+    listener: UnixListener,
+    config: GeminiLiveConfig,
+    metrics: VoiceMetrics,
+) -> anyhow::Result<()> {
+    config.validate()?;
+    let config = Arc::new(config);
+    let mut sessions = tokio::task::JoinSet::new();
+    loop {
+        tokio::select! {
+            stream = listener.accept() => {
+                let (stream, _) = stream?;
+                let config = config.clone();
+                let metrics = metrics.clone();
+                sessions.spawn(async move {
+                    if let Ok(Ok(socket)) = timeout(
+                        Duration::from_secs(2),
+                        tokio_tungstenite::accept_async_with_config(stream, Some(socket_config())),
+                    ).await {
+                        serve_session(socket, &config, &metrics).await;
+                    }
+                });
+            }
+            _ = sessions.join_next(), if !sessions.is_empty() => {}
+        }
+    }
+}
+
+async fn send(
+    sink: &mut futures_util::stream::SplitSink<Socket, Message>,
+    reply: Reply,
+) -> Result<(), VoiceError> {
+    let text = serde_json::to_string(&reply).map_err(|_| "worker_protocol_error")?;
+    timeout(
+        Duration::from_secs(5),
+        sink.send(Message::Text(text.into())),
+    )
+    .await
+    .map_err(|_| "backend_write_timeout")?
+    .map_err(|_| "backend_disconnected")
+}
+
+fn command(message: Option<Result<Message, Error>>) -> Result<Command, VoiceError> {
+    match message {
+        Some(Ok(Message::Text(text))) => {
+            serde_json::from_str(&text).map_err(|_| "worker_protocol_error")
+        }
+        _ => Err("backend_disconnected"),
+    }
+}
+
+async fn serve_session(socket: Socket, config: &GeminiLiveConfig, metrics: &VoiceMetrics) {
+    let (mut sink, mut incoming) = socket.split();
+    if send(
+        &mut sink,
+        Reply::Hello {
+            protocol: live_voice::PROTOCOL,
+            model: config.model.clone(),
+        },
+    )
+    .await
+    .is_err()
+    {
+        return;
+    }
+    // Readiness clients disconnect after Hello, before acquiring an upstream session.
+    let Ok(Ok(Command::Start {
+        request_id,
+        functions,
+        prepare,
+    })) = timeout(Duration::from_secs(5), async {
+        command(incoming.next().await)
+    })
+    .await
+    else {
+        return;
+    };
+    let mut trace = metrics.track(request_id);
+    if prepare {
+        trace.mark_preparation();
+    }
+    let run = async {
+        let (send_events, mut events) = mpsc::channel(8);
+        let mut session = tokio::select! {
+            biased;
+            _ = incoming.next() => return Err("backend_disconnected"),
+            session = Session::connect(config, send_events, request_id, functions, &mut trace) => session?,
+        };
+        send(&mut sink, Reply::Ready).await?;
+        if prepare {
+            let waiting = trace.begin("preparation_wait");
+            let claim = timeout(PREPARATION_TTL, async {
+                loop {
+                    tokio::select! {
+                        biased;
+                        result = session.message() => {
+                            let message = result?;
+                            if message.as_object().is_none_or(|fields| {
+                                fields.is_empty() || fields.keys().any(|key| {
+                                    !matches!(key.as_str(), "usageMetadata" | "sessionResumptionUpdate")
+                                })
+                            }) {
+                                return Err("upstream_unsolicited_message");
+                            }
+                        }
+                        next = incoming.next() => return command(next),
+                    }
+                }
+            }).await.map_err(|_| "preparation_expired")??;
+            let Command::Claim { request_id } = claim else {
+                return Err("worker_protocol_error");
+            };
+            trace.observe("preparation_wait", waiting);
+            trace.activate_prepared(request_id);
+            session.request_id = request_id;
+            send(&mut sink, Reply::Ready).await?;
+        }
+        timeout(SERVICE_DEADLINE, async {
+        let mut first = true;
+        loop {
+            let waiting = trace.begin("backend_step_wait");
+            let next = command(incoming.next().await)?;
+            trace.observe("backend_step_wait", waiting);
+            let Command::Step {
+                prompt,
+                images,
+                wav,
+            } = next
+            else {
+                return Err("worker_protocol_error");
+            };
+            if session.sent_images + images.len() > 12 || (!first && wav.is_some()) {
+                return Err("worker_protocol_error");
+            }
+            let wav = wav
+                .map(|wav| BASE64_STANDARD.decode(wav))
+                .transpose()
+                .map_err(|_| "worker_protocol_error")?;
+            // The API validates media before dispatch. Only one command may be in
+            // flight, so a disconnect can stop Google's session even mid-response.
+            let output = {
+                let response = session.step(&prompt, images, wav.as_deref(), first, &mut trace);
+                tokio::pin!(response);
+                loop {
+                    tokio::select! {
+                        biased;
+                        message = incoming.next() => {
+                            return Err(if command(message).is_ok() { "worker_protocol_error" } else { "backend_disconnected" });
+                        }
+                        Some(event) = events.recv() => {
+                            let started = Instant::now();
+                            let sent = send(&mut sink, Reply::Event { event }).await;
+                            metrics.observe("worker_event_write", started);
+                            sent?;
+                        }
+                        result = &mut response => break result?,
+                    }
+                }
+            };
+            while let Ok(event) = events.try_recv() {
+                let started = Instant::now();
+                let sent = send(&mut sink, Reply::Event { event }).await;
+                metrics.observe("worker_event_write", started);
+                sent?;
+            }
+            send(
+                &mut sink,
+                Reply::Step {
+                    output,
+                    transcript: session.transcript.clone(),
+                },
+            )
+            .await?;
+            if session.pending.is_none() {
+                return Ok(());
+            }
+            first = false;
+        }
+        }).await.map_err(|_| "worker_timeout")?
+    };
+    let outcome = match run.await {
+        Ok(()) => "success",
+        Err(outcome) => outcome,
+    };
+    trace.outcome(outcome);
+    if !matches!(
+        outcome,
+        "success" | "backend_disconnected" | "backend_write_timeout"
+    ) {
+        let _ = send(&mut sink, Reply::Failed).await;
     }
 }

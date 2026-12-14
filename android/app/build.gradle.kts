@@ -11,14 +11,37 @@ val garageaid = Properties().apply {
     file.takeIf { it.exists() }?.reader(Charsets.UTF_8)?.use { load(it) }
 }
 val distributionBuild = providers.gradleProperty("garageaidDistribution").orNull == "true"
+val deployment = providers.gradleProperty("garageaidEnvironment").orElse("local").get()
+check(deployment in setOf("local", "prod", "testenv")) { "Choose prod or testenv with garageaidEnvironment" }
+val productionServerUrl = "https://garageaid.bluegrain.org"
+val localTestServerUrl = "http://100.83.203.0:18787"
 val connectionEnvironment = mapOf(
     "serverUrl" to "GARAGEAID_APP_SERVER_URL",
     "bearerToken" to "GARAGEAID_APP_BEARER_TOKEN",
     "previousServerUrls" to "GARAGEAID_APP_PREVIOUS_SERVER_URLS",
 )
 fun configString(key: String): String {
-    val value = if (distributionBuild) "" else providers.environmentVariable(connectionEnvironment.getValue(key))
-        .orElse(garageaid.getProperty(key, "")).get()
+    val environment = connectionEnvironment.getValue(key)
+    val value = if (distributionBuild) "" else when (deployment) {
+        "prod" -> when (key) {
+            "serverUrl" -> productionServerUrl
+            "bearerToken" -> providers.environmentVariable(environment).orNull
+                ?.takeIf { it.isNotBlank() } ?: error("Set GARAGEAID_APP_BEARER_TOKEN for prod")
+            else -> providers.environmentVariable(environment).orElse("").get()
+        }
+        "testenv" -> when (key) {
+            "serverUrl" -> localTestServerUrl
+            "bearerToken" -> providers.environmentVariable("GARAGEAID_TESTENV_APP_BEARER_TOKEN").orNull
+                ?.takeIf { it.isNotBlank() }
+                ?: garageaid.getProperty("bearerToken")?.takeIf {
+                    garageaid.getProperty("serverUrl")?.trimEnd('/') == localTestServerUrl && it.isNotBlank()
+                }
+                ?: error("Set GARAGEAID_TESTENV_APP_BEARER_TOKEN for the local Tailscale deployment")
+            else -> ""
+        }
+        else -> providers.environmentVariable(environment)
+            .orElse(garageaid.getProperty(key, "")).get()
+    }
     return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"")
         .replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t") + "\""
 }
@@ -48,15 +71,15 @@ android {
     namespace = "com.bluegrain.garageaid"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.bluegrain.garageaid"
+        applicationId = if (deployment == "testenv") "com.bluegrain.garageaid.testenv" else "com.bluegrain.garageaid"
         if (providers.gradleProperty("garageaidObdQualification").orNull == "true") applicationId = "com.bluegrain.garageaid.obdqualification"
         minSdk = 30
         targetSdk = 36
         buildConfigField("String", "OBD_READER_SHA256", "\"$obdReaderHash\"")
         buildConfigField("String", "OBD_SOURCE_REVIEW_SHA256", "\"$obdSourceHash\"")
         buildConfigField("String", "OBD_SCRIPT_HOST_SHA256", "\"$obdScriptHostHash\"")
-        versionCode = 48
-        versionName = "0.11.14"
+        versionCode = 49
+        versionName = "0.11.15"
         // Parked until explicitly re-enabled in source; no runtime setting enables it.
         buildConfigField("boolean", "HEADSET_ENABLED", "false")
         buildConfigField("boolean", "OBD_SCRIPTS_ENABLED", (providers.gradleProperty("garageaidObdScripts").orNull == "true").toString())

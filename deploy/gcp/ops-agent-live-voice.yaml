@@ -1,0 +1,20 @@
+metrics:
+  receivers:
+    garageaid_live_voice:
+      type: prometheus
+      config:
+        scrape_configs:
+          - job_name: garageaid-live-voice
+            scrape_interval: 30s
+            scrape_timeout: 5s
+            static_configs:
+              - targets: ['127.0.0.1:18788']
+          - job_name: garageaid-live-backend
+            scrape_interval: 30s
+            scrape_timeout: 5s
+            static_configs:
+              - targets: ['127.0.0.1:18789']
+  service:
+    pipelines:
+      garageaid_live_voice:
+        receivers: [garageaid_live_voice]

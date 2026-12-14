@@ -11,6 +11,9 @@ permissions:
   contents: read
 
 jobs:
+  backend-checks:
+    uses: ./.github/workflows/backend.yml
+
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -47,12 +50,16 @@ jobs:
           bash -n deploy/gcp/setup-vm.sh
           bash -n deploy/gcp/provision.sh
           bash -n deploy/gcp/install-release.sh
+          bash -n deploy/gcp/install-release-support.sh
           bash -n deploy/gcp/deploy-release.sh
           bash -n deploy/gcp/configure-wif.sh
+          bash -n deploy/gcp/apply-monitoring.sh
           python3 -m py_compile deploy/gcp/verify-release.py
+          python3 -m json.tool deploy/gcp/live-voice-dashboard.json >/dev/null
+          python3 -m json.tool deploy/gcp/live-voice-availability.json >/dev/null
       - name: Build release binaries
         run: |
-          cargo build --locked --release --manifest-path backend/Cargo.toml --bin garageaid-backend
+          cargo build --locked --release --manifest-path backend/Cargo.toml --bin garageaid-backend --bin garageaid-live-voice
           cargo build --locked --release --manifest-path backoffice/Cargo.toml --bin garageaid-backoffice
       - name: Verify onboarding, publication and API bridge
         env:
@@ -62,8 +69,8 @@ jobs:
         if: github.ref == 'refs/heads/prod' && github.event_name != 'pull_request'
         run: |
           mkdir release
-          install backend/target/release/garageaid-backend backoffice/target/release/garageaid-backoffice release/
-          tar -czf garageaid.tar.gz -C release garageaid-backend garageaid-backoffice
+          install backend/target/release/{garageaid-backend,garageaid-live-voice} backoffice/target/release/garageaid-backoffice release/
+          tar -czf garageaid.tar.gz -C release garageaid-backend garageaid-backoffice garageaid-live-voice
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: github.ref == 'refs/heads/prod' && github.event_name != 'pull_request'
         with:
@@ -73,7 +80,7 @@ jobs:
           retention-days: 7
 
   deploy:
-    needs: build
+    needs: [build, backend-checks]
     if: github.ref == 'refs/heads/prod' && github.event_name != 'pull_request'
     environment: production
     concurrency:
@@ -98,6 +105,7 @@ jobs:
           DEPLOY_ACCOUNT: ${{ vars.GARAGEAID_DEPLOY_SERVICE_ACCOUNT }}
           GARAGEAID_MAIN_ENV: ${{ secrets.GARAGEAID_MAIN_ENV }}
           GARAGEAID_BACKOFFICE_ENV: ${{ secrets.GARAGEAID_BACKOFFICE_ENV }}
+          GARAGEAID_LIVE_VOICE_ENV: ${{ secrets.GARAGEAID_LIVE_VOICE_ENV }}
           GARAGEAID_GOOGLE_CLIENT_ID: ${{ secrets.GARAGEAID_GOOGLE_CLIENT_ID }}
           GARAGEAID_GOOGLE_CLIENT_SECRET: ${{ secrets.GARAGEAID_GOOGLE_CLIENT_SECRET }}
         run: |
@@ -124,6 +132,24 @@ jobs:
         env:
           GARAGEAID_MAIN_ENV: ${{ secrets.GARAGEAID_MAIN_ENV }}
           GARAGEAID_BACKOFFICE_ENV: ${{ secrets.GARAGEAID_BACKOFFICE_ENV }}
+          GARAGEAID_LIVE_VOICE_ENV: ${{ secrets.GARAGEAID_LIVE_VOICE_ENV }}
           GARAGEAID_GOOGLE_CLIENT_ID: ${{ secrets.GARAGEAID_GOOGLE_CLIENT_ID }}
           GARAGEAID_GOOGLE_CLIENT_SECRET: ${{ secrets.GARAGEAID_GOOGLE_CLIENT_SECRET }}
         run: bash deploy/gcp/deploy-release.sh garageaid.tar.gz
+      - name: Apply the production latency dashboard and availability policy
+        run: bash deploy/gcp/apply-monitoring.sh "$PROJECT"
+
+  internal-android:
+    needs: deploy
+    if: github.ref == 'refs/heads/prod' && github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [prod, testenv]
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/internal-android.yml
+    with:
+      target: ${{ matrix.target }}
+    secrets: inherit

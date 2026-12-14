@@ -326,7 +326,7 @@ impl Fixture {
             codex_model_catalog: None,
             codex_prepare_thread: false,
             conversation_provider,
-            gemini_live: None,
+            live_voice_socket: None,
             codex_home: root.path().join("codex-home"),
             work_root: root.path().join("requests"),
             diagnostics_root: Some(root.path().join("diagnostics")),

@@ -1,0 +1,120 @@
+name: Internal Android builds
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        required: true
+        options: [prod, testenv]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  android:
+    if: github.ref == 'refs/heads/prod'
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 35
+    env:
+      TARGET: ${{ inputs.target }}
+      GARAGEAID_APP_SERVER_URL: ${{ inputs.target == 'prod' && 'https://garageaid.bluegrain.org' || 'http://100.83.203.0:18787' }}
+      GARAGEAID_PROD_APP_BEARER_TOKEN: ${{ inputs.target == 'prod' && secrets.GARAGEAID_PROD_APP_BEARER_TOKEN || '' }}
+      GARAGEAID_TESTENV_APP_BEARER_TOKEN: ${{ inputs.target == 'testenv' && secrets.GARAGEAID_TESTENV_APP_BEARER_TOKEN || '' }}
+      INTERNAL_BUCKET: ${{ vars.GARAGEAID_INTERNAL_ANDROID_BUCKET }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check the selected deployment and credentials
+        run: |
+          case "$TARGET" in
+            prod) GARAGEAID_APP_BEARER_TOKEN=$GARAGEAID_PROD_APP_BEARER_TOKEN ;;
+            testenv) GARAGEAID_APP_BEARER_TOKEN=$GARAGEAID_TESTENV_APP_BEARER_TOKEN ;;
+            *) exit 1 ;;
+          esac
+          export GARAGEAID_APP_BEARER_TOKEN
+          python3 scripts/android_connection.py
+          if [[ $TARGET == prod ]]; then
+            python3 scripts/check_ui_service.py
+          fi
+          printf 'GARAGEAID_APP_BEARER_TOKEN=%s\n' "$GARAGEAID_APP_BEARER_TOKEN" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          cache-read-only: true
+      - name: Install Android tools
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" platform-tools "platforms;android-36" "build-tools;36.0.0"'
+      - name: Restore the pinned English speech model
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: android/app/src/main/assets/vosk-model-small-en-us-0.15
+          key: vosk-en-us-${{ hashFiles('scripts/fetch-model.sh') }}
+      - name: Build the selected Android target
+        run: |
+          scripts/fetch-model.sh
+          android/gradlew -p android "-PgarageaidEnvironment=$TARGET" assembleRelease bundleRelease lintRelease \
+            --max-workers=2 --console=plain
+      - name: Sign and verify the APK and bundle
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS }}
+          ANDROID_SIGNING_CERT_SHA256: ${{ vars.ANDROID_SIGNING_CERT_SHA256 }}
+        run: |
+          version=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' android/app/build.gradle.kts)
+          args=()
+          if [[ $TARGET == testenv ]]; then args+=(--testenv); fi
+          python3 scripts/sign-android-release.py --version "$version" "${args[@]}"
+          (cd artifacts/releases && sha256sum ./*.apk ./*.aab > SHA256SUMS)
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.GARAGEAID_INTERNAL_ANDROID_WIF_PROVIDER }}
+          service_account: ${{ vars.GARAGEAID_INTERNAL_ANDROID_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+      - name: Publish to the private Android release bucket
+        run: |
+          [[ $INTERNAL_BUCKET =~ ^[a-z0-9-]+-internal-android$ ]]
+          prefix="$TARGET/$GITHUB_SHA/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          python3 - "$INTERNAL_BUCKET" "$prefix" <<'PY'
+          import json
+          import subprocess
+          import sys
+          import urllib.request
+          import uuid
+          from pathlib import Path
+
+          bucket, prefix = sys.argv[1:]
+          endpoint = f"https://storage.googleapis.com/upload/storage/v1/b/{bucket}/o"
+          token = subprocess.check_output(["gcloud", "auth", "print-access-token"], text=True).strip()
+          releases = Path("artifacts/releases")
+          for path in (*releases.glob("*.apk"), *releases.glob("*.aab"), releases / "SHA256SUMS"):
+              boundary = uuid.uuid4().hex
+              name = f"{prefix}/{path.name}"
+              metadata = json.dumps({"name": name, "cacheControl": "private,no-store"})
+              body = (
+                  f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{metadata}\r\n"
+                  f"--{boundary}\r\nContent-Type: application/octet-stream\r\n\r\n"
+              ).encode() + path.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
+              request = urllib.request.Request(
+                  f"{endpoint}?uploadType=multipart&ifGenerationMatch=0",
+                  data=body,
+                  headers={"Authorization": f"Bearer {token}", "Content-Type": f"multipart/related; boundary={boundary}"},
+              )
+              with urllib.request.urlopen(request, timeout=180) as response:
+                  if json.load(response)["name"] != name:
+                      raise RuntimeError(f"Upload did not return the expected object {name}")
+              print(f"Published {name}")
+          PY
+          printf '[%s APK and AAB](https://console.cloud.google.com/storage/browser/%s/%s)\n' \
+            "$TARGET" "$INTERNAL_BUCKET" "$prefix" >> "$GITHUB_STEP_SUMMARY"
