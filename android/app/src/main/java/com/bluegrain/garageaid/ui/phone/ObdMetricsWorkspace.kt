@@ -276,6 +276,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
     }
     val uiBase = LocalUiBasePath.current
     val uiSession = "$uiBase/sessions/${sessionId.ifBlank { "unassigned" }}"
+    val uiPanels = if (history) "$uiSession/panels" else "$uiBase/panels"
     val title = when {
         editor == ObdMetricEditor.CREATE -> "New metrics layout"
         editor == ObdMetricEditor.RECORDING -> "Recording metrics"
@@ -287,9 +288,8 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
         choosing -> "$uiBase/choose"
         recordingPage -> "$uiBase/recording"
         detailKey != null -> "$uiSession/panels/${panel?.id}/measurements/${detailKey!!.replace(':', '-')}"
-        history -> "${uiSession}/panels/${panel?.id ?: "menu"}"
-        layout != null -> "$uiBase/layouts/${layout.id}"
-        focusedPage != null -> "$uiBase/${focusedPage.name.lowercase()}"
+        panel != null -> "$uiPanels/${panel.id}"
+        history -> uiSession
         else -> uiBase
     }
     UiLocation(uiPath, title, "OBD metrics for session ${sessionId.ifBlank { "none" }}; exact ECU traces, retained support and missing values stay separate.")
@@ -300,7 +300,7 @@ private fun metricTime(row: JSONObject?, date: Boolean = false): String = row?.l
                 JSONObject().put("session_id",id).put("state",saved.optString("state"))) { savedSession = id; history = true; detailKey = null; editor = null; recordingPage = false; cursorSeq = 0; before = Long.MAX_VALUE }
         })
     }
-    UiDynamicDirectory("$uiBase/panels", UiCatalog.METRICS, "Open a built-in or custom metrics panel.",
+    UiDynamicDirectory(uiPanels, UiCatalog.METRICS, "Open a built-in or custom metrics panel.",
         panels.map { definition ->
             UiDynamicEntry(definition.id, definition.title, "Open the metrics panel with the current reading source.",
                 JSONObject().put("panel_id", definition.id)) {
