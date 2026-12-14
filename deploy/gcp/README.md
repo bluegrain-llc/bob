@@ -108,6 +108,27 @@ information is available at `/v1/vehicle-information/{scope-id}`, with optional
 
 Back up the Cloud SQL database and snapshot the main API's attached disk.
 
+## Internal Android builds
+
+After production verification, CI signs two Android packages. The `prod`
+package uses `https://garageaid.bluegrain.org`. The `testenv` package uses
+`http://100.83.203.0:18787` and needs access to the local deployment on
+Tailscale. Its package ID is `com.bluegrain.garageaid.testenv`, so it can
+be installed alongside production. Both use the same app screens and setup flow.
+
+Install links are in the **Internal Android builds** job summary for the
+production run. CI writes the credential-bearing APK and AAB to a private
+Cloud Storage bucket. The `release` GitHub environment supplies
+`GARAGEAID_PROD_APP_BEARER_TOKEN` for production and
+`GARAGEAID_TESTENV_APP_BEARER_TOKEN` for testenv. Use
+`configure-internal-android.sh PROJECT GCLOUD_ACCOUNT` to provision the private
+bucket and its separate CI publisher identity.
+
+For a local test build, set `GARAGEAID_TESTENV_APP_BEARER_TOKEN` and run
+`android/gradlew -p android -PgarageaidEnvironment=testenv assembleDebug`.
+Choose `-PgarageaidEnvironment=prod` with `GARAGEAID_APP_BEARER_TOKEN` for a
+local production build.
+
 ## Live voice monitoring
 
 `garageaid-live-voice` owns the Gemini Live connection and credentials. The app

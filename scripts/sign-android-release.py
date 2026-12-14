@@ -39,7 +39,7 @@ def verify_native_alignment(apk):
                         raise ValueError('Native LOAD alignment below 16 KB: ' + name)
 
 
-def sign(root, version):
+def sign(root, version, application_id="com.bluegrain.garageaid"):
     expected = os.environ['ANDROID_SIGNING_CERT_SHA256'].replace(':', '').lower()
     if not re.fullmatch(r'[0-9a-f]{64}', expected):
         raise ValueError('A SHA-256 signing certificate fingerprint is required')
@@ -52,7 +52,7 @@ def sign(root, version):
     bundle = root / 'android/app/build/outputs/bundle/release/app-release.aab'
     metadata = run(str(tools / 'aapt2'), 'dump', 'badging', str(unsigned))
     if ('application-debuggable' in metadata
-            or not re.search(r"package: name='com\.bluegrain\.garageaid'.*versionName='" + re.escape(version) + "'", metadata)):
+            or not re.search(r"package: name='" + re.escape(application_id) + r"'.*versionName='" + re.escape(version) + "'", metadata)):
         raise ValueError('Expected a non-debuggable GarageAid APK at the release version')
     verify_native_alignment(unsigned)
     output = root / 'artifacts/releases'
@@ -92,7 +92,9 @@ def sign(root, version):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--version', required=True)
+    parser.add_argument('--testenv', action='store_true')
     args = parser.parse_args()
     if not re.fullmatch(r'\d+\.\d+\.\d+(?:-[A-Za-z0-9][A-Za-z0-9.-]*)?', args.version):
         parser.error('Invalid release version')
-    sign(Path(__file__).resolve().parent.parent, args.version)
+    app_id = 'com.bluegrain.garageaid.testenv' if args.testenv else 'com.bluegrain.garageaid'
+    sign(Path(__file__).resolve().parent.parent, args.version, app_id)
