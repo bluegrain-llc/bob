@@ -114,6 +114,7 @@ impl VoiceMetrics {
             request_id,
             started: Instant::now(),
             last_stage: "start",
+            pending_preparation: false,
             timings: BTreeMap::new(),
             outcome: None,
         }
@@ -125,6 +126,7 @@ pub(crate) struct Trace {
     request_id: Uuid,
     started: Instant,
     last_stage: &'static str,
+    pending_preparation: bool,
     timings: BTreeMap<&'static str, u64>,
     outcome: Option<&'static str>,
 }
@@ -154,6 +156,17 @@ impl Trace {
         }
     }
 
+    pub(crate) fn mark_preparation(&mut self) {
+        self.pending_preparation = true;
+    }
+
+    pub(crate) fn activate_prepared(&mut self, request_id: Uuid) {
+        self.pending_preparation = false;
+        self.request_id = request_id;
+        self.started = Instant::now();
+        self.last_stage = "prepared_session";
+    }
+
     pub(crate) fn outcome(&mut self, outcome: &'static str) {
         self.outcome = Some(outcome);
     }
@@ -165,7 +178,12 @@ impl Trace {
 
 impl Drop for Trace {
     fn drop(&mut self) {
-        self.observe("total", self.started);
+        let total_stage = if self.pending_preparation {
+            "preparation_total"
+        } else {
+            "total"
+        };
+        self.observe(total_stage, self.started);
         let outcome = self.outcome.unwrap_or("cancelled");
         self.metrics.active.dec();
         self.metrics.outcomes.with_label_values(&[outcome]).inc();

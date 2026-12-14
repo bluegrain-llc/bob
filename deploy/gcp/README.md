@@ -164,11 +164,15 @@ CPU and memory for the two processes when latency rises.
 | --- | --- |
 | API `request_prepare`, `server_tool`, `save_response` | Validation and context loading, server-side tool evaluation, and the dialog write |
 | API `worker_connect`, `worker_setup`, `worker_step` | Private transport handshake, worker plus Google setup, and a model step including relay overhead |
+| API `prepared_worker_claim`, `prepared_worker_miss` | Claiming a ready Gemini session or falling back to setup before any input is sent |
 | API `device_action` | Time from dispatching a device action until the phone reply is received |
 | Worker `upstream_connect`, `upstream_setup`, `upstream_input`, `upstream_response` | Google WebSocket connection, Gemini setup, sending input and waiting for each tool call or final response |
 | Worker `upstream_first_audio`, API `first_audio_received` | First audio from Gemini after the initial input was sent, and first audio received by the API since it accepted the request |
 | Worker `worker_event_write`, API `app_event_enqueue`, `app_socket_write` | Time to relay each audio or text event across the socket, through the API queue and onto the public WebSocket |
 
+Recent Android builds prepare a fresh Gemini session on wake or speech
+onset. It accepts only one turn and expires after 25 seconds without use.
+Compare `prepared_worker_claim` with cold `worker_setup` timings.
 Tool turns can include several model steps. First-audio timings include any
 tool waits before the first audio. The charts show server timing through
 WebSocket writes. Phone audio capture, network transit outside the backend and

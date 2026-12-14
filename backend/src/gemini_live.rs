@@ -2,7 +2,7 @@
 use super::*;
 use base64::{Engine, prelude::BASE64_STANDARD};
 use futures_util::{SinkExt, StreamExt};
-use live_voice::{Command, Reply, SERVICE_DEADLINE, Socket, socket_config};
+use live_voice::{Command, PREPARATION_TTL, Reply, SERVICE_DEADLINE, Socket, socket_config};
 use serde_json::{Value, json};
 use tokio::{net::UnixListener, sync::mpsc};
 use tokio_tungstenite::{
@@ -495,6 +495,7 @@ async fn serve_session(socket: Socket, config: &GeminiLiveConfig, metrics: &Voic
     let Ok(Ok(Command::Start {
         request_id,
         functions,
+        prepare,
     })) = timeout(Duration::from_secs(5), async {
         command(incoming.next().await)
     })
@@ -503,6 +504,9 @@ async fn serve_session(socket: Socket, config: &GeminiLiveConfig, metrics: &Voic
         return;
     };
     let mut trace = metrics.track(request_id);
+    if prepare {
+        trace.mark_preparation();
+    }
     let run = async {
         let (send_events, mut events) = mpsc::channel(8);
         let mut session = tokio::select! {
@@ -511,6 +515,35 @@ async fn serve_session(socket: Socket, config: &GeminiLiveConfig, metrics: &Voic
             session = Session::connect(config, send_events, request_id, functions, &mut trace) => session?,
         };
         send(&mut sink, Reply::Ready).await?;
+        if prepare {
+            let waiting = trace.begin("preparation_wait");
+            let claim = timeout(PREPARATION_TTL, async {
+                loop {
+                    tokio::select! {
+                        biased;
+                        result = session.message() => {
+                            let message = result?;
+                            if message.as_object().is_none_or(|fields| {
+                                fields.is_empty() || fields.keys().any(|key| {
+                                    !matches!(key.as_str(), "usageMetadata" | "sessionResumptionUpdate")
+                                })
+                            }) {
+                                return Err("upstream_unsolicited_message");
+                            }
+                        }
+                        next = incoming.next() => return command(next),
+                    }
+                }
+            }).await.map_err(|_| "preparation_expired")??;
+            let Command::Claim { request_id } = claim else {
+                return Err("worker_protocol_error");
+            };
+            trace.observe("preparation_wait", waiting);
+            trace.activate_prepared(request_id);
+            session.request_id = request_id;
+            send(&mut sink, Reply::Ready).await?;
+        }
+        timeout(SERVICE_DEADLINE, async {
         let mut first = true;
         loop {
             let waiting = trace.begin("backend_step_wait");
@@ -571,11 +604,11 @@ async fn serve_session(socket: Socket, config: &GeminiLiveConfig, metrics: &Voic
             }
             first = false;
         }
+        }).await.map_err(|_| "worker_timeout")?
     };
-    let outcome = match timeout(SERVICE_DEADLINE, run).await {
-        Ok(Ok(())) => "success",
-        Ok(Err(outcome)) => outcome,
-        Err(_) => "worker_timeout",
+    let outcome = match run.await {
+        Ok(()) => "success",
+        Err(outcome) => outcome,
     };
     trace.outcome(outcome);
     if !matches!(

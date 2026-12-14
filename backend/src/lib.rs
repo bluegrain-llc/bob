@@ -312,6 +312,7 @@ impl Config {
 struct AppState {
     config: Config,
     live_metrics: voice_metrics::VoiceMetrics,
+    live_preparations: live_voice::Preparations,
     client: reqwest::Client,
     busy: Arc<Semaphore>,
     codex_server: Arc<tokio::sync::Mutex<Option<codex_server::Server>>>,
@@ -372,6 +373,7 @@ pub fn app_with_live_metrics(
         mutation: Arc::default(),
         config,
         live_metrics,
+        live_preparations: live_voice::Preparations::default(),
         client: reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(10))
             .redirect(reqwest::redirect::Policy::none())
