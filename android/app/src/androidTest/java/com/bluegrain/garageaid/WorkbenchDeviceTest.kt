@@ -225,17 +225,18 @@ class WorkbenchDeviceTest {
         node(By.text("Worklog"))
         val retained = prefs.registerWorkshopAdapter("Spare adapter")
         val selected = prefs.registerWorkshopAdapter("Lift adapter")
+        prefs.applyObdConnection(DongleDraft(adapter = "Fixture adapter", address = "AA:BB:CC:DD:EE:FF"))
         navigate("obd-connection")
         tap("Lift adapter")
-        val deleteBounds = node(By.desc("Remove registered adapter")).visibleBounds
+        val deleteBounds = node(By.desc("Delete registration for Lift adapter")).visibleBounds
         assertTrue("The adapter Delete button must show a text label", deleteBounds.width() > deleteBounds.height())
-        tap("Remove registered adapter")
-        node(By.text("Remove Lift adapter?"))
+        tap("Delete registration for Lift adapter")
+        node(By.text("Delete Lift adapter?"))
         tap("Cancel")
         assertEquals(selected, prefs.selectedWorkshopAdapter)
         assertEquals(setOf(retained, selected), prefs.workshopAdapters.map { it.id }.toSet())
 
-        tap("Remove registered adapter")
+        tap("Delete registration for Lift adapter")
         tap("Delete")
         node(By.desc("Register adapter"))
         assertEquals(listOf(retained), prefs.workshopAdapters.map { it.id })

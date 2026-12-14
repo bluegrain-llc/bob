@@ -17,7 +17,12 @@ internal enum class DongleTransport(val id: String, val title: String, val detai
     TCP("tcp", "Wi-Fi", "Connect to the adapter’s network"),
     UDP("udp", "WiCAN PRO Wi-Fi UDP", "Use the adapter’s configured ELM327 UDP port"),
     USB("usb", "USB cable", "Connect the adapter to your phone");
+    val setupPage get() = when (this) {
+        CLASSIC, BLE, USB -> DonglePage.DEVICES
+        TCP, UDP -> DonglePage.NETWORK
+    }
     companion object {
+        val connectionChoices get() = available.filterNot { it == BLE }
         val available get() = entries.filter { it != UDP || BuildConfig.OBD_TRIALS_ENABLED }
         fun from(id: String) = available.firstOrNull { it.id == id } ?: CLASSIC
     }
@@ -37,6 +42,7 @@ internal data class DongleDraft(
     val page: DonglePage = DonglePage.OVERVIEW, val backStack: List<DonglePage> = emptyList(),
     val receipt: DongleReceipt? = null, val usbPending: ObdUsbIdentity? = null, val usbSelected: ObdUsbIdentity? = null,
     val question: String = "", val status: String = "", val error: Boolean = false,
+    val transportChosen: Boolean = false,
 ) {
     val bluetooth get() = transport in setOf("classic", "ble")
     val target get() = listOf(transport, address, host, port, baud.toString()).joinToString("|")
@@ -44,7 +50,7 @@ internal data class DongleDraft(
     fun back() = copy(page = backStack.lastOrNull() ?: DonglePage.OVERVIEW, backStack = backStack.dropLast(1))
     fun json(): JSONObject = JSONObject().put("transport", transport).put("address", address).put("adapter", adapter)
         .put("host", host).put("port", port).put("baud", baud).put("rate_confirmed", rateConfirmed).put("direct_settings", true)
-        .put("wifi_acknowledged", wifiAcknowledged).put("page", page.name).put("back", JSONArray(backStack.map { it.name }))
+        .put("transport_chosen", transportChosen).put("wifi_acknowledged", wifiAcknowledged).put("page", page.name).put("back", JSONArray(backStack.map { it.name }))
         .put("receipt", receipt?.json()).put("question", question).put("status", status).put("error", error)
         .put("usb_selected", usbSelected?.let { JSONObject().put("name", it.name).put("id", it.deviceId).put("vendor", it.vendor).put("product", it.product) })
         .put("usb_pending", usbPending?.let { JSONObject().put("name", it.name).put("id", it.deviceId).put("vendor", it.vendor).put("product", it.product) })
@@ -58,6 +64,7 @@ internal data class DongleDraft(
                 host = json.optString("host").take(15), port = json.optString("port", "35000").take(5),
                 baud = json.optInt("baud", 115200).takeIf { it in ObdUsbProfiles.baudRates } ?: 115200,
                 rateConfirmed = json.optBoolean("rate_confirmed"), wifiAcknowledged = json.optBoolean("wifi_acknowledged"),
+                transportChosen = json.optBoolean("transport_chosen"),
                 page = page(json.optString("page")), backStack = json.optJSONArray("back")?.let { rows ->
                     (maxOf(0, rows.length() - 24) until rows.length()).map { page(rows.getString(it)) } } ?: emptyList(),
                 receipt = json.optJSONObject("receipt")?.let(DongleReceipt::from),

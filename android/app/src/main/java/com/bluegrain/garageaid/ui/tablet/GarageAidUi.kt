@@ -150,11 +150,17 @@ private val GarageAidDark = darkColorScheme(primary=Color(0xFFAFC6FF), onPrimary
 }
 internal class WorkspaceTitles {
     var filter by mutableStateOf<RecordFilterAction?>(null)
-    private data class Entry(val title: State<String>, val action: State<(@Composable () -> Unit)?>)
+    private data class Entry(
+        val title: State<String>, val action: State<(@Composable () -> Unit)?>,
+        val toolbarAction: State<(@Composable () -> Unit)?>,
+    )
     private val entries = mutableStateListOf<Entry>()
     val title: String get() = entries.lastOrNull()?.title?.value ?: UiCatalog.HOME
     val titleAction: (@Composable () -> Unit)? get() = entries.lastOrNull()?.action?.value
-    fun add(title: State<String>, action: State<(@Composable () -> Unit)?>) { entries.add(Entry(title, action)) }
+    val toolbarAction: (@Composable () -> Unit)? get() = entries.lastOrNull()?.toolbarAction?.value
+    fun add(title: State<String>, action: State<(@Composable () -> Unit)?>, toolbarAction: State<(@Composable () -> Unit)?>) {
+        entries.add(Entry(title, action, toolbarAction))
+    }
     fun remove(title: State<String>) { entries.removeAll { it.title === title } }
 }
 internal val LocalWorkspaceTitles = staticCompositionLocalOf<WorkspaceTitles?> { null }
@@ -202,14 +208,15 @@ internal val LocalWorkspaceUp = staticCompositionLocalOf<WorkspaceUp?> { null }
     HorizontalDivider()
 }
 
-@Composable internal fun PageBar(title:String,onBack:(()->Unit)?=null,subtitle:String?=null,onUp:(()->Unit)?=null,titleAction:(@Composable ()->Unit)?=null,actions:(@Composable RowScope.()->Unit)?=null) {
+@Composable internal fun PageBar(title:String,onBack:(()->Unit)?=null,subtitle:String?=null,onUp:(()->Unit)?=null,titleAction:(@Composable ()->Unit)?=null,toolbarAction:(@Composable ()->Unit)?=null,actions:(@Composable RowScope.()->Unit)?=null) {
     androidx.activity.compose.BackHandler(onBack != null) { onBack?.invoke() }
     WorkspaceUpHandler(onUp)
     val workspaceTitles = LocalWorkspaceTitles.current
     val currentTitle = rememberUpdatedState(title)
     val currentTitleAction = rememberUpdatedState(titleAction)
+    val currentToolbarAction = rememberUpdatedState(toolbarAction)
     if (workspaceTitles != null) DisposableEffect(workspaceTitles) {
-        workspaceTitles.add(currentTitle, currentTitleAction)
+        workspaceTitles.add(currentTitle, currentTitleAction, currentToolbarAction)
         onDispose { workspaceTitles.remove(currentTitle) }
     }
     if (workspaceTitles == null || subtitle != null || actions != null) Row(Modifier.fillMaxWidth().heightIn(min=if(workspaceTitles == null) 72.dp else 48.dp).padding(start=24.dp,end=12.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -221,6 +228,7 @@ internal val LocalWorkspaceUp = staticCompositionLocalOf<WorkspaceUp?> { null }
             }
             if(subtitle!=null)Text(subtitle,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=4.dp))
         }
+        if (workspaceTitles == null) toolbarAction?.invoke()
         actions?.invoke(this)
     }
 }

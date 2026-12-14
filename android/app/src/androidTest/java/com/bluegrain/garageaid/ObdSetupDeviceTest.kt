@@ -38,6 +38,14 @@ class ObdSetupDeviceTest {
         freshSetupNode(device, By.text(text), 500)?.let { return it }
         error("Dongle control not reachable: $text")
     }
+    private fun networkStep() = find(
+        if (AdapterWifi.observe(context).connected == true) "Use the adapter’s Wi-Fi network"
+        else if (AdapterWifi.observe(context).enabled == false) "Wi-Fi is off" else "Join the adapter’s Wi-Fi",
+    )
+    private fun bluetoothStep() = find(
+        bluetoothAccessIssue(TaskReadiness.bluetooth(context, ""), bluetoothRestricted(context))?.title
+            ?: "Choose a Bluetooth adapter",
+    )
     private fun recreate() {
         instrumentation.runOnMainSync {
             androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
@@ -152,14 +160,14 @@ class ObdSetupDeviceTest {
         assertTrue(runCatching { guideCommand(prefs, "next", token = oldToken) }.isFailure)
         assertTrue(runCatching { guideCommand(prefs, "next", id = id) }.isFailure)
         guideCommand(prefs, "next")
-        find("Join the adapter’s Wi-Fi")
+        networkStep()
         guideCommand(prefs, "request_action", "confirm_network")
         assertFalse(DongleDraft.from(prefs.obdSetupDraft).wifiAcknowledged)
         shot("ai-confirm-network")
         find("Dismiss suggestion"); shot("ai-confirm-network-scrolled")
         val beforeRecreation = guideStatus(prefs).getJSONObject("guide").getString("token")
         recreate()
-        find("Join the adapter’s Wi-Fi")
+        networkStep()
         assertTrue(guideStatus(prefs).getJSONObject("guide").isNull("pending_confirmation"))
         assertTrue(runCatching { guideCommand(prefs, "next", token = beforeRecreation) }.isFailure)
         guideCommand(prefs, "request_action", "confirm_network")
@@ -238,7 +246,7 @@ class ObdSetupDeviceTest {
         find("Adapter Wi-Fi")
         find("AI is unavailable. Your choices are kept; nothing was retried. Use this page’s local instructions and controls.")
         shot("ai-unavailable-scrolled")
-        recreate(); find("Join the adapter’s Wi-Fi")
+        recreate(); networkStep()
         assertEquals(2, turns.get())
         assertFalse(DongleDraft.from(prefs.obdSetupDraft).wifiAcknowledged)
     }
@@ -284,32 +292,27 @@ class ObdSetupDeviceTest {
     @Test fun allFourConnectionsAndDirectSettingsAndUnknownPromptsSurviveRecreation() = fixture { prefs, _, server ->
         assertEquals("classic", DongleDraft.from(prefs.obdSetupDraft).transport)
         shot("entry")
-        val positions = listOf("Bluetooth", "Bluetooth LE", "Wi-Fi", "USB cable").map { find(it).visibleBounds.top }
+        val positions = listOf("Bluetooth", "Wi-Fi", "USB cable").map { find(it).visibleBounds.top }
         if (context.resources.configuration.fontScale <= 1.3f) assertTrue(positions.zipWithNext().all { (a,b) -> a < b })
+        assertNull(freshSetupNode(device, By.text("Bluetooth LE"), 300))
         repeat(4) { scrollPage(Direction.UP) }
         tap("Bluetooth")
-        assertEquals(DonglePage.OVERVIEW, DongleDraft.from(prefs.obdSetupDraft).page)
-        tap("Continue"); find("Plug in your adapter"); shot("classic-physical")
-        tap("Adapter is plugged in"); find("Bluetooth access"); shot("phone-access")
-        // Help is an overlay on the actual guide step, with no backend call or side effect.
+        assertEquals(DonglePage.DEVICES, DongleDraft.from(prefs.obdSetupDraft).page)
+        bluetoothStep(); shot("phone-access")
         val beforeHelp = DongleDraft.from(prefs.obdSetupDraft)
-        tap("Help"); find("A hand with this step"); tap("What do I do here?"); shot("local-help")
+        tap("Setup help"); find("A hand with this step"); tap("What do I do here?"); shot("local-help")
         assertEquals(beforeHelp, DongleDraft.from(prefs.obdSetupDraft))
-        assertEquals("ACCESS", guideStatus(prefs).getJSONObject("guide").getString("page"))
-        device.pressBack(); find("Bluetooth access")
-        device.pressBack(); device.pressBack(); find("Connect an adapter")
-        tap("Bluetooth LE"); tap("Continue"); find("Plug in your adapter"); shot("ble-physical")
-        device.pressBack(); tap("USB cable"); tap("Continue"); find("Plug in your adapter"); shot("usb-physical")
-        tap("Adapter is plugged in"); find("Choose your adapter"); shot("usb-empty")
-        device.pressBack(); device.pressBack(); tap("Wi-Fi"); tap("Continue"); find("Plug in your adapter"); shot("wifi-physical")
-        tap("Adapter is plugged in"); find("Join the adapter’s Wi-Fi"); shot("wifi-network")
-        tap("Already joined the network?"); tap("I’ve selected the adapter network"); find("Add its network address")
+        device.pressBack(); bluetoothStep()
+        device.pressBack()
+        tap("Connection"); tap("Connection type"); tap("USB cable")
+        find("Choose a USB adapter"); shot("usb-empty")
+        device.pressBack()
+        tap("Connection type"); tap("Wi-Fi")
+        networkStep(); shot("wifi-network")
+        tap("Use this network"); find("Add its network address")
         control("Adapter IPv4 address").text = "192.168.0.10"
         control("TCP port").text = "35001"
-        device.pressBack() // Dismiss IME if present.
-        if (freshSetupNode(device, By.text("Add its network address"), 300) == null) {
-            tap("Already joined the network?"); tap("I’ve selected the adapter network")
-        }
+        if (device.hasObject(By.pkg("com.google.android.inputmethod.latin"))) device.pressBack()
         assertEquals("192.168.0.10", prefs.obdHost)
         assertEquals(35001, prefs.obdPort)
         recreate(); find("Add its network address")
@@ -327,7 +330,7 @@ class ObdSetupDeviceTest {
         shot("configured")
         prefs.obdPairingPending = "AA:BB:CC:DD:EE:FF"
         prefs.obdSetupDraft = DongleDraft(transport = "ble", address = "11:22:33:44:55:66", adapter = "Selected CX", page = DonglePage.PAIR).json().toString()
-        recreate(); find("Check pairing status"); shot("pairing-unknown")
+        recreate(); find("Pair selected adapter"); shot("pairing-unknown")
         assertEquals("AA:BB:CC:DD:EE:FF", prefs.obdPairingPending)
         assertNull(freshSetupNode(device, By.text("Connect selected CX"), 300))
         prefs.obdSetupDraft = DongleDraft(transport = "usb", page = DonglePage.USB_ACCESS,
@@ -345,10 +348,10 @@ class ObdSetupDeviceTest {
         for ((page, label) in listOf(DonglePage.TYPE to "connection-type", DonglePage.ADDRESS to "manual-address",
             DonglePage.DETAILS to "details", DonglePage.HELP to "help", DonglePage.PAIR to "classic-pair")) {
             prefs.obdSetupDraft = DongleDraft(transport = "classic", page = page, address = "AA:BB:CC:DD:EE:FF", adapter = "Manual adapter").json().toString()
-            recreate(); find(page.title); shot(label)
+            recreate(); find(if (page == DonglePage.TYPE) "Choose connection type" else page.title); shot(label)
         }
         prefs.obdSetupDraft = DongleDraft(transport = "ble", page = DonglePage.PAIR, address = "AA:BB:CC:DD:EE:FF", adapter = "Selected CX").json().toString()
-        recreate(); find("Connect your CX"); shot("cx-connect")
+        recreate(); find("Pair selected adapter"); shot("cx-connect")
         assertNoSideEffectRequests(server)
     }
 
@@ -378,42 +381,78 @@ class ObdSetupDeviceTest {
         assertEquals(listOf("/diagnostics/adapter"), UiCatalog.available(AppView.WORKSHOP).filter { it.route == "obd-connection" }.map { it.path })
         assertFalse(UiCatalog.available(AppView.WORKSHOP).any { it.path == "/adapters" })
         tap("Diagnostics"); tap("Adapters"); find("Adapters"); shot("workshop-empty")
-        tap("Register adapter")
-        control("Adapter name").text = "Bench Wi-Fi"
-        tap("Register adapter")
-        find("Connect an adapter")
-        guideCommand(prefs, "choose_transport", "tcp"); guideCommand(prefs, "next")
+        tap("Register adapter"); find("Choose connection type")
+        assertTrue(control("Talk").isEnabled)
+        tap("Wi-Fi"); networkStep()
+        val bench = prefs.selectedWorkshopAdapter
         guideCommand(prefs, "request_action", "confirm_network"); tap("Confirm: I’ve selected the adapter network")
         guideCommand(prefs, "set_endpoint", "192.168.0.10", "35001"); guideCommand(prefs, "next")
-        find("Bench Wi-Fi"); shot("workshop-adapter")
+        find("Wi-Fi adapter"); shot("workshop-adapter")
         device.pressBack(); find("Adapters")
-        tap("Register adapter"); control("Adapter name").text = "Trolley Bluetooth"; tap("Register adapter")
-        guideCommand(prefs, "edit_settings", "address")
-        guideCommand(prefs, "enter_address", "AA:BB:CC:DD:EE:FF")
+        tap("Register adapter"); tap("Bluetooth"); bluetoothStep()
+        assertTrue(control("Talk").isEnabled)
+        assertTrue(control("Delete registration for Bluetooth adapter").isEnabled)
+        tap("Delete registration for Bluetooth adapter"); find("Delete Bluetooth adapter?"); tap("Cancel")
+        bluetoothStep()
         device.pressBack(); device.pressBack(); find("Adapters")
-        recreate(); find("Adapters"); find("Bench Wi-Fi"); find("Trolley Bluetooth")
-        find("In use"); find("Filter adapters")
-        assertTrue(control("Trolley Bluetooth").isCheckable)
-        assertTrue(control("Trolley Bluetooth").isChecked)
-        assertFalse(control("Bench Wi-Fi").isChecked)
+        recreate(); find("Adapters"); find("Wi-Fi adapter"); find("Bluetooth adapter")
+        find("Filter adapters")
+        assertTrue(control("Bluetooth adapter").isCheckable)
+        assertTrue(control("Bluetooth adapter").isChecked)
+        assertFalse(control("Wi-Fi adapter").isChecked)
         shot("workshop-list")
-        tap("Bench Wi-Fi"); find("Bench Wi-Fi")
+        tap("Wi-Fi adapter"); find("Wi-Fi adapter")
+        assertEquals(bench, prefs.selectedWorkshopAdapter)
         assertEquals("192.168.0.10", prefs.obdHost); assertEquals(35001, prefs.obdPort)
         assertFalse(DongleDraft.from(prefs.obdSetupDraft).wifiAcknowledged)
         shot("workshop-selected")
         assertNoSideEffectRequests(backend)
     }
 
+    @Test fun workshopFailedAdapterCanBeDeletedWithTheVoiceControlStillAvailable() = fixture { prefs, _, backend ->
+        org.junit.Assume.assumeTrue(AdapterWifi.observe(context).connected == true)
+        prefs.appView = AppView.WORKSHOP
+        val spare = prefs.registerWorkshopAdapter("Spare adapter")
+        val failed = prefs.registerWorkshopAdapter("Faulty adapter")
+        val closedPort = ServerSocket(0).use { it.localPort }
+        prefs.applyObdConnection(DongleDraft(transport = "tcp", adapter = "Wi-Fi adapter",
+            host = "127.0.0.1", port = closedPort.toString(), wifiAcknowledged = true))
+        recreate()
+        GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("obd-connection"))
+        find("Adapters")
+        tap("Faulty adapter")
+        assertTrue(control("Talk").isEnabled)
+        tap("Check adapter connection")
+        find("Couldn’t connect to the adapter")
+        assertTrue(control("Try again").isEnabled)
+        shot("workshop-failed-adapter")
+        device.pressBack()
+        find("Couldn’t connect to the adapter")
+        tap("Faulty adapter")
+        tap("Delete registration for Faulty adapter")
+        find("Delete Faulty adapter?")
+        tap("Cancel")
+        assertEquals(failed, prefs.selectedWorkshopAdapter)
+        tap("Delete registration for Faulty adapter")
+        tap("Delete")
+        find("Spare adapter")
+        assertEquals(listOf(spare), prefs.workshopAdapters.map { it.id })
+        assertTrue(control("Talk").isEnabled)
+        assertNoSideEffectRequests(backend)
+    }
+
     @Test fun bluetoothAccessUsesOneStatefulAndroidControlWithoutScanning() = fixture { prefs, _, backend ->
-        tap("Bluetooth"); tap("Continue"); tap("Adapter is plugged in")
-        find("Bluetooth access")
-        assertEquals(DonglePage.ACCESS, DongleDraft.from(prefs.obdSetupDraft).page)
+        assertTrue(control("Talk").isEnabled)
+        tap("Bluetooth"); bluetoothStep()
+        assertEquals(DonglePage.DEVICES, DongleDraft.from(prefs.obdSetupDraft).page)
         assertEquals("", prefs.obdPairingPending)
-        assertNull(freshSetupNode(device, By.text("Scan for adapters"), 200))
-        assertTrue(device.findObjects(By.descContains("Bluetooth:")).size == 1)
-        guideCommand(prefs, "request_action", "phone_access")
-        assertEquals(1, device.findObjects(By.descContains("Bluetooth:")).size)
-        assertNull(freshSetupNode(device, By.desc("Confirm: Continue to Android access"), 200))
+        val issue = bluetoothAccessIssue(TaskReadiness.bluetooth(context, ""), bluetoothRestricted(context))
+        if (issue != null && issue.action.isNotEmpty()) {
+            assertEquals(1, device.findObjects(By.text(issue.action)).size)
+            guideCommand(prefs, "request_action", "phone_access")
+            assertEquals(1, device.findObjects(By.text(issue.action)).size)
+            assertNull(freshSetupNode(device, By.descStartsWith("Confirm:"), 200))
+        }
         shot("ai-access-single-control")
         assertNoSideEffectRequests(backend)
     }

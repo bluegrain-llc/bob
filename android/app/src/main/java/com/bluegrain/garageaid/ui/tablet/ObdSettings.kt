@@ -47,14 +47,25 @@ import org.json.JSONObject
     }
     if (workshop) remember(account) { prefs.migrateWorkshopAdapter(); true }
     val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    val linkResults = remember(account, viewRevision) { mutableStateMapOf<String, Pair<String, AdapterLinkCheck>>() }
     if (workshop && !adapterOpen) {
         pages.SaveableStateProvider("adapters:$account") {
-            WorkshopAdapters(prefs, dismiss) { adapterRevision++; adapterOpen = true }
+            WorkshopAdapters(prefs, dismiss, linkResult = { row ->
+                linkResults[row.id]?.takeIf { it.first == row.settings.target }?.second
+            }) { adapterRevision++; adapterOpen = true }
         }
         return
     }
     val adapterScope = prefs.obdScope
-    val connection = remember(adapterScope, adapterRevision, viewRevision) { ObdConnectionState(context, prefs, scope) }
+    val registrationId = prefs.selectedWorkshopAdapter.takeIf { workshop }.orEmpty()
+    val connection = remember(adapterScope, adapterRevision, viewRevision) {
+        ObdConnectionState(context, prefs, scope, linkResults[registrationId])
+    }
+    if (registrationId.isNotBlank()) LaunchedEffect(connection, registrationId) {
+        snapshotFlow { connection.draft.target to connection.linkCheck }.collect { (target, result) ->
+            if (result == null) linkResults.remove(registrationId) else linkResults[registrationId] = target to result
+        }
+    }
     val tick = readinessRevision()
     var evidence by rememberSaveable(adapterScope) { mutableStateOf(false) }
     var readings by rememberSaveable(adapterScope) { mutableStateOf(false) }
@@ -88,7 +99,9 @@ import org.json.JSONObject
         }) { readings = false }
     } else ObdDongleSetup(prefs, connection, { connection.cancel(); if (workshop) adapterOpen = false else dismiss() },
         { if (selectionLoaded) readings = true }, workshop = workshop,
-        onRegistrationRemoved = { connection.cancel(); adapterOpen = false })
+        onRegistrationRemoved = {
+            connection.cancel(); linkResults.remove(registrationId); adapterOpen = false
+        })
 }
 
 private enum class ReadingPage(val title: String) {
