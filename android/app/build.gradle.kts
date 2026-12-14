@@ -78,8 +78,8 @@ android {
         buildConfigField("String", "OBD_READER_SHA256", "\"$obdReaderHash\"")
         buildConfigField("String", "OBD_SOURCE_REVIEW_SHA256", "\"$obdSourceHash\"")
         buildConfigField("String", "OBD_SCRIPT_HOST_SHA256", "\"$obdScriptHostHash\"")
-        versionCode = 49
-        versionName = "0.11.15"
+        versionCode = 50
+        versionName = "0.11.16"
         // Parked until explicitly re-enabled in source; no runtime setting enables it.
         buildConfigField("boolean", "HEADSET_ENABLED", "false")
         buildConfigField("boolean", "OBD_SCRIPTS_ENABLED", (providers.gradleProperty("garageaidObdScripts").orNull == "true").toString())
