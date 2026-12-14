@@ -1,0 +1,24 @@
+{
+  "displayName": "GarageAid Live voice unavailable",
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "Live voice scrape or private connection is down",
+      "conditionPrometheusQueryLanguage": {
+        "query": "up{job=~\"garageaid-live-(voice|backend)\"} == 0 or garageaid_live_worker_reachable{job=\"garageaid-live-backend\"} == 0",
+        "duration": "120s",
+        "evaluationInterval": "30s",
+        "disableMetricValidation": true
+      }
+    },
+    {
+      "displayName": "Live voice telemetry is missing",
+      "conditionPrometheusQueryLanguage": {
+        "query": "absent_over_time(up{job=\"garageaid-live-voice\"}[5m]) or absent_over_time(up{job=\"garageaid-live-backend\"}[5m]) or absent_over_time(garageaid_live_worker_reachable{job=\"garageaid-live-backend\"}[5m])",
+        "duration": "0s",
+        "evaluationInterval": "30s",
+        "disableMetricValidation": true
+      }
+    }
+  ]
+}

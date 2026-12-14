@@ -64,9 +64,14 @@ async fn voice_configuration(
     State(s): State<AppState>,
     Extension(u): Extension<Identity>,
 ) -> Json<Value> {
-    Json(
-        json!({"gemini_live":{"available":s.store.ai_enabled(&u.0) && s.config.gemini_live.is_some(),"model":s.config.gemini_live.as_ref().map(|config| &config.model)}}),
-    )
+    let mut model = None;
+    if s.store.ai_enabled(&u.0)
+        && let Some(path) = &s.config.live_voice_socket
+        && let Ok((_, live_model)) = live_voice::connect(path).await
+    {
+        model = Some(live_model);
+    }
+    Json(json!({"gemini_live":{"available":model.is_some(),"model":model}}))
 }
 #[derive(Deserialize)]
 struct Search {
@@ -389,9 +394,29 @@ async fn turn(
 pub(super) async fn run_turn(
     s: AppState,
     u: Identity,
-    mut b: Turn,
+    b: Turn,
     events: Option<tokio::sync::mpsc::Sender<Value>>,
 ) -> Result<Json<Value>, ApiError> {
+    let mut trace =
+        (b.voice_provider.as_deref() == Some("GEMINI_LIVE")).then(|| s.live_metrics.track(b.id));
+    let result = run_turn_inner(s, u, b, events, &mut trace).await;
+    if let Some(trace) = &mut trace {
+        trace.finish(match &result {
+            Ok(_) => "success",
+            Err(error) => error.code,
+        });
+    }
+    result
+}
+
+async fn run_turn_inner(
+    s: AppState,
+    u: Identity,
+    mut b: Turn,
+    events: Option<tokio::sync::mpsc::Sender<Value>>,
+    trace: &mut Option<voice_metrics::Trace>,
+) -> Result<Json<Value>, ApiError> {
+    let prepare_started = trace.as_mut().map(|trace| trace.begin("request_prepare"));
     if !s.store.ai_enabled(&u.0) {
         return Err(ApiError::new(
             StatusCode::FORBIDDEN,
@@ -413,8 +438,8 @@ pub(super) async fn run_turn(
     {
         return Err(invalid());
     }
-    if live_requested && s.config.gemini_live.is_none() {
-        return Err(gemini_live::unavailable());
+    if live_requested && s.config.live_voice_socket.is_none() {
+        return Err(live_voice::unavailable());
     }
     if live_requested && events.is_none() {
         return Err(ApiError::new(
@@ -473,6 +498,9 @@ pub(super) async fn run_turn(
                 return Err(storage("id reuse"));
             }
             if status == "complete" {
+                if let Some(trace) = trace {
+                    trace.outcome("replayed");
+                }
                 return Ok(Json(
                     serde_json::from_str(&response.unwrap_or_default()).map_err(storage)?,
                 ));
@@ -706,21 +734,38 @@ pub(super) async fn run_turn(
         let mut action = Value::Null;
         let mut answer = String::new();
         let mut live = if live_requested {
-            Some(
-                gemini_live::Session::connect(
-                    config
-                        .gemini_live
-                        .as_ref()
-                        .ok_or_else(gemini_live::unavailable)?,
-                    live_events.clone().ok_or_else(gemini_live::unavailable)?,
-                    b.id,
-                    openai::tools(&json!({"configuration_dialog":config_session,"device_context":b.device_context}).to_string())?
-                        .into_iter()
-                        .filter(|function| matches!(function["name"].as_str(), Some("app_ui" | "agent_status")))
-                        .collect(),
-                )
-                .await?,
+            if let (Some(trace), Some(started)) = (trace.as_mut(), prepare_started) {
+                trace.observe("request_prepare", started);
+            }
+            let functions = openai::tools(
+                &json!({"configuration_dialog":config_session,"device_context":b.device_context})
+                    .to_string(),
+            )?
+            .into_iter()
+            .filter(|function| matches!(function["name"].as_str(), Some("app_ui" | "agent_status")))
+            .collect();
+            let path = config
+                .live_voice_socket
+                .as_ref()
+                .ok_or_else(live_voice::unavailable)?;
+            let started = trace.as_mut().map(|trace| trace.begin("worker_connect"));
+            let connection = live_voice::connect(path).await;
+            if let (Some(trace), Some(started)) = (trace.as_mut(), started) {
+                trace.observe("worker_connect", started);
+            }
+            let (socket, _) = connection?;
+            let started = trace.as_mut().map(|trace| trace.begin("worker_setup"));
+            let session = live_voice::Session::start(
+                socket,
+                b.id,
+                functions,
+                live_events.clone().ok_or_else(live_voice::unavailable)?,
             )
+            .await;
+            if let (Some(trace), Some(started)) = (trace.as_mut(), started) {
+                trace.observe("worker_setup", started);
+            }
+            Some(session?)
         } else {
             None
         };
@@ -737,9 +782,19 @@ pub(super) async fn run_turn(
         for step in 0..=max_steps + max_status_updates {
             let prompt = json!({"history":history,"question":text,"attachments":references,"previous_tool_results":previous_results,"tool_results":results,"device_context":b.device_context,"configuration_dialog":config_session,"settings":settings}).to_string();
             let raw = if let Some(live) = live.as_mut() {
+                let started = trace.as_mut().map(|trace| trace.begin("worker_step"));
                 let output = live
-                    .step(&prompt, &images, live_audio.as_deref(), step == 0)
-                    .await?;
+                    .step(
+                        prompt,
+                        &images,
+                        live_audio.as_deref().filter(|_| step == 0),
+                        trace,
+                    )
+                    .await;
+                if let (Some(trace), Some(started)) = (trace.as_mut(), started) {
+                    trace.observe("worker_step", started);
+                }
+                let output = output?;
                 if live_audio.is_some() && !live.transcript.trim().is_empty() {
                     text = live.transcript.trim().to_owned();
                 }
@@ -948,6 +1003,7 @@ pub(super) async fn run_turn(
                 results.push(json!({"tool":output.tool,"result":{"error":"Attachment limit reached. Use the images already attached"}}));
                 continue;
             }
+            let started = trace.as_mut().map(|trace| trace.begin("server_tool"));
             let result = {
                 let _mutation = s.mutation.lock().unwrap();
                 execute_tool(
@@ -966,8 +1022,12 @@ pub(super) async fn run_turn(
                     },
                     &output.tool,
                     &args,
-                )?
+                )
             };
+            if let (Some(trace), Some(started)) = (trace.as_mut(), started) {
+                trace.observe("server_tool", started);
+            }
+            let result = result?;
             let tool_id = record_tool_result(
                 &s.store,
                 &u.0,
@@ -994,7 +1054,12 @@ pub(super) async fn run_turn(
                 {
                     action["expires_at"] = json!(now() + 90);
                 }
-                let received = request_capture(&s, &u.0, &id, &device, b.revision, action).await?;
+                let started = trace.as_mut().map(|trace| trace.begin("device_action"));
+                let received = request_capture(&s, &u.0, &id, &device, b.revision, action).await;
+                if let (Some(trace), Some(started)) = (trace.as_mut(), started) {
+                    trace.observe("device_action", started);
+                }
+                let received = received?;
                 let outcome = if output.tool.starts_with("cameras.") {
                     let photos = camera_result(&received, &output.tool, &args)?;
                     let mut outcome = received.clone();
@@ -1097,6 +1162,7 @@ pub(super) async fn run_turn(
                 detail.chars().take(400).collect::<String>()
             );
         }
+        let save_started = trace.as_mut().map(|trace| trace.begin("save_response"));
         let mut assistant_search_row = None;
         let mut response = json!({"request_id":b.id,"session_id":b.session_id,"revision":b.revision,"transcript":text,"answer":answer,"action":action,"voice_provider":if live_requested { "GEMINI_LIVE" } else { "LOCAL" }});
         {
@@ -1164,13 +1230,28 @@ pub(super) async fn run_turn(
             .map_err(storage)?;
             tx.commit().map_err(storage)?;
         }
+        if let (Some(trace), Some(started)) = (trace.as_mut(), save_started) {
+            trace.observe("save_response", started);
+        }
         // Save the action receipt before asking Live for optional narration. A
         // provider disconnect or cancellation must not hide committed effects.
         if !action.is_null()
             && let Some(live) = live.as_mut()
         {
             let context = json!({"tool_result":{"device_action":action},"status":"The action is prepared but has not yet been applied on the device. Say this briefly. Do not call more tools in this turn."}).to_string();
-            if let Ok(raw) = live.step(&context, &images, None, false).await
+            let started = trace
+                .as_mut()
+                .map(|trace| trace.begin("optional_narration"));
+            let narration = live.step(context, &images, None, trace).await;
+            if let (Some(trace), Some(started)) = (trace.as_mut(), started) {
+                trace.observe("optional_narration", started);
+            }
+            if narration.is_err()
+                && let Some(trace) = trace.as_mut()
+            {
+                trace.outcome("success_without_narration");
+            }
+            if let Ok(raw) = narration
                 && let Ok(spoken) = serde_json::from_str::<Output>(&raw)
                 && spoken.tool == "none"
                 && !spoken.answer.trim().is_empty()
@@ -1194,7 +1275,17 @@ pub(super) async fn run_turn(
         }
         Ok(Json(response))
     };
-    tokio::select! {result=timeout(Duration::from_secs(150),operation)=>result.map_err(|_|ApiError::new(StatusCode::GATEWAY_TIMEOUT,"turn_timeout","Dialog timed out"))?, _=receiver.changed()=>Err(storage("cancelled"))}
+    tokio::select! {
+        result = timeout(Duration::from_secs(150), operation) => {
+            result.map_err(|_| ApiError::new(StatusCode::GATEWAY_TIMEOUT, "turn_timeout", "Dialog timed out"))?
+        }
+        _ = receiver.changed() => {
+            if let Some(trace) = trace {
+                trace.outcome("cancelled");
+            }
+            Err(storage("cancelled"))
+        }
+    }
 }
 pub(super) async fn cancel(
     State(s): State<AppState>,

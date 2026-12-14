@@ -7,12 +7,16 @@ umask 077
 upload=$1
 [[ $upload =~ ^\.garageaid-[a-f0-9]{40}-[0-9]+-[0-9]+\.[A-Za-z0-9]+$ && -d $upload ]]
 archive=$upload/garageaid.tar.gz
-for bundle in main.env backoffice.env; do
+for bundle in main.env backoffice.env live-voice.env; do
     [[ -s $upload/$bundle ]]
 done
 root=/opt/garageaid
 release=$root/releases/$2
-services=(garageaid-main garageaid-backoffice)
+services=(garageaid-live-voice garageaid-main garageaid-backoffice)
+[[ -f /etc/systemd/system/garageaid-live-voice.service ]] || {
+    printf 'Run the updated setup-vm.sh to install the Live voice systemd unit.\n' >&2
+    exit 1
+}
 exec 9>/run/garageaid-deploy.lock
 flock 9
 mountpoint -q /var/lib/garageaid
@@ -42,7 +46,12 @@ on_failure() {
     if "$switched"; then
         if [[ -n $previous ]]; then
             switch_release "$previous"
-            systemctl restart "${services[@]}" || true
+            if [[ -x $previous/garageaid-live-voice ]]; then
+                systemctl restart "${services[@]}" || true
+            else
+                systemctl stop garageaid-live-voice || true
+                systemctl restart garageaid-main garageaid-backoffice || true
+            fi
         else
             rm -f "$root/current"
             systemctl stop "${services[@]}" || true
@@ -52,12 +61,12 @@ on_failure() {
 }
 trap on_failure ERR
 
-# Copy only the two expected archive entries into a fresh, root-owned directory.
-for binary in garageaid-backend garageaid-backoffice; do
+# Copy only the expected archive entries into a fresh, root-owned directory.
+for binary in garageaid-backend garageaid-backoffice garageaid-live-voice; do
     tar -xOzf "$archive" "$binary" > "$release/$binary"
     chmod 0755 "$release/$binary"
 done
-install -m 0600 "$upload/main.env" "$upload/backoffice.env" "$release/"
+install -m 0600 "$upload/main.env" "$upload/backoffice.env" "$upload/live-voice.env" "$release/"
 chmod 0755 "$release"
 switch_release "$release"
 switched=true
@@ -67,10 +76,19 @@ systemctl restart "${services[@]}"
 # shellcheck source=/dev/null
 source /etc/garageaid/hosts.env
 for endpoint in http://127.0.0.1:18787/healthz http://127.0.0.1:8080/healthz \
+    http://127.0.0.1:18788/readyz http://127.0.0.1:18789/readyz \
     "https://$GARAGEAID_HOST/healthz" "https://$GARAGEAID_HOST/backoffice-healthz"; do
     curl --fail --silent --show-error --max-time 5 --retry 15 --retry-all-errors \
         --retry-delay 3 --retry-max-time 55 "$endpoint" >/dev/null
 done
+voice_metrics=$(curl --fail --silent --show-error --max-time 5 http://127.0.0.1:18789/metrics)
+if ! grep -qx 'garageaid_live_worker_reachable 1' <<< "$voice_metrics"; then
+    printf 'The main API cannot reach the Live voice worker.\n' >&2
+    false
+fi
+runuser -u garageaid-main -g garageaid-main -G garageaid-voice -- \
+    env GARAGEAID_LIVE_VOICE_SOCKET=/run/garageaid-voice/session.sock \
+    "$release/garageaid-live-voice" --verify-worker
 /usr/bin/python3 /usr/local/lib/garageaid/verify-release.py "https://$GARAGEAID_HOST"
 systemctl enable "${services[@]}"
 trap - ERR

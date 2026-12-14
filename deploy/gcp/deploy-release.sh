@@ -31,14 +31,33 @@ cleanup() {
 trap cleanup EXIT
 
 printf '%s\n' "$GARAGEAID_MAIN_ENV" > "$stage/main.env"
+if [[ -n ${GARAGEAID_LIVE_VOICE_ENV:-} ]]; then
+    printf '%s\n' "$GARAGEAID_LIVE_VOICE_ENV" > "$stage/live-voice.env"
+else
+    # First rollout can reuse the current Gemini key. Pass no other API settings
+    # or credentials to the voice worker.
+    awk '/^[[:space:]]*(GEMINI_API_KEY|GOOGLE_API_KEY|GARAGEAID_GEMINI_LIVE_MODEL|GARAGEAID_GEMINI_LIVE_VOICE)=/' \
+        "$stage/main.env" > "$stage/live-voice.env"
+fi
+if ! grep -Eq '^[[:space:]]*(GEMINI_API_KEY|GOOGLE_API_KEY)=.+$' "$stage/live-voice.env"; then
+    echo '::error::Set a Gemini key in GARAGEAID_LIVE_VOICE_ENV or GARAGEAID_MAIN_ENV.' >&2
+    exit 1
+fi
 {
     printf '%s\n' "$GARAGEAID_BACKOFFICE_ENV"
     printf 'BACKOFFICE_GOOGLE_CLIENT_ID=%s\n' "$GARAGEAID_GOOGLE_CLIENT_ID"
     printf 'BACKOFFICE_GOOGLE_CLIENT_SECRET=%s\n' "$GARAGEAID_GOOGLE_CLIENT_SECRET"
 } > "$stage/backoffice.env"
-unset GARAGEAID_MAIN_ENV GARAGEAID_BACKOFFICE_ENV GARAGEAID_GOOGLE_CLIENT_ID GARAGEAID_GOOGLE_CLIENT_SECRET
+unset GARAGEAID_MAIN_ENV GARAGEAID_BACKOFFICE_ENV GARAGEAID_LIVE_VOICE_ENV GARAGEAID_GOOGLE_CLIENT_ID GARAGEAID_GOOGLE_CLIENT_SECRET
+support=(install-release-support.sh install-release.sh verify-release.py
+    garageaid-main.service garageaid-live-voice.service ops-agent-live-voice.yaml)
+for file in "${support[@]}"; do
+    cp -- "deploy/gcp/$file" "$stage/$file"
+done
 cp -- "$1" "$stage/garageaid.tar.gz"
 ssh "mkdir -m 0700 -- '$remote'"
 remote_created=true
-gcloud compute scp "${args[@]}" "$stage/"{garageaid.tar.gz,main.env,backoffice.env} "$INSTANCE:$remote/" </dev/null
+upload=(garageaid.tar.gz main.env backoffice.env live-voice.env "${support[@]}")
+gcloud compute scp "${args[@]}" "${upload[@]/#/$stage/}" "$INSTANCE:$remote/" </dev/null
+ssh "sudo bash '$remote/install-release-support.sh'"
 ssh "sudo /usr/local/sbin/garageaid-install-release '$remote' '$release'"

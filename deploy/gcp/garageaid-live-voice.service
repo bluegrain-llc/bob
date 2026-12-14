@@ -1,0 +1,22 @@
+[Unit]
+Description=GarageAid Gemini Live voice worker
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/opt/garageaid/current/garageaid-live-voice
+
+[Service]
+User=garageaid-voice
+RuntimeDirectory=garageaid-voice
+RuntimeDirectoryMode=0750
+EnvironmentFile=/opt/garageaid/current/live-voice.env
+ExecStart=/usr/bin/env GARAGEAID_LIVE_VOICE_SOCKET=/run/garageaid-voice/session.sock GARAGEAID_LIVE_VOICE_METRICS_BIND=127.0.0.1:18788 /opt/garageaid/current/garageaid-live-voice
+Restart=on-failure
+RestartSec=5
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=strict
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,5 +1,6 @@
 use super::*;
 use base64::{Engine, prelude::BASE64_STANDARD};
+use garageaid_backend::{app_with_live_metrics, gemini_live, voice_metrics::VoiceMetrics};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
@@ -26,6 +27,53 @@ impl Fixture {
             .await
             .unwrap()
     }
+}
+
+struct LiveFixture {
+    api: Fixture,
+    worker: tokio::task::JoinHandle<()>,
+    backend_metrics: axum::Router,
+    voice_metrics: axum::Router,
+}
+
+impl std::ops::Deref for LiveFixture {
+    type Target = Fixture;
+
+    fn deref(&self) -> &Fixture {
+        &self.api
+    }
+}
+
+impl Drop for LiveFixture {
+    fn drop(&mut self) {
+        self.worker.abort();
+    }
+}
+
+async fn scrape(app: &axum::Router) -> String {
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+
+    let metrics = app
+        .clone()
+        .oneshot(
+            axum::http::Request::get("/metrics")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(metrics.status(), StatusCode::OK);
+    String::from_utf8(
+        metrics
+            .into_body()
+            .collect()
+            .await
+            .unwrap()
+            .to_bytes()
+            .to_vec(),
+    )
+    .unwrap()
 }
 
 struct LiveProvider {
@@ -65,6 +113,15 @@ impl LiveProvider {
                 setup["setup"]["realtimeInputConfig"]["automaticActivityDetection"]["disabled"],
                 true
             );
+            if mode == "rate-limit" {
+                ws_send(
+                    &mut socket,
+                    json!({"error":{"code":429,"message":"private quota details"}}),
+                )
+                .await;
+                let _ = done.send(());
+                return;
+            }
             if mode == "binary" {
                 socket
                     .send(WsMessage::Binary(
@@ -312,7 +369,26 @@ impl LiveProvider {
             disconnected,
         }
     }
-    async fn fixture(&self) -> Fixture {
+    fn spawn_worker(
+        &self,
+        socket: &std::path::Path,
+    ) -> (tokio::task::JoinHandle<()>, axum::Router) {
+        let listener = tokio::net::UnixListener::bind(socket).unwrap();
+        let config = garageaid_backend::GeminiLiveConfig {
+            api_key: "live-fixture-secret".into(),
+            endpoint: self.endpoint.clone(),
+            model: "gemini-4-live".into(),
+            voice: "Kore".into(),
+        };
+        let metrics = VoiceMetrics::new("live-voice").unwrap();
+        let monitor = metrics.router(None).unwrap();
+        let worker = tokio::spawn(async move {
+            gemini_live::serve(listener, config, metrics).await.unwrap();
+        });
+        (worker, monitor)
+    }
+
+    async fn fixture(&self) -> LiveFixture {
         let mut fixture = Fixture::with_key(
             "raise Exception('no provider fallback')",
             Duration::ZERO,
@@ -321,19 +397,23 @@ impl LiveProvider {
         )
         .await;
         fixture.server.abort();
-        fixture.config.gemini_live = Some(garageaid_backend::GeminiLiveConfig {
-            api_key: "live-fixture-secret".into(),
-            endpoint: self.endpoint.clone(),
-            model: "gemini-4-live".into(),
-            voice: "Kore".into(),
-        });
+        let worker_socket = fixture.root.path().join("voice.sock");
+        let (worker, voice_monitor) = self.spawn_worker(&worker_socket);
+        let backend_metrics = VoiceMetrics::new("backend").unwrap();
+        let backend_monitor = backend_metrics.router(Some(worker_socket.clone())).unwrap();
+        fixture.config.live_voice_socket = Some(worker_socket);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         fixture.url = format!("http://{}", listener.local_addr().unwrap());
-        let app = app(fixture.config.clone()).unwrap();
+        let app = app_with_live_metrics(fixture.config.clone(), backend_metrics).unwrap();
         fixture.server = tokio::spawn(async move {
             axum::serve(listener, app).await.unwrap();
         });
-        fixture
+        LiveFixture {
+            api: fixture,
+            worker,
+            backend_metrics: backend_monitor,
+            voice_metrics: voice_monitor,
+        }
     }
 }
 
@@ -474,6 +554,27 @@ async fn audio_in_out_capture_receipts_transcripts_and_history_use_only_live() {
     // Reconciliation returns text/history without replaying audio or camera work.
     ws_send(&mut socket, json!({"type":"turn","request":body})).await;
     assert_eq!(ws_event(&mut socket).await, result);
+    let backend = scrape(&f.backend_metrics).await;
+    let voice = scrape(&f.voice_metrics).await;
+    for metric in [
+        "garageaid_live_worker_reachable 1",
+        "garageaid_live_requests_total{outcome=\"replayed\"} 1",
+        "garageaid_live_stage_duration_seconds_count{stage=\"device_action\"} 1",
+        "garageaid_live_stage_duration_seconds_count{stage=\"first_audio_received\"} 1",
+        "garageaid_live_stage_duration_seconds_count{stage=\"app_socket_write\"} 2",
+    ] {
+        assert!(backend.contains(metric), "{metric} missing from {backend}");
+    }
+    for metric in [
+        "garageaid_live_active_requests 0",
+        "garageaid_live_requests_total{outcome=\"success\"} 1",
+        "garageaid_live_stage_duration_seconds_count{stage=\"upstream_connect\"} 1",
+        "garageaid_live_stage_duration_seconds_count{stage=\"upstream_first_audio\"} 1",
+    ] {
+        assert!(voice.contains(metric), "{metric} missing from {voice}");
+    }
+    assert!(!voice.contains("live-fixture-secret"));
+    assert!(!voice.contains(body["id"].as_str().unwrap()));
 }
 
 #[tokio::test]
@@ -543,7 +644,7 @@ async fn missing_live_credentials_and_http_audio_never_fall_back() {
 
 #[tokio::test]
 async fn invalid_audio_and_connection_failure_leave_no_completed_answer() {
-    for mode in ["bad-rate", "disconnect", "denied"] {
+    for mode in ["bad-rate", "disconnect", "denied", "rate-limit"] {
         let provider = LiveProvider::new(mode).await;
         let f = provider.fixture().await;
         let device = uuid::Uuid::new_v4();
@@ -560,8 +661,16 @@ async fn invalid_audio_and_connection_failure_leave_no_completed_answer() {
             assert_ne!(event["type"], "action");
             assert!(!event.to_string().contains("live-fixture-secret"));
             if event["type"] == "error" {
+                assert!(!event.to_string().contains("private quota details"));
                 break;
             }
+        }
+        if mode == "rate-limit" {
+            assert!(
+                scrape(&f.voice_metrics)
+                    .await
+                    .contains("garageaid_live_requests_total{outcome=\"upstream_rate_limit\"} 1",)
+            );
         }
         assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 0);
         assert!(
@@ -595,6 +704,78 @@ async fn cancelling_a_voice_turn_drops_google_and_does_not_replay() {
             .await["status"],
         "complete"
     );
+    assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn worker_restart_preserves_backend_access_and_never_replays_an_interrupted_turn() {
+    let mut provider = LiveProvider::new("cancel").await;
+    let mut f = provider.fixture().await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let mut socket = f.socket().await;
+    let body = voice_body(&f, device, session, false);
+    ws_send(&mut socket, json!({"type":"turn","request":body})).await;
+    tokio::time::timeout(Duration::from_secs(3), async {
+        while !scrape(&f.voice_metrics).await.contains(
+            "garageaid_live_stage_duration_seconds_count{stage=\"upstream_first_input_text\"} 1",
+        ) {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .unwrap();
+
+    f.worker.abort();
+    assert!((&mut f.worker).await.unwrap_err().is_cancelled());
+    tokio::time::timeout(Duration::from_secs(3), &mut provider.disconnected)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        ws_event(&mut socket).await["error"]["code"],
+        "gemini_live_failed"
+    );
+    assert_eq!(
+        f.get_json("/v1/voice").await["gemini_live"]["available"],
+        false
+    );
+    assert!(
+        scrape(&f.backend_metrics)
+            .await
+            .contains("garageaid_live_worker_reachable 0")
+    );
+    assert_eq!(
+        f.get_json(&format!("/v1/sessions/{session}/messages"))
+            .await,
+        json!([])
+    );
+
+    let recovered = LiveProvider::new("binary").await;
+    let worker_socket = f.config.live_voice_socket.as_ref().unwrap();
+    std::fs::remove_file(worker_socket).unwrap();
+    let (worker, monitor) = recovered.spawn_worker(worker_socket);
+    f.worker = worker;
+    f.voice_metrics = monitor;
+    assert_eq!(
+        f.get_json("/v1/voice").await["gemini_live"]["available"],
+        true
+    );
+
+    ws_send(&mut socket, json!({"type":"turn","request":body})).await;
+    assert_eq!(
+        ws_event(&mut socket).await["error"]["code"],
+        "state_conflict"
+    );
+    let new_body = voice_body(&f, device, session, false);
+    ws_send(&mut socket, json!({"type":"turn","request":new_body})).await;
+    assert_eq!(ws_event(&mut socket).await["type"], "voice_text");
+    assert_eq!(ws_event(&mut socket).await["type"], "audio");
+    let result = ws_event(&mut socket).await;
+    assert_eq!(result["type"], "result");
+    assert_eq!(result["request_id"], new_body["id"]);
     assert_eq!(f.upstream_calls.load(Ordering::SeqCst), 0);
 }
 

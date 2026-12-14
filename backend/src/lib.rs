@@ -31,14 +31,17 @@ mod environment;
 mod faults_readiness;
 mod freeze_frame;
 mod gemini;
-mod gemini_live;
+pub mod gemini_live;
 mod honda_read;
 mod honda_suite_read;
 mod knowledge;
+mod live_voice;
+pub use live_voice::verify_worker;
 mod model_output;
 mod module_reads;
 mod obd_investigations;
 mod vehicle_information;
+pub mod voice_metrics;
 pub use obd_investigations::review_obd_definition;
 mod obd_observations;
 mod obd_scripts;
@@ -124,7 +127,7 @@ pub struct Config {
     pub codex_model_catalog: Option<PathBuf>,
     pub codex_prepare_thread: bool,
     pub conversation_provider: ConversationProvider,
-    pub gemini_live: Option<GeminiLiveConfig>,
+    pub live_voice_socket: Option<PathBuf>,
     pub codex_home: PathBuf,
     pub work_root: PathBuf,
     pub diagnostics_root: Option<PathBuf>,
@@ -151,26 +154,29 @@ impl Config {
         // Local phone transcripts need no transcription account. Cloud mode checks this per request.
         let key = env::var("OPENAI_API_KEY").unwrap_or_default();
         Ok(Self {
-            bind: crate::environment::var("GARAGEAID_BIND").unwrap_or_else(|_| "127.0.0.1:18787".into()),
+            bind: crate::environment::var("GARAGEAID_BIND")
+                .unwrap_or_else(|_| "127.0.0.1:18787".into()),
             bearer_token: token,
             openai_api_key: key.clone(),
-            gemini_live: env::var("GEMINI_API_KEY").or_else(|_| env::var("GOOGLE_API_KEY")).ok().filter(|key| !key.trim().is_empty()).map(|api_key| GeminiLiveConfig {
-                api_key,
-                endpoint: "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent".into(),
-                model: crate::environment::var("GARAGEAID_GEMINI_LIVE_MODEL").unwrap_or_else(|_| "gemini-4-live".into()),
-                voice: crate::environment::var("GARAGEAID_GEMINI_LIVE_VOICE").unwrap_or_else(|_| "Kore".into()),
-            }),
+            live_voice_socket: crate::environment::var("GARAGEAID_LIVE_VOICE_SOCKET")
+                .ok()
+                .filter(|path| !path.is_empty())
+                .map(PathBuf::from),
             transcription_url: "https://api.openai.com/v1/audio/transcriptions".into(),
             codex_bin: crate::environment::var("GARAGEAID_CODEX_BIN")
                 .unwrap_or_else(|_| "codex".into())
                 .into(),
-            codex_model: crate::environment::var("GARAGEAID_CODEX_MODEL").ok().filter(|s| !s.is_empty()),
+            codex_model: crate::environment::var("GARAGEAID_CODEX_MODEL")
+                .ok()
+                .filter(|s| !s.is_empty()),
             codex_transport: match crate::environment::var("GARAGEAID_CODEX_TRANSPORT").as_deref() {
                 Ok("app-server") => CodexTransport::AppServer,
                 Ok("exec") | Err(_) => CodexTransport::Exec,
                 _ => anyhow::bail!("GARAGEAID_CODEX_TRANSPORT: expected exec or app-server"),
             },
-            codex_cache_routing: match crate::environment::var("GARAGEAID_CODEX_CACHE_ROUTING").as_deref() {
+            codex_cache_routing: match crate::environment::var("GARAGEAID_CODEX_CACHE_ROUTING")
+                .as_deref()
+            {
                 Ok("template") => CodexCacheRouting::Template,
                 Ok("thread") | Err(_) => CodexCacheRouting::Thread,
                 _ => anyhow::bail!("GARAGEAID_CODEX_CACHE_ROUTING: expected thread or template"),
@@ -178,23 +184,27 @@ impl Config {
             codex_model_catalog: crate::environment::var_os("GARAGEAID_CODEX_MODEL_CATALOG")
                 .filter(|path| !path.is_empty())
                 .map(PathBuf::from),
-            codex_prepare_thread: match crate::environment::var("GARAGEAID_CODEX_PREPARE_THREAD").as_deref() {
+            codex_prepare_thread: match crate::environment::var("GARAGEAID_CODEX_PREPARE_THREAD")
+                .as_deref()
+            {
                 Ok("true") => true,
                 Ok("false") | Err(_) => false,
                 _ => anyhow::bail!("GARAGEAID_CODEX_PREPARE_THREAD: expected true or false"),
             },
-            conversation_provider: match crate::environment::var("GARAGEAID_CONVERSATION_PROVIDER").as_deref() {
+            conversation_provider: match crate::environment::var("GARAGEAID_CONVERSATION_PROVIDER")
+                .as_deref()
+            {
                 Ok("codex") | Err(_) => ConversationProvider::Codex,
                 Ok("openai") => {
                     anyhow::ensure!(!key.trim().is_empty(), "Set OPENAI_API_KEY");
-                    let model =
-                        crate::environment::var("GARAGEAID_OPENAI_MODEL").unwrap_or_else(|_| openai::MODEL.into());
+                    let model = crate::environment::var("GARAGEAID_OPENAI_MODEL")
+                        .unwrap_or_else(|_| openai::MODEL.into());
                     anyhow::ensure!(
                         model_output::valid_model(&model, "gpt-"),
                         "GARAGEAID_OPENAI_MODEL: invalid model name"
                     );
-                    let service_tier =
-                        crate::environment::var("GARAGEAID_OPENAI_SERVICE_TIER").unwrap_or_else(|_| "fast".into());
+                    let service_tier = crate::environment::var("GARAGEAID_OPENAI_SERVICE_TIER")
+                        .unwrap_or_else(|_| "fast".into());
                     anyhow::ensure!(
                         ["fast", "default"].contains(&service_tier.as_str()),
                         "GARAGEAID_OPENAI_SERVICE_TIER: expected fast or default"
@@ -209,8 +219,8 @@ impl Config {
                 Ok("deepseek") => {
                     let api_key = env::var("DEEPSEEK_API_KEY").unwrap_or_default();
                     anyhow::ensure!(!api_key.trim().is_empty(), "Set DEEPSEEK_API_KEY");
-                    let model =
-                        crate::environment::var("GARAGEAID_DEEPSEEK_MODEL").unwrap_or_else(|_| deepseek::MODEL.into());
+                    let model = crate::environment::var("GARAGEAID_DEEPSEEK_MODEL")
+                        .unwrap_or_else(|_| deepseek::MODEL.into());
                     anyhow::ensure!(
                         deepseek::MODELS.contains(&model.as_str()),
                         "GARAGEAID_DEEPSEEK_MODEL: expected deepseek-flash or deepseek-v4-pro"
@@ -219,10 +229,14 @@ impl Config {
                         api_key,
                         endpoint: "https://api.deepseek.com/beta/chat/completions".into(),
                         model,
-                        output: match crate::environment::var("GARAGEAID_DEEPSEEK_OUTPUT").as_deref() {
+                        output: match crate::environment::var("GARAGEAID_DEEPSEEK_OUTPUT")
+                            .as_deref()
+                        {
                             Ok("envelope") | Err(_) => DeepSeekOutput::Envelope,
                             Ok("split") => DeepSeekOutput::Split,
-                            _ => anyhow::bail!("GARAGEAID_DEEPSEEK_OUTPUT: expected envelope or split"),
+                            _ => anyhow::bail!(
+                                "GARAGEAID_DEEPSEEK_OUTPUT: expected envelope or split"
+                            ),
                         },
                     }
                 }
@@ -232,8 +246,8 @@ impl Config {
                         !api_key.trim().is_empty(),
                         "Set GEMINI_API_KEY; an Antigravity login does not replace a Gemini API key"
                     );
-                    let model =
-                        crate::environment::var("GARAGEAID_GEMINI_MODEL").unwrap_or_else(|_| gemini::MODEL.into());
+                    let model = crate::environment::var("GARAGEAID_GEMINI_MODEL")
+                        .unwrap_or_else(|_| gemini::MODEL.into());
                     anyhow::ensure!(
                         model_output::valid_model(&model, "gemini-"),
                         "GARAGEAID_GEMINI_MODEL: invalid model name"
@@ -246,8 +260,8 @@ impl Config {
                     }
                 }
                 Ok("claude") => {
-                    let model =
-                        crate::environment::var("GARAGEAID_CLAUDE_MODEL").unwrap_or_else(|_| claude::MODEL.into());
+                    let model = crate::environment::var("GARAGEAID_CLAUDE_MODEL")
+                        .unwrap_or_else(|_| claude::MODEL.into());
                     anyhow::ensure!(
                         model_output::valid_model(&model, "claude-"),
                         "GARAGEAID_CLAUDE_MODEL: invalid model name"
@@ -297,6 +311,7 @@ impl Config {
 #[derive(Clone)]
 struct AppState {
     config: Config,
+    live_metrics: voice_metrics::VoiceMetrics,
     client: reqwest::Client,
     busy: Arc<Semaphore>,
     codex_server: Arc<tokio::sync::Mutex<Option<codex_server::Server>>>,
@@ -314,6 +329,13 @@ struct AppState {
 }
 
 pub fn app(config: Config) -> anyhow::Result<Router> {
+    app_with_live_metrics(config, voice_metrics::VoiceMetrics::new("backend")?)
+}
+
+pub fn app_with_live_metrics(
+    config: Config,
+    live_metrics: voice_metrics::VoiceMetrics,
+) -> anyhow::Result<Router> {
     if config.diagnostics_data_root.is_none()
         && let Some(root) = &config.diagnostics_root
     {
@@ -349,6 +371,7 @@ pub fn app(config: Config) -> anyhow::Result<Router> {
         turn_events: Arc::default(),
         mutation: Arc::default(),
         config,
+        live_metrics,
         client: reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(10))
             .redirect(reqwest::redirect::Policy::none())

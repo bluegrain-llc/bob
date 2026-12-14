@@ -43,6 +43,20 @@ async fn send(socket: &mut WebSocket, value: Value) -> Result<(), axum::Error> {
     .await
     .map_err(|_| axum::Error::new(std::io::Error::from(std::io::ErrorKind::TimedOut)))?
 }
+async fn send_event(
+    socket: &mut WebSocket,
+    metrics: &voice_metrics::VoiceMetrics,
+    event: Value,
+) -> Result<(), axum::Error> {
+    let live = matches!(event["type"].as_str(), Some("audio" | "voice_text"));
+    let started = Instant::now();
+    let result = send(socket, event).await;
+    if live {
+        metrics.observe("app_socket_write", started);
+    }
+    result
+}
+
 async fn serve(mut socket: WebSocket, s: AppState, owner: Identity) {
     let (events, mut incoming) = mpsc::channel(16);
     let mut running: Option<Running> = None;
@@ -90,14 +104,14 @@ async fn serve(mut socket: WebSocket, s: AppState, owner: Identity) {
             Some(event) = incoming.recv() => {
                 // Ignore notifications queued immediately before a cancellation.
                 if running.as_ref().is_some_and(|r| event["request_id"] == r.id.to_string())
-                    && send(&mut socket, event).await.is_err() { break; }
+                    && send_event(&mut socket, &s.live_metrics, event).await.is_err() { break; }
             }
             result = async { running.as_mut().expect("guarded active turn").task.as_mut().await }, if running.is_some() => {
                 let id = running.take().expect("completed turn").id;
                 // Audio/text events queued by the completed future must precede
                 // its result; otherwise the client could miss the final PCM chunk.
                 while let Ok(event) = incoming.try_recv() {
-                    if event["request_id"] == id.to_string() && send(&mut socket, event).await.is_err() { return; }
+                    if event["request_id"] == id.to_string() && send_event(&mut socket, &s.live_metrics, event).await.is_err() { return; }
                 }
                 let output = match result {
                     Ok(Json(response)) => json!({"type":"result","request_id":id,"response":response}),
