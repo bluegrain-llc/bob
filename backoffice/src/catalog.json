@@ -302,7 +302,7 @@
       "status": "inactive",
       "mode": "API only",
       "url": "https://www.tecalliance.net/products/cards/tecdoc-catalogue",
-      "reason": "Candidate for live part lookups. Requires an approved agreement. No local payload storage by default."
+      "reason": "Candidate for live part lookups. Requires an approved agreement. Caching requires an approved retention period."
     },
     "obds": {
       "name": "Published GarageAid diagnostics",

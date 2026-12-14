@@ -240,7 +240,8 @@ function stageTable(list,work) {
 function sourceItem(key) {
   const s=sources[key];
   const name=s.url?'<a href="'+esc(s.url)+'" target="_blank" rel="noopener" class="source-name">'+esc(s.name)+icon("ext",true)+'</a>':'<span class="source-name">'+esc(s.name)+'</span>';
-  return '<li>'+name+'<div class="source-access">'+badge(s.status)+(s.mode==="API only" ? badge("api") : s.mode==="Reference only" && s.status!=="reference"?badge("reference"):"")+'</div><p class="source-copy">'+esc(s.reason)+'</p></li>';
+  const readiness=s.readiness && sourceReadiness[s.readiness.status];
+  return '<li>'+name+'<div class="source-access">'+badge(s.status)+(s.mode==="API only" ? badge("api") : s.mode==="Reference only" && s.status!=="reference"?badge("reference"):"")+(readiness?badge(...readiness):"")+'</div><p class="source-copy">'+esc(s.reason)+'</p></li>';
 }
 
 function inspector(stage,work) {
@@ -297,11 +298,56 @@ function vehicleList() {
   return heading("Vehicle onboarding","",can("operator")?button("Add vehicle","add",{style:"primary",icon:"plus"}):"")+'<section class="panel" aria-label="Vehicle list"><div class="list-toolbar"><div class="input-with-icon find">'+icon("search",true)+'<input class="text-input" id="vehicle-search" type="search" aria-label="Search vehicles" placeholder="Search make, model or year" value="'+esc(state.listQuery)+'"></div><select id="vehicle-type" class="select-input" aria-label="Vehicle type"><option value="all">All vehicle types</option><option value="Car" '+(state.type==="Car"?"selected":"")+'>Cars</option><option value="Motorcycle" '+(state.type==="Motorcycle"?"selected":"")+'>Motorcycles</option><option value="Light truck" '+(state.type==="Light truck"?"selected":"")+'>Light trucks</option></select></div><div id="vehicle-list">'+vehicleListRows()+'</div></section>';
 }
 
+const sourceReadiness = {
+  no_connector: ["inactive","Connector missing"],
+  inactive: ["inactive","Inactive"],
+  no_cache_bucket: ["inactive","Cache bucket missing"],
+  untested: ["pending","Test required"],
+  failed: ["failed","Test failed"],
+  awaiting_confirmation: ["review","Confirm test"],
+  ready: ["verified","Ready to serve"],
+  scheduled: ["pending","Run to verify"],
+  collected: ["review","Evidence collected"],
+  collection_failed: ["failed","Collection failed"],
+  published: ["verified","Verified publication"]
+};
+function readinessCell(s) {
+  const r=s.readiness;
+  if(!r) return "—";
+  const [style,label]=sourceReadiness[r.status];
+  const scope=state.vehicles.find(record=>record.id===r.vehicle_id);
+  const details=[scope && vehicleLabel(scope),r.tested_at && r.tested_at.slice(0,10)].filter(Boolean);
+  return badge(style,label)+
+    (details.length?'<span class="secondary-line">'+esc(details.join(" · "))+'</span>':"")+
+    (r.error?'<span class="secondary-line">'+esc(r.error)+'</span>':"");
+}
+function sourceActions(key,s) {
+  const actions=[];
+  const attrs='data-id="'+esc(key)+'"';
+  if(can("admin")) actions.push(button("Permissions","source-policy",{style:"small",attrs}));
+  if(state.raw && s.status==="active" && s.retain_raw) actions.push(button("Archive file","raw",{style:"small",attrs}));
+  if(s.mode==="API only" && s.status==="active") {
+    const r=s.readiness;
+    if(can("admin") && ["untested","failed","awaiting_confirmation","ready"].includes(r?.status))
+      actions.push(button(r.tested_at?"Retest":"Test API","source-test",{style:"small",attrs}));
+    if(can("operator") && r?.status==="ready")
+      actions.push(button("Look up vehicle","source-lookup",{style:"small",attrs}));
+  }
+  return actions.length?'<div class="section-actions source-actions">'+actions.join("")+'</div>':"";
+}
 function sourceRegistry() {
   const list = Object.entries(sources).filter(([,s])=> state.sourceFilter==="all" || (state.sourceFilter==="api"?s.mode==="API only":state.sourceFilter==="reference"?s.mode==="Reference only":s.status===state.sourceFilter));
   return heading("Sources","",can("operator")?button("Register source","add-source",{style:"primary",icon:"plus"}):"")+'<section class="panel" aria-label="Source registry"><div class="list-toolbar"><select id="source-filter" class="select-input" aria-label="Filter sources">'
     +[["all","All sources"],["active","Active"],["inactive","Inactive"],["api","API only"],["reference","Reference only"]].map(([id,label])=>'<option value="'+id+'"'+(id===state.sourceFilter?' selected':'')+'>'+label+'</option>').join("")+'</select></div>'
-    +'<div class="table-scroll"><table class="list-table"><thead><tr><th scope="col">Source</th><th scope="col">Availability</th><th scope="col">Access</th><th scope="col">Use and limits</th></tr></thead><tbody>'+list.map(([key,s])=>'<tr id="src-'+key+'"><td>'+(s.url?'<a class="source-name" href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.name)+icon("ext",true)+'</a>':'<span class="source-name">'+esc(s.name)+'</span>')+'</td><td>'+badge(s.status)+'</td><td>'+(s.mode==="API only"?badge("api"):esc(s.mode))+'</td><td>'+esc(s.reason)+(can("admin") || state.raw && s.status==="active" && s.retain_raw ? '<div class="section-actions source-actions">'+(can("admin")?button("Permissions","source-policy",{style:"small",attrs:'data-id="'+key+'"'}):"")+(state.raw && s.status==="active" && s.retain_raw?button("Archive file","raw",{style:"small",attrs:'data-id="'+key+'"'}):"")+'</div>':"")+'</td></tr>').join("")+'</tbody></table></div></section>';
+    +'<div class="table-scroll"><table class="list-table source-registry-table"><thead><tr><th scope="col">Source</th><th class="source-registry-detail" scope="col">Availability</th><th class="source-registry-detail" scope="col">Access</th><th class="source-registry-detail" scope="col">Readiness</th><th scope="col">Use and limits</th></tr></thead><tbody>'
+    +list.map(([key,s])=>{
+      const name=s.url?'<a class="source-name" href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.name)+icon("ext",true)+'</a>':'<span class="source-name">'+esc(s.name)+'</span>';
+      const availability=badge(s.status);
+      const access=s.mode==="API only"?badge("api"):esc(s.mode);
+      const readiness=readinessCell(s);
+      const compact='<div class="source-registry-summary"><div class="source-access">'+availability+access+'</div>'+(s.readiness?readiness:"")+'</div>';
+      return '<tr id="src-'+esc(key)+'"><td>'+name+compact+'</td><td class="source-registry-detail">'+availability+'</td><td class="source-registry-detail">'+access+'</td><td class="source-registry-detail">'+readiness+'</td><td>'+esc(s.reason)+sourceActions(key,s)+'</td></tr>';
+    }).join("")+'</tbody></table></div></section>';
 }
 
 function runsPage() {
@@ -341,7 +387,7 @@ function showDialog(title, content, footer, dismiss="Cancel") {
   if (!dialog.open) dialogStart=document.activeElement;
   dialog.innerHTML='<div class="dialog-head"><h2 id="dialog-title">'+esc(title)+'</h2><button type="button" class="button icon-button small" data-action="close" aria-label="Close dialog">'+icon("close",true)+'</button></div><div class="dialog-content">'+content+'</div><div class="dialog-foot">'+button(dismiss,"close")+footer+'</div>';
   if (!dialog.open) dialog.showModal();
-  dialog.querySelector("input:not([disabled]), textarea, .dialog-foot .primary")?.focus();
+  dialog.querySelector("input:not([disabled]), textarea, select, .dialog-foot .primary")?.focus();
 }
 function closeDialog(restore=true) {
   if (dialog.open) dialog.close();
@@ -443,8 +489,50 @@ function showRelease(id) {
 }
 function sourcePolicy(id){
   const s=sources[id];
-  showDialog("Source permissions",'<p>'+esc(s.name)+'</p><label class="field">Availability<select class="select-input" id="source-status"><option value="inactive">Inactive</option><option value="active" '+(s.status==="active"?"selected":"")+'>Active</option></select></label><label class="field">License or agreement<textarea id="source-license" maxlength="2000">'+esc(s.license)+'</textarea></label><fieldset><legend>Permitted uses</legend>'+[["retain_raw","Retain source files"],["retain_derived","Retain normalized records"],["publish","Publish reviewed records"]].map(([key,label])=>'<label><input type="checkbox" name="'+key+'" '+(s[key]?"checked":"")+'>'+label+'</label>').join("")+'</fieldset>',
-    button("Save permissions","save-policy",{style:"primary",attrs:'data-id="'+id+'"'}));
+  const permissions=s.mode==="API only"
+    ? '<label class="field">Approved cache lifetime in hours<input class="text-input" id="source-cache-hours" type="number" min="0" max="168" step="1" required value="'+s.cache_hours+'"><small>Use 0 for live lookups. Enter a duration only if the agreement permits caching.</small></label>'
+    : s.mode==="Reference only" ? ""
+    : '<fieldset><legend>Permitted uses</legend>'+[["retain_raw","Retain source files"],["retain_derived","Retain normalized records"],["publish","Publish reviewed records"]].map(([key,label])=>'<label><input type="checkbox" name="'+key+'" '+(s[key]?"checked":"")+'> '+label+'</label>').join("")+'</fieldset>';
+  showDialog("Source permissions",'<p>'+esc(s.name)+'</p><label class="field">Availability<select class="select-input" id="source-status"><option value="inactive">Inactive</option><option value="active" '+(s.status==="active"?"selected":"")+'>Active</option></select></label><label class="field">License or agreement<textarea id="source-license" maxlength="2000">'+esc(s.license)+'</textarea></label>'+permissions,
+    button("Save permissions","save-policy",{style:"primary",attrs:'data-id="'+esc(id)+'"'}));
+}
+function sourceLookupDialog(id, test){
+  const source=sources[id];
+  const candidates=state.vehicles.filter(record=>!source.vehicle || record.id===source.vehicle);
+  const options=candidates.map(record=>'<option value="'+esc(record.id)+'" '+(state.vehicle===record.id?"selected":"")+'>'+esc(vehicleLabel(record)+" · "+record.market+(record.context.length?" · "+record.context.join(", "):""))+'</option>').join("");
+  const context=test?'<p>Run a live request. Review the result before allowing staff lookups.</p>':"";
+  showDialog(test?"Test source API":"Look up vehicle",'<p>'+esc(source.name)+'</p>'+context+(options?'<label class="field">Vehicle<select class="select-input" id="source-vehicle">'+options+'</select></label>':'<p>Add a vehicle before using this source.</p>'),
+    options?button(test?"Run test":"Look up","run-source-request",{style:"primary",attrs:'data-id="'+esc(id)+'" data-operation="'+(test?"test":"lookup")+'"'}):"");
+}
+async function runSourceRequest(element){
+  const {id,operation}=element.dataset;
+  const vehicle=dialog.querySelector("#source-vehicle").value;
+  element.disabled=true;
+  element.textContent=operation==="test"?"Testing…":"Looking up…";
+  try {
+    const result=await request("/api/sources/"+encodeURIComponent(id)+"/"+operation,{vehicle});
+    if(operation==="test") {
+      await refresh();
+      renderProgress();
+    }
+    if(!dialog.open || !element.isConnected) return;
+    const payload=JSON.stringify(result.data,null,2);
+    const location=result.served_from==="cache"?"Cached response":"Live provider response";
+    const cacheNote={stored:"Saved to the private cache.",provider_policy:"The provider’s response policy prevented caching.",unavailable:"The cache was unavailable."}[result.cache_status];
+    showDialog(location,'<p>'+esc(sources[id].name+" · "+vehicleLabel(state.vehicles.find(record=>record.id===vehicle)))+'</p>'+
+      (cacheNote?'<p>'+esc(cacheNote)+'</p>':"")+
+      '<pre class="source-result" tabindex="0" aria-label="API response">'+esc(payload)+'</pre>',
+      result.test_id?button("Confirm test","save-source-confirmation",{style:"primary",attrs:'data-id="'+esc(id)+'" data-test="'+esc(result.test_id)+'"'}):"","Done");
+  } catch (error) {
+    if(operation==="test") {
+      await refresh().catch(()=>{});
+      renderProgress();
+    }
+    throw error;
+  } finally {
+    element.disabled=false;
+    element.textContent=operation==="test"?"Run test":"Look up";
+  }
 }
 function archiveDialog(id){
   showDialog("Archive source file",'<p>'+esc(sources[id].name)+'</p><label class="field">Original source file<input id="raw-file" type="file"></label><small>The private archive accepts files up to 8 MiB.</small>',button("Archive file","save-raw",{style:"primary",attrs:'data-id="'+id+'"'}));
@@ -512,6 +600,16 @@ const actions = {
   add:addDialog,
   "add-source":sourceDialog,
   "source-policy":element=>sourcePolicy(element.dataset.id),
+  "source-test":element=>sourceLookupDialog(element.dataset.id,true),
+  "source-lookup":element=>sourceLookupDialog(element.dataset.id,false),
+  "run-source-request":runSourceRequest,
+  "save-source-confirmation":async element=>{
+    await request("/api/sources/"+encodeURIComponent(element.dataset.id)+"/confirm",{test_id:element.dataset.test});
+    await refresh();
+    closeDialog(false);
+    renderProgress();
+    toast("Source test confirmed.");
+  },
   raw:element=>archiveDialog(element.dataset.id),
   "save-raw":async element=>{
     const file=dialog.querySelector("#raw-file").files[0];
@@ -521,7 +619,10 @@ const actions = {
   "save-policy":async element=>{
     const id=element.dataset.id;
     const body={revision:sources[id].revision,status:dialog.querySelector("#source-status").value,license:dialog.querySelector("#source-license").value.trim()};
-    for(const name of ["retain_raw","retain_derived","publish"]) body[name]=dialog.querySelector('[name="'+name+'"]').checked;
+    const cache=dialog.querySelector("#source-cache-hours");
+    if(cache && !cache.reportValidity()) return;
+    body.cache_hours=cache?cache.valueAsNumber:0;
+    for(const name of ["retain_raw","retain_derived","publish"]) body[name]=dialog.querySelector('[name="'+name+'"]')?.checked || false;
     await request("/api/sources/"+id,body);await refresh();closeDialog(false);render();toast("Source permissions updated.");
   },
   "return-stages":()=>{state.inspectMobile=false;render();document.querySelector('[data-action="stage"][data-id="'+state.stage+'"]')?.focus();},
