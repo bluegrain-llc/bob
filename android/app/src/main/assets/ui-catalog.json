@@ -57,6 +57,11 @@
       "widgets": 27
     },
     {
+      "source": "ui/phone/GuidedAdapterSetup.kt",
+      "page": "/diagnostics/adapter",
+      "widgets": 5
+    },
+    {
       "source": "ui/phone/MediaCaptureUi.kt",
       "page": "/capture",
       "widgets": 11
@@ -69,7 +74,7 @@
     {
       "source": "ui/phone/ObdDongleSetup.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 46
+      "widgets": 47
     },
     {
       "source": "ui/phone/ObdEvidence.kt",
@@ -94,12 +99,12 @@
     {
       "source": "ui/phone/ObdReports.kt",
       "page": "/diagnostics/saved-readings",
-      "widgets": 45
+      "widgets": 46
     },
     {
       "source": "ui/phone/ObdSettings.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 29
+      "widgets": 28
     },
     {
       "source": "ui/phone/ObdSetupHelp.kt",
@@ -232,6 +237,11 @@
       "widgets": 27
     },
     {
+      "source": "ui/tablet/GuidedAdapterSetup.kt",
+      "page": "/diagnostics/adapter",
+      "widgets": 5
+    },
+    {
       "source": "ui/tablet/MediaCaptureUi.kt",
       "page": "/capture",
       "widgets": 5
@@ -244,7 +254,7 @@
     {
       "source": "ui/tablet/ObdDongleSetup.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 46
+      "widgets": 47
     },
     {
       "source": "ui/tablet/ObdEvidence.kt",
@@ -269,12 +279,12 @@
     {
       "source": "ui/tablet/ObdReports.kt",
       "page": "/diagnostics/saved-readings",
-      "widgets": 45
+      "widgets": 46
     },
     {
       "source": "ui/tablet/ObdSettings.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 29
+      "widgets": 28
     },
     {
       "source": "ui/tablet/ObdSetupHelp.kt",
@@ -1857,6 +1867,71 @@
       "family": "phone"
     },
     {
+      "path": "/diagnostics/adapter/definitions/phone/guidedadaptersetup/stop~0d053cbb69c5",
+      "name": "Stop",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Stop. Native button in GuidedAdapterSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/GuidedAdapterSetup.kt",
+      "definition_id": "0d053cbb69c5",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/phone/guidedadaptersetup/stop~3fbecc47600d",
+      "name": "Stop",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Stop. Native text in GuidedAdapterSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/GuidedAdapterSetup.kt",
+      "definition_id": "3fbecc47600d",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/phone/guidedadaptersetup/return-to-connection~08d84abf2286",
+      "name": "Return to connection",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Return to connection. Native button in GuidedAdapterSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/GuidedAdapterSetup.kt",
+      "definition_id": "08d84abf2286",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/phone/guidedadaptersetup/retry-sending-passing-result~efdf18ba33da",
+      "name": "Retry sending passing result",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Retry sending passing result",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/GuidedAdapterSetup.kt",
+      "definition_id": "efdf18ba33da",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/phone/guidedadaptersetup/retry-sending-passing-result~f31fed00459b",
+      "name": "Retry sending passing result",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Retry sending passing result. Native text in GuidedAdapterSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/GuidedAdapterSetup.kt",
+      "definition_id": "f31fed00459b",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
       "path": "/capture/definitions/phone/mediacapturescreen/microphone~d5ec7deace21",
       "name": "Microphone",
       "type": "definition",
@@ -2178,6 +2253,19 @@
       "mounted": false,
       "source": "ui/phone/ObdDongleSetup.kt",
       "definition_id": "01426f59727e",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/phone/setupadapteraction/set-up-this-adapter~7a40c66b8ff3",
+      "name": "Set up this adapter",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Set up this adapter. Native button in SetupAdapterAction; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/ObdDongleSetup.kt",
+      "definition_id": "7a40c66b8ff3",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -3859,7 +3947,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/open-vehicle-test~6493295ccc52",
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/open-vehicle-test~9601920958a7",
       "name": "Open vehicle test",
       "type": "definition",
       "widget_type": "page",
@@ -3867,7 +3955,7 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/phone/ObdReports.kt",
-      "definition_id": "6493295ccc52",
+      "definition_id": "9601920958a7",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -4128,6 +4216,19 @@
       "mounted": false,
       "source": "ui/phone/ObdReports.kt",
       "definition_id": "889831ca2b71",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/phone/obdreports/open-set-up-this-adapter-from-the-selected-adapter-to-review-this-case~5da2a1a3922c",
+      "name": "Open Set up this adapter from the selected adapter to review this case or test its fix.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Open Set up this adapter from the selected adapter to review this case or test its fix.. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/phone/ObdReports.kt",
+      "definition_id": "5da2a1a3922c",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -4587,32 +4688,6 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/adapter/definitions/phone/obdreadings/investigate-connection~a85176da2582",
-      "name": "Investigate connection",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Investigate connection. Native button in ObdReadings; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "ui/phone/ObdSettings.kt",
-      "definition_id": "a85176da2582",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
-      "path": "/diagnostics/adapter/definitions/phone/obdreadings/investigate-connection~c30a80280b97",
-      "name": "Investigate connection",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Investigate connection. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "ui/phone/ObdSettings.kt",
-      "definition_id": "c30a80280b97",
-      "availability": "EVERY_VIEW",
-      "family": "phone"
-    },
-    {
       "path": "/diagnostics/adapter/definitions/phone/obdreadings/car~1e178e6163c0",
       "name": "Car",
       "type": "definition",
@@ -4674,6 +4749,19 @@
       "mounted": false,
       "source": "ui/phone/ObdSettings.kt",
       "definition_id": "9546e4bb03f0",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/phone/obdreadings/resume-adapter-setup~6b9acbd49139",
+      "name": "Resume adapter setup",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Resume adapter setup. Native button in ObdReadings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/ObdSettings.kt",
+      "definition_id": "6b9acbd49139",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -10346,6 +10434,71 @@
       "family": "tablet"
     },
     {
+      "path": "/diagnostics/adapter/definitions/tablet/guidedadaptersetup/stop~0d053cbb69c5",
+      "name": "Stop",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Stop. Native button in GuidedAdapterSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/GuidedAdapterSetup.kt",
+      "definition_id": "0d053cbb69c5",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/tablet/guidedadaptersetup/stop~3fbecc47600d",
+      "name": "Stop",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Stop. Native text in GuidedAdapterSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/GuidedAdapterSetup.kt",
+      "definition_id": "3fbecc47600d",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/tablet/guidedadaptersetup/return-to-connection~08d84abf2286",
+      "name": "Return to connection",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Return to connection. Native button in GuidedAdapterSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/GuidedAdapterSetup.kt",
+      "definition_id": "08d84abf2286",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/tablet/guidedadaptersetup/retry-sending-passing-result~efdf18ba33da",
+      "name": "Retry sending passing result",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Retry sending passing result",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/GuidedAdapterSetup.kt",
+      "definition_id": "efdf18ba33da",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/tablet/guidedadaptersetup/retry-sending-passing-result~f31fed00459b",
+      "name": "Retry sending passing result",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Retry sending passing result. Native text in GuidedAdapterSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/GuidedAdapterSetup.kt",
+      "definition_id": "f31fed00459b",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
       "path": "/capture/definitions/tablet/mediacapturescreen/microphone~d5ec7deace21",
       "name": "Microphone",
       "type": "definition",
@@ -10589,6 +10742,19 @@
       "mounted": false,
       "source": "ui/tablet/ObdDongleSetup.kt",
       "definition_id": "01426f59727e",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/tablet/setupadapteraction/set-up-this-adapter~7a40c66b8ff3",
+      "name": "Set up this adapter",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Set up this adapter. Native button in SetupAdapterAction; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/ObdDongleSetup.kt",
+      "definition_id": "7a40c66b8ff3",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -12270,7 +12436,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/open-vehicle-test~6493295ccc52",
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/open-vehicle-test~9601920958a7",
       "name": "Open vehicle test",
       "type": "definition",
       "widget_type": "page",
@@ -12278,7 +12444,7 @@
       "open_path": "/diagnostics/saved-readings",
       "mounted": false,
       "source": "ui/tablet/ObdReports.kt",
-      "definition_id": "6493295ccc52",
+      "definition_id": "9601920958a7",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -12539,6 +12705,19 @@
       "mounted": false,
       "source": "ui/tablet/ObdReports.kt",
       "definition_id": "889831ca2b71",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/saved-readings/definitions/tablet/obdreports/open-set-up-this-adapter-from-the-selected-adapter-to-review-this-case~5da2a1a3922c",
+      "name": "Open Set up this adapter from the selected adapter to review this case or test its fix.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Open Set up this adapter from the selected adapter to review this case or test its fix.. Native text in ObdReports; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/saved-readings",
+      "mounted": false,
+      "source": "ui/tablet/ObdReports.kt",
+      "definition_id": "5da2a1a3922c",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -12998,32 +13177,6 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/adapter/definitions/tablet/obdreadings/investigate-connection~a85176da2582",
-      "name": "Investigate connection",
-      "type": "definition",
-      "widget_type": "button",
-      "description": "Investigate connection. Native button in ObdReadings; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "ui/tablet/ObdSettings.kt",
-      "definition_id": "a85176da2582",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/adapter/definitions/tablet/obdreadings/investigate-connection~c30a80280b97",
-      "name": "Investigate connection",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "Investigate connection. Native text in ObdReadings; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter",
-      "mounted": false,
-      "source": "ui/tablet/ObdSettings.kt",
-      "definition_id": "c30a80280b97",
-      "availability": "EVERY_VIEW",
-      "family": "tablet"
-    },
-    {
       "path": "/diagnostics/adapter/definitions/tablet/obdreadings/car~1e178e6163c0",
       "name": "Car",
       "type": "definition",
@@ -13085,6 +13238,19 @@
       "mounted": false,
       "source": "ui/tablet/ObdSettings.kt",
       "definition_id": "9546e4bb03f0",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/tablet/obdreadings/resume-adapter-setup~6b9acbd49139",
+      "name": "Resume adapter setup",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Resume adapter setup. Native button in ObdReadings; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/ObdSettings.kt",
+      "definition_id": "6b9acbd49139",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },

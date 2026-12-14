@@ -115,7 +115,7 @@ import androidx.compose.ui.unit.Dp
     }
 }
 
-@Composable private fun SetupHeading(title: String, copy: String = "") {
+@Composable internal fun SetupHeading(title: String, copy: String = "") {
     Text(title, style = MaterialTheme.typography.headlineSmall)
     if (copy.isNotBlank()) Text(copy, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
@@ -278,7 +278,10 @@ import androidx.compose.ui.unit.Dp
     fun back() { if (!connection.back()) close() }
     investigation?.let { target ->
         WorkspaceUpHandler { investigation = null }
-        ObdReports(prefs, null, JSONObject(target)) { investigation = null }
+        if (BuildConfig.OBD_TRIALS_ENABLED) {
+            val selected = remember(target) { JSONObject(target) }
+            GuidedAdapterSetup(prefs, connection, selected) { investigation = null }
+        } else ObdReports(prefs, null, JSONObject(target)) { investigation = null }
         return
     }
     val fresh = d.adapter.isBlank() && !d.transportChosen
@@ -327,6 +330,11 @@ import androidx.compose.ui.unit.Dp
         SetupHeading(issue.title, issue.instructions)
         if (issue.action.isNotEmpty()) DongleAction(issue.action, canChange, localConsent = true) {
             if (connection.guideProposal?.action == "phone_access") confirmGuide() else phoneAccess()
+        }
+    }
+    @Composable fun SetupAdapterAction() {
+        if (BuildConfig.OBD_TRIALS_ENABLED) DongleAction("Set up this adapter", canChange) {
+            investigation = obdConnectionInvestigation(prefs, connection).toString()
         }
     }
     @Composable fun Recovery(issue: AdapterIssue) {
@@ -396,6 +404,8 @@ import androidx.compose.ui.unit.Dp
                 savedOverview -> {
                     val issue = connection.issue
                     if (issue != null) Recovery(issue)
+                    if (issue == AdapterIssue.CONNECTION_FAILED || issue == AdapterIssue.CHECK_BLE ||
+                        BuildConfig.OBD_TRIALS_ENABLED && guidedAdapterReportExists(context, prefs, connection)) SetupAdapterAction()
                     SettingRow(adapterTransportIcon(d.transport), "Connection", DongleTransport.from(d.transport).title, { go(DonglePage.DETAILS) })
                     HorizontalDivider()
                     if (issue == null) {
@@ -426,7 +436,8 @@ import androidx.compose.ui.unit.Dp
                                     HorizontalDivider()
                                 } else TextButton(onClick = { investigation = obdConnectionInvestigation(prefs, connection, row).toString() },
                                     enabled = available, modifier = Modifier.uiNavigates().heightIn(min = 48.dp)) {
-                                    Text("Investigate unsupported USB device · $detail")
+                                    Text(if (BuildConfig.OBD_TRIALS_ENABLED) "Set up this adapter · $detail"
+                                        else "Investigate unsupported USB device · $detail")
                                 }
                             }
                             TextButton(onClick = connection::refresh, enabled = available, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -461,7 +472,7 @@ import androidx.compose.ui.unit.Dp
                                 }
                                 DongleDisclosure("Adapter not listed?") {
                                     TaskAction({ go(DonglePage.ADDRESS) }, enabled = canChange, label = "Enter a known Bluetooth address", primary = false)
-                                    TextButton(onClick = { investigation = obdConnectionInvestigation(prefs, connection).toString() },
+                                    if (!BuildConfig.OBD_TRIALS_ENABLED) TextButton(onClick = { investigation = obdConnectionInvestigation(prefs, connection).toString() },
                                         enabled = available, modifier = Modifier.uiNavigates().heightIn(min = 48.dp)) { Text("Investigate connection") }
                                 }
                             }
@@ -484,6 +495,8 @@ import androidx.compose.ui.unit.Dp
                         DongleDisclosure("About this setting") { Detail("The app starts at 115200 baud. Check against the adapter manual; this is the phone-to-adapter speed. USB uses 8N1 without flow control. Change it later in OBD settings.") }
                     }
                     DonglePage.PAIR -> {
+                        if (connection.linkCheck == AdapterLinkCheck.FAILED ||
+                            BuildConfig.OBD_TRIALS_ENABLED && guidedAdapterReportExists(context, prefs, connection)) SetupAdapterAction()
                         Detail(d.adapter.ifBlank { d.address })
                         val issue = connection.issue
                         if (issue != null) Recovery(issue)

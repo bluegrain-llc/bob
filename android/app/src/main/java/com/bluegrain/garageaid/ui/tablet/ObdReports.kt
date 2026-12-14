@@ -169,6 +169,12 @@ import org.json.JSONObject
                 val id = report.getString("id")
                 val raw = report.optJSONObject("capture")
                 val target = report.optJSONObject("investigation")
+                if (target?.has("setup") == true) {
+                    Text(target.getString("adapter"))
+                    Text("Open Set up this adapter from the selected adapter to review this case or test its fix.")
+                    DongleDisclosure("View setup evidence") { Text(report.toString(2)) }
+                    return@let
+                }
                 val claim = report.getJSONObject("claims")
                 Text("Review private report · $id")
                 Text(raw?.optString("adapter") ?: target?.getString("adapter").orEmpty())

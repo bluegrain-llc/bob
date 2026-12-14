@@ -47,6 +47,9 @@ internal class ObdReportStore(private val directory: File) {
         outcomeSent(id, outcome)
         return response
     }
+    fun hasGuided(adapter: String): Boolean = file("setup-$adapter").isFile
+    fun guided(adapter: String): JSONObject? = load("setup-$adapter")?.getString("id")?.let { load("$it.json") }
+    fun selectGuided(adapter: String, id: String) = save("setup-$adapter", JSONObject().put("id", id), immutable = false)
     fun receipt(id: String): JSONObject? = load("$id.receipt")
     fun investigation(id: String): JSONObject? = load("$id.investigation")
     fun saveInvestigation(id: String, detail: JSONObject) {

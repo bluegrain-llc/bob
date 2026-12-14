@@ -224,6 +224,11 @@ private enum class ReadingPage(val title: String) {
     if (reportsOpen || investigation != null) {
         val closeReports = { reportsOpen = false; investigation = null }
         WorkspaceUpHandler(closeReports)
+        val guidedTarget = remember(investigation) { investigation?.let(::JSONObject) }
+        if (BuildConfig.OBD_TRIALS_ENABLED && guidedTarget != null) {
+            GuidedAdapterSetup(prefs, connection, guidedTarget, closeReports)
+            return
+        }
         val target = investigation?.let(::JSONObject)
         val captureId = target?.optString("local_capture_id")?.takeIf(String::isNotBlank)
         target?.remove("local_capture_id")
@@ -285,7 +290,7 @@ private enum class ReadingPage(val title: String) {
                 TextButton(onClick = {
                     investigation = obdConnectionInvestigation(prefs, connection)
                         .put("local_capture_id", testedCaptureId).toString()
-                }, modifier = Modifier.uiNavigates().heightIn(min = 48.dp)) { Text("Investigate connection") }
+                }, modifier = Modifier.uiNavigates().heightIn(min = 48.dp)) { Text(if (BuildConfig.OBD_TRIALS_ENABLED) "Set up this adapter" else "Investigate connection") }
             }
             when (page) {
                 ReadingPage.PREPARE -> {
@@ -298,6 +303,11 @@ private enum class ReadingPage(val title: String) {
                     }
                     DongleDisclosure("Saved evidence and reports") {
                         SettingRow(R.drawable.ui_obd, "Explore OBD evidence", "Overview, signals, faults, readiness and coverage", openEvidence, !busy)
+                        if (BuildConfig.OBD_TRIALS_ENABLED && guidedAdapterReportExists(context, prefs, connection)) {
+                            DongleAction("Resume adapter setup", !busy) {
+                                investigation = obdConnectionInvestigation(prefs, connection).toString()
+                            }
+                        }
                         if (pending != null) SettingRow(R.drawable.ui_obd, "Latest saved capture", obdCaptureVehicleLabel(pending!!.getJSONObject("vehicle")), { page = ReadingPage.CAPTURE }, !busy)
                         SettingRow(R.drawable.ui_devices, "Problem reports", "Review existing reports", { reportsOpen = true }, loaded && !busy)
                     }

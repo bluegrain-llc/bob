@@ -22,12 +22,20 @@ class ObdScriptService : Service() {
         runCatching { callback?.onFailure(generation, reason) }
         if (Process.isIsolated()) Process.killProcess(Process.myPid())
     }
-    private fun execute(action: () -> Unit) {
-        val expired = watchdog.schedule({ terminate("script_watchdog") }, 500, TimeUnit.MILLISECONDS)
+    private fun execute(startup: Boolean = false, action: () -> Unit) {
+        // The cold process must load Rhino and parse the package. Script turns
+        // keep their own shorter watchdog and Rhino instruction deadline.
+        val deadline = if (startup) 3500L else 500L
+        val timeout = if (startup) "startup_watchdog" else "script_watchdog"
+        val expired = watchdog.schedule({ terminate(timeout) }, deadline, TimeUnit.MILLISECONDS)
         worker.execute {
             try { action() } catch (error: Throwable) {
                 if (BuildConfig.DEBUG) android.util.Log.e("ObdScriptRuntime", "Isolated runtime failed", error)
-                terminate("script_failed")
+                terminate(when {
+                    startup && error is RhinoHost.ScriptTimeout -> timeout
+                    startup -> "startup_failed"
+                    else -> "script_failed"
+                })
             }
             finally { expired.cancel(false) }
         }
@@ -37,7 +45,7 @@ class ObdScriptService : Service() {
             owner()
             check(started.compareAndSet(false, true)) { "Runtime already initialized" }
             generation = gen; callback = cb
-            execute {
+            execute(startup = true) {
                 val bytes = ParcelFileDescriptor.AutoCloseInputStream(payload).use { input ->
                     val out = java.io.ByteArrayOutputStream(); val buffer = ByteArray(4096)
                     while (true) { val n = input.read(buffer); if (n < 0) break; require(out.size() + n <= 1024 * 1024); out.write(buffer, 0, n) }

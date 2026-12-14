@@ -157,6 +157,9 @@ pub(super) fn open(root: &FsPath) -> Result<Connection, ApiError> {
             status TEXT NOT NULL DEFAULT 'pending',candidate_sha256 TEXT,candidate BLOB,PRIMARY KEY(owner,case_id));
         CREATE TABLE IF NOT EXISTS obd_trial_definitions(owner TEXT NOT NULL,case_id TEXT NOT NULL,definition_sha256 TEXT NOT NULL,
             artifact_sha256 TEXT NOT NULL,artifact BLOB NOT NULL,PRIMARY KEY(owner,case_id,definition_sha256));
+        CREATE TABLE IF NOT EXISTS obd_trial_archives(owner TEXT NOT NULL,case_id TEXT NOT NULL,attempt_id TEXT NOT NULL,
+            installation_id TEXT NOT NULL,request_sha256 TEXT NOT NULL,result BLOB NOT NULL,receipt TEXT NOT NULL,
+            package BLOB NOT NULL,envelope BLOB NOT NULL,PRIMARY KEY(owner,case_id,attempt_id));
         CREATE TABLE IF NOT EXISTS problem_outcomes(owner TEXT NOT NULL,report_id TEXT NOT NULL,id TEXT NOT NULL,digest TEXT NOT NULL,document TEXT NOT NULL,PRIMARY KEY(owner,report_id,id));").map_err(|_| unavailable())?;
     Ok(db)
 }
@@ -271,7 +274,12 @@ fn trial_for_case(
     let Some(id) = case["id"].as_str() else {
         return Ok(None);
     };
-    let job = case_job(db, owner, id)?.filter(|job| job["status"] == "awaiting_review");
+    let job = case_job(db, owner, id)?.filter(|job| {
+        matches!(
+            job["status"].as_str(),
+            Some("awaiting_review" | "validated")
+        )
+    });
     let candidate = job
         .as_ref()
         .and_then(|job| job["candidate_sha256"].as_str());
@@ -322,7 +330,25 @@ fn retain_with_catalog(
     report: Report,
     catalog: Option<&FsPath>,
 ) -> Result<Value, ApiError> {
-    if report.schema_version != 1
+    let guided = report
+        .investigation
+        .as_ref()
+        .is_some_and(|target| target.setup.is_some());
+    if (guided
+        && (!report.capture.is_null()
+            || report.claims.operation != "discovery"
+            || report.claims.evidence_origin != "live_user_connection"
+            || report.claims.symptom != "Adapter setup"
+            || [
+                &report.claims.expected,
+                &report.claims.observed_behavior,
+                &report.claims.engine,
+                &report.claims.transmission,
+                &report.claims.controller,
+            ]
+            .iter()
+            .any(|s| !s.is_empty())))
+        || report.schema_version != 1
         || !uuid(&report.id)
         || !timestamp(&report.created_at)
         || !["live_user_connection", "simulator", "unknown"]
@@ -472,6 +498,13 @@ fn append(root: &FsPath, owner: &str, id: &str, outcome: Outcome) -> Result<Valu
             "Report not found in your account",
         )
     })?;
+    if doc["investigation"]["target"]["setup"].is_object() {
+        return Err(ApiError::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "typed_trial_result_required",
+            "Send the comparison from the selected adapter’s setup",
+        ));
+    }
     evidence(root, owner, &doc)?;
     let raw=json!({"schema_version":1,"user_claim":outcome,"trusted_outcome":false,"scope":"one_report_and_exact_capture_only"}).to_string();
     let old:Option<(String,String)>=tx.query_row("SELECT document,digest FROM problem_outcomes WHERE owner=?1 AND report_id=?2 AND id=?3",params![owner,id,outcome.id],|r|Ok((r.get(0)?,r.get(1)?))).optional().map_err(|_| unavailable())?;
@@ -628,6 +661,16 @@ pub(super) async fn investigation(
                 let raw = evidence(&root, &owner.0, &doc)?;
                 let mut case = doc["investigation"].clone();
                 case["owner_sha256"] = json!(hash(owner.0.as_bytes()));
+                if let Some(services) = case["target"]["setup"]["attempt"].get("ble_services") {
+                    case["ble_services"] = services.clone();
+                    case["guided_setup"] = json!(true);
+                }
+                // The phone already has the consented report. It only needs the
+                // binding digest and the next action when polling.
+                case["target"]
+                    .as_object_mut()
+                    .ok_or_else(unavailable)?
+                    .remove("setup");
                 let trial = trial_for_case(
                     &db,
                     &owner.0,
@@ -709,6 +752,205 @@ pub(super) async fn trial(
     .await
     .map_err(|_| unavailable())?
 }
+fn archive_readback(
+    db: &Connection,
+    owner: &str,
+    case: &str,
+    installation: Uuid,
+    attempt: Uuid,
+) -> Result<Option<Value>, ApiError> {
+    let row = db
+        .query_row(
+            "SELECT request_sha256,result,receipt,package,envelope FROM obd_trial_archives
+         WHERE owner=?1 AND case_id=?2 AND installation_id=?3 AND attempt_id=?4",
+            params![owner, case, installation.to_string(), attempt.to_string()],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, Vec<u8>>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, Vec<u8>>(3)?,
+                    r.get::<_, Vec<u8>>(4)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(|_| unavailable())?;
+    row.map(|(digest, result, receipt, package, envelope)| {
+        let receipt: Value = serde_json::from_str(&receipt).map_err(|_| unavailable())?;
+        if hash(&result) != digest
+            || receipt["result_sha256"] != digest
+            || receipt["package_sha256"] != hash(&package)
+            || receipt["envelope_sha256"] != hash(&envelope)
+            || receipt["case_id"] != case
+            || receipt["attempt_id"] != attempt.to_string()
+        {
+            return Err(unavailable());
+        }
+        Ok(receipt)
+    })
+    .transpose()
+}
+
+fn archive_result(
+    root: &FsPath,
+    owner: &str,
+    id: &str,
+    result: obd_adapter_setup::TrialResult,
+) -> Result<Value, ApiError> {
+    use base64::Engine as _;
+    let invalid = || {
+        ApiError::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "trial_inconclusive",
+            "The retained comparison did not reproduce the baseline failure and verify a complete candidate reply. Start a fresh test",
+        )
+    };
+    if !uuid(id) {
+        return Err(ApiError::invalid());
+    }
+    let request = serde_json::to_vec(&result).map_err(|_| ApiError::invalid())?;
+    let digest = hash(&request);
+    let mut db = open(root)?;
+    let tx = db
+        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .map_err(|_| unavailable())?;
+    if let Some(receipt) = archive_readback(&tx, owner, id, result.installation_id, result.id)? {
+        return if receipt["result_sha256"] == digest {
+            Ok(receipt)
+        } else {
+            Err(conflict())
+        };
+    }
+    let not_found = || {
+        ApiError::new(
+            StatusCode::NOT_FOUND,
+            "trial_unavailable",
+            "The selected adapter’s trial is unavailable or expired",
+        )
+    };
+    let doc = document(&tx, owner, id)?.ok_or_else(not_found)?;
+    let case = &doc["investigation"];
+    let job = case_job(&tx, owner, id)?
+        .filter(|job| job["status"] == "validated")
+        .ok_or_else(not_found)?;
+    let candidate = job["candidate_sha256"].as_str().ok_or_else(unavailable)?;
+    let protocol = result
+        .verify(&case["target"], candidate)
+        .ok_or_else(invalid)?;
+    let envelope = obd_investigations::trial_bytes(owner, case, Some(candidate))
+        .filter(|bytes| hash(bytes) == result.envelope_sha256)
+        .ok_or_else(not_found)?;
+    let decode = |v: &Value| {
+        base64::engine::general_purpose::STANDARD.decode(v.as_str().unwrap_or_default())
+    };
+    let signed: Value = serde_json::from_slice(&envelope).map_err(|_| unavailable())?;
+    let grant: Value =
+        serde_json::from_slice(&decode(&signed["payload"]).map_err(|_| unavailable())?)
+            .map_err(|_| unavailable())?;
+    let package = decode(&grant["candidate"]).map_err(|_| unavailable())?;
+    let count: u32 = tx
+        .query_row(
+            "SELECT COUNT(*) FROM obd_trial_archives WHERE owner=?1 AND case_id=?2",
+            params![owner, id],
+            |row| row.get(0),
+        )
+        .map_err(|_| unavailable())?;
+    if count >= 16 {
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "trial_archive_full",
+            "This case has reached its comparison limit. Collect fresh adapter evidence",
+        ));
+    }
+    let receipt = json!({"status":"archived","case_id":id,"attempt_id":result.id,"package_sha256":candidate,
+        "envelope_sha256":result.envelope_sha256,"result_sha256":digest,"evidence_sha256":case["evidence_sha256"],
+        "archived_at":chrono::DateTime::<chrono::Utc>::from(std::time::SystemTime::now()).to_rfc3339(),"compatibility":{"transport":case["target"]["transport"],
+            "ble_services":case["target"]["setup"]["attempt"]["ble_services"],"usb_descriptor":case["target"]["usb_descriptor"],
+            "protocol":protocol,"verification":"owner_supplied_comparison_verified_from_wire_evidence"}});
+    tx.execute(
+        "INSERT INTO obd_trial_archives VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+        params![
+            owner,
+            id,
+            result.id.to_string(),
+            result.installation_id.to_string(),
+            digest,
+            request,
+            receipt.to_string(),
+            package,
+            envelope
+        ],
+    )
+    .map_err(|_| unavailable())?;
+    let readback = archive_readback(&tx, owner, id, result.installation_id, result.id)?
+        .ok_or_else(unavailable)?;
+    tx.commit().map_err(|_| unavailable())?;
+    Ok(readback)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ArchiveQuery {
+    installation_id: Uuid,
+    attempt_id: Uuid,
+}
+
+pub(super) async fn trial_archive(
+    State(s): State<AppState>,
+    Extension(owner): Extension<conversation::Identity>,
+    Path(id): Path<String>,
+    axum::extract::Query(query): axum::extract::Query<ArchiveQuery>,
+) -> Result<Json<Value>, ApiError> {
+    tokio::task::spawn_blocking(move || {
+        if !uuid(&id) {
+            return Err(ApiError::invalid());
+        }
+        let root = s.config.diagnostics_data_root();
+        if root.join("problem-reports.sqlite3").exists()
+            && read_db(&root)?
+                .query_row(
+                    "SELECT 1 FROM sqlite_master WHERE name='obd_trial_archives'",
+                    [],
+                    |_| Ok(()),
+                )
+                .optional()
+                .map_err(|_| unavailable())?
+                .is_some()
+            && let Some(receipt) = archive_readback(
+                &read_db(&root)?,
+                &owner.0,
+                &id,
+                query.installation_id,
+                query.attempt_id,
+            )?
+        {
+            return Ok(Json(receipt));
+        }
+        Err(ApiError::new(
+            StatusCode::NOT_FOUND,
+            "archive_not_found",
+            "No comparison archive for this case and installation",
+        ))
+    })
+    .await
+    .map_err(|_| unavailable())?
+}
+
+pub(super) async fn record_trial_result(
+    State(s): State<AppState>,
+    Extension(owner): Extension<conversation::Identity>,
+    Path(id): Path<String>,
+    Json(result): Json<obd_adapter_setup::TrialResult>,
+) -> Result<Json<Value>, ApiError> {
+    tokio::task::spawn_blocking(move || {
+        archive_result(&s.config.diagnostics_data_root(), &owner.0, &id, result)
+    })
+    .await
+    .map_err(|_| unavailable())?
+    .map(Json)
+}
+
 pub(super) async fn record_outcome(
     State(s): State<AppState>,
     Extension(owner): Extension<conversation::Identity>,

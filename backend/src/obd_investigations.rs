@@ -18,6 +18,8 @@ pub(super) struct Target {
     window_start: Option<String>,
     window_end: Option<String>,
     usb_descriptor: Option<UsbDescriptor>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setup: Option<obd_adapter_setup::Setup>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -96,6 +98,22 @@ impl Target {
                 .is_none_or(core_readings::Snapshot::selected)
             && route
             && window
+            && self.setup.as_ref().is_none_or(|setup| {
+                self.adapter
+                    == match self.transport.as_str() {
+                        "ble" => "Bluetooth LE adapter",
+                        "classic" => "Bluetooth Classic adapter",
+                        "usb" => "USB adapter",
+                        "tcp" | "udp" => "Wi-Fi adapter",
+                        _ => "",
+                    }
+                    && self.request.is_none()
+                    && self.definition_sha256.is_none()
+                    && self.protocol.is_none()
+                    && self.ecu.is_none()
+                    && self.window_start.is_none()
+                    && setup.valid(&self.transport, self.package_sha256.as_deref())
+            })
             && self.usb_descriptor.as_ref().is_none_or(|usb| {
                 self.transport == "usb"
                     && usb.interfaces.len() <= 8
@@ -162,7 +180,16 @@ pub(super) fn trial_bytes(owner: &str, case: &Value, candidate: Option<&str>) ->
             if target["request"].is_null()
                 && target["package_sha256"].is_string()
                 && grant["baseline_sha256"] == target["package_sha256"]
-                && candidate.is_some_and(|digest| grant["candidate_sha256"] == digest) =>
+                && candidate.is_some_and(|digest| {
+                    grant["candidate_sha256"] == digest
+                        && grant["candidate"]
+                            .as_str()
+                            .and_then(|s| base64::engine::general_purpose::STANDARD.decode(s).ok())
+                            .is_some_and(|bytes| {
+                                bytes.len() <= 512 * 1024
+                                    && format!("{:x}", Sha256::digest(bytes)) == digest
+                            })
+                }) =>
         {
             Some(envelope)
         }
@@ -182,8 +209,15 @@ pub(super) fn trial_bytes(owner: &str, case: &Value, candidate: Option<&str>) ->
     }
 }
 
-pub(super) fn repair_baseline<'a>(doc: &Value, capture: &'a Value) -> Option<&'a str> {
+pub(super) fn repair_baseline<'a>(doc: &'a Value, capture: &'a Value) -> Option<&'a str> {
     let case = &doc["investigation"];
+    if let Some(setup) = case["target"].get("setup") {
+        let typed: obd_adapter_setup::Setup = serde_json::from_value(setup.clone()).ok()?;
+        return typed
+            .repairable()
+            .then(|| setup["attempt"]["source_sha256"].as_str())
+            .flatten();
+    }
     if case["finding"]["status"] != "no_verified_support_reply"
         || !case["target"]["package_sha256"].is_string()
     {
@@ -503,6 +537,9 @@ fn analyze_with_decoder(
     capture: &Value,
     decoder: Option<&core_readings::Snapshot>,
 ) -> Value {
+    if let Some(setup) = &target.setup {
+        return setup.finding();
+    }
     let events = capture["events"]
         .as_array()
         .map(Vec::as_slice)

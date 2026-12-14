@@ -508,6 +508,7 @@ class GarageAidPreferences(private val context: Context) {
 internal fun Exception.userMessage(fallback: String): String = message?.takeIf { it in userFacingErrors } ?: fallback
 
 private val userFacingErrors = setOf(
+    ObdScriptRuntimeException.MESSAGE,
     CameraAccess.busy,
     CameraAccess.releaseFailed,
     "Enable voice input before recording video with audio",

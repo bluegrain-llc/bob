@@ -26,6 +26,32 @@ class ObdInvestigationTest {
         assertThrows(IllegalStateException::class.java) { ObdScriptReadPolicy.reply("7E8 03 41 05 82") }
     }
 
+    @Test fun guidedEvidenceKeepsSupportRepliesAndDropsIdentifiersOrOtherReads() {
+        fun event(command: String, reply: String) = ObdSetupEvent("", command, "script text", true, mapOf(
+            "wire_command_base64" to java.util.Base64.getEncoder().encodeToString("$command\r".toByteArray()),
+            "wire_reply_base64" to java.util.Base64.getEncoder().encodeToString(reply.toByteArray()),
+            "write_completed" to true,
+        ))
+        val support = "7E8 06 41 00 BE 3F A8 13\r>"
+        assertEquals(support, obdSetupExchange(event("0100", support))?.getString("reply"))
+        assertNull(obdSetupExchange(event("0100", "1M8GDM9AXKP042788\r>")))
+        assertNull(obdSetupExchange(event("0902", "OK\r>")))
+        assertNull(obdSetupExchange(event("ATD", "ELM327 v1.5\r secret\r>")))
+    }
+
+    @Test fun sharedBleFixRequiresTheExactInventoryAndAnUnambiguousUart() {
+        val uart = mapOf("uuid" to "0000ffe0-0000-1000-8000-00805f9b34fb", "characteristics" to listOf(
+            mapOf("uuid" to "0000ffe1-0000-1000-8000-00805f9b34fb", "cccd" to true, "properties" to 16),
+            mapOf("uuid" to "0000ffe2-0000-1000-8000-00805f9b34fb", "cccd" to false, "properties" to 8),
+        ))
+        val inventory = listOf(uart)
+        val family = ObdAdapterFamily("ble", obdBleInventory(inventory), obdBleMapping(inventory))
+        assertTrue(family.matches("ble.gatt", inventory))
+        assertFalse(family.matches("classic.spp", inventory))
+        assertFalse(family.matches("ble.gatt", inventory + uart))
+        assertNull(obdBleMapping(inventory + uart))
+    }
+
     @Test fun exactMetricReviewPinsCursorEcuAndWindow() {
         val id = UUID.randomUUID().toString()
         fun row(seq: Int, ecu: String) = JSONObject().put("seq", seq).put("request", "0105")

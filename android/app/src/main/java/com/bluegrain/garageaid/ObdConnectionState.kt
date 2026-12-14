@@ -66,8 +66,9 @@ import org.json.JSONObject
     val pendingPairAddress: String get() { pendingRevision; return prefs.obdPairingPending }
     val pairUnknown get() = pendingPairAddress.isNotBlank()
     val usbAllowed get() = selectedUsb?.let { chosen -> usbRows.any { it.identity == chosen.identity && it.profile != null && it.permitted } } == true
+    private var authorizedBleFix by mutableStateOf(false)
     val ready get() = prefs.accountKey == account && prefs.obdScope == settingsScope && dongleConfigurationReady(draft,
-        phone.power == BluetoothPower.ON, phone.paired, pairUnknown, usbAllowed, cxChecked == draft.address)
+        phone.power == BluetoothPower.ON, phone.paired, pairUnknown, usbAllowed, cxChecked == draft.address || authorizedBleFix)
     val issue get() = adapterIssue(draft, phone, restricted, wifi, pairUnknown,
         usbRows.any { it.profile != null }.takeIf { inventoryFailure.isEmpty() },
         selectedUsb != null, usbAllowed, linkCheck, requireBleCheck = !ready)
@@ -76,7 +77,7 @@ import org.json.JSONObject
     fun change(update: (DongleDraft) -> DongleDraft) {
         check(prefs.accountKey == account && prefs.obdScope == settingsScope) { "The account changed. Reopen dongle setup." }
         val next = update(draft)
-        if (next.target != draft.target) { revision++; cxChecked = null; linkCheck = null }
+        if (next.target != draft.target) { revision++; cxChecked = null; linkCheck = null; authorizedBleFix = false }
         if (next != draft) { guideRevision++; guideProposal = null }
         prefs.applyObdConnection(next)
         draft = next
@@ -105,9 +106,22 @@ import org.json.JSONObject
     fun finishSetup() {
         change { it.copy(page = DonglePage.OVERVIEW, backStack = emptyList()) }
     }
+    fun completeGuidedSetup() {
+        if (draft.transport == "ble") cxChecked = draft.address
+        message("")
+        finishSetup()
+    }
+    fun recordGuidedLinkCheck(check: AdapterLinkCheck?) {
+        linkCheck = check
+    }
     /** Observation only, including on OS return. Never resumes an interrupted action. */
     fun refresh() {
         if (prefs.accountKey != account || prefs.obdScope != settingsScope) return
+        authorizedBleFix = BuildConfig.OBD_TRIALS_ENABLED && draft.transport == "ble" &&
+            runCatching {
+                val digest = obdAdapterDigest(settingsScope, "ble", draft.address, "", 0, 0, null)
+                ObdTrialStore(context, account).active(prefs.deviceId, digest)?.selection?.bleMapping != null
+            }.getOrDefault(false)
         val previousRows = usbRows
         val previousPaired = pairedDevices
         val previous = phone
@@ -192,10 +206,19 @@ import org.json.JSONObject
         if (!ble && phone.paired) { finishSetup(); return }
         // Durable reservation precedes any Android effect, including BLE-triggered pairing.
         prefs.obdPairingPending = address; pendingRevision++
-        operate(if (ble) "Checking the selected CX service…" else "Waiting for Android pairing…") {
+        operate(if (ble) "Checking the selected BLE service…" else "Waiting for Android pairing…") {
             if (ble) {
                 try {
-                    withContext(Dispatchers.IO) { ObdBluetoothConnector(context, address, true).open().use { /* No ELM or vehicle command. */ } }
+                    withContext(Dispatchers.IO) {
+                        val family = if (BuildConfig.OBD_SCRIPTS_ENABLED) {
+                            runCatching { ObdScriptPackages(context).selectedPayload().family }.getOrNull()
+                        } else null
+                        val sharedMatch = family?.transport == "ble" &&
+                            ObdBluetoothConnector(context, address, true, scriptDiscovery = true).open().use {
+                                family.matches("ble.gatt", (it as ObdConfigurableLink).services())
+                            }
+                        if (!sharedMatch) ObdBluetoothConnector(context, address, true).open().use { /* No ELM or vehicle command. */ }
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
@@ -207,7 +230,7 @@ import org.json.JSONObject
             } else ObdBluetooth.pair(context, address)
             check(prefs.accountKey == account && prefs.obdScope == settingsScope)
             prefs.obdPairingPending = ""; pendingRevision++
-            message(if (ble) "CX service checked. The test connection was closed. A vehicle test opens a fresh connection only when you ask."
+            message(if (ble) "BLE service checked. The test connection was closed. A vehicle test opens a fresh connection only when you ask."
                 else "Android pairing confirmed. Vehicle communication has not been tested.")
             finishSetup()
         }
@@ -255,6 +278,7 @@ import org.json.JSONObject
         if (!ready || draft.transport == "udp" || ObdMonitoringService.sourceBusy) return
         operate("Checking the adapter connection…") {
             message("")
+            val checked = fingerprint
             try {
                 buildConnector(null, transportOnly = true, authorize = {}).open().use {
                     // The vehicle test sends diagnostic commands separately.
@@ -274,9 +298,18 @@ import org.json.JSONObject
     fun connector(script: ObdSelectedScript? = null, authorize: () -> Unit = {}): ObdConnector =
         buildConnector(script, transportOnly = false, authorize)
 
-    private fun buildConnector(script: ObdSelectedScript?, transportOnly: Boolean, authorize: () -> Unit): ObdConnector {
+    val guidedTestReady get() = if (draft.transport != "ble") ready else
+        prefs.accountKey == account && prefs.obdScope == settingsScope && !pairUnknown &&
+            bluetoothAccessIssue(phone, restricted) == null && BluetoothReadiness.validAddress(draft.address)
+
+    fun guidedConnector(script: ObdSelectedScript, authorize: () -> Unit,
+        observeBle: (List<Map<String, Any?>>) -> Unit): ObdConnector =
+        buildConnector(script, transportOnly = false, authorize = authorize, guided = true, observeBle = observeBle)
+
+    private fun buildConnector(script: ObdSelectedScript?, transportOnly: Boolean, authorize: () -> Unit,
+        guided: Boolean = false, observeBle: (List<Map<String, Any?>>) -> Unit = {}): ObdConnector {
         refresh()
-        check(ready) { "Complete adapter access and connection settings before a vehicle test." }
+        check(if (guided) guidedTestReady else ready) { "Complete adapter access and connection settings before a vehicle test." }
         val target = when (draft.transport) {
             "tcp" -> ObdDriverTarget("elm_tcp", host = draft.host, port = draft.port.toInt())
             "udp" -> ObdDriverTarget("wican_pro_udp", host = draft.host, port = draft.port.toInt())
@@ -286,7 +319,10 @@ import org.json.JSONObject
         val digest = obdAdapterDigest(settingsScope, draft.transport, draft.address, draft.host,
             draft.port.toIntOrNull() ?: 0, draft.baud, selectedUsb?.identity?.toString())
         val driver = ObdDrivers.connector(context, target, adapterDigest = digest, scriptOverride = script,
-            transportOnly = transportOnly, authorize = authorize)
+            transportOnly = transportOnly, authorize = authorize, observeBle = observeBle)
+        // Opening the script connector only starts its runtime. Guided setup
+        // records the physical link outcome after the actual adapter check.
+        if (guided) return driver
         val checkedTarget = fingerprint
         val observable = draft.transport != "udp"
         return object : ObdConnector by driver {

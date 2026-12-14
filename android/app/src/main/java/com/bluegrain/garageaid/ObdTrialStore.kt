@@ -64,7 +64,12 @@ internal class ObdTrialStore(private val context: Context, private val account: 
         return if (grant["kind"] == "bridge") {
             require(baseline == target.getString("package_sha256"))
             require(Trust.packagePayload(bytes, BuildConfig.VERSION_CODE, ObdScriptPackages.capabilities)["id"] == "standard-elm")
-            ObdTrial(baseline, id, envelopeDigest, selection = ObdSelectedScript(bytes, digest))
+            val family = obdPackageFamily(bytes)
+            if (family?.transport == "ble") {
+                val services = Json.array(Json.parse(case.getJSONArray("ble_services").toString(), 32 * 1024)).map(Json::map)
+                require(family.matches("ble.gatt", services))
+            }
+            ObdTrial(baseline, id, envelopeDigest, selection = ObdSelectedScript(bytes, digest, family))
         } else {
             val request = target.getString("request")
             val protocol = target.getInt("protocol")
@@ -92,6 +97,8 @@ internal class ObdTrialStore(private val context: Context, private val account: 
         return verified(case, installation, adapter, envelope)
     }
 
+    fun downloadedBefore(id: String): Boolean = record("${caseId(id)}.case").baseFile.isFile
+
     fun remove(id: String) = record("${caseId(id)}.gaobd").delete()
 
     fun refreshableCases(): List<String> {
@@ -112,7 +119,7 @@ internal class ObdTrialStore(private val context: Context, private val account: 
 
     fun result(id: String): JSONObject? = load("${caseId(id)}.result")?.let { JSONObject(it.toString(Charsets.UTF_8)) }
 
-    private fun saveResult(id: String, attempt: String, result: JSONObject) {
+    fun saveResult(id: String, attempt: String, result: JSONObject) {
         val bytes = result.toString().toByteArray()
         save("$id.$attempt.result", bytes)
         save("$id.result", bytes)
@@ -133,7 +140,9 @@ internal class ObdTrialStore(private val context: Context, private val account: 
     fun enable(trial: ObdTrial, installation: String, adapter: String) {
         val result = result(trial.caseId)
         check(cached(trial.caseId, installation, adapter)?.envelopeDigest == trial.envelopeDigest &&
-            result?.optString("status") == "Worked" && result.optString("envelope_sha256") == trial.envelopeDigest) {
+            result?.optString("status") == "Worked" && result.optString("envelope_sha256") == trial.envelopeDigest &&
+            (load("${trial.caseId}.case")?.let { !JSONObject(it.toString(Charsets.UTF_8)).optBoolean("guided_setup") } == true ||
+                result.optJSONObject("archive")?.optString("envelope_sha256") == trial.envelopeDigest)) {
             "Test this exact fix before enabling it"
         }
         save(activeFile(adapter, trial.definition != null), JSONObject().put("case_id", trial.caseId)

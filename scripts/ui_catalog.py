@@ -17,7 +17,7 @@ PAGES = {
     'AssistantNameInput.kt': '/settings/helper-name', 'CameraRecovery.kt': '/settings/recover-camera',
     'CarFilesScreen.kt': '/cars', 'CarKnowledgeUi.kt': '/cars', 'ChatWorkspace.kt': '/chat', 'DiagnosticsWorkspace.kt': '/diagnostics',
     'DialogNavigation.kt': '/shared', 'GarageAidUi.kt': '/shared', 'PhoneRoot.kt': '/shared', 'TabletRoot.kt': '/shared',
-    'ObdDataView.kt': '/diagnostics', 'ObdDongleSetup.kt': '/diagnostics/adapter',
+    'ObdDataView.kt': '/diagnostics', 'ObdDongleSetup.kt': '/diagnostics/adapter', 'GuidedAdapterSetup.kt': '/diagnostics/adapter',
     'ObdEvidence.kt': '/diagnostics/saved-readings', 'ObdMetricsWorkspace.kt': '/diagnostics/metrics',
     'ObdGraphHelp.kt': '/diagnostics/metrics',
     'SavedReadingsWorkspace.kt': '/diagnostics/saved-readings', 'SavedCaptureTransfer.kt': '/diagnostics/saved-readings',
