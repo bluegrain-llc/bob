@@ -86,9 +86,35 @@ jobs:
         run: |
           [[ $INTERNAL_BUCKET =~ ^[a-z0-9-]+-internal-android$ ]]
           prefix="$TARGET/$GITHUB_SHA/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          gcloud storage cp --if-generation-match=0 --cache-control=private,no-store \
-            artifacts/releases/{*.apk,*.aab} "gs://$INTERNAL_BUCKET/$prefix/"
-          gcloud storage cp --if-generation-match=0 --cache-control=private,no-store \
-            artifacts/releases/SHA256SUMS "gs://$INTERNAL_BUCKET/$prefix/"
+          python3 - "$INTERNAL_BUCKET" "$prefix" <<'PY'
+          import json
+          import subprocess
+          import sys
+          import urllib.request
+          import uuid
+          from pathlib import Path
+
+          bucket, prefix = sys.argv[1:]
+          endpoint = f"https://storage.googleapis.com/upload/storage/v1/b/{bucket}/o"
+          token = subprocess.check_output(["gcloud", "auth", "print-access-token"], text=True).strip()
+          releases = Path("artifacts/releases")
+          for path in (*releases.glob("*.apk"), *releases.glob("*.aab"), releases / "SHA256SUMS"):
+              boundary = uuid.uuid4().hex
+              name = f"{prefix}/{path.name}"
+              metadata = json.dumps({"name": name, "cacheControl": "private,no-store"})
+              body = (
+                  f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{metadata}\r\n"
+                  f"--{boundary}\r\nContent-Type: application/octet-stream\r\n\r\n"
+              ).encode() + path.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
+              request = urllib.request.Request(
+                  f"{endpoint}?uploadType=multipart&ifGenerationMatch=0",
+                  data=body,
+                  headers={"Authorization": f"Bearer {token}", "Content-Type": f"multipart/related; boundary={boundary}"},
+              )
+              with urllib.request.urlopen(request, timeout=180) as response:
+                  if json.load(response)["name"] != name:
+                      raise RuntimeError(f"Upload did not return the expected object {name}")
+              print(f"Published {name}")
+          PY
           printf '[%s APK and AAB](https://console.cloud.google.com/storage/browser/%s/%s)\n' \
             "$TARGET" "$INTERNAL_BUCKET" "$prefix" >> "$GITHUB_STEP_SUMMARY"
