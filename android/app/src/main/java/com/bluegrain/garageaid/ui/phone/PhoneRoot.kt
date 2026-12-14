@@ -313,7 +313,7 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
 
 @Composable private fun MainActivity.CaptureWorkspace() {
     if(captureMode.isNotEmpty()) {
-        WorkspaceUpHandler { captureMode = "" }
+        WorkspaceUpHandler(::goBack)
         val video = captureMode == "video"
         var reviewSpace by rememberSaveable(captureMode) {
             mutableStateOf(video && !TaskReadiness.storage(this, prefs).ready)
@@ -322,8 +322,12 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
             RecordingStoragePage(prefs, ::goBack, { navigate("storage") }, ::openFiles) { reviewSpace = false }
             return
         }
+        val target = chatCaptureTarget
         MediaCaptureScreen(prefs, video, sourceLabel(prefs.source), ::goBack,
-            { captureMode = ""; navigate("devices") }, ::openFiles, { refreshFiles() }, { reviewSpace = true })
+            {
+                if (target == null) captureMode = ""
+                navigate("devices")
+            }, ::openFiles, { media -> finishLocalCapture(media, target) }, { reviewSpace = true })
         return
     }
     WorkspacePage("Capture media", ::goBack) {

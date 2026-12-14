@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /** Touch capture owns its camera and microphone locally; it never creates an assistant turn. */
 internal class LocalMediaCapture(
     private val context: Context, private val owner: LifecycleOwner, private val prefs: GarageAidPreferences,
-    private val saved: () -> Unit,
+    private val saved: (LibraryDatabase.Media) -> Boolean,
 ) {
     companion object { private val foregroundCapture = Mutex() }
     private var ownsCapture = false
@@ -101,9 +101,10 @@ internal class LocalMediaCapture(
                 lastSuccessfulUse = System.currentTimeMillis()
                 prefs.cameraUsedIfCurrent(camera, revision, lastSuccessfulUse)
                 // Once accepted, a save finishes even if the screen is closed or rotated.
-                withContext(NonCancellable + Dispatchers.IO) { library.savePhoto(frame, null) }
-                message = "Photo saved on this phone"
-                saved()
+                withContext(NonCancellable) {
+                    val item = withContext(Dispatchers.IO) { library.savePhoto(frame, null) }
+                    message = if (saved(item)) "Photo attached to chat" else "Photo saved on this phone"
+                }
             } catch (e: Exception) { currentCoroutineContext().ensureActive(); fail(e) }
             finally { busy = false }
         }
@@ -199,10 +200,9 @@ internal class LocalMediaCapture(
         message = "Saving video…"
         try {
             stopMicrophone()
-            current.finish()
+            val item = current.finish()
             if (lastSuccessfulUse > 0) prefs.cameraUsedIfCurrent(camera, revision, lastSuccessfulUse)
-            message = "Video saved on this phone"
-            saved()
+            message = if (saved(item)) "Video saved and attached to chat" else "Video saved on this phone"
         } catch (e: Exception) { fail(e) }
         finally { savingVideo = false; prefs.pinRecordingCamera(null); preview = null }
     }

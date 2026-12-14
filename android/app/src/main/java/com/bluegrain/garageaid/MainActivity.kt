@@ -39,6 +39,8 @@ class MainActivity : ComponentActivity() {
     private var initialLaunch = true
     internal var page by mutableStateOf("chat")
     internal var captureMode by mutableStateOf("")
+    internal var chatCaptureTarget by mutableStateOf<ChatCaptureTarget?>(null)
+        private set
     internal var pageHistory by mutableStateOf<List<String>>(emptyList())
     private var pendingFileAccount: String? = null
     private var pendingFileDialog: String? = null
@@ -87,6 +89,43 @@ class MainActivity : ComponentActivity() {
         try { filePicker.launch(arrayOf("*/*")) }
         catch (_: android.content.ActivityNotFoundException) { pendingFileAccount = null; pendingFileDialog = null; GarageAidRuntime.status("Install or enable an Android file picker to attach files") }
     }
+    internal fun openChatCapture(mode: String) {
+        val state = GarageAidRuntime.state.value
+        if (page != "chat" || setting != null || state.importingAttachments || state.activity != InteractionActivity.IDLE) return
+        navigate("capture")
+        captureMode = mode
+        chatCaptureTarget = ChatCaptureTarget(prefs.accountKey, prefs.appViewRevision, state.selectedDialog)
+    }
+
+    internal fun finishLocalCapture(media: LibraryDatabase.Media, target: ChatCaptureTarget?): Boolean {
+        if (target == null) {
+            refreshFiles()
+            return false
+        }
+        if (prefs.accountKey != target.account || prefs.appViewRevision != target.viewRevision) return false
+        val dialog = target.dialog
+        try {
+            LocalLibrary(this, prefs, target.account).use { library ->
+                val session = if (dialog == null) {
+                    check(prefs.selectedDialog == null) { "Saved in Library. Open the original chat to attach this file." }
+                    library.newSession()
+                } else library.index.session(dialog)
+                check(session != null && !session.closed && !session.configuration) {
+                    "Saved in Library. Choose an open chat to attach this file."
+                }
+                library.stage(listOf(media.id), session.id, true)
+                target.dialog = session.id
+                if (dialog == null && !GarageAidRuntime.state.value.running) {
+                    prefs.moveNewDraft(session.id, target.account)
+                    prefs.selectedDialog = session.id
+                }
+            }
+            return true
+        } finally {
+            refreshFiles(target.dialog.takeIf { dialog == null })
+        }
+    }
+
     internal fun openFiles() {
         val uri = android.provider.DocumentsContract.buildRootUri(LibraryDocumentsProvider.AUTHORITY, LibraryDocumentsProvider.owner(prefs))
         try { startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, android.provider.DocumentsContract.Root.MIME_TYPE_ITEM)) }
@@ -140,6 +179,7 @@ class MainActivity : ComponentActivity() {
         selectedVideo = prefs.videoSource
         page = AppViewPolicy.restoredRoute(prefs.appView, savedInstanceState?.getString("garageaid-page"), usesPhoneActivities())
         captureMode = savedInstanceState?.getString("capture-mode").orEmpty()
+        chatCaptureTarget = restoreChatCapture(savedInstanceState?.getBundle("chat-capture"))
         pageHistory = savedInstanceState?.getStringArrayList("garageaid-page-history").orEmpty().map {
             if (it == "adapters") "diagnostics" else it
         }
@@ -156,7 +196,7 @@ class MainActivity : ComponentActivity() {
             for (depth in savedInstanceState.getIntegerArrayList("activity-origins").orEmpty()) {
                 savedInstanceState.getBundle("activity-origin-$depth")?.let { data ->
                     pageOrigins[depth] = PageOrigin(data.getString("setting")?.takeUnless { it == "server" }, data.getBoolean("typing"),
-                        data.getString("capture").orEmpty(), data.getString("metrics"))
+                        data.getString("capture").orEmpty(), data.getString("metrics"), restoreChatCapture(data.getBundle("chat-capture")))
                 }
             }
         }
@@ -178,6 +218,7 @@ class MainActivity : ComponentActivity() {
         outState.putInt("preference-editor-revision", preferenceEditorRevision)
         outState.putString("garageaid-metric-session", metricSession)
         outState.putString("capture-mode", captureMode)
+        outState.putBundle("chat-capture", chatCaptureTarget?.toBundle())
         outState.putString("garageaid-page", page); outState.putBoolean("garageaid-typing", typing)
         outState.putStringArrayList("garageaid-page-history", ArrayList(pageHistory))
         outState.putString("activity-account", prefs.accountKey)
@@ -189,6 +230,7 @@ class MainActivity : ComponentActivity() {
             putString("setting", origin.setting)
             putBoolean("typing", origin.typing)
             putString("capture", origin.capture)
+            putBundle("chat-capture", origin.chatCapture?.toBundle())
             putString("metrics", origin.metrics)
         })
         super.onSaveInstanceState(outState)
@@ -347,7 +389,23 @@ class MainActivity : ComponentActivity() {
     internal var metricSession by mutableStateOf<String?>(null)
     internal var openedVideoStatus by mutableStateOf<ActivityStatus?>(null)
     internal var openedObdSession by mutableStateOf<String?>(null)
-    private data class PageOrigin(val setting: String?, val typing: Boolean, val capture: String, val metrics: String?)
+    internal class ChatCaptureTarget(val account: String, val viewRevision: Long, var dialog: String?) {
+        fun toBundle() = Bundle().apply {
+            putString("account", account)
+            putLong("view-revision", viewRevision)
+            putString("dialog", dialog)
+        }
+    }
+
+    private fun restoreChatCapture(bundle: Bundle?): ChatCaptureTarget? {
+        val account = bundle?.getString("account") ?: return null
+        return ChatCaptureTarget(account, bundle.getLong("view-revision"), bundle.getString("dialog"))
+    }
+
+    private data class PageOrigin(
+        val setting: String?, val typing: Boolean, val capture: String, val metrics: String?,
+        val chatCapture: ChatCaptureTarget?,
+    )
     private val pageOrigins = mutableMapOf<Int, PageOrigin>()
     internal var settingsRevision by mutableIntStateOf(0)
     private var preferenceEditorRevision by mutableIntStateOf(0)
@@ -360,6 +418,7 @@ class MainActivity : ComponentActivity() {
             setting = null
             typing = false
             captureMode = ""
+            chatCaptureTarget = null
             metricSession = null
             trimHistory(0)
         }
@@ -393,9 +452,12 @@ class MainActivity : ComponentActivity() {
         val nextMetricSession = destination.substringAfter(':', "").takeIf { target == "metrics" && it.isNotBlank() }
         if (target != page || target == "metrics" && metricSession != nextMetricSession) {
             pageHistory = pageHistory + page
-            pageOrigins[pageHistory.size] = PageOrigin(setting, typing, captureMode, metricSession)
+            pageOrigins[pageHistory.size] = PageOrigin(setting, typing, captureMode, metricSession, chatCaptureTarget)
         }
-        if (target != "capture") captureMode = ""
+        if (target != "capture") {
+            captureMode = ""
+            chatCaptureTarget = null
+        }
         metricSession = nextMetricSession
         setting = null
         page = target
@@ -416,7 +478,11 @@ class MainActivity : ComponentActivity() {
         navigate(key)
     }
     internal fun goBack() {
-        if (page == "capture" && captureMode.isNotEmpty()) { captureMode = ""; return }
+        if (page == "capture" && captureMode.isNotEmpty()) {
+            captureMode = ""
+            if (chatCaptureTarget == null) return
+            chatCaptureTarget = null
+        }
         if(page in setOf("app-view", "appearance", "devices")) preferenceEditorRevision++
         if (typing) { typing = false; return }
         val previous = AppViewPolicy.previousPage(prefs.appView, usesPhoneActivities(), pageHistory)
@@ -426,6 +492,7 @@ class MainActivity : ComponentActivity() {
         setting = origin?.setting
         typing = origin?.typing ?: false
         captureMode = origin?.capture.orEmpty()
+        chatCaptureTarget = origin?.chatCapture
         metricSession = origin?.metrics
         if (page == "devices") { listCameras(); listHeadsets() }
     }
@@ -462,6 +529,7 @@ class MainActivity : ComponentActivity() {
         page = parent
         typing = false
         captureMode = ""
+        chatCaptureTarget = null
         metricSession = null
     }
     internal fun awakeCommand(text: String) {

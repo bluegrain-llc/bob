@@ -177,6 +177,48 @@ class UiFilesystemDeviceTest {
             server.shutdown()
         }
     }
+    @Test fun chatAttachmentMenuOpensFilesAndBothViewfindersInEachAppView() = fixture { prefs, activity ->
+        val expectedFamily = InstrumentationRegistry.getArguments().getString("nativeUiFamily")
+        if (expectedFamily != null) {
+            assertEquals(expectedFamily == "phone", activity.resources.configuration.smallestScreenWidthDp < 600)
+        }
+        fun tap(selector: BySelector) {
+            checkNotNull(device.wait(Until.findObject(selector.pkg(context.packageName)), 8_000)) {
+                "Missing attachment control $selector"
+            }.click()
+        }
+        fun expect(path: String) = await("Expected $path") {
+            UiFilesystem.summary(prefs).getString("current_path") == path
+        }
+        for (view in AppView.entries) {
+            instrumentation.runOnMainSync {
+                prefs.appView = view
+                activity.navigate("chat")
+            }
+            expect("/chat")
+            tap(By.desc("Add attachment"))
+            for (label in listOf("Attach a file", "Take a photo", "Take a video")) {
+                assertTrue("Missing $label in ${view.label}", device.hasObject(By.text(label).pkg(context.packageName)))
+            }
+            device.pressBack()
+            assertTrue(device.wait(Until.gone(By.text("Attach a file").pkg(context.packageName)), 5_000))
+
+            tap(By.desc("Add attachment"))
+            tap(By.text("Attach a file"))
+            await("Android Files did not open") { device.currentPackageName?.endsWith(".documentsui") == true }
+            device.pressBack()
+            expect("/chat")
+
+            for ((label, path) in listOf("Take a photo" to "/capture/photo", "Take a video" to "/capture/video")) {
+                tap(By.desc("Add attachment"))
+                tap(By.text(label))
+                expect(path)
+                device.pressBack()
+                expect("/chat")
+            }
+        }
+    }
+
     @Test fun appStorageReportsUsageAndKeepsCleanupAndRecordingSeparate() = fixture { prefs, _ ->
         fun expect(path: String) = await { UiFilesystem.summary(prefs).getString("current_path") == path }
         fun click(selector: BySelector) = checkNotNull(device.wait(Until.findObject(selector.pkg(context.packageName)), 5000)).click()

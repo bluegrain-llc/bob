@@ -33,7 +33,7 @@ import kotlinx.coroutines.*
 
 @Composable internal fun MediaCaptureScreen(
     prefs: GarageAidPreferences, video: Boolean, cameraLabel: String,
-    back: () -> Unit, changeCamera: () -> Unit, browse: () -> Unit, saved: () -> Unit, reviewSpace: () -> Unit,
+    back: () -> Unit, changeCamera: () -> Unit, browse: () -> Unit, saved: (LibraryDatabase.Media) -> Boolean, reviewSpace: () -> Unit,
 ) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
