@@ -40,9 +40,7 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
     var retry by remember { mutableIntStateOf(0) }
     var recordKey by rememberSaveable(account) { mutableStateOf<String?>(null) }
     var section by rememberSaveable(account) { mutableStateOf("") }
-    var traceKey by rememberSaveable(account,recordKey) { mutableStateOf<String?>(null) }
     var comparisonKey by rememberSaveable(account,recordKey) { mutableStateOf<String?>(null) }
-    var before by rememberSaveable(account,recordKey) { mutableLongStateOf(Long.MAX_VALUE) }
     var filterCar by rememberSaveable(account) { mutableStateOf("all") }
     var filterKind by rememberSaveable(account) { mutableStateOf("all") }
     var filterPeriod by rememberSaveable(account) { mutableStateOf("all") }
@@ -52,7 +50,7 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
     val listState = rememberLazyListState()
     val detailState = rememberLazyListState()
     val selected = records.firstOrNull { it.key == recordKey }
-    var window by remember(account,recordKey,before) { mutableStateOf(SavedReadingWindow()) }
+    var window by remember(account,recordKey) { mutableStateOf(SavedReadingWindow()) }
     var comparison by remember(account,recordKey,comparisonKey) { mutableStateOf(SavedReadingWindow()) }
     var uploadRevision by remember(account,recordKey) { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -70,7 +68,7 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
                     else telemetry.deleteSavedSession(record.id)
                 }
                 records = records.filter { it.key != record.key }
-                recordKey = null; section = ""; traceKey = null; comparisonKey = null
+                recordKey = null; section = ""; comparisonKey = null
                 error = ""; retry++
             } catch(e: Exception) {
                 currentCoroutineContext().ensureActive()
@@ -92,12 +90,12 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
     suspend fun loadWindow(record: SavedReading): SavedReadingWindow = withContext(Dispatchers.IO) {
         check(prefs.accountKey == account)
         val rows = if(record.kind == SavedReadingKind.SNAPSHOT) record.document?.let { SavedReadingsModel.snapshotSignals(it,decoder.value) }.orEmpty()
-            else SavedReadingsModel.rows(telemetry.page(record.id,if(record.key == recordKey) before else Long.MAX_VALUE))
+            else SavedReadingsModel.rows(telemetry.page(record.id))
         val held = record.kind == SavedReadingKind.RECORDING && rows.isNotEmpty() &&
             ObdPresentation.hasMismatch(telemetry.checks(record.id,rows.first().getLong("seq"),rows.last().getLong("seq")))
         SavedReadingWindow(rows,held,true)
     }
-    LaunchedEffect(selected?.key,before,retry) {
+    LaunchedEffect(selected?.key,retry) {
         selected?.let { record -> try { window = loadWindow(record) }
             catch(e: Exception) { currentCoroutineContext().ensureActive(); error = e.obdMessage("This record could not be opened. The original is kept.") } }
     }
@@ -106,32 +104,38 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
         records.firstOrNull { it.key == comparisonKey }?.let { record -> try { comparison = loadWindow(record) }
             catch(e: Exception) { currentCoroutineContext().ensureActive(); error = e.obdMessage("The comparison record could not be opened.") } }
     }
-    LaunchedEffect(recordKey,section,traceKey) { detailState.scrollToItem(0) }
-    fun back() { when { traceKey != null -> traceKey = null; section.isNotBlank() -> section = ""; recordKey != null -> recordKey = null; else -> dismiss() } }
+    LaunchedEffect(recordKey,section) { detailState.scrollToItem(0) }
+    fun back() { when { section.isNotBlank() -> section = ""; recordKey != null -> recordKey = null; else -> dismiss() } }
     fun clearFilters() { filterCar = "all"; filterKind = "all"; filterPeriod = "all"; filterState = "all" }
     val pageTitle = when {
         recordKey == null -> "Saved readings"
-        traceKey != null -> ObdPlan.metrics.firstOrNull { it.request == traceKey!!.substringBefore(':') }?.name ?: "Saved signal"
         section == "faults" -> "Fault evidence"; section == "freeze" -> "Freeze frames"; section == "readiness" -> "Readiness"
-        section == "signals" -> "Signals"; section == "comparison" -> "Compare readings"; section == "coverage" -> "Coverage"
+        section == "comparison" -> "Compare readings"; section == "coverage" -> "Coverage"
         section == "costs" -> "Running costs"; else -> "Saved reading"
+    }
+    if (selected != null && (section == "metrics" || section == "signals" || section == "compare-metrics")) {
+        key(selected.key, section) {
+            ObdMetricsWorkspace(prefs, record = selected,
+                comparisonRows = comparison.rows.takeIf { section == "compare-metrics" && !comparison.held }.orEmpty(),
+                dismiss = { section = if (section == "compare-metrics") "comparison" else "" })
+        }
+        return
     }
     val uiBase = LocalUiBasePath.current
     val recordPath = "$uiBase/records/${recordKey.orEmpty().replace(':','-')}/${section.ifBlank { "summary" }}"
     val uiPath = when {
         recordKey == null -> uiBase
-        traceKey != null -> "$recordPath/${traceKey!!.replace(':', '-')}"
         else -> recordPath
     }
     UiLocation(uiPath, pageTitle, selected?.let { listOfNotNull(it.carLabel,it.time?.let { at -> SavedReadingsModel.date(at) },it.source,it.kind.label,"saved evidence only.").joinToString("; ") } ?: "Browse saved snapshots and recordings without acquisition.")
     UiDynamicDirectory("$uiBase/records", "Saved readings", "Saved records with their original car, time and source",records.map { record ->
         UiDynamicEntry(record.key.replace(':','-'),record.carName, listOfNotNull(record.carLabel, record.time?.let { SavedReadingsModel.date(it) }, record.kind.label, record.summary).joinToString(" · "),
             JSONObject().put("key",record.key).put("kind",record.kind.name).put("source",record.source)) {
-            recordKey = record.key; section = ""; traceKey = null
+            recordKey = record.key; section = ""
         }
     })
 
-    RecoveryPage(::back, maxWidth = 840.dp, onUp = if (recordKey != null || section.isNotBlank() || traceKey != null) ::back else null) {
+    RecoveryPage(::back, maxWidth = 840.dp, onUp = if (recordKey != null || section.isNotBlank()) ::back else null) {
         Column(Modifier.fillMaxSize()) {
             PageBar(pageTitle, ::back, actions = if (selected != null && section.isBlank()) ({
                 EditorAction({ deleteTarget = selected }, label = "Delete saved reading", text = "Delete",
@@ -198,43 +202,16 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
                                 add(Triple("Freeze frames","Conditions retained at a fault event","freeze"))
                                 add(Triple("Readiness","Saved support and monitor completion","readiness"))
                             }
-                            add(Triple("Signals","Values, time graphs and original sources","signals"))
+                            add(Triple(UiCatalog.METRICS,"Open a metrics panel for this record","metrics"))
                             add(Triple("Compare readings",if(record.car == "unassigned") "Car identity not recorded" else "Compare an earlier record for this car","comparison"))
                             add(Triple("Coverage",record.summary,"coverage"))
                             add(Triple("Running costs","Check which required inputs are available","costs"))
                         }
                         items(destinations,key = { it.third }) { (title,detail,target) ->
-                            SettingRow(if(target == "signals") R.drawable.ui_metrics_graph else if(target == "readiness") R.drawable.ui_check else R.drawable.ui_obd,title,detail,{ section = target })
+                            SettingRow(if(target == "metrics") R.drawable.ui_metrics_graph else if(target == "readiness") R.drawable.ui_check else R.drawable.ui_obd,title,detail,{ section = target })
                             HorizontalDivider()
                         }
                         if(record.kind == SavedReadingKind.RECORDING) item { Text("Fault codes, freeze frames and readiness are captured in separate snapshots.",Modifier.padding(top = 24.dp),style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    } else if(section == "signals") {
-                        if(!window.loaded) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                        if(window.held) item { Text("Readings held for decoder review", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 8.dp)) }
-                        val requests = window.rows.map { it.optString("request") }.filter { id -> ObdPlan.metrics.any { it.request == id } }.distinct()
-                        val traces = ObdMetricsModel.traces(requests,window.rows,emptyMap())
-                        if(traceKey == null) {
-                            if(window.loaded && traces.isEmpty()) item { Text("No saved signals",Modifier.padding(vertical = 24.dp)) }
-                            items(traces,key = { it.key }) { trace ->
-                                val value = ObdMetricsModel.current(trace,window.rows,null,window.held,emptyMap())
-                                SettingRow(R.drawable.ui_metrics_graph,trace.name,
-                                    listOfNotNull(value.value?.let { "${ObdMetricsModel.formatted(trace.request,it)} ${ObdMetricsModel.unit(trace.request)}" }
-                                        ?: value.label.takeIf { !window.held && it.isNotBlank() },
-                                        trace.source,SavedReadingsModel.time(value.row)?.let { SavedReadingsModel.date(it,"HH:mm:ss") }).joinToString(" · "),{ traceKey = trace.key })
-                                HorizontalDivider()
-                            }
-                        } else {
-                            val trace = traces.firstOrNull { it.key == traceKey }
-                            if(trace != null) item { var graph by rememberSaveable(record.key,trace.key) { mutableStateOf(record.kind == SavedReadingKind.RECORDING) }
-                                var selectedSeq by rememberSaveable(record.key,trace.key) { mutableLongStateOf(0L) }
-                                MetricWidget(trace,window.rows,emptyMap(),window.rows.firstOrNull { it.optLong("seq") == selectedSeq },window.held,true,graph,
-                                    { graph = it },{}, { selectedSeq = it },null, showEcu = true)
-                            }
-                        }
-                        if(record.kind == SavedReadingKind.RECORDING && window.rows.isNotEmpty()) item { Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { before = window.rows.first().getLong("seq") },enabled = window.rows.first().getLong("seq") > 1,modifier = Modifier.heightIn(min = 48.dp)) { Text("Earlier") }
-                            TextButton(onClick = { before = Long.MAX_VALUE },modifier = Modifier.heightIn(min = 48.dp)) { Text("Latest") }
-                        } }
                     } else if(section == "comparison") {
                         val options = SavedReadingsModel.comparisons(record,records)
                         item { Text("Compare the same car and reading type. Original ECU, protocol, decoder and units must match.",Modifier.padding(vertical = 16.dp),style = MaterialTheme.typography.bodyMedium) }
@@ -245,13 +222,9 @@ private data class SavedReadingWindow(val rows: List<JSONObject> = emptyList(), 
                             if(comparison.loaded) {
                                 val pairs = if(window.held || comparison.held) emptyList() else ObdEvidenceComparison.pairs(comparison.rows,window.rows)
                                 if(pairs.isEmpty()) item { Text("No compatible decoded measurements in these saved windows. Source mismatches and missing values are kept separate.",Modifier.padding(vertical = 16.dp)) }
-                                items(pairs) { (earlier,now) ->
-                                    Column(Modifier.padding(vertical = 16.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        val request = now.optString("request")
-                                        Text(ObdPlan.metrics.firstOrNull { it.request == request }?.name ?: request,style = MaterialTheme.typography.titleSmall)
-                                        Text("Earlier: ${earlier.getJSONObject("reading").opt("value")} · Selected: ${now.getJSONObject("reading").opt("value")} ${ObdMetricsModel.unit(request)}")
-                                        Text(listOfNotNull("ECU ${now.optString("ecu")}",SavedReadingsModel.time(earlier)?.let { "Earlier ${SavedReadingsModel.date(it)}" },SavedReadingsModel.time(now)?.let { "Selected ${SavedReadingsModel.date(it)}" }).joinToString(" · "),style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }; HorizontalDivider()
+                                else item {
+                                    SettingRow(R.drawable.ui_metrics_graph, UiCatalog.METRICS,
+                                        "Compare compatible readings in a metrics panel", { section = "compare-metrics" })
                                 }
                             }
                         }

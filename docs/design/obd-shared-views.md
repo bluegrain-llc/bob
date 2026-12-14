@@ -31,13 +31,13 @@ the JVM. Neither encoding limits nor successful replies are health assessments.
 Legacy checksums and installed vehicle/ECU identity remain unverified. No new
 manufacturer decoder or vehicle-writing command is introduced.
 
-Views retain source session, format, requested metrics, selected sequence, history
-page and revision. Conversation follow-ups include the focused view, selected
-sample and a bounded recent data window. Charts use actual observation times and
-separate ECU/metric series, with connection gaps, a table alternative and
-observation timestamps. Inline views show up to three metric rows. The arrow
-opens the corresponding Metrics view and Back returns to the same conversation.
-Earlier pages remain available from local history.
+Views retain the panel ID, source session, selected sequence, history page
+and revision. AI discovers the existing built-in and custom panels and uses
+their IDs. Legacy metric selections map to those same panels. Chat renders
+each panel compactly for its device family and the arrow opens the regular
+panel. Both use the panel's saved Current/Graph settings. Charts use actual
+observation times and separate ECU series, with connection gaps. Earlier
+pages remain available from local history.
 
 Versioned `/v1/obd/sessions` endpoints retain owner-scoped sessions and immutable
 sequence-addressed sample batches. Worker retries preserve sequence identities;
@@ -89,9 +89,11 @@ must not become an invented result; existing diagnostic tools retrieve the exact
 uploaded capture/event when more information is needed. Opening or asking about
 a lens starts no upload.
 
-`obd.present` reuses a saved view and can set any evidence lens, Owner/Mechanic
-detail, history window, selected sequence and same-car comparison visit. Null
-focus fields preserve existing choices; null requests preserve the signal filter.
+`obd.present` reuses a saved view and can select a Metrics panel, evidence lens,
+Owner/Mechanic detail, history window, selected sequence and same-car comparison
+visit. `focus.panel_id` selects a built-in or custom panel advertised by the device
+when `capabilities.obd_metric_panels` is true. Null focus fields preserve existing
+choices. The older format field is accepted for client compatibility.
 Zero `before_seq` returns to latest, zero `selected_seq` clears selection, and an
 empty comparison ID clears the earlier visit. Invalid focus changes leave the
 saved view intact. Open native views reload retained focus so assistant changes

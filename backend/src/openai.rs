@@ -203,15 +203,32 @@ pub(super) fn tools(prompt: &str) -> Result<Vec<Value>, ApiError> {
                     .retain(|destination| destination.as_str().is_some_and(|destination|
                         model_output::destination_available(&data["device_context"], destination)));
             }
-            if entry["tool"] == "obd.present" && data["device_context"]["capabilities"]["obd_evidence"] != true {
-                function["parameters"]["properties"].as_object_mut().unwrap().remove("focus");
-                function["parameters"]["required"].as_array_mut().unwrap().retain(|field| field != "focus");
-                function["description"] = json!("Display an existing OBD session as a native graph, table or summary. No new reading or upload.");
-                function["parameters"]["properties"]["requests"]["type"] = json!("array");
+            if entry["tool"] == "obd.present" {
+                let capabilities = &data["device_context"]["capabilities"];
+                if capabilities["obd_evidence"] != true {
+                    function["parameters"]["properties"].as_object_mut().unwrap().remove("focus");
+                    function["parameters"]["required"].as_array_mut().unwrap().retain(|field| field != "focus");
+                    function["description"] = json!("Display an existing OBD session as a native graph, table or summary. No new reading or upload.");
+                    function["parameters"]["properties"]["requests"]["type"] = json!("array");
+                } else if capabilities["obd_metric_panels"] != true {
+                    remove_panel_argument(&mut function["parameters"]["properties"]["focus"]);
+                    function["description"] = json!("Display saved native OBD evidence with a lens, history, sample and comparison.");
+                }
             }
             function
         })
         .collect())
+}
+
+fn remove_panel_argument(focus: &mut Value) {
+    focus["properties"]
+        .as_object_mut()
+        .unwrap()
+        .remove("panel_id");
+    focus["required"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|field| field != "panel_id");
 }
 
 // Reject duplicate outer keys before Value would keep the last value.
@@ -324,7 +341,17 @@ fn convert(name: &str, raw: &str) -> Result<String, ApiError> {
                 items.len()
             }
             "object" => {
-                validate_object_item(value, spec)?;
+                if entry["tool"] == "obd.present"
+                    && key == "focus"
+                    && value.get("panel_id").is_none()
+                {
+                    // Older clients receive the same focus schema without the panel field.
+                    let mut legacy = spec.clone();
+                    remove_panel_argument(&mut legacy);
+                    validate_object_item(value, &legacy)?;
+                } else {
+                    validate_object_item(value, spec)?;
+                }
                 continue;
             }
             _ => return Err(failed()),
@@ -434,6 +461,9 @@ mod tests {
             serde_json::from_str(&convert("obd_present", &current.to_string()).unwrap()).unwrap();
         let args: Value = serde_json::from_str(converted["arguments"].as_str().unwrap()).unwrap();
         assert_eq!(args, current);
+        let mut panel = current.clone();
+        panel["focus"]["panel_id"] = json!("FUEL");
+        assert!(convert("obd_present", &panel.to_string()).is_ok());
         for (key, value) in [
             ("lens", json!("other")),
             ("audience", json!(true)),
@@ -466,12 +496,21 @@ mod tests {
         prompt["device_context"]["capabilities"]["obd_evidence"] = json!(true);
         let current = tools(&prompt.to_string()).unwrap();
         assert!(current.iter().any(|tool| tool["name"] == "obd_query"));
-        assert!(
-            current
-                .iter()
-                .find(|tool| tool["name"] == "obd_present")
-                .unwrap()["parameters"]["properties"]["focus"]
-                .is_object()
+        let focus = &current
+            .iter()
+            .find(|tool| tool["name"] == "obd_present")
+            .unwrap()["parameters"]["properties"]["focus"];
+        assert!(focus.is_object());
+        assert!(focus["properties"].get("panel_id").is_none());
+        prompt["device_context"]["capabilities"]["obd_metric_panels"] = json!(true);
+        let current = tools(&prompt.to_string()).unwrap();
+        let focus = &current
+            .iter()
+            .find(|tool| tool["name"] == "obd_present")
+            .unwrap()["parameters"]["properties"]["focus"];
+        assert_eq!(
+            focus["properties"]["panel_id"]["type"],
+            json!(["string", "null"])
         );
         prompt["configuration_dialog"] = json!(true);
         assert!(

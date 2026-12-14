@@ -53,12 +53,10 @@ class ObdMetricsLayoutDeviceTest {
     ) {
         if (LocalConfiguration.current.smallestScreenWidthDp < TABLET_MIN_WIDTH_DP) {
             PhoneMetricWidget(trace, rows, emptyMap(), null, held, historical, graph, setGraph, {}, onSelect,
-                arrangement = if (arrange) {{ PhoneIconButton(R.drawable.ui_metrics_drag, "Arrange", {}) }} else null,
-                showEcu = arrange)
+                arrangement = if (arrange) {{ PhoneIconButton(R.drawable.ui_metrics_drag, "Arrange", {}) }} else null)
         } else {
             TabletMetricWidget(trace, rows, emptyMap(), null, held, historical, graph, setGraph, {}, onSelect,
-                arrangement = if (arrange) {{ TabletIconButton(R.drawable.ui_metrics_drag, "Arrange", {}) }} else null,
-                showEcu = arrange)
+                arrangement = if (arrange) {{ TabletIconButton(R.drawable.ui_metrics_drag, "Arrange", {}) }} else null)
         }
     }
 
@@ -118,7 +116,7 @@ class ObdMetricsLayoutDeviceTest {
         }
         for (testRequest in listOf("010C", "0123", "0107")) {
         val trace = ObdMetricTrace(testRequest, "7E8")
-        val widget = compose.onNodeWithContentDescription("Metric widget ${trace.name} ECU 7E8", useUnmergedTree = true)
+        val widget = compose.onNodeWithContentDescription("Metric widget ${trace.name}", useUnmergedTree = true)
         val first = sample(1, 1200.0, testRequest)
         val second = sample(2, 2200.0, testRequest)
         val missing = sample(3, null, testRequest)
@@ -165,10 +163,10 @@ class ObdMetricsLayoutDeviceTest {
                 } }
             }
         }
-        val title = compose.onNodeWithContentDescription("Inspect ${trace.name} ECU 7E8")
+        val title = compose.onNodeWithContentDescription("Inspect ${trace.name}")
         val help = compose.onNodeWithContentDescription("Graph help for ${trace.name}")
         val unit = compose.onNodeWithContentDescription("Unit: %", useUnmergedTree = true)
-        val toggle = compose.onNodeWithContentDescription("Display mode for ${trace.name} ECU 7E8")
+        val toggle = compose.onNodeWithContentDescription("Display mode for ${trace.name}")
         fun assertHeader() {
             val (name, question, badge, mode) = listOf(title, help, unit, toggle).map { it.fetchSemanticsNode().boundsInRoot }
             assertTrue(name.right <= question.left && question.right <= badge.left && badge.right <= mode.left)

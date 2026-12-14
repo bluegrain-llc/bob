@@ -242,15 +242,22 @@ class ObdTelemetryDeviceTest {
         }
     }
 
-    @Test fun graphTableExpansionAndFocusSurviveRecreation() {
+    @Test fun metricPanelFocusSurvivesRecreation() {
         org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("garageaidTelemetryE2E")=="true")
         val instrumentation=InstrumentationRegistry.getInstrumentation(); val context=instrumentation.targetContext
         val settings=context.getSharedPreferences("garageaid",Context.MODE_PRIVATE); val before=settings.all.toMap()
         val runtime=GarageAidRuntime.state.value; val prefs=GarageAidPreferences(context)
         val device=UiDevice.getInstance(instrumentation)
         try {
-            prefs.serverUrl="http://127.0.0.1:19891"; prefs.token="telemetry-fixture-000000000000000000000000"
+            device.wakeUp()
+            device.executeShellCommand("wm dismiss-keyguard")
+            prefs.saveServer("http://127.0.0.1:19891", "telemetry-panel-${java.util.UUID.randomUUID()}")
+            prefs.appView = AppView.PERSONAL
             prefs.finishSetup(); prefs.setConfiguredCamera("camera:0")
+            ObdMetricPreferences(context, prefs.accountKey).apply {
+                saveGraphs(setOf("0105"))
+                saveWarmupGraph(false)
+            }
             LocalLibrary(context,prefs).use { library ->
                 val dialog=library.newSession("OBD simulator review"); prefs.selectedDialog=dialog.id
                 ObdTelemetry(context,prefs.accountKey).use { store ->
@@ -259,96 +266,42 @@ class ObdTelemetryDeviceTest {
                     val stream=store.create(dialog.id,vehicle)
                     for(i in 0..20) store.append(stream,JSONObject().put("origin","simulator").put("observed_at","2026-12-08T12:00:%02dZ".format(i)).put("request","0105").put("ecu","7E8").put("segment",1).put("status","reply_retained_unverified").put("reading",JSONObject().put("value",70+i).put("unit","celsius").put("status","decoded")))
                     store.state(stream,"complete"); store.view(dialog.id,stream,"graph",listOf("0105"))
-                    GarageAidRuntime.state.value=GarageAidState(running=true,mode=ListeningMode.AWAKE,selectedDialog=dialog.id)
+                    GarageAidRuntime.state.value = GarageAidState(needsResume = true)
                     val activity=instrumentation.startActivitySync(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    repeat(8) { if(!device.hasObject(By.text("Simulator data"))) { scrollVertical(device,androidx.test.uiautomator.Direction.DOWN,0.35f); Thread.sleep(200) } }
-                    assertTrue(device.wait(Until.hasObject(By.text("Simulator data")),10000))
-                    val out=File(context.getExternalFilesDir(null),"obd-telemetry").apply { mkdirs() }
-                    device.takeScreenshot(File(out,"graph.png"))
-                    kotlinx.coroutines.runBlocking {
-                        ObdTelemetryActions.execute(context,prefs,dialog.id,"obd.present",JSONObject()
-                            .put("session_id",stream).put("requests",JSONObject.NULL).put("format","graph")
-                            .put("focus",JSONObject().put("lens","SIGNALS").put("audience","mechanic")))
+                    instrumentation.runOnMainSync {
+                        GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(
+                            navigationRequest = NavigationRequest("obd-ask:${dialog.id}"))
                     }
-                    repeat(8) { if(!device.hasObject(By.desc("Graph help for Coolant temperature"))) scrollVertical(device,androidx.test.uiautomator.Direction.DOWN,0.25f) }
-                    device.wait(Until.findObject(By.desc("Graph help for Coolant temperature")),5000).click()
-                    assertTrue(device.wait(Until.hasObject(By.textStartsWith("The horizontal axis shows")),5000))
-                    device.pressBack()
-                    repeat(8) { if(!device.hasObject(By.descStartsWith("Coolant temperature over time"))) scrollVertical(device,androidx.test.uiautomator.Direction.DOWN,0.25f) }
-                    device.wait(Until.findObject(By.descStartsWith("Coolant temperature over time")),5000).click()
-                    val graphSelection = store.views(dialog.id).last()
-                    assertTrue("Graph tap must select a sample",graphSelection.has("selected_seq"))
-                    assertEquals("mechanic",graphSelection.getString("audience"))
-                    assertEquals("SIGNALS",graphSelection.getString("lens"))
-                    repeat(8) { if(!device.hasObject(By.text("Table"))) scrollVertical(device,androidx.test.uiautomator.Direction.UP,0.25f) }
-                    device.findObject(By.text("Table")).click()
-                    repeat(4) { if(!device.hasObject(By.textContains("2026-12-08T12:00:20Z · 90"))) scrollVertical(device,androidx.test.uiautomator.Direction.DOWN,0.4f) }
-                    assertTrue(device.wait(Until.hasObject(By.textContains("2026-12-08T12:00:20Z · 90")),5000))
-                    device.findObject(By.textContains("2026-12-08T12:00:20Z · 90")).click()
-                    repeat(8) { if(!device.hasObject(By.textContains("Selected: Coolant temperature"))) scrollVertical(device,androidx.test.uiautomator.Direction.UP,0.3f) }
-                    assertTrue(device.wait(Until.hasObject(By.textContains("Selected: Coolant temperature")),5000))
-                    // A selected window remains identical for user and AI even after the live
-                    // stream advances beyond the latest 600-sample page.
-                    for(i in 21..621) store.append(stream,JSONObject().put("origin","simulator").put("observed_at",java.time.Instant.parse("2026-12-08T12:00:00Z").plusSeconds(i.toLong()).toString()).put("request","0105").put("ecu","7E8").put("segment",1).put("status","reply_retained_unverified").put("reading",JSONObject().put("value",91).put("unit","celsius").put("status","decoded")))
-                    val shared=ObdTelemetryActions.context(context,prefs,dialog.id).getJSONObject("visible_data")
-                    assertEquals(90,shared.getJSONObject("selected_sample").getJSONObject("reading").getInt("value"))
-                    assertEquals(21,shared.getJSONArray("samples").getJSONObject(shared.getJSONArray("samples").length()-1).getLong("seq"))
-                    Thread.sleep(1200)
-                    assertTrue(device.hasObject(By.text("90.00 °C")))
-                    device.takeScreenshot(File(out,"table.png"))
-                    repeat(5) { if(!device.hasObject(By.text("Expand OBD view"))) scrollVertical(device,androidx.test.uiautomator.Direction.UP,0.5f) }
-                    device.waitForIdle(3000)
-                    device.findObject(By.text("Expand OBD view"))?.click() ?: run {
-                        scrollVertical(device,androidx.test.uiautomator.Direction.DOWN,0.8f)
-                        device.wait(Until.findObject(By.text("Expand OBD view")),5000).click()
-                    }
-                    if(!device.wait(Until.hasObject(By.text("Voice stays available · Return to conversation")),1000)) {
-                        device.waitForIdle(3000)
-                        device.findObject(By.text("Expand OBD view"))?.click()
-                    }
-                    device.takeScreenshot(File(out,"expand-attempt.png"))
-                    assertTrue(device.wait(Until.hasObject(By.text("Voice stays available · Return to conversation")),5000))
-                    // Bring the entire bounded table into the outer viewport, then scroll its rows.
-                    repeat(4) { scrollVertical(device,androidx.test.uiautomator.Direction.DOWN,1f) }
-                    repeat(4) { runCatching { device.findObject(By.desc("Readings table"))?.scroll(androidx.test.uiautomator.Direction.UP,1f) } }
-                    if(!device.hasObject(By.textContains("2026-12-08T12:00:00Z · 70"))) device.takeScreenshot(File(out,"expanded-table-failure.png"))
-                    assertTrue(device.wait(Until.hasObject(By.textContains("2026-12-08T12:00:00Z · 70")),5000))
-                    device.takeScreenshot(File(out,"expanded.png"))
-                    device.pressBack()
+                    val open = By.desc("Open Warm-up")
+                    val graph = By.descStartsWith("Coolant temperature time graph")
+                    assertTrue(device.wait(Until.hasObject(open), 12000))
+                    val bounds = device.wait(Until.findObject(graph), 5000).visibleBounds
+                    device.click(bounds.right - 8, bounds.centerY())
+                    val selectedView = store.views(dialog.id).last()
+                    assertEquals(21, selectedView.getInt("selected_seq"))
+
+                    // Polling must keep both the chosen sample and the bounded graph window.
+                    for (i in 21..621) store.append(stream, JSONObject()
+                        .put("origin", "simulator").put("observed_at", java.time.Instant.parse("2026-12-08T12:00:00Z").plusSeconds(i.toLong()).toString())
+                        .put("request", "0105").put("ecu", "7E8").put("segment", 1)
+                        .put("reading", JSONObject().put("value", 91).put("unit", "celsius").put("status", "decoded")))
+                    val shared = ObdTelemetryActions.context(context,prefs,dialog.id).getJSONObject("visible_data")
+                    assertEquals(90, shared.getJSONObject("selected_sample").getJSONObject("reading").getInt("value"))
+                    assertEquals(21, shared.getLong("window_last_seq"))
+
+                    device.findObject(open).click()
+                    val inspect = By.desc("Inspect Coolant temperature")
+                    assertTrue(device.wait(Until.hasObject(inspect), 12000))
+                    assertTrue(device.hasObject(graph))
                     instrumentation.runOnMainSync { activity.recreate() }
-                    repeat(8) { if(!device.hasObject(By.text("Simulator data"))) { scrollVertical(device,androidx.test.uiautomator.Direction.DOWN,0.35f); Thread.sleep(200) } }
-                    assertTrue(device.wait(Until.hasObject(By.text("Simulator data")),10000))
-                    assertEquals("table",store.views(dialog.id).last().getString("format"))
-                    assertEquals(21,store.views(dialog.id).last().getLong("selected_seq"))
-                    repeat(8) { if(!device.hasObject(By.textContains("Selected: Coolant temperature"))) scrollVertical(device,androidx.test.uiautomator.Direction.UP,0.3f) }
-                    assertTrue(device.wait(Until.hasObject(By.textContains("Selected: Coolant temperature")),5000))
-                    assertEquals(dialog.id,GarageAidRuntime.state.value.selectedDialog)
-                    repeat(5) { if(!device.hasObject(By.text("Latest readings"))) scrollVertical(device,androidx.test.uiautomator.Direction.UP,0.5f) }
-                    device.findObject(By.text("Latest readings")).click()
-                    repeat(8) { if(!device.hasObject(By.text("91.00 °C"))) scrollVertical(device,androidx.test.uiautomator.Direction.DOWN,0.2f) }
-                    assertTrue(device.wait(Until.hasObject(By.text("91.00 °C")),5000))
-                    val latest=ObdTelemetryActions.context(context,prefs,dialog.id).getJSONObject("visible_data")
+                    assertTrue(device.wait(Until.hasObject(inspect), 12000))
+                    assertEquals(21, store.views(dialog.id).last().getInt("selected_seq"))
+                    device.findObject(By.text("Latest")).click()
+                    val deadline = android.os.SystemClock.uptimeMillis() + 5_000
+                    while (store.views(dialog.id).last().has("selected_seq") && android.os.SystemClock.uptimeMillis() < deadline) Thread.sleep(100)
+                    val latest = ObdTelemetryActions.context(context,prefs,dialog.id).getJSONObject("visible_data")
                     assertTrue(latest.isNull("selected_sample"))
-                    assertEquals(622,latest.getJSONArray("samples").getJSONObject(latest.getJSONArray("samples").length()-1).getLong("seq"))
-                    store.saveChecks(stream,org.json.JSONArray().put(JSONObject().put("seq",622).put("version","simulator-mismatch").put("status","decoder_mismatch")))
-                    repeat(8) { if(!device.hasObject(By.textContains("Decoder mismatch:"))) scrollVertical(device,androidx.test.uiautomator.Direction.UP,0.25f) }
-                    assertTrue(device.wait(Until.hasObject(By.textContains("Decoder mismatch:")),5000))
-                    assertEquals("decoder_mismatch",ObdTelemetryActions.context(context,prefs,dialog.id).getJSONObject("visible_data").getJSONArray("checks").getJSONObject(0).getString("status"))
-                    assertEquals(91,store.sample(stream,622)!!.getJSONObject("reading").getInt("value"))
-                    device.takeScreenshot(File(out,"mismatch.png"))
-                    // Assistant navigation must update an already mounted native view.
-                    kotlinx.coroutines.runBlocking {
-                        ObdTelemetryActions.execute(context,prefs,dialog.id,"obd.present",JSONObject()
-                            .put("session_id",stream).put("requests",JSONObject.NULL).put("format","table")
-                            .put("focus",JSONObject().put("lens","COVERAGE").put("audience","mechanic")))
-                    }
-                    repeat(10) { if(!device.hasObject(By.text("View: Coverage"))) { scrollVertical(device,androidx.test.uiautomator.Direction.UP,0.5f); Thread.sleep(200) } }
-                    assertTrue(device.wait(Until.hasObject(By.text("View: Coverage")),5000))
-                    assertTrue(device.wait(Until.hasObject(By.text("What can this setup show?")),5000))
-                    val focused = ObdTelemetryActions.context(context,prefs,dialog.id).getJSONObject("focused_view")
-                    assertEquals("COVERAGE",focused.getString("lens"))
-                    assertEquals("mechanic",focused.getString("audience"))
-                    device.takeScreenshot(File(out,"ai-coverage-focus.png"))
+                    assertEquals(622, latest.getLong("window_last_seq"))
                     instrumentation.runOnMainSync { activity.finish() }
                 }
                 library.deleteSession(dialog.id)

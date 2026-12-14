@@ -138,14 +138,19 @@ class SavedReadingsDeviceTest {
         back(); click("Freeze frames"); capture("freeze")
         back(); click("Compare readings")
         click("Earlier reading: Choose an earlier reading"); compose.onNodeWithText(olderLabel).performClick()
-        compose.waitUntil(20000) { compose.onAllNodes(hasText("Earlier: 80.0",substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        click("Metrics")
+        click("Warm-up")
+        compose.waitUntil(20000) { compose.onAllNodes(hasText("Earlier 80",substring = true)).fetchSemanticsNodes().isNotEmpty() }
         capture("comparison")
-        back(); back()
+        back(); back(); back(); back()
         // Recording is the third dated car row: inspect it without starting monitoring.
         compose.onAllNodesWithText("Mitsubishi Montero")[1].performScrollTo().performClick()
-        click("Signals")
+        click("Metrics")
+        click("Warm-up")
         compose.waitUntil(20000) { compose.onAllNodesWithText("Engine speed").fetchSemanticsNodes().isNotEmpty() }
-        click("Engine speed"); compose.onNodeWithContentDescription("Display mode for Engine speed ECU 7E8").assertIsOn(); capture("signal")
+        compose.onNodeWithContentDescription("Display mode for Engine speed").performClick()
+        compose.onNodeWithContentDescription("Display mode for Engine speed").assertIsOn()
+        capture("warm-up")
         assertNull(ObdMonitoringService.active.value)
     }
     @Test fun deletionRequiresConfirmationAndRemovesOnlyTheSelectedLocalReading() {

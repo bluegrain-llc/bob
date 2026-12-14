@@ -28,7 +28,7 @@ import org.json.JSONObject
     SavedReadingsWorkspace(prefs,dismiss)
 }
 
-@Composable internal fun ObdEvidenceSummary(lens: ObdLens, mechanic: Boolean, store: ObdTelemetry, view: JSONObject?, vehicle: ObdVehicle?, rows: List<JSONObject>, mismatch: Boolean) {
+@Composable internal fun ObdEvidenceSummary(lens: ObdLens, mechanic: Boolean, store: ObdTelemetry, view: JSONObject?, vehicle: ObdVehicle?, rows: List<JSONObject>) {
     val context = LocalContext.current
     val prefs = remember { GarageAidPreferences(context) }
     val captures = remember(prefs.accountKey) { ObdCaptureStore(context, prefs.accountKey) }
@@ -38,46 +38,13 @@ import org.json.JSONObject
         capture = vehicle?.let { withContext(Dispatchers.IO) { captures.latest(it) } }
     }
     when (lens) {
-        ObdLens.OVERVIEW -> {
-            Text("What did the car report?", style = MaterialTheme.typography.headlineSmall)
-            Text(if (rows.isEmpty()) "No continuous readings saved yet. Read once or start monitoring to collect supported signals." else "${rows.count { it.has("reading") }} readings in this window. These describe reported measurements, not a vehicle health verdict.")
-            if (capture != null) Text("A separate snapshot is saved for this car. Fault and readiness evidence use that snapshot; they are not refreshed by continuous monitoring.", style = MaterialTheme.typography.bodySmall)
-            else Text("No fault or readiness snapshot is saved for this car. Use Test vehicle connection, then review and save the read plan.", style = MaterialTheme.typography.bodySmall)
-        }
-        ObdLens.SIGNALS -> Unit
+        ObdLens.OVERVIEW, ObdLens.SIGNALS, ObdLens.COMPARE -> Unit
         ObdLens.FAULTS, ObdLens.READINESS -> {
             Text(if (lens == ObdLens.FAULTS) "A code needs context" else "Completion is its own state", style = MaterialTheme.typography.headlineSmall)
             Text(if (lens == ObdLens.FAULTS) "Stored, pending and permanent codes are different evidence. A code does not identify a failed part. Freeze frames are historical." else "Unsupported, incomplete and unknown remain separate. Monitor completion does not establish inspection eligibility.")
             if (capture == null) Text("No saved snapshot for this car. Return to the vehicle test to acquire fault, readiness and freeze-frame replies. Continuous signals do not include these requests.")
             else ObdCapturedEvidence(prefs, captures, capture!!, lens == ObdLens.READINESS, mechanic) { selection ->
                 view?.let { store.captureSelection(it.getString("id"),lens,selection) }
-            }
-        }
-        ObdLens.COMPARE -> {
-            Text("What changed after the work?", style = MaterialTheme.typography.headlineSmall)
-            Text("Compare this car’s visits using the same signal, ECU, protocol and decoder. RPM and temperature still need to match before interpreting a difference.")
-            val visits = vehicle?.let { store.sessionsFor(it) }.orEmpty().filter { it.getString("id") != view?.optString("session_id") }
-            var before by remember(view?.optString("session_id"),view?.optString("comparison_session")) { mutableStateOf(view?.optString("comparison_session")?.takeIf { id -> visits.any { it.getString("id") == id } }) }
-            if (visits.isEmpty()) Text("No second visit saved for this car. Readings from another car are never used as a substitute.")
-            else {
-                Text("Earlier visits", style = MaterialTheme.typography.titleMedium)
-                visits.take(10).forEach { visit ->
-                    val id = visit.getString("id")
-                    FilterChip(before == id, { before = id; view?.put("comparison_session", id); view?.let(store::focus) }, label = { Text("${id.take(8)} · ${visit.getString("state")}") })
-                }
-                if (before == null) Text("Choose an earlier visit to place its evidence beside this window.")
-                before?.let { id ->
-                    val previous = store.samples(id).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
-                    val pairs = ObdEvidenceComparison.pairs(previous, rows)
-                    if (mismatch || store.checks(id, 0, Long.MAX_VALUE).let { a -> (0 until a.length()).any { a.getJSONObject(it).optString("status") == "decoder_mismatch" } } || pairs.isEmpty()) Text("No compatible measurements to compare. Check source, ECU, protocol and available values.")
-                    else pairs.forEach { (a, b) ->
-                        val label = ObdPlan.metrics.firstOrNull { it.request == b.optString("request") }?.name ?: b.optString("request")
-                        Text(label, style = MaterialTheme.typography.titleMedium)
-                        Text("${a.getJSONObject("reading").opt("value")} → ${b.getJSONObject("reading").opt("value")} ${b.getJSONObject("reading").optString("unit")}")
-                        Text("${a.optString("observed_at")} → ${b.optString("observed_at")} · ECU ${b.optString("ecu")}", style = MaterialTheme.typography.bodySmall)
-                    }
-                    Text("Operating conditions have not been matched. These are observations; no repair improvement is established.", style = MaterialTheme.typography.bodySmall)
-                }
             }
         }
         ObdLens.COSTS -> {

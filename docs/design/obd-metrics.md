@@ -1,9 +1,16 @@
 # Native OBD metrics
 
-Open the native metrics workspace from **Diagnostics → Metrics**, or use the
-arrow on a conversation card to open its exact session and selected time.
-Cards use the same panel names, readings, units and graph rendering as Metrics,
-with up to three metric rows.
+Warm-up, Fuel & air, Electrical and the user's custom Metrics layouts are the
+panels for live and retained measurements. Open one from **Diagnostics → Metrics**.
+In Saved readings, select a record and then **Metrics** to use that same menu
+with the selected record as its source. Compatible comparisons appear beside
+the measurements in those panels.
+
+Chat uses the same panel name, metric order and Current/Graph settings. Each
+device family owns its regular Diagnostics presentation and its compact Chat
+presentation. The arrow opens the same panel at the exact session and
+selected time. Legacy selections resolve to existing panels; a measurement
+outside the built-in panels needs a compatible custom layout.
 
 Add metrics layout opens a page to name a layout and choose from the standard
 OBD metrics decoded by GarageAid. Select available includes metrics advertised
@@ -40,8 +47,9 @@ including with zero or one sample. The question-mark button opens a popup with
 the graph's legend, controls and interpretation. Empty plots show only the unit
 and grid. A decoder hold is shown once above the readings. Changing the
 presentation or available width can resize a widget deliberately.
-Graph ranges omit sample counts. Metric details show the PID and ECU. When multiple ECUs report
-the same metric, its dashboard labels include the ECU.
+Graph ranges omit sample counts. Metric details show the PID. The Help hint
+identifies the source ECU for each metric or graph. Multiple responders keep
+separate readings and graphs in regular and compact panels.
 
 The Recording page uses the same row layout as the Metrics menu for its Start
 and Stop control. The status is shown beneath the action and by the trailing icon.
@@ -52,14 +60,14 @@ browse other metric pages. Return to Recording to stop. The metrics workspace ha
 Read once or Start monitoring controls.
 
 Live follows the active session or shows a retained snapshot when stopped.
-Explicit links to a saved recording still open that recording for inspection.
+Explicit links to a saved recording use that recording as the source for the panel menu.
 The shared time cursor, graph selection and
 sample details inspect the same time across widgets and update the retained
 view used by the assistant. Inspecting freezes the page boundary while recording
 continues; Latest resumes the current window. Earlier loads the preceding page.
 Values use the most recent actual observation at or before the inspected sample,
 with explicit timestamps. Missing values appear as a dash or a gap in the graph.
-Unsupported readings and decoder holds have concise status labels.
+Panels omit unsupported measurements and label decoder holds.
 Graphs use actual time coordinates, preserve gaps and separate ECU identities.
 Historical availability never uses future support evidence.
 

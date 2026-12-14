@@ -1361,7 +1361,7 @@
     "function": {
       "type": "function",
       "name": "obd_present",
-      "description": "Display or navigate saved native OBD evidence: seven lenses, Owner/Mechanic detail, graph/table/summary, history, exact sample and same-car comparison. Preserve current focus unless explicitly changed. No read, monitoring start or upload.",
+      "description": "Open an existing native Metrics panel for saved readings, or open fault, readiness or coverage evidence. Preserve the focused panel, history, sample and comparison unless requested. No read, monitoring start or upload.",
       "strict": true,
       "parameters": {
         "type": "object",
@@ -1378,7 +1378,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Null preserves the focused signal filter; empty shows all saved signals; otherwise exact supported standard request IDs."
+            "description": "Prefer null with a panel ID. When no panel is specified, request IDs select existing panels that contain those measurements."
           },
           "format": {
             "type": "string",
@@ -1439,6 +1439,10 @@
                 "maximum": 9007199254740991,
                 "description": "Null preserves selection; 0 clears it; positive selects this exact saved sample and opens its window."
               },
+              "panel_id": {
+                "type": ["string", "null"],
+                "description": "Exact panel ID from device_context.obd_telemetry.metric_dashboard.panels. Null preserves the focused panel. Choose a built-in or existing custom panel."
+              },
               "comparison_session": {
                 "type": [
                   "string",
@@ -1452,6 +1456,7 @@
               "audience",
               "before_seq",
               "selected_seq",
+              "panel_id",
               "comparison_session"
             ],
             "additionalProperties": false,

@@ -29,6 +29,7 @@ private data class ConversationReading(
     val support: Map<String, Map<String, Boolean?>>,
     val cursor: JSONObject?,
     val held: Boolean,
+    val comparisonRows: List<JSONObject>,
 )
 
 @Composable internal fun ObdConversationViews(dialog: String, prefs: GarageAidPreferences) {
@@ -42,8 +43,7 @@ private data class ConversationReading(
                     store.views(dialog).sortedByDescending(ObdTelemetry::focusOrder)
                         .map { view -> view to (ObdLens.entries.firstOrNull { it.name == view.optString("lens") } ?: ObdLens.SIGNALS) }
                         .distinctBy { (view, lens) ->
-                            val panel = if (lens == ObdLens.OVERVIEW) ObdLens.SIGNALS else lens
-                            view.getString("session_id") to panel
+                            view.getString("session_id") to if (ObdMetricPanel.isMetricLens(lens)) ObdLens.SIGNALS else lens
                         }
                         .map { (view, lens) ->
                             val session = view.getString("session_id")
@@ -55,7 +55,8 @@ private data class ConversationReading(
                             val held = rows.isNotEmpty() && ObdPresentation.hasMismatch(
                                 store.checks(session, rows.first().getLong("seq"), rows.last().getLong("seq")),
                             )
-                            ConversationReading(view, lens, store.vehicle(session), rows, support, cursor, held)
+                            val comparison = ObdTelemetryActions.comparisonRows(store, session, view.optString("comparison_session"))
+                            ConversationReading(view, lens, store.vehicle(session), rows, support, cursor, held, comparison)
                         }
                 }
             }
@@ -63,11 +64,17 @@ private data class ConversationReading(
         }
     }
     if (cards.isEmpty()) return
-    val layouts = remember(account) { ObdMetricPreferences(context, account).layouts() }
+    val choices = remember(account) { ObdMetricPreferences(context, account) }
+    val definitions = ObdMetricPanel.all(choices.layouts())
+    val visibleCards = cards.flatMap { card ->
+        if (ObdMetricPanel.isMetricLens(card.lens)) {
+            ObdMetricPanel.matching(card.view, card.rows, definitions).map { card to it }
+        } else listOf(card to null)
+    }.distinctBy { (card, panel) -> card.view.getString("session_id") to (panel?.id ?: card.lens.name) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        cards.forEach { card ->
-            key(card.view.getString("id")) {
-                ConversationReadingCard(card, account, prefs.appViewRevision, layouts)
+        visibleCards.forEach { (card, panel) ->
+            key(card.view.getString("id"), panel?.id) {
+                ConversationReadingCard(card, panel, account, prefs.appViewRevision, choices)
             }
         }
     }
@@ -75,23 +82,22 @@ private data class ConversationReading(
 
 @Composable private fun ConversationReadingCard(
     card: ConversationReading,
+    panel: ObdMetricPanel?,
     account: String,
     viewRevision: Long,
-    layouts: List<ObdMetricLayout>,
+    choices: ObdMetricPreferences,
 ) {
     val context = LocalContext.current
     val view = card.view
     val id = view.getString("id")
     val session = view.getString("session_id")
-    val selection = ObdMetricView(view, layouts)
-    val metrics = card.lens in setOf(ObdLens.OVERVIEW, ObdLens.SIGNALS)
-    val title = if (metrics) selection.title else card.lens.label
+    val title = panel?.title ?: card.lens.label
     val vehicle = card.vehicle
     var expanded by rememberSaveable(id) { mutableStateOf(false) }
     val open = {
-        if (metrics) {
+        if (panel != null) {
             GarageAidRuntime.state.update {
-                it.copy(navigationRequest = NavigationRequest("obd-metrics:$session:$id", viewRevision = viewRevision))
+                it.copy(navigationRequest = NavigationRequest("obd-metrics:$session:$id:${panel.id}", viewRevision = viewRevision))
             }
         } else {
             ObdTelemetry(context, account).use { store -> store.savedView(id)?.let(store::focus) }
@@ -104,14 +110,14 @@ private data class ConversationReading(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(title, style = MaterialTheme.typography.titleMedium)
-                    vehicle?.let {
+                    if (panel == null) vehicle?.let {
                         Text("${it.name} · ${it.year}",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 TaskAction(open, navigates = true, label = "Open $title", icon = R.drawable.ui_arrow)
             }
-            if (metrics) {
+            if (panel != null) {
                 if (card.rows.any { it.optString("origin") == "simulator" }) {
                     Text("Simulator data", style = MaterialTheme.typography.labelSmall)
                 }
@@ -119,34 +125,58 @@ private data class ConversationReading(
                     Text("Readings held for decoder review", color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall)
                 }
-                val traces = ObdMetricsModel.previewTraces(selection.requests(card.rows), card.rows, card.support, card.cursor)
+                val traces = panel.traces(panel.requests, card.rows, card.support, card.cursor)
+                val comparison = ObdMetricsModel.comparisonPairs(card.comparisonRows, card.rows, card.cursor, card.held)
+                val selectSample: (Long) -> Unit = { seq ->
+                    ObdTelemetry(context, account).use { store ->
+                        val latest = store.savedView(id) ?: return@use
+                        val cutoff = card.rows.lastOrNull()?.getLong("seq") ?: return@use
+                        latest.put("selected_seq", seq).put("cutoff_seq", cutoff)
+                        store.focus(latest)
+                    }
+                }
                 if (traces.isEmpty()) {
                     Text("No metrics to display.", modifier = Modifier.padding(bottom = 8.dp),
                         style = MaterialTheme.typography.bodySmall)
                 }
-                traces.take(3).forEach { trace ->
-                    key(trace.key) {
-                        HorizontalDivider()
-                        CompactMetricWidget(
-                            trace, card.rows, card.support, card.cursor, card.held, selection.format,
-                            onSelect = { seq ->
-                                ObdTelemetry(context, account).use { store ->
-                                    val latest = store.savedView(id) ?: return@use
-                                    latest.put("selected_seq", seq).put("cutoff_seq", card.rows.last().getLong("seq"))
-                                    store.focus(latest)
+                panel.page?.let { page ->
+                    FocusedMetricIntro(page, traces, card.rows, card.cursor, card.held, card.support,
+                        onSelect = selectSample, warmupGraph = choices.warmupGraph(), compact = true)
+                }
+                if (comparison.isNotEmpty()) Text("Operating conditions have not been matched.",
+                    style = MaterialTheme.typography.bodySmall)
+                val graphs = choices.graphs()
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val columns = if (maxWidth >= 680.dp) 2 else 1
+                    Column {
+                        traces.chunked(columns).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                row.forEach { trace ->
+                                    key(trace.key) {
+                                        Column(Modifier.weight(1f)) {
+                                            HorizontalDivider()
+                                            MetricWidget(
+                                                trace, card.rows, card.support, card.cursor, card.held,
+                                                historical = card.cursor != null, graph = panel.showsGraph(trace.request, graphs),
+                                                onSelect = selectSample, compact = true, comparison = comparison[trace.key],
+                                            )
+                                        }
+                                    }
                                 }
-                            },
-                        )
+                                if (row.size < columns) Spacer(Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
             }
         }
     }
-    if (expanded && !metrics) {
+    if (expanded && panel == null) {
         val store = remember(account) { ObdTelemetry(context, account) }
         DisposableEffect(store) { onDispose { store.close() } }
-        val requested = selection.requests(card.rows)
-        val evidenceRows = if (requested.isEmpty()) card.rows else card.rows.filter { it.optString("request") in requested }
+        val requests = view.optJSONArray("requests")
+        val filter = (0 until (requests?.length() ?: 0)).mapNotNull { requests?.optString(it) }.toSet()
+        val evidenceRows = if (filter.isEmpty()) card.rows else card.rows.filter { it.optString("request") in filter }
         Dialog(onDismissRequest = { expanded = false },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
             Surface(Modifier.fillMaxSize()) {
@@ -155,7 +185,7 @@ private data class ConversationReading(
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         ObdEvidenceSummary(card.lens, view.optString("audience") == "mechanic", store, view,
-                            vehicle, evidenceRows, card.held)
+                            vehicle, evidenceRows)
                     }
                 }
             }

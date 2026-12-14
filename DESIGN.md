@@ -374,15 +374,15 @@ Source limitations: this record describes native source with scoped emulator ver
 
 ## Shared OBD conversation views
 
-Conversation cards use the Metrics title or the matching native panel name and
-show up to three compact metric rows. The arrow opens the same session,
-measurements and selected time in Metrics. The card follows the saved summary,
-table or graph presentation. Inline tables show up to three observations per
-metric and the full view shows more history, missing-reading details and
-source-review notices. The card omits unsupported metrics. A supported metric
-with a missing reply shows a dash. Values carry units and ECU labels. Tables
-label observation times. Graphs use actual timestamps, separate ECU traces and
-preserve gaps. Back returns to the conversation with voice still available.
+Standard live and retained metrics appear in Warm-up, Fuel & air, Electrical
+and the user's custom Metrics layouts. Touch and AI use the same panel
+definitions, metric order and Current/Graph settings. The phone and tablet
+each render a regular panel in Diagnostics and a compact panel in Chat.
+Conversation arrows open the source session and selected time in that panel.
+The full view provides observation times, history and
+source-review details. A supported metric with a missing reply shows a dash.
+Values carry units. Metric Help identifies the source ECU in regular and compact panels.
+Graphs use actual timestamps, separate ECU traces and preserve gaps. Back returns to the conversation with voice still available.
 Recording can be stopped from its
 foreground notification or the Recording page.
 Selected observations and history cutoffs persist for both the user and AI;
@@ -394,7 +394,7 @@ Saved readings lists retained snapshots and metric recordings newest first,
 grouped by collection date, with original car, time and ECU context. Its filter
 dialog combines car, reading type, date and collection state; Apply, Cancel and
 Clear preserve predictable list navigation. Record pages expose fault evidence,
-freeze frames, readiness, signals, source-compatible comparisons, coverage and
+freeze frames, readiness, Metrics panels, source-compatible comparisons, coverage and
 honest running-cost input limits. Opening a record never acquires or uploads.
 Interpretation requires explicit upload consent for that exact snapshot, with
 status reconciliation after an uncertain result. A trash action on the record
