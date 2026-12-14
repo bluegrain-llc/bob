@@ -38,6 +38,7 @@ internal class VoiceEngine(
     private val onTranscribing: () -> Unit = {},
     private val dialogMode: Boolean = false,
     private val onPcm: (ShortArray, Int, Long) -> Unit = { _, _, _ -> },
+    private val onSpeechStart: () -> Unit = {},
     private val microphone: () -> VoiceMicrophone = { AndroidVoiceMicrophone(context) {
         onError("Android muted the microphone. Check microphone access and other apps, then tap Continue")
     } },
@@ -182,6 +183,7 @@ internal class VoiceEngine(
                                     clipPlayback = playback.snapshot()
                                     clip = ClipRecorder(preRoll, maxOf(250.0, noise * 2.5))
                                     enqueue(DecoderEvent.Begin(pcmBytes(preRoll), seenGeneration, true))
+                                    onSpeechStart()
                                 } else if (energy < noise * 2) noise = noise * 0.98 + energy * 0.02
                                 continue
                             }

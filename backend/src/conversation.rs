@@ -35,6 +35,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/v1/access", get(account_access))
         .route("/v1/ui", get(ui_access))
         .route("/v1/voice", get(voice_configuration))
+        .route("/v1/voice/prepare", post(prepare_voice))
         .route("/v1/transcribe", post(transcription))
         .route("/v1/tools", post(direct_tool))
         .route("/v1/sessions", get(sessions).post(create))
@@ -73,6 +74,65 @@ async fn voice_configuration(
     }
     Json(json!({"gemini_live":{"available":model.is_some(),"model":model}}))
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PrepareVoice {
+    device_id: Uuid,
+    revision: i64,
+    app_ui: bool,
+    agent_status: bool,
+}
+
+fn live_functions(
+    device_context: &Value,
+    configuration_dialog: bool,
+) -> Result<Vec<Value>, ApiError> {
+    Ok(openai::tools(
+        &json!({
+            "configuration_dialog": configuration_dialog,
+            "device_context": device_context,
+        })
+        .to_string(),
+    )?
+    .into_iter()
+    .filter(|function| matches!(function["name"].as_str(), Some("app_ui" | "agent_status")))
+    .collect())
+}
+
+async fn prepare_voice(
+    State(s): State<AppState>,
+    Extension(u): Extension<Identity>,
+    Json(b): Json<PrepareVoice>,
+) -> Result<Json<Value>, ApiError> {
+    if b.revision < 0 {
+        return Err(invalid());
+    }
+    let mut preparation = None;
+    if s.store.ai_enabled(&u.0)
+        && let Some(path) = &s.config.live_voice_socket
+    {
+        let selection = live_voice::Selection {
+            owner: u.0,
+            device: b.device_id,
+            revision: b.revision,
+        };
+        let functions = live_functions(
+            &json!({"capabilities":{
+                "ui_filesystem":b.app_ui, "agent_status":b.agent_status,
+            }}),
+            false,
+        )?;
+        preparation = s
+            .live_preparations
+            .prepare(path, selection, functions)
+            .await;
+    }
+    Ok(Json(match preparation {
+        Some((id, ttl)) => json!({"preparation_id":id, "valid_for_ms":ttl.as_millis()}),
+        None => json!({"preparation_id":null}),
+    }))
+}
+
 #[derive(Deserialize)]
 struct Search {
     #[serde(default)]
@@ -267,6 +327,9 @@ pub(super) struct Turn {
     voice_provider: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     transcript_hint: Option<String>,
+    // The disposable reservation is never part of the turn's durable fingerprint.
+    #[serde(default, skip_serializing)]
+    live_preparation_id: Option<Uuid>,
     #[serde(default)]
     attachments: Vec<Attachment>,
     #[serde(default)]
@@ -737,35 +800,53 @@ async fn run_turn_inner(
             if let (Some(trace), Some(started)) = (trace.as_mut(), prepare_started) {
                 trace.observe("request_prepare", started);
             }
-            let functions = openai::tools(
-                &json!({"configuration_dialog":config_session,"device_context":b.device_context})
-                    .to_string(),
-            )?
-            .into_iter()
-            .filter(|function| matches!(function["name"].as_str(), Some("app_ui" | "agent_status")))
-            .collect();
+            let functions = live_functions(&b.device_context, config_session)?;
             let path = config
                 .live_voice_socket
                 .as_ref()
                 .ok_or_else(live_voice::unavailable)?;
-            let started = trace.as_mut().map(|trace| trace.begin("worker_connect"));
-            let connection = live_voice::connect(path).await;
-            if let (Some(trace), Some(started)) = (trace.as_mut(), started) {
-                trace.observe("worker_connect", started);
+            let events = live_events.clone().ok_or_else(live_voice::unavailable)?;
+            let mut prepared = None;
+            if let Some(preparation_id) = b.live_preparation_id {
+                let selection = live_voice::Selection {
+                    owner: u.0.clone(),
+                    device: b.device_id,
+                    revision: b.revision,
+                };
+                let started = trace
+                    .as_mut()
+                    .map(|trace| trace.begin("prepared_worker_claim"));
+                prepared = s
+                    .live_preparations
+                    .claim(preparation_id, selection, &functions, b.id, events.clone())
+                    .await;
+                if let (Some(trace), Some(started)) = (trace.as_mut(), started) {
+                    trace.observe(
+                        if prepared.is_some() {
+                            "prepared_worker_claim"
+                        } else {
+                            "prepared_worker_miss"
+                        },
+                        started,
+                    );
+                }
             }
-            let (socket, _) = connection?;
-            let started = trace.as_mut().map(|trace| trace.begin("worker_setup"));
-            let session = live_voice::Session::start(
-                socket,
-                b.id,
-                functions,
-                live_events.clone().ok_or_else(live_voice::unavailable)?,
-            )
-            .await;
-            if let (Some(trace), Some(started)) = (trace.as_mut(), started) {
-                trace.observe("worker_setup", started);
+            if let Some(prepared) = prepared {
+                Some(prepared)
+            } else {
+                let started = trace.as_mut().map(|trace| trace.begin("worker_connect"));
+                let connection = live_voice::connect(path).await;
+                if let (Some(trace), Some(started)) = (trace.as_mut(), started) {
+                    trace.observe("worker_connect", started);
+                }
+                let (socket, _) = connection?;
+                let started = trace.as_mut().map(|trace| trace.begin("worker_setup"));
+                let session = live_voice::Session::start(socket, b.id, functions, events).await;
+                if let (Some(trace), Some(started)) = (trace.as_mut(), started) {
+                    trace.observe("worker_setup", started);
+                }
+                Some(session?)
             }
-            Some(session?)
         } else {
             None
         };

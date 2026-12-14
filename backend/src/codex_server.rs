@@ -645,6 +645,7 @@ mod tests {
                 ),
                 config,
                 live_metrics: voice_metrics::VoiceMetrics::new("backend").unwrap(),
+                live_preparations: live_voice::Preparations::default(),
                 client: reqwest::Client::new(),
                 busy: Arc::new(Semaphore::new(1)),
                 codex_server: Arc::default(),

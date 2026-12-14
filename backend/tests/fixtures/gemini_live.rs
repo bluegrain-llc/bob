@@ -513,6 +513,65 @@ async fn binary_provider_frames_support_setup_transcripts_and_audio() {
 }
 
 #[tokio::test]
+async fn a_prepared_google_session_waits_for_the_question_and_is_claimed_once() {
+    let provider = LiveProvider::new("binary").await;
+    let f = provider.fixture().await;
+    let device = uuid::Uuid::new_v4();
+    let session = uuid::Uuid::new_v4();
+    f.session(session, false).await;
+    f.select(device, session, 1).await;
+    let preparation = json!({
+        "device_id": device, "revision": 1, "app_ui": false, "agent_status": false,
+    });
+    let prepare = || async {
+        f.post_json("/v1/voice/prepare", preparation.clone())
+            .await
+            .error_for_status()
+            .unwrap()
+            .json::<Value>()
+            .await
+            .unwrap()
+    };
+    let prepared = prepare().await;
+    assert!(prepared["preparation_id"].is_string());
+    assert_eq!(
+        prepare().await["preparation_id"],
+        prepared["preparation_id"]
+    );
+    assert!(prepared["valid_for_ms"].as_u64().unwrap() <= 25_000);
+    assert_eq!(
+        f.get_json(&format!("/v1/sessions/{session}/messages"))
+            .await,
+        json!([])
+    );
+
+    let mut socket = f.socket().await;
+    let mut body = voice_body(&f, device, session, true);
+    body["live_preparation_id"] = prepared["preparation_id"].clone();
+    ws_send(&mut socket, json!({"type":"turn","request":body})).await;
+    assert_eq!(ws_event(&mut socket).await["type"], "voice_text");
+    assert_eq!(ws_event(&mut socket).await["type"], "audio");
+    let result = ws_event(&mut socket).await;
+    assert_eq!(result["type"], "result", "{result}");
+    assert_eq!(result["request_id"], body["id"]);
+    let backend = scrape(&f.backend_metrics).await;
+    let worker = scrape(&f.voice_metrics).await;
+    assert!(backend.contains(
+        "garageaid_live_stage_duration_seconds_count{stage=\"prepared_worker_claim\"} 1"
+    ));
+    assert!(!backend.contains("stage=\"worker_setup\""));
+    assert!(
+        worker
+            .contains("garageaid_live_stage_duration_seconds_count{stage=\"upstream_connect\"} 1")
+    );
+    assert!(worker.contains("garageaid_live_requests_total{outcome=\"success\"} 1"));
+
+    body.as_object_mut().unwrap().remove("live_preparation_id");
+    ws_send(&mut socket, json!({"type":"turn","request":body})).await;
+    assert_eq!(ws_event(&mut socket).await, result);
+}
+
+#[tokio::test]
 async fn audio_in_out_capture_receipts_transcripts_and_history_use_only_live() {
     let provider = LiveProvider::new("photo").await;
     let f = provider.fixture().await;
