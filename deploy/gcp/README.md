@@ -77,7 +77,9 @@ random `BACKOFFICE_CONSUMER_KEY` of at least 32 characters in both bundles.
 | `GARAGEAID_GOOGLE_CLIENT_ID` | `BACKOFFICE_GOOGLE_CLIENT_ID` | Google OAuth Web application client ID. |
 | `GARAGEAID_GOOGLE_CLIENT_SECRET` | `BACKOFFICE_GOOGLE_CLIENT_SECRET` | Google OAuth Web application client secret. |
 | `GARAGEAID_BACKOFFICE_ENV` | `BACKOFFICE_STAFF` | Quoted JSON map of Google subjects to role arrays, for example `'{"GOOGLE_SUB":["admin"]}'`. |
-| `GARAGEAID_BACKOFFICE_ENV` | `BACKOFFICE_RAW_BUCKET` | The provisioned bucket name without `gs://`. |
+| `GARAGEAID_BACKOFFICE_ENV` | `BACKOFFICE_RAW_BUCKET` | The provisioned archive bucket name without `gs://`. |
+| `GARAGEAID_BACKOFFICE_ENV` | `BACKOFFICE_API_CACHE_BUCKET` | Private API-response cache bucket name without `gs://`. |
+| `GARAGEAID_BACKOFFICE_ENV` | `BACKOFFICE_API_CONNECTORS` | Server-side JSON map of approved API-only connectors and credentials. |
 | `GARAGEAID_BACKOFFICE_ENV` | `BACKOFFICE_GEMINI_MODEL` | Optional model override for AI stage selection. |
 
 Credentials are available to the rollout job through the production
@@ -86,6 +88,27 @@ transfers the private environment files over IAP and installs root-owned
 mode-0600 runtime copies. The installer restores the previous release and
 environment files on failure. Retire old release directories after the rollback
 window, and rotate credentials previously used by an older deployment.
+
+## API cache on an existing deployment
+
+New installations provision a separate cache bucket. For an existing project,
+run these commands once from the repository root with its administrator account.
+
+```sh
+gcloud storage buckets create "gs://PROJECT-api-cache" --project=PROJECT \
+  --location=us-central1 --uniform-bucket-level-access --public-access-prevention \
+  --soft-delete-duration=0 --lifecycle-file=deploy/gcp/api-cache-lifecycle.json
+gcloud storage buckets add-iam-policy-binding "gs://PROJECT-api-cache" --project=PROJECT \
+  --member="serviceAccount:garageaid-runtime@PROJECT.iam.gserviceaccount.com" \
+  --role=roles/storage.objectUser
+```
+
+Keep versioning and soft delete disabled on this disposable cache bucket so
+expired responses can be removed. The backoffice removes expired or revoked
+entries. The bucket lifecycle rule bounds storage if cleanup cannot run. The
+application archives remain in the separate raw bucket. Update the backoffice
+environment secret and redeploy. See the [connector setup and verification
+flow](../../backoffice/README.md#api-only-sources).
 
 ## Release
 

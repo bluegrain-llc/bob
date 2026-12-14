@@ -228,3 +228,15 @@ textarea{min-height:88px;resize:vertical}
   .stage-table td:nth-child(2) .badge{white-space:normal}
 }
 .inspector-head .mobile-return{margin:-4px 0 8px;padding-inline:0}
+
+.source-result { max-block-size: 45vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.source-registry-summary { display: none; }
+@media (max-width: 640px) {
+  .source-registry-table { min-width: 0; table-layout: fixed; }
+  .source-registry-table th:first-child { width: 42%; }
+  .source-registry-table td { vertical-align: top; overflow-wrap: anywhere; }
+  .source-registry-table .source-registry-detail { display: none; }
+  .source-registry-summary { display: grid; gap: 5px; margin-top: 6px; justify-items: start; }
+  .source-registry-summary .source-access { margin: 0; }
+}

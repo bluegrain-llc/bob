@@ -8,6 +8,8 @@ zone=us-central1-a
 runtime="garageaid-runtime@$project.iam.gserviceaccount.com"
 deployer="garageaid-deploy@$project.iam.gserviceaccount.com"
 bucket="$project-raw"
+cache_bucket="$project-api-cache"
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 network=garageaid
 internal_ip=10.20.0.8
 subnet=garageaid-central
@@ -54,6 +56,10 @@ cloud storage buckets create "gs://$bucket" --location="$region" --uniform-bucke
 for role in roles/storage.objectCreator roles/storage.objectViewer; do
     cloud storage buckets add-iam-policy-binding "gs://$bucket" --member="serviceAccount:$runtime" --role="$role"
 done
+cloud storage buckets create "gs://$cache_bucket" --location="$region" --uniform-bucket-level-access \
+    --public-access-prevention --soft-delete-duration=0 --lifecycle-file="$script_dir/api-cache-lifecycle.json"
+cloud storage buckets add-iam-policy-binding "gs://$cache_bucket" --member="serviceAccount:$runtime" \
+    --role=roles/storage.objectUser
 
 cloud sql instances create "$sql" --database-version=POSTGRES_16 --edition=ENTERPRISE \
     --region="$region" --tier=db-f1-micro --storage-size=10 --storage-auto-increase \
@@ -68,6 +74,5 @@ cloud projects add-iam-policy-binding "$project" --member="serviceAccount:$deplo
     --role=roles/iap.tunnelResourceAccessor \
     --condition="expression=destination.port == 22 && destination.ip == '$internal_ip',title=GarageAid SSH only"
 
-script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 bash "$script_dir/configure-wif.sh" "$project" "$account"
-printf 'VM address %s\nRaw bucket %s\nSQL connection %s:%s:%s\n' "$ip" "$bucket" "$project" "$region" "$sql"
+printf 'VM address %s\nRaw bucket %s\nAPI cache bucket %s\nSQL connection %s:%s:%s\n' "$ip" "$bucket" "$cache_bucket" "$project" "$region" "$sql"

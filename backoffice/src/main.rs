@@ -1,6 +1,7 @@
 mod auth;
 mod catalog;
 mod ingest;
+mod source_api;
 mod storage;
 mod web;
 
@@ -18,6 +19,9 @@ struct Settings {
     google_secret: String,
     consumer_key: Option<String>,
     bucket: Option<String>,
+    cache_bucket: Option<String>,
+    api_connectors: BTreeMap<String, source_api::Connector>,
+    dev_storage: Option<reqwest::Url>,
     gemini_key: Option<String>,
     gemini_model: String,
 }
@@ -85,6 +89,11 @@ impl Settings {
             bucket: env::var("BACKOFFICE_RAW_BUCKET")
                 .ok()
                 .filter(|s| !s.is_empty()),
+            cache_bucket: env::var("BACKOFFICE_API_CACHE_BUCKET")
+                .ok()
+                .filter(|s| !s.is_empty()),
+            api_connectors: source_api::connectors(dev)?,
+            dev_storage: storage::dev_origin(dev)?,
             gemini_key: env::var("GEMINI_API_KEY").ok().filter(|s| !s.is_empty()),
             gemini_model: env::var("BACKOFFICE_GEMINI_MODEL")
                 .unwrap_or_else(|_| "gemini-3.5-flash-lite".into()),
@@ -96,6 +105,7 @@ struct State {
     settings: Settings,
     db: Mutex<Client>,
     http: reqwest::Client,
+    cache_locks: [Mutex<()>; 32],
 }
 type Shared = Arc<State>;
 
@@ -132,6 +142,7 @@ async fn main() -> Result<()> {
     let state = Arc::new(State {
         settings,
         db: Mutex::new(client),
+        cache_locks: std::array::from_fn(|_| Mutex::new(())),
         http: reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(Duration::from_secs(8))
@@ -139,6 +150,7 @@ async fn main() -> Result<()> {
             .build()?,
     });
     tokio::spawn(ingest::worker(state.clone()));
+    tokio::spawn(source_api::cleanup_worker(state.clone()));
     let listener = tokio::net::TcpListener::bind(address).await?;
     eprintln!("GarageAid Backoffice listening on {address}");
     axum::serve(listener, web::router(state))
