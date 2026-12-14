@@ -8,9 +8,9 @@ THESIS: the mechanic and assistant refer to the same saved OBD evidence, even wh
 switching between conversation and a larger data view. OWN-WORLD: existing semantic
 cobalt/neutral roles, native type and quiet rows; charts encode actual observations.
 STORY: request a reading, inspect or expand it, ask a follow-up and return without
-losing the session. FIRST VIEWPORT: an inline OBD card identifies its acquisition
-state, offers Expand and the three presentations, and names the metric, ECU, unit
-and observation time. FORM: seed: none (pinned), “a graph, a table or ... a dongle UI
+losing the session. FIRST VIEWPORT: the inline card uses the matching Metrics
+title, shows the metric name, value, ECU and unit, and has one arrow
+to open the full view. FORM: seed: none (pinned), “a graph, a table or ... a dongle UI
 embedded ... in dialog” and “guided user to the UI keeping dialog/session going”.
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish
 review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.
@@ -21,7 +21,7 @@ The phone owns a serialized adapter reader, a separate connected-device foregrou
 service, an account-scoped SQLite telemetry store and native conversation views.
 Read requests acquire one cycle; monitoring continues independently of voice and
 navigation. A single active connection is reused. Connections are segmented after
-loss and retried with capped backoff. Notification Stop and the inline Stop action
+loss and retried with capped backoff. The notification and the Recording page
 cancel acquisition. Process death does not automatically restart monitoring.
 
 The bundled, hash-checked OBDb source and existing review specify arithmetic for
@@ -34,9 +34,10 @@ manufacturer decoder or vehicle-writing command is introduced.
 Views retain source session, format, requested metrics, selected sequence, history
 page and revision. Conversation follow-ups include the focused view, selected
 sample and a bounded recent data window. Charts use actual observation times and
-separate ECU/metric series, with connection gaps, a table alternative and explicit
-last-read age. Inline tables stay compact; Expand retains voice and Back returns
-to the same conversation. Earlier pages remain available from local history.
+separate ECU/metric series, with connection gaps, a table alternative and
+observation timestamps. Inline views show up to three metric rows. The arrow
+opens the corresponding Metrics view and Back returns to the same conversation.
+Earlier pages remain available from local history.
 
 Versioned `/v1/obd/sessions` endpoints retain owner-scoped sessions and immutable
 sequence-addressed sample batches. Worker retries preserve sequence identities;

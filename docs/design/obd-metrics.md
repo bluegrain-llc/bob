@@ -1,7 +1,9 @@
 # Native OBD metrics
 
-Open the native metrics workspace from **Diagnostics → Metrics** or from
-**Metrics** on a saved OBD conversation view.
+Open the native metrics workspace from **Diagnostics → Metrics**, or use the
+arrow on a conversation card to open its exact session and selected time.
+Cards use the same panel names, readings, units and graph rendering as Metrics,
+with up to three metric rows.
 
 Add metrics layout opens a page to name a layout and choose from the standard
 OBD metrics decoded by GarageAid. Select available includes metrics advertised

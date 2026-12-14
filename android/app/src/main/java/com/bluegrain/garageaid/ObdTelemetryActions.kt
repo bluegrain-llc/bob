@@ -10,7 +10,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal object ObdTelemetryActions {
-    private const val METRICS_GROUP = "Metrics"
+    private const val METRICS_GROUP = UiCatalog.METRICS
 
     fun metricsView(store: ObdTelemetry, dialog: String, session: String, requests: List<String>): JSONObject =
         store.views(dialog).lastOrNull {
@@ -34,7 +34,7 @@ internal object ObdTelemetryActions {
         val dialog = withContext(Dispatchers.IO) {
             LocalLibrary(context, prefs, account).use { library ->
                 prefs.selectedDialog?.let { library.index.session(it) }?.takeIf { !it.closed && !it.configuration }?.id
-                    ?: library.newSession("OBD readings").id
+                    ?: library.newSession(UiCatalog.METRICS).id
             }
         }
         check(prefs.accountKey == account) { "The account changed. Open OBD again." }
@@ -44,9 +44,13 @@ internal object ObdTelemetryActions {
         return dialog
     }
 
+    fun before(view: JSONObject): Long = minOf(
+        view.optLong("before_seq", Long.MAX_VALUE),
+        view.optLong("cutoff_seq", Long.MAX_VALUE - 1).coerceAtMost(Long.MAX_VALUE - 1) + 1,
+    )
+
     fun page(store: ObdTelemetry, view: JSONObject): List<JSONObject> {
-        val before=minOf(view.optLong("before_seq",Long.MAX_VALUE),if(view.has("cutoff_seq")) view.getLong("cutoff_seq")+1 else Long.MAX_VALUE)
-        val page=store.page(view.getString("session_id"),before)
+        val page=store.page(view.getString("session_id"),before(view))
         return (0 until page.length()).map { page.getJSONObject(it) }
     }
     fun compact(store: ObdTelemetry, id: String, view: JSONObject?=null): JSONObject {
