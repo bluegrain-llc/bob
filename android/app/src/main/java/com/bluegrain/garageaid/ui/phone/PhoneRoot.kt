@@ -207,7 +207,8 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                         "diagnostics", "saved-scans" -> DiagnosticsWorkspace(prefs, currentView, page == "saved-scans", ::navigate, ::goBack)
                         // A retained-session link has separate saved state from the live Metrics menu.
                         "metrics" -> key(metricSession) {
-                            ObdMetricsWorkspace(prefs, initialSession = metricSession, dismiss = ::goBack)
+                            ObdMetricsWorkspace(prefs, initialSession = metricSession?.substringBefore(':'),
+                                initialViewId = metricSession?.substringAfter(':', "")?.takeIf(String::isNotEmpty), dismiss = ::goBack)
                         }
                         "activity-metrics" -> key(openedObdSession) {
                             ObdMetricsWorkspace(prefs, initialSession = openedObdSession, dismiss = ::goBack)

@@ -34,7 +34,7 @@ internal val navigationDestinations = listOf(
     NavigationDestination("sessions", "Dialogs", R.drawable.ui_history),
     NavigationDestination("files", "Files", R.drawable.ui_media),
     NavigationDestination("vehicles", "Cars", R.drawable.ui_car),
-    NavigationDestination("obd-metrics", "OBD metrics", R.drawable.ui_metrics_graph),
+    NavigationDestination("obd-metrics", UiCatalog.METRICS, R.drawable.ui_metrics_graph),
     NavigationDestination("devices", "Devices", R.drawable.ui_devices),
     NavigationDestination("configuration", "Settings", R.drawable.ui_settings),
 )

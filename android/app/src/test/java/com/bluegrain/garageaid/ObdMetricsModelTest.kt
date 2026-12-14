@@ -52,6 +52,24 @@ class ObdMetricsModelTest {
         assertEquals(false,supported["0105"]!!["7E8"])
         assertEquals(true,ObdMetricsModel.support(evidence.filter { it.optLong("seq") < 5 })["0105"]!!["7E8"])
     }
+    @Test fun previewHidesUnsupportedTracesAndKeepsInterruptedSupportedReadings() {
+        val delivered = row(1)
+        val unsupported = row(2, request = "0107", ecu = null, value = null).put("status", "unsupported_or_unknown")
+        val interrupted = row(3, request = "0108", value = null).put("status", "interrupted")
+        val otherEcu = row(4, ecu = "7E9")
+        val rows = listOf(delivered, unsupported, interrupted, otherEcu)
+        val evidence = mapOf(
+            "0105" to mapOf("7E8" to true, "7E9" to false),
+            "0108" to mapOf("7E8" to true),
+            "0109" to mapOf("7E8" to false, "7E9" to false),
+        )
+        val requests = listOf("0105", "0107", "0108", "0109", "010B")
+
+        assertEquals(listOf("0105:7E8", "0108:7E8", "010B:"),
+            ObdMetricsModel.previewTraces(requests, rows, evidence, null).map { it.key })
+        assertEquals(listOf("0107:"),
+            ObdMetricsModel.previewTraces(listOf("0107"), rows, evidence, delivered).map { it.key })
+    }
     @Test fun graphsRespectGapsNullRepliesSegmentsAndResponderIdentity() {
         val a=row(1);val b=row(4)
         assertTrue(ObdMetricsModel.connected(a,b,listOf(a,b)))

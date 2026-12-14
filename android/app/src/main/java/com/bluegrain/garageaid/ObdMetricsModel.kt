@@ -24,6 +24,26 @@ internal data class ObdMetricTrace(val request: String, val ecu: String) {
 }
 internal data class ObdMetricValue(val row: JSONObject?, val value: Double?, val label: String)
 
+internal class ObdMetricView(view: JSONObject, layouts: List<ObdMetricLayout>) {
+    private val group = view.optString("signal_group").removePrefix("${UiCatalog.METRICS} · ")
+    private val page = ObdMetricPage.entries.firstOrNull {
+        it.label == group || (it == ObdMetricPage.FUEL && group == "Fuel / air")
+    }
+    val layout = layouts.firstOrNull { it.name == group }
+    val title = layout?.name ?: page?.label ?: UiCatalog.METRICS
+    val format = view.optString("format")
+    val before = ObdTelemetryActions.before(view)
+    val selected = view.optLong("selected_seq")
+    private val requests = view.optJSONArray("requests")?.let { requests ->
+        ObdMetricsModel.selection((0 until requests.length()).map { requests.getString(it) })
+    }.orEmpty()
+
+    fun requests(rows: List<JSONObject>): List<String> = requests.ifEmpty {
+        ObdMetricsModel.selection(rows.map { it.optString("request") })
+            .ifEmpty { layout?.requests ?: page?.requests.orEmpty() }
+    }
+}
+
 /** Projection only: never acquires data, interpolates a value, or combines ECU responders. */
 internal object ObdMetricsModel {
     private val ids = ObdPlan.metrics.map { it.request }.toSet()
@@ -86,6 +106,21 @@ internal object ObdMetricsModel {
             }.map { it.getString("ecu") }).distinct().sorted()
             (responders.ifEmpty { listOf("") }).map { ObdMetricTrace(request, it) }
         }
+    fun previewTraces(requests: List<String>, rows: List<JSONObject>, support: Map<String, Map<String, Boolean?>>,
+        cursor: JSONObject?): List<ObdMetricTrace> {
+        val cutoff = cursor?.getLong("seq") ?: Long.MAX_VALUE
+        return traces(requests, rows, support).filter { trace ->
+            val responders = support[trace.request].orEmpty()
+            val advertised = responders[trace.ecu]
+            when {
+                advertised != null -> advertised
+                trace.ecu.isBlank() && responders.isNotEmpty() && responders.values.all { it == false } -> false
+                // The reader records this when no ECU was eligible for the request.
+                else -> observations(rows, trace).lastOrNull { it.getLong("seq") <= cutoff }
+                    ?.optString("status") != "unsupported_or_unknown"
+            }
+        }
+    }
     fun observations(rows: List<JSONObject>, trace: ObdMetricTrace) = rows.filter {
         it.optString("request") == trace.request && (it.isNull("ecu") || it.optString("ecu") == trace.ecu)
     }
