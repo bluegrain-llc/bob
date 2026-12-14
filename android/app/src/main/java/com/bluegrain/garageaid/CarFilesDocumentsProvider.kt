@@ -16,7 +16,7 @@ import java.io.FileNotFoundException
 /** Each saved car exposes a writable local folder in the ordinary Android file browser. */
 class CarFilesDocumentsProvider : DocumentsProvider() {
     companion object {
-        const val AUTHORITY = "com.bluegrain.garageaid.carfiles"
+        const val AUTHORITY = BuildConfig.APPLICATION_ID + ".carfiles"
         private val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
             Document.COLUMN_MIME_TYPE, Document.COLUMN_FLAGS, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED,
             Document.COLUMN_SUMMARY)
