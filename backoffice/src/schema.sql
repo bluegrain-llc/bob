@@ -106,3 +106,32 @@ $$;
 CREATE OR REPLACE TRIGGER stage_job_state_change
   AFTER INSERT OR UPDATE ON stage_jobs
   FOR EACH ROW EXECUTE FUNCTION record_stage_job_event();
+
+CREATE TABLE IF NOT EXISTS source_api_tests (
+  source_id text PRIMARY KEY REFERENCES sources (id),
+  revision integer NOT NULL,
+  connector_key text NOT NULL,
+  test_id text NOT NULL,
+  vehicle_id text NOT NULL REFERENCES vehicles (id),
+  tested_at timestamptz NOT NULL DEFAULT now(),
+  error text,
+  confirmed_at timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS source_api_cache (
+  object_id text PRIMARY KEY,
+  source_id text NOT NULL REFERENCES sources (id),
+  revision integer NOT NULL,
+  request_key text NOT NULL,
+  bucket text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  generation text,
+  sha256 text
+);
+CREATE INDEX IF NOT EXISTS source_api_cache_lookup
+  ON source_api_cache (source_id, revision, request_key, bucket, expires_at DESC)
+  WHERE generation IS NOT NULL;
+CREATE INDEX IF NOT EXISTS stage_job_source_revision
+  ON stage_jobs ((input->>'source_id'), (input->'source_revision'));
+CREATE INDEX IF NOT EXISTS source_api_cache_expiry ON source_api_cache (expires_at);

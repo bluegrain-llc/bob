@@ -1,4 +1,4 @@
-use crate::{Shared, auth, catalog, ingest, storage};
+use crate::{Shared, auth, catalog, ingest, source_api, storage};
 use axum::{
     Json, Router,
     body::Bytes,
@@ -136,6 +136,9 @@ pub fn router(s: Shared) -> Router {
         .route("/api/runs/{id}/stages/{stage}/events", get(stage_events))
         .route("/api/sources", post(add_source))
         .route("/api/sources/{id}", post(change_source))
+        .route("/api/sources/{id}/test", post(source_api::test))
+        .route("/api/sources/{id}/confirm", post(source_api::confirm))
+        .route("/api/sources/{id}/lookup", post(source_api::lookup))
         .route(
             "/api/sources/{id}/raw",
             post(raw).layer(DefaultBodyLimit::max(8 * 1024 * 1024)),
@@ -219,18 +222,25 @@ async fn workspace(State(s): State<Shared>, headers: HeaderMap) -> WebResult<Jso
         vehicles.push(result);
     }
     let runs = onboarding_runs(&*db, None, &raw_registry).await?;
+    let readiness = source_api::readiness(&s, &*db, &raw_registry).await?;
     Ok(Json(
-        json!({"staff":staff,"sources":registry_payload(&raw_registry),"vehicles":vehicles,"runs":runs,
+        json!({"staff":staff,"sources":registry_payload(&raw_registry, &readiness),"vehicles":vehicles,"runs":runs,
         "ai_configured":s.settings.gemini_key.is_some(),"raw_configured":s.settings.bucket.is_some()}),
     ))
 }
-fn registry_payload(registry: &[(String, catalog::Source, i32)]) -> Value {
+fn registry_payload(
+    registry: &[(String, catalog::Source, i32)],
+    readiness: &std::collections::BTreeMap<String, Value>,
+) -> Value {
     Value::Object(
         registry
             .iter()
             .map(|(id, source, rev)| {
                 let mut data = serde_json::to_value(source).expect("source is serializable");
                 data["revision"] = json!(rev);
+                if let Some(readiness) = readiness.get(id) {
+                    data["readiness"] = readiness.clone();
+                }
                 (id.clone(), data)
             })
             .collect(),
@@ -256,8 +266,9 @@ async fn vehicle_onboarding(
         .map(|row| catalog::visible_snapshot(row.get(1), &registry))
         .unwrap_or(Value::Null);
     let runs = onboarding_runs(&*db, Some(&id), &registry).await?;
+    let readiness = source_api::readiness(&s, &*db, &registry).await?;
     Ok(Json(json!({
-        "vehicle": id, "runs": runs, "release": release, "sources": registry_payload(&registry),
+        "vehicle": id, "runs": runs, "release": release, "sources": registry_payload(&registry, &readiness),
         "stages": stages_for(&scope, &registry, &snapshot)
     })))
 }
@@ -481,6 +492,7 @@ async fn add_source(
     source.retain_raw = false;
     source.ai = false;
     source.publish = false;
+    source.cache_hours = 0;
     source.check()?;
     let id = Uuid::new_v4().simple().to_string();
     let mut db = s.db.lock().await;
@@ -505,6 +517,8 @@ struct SourceChange {
     retain_raw: bool,
     retain_derived: bool,
     publish: bool,
+    #[serde(default)]
+    cache_hours: u16,
 }
 async fn change_source(
     State(s): State<Shared>,
@@ -524,7 +538,10 @@ async fn change_source(
             "Source permissions changed. Reload the source.",
         ));
     }
-    if change.status == "active" && source.mode == "API only" {
+    if change.status == "active"
+        && source.mode == "API only"
+        && !s.settings.api_connectors.contains_key(&id)
+    {
         return Err(Error::bad(
             "No approved live connector is installed for this API-only source.",
         ));
@@ -539,6 +556,7 @@ async fn change_source(
     source.retain_raw = change.retain_raw;
     source.retain_derived = change.retain_derived;
     source.publish = change.publish;
+    source.cache_hours = change.cache_hours;
     source.check()?;
     tx.execute(
         "UPDATE sources SET details=$2,revision=revision+1,updated_at=now() WHERE id=$1",
@@ -602,7 +620,7 @@ async fn raw(
     tx.commit().await?;
     Ok(Json(json!({"sha256":hash})))
 }
-async fn write_access(s: &Shared, headers: &HeaderMap, role: &str) -> WebResult<auth::Staff> {
+pub async fn write_access(s: &Shared, headers: &HeaderMap, role: &str) -> WebResult<auth::Staff> {
     auth::origin(s, headers)?;
     let actor = auth::staff(s, headers).await?;
     actor.require(role)?;
