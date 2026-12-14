@@ -307,7 +307,7 @@ class ObdSetupDeviceTest {
         tap("Connection"); tap("Connection type"); tap("USB cable")
         find("Choose a USB adapter"); shot("usb-empty")
         device.pressBack()
-        tap("Connection type"); tap("Wi-Fi")
+        find("Choose connection type"); tap("Wi-Fi")
         networkStep(); shot("wifi-network")
         tap("Use this network"); find("Add its network address")
         control("Adapter IPv4 address").text = "192.168.0.10"

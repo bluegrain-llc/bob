@@ -220,9 +220,7 @@ class WorkbenchDeviceTest {
         assertTrue(store.load().jobs.isEmpty())
     }
 
-    @Test fun adapterDeletionRequiresConfirmationAndKeepsOtherRegistrations() = fixture { prefs ->
-        tap("Workshop")
-        node(By.text("Worklog"))
+    @Test fun adapterDeletionRequiresConfirmationAndKeepsOtherRegistrations() = fixture(view = AppView.WORKSHOP) { prefs ->
         val retained = prefs.registerWorkshopAdapter("Spare adapter")
         val selected = prefs.registerWorkshopAdapter("Lift adapter")
         prefs.applyObdConnection(DongleDraft(adapter = "Fixture adapter", address = "AA:BB:CC:DD:EE:FF"))

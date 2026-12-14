@@ -9,6 +9,7 @@ import android.os.UserManager
 internal enum class AdapterIssue(val title: String, val instructions: String, val action: String) {
     BLUETOOTH_OFF("Bluetooth is off", "Turn on Bluetooth to use the adapter.", "Turn on Bluetooth"),
     BLUETOOTH_ACCESS("Nearby devices access is needed", "Allow GarageAid to find and connect to the adapter.", "Allow nearby devices"),
+    BLUETOOTH_LOCATION_ACCESS("Location access is needed", "Android 11 uses Location permission to discover Bluetooth devices.", "Allow Location access"),
     BLUETOOTH_LOCATION("Location is off", "Android 11 requires Location services to find nearby Bluetooth devices.", "Open Location settings"),
     BLUETOOTH_STARTING("Bluetooth is turning on", "Wait for Android to finish turning on Bluetooth.", ""),
     BLUETOOTH_UNKNOWN("Bluetooth status is unknown", "Check Bluetooth in Android settings, then return here.", "Open Bluetooth settings"),
@@ -50,11 +51,13 @@ internal data class AdapterWifi(val enabled: Boolean?, val connected: Boolean?, 
 
 internal fun bluetoothAccessIssue(phone: BluetoothReadiness, restricted: Boolean): AdapterIssue? = when {
     restricted -> AdapterIssue.BLUETOOTH_RESTRICTED
-    phone.power == BluetoothPower.PERMISSION_REQUIRED || phone.power == BluetoothPower.ON && !phone.scanPermission -> AdapterIssue.BLUETOOTH_ACCESS
+    phone.power == BluetoothPower.PERMISSION_REQUIRED -> AdapterIssue.BLUETOOTH_ACCESS
     phone.power == BluetoothPower.OFF -> AdapterIssue.BLUETOOTH_OFF
     phone.power == BluetoothPower.TURNING_ON -> AdapterIssue.BLUETOOTH_STARTING
     phone.power == BluetoothPower.UNSUPPORTED -> AdapterIssue.BLUETOOTH_UNSUPPORTED
     phone.power != BluetoothPower.ON -> AdapterIssue.BLUETOOTH_UNKNOWN
+    !phone.scanPermission && phone.locationEnabled != null -> AdapterIssue.BLUETOOTH_LOCATION_ACCESS
+    !phone.scanPermission -> AdapterIssue.BLUETOOTH_ACCESS
     phone.locationEnabled == false -> AdapterIssue.BLUETOOTH_LOCATION
     else -> null
 }

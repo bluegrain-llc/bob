@@ -12,7 +12,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -92,14 +91,6 @@ import androidx.compose.ui.unit.Dp
         }
     }
 }
-@Composable private fun Identity(title: String, detail: String) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
 /** Shared readings choices retain their existing card presentation. */
 @Composable internal fun DeviceChoice(title: String, detail: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     OutlinedCard(modifier = Modifier.fillMaxWidth().selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
@@ -127,22 +118,6 @@ import androidx.compose.ui.unit.Dp
 @Composable private fun SetupHeading(title: String, copy: String = "") {
     Text(title, style = MaterialTheme.typography.headlineSmall)
     if (copy.isNotBlank()) Text(copy, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-@Composable internal fun DongleChoice(title: String, detail: String, selected: Boolean, enabled: Boolean = true, icon: Int? = null, onClick: () -> Unit) {
-    Surface(color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()
-            .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)) {
-        Row(Modifier.heightIn(min = 80.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (icon != null) CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) { GarageAidIcon(icon) }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium,
-                    color = if (!enabled) MaterialTheme.colorScheme.onSurfaceVariant else if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
-                if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            RadioButton(selected, onClick = null, enabled = enabled)
-        }
-    }
 }
 @Composable internal fun DongleDisclosure(title: String, content: @Composable ColumnScope.() -> Unit) {
     var expanded by rememberSaveable(title) { mutableStateOf(false) }
@@ -240,7 +215,7 @@ import androidx.compose.ui.unit.Dp
         connection.refresh()
         when (bluetoothAccessIssue(connection.phone, connection.restricted)) {
             AdapterIssue.BLUETOOTH_UNSUPPORTED -> go(DonglePage.TYPE)
-            AdapterIssue.BLUETOOTH_ACCESS -> {
+            AdapterIssue.BLUETOOTH_ACCESS, AdapterIssue.BLUETOOTH_LOCATION_ACCESS -> {
                 val permissions = ObdBluetoothPolicy.permissions(Build.VERSION.SDK_INT, true)
                 val activity = context as? android.app.Activity
                 val missing = permissions.filter {
@@ -355,7 +330,7 @@ import androidx.compose.ui.unit.Dp
         }
     }
     @Composable fun Recovery(issue: AdapterIssue) {
-        if (issue in setOf(AdapterIssue.BLUETOOTH_OFF, AdapterIssue.BLUETOOTH_ACCESS,
+        if (issue in setOf(AdapterIssue.BLUETOOTH_OFF, AdapterIssue.BLUETOOTH_ACCESS, AdapterIssue.BLUETOOTH_LOCATION_ACCESS,
                 AdapterIssue.BLUETOOTH_LOCATION, AdapterIssue.BLUETOOTH_STARTING,
                 AdapterIssue.BLUETOOTH_UNKNOWN, AdapterIssue.BLUETOOTH_UNSUPPORTED, AdapterIssue.BLUETOOTH_RESTRICTED)) {
             BluetoothRecovery(issue)

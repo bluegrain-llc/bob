@@ -174,7 +174,7 @@
     {
       "source": "ui/phone/WorkshopAdapters.kt",
       "page": "/diagnostics/adapter/registered",
-      "widgets": 7
+      "widgets": 6
     },
     {
       "source": "ui/tablet/AppStorageUi.kt",
@@ -344,7 +344,7 @@
     {
       "source": "ui/tablet/WorkshopAdapters.kt",
       "page": "/diagnostics/adapter/registered",
-      "widgets": 7
+      "widgets": 6
     }
   ],
   "definitions": [
@@ -9332,19 +9332,6 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/adapter/registered/definitions/phone/registeredadapterbadge/in-use~fd0f0d659e33",
-      "name": "In use",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "In use. Native text in RegisteredAdapterBadge; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter/registered",
-      "mounted": false,
-      "source": "ui/phone/WorkshopAdapters.kt",
-      "definition_id": "fd0f0d659e33",
-      "availability": "WORKSHOP_ONLY",
-      "family": "phone"
-    },
-    {
       "path": "/settings/app-storage/definitions/tablet/appstoragepage/used-by-garageaid~f6d94ce03978",
       "name": "Used by GarageAid",
       "type": "definition",
@@ -17947,19 +17934,6 @@
       "mounted": false,
       "source": "ui/tablet/WorkshopAdapters.kt",
       "definition_id": "a4fd5d4f1068",
-      "availability": "WORKSHOP_ONLY",
-      "family": "tablet"
-    },
-    {
-      "path": "/diagnostics/adapter/registered/definitions/tablet/registeredadapterbadge/in-use~fd0f0d659e33",
-      "name": "In use",
-      "type": "definition",
-      "widget_type": "text",
-      "description": "In use. Native text in RegisteredAdapterBadge; inspect the mounted page for its current state and exact instance.",
-      "open_path": "/diagnostics/adapter/registered",
-      "mounted": false,
-      "source": "ui/tablet/WorkshopAdapters.kt",
-      "definition_id": "fd0f0d659e33",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     }
