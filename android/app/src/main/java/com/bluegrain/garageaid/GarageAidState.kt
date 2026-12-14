@@ -404,7 +404,15 @@ class GarageAidPreferences(private val context: Context) {
         } else edit.putString("obd_adapters:$accountKey", "[]")
         check(edit.commit())
     }
-    internal fun registerWorkshopAdapter(name: String): String {
+    internal fun registerWorkshopAdapter(transport: DongleTransport): String {
+        check(appView == AppView.WORKSHOP)
+        val names = workshopAdapters.map { it.name }.toSet()
+        val base = if (transport == DongleTransport.USB) "USB adapter" else "${transport.title} adapter"
+        val name = generateSequence(1) { it + 1 }.map { if (it == 1) base else "$base $it" }
+            .first { it !in names }
+        return registerWorkshopAdapter(name, transport)
+    }
+    internal fun registerWorkshopAdapter(name: String, transport: DongleTransport? = null): String {
         check(appView == AppView.WORKSHOP)
         check(!ObdMonitoringService.sourceBusy) { "Stop the active vehicle recording before adding an adapter." }
         check(currentAdapterSettings().usbPending == null) { "Review unresolved USB access before adding an adapter." }
@@ -414,13 +422,23 @@ class GarageAidPreferences(private val context: Context) {
         // Use the retained current settings when assembling the new registry in the same commit.
         val rows = workshopAdapters.map { if (it.id == selectedWorkshopAdapter) it.copy(settings = currentAdapterSettings()) else it }
         val id = java.util.UUID.randomUUID().toString()
-        val fresh = DongleDraft()
+        val fresh = if (transport == null) DongleDraft()
+        else DongleDraft(transport = transport.id, page = transport.setupPage, transportChosen = true)
         edit.putString("obd_adapters:$accountKey", org.json.JSONArray((rows + ObdAdapterRegistration(id, name.trim(), fresh)).map { it.json() }).toString())
             .putString("obd_adapter:$accountKey", id)
         writeAdapterSettings(edit, fresh)
         check(edit.commit())
         releasePreviousAdapter(fresh)
         return id
+    }
+    internal fun renameWorkshopAdapter(id: String, name: String) {
+        check(appView == AppView.WORKSHOP && id == selectedWorkshopAdapter)
+        val trimmed = name.trim()
+        require(trimmed.isNotEmpty() && trimmed.length <= 80)
+        val rows = workshopAdapters
+        check(rows.any { it.id == id })
+        val renamed = rows.map { if (it.id == id) it.copy(name = trimmed) else it }
+        check(data.edit().putString("obd_adapters:$accountKey", org.json.JSONArray(renamed.map { it.json() }).toString()).commit())
     }
     internal fun selectWorkshopAdapter(id: String) {
         check(appView == AppView.WORKSHOP)
@@ -438,14 +456,16 @@ class GarageAidPreferences(private val context: Context) {
     internal fun removeWorkshopAdapter(id: String) {
         check(appView == AppView.WORKSHOP)
         check(!ObdMonitoringService.sourceBusy) { "Stop the active vehicle recording before removing an adapter." }
-        check(currentAdapterSettings().usbPending == null && obdPairingPending.isBlank()) {
-            "Resolve the pending device access before removing the adapter."
+        check(currentAdapterSettings().usbPending == null) {
+            "Finish or dismiss the Android USB prompt, then check USB access before deleting this registration."
         }
         check(selectedWorkshopAdapter == id)
         val rows = workshopAdapters.filterNot { it.id == id }
         val fresh = DongleDraft()
         val edit = data.edit().putString("obd_adapters:$accountKey", org.json.JSONArray(rows.map { it.json() }).toString())
             .remove("obd_adapter:$accountKey")
+        // An outstanding Android pairing request is device-scoped. Keep it for reconciliation even
+        // if the Workshop registration is deleted so adding the same device cannot replay it.
         writeAdapterSettings(edit, fresh)
         check(edit.commit())
         releasePreviousAdapter(fresh)

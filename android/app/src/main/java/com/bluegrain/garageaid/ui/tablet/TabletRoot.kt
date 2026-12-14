@@ -174,6 +174,7 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                 titleAction = workspaceTitles.titleAction,
             ) {
                 workspaceTitles.filter?.let { RecordFilterButton(it) }
+                workspaceTitles.toolbarAction?.invoke()
                 if(aiEnabled) VoiceToolbarButton(state, ::toggleConversationVoice, enabled = captureMode.isBlank())
             }
             if (aiEnabled) {

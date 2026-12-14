@@ -12,7 +12,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -81,22 +80,14 @@ import androidx.compose.ui.unit.Dp
 }
 @Composable internal fun DongleAction(
     label: String, enabled: Boolean = true, icon: Int = if (label == "Done") R.drawable.ui_check else taskActionIcon(label).let { if (it == R.drawable.ui_settings) R.drawable.ui_arrow else it },
-    onClick: () -> Unit,
+    localConsent: Boolean = false, onClick: () -> Unit,
 ) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         Button(onClick, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)
-            .uiHelp(label, name = label)) {
+            .uiHelp(label, name = label, localConsent = localConsent)) {
             GarageAidIcon(icon, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text(label)
-        }
-    }
-}
-@Composable private fun Identity(title: String, detail: String) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -114,25 +105,19 @@ import androidx.compose.ui.unit.Dp
         }
     }
 }
+@Composable internal fun AdapterConnectionChoices(enabled: Boolean, choose: (DongleTransport) -> Unit) {
+    SetupHeading("Choose connection type")
+    DongleTransport.connectionChoices.forEach { transport ->
+        val detail = if (transport == DongleTransport.CLASSIC) "Classic or Bluetooth Low Energy" else transport.detail
+        SettingRow(adapterTransportIcon(transport.id), transport.title, detail, { choose(transport) }, enabled,
+            Modifier.uiHelp("Use ${transport.title} for this adapter.", localConsent = true))
+        HorizontalDivider()
+    }
+}
+
 @Composable private fun SetupHeading(title: String, copy: String = "") {
     Text(title, style = MaterialTheme.typography.headlineSmall)
     if (copy.isNotBlank()) Text(copy, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-@Composable private fun DongleChoice(title: String, detail: String, selected: Boolean, enabled: Boolean = true, icon: Int? = null, onClick: () -> Unit) {
-    Surface(color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()
-            .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)) {
-        Row(Modifier.heightIn(min = 80.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (icon != null) CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) { GarageAidIcon(icon) }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium,
-                    color = if (!enabled) MaterialTheme.colorScheme.onSurfaceVariant else if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
-                if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            RadioButton(selected, onClick = null, enabled = enabled)
-        }
-    }
 }
 @Composable internal fun DongleDisclosure(title: String, content: @Composable ColumnScope.() -> Unit) {
     var expanded by rememberSaveable(title) { mutableStateOf(false) }
@@ -203,7 +188,7 @@ import androidx.compose.ui.unit.Dp
     val d = connection.draft
     UiLocation("${LocalUiBasePath.current}/${d.page.name.lowercase()}", d.page.title, "Dongle setup: ${d.page.name.lowercase().replace('_', ' ')}. Android permission, pairing, connection and read consent remain separate.")
     val available = connection.busy.isBlank()
-    var denied by rememberSaveable(prefs.accountKey) { mutableStateOf(false) }
+    val accessHistory = remember(context) { context.getSharedPreferences("obd_android_access", android.content.Context.MODE_PRIVATE) }
     var validation by rememberSaveable(d.page) { mutableStateOf("") }
     var investigation by rememberSaveable(prefs.obdScope) { mutableStateOf<String?>(null) }
     var hostText by remember(d.page) { mutableStateOf(d.host) }
@@ -216,39 +201,48 @@ import androidx.compose.ui.unit.Dp
             validation = ""; connection.change { it.copy(host = host, port = port, adapter = it.adapter.ifBlank { "Wi-Fi OBD adapter" }) }
         }
     }
-    var networkOpened by rememberSaveable(prefs.accountKey) { mutableStateOf(false) }
-    LaunchedEffect(connection.phone.power, connection.phone.scanPermission) {
-        if (denied && connection.phone.canScan) {
-            denied = false
-            if (connection.draft.status.startsWith("Access was not allowed.")) connection.message("Phone access checked. No scan or pairing started.")
-        }
-    }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        denied = result.values.any { !it }; connection.refresh()
-        connection.message(if (denied) "Access was not allowed. Your choices are kept; allow it in Android settings." else "Phone access checked. No scan or pairing started.", denied)
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        connection.refresh()
     }
     fun go(page: DonglePage) { validation = ""; connection.navigate(page) }
-    fun settings(action: String): Boolean {
-        val opened = openRecoverySettings(context, action)
-        if (!opened) connection.message("Open this setting in Android, then return here. Your choices are kept.", true)
-        return opened
+    fun settings(action: String) {
+        if (!openRecoverySettings(context, action)) connection.message("Open this setting in Android, then return here.", true)
     }
     val enable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        connection.refresh(); connection.message("Returned from Android. No scan, pairing or vehicle read started.")
+        connection.refresh()
     }
     fun phoneAccess() {
         connection.refresh()
-        val phone = connection.phone
-        when {
-            phone.power == BluetoothPower.UNSUPPORTED -> go(DonglePage.TYPE)
-            phone.power == BluetoothPower.PERMISSION_REQUIRED || !phone.scanPermission -> if (denied) settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) else permission.launch(ObdBluetoothPolicy.permissions(Build.VERSION.SDK_INT, true))
-            phone.power == BluetoothPower.OFF -> runCatching { enable.launch(android.content.Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }.onFailure { settings(Settings.ACTION_BLUETOOTH_SETTINGS) }
-            phone.locationEnabled == false -> settings(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+        when (bluetoothAccessIssue(connection.phone, connection.restricted)) {
+            AdapterIssue.BLUETOOTH_UNSUPPORTED -> go(DonglePage.TYPE)
+            AdapterIssue.BLUETOOTH_ACCESS, AdapterIssue.BLUETOOTH_LOCATION_ACCESS -> {
+                val permissions = ObdBluetoothPolicy.permissions(Build.VERSION.SDK_INT, true)
+                val activity = context as? android.app.Activity
+                val missing = permissions.filter {
+                    androidx.core.content.ContextCompat.checkSelfPermission(context, it) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                }
+                val blocked = missing.any {
+                    activity?.shouldShowRequestPermissionRationale(it) != true && accessHistory.getBoolean(it, false)
+                }
+                if (blocked) settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                else if (missing.isNotEmpty()) {
+                    accessHistory.edit().apply { missing.forEach { putBoolean(it, true) } }.apply()
+                    permission.launch(missing.toTypedArray())
+                }
+            }
+            AdapterIssue.BLUETOOTH_OFF -> runCatching { enable.launch(android.content.Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }
+                .onFailure { settings(Settings.ACTION_BLUETOOTH_SETTINGS) }
+            AdapterIssue.BLUETOOTH_LOCATION -> settings(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
             else -> settings(Settings.ACTION_BLUETOOTH_SETTINGS)
         }
     }
-    fun confirmNetwork() { connection.change { it.copy(wifiAcknowledged = true,
-        adapter = if (it.transport == "udp") "WiCAN PRO Wi-Fi UDP" else "Wi-Fi OBD adapter") }; go(DonglePage.ENDPOINT) }
+    fun confirmNetwork() {
+        connection.refresh()
+        if (connection.wifi.connected == false) return
+        connection.change { it.copy(wifiAcknowledged = true,
+            adapter = if (it.transport == "udp") "WiCAN PRO Wi-Fi UDP" else "Wi-Fi OBD adapter") }
+        go(DonglePage.ENDPOINT)
+    }
     fun guideControl(action: String) {
         when (action) {
             "phone_access" -> phoneAccess()
@@ -257,7 +251,7 @@ import androidx.compose.ui.unit.Dp
             "check_pairing" -> connection.checkPairing()
             "usb_access" -> connection.grantUsb()
             "check_usb" -> { connection.checkUsbAccess(); settings("android.settings.USB_SETTINGS") }
-            "wifi_settings" -> { networkOpened = settings(Settings.ACTION_WIFI_SETTINGS) }
+            "wifi_settings" -> settings(Settings.ACTION_WIFI_SETTINGS)
             "confirm_network" -> confirmNetwork()
         }
     }
@@ -287,36 +281,91 @@ import androidx.compose.ui.unit.Dp
         ObdReports(prefs, null, JSONObject(target)) { investigation = null }
         return
     }
-    val fresh = d.adapter.isBlank()
+    val fresh = d.adapter.isBlank() && !d.transportChosen
     val choicePage = d.page == DonglePage.TYPE || d.page == DonglePage.OVERVIEW && fresh
-    val pages = when (d.transport) {
-        "tcp", "udp" -> listOf(DonglePage.TYPE, DonglePage.PHYSICAL, DonglePage.NETWORK, DonglePage.ENDPOINT)
-        "usb" -> listOf(DonglePage.TYPE, DonglePage.PHYSICAL, DonglePage.DEVICES, DonglePage.USB_ACCESS, DonglePage.SERIAL)
-        else -> listOf(DonglePage.TYPE, DonglePage.PHYSICAL, DonglePage.ACCESS, DonglePage.DEVICES, DonglePage.PAIR)
-    }
-    val stage = if (choicePage) 0 else pages.indexOf(d.page)
     val savedOverview = d.page == DonglePage.OVERVIEW && !fresh
-    val registration = if (workshop && d.page == DonglePage.OVERVIEW) {
-        prefs.workshopAdapters.firstOrNull { it.id == prefs.selectedWorkshopAdapter }
-    } else null
+    var nameRevision by remember { mutableIntStateOf(0) }
+    val registration = remember(prefs.accountKey, prefs.selectedWorkshopAdapter, workshop, nameRevision) {
+        if (workshop) runCatching {
+            prefs.workshopAdapters.firstOrNull { it.id == prefs.selectedWorkshopAdapter }
+        }.getOrNull() else null
+    }
+    var nameEdit by rememberSaveable(registration?.id) { mutableStateOf<String?>(null) }
+    val enteredName = nameEdit
+    if (registration != null && enteredName != null) AlertDialog(
+        onDismissRequest = { nameEdit = null },
+        title = { Text("Rename adapter") },
+        text = {
+            OutlinedTextField(enteredName, { nameEdit = it.take(80) },
+                label = { Text("Adapter name") }, singleLine = true)
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                runCatching { prefs.renameWorkshopAdapter(registration.id, enteredName) }
+                    .onSuccess { nameEdit = null; nameRevision++ }
+                    .onFailure { connection.message("Couldn’t rename the adapter. Try again.", true); nameEdit = null }
+            }, enabled = enteredName.isNotBlank()) { Text("Rename") }
+        },
+        dismissButton = { TextButton(onClick = { nameEdit = null }) { Text("Cancel") } },
+    )
     var removing by remember(registration?.id) { mutableStateOf(false) }
     val recording by ObdMonitoringService.active.collectAsState()
     val starting by ObdMonitoringService.starting.collectAsState()
+    val canChange = available && recording == null && starting == null
     if (removing && registration != null) DeleteRecordDialog(
-        "Remove ${registration.name}?",
-        "This removes the registration and its connection settings. Saved vehicle readings are kept.",
+        "Delete ${registration.name}?",
+        "This removes the registration and its connection settings. Android pairing and saved vehicle readings are kept.",
         { removing = false },
     ) {
         removing = false
         runCatching { prefs.removeWorkshopAdapter(registration.id) }
             .onSuccess { onRegistrationRemoved() }
-            .onFailure { connection.message(it.message ?: "Could not remove the adapter. Try again.", true) }
+            .onFailure { connection.message(it.message ?: "Could not delete the registration. Try again.", true) }
+    }
+
+    @Composable fun BluetoothRecovery(issue: AdapterIssue) {
+        SetupHeading(issue.title, issue.instructions)
+        if (issue.action.isNotEmpty()) DongleAction(issue.action, canChange, localConsent = true) {
+            if (connection.guideProposal?.action == "phone_access") confirmGuide() else phoneAccess()
+        }
+    }
+    @Composable fun Recovery(issue: AdapterIssue) {
+        if (issue in setOf(AdapterIssue.BLUETOOTH_OFF, AdapterIssue.BLUETOOTH_ACCESS, AdapterIssue.BLUETOOTH_LOCATION_ACCESS,
+                AdapterIssue.BLUETOOTH_LOCATION, AdapterIssue.BLUETOOTH_STARTING,
+                AdapterIssue.BLUETOOTH_UNKNOWN, AdapterIssue.BLUETOOTH_UNSUPPORTED, AdapterIssue.BLUETOOTH_RESTRICTED)) {
+            BluetoothRecovery(issue)
+            return
+        }
+        SetupHeading(issue.title, if (issue == AdapterIssue.CONNECTION_FAILED) adapterLinkRecovery(d.transport) else issue.instructions)
+        when (issue) {
+            AdapterIssue.USB_ACCESS, AdapterIssue.USB_PENDING -> UsbAccess()
+            else -> DongleAction(issue.action, canChange,
+                localConsent = issue in setOf(AdapterIssue.NOT_PAIRED, AdapterIssue.CHECK_BLE, AdapterIssue.CONNECTION_FAILED,
+                    AdapterIssue.WIFI_OFF, AdapterIssue.WIFI_NETWORK)) {
+                when (issue) {
+                    AdapterIssue.CHOOSE_BLUETOOTH, AdapterIssue.USB_UNKNOWN, AdapterIssue.USB_MISSING, AdapterIssue.USB_SELECT -> go(DonglePage.DEVICES)
+                    AdapterIssue.NOT_PAIRED, AdapterIssue.CHECK_BLE -> connection.pairOrCheckCx()
+                    AdapterIssue.PAIRING_UNKNOWN -> connection.checkPairing()
+                    AdapterIssue.WIFI_OFF -> settings(Settings.ACTION_WIFI_SETTINGS)
+                    AdapterIssue.WIFI_NETWORK -> settings(Settings.ACTION_WIFI_SETTINGS)
+                    AdapterIssue.WIFI_CONFIRM -> go(DonglePage.NETWORK)
+                    AdapterIssue.WIFI_ENDPOINT -> go(DonglePage.ENDPOINT)
+                    AdapterIssue.CONNECTION_FAILED -> if (d.transport == "ble" && !connection.ready) connection.pairOrCheckCx() else connection.checkAdapterLink()
+                    AdapterIssue.CHOOSE_TYPE -> go(DonglePage.TYPE)
+                    else -> Unit
+                }
+            }
+        }
     }
     val insideAdapter = workshop || d.page != DonglePage.OVERVIEW || !available || connection.guideExpanded
     RecoveryPage(::back, onUp = if (insideAdapter) ::back else null) {
-        DongleScaffold(d.page.title, ::back, help = if (savedOverview || d.page == DonglePage.DETAILS) null else ({ connection.guideExpanded = true }), scrollKey = d.page, contentTopPadding = 24.dp,
-            progress = if (stage >= 0) (stage + 1).toFloat() / pages.size else null,
-            stepLabel = if (stage >= 0) "Step ${stage + 1} of ${pages.size} · ${DongleTransport.from(d.transport).title}" else null,
+        val title = when {
+            savedOverview && registration != null -> registration.name
+            savedOverview && d.adapter.isNotBlank() -> d.adapter
+            (workshop && choicePage) || registration != null && d.page in setOf(DonglePage.DEVICES, DonglePage.PAIR, DonglePage.NETWORK, DonglePage.USB_ACCESS, DonglePage.SERIAL, DonglePage.ENDPOINT) -> "Add adapter"
+            else -> d.page.title
+        }
+        DongleScaffold(title, ::back, scrollKey = d.page, contentTopPadding = 24.dp,
             footer = {
                 val proposal = connection.guideProposal
                 if (!available) {
@@ -328,71 +377,35 @@ import androidx.compose.ui.unit.Dp
                     if (proposal.action !in setOf("phone_access", "usb_access", "check_usb")) DongleAction("Confirm: ${proposal.label}", onClick = ::confirmGuide)
                     else Detail(if (proposal.action == "phone_access") "Use the Bluetooth access button above to continue." else "Use the selected USB access button above to continue.")
                     TaskAction(onClick = connection::dismissGuideProposal, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Dismiss suggestion", primary = false)
-                } else when {
-                    choicePage -> DongleAction("Continue") { go(DonglePage.PHYSICAL) }
-                    savedOverview -> Unit
-                    else -> when (d.page) {
-                        DonglePage.PHYSICAL -> DongleAction("Adapter is plugged in") { go(when { d.bluetooth -> DonglePage.ACCESS; d.transport == "usb" -> DonglePage.DEVICES; else -> DonglePage.NETWORK }) }
-                        DonglePage.ACCESS -> DongleAction("Continue to adapters", connection.phone.canScan) { go(DonglePage.DEVICES) }
-                        DonglePage.DEVICES -> {
-                            val selected = if (d.bluetooth) BluetoothReadiness.validAddress(d.address) && (connection.found + connection.pairedDevices).any { it.address == d.address } else connection.selectedUsb != null
-                            DongleAction(if (selected) "Use selected adapter" else if (d.bluetooth) "Scan for adapters" else "Refresh attached USB devices") {
-                                if (selected) go(if (d.bluetooth) DonglePage.PAIR else DonglePage.USB_ACCESS)
-                                else if (d.bluetooth) connection.scan() else connection.refresh()
-                            }
-                        }
-                        DonglePage.USB_ACCESS -> DongleAction("Continue to serial speed", connection.usbAllowed && d.usbPending == null) { go(DonglePage.SERIAL) }
-                        DonglePage.SERIAL -> DongleAction("Done") { go(DonglePage.OVERVIEW) }
-                        DonglePage.PAIR -> when {
-                            connection.pairUnknown -> DongleAction("Check pairing status", onClick = connection::checkPairing)
-                            !BluetoothReadiness.validAddress(d.address) -> DongleAction("Choose your adapter") { go(DonglePage.DEVICES) }
-                            connection.phone.power != BluetoothPower.ON -> DongleAction("Check phone access") { go(DonglePage.ACCESS) }
-                            connection.ready -> DongleAction("Done") { go(DonglePage.OVERVIEW) }
-                            else -> DongleAction(if (d.transport == "ble") "Connect selected CX" else "Pair selected adapter", onClick = connection::pairOrCheckCx)
-                        }
-                        DonglePage.NETWORK -> DongleAction(if (networkOpened || d.wifiAcknowledged) "I’ve selected the adapter network" else "Open Android Wi-Fi settings") {
-                            if (networkOpened || d.wifiAcknowledged) confirmNetwork() else networkOpened = settings(Settings.ACTION_WIFI_SETTINGS)
-                        }
-                        DonglePage.ENDPOINT -> DongleAction("Done") {
-                            if (TaskReadiness.tcpConfigured(hostText, portText.toIntOrNull() ?: 0)) go(DonglePage.OVERVIEW)
-                            else validation = "Check the IPv4 address and port against your adapter’s manual."
-                        }
-                        DonglePage.ADDRESS -> DongleAction("Use this address") {
-                            if (!BluetoothReadiness.validAddress(addressText)) validation = "Enter six pairs, such as AA:BB:CC:DD:EE:FF."
-                            else { connection.refresh(); go(DonglePage.PAIR) }
-                        }
-                        DonglePage.HELP, DonglePage.DETAILS -> Unit
-                        else -> Unit
+                } else when (d.page) {
+                    DonglePage.PHYSICAL -> DongleAction("Adapter is plugged in") { go(DongleTransport.from(d.transport).setupPage) }
+                    DonglePage.SERIAL -> DongleAction("Done") { connection.finishSetup() }
+                    DonglePage.ENDPOINT -> if (!savedOverview) DongleAction("Done") {
+                        if (TaskReadiness.tcpConfigured(hostText, portText.toIntOrNull() ?: 0)) connection.finishSetup()
+                        else validation = "Check the IPv4 address and port against your adapter’s manual."
                     }
+                    DonglePage.ADDRESS -> DongleAction("Use this address") {
+                        if (!BluetoothReadiness.validAddress(addressText)) validation = "Enter six pairs, such as AA:BB:CC:DD:EE:FF."
+                        else { connection.refresh(); go(DonglePage.PAIR) }
+                    }
+                    else -> Unit
                 }
             }) {
-            if (registration != null && !savedOverview) Text(registration.name, style = MaterialTheme.typography.titleMedium)
             when {
-                choicePage -> {
-                    if (fresh && d.page == DonglePage.OVERVIEW) SetupHeading("Connect an adapter")
-                    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DongleTransport.available.forEach { transport ->
-                            DongleChoice(transport.title, when (transport) {
-                                DongleTransport.CLASSIC -> "ELM-compatible adapters"
-                                DongleTransport.BLE -> "OBDLink CX only"
-                                DongleTransport.TCP -> "The adapter’s own network"
-                                DongleTransport.UDP -> "A configured ELM327 UDP connection"
-                                DongleTransport.USB -> "Supported FTDI adapters"
-                            }, d.transport == transport.id, available, icon = when (transport) {
-                                DongleTransport.TCP, DongleTransport.UDP -> R.drawable.ui_wifi
-                                DongleTransport.USB -> R.drawable.ui_devices
-                                else -> R.drawable.ui_bluetooth
-                            }) { connection.selectTransport(transport.id) }
-                        }
-                    }
-                }
+                choicePage -> AdapterConnectionChoices(canChange) { connection.chooseTransport(it.id) }
                 savedOverview -> {
-                    AdapterIdentity(registration?.name ?: d.adapter,
-                        listOfNotNull(d.adapter.takeIf { registration != null && d.transport != "usb" && it != registration.name },
-                            d.connectionIdentity().takeIf(String::isNotBlank)).joinToString(" · "), d.transport)
+                    val issue = connection.issue
+                    if (issue != null) Recovery(issue)
                     SettingRow(adapterTransportIcon(d.transport), "Connection", DongleTransport.from(d.transport).title, { go(DonglePage.DETAILS) })
                     HorizontalDivider()
-                    SettingRow(R.drawable.ui_car, "Test vehicle connection", "", readings)
+                    if (issue == null) {
+                        if (d.transport != "udp" && connection.linkCheck != AdapterLinkCheck.REACHED) {
+                            SettingRow(R.drawable.ui_obd, "Check adapter connection", "", connection::checkAdapterLink, canChange,
+                                Modifier.uiHelp("Check the adapter without testing the vehicle.", localConsent = true))
+                            HorizontalDivider()
+                        }
+                        SettingRow(R.drawable.ui_car, "Test vehicle connection", "", readings, canChange)
+                    }
                 }
                 else -> when (d.page) {
                     DonglePage.PHYSICAL -> {
@@ -400,51 +413,57 @@ import androidx.compose.ui.unit.Dp
                         ConnectionDiagram(d.transport == "usb")
                         DongleDisclosure("Before you continue") { Detail(dongleGuideExplanation(d.page, d.transport)) }
                     }
-                    DonglePage.ACCESS -> {
-                        SetupHeading("Bluetooth access", "Review phone access here. Scanning, pairing and vehicle reads remain separate actions.")
-                        BluetoothAccessRow(available, onAccess = if (connection.guideProposal?.action == "phone_access") ({ confirmGuide() }) else null)
-                        DongleDisclosure("Why this access?") {
-                            Detail(if(Build.VERSION.SDK_INT == 30) "Android 11 needs Location permission and services for discovery. GarageAid does not derive your location." else "Nearby devices access applies to supported adapters. Change it in Android app permissions.")
-                        }
-                    }
-                    DonglePage.DEVICES -> {
-                        SetupHeading("Choose your adapter", "Select the device you recognize.")
+                    DonglePage.ACCESS, DonglePage.DEVICES -> {
                         if (d.transport == "usb") {
-                            if (connection.inventoryFailure.isNotBlank()) Detail("USB devices could not be checked. Check the cable and phone USB support, then refresh.")
-                            else if (connection.usbRows.isEmpty()) Detail("No USB devices attached. Check your USB data cable, then refresh.")
-                            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                connection.usbRows.forEach { row -> DongleChoice(row.profile?.label ?: "Unsupported USB device", "%04X:%04X · %s · %s".format(row.identity.vendor, row.identity.product, row.identity.name, if (row.profile == null) "Unsupported profile" else if (row.permitted) "Access granted" else "Access needed"), connection.selectedUsb?.identity == row.identity, available && row.profile != null) { connection.selectUsb(row, advance = false) } }
-                            }
-                            connection.usbRows.filter { it.profile == null }.forEach { row ->
-                                TextButton(onClick = { investigation = obdConnectionInvestigation(prefs, connection, row).toString() },
+                            SetupHeading("Choose a USB adapter")
+                            val rows = connection.usbRows
+                            if (connection.inventoryFailure.isNotBlank()) Detail(AdapterIssue.USB_UNKNOWN.instructions)
+                            else if (rows.isEmpty()) Detail(AdapterIssue.USB_MISSING.instructions)
+                            rows.forEach { row ->
+                                val detail = "%04X:%04X · %s".format(row.identity.vendor, row.identity.product, row.identity.name)
+                                if (row.profile != null) {
+                                    SettingRow(R.drawable.ui_devices, row.label, detail, { connection.selectUsb(row) }, canChange)
+                                    HorizontalDivider()
+                                } else TextButton(onClick = { investigation = obdConnectionInvestigation(prefs, connection, row).toString() },
                                     enabled = available, modifier = Modifier.uiNavigates().heightIn(min = 48.dp)) {
-                                    Text("Investigate connection · %04X:%04X".format(row.identity.vendor, row.identity.product))
+                                    Text("Investigate unsupported USB device · $detail")
                                 }
                             }
-                            DongleDisclosure("Adapter not listed?") {
-                                Detail(if (BuildConfig.OBD_TRIALS_ENABLED)
-                                    "Use a USB data cable and a phone that supports USB accessories. This build can test FTDI 0403:6001, FTDI 0403:6015 and single-port CDC/ACM. The vehicle test checks ECU replies separately."
-                                else "Use a USB data cable and a phone that supports USB accessories. Supported USB serial interfaces include FTDI 0403:6001 and FTDI 0403:6015. The vehicle test checks ECU replies separately.")
-                                Detail("If identical bridges are attached, unplug only the intended adapter when idle, refresh, reconnect and select its new attachment explicitly.")
-                                TaskAction(onClick = connection::refresh, enabled = available, modifier = Modifier.heightIn(min = 48.dp), label = "Refresh devices", primary = false)
+                            TextButton(onClick = connection::refresh, enabled = available, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text("Refresh attached USB devices")
                             }
                         } else {
-                            if (connection.scanStatus.isNotBlank()) Detail(connection.scanStatus)
-                            else if (connection.found.isEmpty()) Detail("No scan has run. Scan when your adapter is ready to be found.")
-                            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                connection.found.forEach { row -> DongleChoice(row.name, "${row.address} · Last completed scan · ${if (row.paired) "Paired" else "Not paired"}", row.address == d.address, available) { connection.selectBluetooth(row, advance = false) } }
-                                val previous = connection.pairedDevices.filter { paired -> connection.found.none { it.address == paired.address } }
-                                if (previous.isNotEmpty()) {
-                                    Text("Previously paired · proximity unknown", style = MaterialTheme.typography.titleSmall)
-                                    previous.forEach { row -> DongleChoice(row.name, row.address, row.address == d.address, available) { connection.selectBluetooth(row, advance = false) } }
+                            val access = bluetoothAccessIssue(connection.phone, connection.restricted)
+                            if (access != null) BluetoothRecovery(access)
+                            else {
+                                SetupHeading("Choose a Bluetooth adapter")
+                                val paired = connection.pairedDevices
+                                val found = connection.found
+                                val nearby = found.filter { device -> paired.none { it.address == device.address } }
+                                @Composable fun DeviceRow(device: ObdBluetoothDevice) {
+                                    SettingRow(R.drawable.ui_bluetooth, device.name, "Address ending ${device.address.takeLast(5)}",
+                                        { connection.selectBluetooth(found.firstOrNull { it.address == device.address } ?: device) }, canChange)
+                                    HorizontalDivider()
                                 }
-                            }
-                            DongleDisclosure("Adapter not listed?") {
-                                Detail("Check power and model-specific pairing mode. Names and historical scan results do not prove compatibility or proximity. Never guess a PIN.")
-                                TaskAction(onClick = { connection.scan() }, enabled = available, modifier = Modifier.heightIn(min = 48.dp), label = "Scan again", primary = false)
-                                TaskAction(onClick = { go(DonglePage.ADDRESS) }, enabled = available, modifier = Modifier.heightIn(min = 48.dp), label = "Enter a known Bluetooth address", primary = false)
-                                TextButton(onClick = { investigation = obdConnectionInvestigation(prefs, connection).toString() },
-                                    enabled = available, modifier = Modifier.uiNavigates().heightIn(min = 48.dp)) { Text("Investigate connection") }
+                                if (paired.isNotEmpty()) {
+                                    SectionTitle("Paired devices")
+                                    paired.forEach { DeviceRow(it) }
+                                }
+                                if (nearby.isNotEmpty()) {
+                                    SectionTitle("Nearby devices")
+                                    nearby.forEach { DeviceRow(it) }
+                                }
+                                if (connection.scanStatus.isNotBlank()) Detail(connection.scanStatus)
+                                else if (paired.isEmpty() && nearby.isEmpty() && available) Detail("Power the adapter, then scan to find nearby devices.")
+                                DongleAction(if (found.isEmpty() && connection.scanStatus.isBlank()) "Scan for adapters" else "Scan again",
+                                    canChange, localConsent = true) {
+                                    if (connection.guideProposal?.action == "scan") confirmGuide() else connection.scan()
+                                }
+                                DongleDisclosure("Adapter not listed?") {
+                                    TaskAction({ go(DonglePage.ADDRESS) }, enabled = canChange, label = "Enter a known Bluetooth address", primary = false)
+                                    TextButton(onClick = { investigation = obdConnectionInvestigation(prefs, connection).toString() },
+                                        enabled = available, modifier = Modifier.uiNavigates().heightIn(min = 48.dp)) { Text("Investigate connection") }
+                                }
                             }
                         }
                     }
@@ -465,22 +484,27 @@ import androidx.compose.ui.unit.Dp
                         DongleDisclosure("About this setting") { Detail("The app starts at 115200 baud. Check against the adapter manual; this is the phone-to-adapter speed. USB uses 8N1 without flow control. Change it later in OBD settings.") }
                     }
                     DonglePage.PAIR -> {
-                        SetupHeading(if (connection.pairUnknown) "Check what happened" else if (d.transport == "ble") "Connect your CX" else "Pair with your adapter",
-                            if (connection.pairUnknown) "The last pairing result is uncertain. Check its status before doing anything else." else if (d.transport == "ble") "I’ll check its Bluetooth LE service. Android may also ask you to pair." else "Android will handle pairing. Use the PIN from your adapter’s instructions if asked.")
-                        Identity(d.adapter.ifBlank { "Selected adapter" }, d.address.ifBlank { "Not selected" })
-                        DongleDisclosure("What happens next?") {
-                            Detail(if (d.transport == "ble") "OBDLink CX only: FFF0 service, FFF1 notifications and FFF2 writes. CX has no Pair button. Other BLE layouts and J1850 are unsupported." else "This uses Bluetooth Classic SPP. Pairing does not establish vehicle communication.")
-                            TaskAction(onClick = { settings(Settings.ACTION_BLUETOOTH_SETTINGS) }, enabled = available, modifier = Modifier.heightIn(min = 48.dp), label = "Open Android Bluetooth settings", primary = false)
-                        }
+                        Detail(d.adapter.ifBlank { d.address })
+                        val issue = connection.issue
+                        if (issue != null) Recovery(issue)
+                        else DongleAction("Continue", available) { connection.finishSetup() }
                     }
                     DonglePage.NETWORK -> {
-                        SetupHeading("Join the adapter’s Wi-Fi", "Open Android Wi-Fi settings and select the network named in your adapter’s manual.")
-                        ConnectionDiagram(false)
-                        Detail("Android may say “No internet”. Stay connected to the adapter network.")
-                        DongleDisclosure("Already joined the network?") {
-                            Detail("Confirm only after selecting the adapter’s network yourself. AI may be unavailable without internet; local instructions remain useful.")
-                            TaskAction(onClick = ::confirmNetwork, enabled = available, modifier = Modifier.heightIn(min = 48.dp), label = "I’ve selected the adapter network", primary = false)
-                            TaskAction(onClick = { networkOpened = settings(Settings.ACTION_WIFI_SETTINGS) }, enabled = available, modifier = Modifier.heightIn(min = 48.dp), label = "Open Android Wi-Fi settings", primary = false)
+                        val wifi = connection.wifi
+                        val issue = if (wifi.enabled == false) AdapterIssue.WIFI_OFF else AdapterIssue.WIFI_NETWORK
+                        if (wifi.connected == true) {
+                            SetupHeading("Use the adapter’s Wi-Fi network", wifi.name ?: "Confirm that Android is connected to the adapter’s network.")
+                            DongleAction("Use this network", canChange) { confirmNetwork() }
+                            TextButton(onClick = { settings(Settings.ACTION_WIFI_SETTINGS) }, enabled = canChange,
+                                modifier = Modifier.heightIn(min = 48.dp).uiHelp("Open Android Wi-Fi settings", localConsent = true)) {
+                                Text("Choose another Wi-Fi network")
+                            }
+                        } else {
+                            SetupHeading(issue.title, issue.instructions)
+                            DongleAction(issue.action, canChange, localConsent = true) { settings(Settings.ACTION_WIFI_SETTINGS) }
+                            if (wifi.connected == null) TextButton(onClick = ::confirmNetwork, enabled = canChange) {
+                                Text("I’ve selected the adapter network")
+                            }
                         }
                     }
                     DonglePage.ENDPOINT -> {
@@ -491,6 +515,10 @@ import androidx.compose.ui.unit.Dp
                         DongleDisclosure("About these settings") { Detail("There is no universal adapter address. The initial port is 35000; your adapter may differ. IPv4 has four numbers from 0 to 255, and the port must be 1–65535. Change these later in OBD settings.") }
                     }
                     DonglePage.DETAILS -> {
+                        if (registration != null) {
+                            SettingRow(R.drawable.ui_edit, "Adapter name", registration.name, { nameEdit = registration.name }, canChange)
+                            HorizontalDivider()
+                        }
                         SettingRow(adapterTransportIcon(d.transport), "Connection type", DongleTransport.from(d.transport).title, { go(DonglePage.TYPE) })
                         HorizontalDivider()
                         when (d.transport) {
@@ -509,7 +537,7 @@ import androidx.compose.ui.unit.Dp
                                 } else Modifier
                                 SettingRow(R.drawable.ui_bluetooth, "Selected adapter", d.adapter, { go(DonglePage.DEVICES) },
                                     modifier = adapterDetails)
-                                BluetoothAccessRow(available)
+                                bluetoothAccessIssue(connection.phone, connection.restricted)?.let { BluetoothRecovery(it) }
                             }
                         }
                         var packageExpanded by rememberSaveable { mutableStateOf(false) }
@@ -542,11 +570,15 @@ import androidx.compose.ui.unit.Dp
                     else -> Unit
                 }
             }
+            if (!savedOverview && !choicePage && d.page != DonglePage.HELP && d.page != DonglePage.DETAILS) {
+                TextButton(onClick = { connection.guideExpanded = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Setup help") }
+            }
             if (validation.isNotBlank()) Text(validation, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            if (d.error && d.status.isNotBlank() && !(d.page == DonglePage.ACCESS && denied && d.status.startsWith("Access was not allowed."))) DongleNote(d.status, error = true)
+            if (d.error && d.status.isNotBlank()) DongleNote(d.status, error = true)
             if (registration != null) {
-                EditorAction({ removing = true }, enabled = available && recording == null && starting == null,
-                    label = "Remove registered adapter", text = "Delete", style = EditorActionStyle.Destructive)
+                HorizontalDivider()
+                EditorAction({ removing = true }, enabled = canChange,
+                    label = "Delete registration for ${registration.name}", text = "Delete registration", style = EditorActionStyle.Destructive)
             }
         }
         ObdGuideHelp(prefs, connection)

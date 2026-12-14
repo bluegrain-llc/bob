@@ -16,7 +16,15 @@ import kotlinx.coroutines.*
 import java.io.IOException
 import java.util.UUID
 
-internal data class ObdBluetoothDevice(val address: String, val name: String, val paired: Boolean, val type: Int = BluetoothDevice.DEVICE_TYPE_UNKNOWN)
+internal data class ObdBluetoothDevice(
+    val address: String, val name: String, val paired: Boolean,
+    val type: Int = BluetoothDevice.DEVICE_TYPE_UNKNOWN, val advertisesSupportedService: Boolean = false,
+) {
+    val transport get() = if (type == BluetoothDevice.DEVICE_TYPE_LE ||
+        type != BluetoothDevice.DEVICE_TYPE_CLASSIC && advertisesSupportedService) "ble" else "classic"
+}
+
+internal data class ObdBluetoothScan(val devices: List<ObdBluetoothDevice>, val partial: Boolean)
 internal object ObdBluetoothPolicy {
     fun permissions(api: Int, scan: Boolean): Array<String> = if (api >= 31)
         arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
@@ -50,21 +58,54 @@ internal object ObdBluetooth {
         } ?: throw ObdTransportException("Pairing timed out. Complete pairing in Android settings and retry")
         if (device.bondState != BluetoothDevice.BOND_BONDED) throw ObdTransportException("Pairing was declined or failed. You can retry in Android settings")
     }
+    suspend fun scanBoth(context: Context): ObdBluetoothScan {
+        val rows = linkedMapOf<String, ObdBluetoothDevice>()
+        var failure: Exception? = null
+        var completed = 0
+        // Classic and LE scans share the radio. Finish one before starting the other.
+        for (ble in listOf(false, true)) {
+            try {
+                scan(context, ble).forEach { device ->
+                    if (rows[device.address]?.advertisesSupportedService != true) rows[device.address] = device
+                }
+                completed++
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                failure = error
+            }
+        }
+        if (completed == 0) throw requireNotNull(failure)
+        return ObdBluetoothScan(rows.values.sortedBy { it.name }, completed < 2)
+    }
+
     suspend fun scan(context: Context, ble: Boolean): List<ObdBluetoothDevice> {
         if (!permitted(context, true)) throw ObdTransportException("Allow Bluetooth discovery permission first")
         val adapter = adapter(context)
         val rows = linkedMapOf<String, ObdBluetoothDevice>()
         var accessLost = false
-        fun add(device: BluetoothDevice) {
-            try { synchronized(rows) { if (rows.size < 64 || device.address in rows) rows[device.address] = row(device) } }
-            catch (_: SecurityException) { synchronized(rows) { accessLost = true } }
+        fun add(device: BluetoothDevice, supportedService: Boolean = false) {
+            try {
+                synchronized(rows) {
+                    val previous = rows[device.address]
+                    if (rows.size < 64 || previous != null) {
+                        rows[device.address] = row(device).copy(
+                            advertisesSupportedService = supportedService || previous?.advertisesSupportedService == true,
+                        )
+                    }
+                }
+            } catch (_: SecurityException) { synchronized(rows) { accessLost = true } }
         }
         if (ble) {
             val scanner = adapter.bluetoothLeScanner ?: throw ObdTransportException("BLE scanning is unavailable on this phone")
             var failure: Int? = null
+            fun addResult(result: ScanResult) {
+                val supported = result.scanRecord?.serviceUuids.orEmpty().any { it.uuid.toString() == ObdCxProfile.SERVICE }
+                add(result.device, supported)
+            }
             val callback = object : ScanCallback() {
-                override fun onScanResult(type: Int, result: ScanResult) { add(result.device) }
-                override fun onBatchScanResults(results: MutableList<ScanResult>) { results.forEach { add(it.device) } }
+                override fun onScanResult(type: Int, result: ScanResult) { addResult(result) }
+                override fun onBatchScanResults(results: MutableList<ScanResult>) { results.forEach(::addResult) }
                 override fun onScanFailed(code: Int) { synchronized(rows) { failure = code } }
             }
             try { scanner.startScan(callback); delay(8000) }
