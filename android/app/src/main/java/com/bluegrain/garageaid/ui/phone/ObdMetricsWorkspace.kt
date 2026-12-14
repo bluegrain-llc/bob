@@ -889,7 +889,7 @@ private val voltageGraphHelp = listOf(
             drawLine(cursorColor,Offset(x,inset),Offset(x,size.height-inset),1.dp.toPx(),pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(),4.dp.toPx())))
         }
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp),horizontalArrangement = Arrangement.SpaceBetween) {
+    if (!compact) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp),horizontalArrangement = Arrangement.SpaceBetween) {
         val timeStyle = MaterialTheme.typography.labelSmall
         // Leave room for the timestamps as readings arrive, without showing empty axis labels.
         if(points.isEmpty()) MetricTextSlot("", listOf("23:59:59"), style = timeStyle)

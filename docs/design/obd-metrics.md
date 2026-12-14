@@ -42,8 +42,9 @@ not start acquisition.
 Each metric keeps its dimensions at a given width, font scale and Current/Graph
 presentation as readings arrive, disappear or are held. Units are always shown.
 Status, source notes and metadata reserve space measured from their known
-states. Graphs reserve their 136dp plotting area, range and time labels,
-including with zero or one sample. The question-mark button opens a popup with
+states. Regular graphs reserve their 136dp plotting area, range and time labels,
+including with zero or one sample. Compact Chat graphs omit the time labels.
+The question-mark button opens a popup with
 the graph's legend, controls and interpretation. Empty plots show only the unit
 and grid. A decoder hold is shown once above the readings. Changing the
 presentation or available width can resize a widget deliberately.

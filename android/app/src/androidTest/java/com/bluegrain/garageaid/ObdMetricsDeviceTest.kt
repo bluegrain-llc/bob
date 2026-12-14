@@ -103,6 +103,9 @@ class ObdMetricsDeviceTest {
             val timestamp = DateTimeFormatter.ofPattern("MMM d · HH:mm:ss")
                 .withZone(ZoneId.systemDefault()).format(firstSampleTime)
             assertFalse(device.hasObject(By.text(timestamp)))
+            val graphTimestamp = DateTimeFormatter.ofPattern("HH:mm:ss")
+                .withZone(ZoneId.systemDefault()).format(firstSampleTime)
+            assertFalse(device.hasObject(By.text(graphTimestamp)))
             assertNotNull(device.findObject(By.text("3.0")))
             val ecu = By.text("ECU 7E8")
             val help = By.desc("Graph help for Short-term fuel trim bank 1")
@@ -128,6 +131,7 @@ class ObdMetricsDeviceTest {
             assertTrue(device.wait(Until.hasObject(full), 12000))
             assertTrue(device.hasObject(By.text("Fuel & air")))
             assertTrue(device.hasObject(graph))
+            assertTrue(device.hasObject(By.text(graphTimestamp)))
             assertTrue(device.hasObject(sourceWarning))
             assertFalse(device.hasObject(ecu))
             assertFalse(device.hasObject(By.descContains("ECU 7E8")))
@@ -152,8 +156,16 @@ class ObdMetricsDeviceTest {
                 }
                 store.focus(current)
             }
-            assertTrue(device.wait(Until.hasObject(By.desc("Open Warm-up")), 12000))
+            assertTrue(device.wait(Until.hasObject(By.text("8.0")), 12000))
             assertTrue(device.hasObject(open))
+            val warmup = By.desc("Open Warm-up")
+            if (!device.hasObject(warmup)) {
+                val x = device.displayWidth / 2
+                device.swipe(x, device.displayHeight * 80 / 100, x, device.displayHeight / 3, 24)
+                device.waitForIdle()
+                if (android.os.Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
+            }
+            assertTrue(device.wait(Until.hasObject(warmup), 5000))
             assertFalse(device.hasObject(By.desc("Open Signals")))
             assertFalse(device.hasObject(By.desc("Open Metrics")))
             val shown = kotlinx.coroutines.runBlocking {
