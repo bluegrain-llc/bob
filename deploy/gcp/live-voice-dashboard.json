@@ -1,0 +1,173 @@
+{
+  "displayName": "GarageAid Live voice",
+  "gridLayout": {
+    "columns": "2",
+    "widgets": [
+      {
+        "title": "Service scrapes and backend access",
+        "xyChart": {
+          "dataSets": [
+            {
+              "timeSeriesQuery": {
+                "prometheusQuery": "up{job=~\"garageaid-live-(voice|backend)\"}"
+              },
+              "plotType": "LINE",
+              "legendTemplate": "${job} scrape"
+            },
+            {
+              "timeSeriesQuery": {
+                "prometheusQuery": "garageaid_live_worker_reachable{job=\"garageaid-live-backend\"}"
+              },
+              "plotType": "LINE",
+              "legendTemplate": "Backend access to voice worker"
+            }
+          ],
+          "yAxis": {
+            "label": "Healthy = 1",
+            "scale": "LINEAR"
+          }
+        }
+      },
+      {
+        "title": "Active requests",
+        "xyChart": {
+          "dataSets": [
+            {
+              "timeSeriesQuery": {
+                "prometheusQuery": "sum by (job) (garageaid_live_active_requests{job=~\"garageaid-live-(voice|backend)\"})"
+              },
+              "plotType": "LINE",
+              "legendTemplate": "${job}"
+            }
+          ],
+          "yAxis": {
+            "label": "Requests",
+            "scale": "LINEAR"
+          }
+        }
+      },
+      {
+        "title": "Time to first audio and turn completion",
+        "xyChart": {
+          "dataSets": [
+            {
+              "timeSeriesQuery": {
+                "prometheusQuery": "histogram_quantile(0.5, sum by (le, stage, job) (rate(garageaid_live_stage_duration_seconds_bucket{job=~\"garageaid-live-(voice|backend)\",stage=~\"first_audio_received|upstream_first_audio|total\"}[15m])))"
+              },
+              "plotType": "LINE",
+              "legendTemplate": "p50 ${job} ${stage}"
+            },
+            {
+              "timeSeriesQuery": {
+                "prometheusQuery": "histogram_quantile(0.95, sum by (le, stage, job) (rate(garageaid_live_stage_duration_seconds_bucket{job=~\"garageaid-live-(voice|backend)\",stage=~\"first_audio_received|upstream_first_audio|total\"}[15m])))"
+              },
+              "plotType": "LINE",
+              "legendTemplate": "p95 ${job} ${stage}"
+            },
+            {
+              "timeSeriesQuery": {
+                "prometheusQuery": "histogram_quantile(0.99, sum by (le, stage, job) (rate(garageaid_live_stage_duration_seconds_bucket{job=~\"garageaid-live-(voice|backend)\",stage=~\"first_audio_received|upstream_first_audio|total\"}[15m])))"
+              },
+              "plotType": "LINE",
+              "legendTemplate": "p99 ${job} ${stage}"
+            }
+          ],
+          "yAxis": {
+            "label": "Seconds",
+            "scale": "LINEAR"
+          }
+        }
+      },
+      {
+        "title": "Backend stage latency (p95)",
+        "xyChart": {
+          "dataSets": [
+            {
+              "timeSeriesQuery": {
+                "prometheusQuery": "histogram_quantile(0.95, sum by (le, stage) (rate(garageaid_live_stage_duration_seconds_bucket{job=\"garageaid-live-backend\",stage!~\"total|first_.*\"}[15m])))"
+              },
+              "plotType": "LINE",
+              "legendTemplate": "${stage}"
+            }
+          ],
+          "yAxis": {
+            "label": "Seconds",
+            "scale": "LINEAR"
+          }
+        }
+      },
+      {
+        "title": "Gemini Live stage latency (p95)",
+        "xyChart": {
+          "dataSets": [
+            {
+              "timeSeriesQuery": {
+                "prometheusQuery": "histogram_quantile(0.95, sum by (le, stage) (rate(garageaid_live_stage_duration_seconds_bucket{job=\"garageaid-live-voice\",stage!=\"total\"}[15m])))"
+              },
+              "plotType": "LINE",
+              "legendTemplate": "${stage}"
+            }
+          ],
+          "yAxis": {
+            "label": "Seconds",
+            "scale": "LINEAR"
+          }
+        }
+      },
+      {
+        "title": "Request outcomes over 15 minutes",
+        "xyChart": {
+          "dataSets": [
+            {
+              "timeSeriesQuery": {
+                "prometheusQuery": "sum by (job, outcome) (increase(garageaid_live_requests_total{job=~\"garageaid-live-(voice|backend)\"}[15m]))"
+              },
+              "plotType": "LINE",
+              "legendTemplate": "${job} ${outcome}"
+            }
+          ],
+          "yAxis": {
+            "label": "Requests",
+            "scale": "LINEAR"
+          }
+        }
+      },
+      {
+        "title": "Process CPU",
+        "xyChart": {
+          "dataSets": [
+            {
+              "timeSeriesQuery": {
+                "prometheusQuery": "rate(process_cpu_seconds_total{job=~\"garageaid-live-(voice|backend)\"}[5m])"
+              },
+              "plotType": "LINE",
+              "legendTemplate": "${job}"
+            }
+          ],
+          "yAxis": {
+            "label": "CPU cores",
+            "scale": "LINEAR"
+          }
+        }
+      },
+      {
+        "title": "Resident memory",
+        "xyChart": {
+          "dataSets": [
+            {
+              "timeSeriesQuery": {
+                "prometheusQuery": "process_resident_memory_bytes{job=~\"garageaid-live-(voice|backend)\"} / 1048576"
+              },
+              "plotType": "LINE",
+              "legendTemplate": "${job}"
+            }
+          ],
+          "yAxis": {
+            "label": "MiB",
+            "scale": "LINEAR"
+          }
+        }
+      }
+    ]
+  }
+}

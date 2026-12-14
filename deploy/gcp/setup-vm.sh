@@ -10,7 +10,7 @@ test -x /usr/local/bin/cloud-sql-proxy
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y --no-install-recommends caddy curl python3 ca-certificates bubblewrap
+apt-get install -y --no-install-recommends caddy curl python3 python3-yaml ca-certificates bubblewrap
 
 for account in garageaid-main garageaid-admin; do
     if ! id "$account" >/dev/null 2>&1; then
@@ -19,6 +19,11 @@ for account in garageaid-main garageaid-admin; do
     fi
     install -d -o "$account" -g "$account" -m 0700 "/var/lib/garageaid/${account#garageaid-}"
 done
+
+if ! id garageaid-voice >/dev/null 2>&1; then
+    useradd --system --user-group --no-create-home --home-dir /nonexistent \
+        --shell /usr/sbin/nologin garageaid-voice
+fi
 
 install -d /opt/garageaid /etc/garageaid /usr/local/lib/garageaid /etc/systemd/system/caddy.service.d
 install -m 0755 "$release_files/install-release.sh" /usr/local/sbin/garageaid-install-release

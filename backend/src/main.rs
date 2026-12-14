@@ -1,4 +1,4 @@
-use garageaid_backend::{Config, app};
+use garageaid_backend::{Config, app_with_live_metrics, voice_metrics::VoiceMetrics};
 use std::{io::Read, path::Path};
 
 #[tokio::main]
@@ -31,10 +31,29 @@ async fn main() -> anyhow::Result<()> {
     let address = config.bind.clone();
     let listener = tokio::net::TcpListener::bind(&address).await?;
     eprintln!("GarageAid: server listening {address}");
-    axum::serve(listener, app(config)?)
+    let metrics = VoiceMetrics::new("backend")?;
+    let monitoring = if let Some(addr) = std::env::var_os("GARAGEAID_LIVE_BACKEND_METRICS_BIND") {
+        let addr = addr
+            .to_str()
+            .ok_or_else(|| anyhow::anyhow!("Invalid metrics bind address"))?;
+        let listener = VoiceMetrics::listen(addr.parse()?).await?;
+        Some(tokio::spawn(
+            axum::serve(listener, metrics.router(config.live_voice_socket.clone())?).into_future(),
+        ))
+    } else {
+        None
+    };
+    let server = axum::serve(listener, app_with_live_metrics(config, metrics)?)
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
-        })
-        .await?;
+        });
+    if let Some(monitoring) = monitoring {
+        tokio::select! {
+            result = server => result?,
+            result = monitoring => result??,
+        }
+    } else {
+        server.await?;
+    }
     Ok(())
 }
