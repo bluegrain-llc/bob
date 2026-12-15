@@ -79,7 +79,7 @@ class UiCatalogTest(unittest.TestCase):
             ('Take photo', '/capture'),
         ):
             self.assertTrue(any(row['name'] == name and row['open_path'] == parent for row in catalog), name)
-        self.assertTrue(any(row['name'] == 'Register adapter' and row['availability'] == 'WORKSHOP_ONLY' for row in catalog))
+        self.assertTrue(any(row['name'] == 'Add adapter' and row['availability'] == 'WORKSHOP_ONLY' for row in catalog))
         self.assertTrue(any(row['open_path'] == '/shared' for row in catalog))
         self.assertTrue(all(row['open_path'] != '/capture/video' for row in catalog))
 

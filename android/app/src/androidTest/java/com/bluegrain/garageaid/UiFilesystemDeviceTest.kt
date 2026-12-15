@@ -408,7 +408,7 @@ class UiFilesystemDeviceTest {
         assertFalse(UiCatalog.available(AppView.WORKSHOP).any { it.path == "/adapters" })
         assertTrue(call(prefs,request("open","/diagnostics")).getBoolean("opened"))
         assertTrue(act(prefs, "Adapters").getBoolean("accepted"))
-        await { entries(listing(prefs)).any { it.optString("name") == "Trolley Bluetooth" && it.optString("state") == "In use" } }
+        await { entries(listing(prefs)).any { it.optString("name") == "Trolley Bluetooth" && it.optString("state") == "Selected adapter" } }
         assertEquals(trolley, prefs.selectedWorkshopAdapter)
         val selection = act(prefs, "Bench Wi-Fi", type = "choice")
         assertFalse(selection.getBoolean("accepted"))
