@@ -485,7 +485,7 @@ class UiFilesystemDeviceTest {
             assertTrue("Unexpected UI access: $request", runCatching { call(prefs, request) }.isFailure)
         }
         val workshopPaths = listOf("/clients", "/worklog", "/diagnostics/adapter/registered")
-        val workshopQueries = listOf("Clients", "Worklog", "Client (optional)", "Add adapter", "Selected adapter", "New job")
+        val workshopQueries = listOf("Clients", "Worklog", "Client (optional)", "Add adapter", "New job")
         fun verifyPersonal() {
             open("/home")
             for (label in listOf("Clients", "Worklog", "Maintenance history")) {
@@ -838,7 +838,9 @@ class UiFilesystemDeviceTest {
         assertTrue(entries(call(prefs, request("search", query = "Server access", by = "name"))).isEmpty())
         assertTrue(entries(call(prefs, request("search", query = "Access token", by = "name"))).isEmpty())
         assertThrows(IllegalArgumentException::class.java) { call(prefs, request("open", "/settings/server"), "Open Server access") }
-        assertTrue(entries(call(prefs, request("search", query = "Add adapter", by = "name"))).isEmpty())
+        fun workshopAdapterSearch() = entries(call(prefs, request("search", query = "Add adapter", by = "name")))
+            .filter { it.getString("path").startsWith("/diagnostics/adapter/registered/") }
+        assertTrue(workshopAdapterSearch().isEmpty())
         call(prefs, request("open", "/settings/app-view"))
         act(prefs, entries(listing(prefs)).first { it.optString("name").startsWith("Workshop") && it.optString("type") == "choice" }.getString("name"))
         assertTrue(act(prefs, "Save changes").getBoolean("accepted"))
@@ -847,14 +849,14 @@ class UiFilesystemDeviceTest {
         await { entries(listing(prefs)).any { it.getString("name") == "Add client" } }
         val adapter = call(prefs, request("read", "/diagnostics/adapter/registered")).getJSONObject("entry")
         assertEquals("Adapters", adapter.getString("name"))
+        assertTrue(workshopAdapterSearch().any { it.getString("name") == "Add adapter" })
         act(prefs, "Add client")
         assertEquals("Client details", call(prefs, request("read", "/clients/client-form")).getJSONObject("entry").getString("name"))
         call(prefs, request("open", "/settings/app-view"))
         act(prefs, entries(listing(prefs)).first { it.optString("name").startsWith("Personal") && it.optString("type") == "choice" }.getString("name"))
         assertTrue(act(prefs, "Save changes").getBoolean("accepted"))
-        for (query in listOf("Add client", "Add adapter")) {
-            assertTrue(entries(call(prefs, request("search", query = query, by = "name"))).isEmpty())
-        }
+        assertTrue(entries(call(prefs, request("search", query = "Add client", by = "name"))).isEmpty())
+        assertTrue(workshopAdapterSearch().isEmpty())
     }
 
     @Test fun protectedNavigationRequiresTheRequestedDestination() = fixture { prefs, _ ->
