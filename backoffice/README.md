@@ -270,6 +270,37 @@ source registry. Verify a representative service manual sample from that market
 against its exact vehicle and engine applicability, document ID, revision and
 citation.
 
+### MOTOR Service Procedures
+
+MOTOR offers API and bulk-file delivery and indexes procedures by vehicle
+system, component and operation. [MOTOR Service Procedures](https://www.motor.com/products-services/data-products/service-procedures/)
+
+The [synthetic MOTOR fixture](tests/fixtures/motor-service-procedures.json)
+exercises vehicle lookup, procedure selection and cross-references. It
+matches the confirmed engine and catalog fitment, then looks up the
+operation by the provider vehicle identifier. It resolves cross-references
+within that vehicle's results and keeps each reference's source citation
+separate from its target's citation. Missing or ambiguous results produce
+coverage gaps. The fixture uses invented keys and content. Confirm the
+actual licensed formats against the [MOTOR developer resources](https://www.motor.com/developer-hub/)
+and a representative sample before integrating either delivery route.
+
+The `motor-service-procedures` import source starts inactive with both
+delivery permissions disabled. Record the approved agreement, intended
+market, supported delivery route and verified sample in the source registry
+before activation. Verify that the sample preserves the exact vehicle and
+engine, operation, document ID, revision, citation and cross-reference targets.
+
+- Enable **Authorized API** (`procedure_api`) only with API approval
+  and an approved server-side connector for the current registry source.
+- Enable **Approved files** (`procedure_file`) only with bulk-file
+  approval and a verified file format. Convert approved files to canonical
+  procedure JSON before import.
+
+Both routes require permission to retain normalized records. Record raw
+retention, publication and any proposed AI use as separate rights. This
+repair import workflow keeps evidence out of Gemini.
+
 ## Local development
 
 Start a disposable PostgreSQL server over loopback or a local Unix socket.

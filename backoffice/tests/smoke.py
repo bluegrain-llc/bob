@@ -126,6 +126,15 @@ def prepare(env):
             assert source[permission] is False, (key, permission)
         for field in ("repair_routes", "procedure_connector", "repair_connector_configured"):
             assert field not in source, (key, field)
+    motor = workspace["sources"]["motor-service-procedures"]
+    assert motor["name"] == "MOTOR Service Procedures"
+    assert motor["mode"] == "Import" and motor["stage"] == "procedures"
+    assert motor["status"] == "inactive" and motor["license"] == ""
+    for permission in ("procedure_file", "procedure_api", "retain_raw", "retain_derived", "publish", "ai"):
+        assert motor[permission] is False, ("motor-service-procedures", permission)
+    assert motor["repair_routes"]["api"] is False
+    assert motor["repair_routes"]["file"] is False
+    assert "procedure_connector" not in motor and "repair_connector_configured" not in motor
     assert workspace["ai_configured"]
     vehicle = request("/api/vehicles", actor="staff", body={
         "id": "", "year": "2025", "make": "Fixture", "model": "Model " + RUN_ID[:8],
@@ -285,6 +294,9 @@ def main():
                         assert repair.sql(
                             "SELECT details ? 'procedure_connector' FROM sources WHERE id='nissan-techinfo'"
                         ) == "f", "Expected a TechInfo source without a stored repair connector"
+                        assert repair.sql(
+                            "SELECT details ? 'procedure_connector' FROM sources WHERE id='motor-service-procedures'"
+                        ) == "f", "Expected a MOTOR source without a stored repair connector"
                         verify_source_api(fixture)
                         expired_objects = {
                             key for key, payload in fixture[1].items()

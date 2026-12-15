@@ -318,6 +318,16 @@
       "url": "https://www.nissan-techinfo.com/",
       "reason": "Staff reference access. Service manual ingestion requires separate approval and an authorized delivery route."
     },
+    "motor-service-procedures": {
+      "name": "MOTOR Service Procedures",
+      "status": "inactive",
+      "mode": "Import",
+      "url": "https://www.motor.com/products-services/data-products/service-procedures/",
+      "stage": "procedures",
+      "reason": "Confirm the license, market and delivery route. API and bulk-file imports require separate approvals.",
+      "procedure_api": false,
+      "procedure_file": false
+    },
     "tecdoc": {
       "name": "TecDoc Web Service",
       "status": "inactive",

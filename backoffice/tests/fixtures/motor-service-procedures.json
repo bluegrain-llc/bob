@@ -1,0 +1,57 @@
+{
+  "vehicles": [
+    {"vehicle_id": "MOTOR-FIXTURE-V12", "year": 2025, "make": "Fixture Motors", "model": "Sedan", "market": "US", "type": "Car", "engine": "MOTOR-FIXTURE-A"},
+    {"vehicle_id": "MOTOR-FIXTURE-V8", "year": 2025, "make": "Fixture Motors", "model": "Sedan", "market": "Canada", "type": "Car", "engine": "MOTOR-FIXTURE-B"},
+    {"vehicle_id": "MOTOR-FIXTURE-V2", "year": 2025, "make": "Fixture Motors", "model": "Sedan", "market": "Canada", "type": "Car", "engine": "MOTOR-FIXTURE-A"}
+  ],
+  "service_procedures": [
+    {
+      "vehicle_id": "MOTOR-FIXTURE-V8",
+      "operation": "head-gasket",
+      "document_id": "MOTOR-FIXTURE-DOC-80",
+      "revision": "fixture-r5",
+      "citation": "https://example.invalid/motor/DOC-80"
+    },
+    {
+      "vehicle_id": "MOTOR-FIXTURE-V8",
+      "operation": "timing-cover",
+      "document_id": "MOTOR-FIXTURE-DOC-42",
+      "revision": "fixture-r6",
+      "citation": "https://example.invalid/motor/wrong-vehicle/DOC-42"
+    },
+    {
+      "vehicle_id": "MOTOR-FIXTURE-V2",
+      "operation": "timing-cover",
+      "document_id": "MOTOR-FIXTURE-DOC-42",
+      "revision": "fixture-r2",
+      "citation": "https://example.invalid/motor/DOC-42"
+    },
+    {
+      "vehicle_id": "MOTOR-FIXTURE-V2",
+      "operation": "head-gasket",
+      "document_id": "MOTOR-FIXTURE-DOC-17",
+      "revision": "fixture-r3",
+      "citation": "https://example.invalid/motor/DOC-17",
+      "original_oem": "Fictional Engineering Works",
+      "cross_references": [
+        {
+          "document_id": "MOTOR-FIXTURE-DOC-42",
+          "citation": "https://example.invalid/motor/DOC-17#cross-reference"
+        }
+      ],
+      "procedure": {
+        "schema_version": 1,
+        "title": "Synthetic MOTOR head gasket procedure",
+        "text": "Fabricated evidence used to test procedure selection and cross-references.",
+        "prerequisites": [],
+        "warnings": [{"text": "Fixture evidence only."}],
+        "tools": [],
+        "parts": [],
+        "steps": [
+          {"id": "fixture-step", "instruction": {"text": "Synthetic MOTOR step."}, "links": [], "torque": []}
+        ],
+        "completion_checks": [{"text": "Synthetic completion check."}]
+      }
+    }
+  ]
+}
