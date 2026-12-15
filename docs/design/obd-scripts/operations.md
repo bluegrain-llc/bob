@@ -106,7 +106,7 @@ The first physical run uses the owner's unknown dongle and a known-good
 control. Record the unknown dongle's transport and native support, the
 reproducible failure, signed trial digest, decoded live reading, archive
 receipt and the Metrics reading with the fix active. The known-good control
-should reach **Adapter ready** without uploading a case. An emulator or replay
+should reach **Last vehicle check passed** without uploading a case. An emulator or replay
 result does not qualify hardware.
 
 For shared release, keep independent hardware qualification, signed-install

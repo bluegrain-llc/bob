@@ -51,24 +51,16 @@ import org.json.JSONObject
     }
     if (workshop) remember(account) { prefs.migrateWorkshopAdapter(); true }
     val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-    val linkResults = remember(account, viewRevision) { mutableStateMapOf<String, Pair<String, AdapterLinkCheck>>() }
-    if (workshop && !adapterOpen) {
+    if (workshop && (!adapterOpen || prefs.selectedWorkshopAdapter.isBlank())) {
         pages.SaveableStateProvider("adapters:$account") {
-            WorkshopAdapters(prefs, dismiss, linkResult = { row ->
-                linkResults[row.id]?.takeIf { it.first == row.settings.target }?.second
-            }) { adapterRevision++; adapterOpen = true }
+            WorkshopAdapters(prefs, dismiss) { adapterRevision++; adapterOpen = true }
         }
         return
     }
     val adapterScope = prefs.obdScope
     val registrationId = prefs.selectedWorkshopAdapter.takeIf { workshop }.orEmpty()
     val connection = remember(adapterScope, adapterRevision, viewRevision) {
-        ObdConnectionState(context, prefs, scope, linkResults[registrationId])
-    }
-    if (registrationId.isNotBlank()) LaunchedEffect(connection, registrationId) {
-        snapshotFlow { connection.draft.target to connection.linkCheck }.collect { (target, result) ->
-            if (result == null) linkResults.remove(registrationId) else linkResults[registrationId] = target to result
-        }
+        ObdConnectionState(context, prefs, scope)
     }
     val tick = readinessRevision()
     var evidence by rememberSaveable(adapterScope) { mutableStateOf(false) }
@@ -129,7 +121,7 @@ import org.json.JSONObject
         { vehicleSetup = true }, workshop = workshop, openMetrics = openMetrics,
         setupRunRequested = setupRunRequested, consumeSetupRequest = consumeSetupRequest,
         onRegistrationRemoved = {
-            connection.cancel(); linkResults.remove(registrationId); adapterOpen = false
+            connection.cancel(); adapterOpen = false
         })
 }
 

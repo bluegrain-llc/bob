@@ -59,7 +59,7 @@
     {
       "source": "ui/phone/GuidedAdapterSetup.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 7
+      "widgets": 15
     },
     {
       "source": "ui/phone/MediaCaptureUi.kt",
@@ -74,7 +74,7 @@
     {
       "source": "ui/phone/ObdDongleSetup.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 54
+      "widgets": 55
     },
     {
       "source": "ui/phone/ObdEvidence.kt",
@@ -244,7 +244,7 @@
     {
       "source": "ui/tablet/GuidedAdapterSetup.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 7
+      "widgets": 15
     },
     {
       "source": "ui/tablet/MediaCaptureUi.kt",
@@ -259,7 +259,7 @@
     {
       "source": "ui/tablet/ObdDongleSetup.kt",
       "page": "/diagnostics/adapter",
-      "widgets": 54
+      "widgets": 55
     },
     {
       "source": "ui/tablet/ObdEvidence.kt",
@@ -1877,6 +1877,19 @@
       "family": "phone"
     },
     {
+      "path": "/diagnostics/adapter/definitions/phone/guidedadaptersetup/reset-adapter-setup~466340ac967c",
+      "name": "Reset adapter setup",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Reset adapter setup. Native button in GuidedAdapterSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/GuidedAdapterSetup.kt",
+      "definition_id": "466340ac967c",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
       "path": "/diagnostics/adapter/definitions/phone/guidedadaptersetup/stop~3bb3a7dda3e9",
       "name": "Stop",
       "type": "definition",
@@ -1929,15 +1942,15 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/adapter/definitions/phone/setupconsent/garageaid-will-run-a-read-only-vehicle-check-if-it-finds-a-problem-it-~a4980cc11114",
-      "name": "GarageAid will run a read-only vehicle check. If it finds a problem it can investigate, it will send adapter diagnostics to your private GarageAid account, then test and apply a verified fix.",
+      "path": "/diagnostics/adapter/definitions/phone/setupconsent/garageaid-runs-a-read-only-vehicle-check-if-a-repair-is-possible-it-se~50e5b8296332",
+      "name": "GarageAid runs a read-only vehicle check. If a repair is possible, it sends adapter diagnostics to your private GarageAid account, then tests the fix before applying it.",
       "type": "definition",
       "widget_type": "text",
-      "description": "GarageAid will run a read-only vehicle check. If it finds a problem it can investigate, it will send adapter diagnostics to your private GarageAid account, then test and apply a verified fix.. Native text in SetupConsent; inspect the mounted page for its current state and exact instance.",
+      "description": "GarageAid runs a read-only vehicle check. If a repair is possible, it sends adapter diagnostics to your private GarageAid account, then tests the fix before applying it.. Native text in SetupConsent; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ui/phone/GuidedAdapterSetup.kt",
-      "definition_id": "a4980cc11114",
+      "definition_id": "50e5b8296332",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -1964,6 +1977,97 @@
       "mounted": false,
       "source": "ui/phone/GuidedAdapterSetup.kt",
       "definition_id": "4f30ee1bd6b7",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/phone/resetadaptersetupdialog/reset-adapter-setup~5207fcbdb30a",
+      "name": "Reset adapter setup?",
+      "type": "definition",
+      "widget_type": "page",
+      "description": "Reset adapter setup?. Native page in ResetAdapterSetupDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/GuidedAdapterSetup.kt",
+      "definition_id": "5207fcbdb30a",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/phone/resetadaptersetupdialog/reset-adapter-setup~56841e3fc999",
+      "name": "Reset adapter setup?",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Reset adapter setup?. Native text in ResetAdapterSetupDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/GuidedAdapterSetup.kt",
+      "definition_id": "56841e3fc999",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/phone/resetadaptersetupdialog/clear-the-last-check-and-remove-any-applied-connection-fix-your-saved-~b40d17d8eb5f",
+      "name": "Clear the last check and remove any applied connection fix. Your saved profile, Android pairing and vehicle readings are kept.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Clear the last check and remove any applied connection fix. Your saved profile, Android pairing and vehicle readings are kept.. Native text in ResetAdapterSetupDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/GuidedAdapterSetup.kt",
+      "definition_id": "b40d17d8eb5f",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/phone/resetadaptersetupdialog/reset-setup~3acd75b5f464",
+      "name": "Reset setup",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Reset setup. Native button in ResetAdapterSetupDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/GuidedAdapterSetup.kt",
+      "definition_id": "3acd75b5f464",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/phone/resetadaptersetupdialog/reset-setup~606e467a569f",
+      "name": "Reset setup",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Reset setup. Native text in ResetAdapterSetupDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/GuidedAdapterSetup.kt",
+      "definition_id": "606e467a569f",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/phone/resetadaptersetupdialog/cancel~8ff81715dd6f",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in ResetAdapterSetupDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/GuidedAdapterSetup.kt",
+      "definition_id": "8ff81715dd6f",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/phone/resetadaptersetupdialog/cancel~167d9b35402d",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Cancel. Native text in ResetAdapterSetupDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/GuidedAdapterSetup.kt",
+      "definition_id": "167d9b35402d",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -2861,6 +2965,19 @@
       "mounted": false,
       "source": "ui/phone/ObdDongleSetup.kt",
       "definition_id": "4ccbd1383562",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/phone/obddonglesetup/reset-adapter-setup~9f88469bec9d",
+      "name": "Reset adapter setup",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Reset adapter setup. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/phone/ObdDongleSetup.kt",
+      "definition_id": "9f88469bec9d",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -9404,15 +9521,15 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/adapter/registered/definitions/phone/workshopadapters/register-adapter~63c69a809c93",
-      "name": "Register adapter",
+      "path": "/diagnostics/adapter/registered/definitions/phone/workshopadapters/add-adapter~6e422e56ca41",
+      "name": "Add adapter",
       "type": "definition",
       "widget_type": "button",
       "description": "Choose the connection type for a new adapter.",
       "open_path": "/diagnostics/adapter/registered",
       "mounted": false,
       "source": "ui/phone/WorkshopAdapters.kt",
-      "definition_id": "63c69a809c93",
+      "definition_id": "6e422e56ca41",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -9430,15 +9547,15 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/adapter/registered/definitions/phone/workshopadapters/no-registered-adapters~9876a863cfdb",
-      "name": "No registered adapters",
+      "path": "/diagnostics/adapter/registered/definitions/phone/workshopadapters/add-adapter~e15b0a88e8b2",
+      "name": "Add adapter",
       "type": "definition",
-      "widget_type": "text",
-      "description": "No registered adapters. Native text in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
+      "widget_type": "button",
+      "description": "Add adapter. Native button in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter/registered",
       "mounted": false,
       "source": "ui/phone/WorkshopAdapters.kt",
-      "definition_id": "9876a863cfdb",
+      "definition_id": "e15b0a88e8b2",
       "availability": "WORKSHOP_ONLY",
       "family": "phone"
     },
@@ -10990,6 +11107,19 @@
       "family": "tablet"
     },
     {
+      "path": "/diagnostics/adapter/definitions/tablet/guidedadaptersetup/reset-adapter-setup~466340ac967c",
+      "name": "Reset adapter setup",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Reset adapter setup. Native button in GuidedAdapterSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/GuidedAdapterSetup.kt",
+      "definition_id": "466340ac967c",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
       "path": "/diagnostics/adapter/definitions/tablet/guidedadaptersetup/stop~3bb3a7dda3e9",
       "name": "Stop",
       "type": "definition",
@@ -11042,15 +11172,15 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/adapter/definitions/tablet/setupconsent/garageaid-will-run-a-read-only-vehicle-check-if-it-finds-a-problem-it-~a4980cc11114",
-      "name": "GarageAid will run a read-only vehicle check. If it finds a problem it can investigate, it will send adapter diagnostics to your private GarageAid account, then test and apply a verified fix.",
+      "path": "/diagnostics/adapter/definitions/tablet/setupconsent/garageaid-runs-a-read-only-vehicle-check-if-a-repair-is-possible-it-se~50e5b8296332",
+      "name": "GarageAid runs a read-only vehicle check. If a repair is possible, it sends adapter diagnostics to your private GarageAid account, then tests the fix before applying it.",
       "type": "definition",
       "widget_type": "text",
-      "description": "GarageAid will run a read-only vehicle check. If it finds a problem it can investigate, it will send adapter diagnostics to your private GarageAid account, then test and apply a verified fix.. Native text in SetupConsent; inspect the mounted page for its current state and exact instance.",
+      "description": "GarageAid runs a read-only vehicle check. If a repair is possible, it sends adapter diagnostics to your private GarageAid account, then tests the fix before applying it.. Native text in SetupConsent; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ui/tablet/GuidedAdapterSetup.kt",
-      "definition_id": "a4980cc11114",
+      "definition_id": "50e5b8296332",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -11077,6 +11207,97 @@
       "mounted": false,
       "source": "ui/tablet/GuidedAdapterSetup.kt",
       "definition_id": "4f30ee1bd6b7",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/tablet/resetadaptersetupdialog/reset-adapter-setup~5207fcbdb30a",
+      "name": "Reset adapter setup?",
+      "type": "definition",
+      "widget_type": "page",
+      "description": "Reset adapter setup?. Native page in ResetAdapterSetupDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/GuidedAdapterSetup.kt",
+      "definition_id": "5207fcbdb30a",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/tablet/resetadaptersetupdialog/reset-adapter-setup~56841e3fc999",
+      "name": "Reset adapter setup?",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Reset adapter setup?. Native text in ResetAdapterSetupDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/GuidedAdapterSetup.kt",
+      "definition_id": "56841e3fc999",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/tablet/resetadaptersetupdialog/clear-the-last-check-and-remove-any-applied-connection-fix-your-saved-~b40d17d8eb5f",
+      "name": "Clear the last check and remove any applied connection fix. Your saved profile, Android pairing and vehicle readings are kept.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Clear the last check and remove any applied connection fix. Your saved profile, Android pairing and vehicle readings are kept.. Native text in ResetAdapterSetupDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/GuidedAdapterSetup.kt",
+      "definition_id": "b40d17d8eb5f",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/tablet/resetadaptersetupdialog/reset-setup~3acd75b5f464",
+      "name": "Reset setup",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Reset setup. Native button in ResetAdapterSetupDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/GuidedAdapterSetup.kt",
+      "definition_id": "3acd75b5f464",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/tablet/resetadaptersetupdialog/reset-setup~606e467a569f",
+      "name": "Reset setup",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Reset setup. Native text in ResetAdapterSetupDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/GuidedAdapterSetup.kt",
+      "definition_id": "606e467a569f",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/tablet/resetadaptersetupdialog/cancel~8ff81715dd6f",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Cancel. Native button in ResetAdapterSetupDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/GuidedAdapterSetup.kt",
+      "definition_id": "8ff81715dd6f",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/tablet/resetadaptersetupdialog/cancel~167d9b35402d",
+      "name": "Cancel",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Cancel. Native text in ResetAdapterSetupDialog; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/GuidedAdapterSetup.kt",
+      "definition_id": "167d9b35402d",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -11896,6 +12117,19 @@
       "mounted": false,
       "source": "ui/tablet/ObdDongleSetup.kt",
       "definition_id": "4ccbd1383562",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/definitions/tablet/obddonglesetup/reset-adapter-setup~9f88469bec9d",
+      "name": "Reset adapter setup",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Reset adapter setup. Native button in ObdDongleSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter",
+      "mounted": false,
+      "source": "ui/tablet/ObdDongleSetup.kt",
+      "definition_id": "9f88469bec9d",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -18140,15 +18374,15 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/adapter/registered/definitions/tablet/workshopadapters/register-adapter~63c69a809c93",
-      "name": "Register adapter",
+      "path": "/diagnostics/adapter/registered/definitions/tablet/workshopadapters/add-adapter~6e422e56ca41",
+      "name": "Add adapter",
       "type": "definition",
       "widget_type": "button",
       "description": "Choose the connection type for a new adapter.",
       "open_path": "/diagnostics/adapter/registered",
       "mounted": false,
       "source": "ui/tablet/WorkshopAdapters.kt",
-      "definition_id": "63c69a809c93",
+      "definition_id": "6e422e56ca41",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },
@@ -18166,15 +18400,15 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/adapter/registered/definitions/tablet/workshopadapters/no-registered-adapters~9876a863cfdb",
-      "name": "No registered adapters",
+      "path": "/diagnostics/adapter/registered/definitions/tablet/workshopadapters/add-adapter~e15b0a88e8b2",
+      "name": "Add adapter",
       "type": "definition",
-      "widget_type": "text",
-      "description": "No registered adapters. Native text in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
+      "widget_type": "button",
+      "description": "Add adapter. Native button in WorkshopAdapters; inspect the mounted page for its current state and exact instance.",
       "open_path": "/diagnostics/adapter/registered",
       "mounted": false,
       "source": "ui/tablet/WorkshopAdapters.kt",
-      "definition_id": "9876a863cfdb",
+      "definition_id": "e15b0a88e8b2",
       "availability": "WORKSHOP_ONLY",
       "family": "tablet"
     },

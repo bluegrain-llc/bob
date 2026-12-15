@@ -258,7 +258,7 @@ class GarageAidPreferences(private val context: Context) {
             check(edit.putString("app_view:$accountKey", value?.name)
                 .putLong("app_view_revision:$accountKey", appViewRevision + 1).commit())
             AppViewPolicy.changed()
-            releasePreviousAdapter(currentAdapterSettings())
+            PhoneObdLink.clearSelection(context, accountKey)
         }
     internal var aiAccess: Boolean
         get() = data.getBoolean("ai_access:$accountKey", false)
@@ -366,9 +366,6 @@ class GarageAidPreferences(private val context: Context) {
         else restored.copy(transport = active.transport, address = active.address, host = active.host, port = active.port,
             baud = active.baud, adapter = restored.receipt?.adapter.orEmpty(), receipt = null)
     }
-    private fun releasePreviousAdapter(settings: DongleDraft) {
-        PhoneObdLink.releaseIfChanged(accountKey, if (settings.bluetooth) settings.address else "")
-    }
     private fun writeAdapterSettings(edit: android.content.SharedPreferences.Editor, settings: DongleDraft) {
         edit.putString("obd_transport", settings.transport).putString("obd_bluetooth_address", settings.address)
             .putString("obd_host", settings.host).putInt("obd_port", settings.port.toIntOrNull() ?: 35000)
@@ -381,11 +378,14 @@ class GarageAidPreferences(private val context: Context) {
         } else edit.putString("obd_personal:$accountKey", settings.json().toString())
     }
     internal fun applyObdConnection(settings: DongleDraft) {
+        val previous = currentAdapterSettings()
         val edit = data.edit()
         writeAdapterSettings(edit, settings)
         retainAdapterSettings(edit, settings)
         check(edit.commit())
-        releasePreviousAdapter(settings)
+        if (previous.target != settings.target || previous.usbSelected != settings.usbSelected) {
+            PhoneObdLink.clearSelection(context, accountKey)
+        }
     }
     internal fun migrateWorkshopAdapter() {
         if (appView != AppView.WORKSHOP || data.contains("obd_adapters:$accountKey")) return
@@ -428,7 +428,7 @@ class GarageAidPreferences(private val context: Context) {
             .putString("obd_adapter:$accountKey", id)
         writeAdapterSettings(edit, fresh)
         check(edit.commit())
-        releasePreviousAdapter(fresh)
+        PhoneObdLink.clearSelection(context, accountKey)
         return id
     }
     internal fun renameWorkshopAdapter(id: String, name: String) {
@@ -451,24 +451,24 @@ class GarageAidPreferences(private val context: Context) {
         edit.putString("obd_adapter:$accountKey", id)
         writeAdapterSettings(edit, target.settings.copy(wifiAcknowledged = false, page = DonglePage.OVERVIEW, backStack = emptyList(), status = "", error = false))
         check(edit.commit())
-        releasePreviousAdapter(target.settings)
+        PhoneObdLink.clearSelection(context, accountKey)
     }
     internal fun removeWorkshopAdapter(id: String) {
         check(appView == AppView.WORKSHOP)
         check(!ObdMonitoringService.sourceBusy) { "Stop the active vehicle recording before removing an adapter." }
-        check(currentAdapterSettings().usbPending == null) {
+        val remaining = workshopAdapters.filterNot { it.id == id }
+        val active = selectedWorkshopAdapter == id
+        check(!active || currentAdapterSettings().usbPending == null) {
             "Finish or dismiss the Android USB prompt, then check USB access before deleting this registration."
         }
-        check(selectedWorkshopAdapter == id)
-        val rows = workshopAdapters.filterNot { it.id == id }
-        val fresh = DongleDraft()
-        val edit = data.edit().putString("obd_adapters:$accountKey", org.json.JSONArray(rows.map { it.json() }).toString())
-            .remove("obd_adapter:$accountKey")
-        // An outstanding Android pairing request is device-scoped. Keep it for reconciliation even
-        // if the Workshop registration is deleted so adding the same device cannot replay it.
-        writeAdapterSettings(edit, fresh)
+        val edit = data.edit().putString("obd_adapters:$accountKey", org.json.JSONArray(remaining.map { it.json() }).toString())
+        if (active) {
+            edit.remove("obd_adapter:$accountKey")
+            // Pairing stays device-scoped so registering the same device cannot replay an Android prompt.
+            writeAdapterSettings(edit, DongleDraft())
+        }
         check(edit.commit())
-        releasePreviousAdapter(fresh)
+        if (active) PhoneObdLink.clearSelection(context, accountKey)
     }
     var obdTransport: String
         get() = data.getString("obd_transport", "tcp")?.takeIf { value -> DongleTransport.available.any { it.id == value } } ?: "tcp"

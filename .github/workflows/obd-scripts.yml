@@ -58,7 +58,7 @@ jobs:
   device:
     needs: scope
     if: needs.scope.outputs.run-device == 'true'
-    name: Isolated script host / API ${{ matrix.api }} / shard ${{ matrix.shard }}
+    name: ${{ matrix.family && format('Guided adapter setup / {0}', matrix.family) || format('Isolated script host / API {0} / shard {1}', matrix.api, matrix.shard) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -66,6 +66,15 @@ jobs:
       matrix:
         api: [30, 36]
         shard: [0, 1]
+        include:
+          - api: 30
+            shard: guided
+            family: phone
+            profile: pixel_2
+          - api: 36
+            shard: guided
+            family: tablet
+            profile: pixel_tablet
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -103,6 +112,7 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "${packages[@]}"
           fi
       - name: Exercise the actual isolated service and atomic update store
+        if: '!matrix.family'
         uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
         with:
           api-level: ${{ matrix.api }}
@@ -117,6 +127,31 @@ jobs:
             -Pandroid.testInstrumentationRunnerArguments.numShards=2
             -Pandroid.testInstrumentationRunnerArguments.shardIndex=${{ matrix.shard }}
             --max-workers=2 --console=plain
+      - name: Exercise guided check, retry, reset and Workshop adapter management
+        if: matrix.family
+        uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: ${{ matrix.profile }}
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: >-
+            android/gradlew -p android :app:connectedDebugAndroidTest
+            -PgarageaidObdQualification=true -PgarageaidObdScripts=true
+            -Pandroid.enableAdditionalTestOutput=true
+            -Pandroid.testInstrumentationRunnerArguments.dongleVariant=${{ matrix.family }} -Pandroid.testInstrumentationRunnerArguments.nativeUiFamily=${{ matrix.family }} "-Pandroid.testInstrumentationRunnerArguments.class=com.bluegrain.garageaid.ObdSetupDeviceTest#guidedSetupLayoutPersonal,com.bluegrain.garageaid.ObdSetupDeviceTest#guidedSetupLayoutWorkshop,com.bluegrain.garageaid.ObdSetupDeviceTest#guidedAdapterSetupPersonal,com.bluegrain.garageaid.ObdSetupDeviceTest#guidedAdapterSetupWorkshop,com.bluegrain.garageaid.ObdSetupDeviceTest#recoveredAdapterCompletesGuidedSetupPersonal,com.bluegrain.garageaid.ObdSetupDeviceTest#recoveredAdapterCompletesGuidedSetupWorkshop,com.bluegrain.garageaid.ObdSetupDeviceTest#workshopRegistersTwoAdaptersAndRestoresThemAfterRestart" --max-workers=2 --console=plain
+      - name: Retain guided setup captures
+        if: matrix.family
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: obd-guided-setup-${{ matrix.family }}
+          path: |
+            android/app/build/outputs/connected_android_test_additional_output/**/dongle-*-guided-*.png
+            android/app/build/outputs/connected_android_test_additional_output/**/dongle-*-workshop-*.png
+          if-no-files-found: error
+          retention-days: 7
       - name: Retain device reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -42,6 +43,24 @@ internal fun GuidedAdapterSetup(
     val recording = monitoring != null || starting != null
     val free = connection.busy.isBlank() && !controller.busy && !recording
     val action = view.action
+    var resetting by rememberSaveable(selected.getString("adapter_sha256")) { mutableStateOf(false) }
+    var resetError by remember(controller) { mutableStateOf("") }
+    if (resetting) ResetAdapterSetupDialog(onDismiss = { resetting = false }) {
+        resetting = false
+        resetError = ""
+        runCatching { controller.reset(connection) }
+            .onFailure { resetError = it.message ?: "Could not reset adapter setup. Try again." }
+    }
+    val savedCheck: @Composable () -> Unit = {
+        if (controller.run != null) {
+            DongleDisclosure("Check details") {
+                view.rows.forEach { row -> ChecklistRow(row) }
+            }
+            EditorAction({ resetting = true }, enabled = free,
+                label = "Reset adapter setup", text = "Reset adapter setup", style = EditorActionStyle.Destructive)
+        }
+        if (resetError.isNotBlank()) DongleNote(resetError, true)
+    }
     val actions: @Composable () -> Unit = {
         when {
             action == SetupAction.STOP -> TextButton(onClick = controller::stop, Modifier.heightIn(min = 48.dp)) { Text("Stop") }
@@ -65,13 +84,10 @@ internal fun GuidedAdapterSetup(
             },
         ) {
             SetupIdentity(label, transport)
-            view.rows.forEachIndexed { index, row ->
-                ChecklistRow(row, current = index == view.current) {
-                    SetupDetail(view, controller)
-                    if (index == 0 && controller.blocked != null) accessControl()
-                    if (recording) Text("Stop the active vehicle recording in Metrics before checking the adapter.")
-                }
-            }
+            SetupDetail(view, controller)
+            if (view.current == 0 && controller.blocked != null) accessControl()
+            if (recording) Text("Stop the active vehicle recording in Metrics before checking the adapter.")
+            savedCheck()
             SetupDisclosure()
         }
     }
@@ -93,22 +109,21 @@ private fun SetupIdentity(label: String, transport: String) {
 }
 
 @Composable
-private fun ChecklistRow(row: SetupRow, current: Boolean, detail: @Composable () -> Unit = {}) {
+private fun ChecklistRow(row: SetupRow) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        color = if (current) colors.surfaceContainer else colors.surfaceContainerLowest,
+        color = colors.surfaceContainerLowest,
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GarageAidIcon(row.icon, modifier = Modifier.size(24.dp), tint = if (current) colors.primary else colors.onSurfaceVariant)
+                GarageAidIcon(row.icon, modifier = Modifier.size(24.dp), tint = colors.onSurfaceVariant)
                 Column(Modifier.weight(1f)) {
                     Text(row.title, style = MaterialTheme.typography.titleSmall)
                     Text(row.status, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 }
             }
-            if (current) detail()
         }
     }
 }
@@ -126,7 +141,7 @@ private fun SetupDetail(view: SetupView, controller: ObdSetupController) {
 
 @Composable
 private fun SetupConsent() {
-    Text("GarageAid will run a read-only vehicle check. If it finds a problem it can investigate, it will send adapter diagnostics to your private GarageAid account, then test and apply a verified fix.",
+    Text("GarageAid runs a read-only vehicle check. If a repair is possible, it sends adapter diagnostics to your private GarageAid account, then tests the fix before applying it.",
         style = MaterialTheme.typography.bodyMedium)
 }
 
@@ -153,4 +168,18 @@ internal fun rememberObdSetupController(prefs: GarageAidPreferences, connection:
         onDispose { registration.close() }
     }
     return controller
+}
+
+@Composable
+internal fun ResetAdapterSetupDialog(onDismiss: () -> Unit, onReset: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Reset adapter setup?") },
+        text = { Text("Clear the last check and remove any applied connection fix. Your saved profile, Android pairing and vehicle readings are kept.") },
+        confirmButton = {
+            TextButton(onClick = onReset, colors = ButtonDefaults.textButtonColors(
+                contentColor = MaterialTheme.colorScheme.error)) { Text("Reset setup") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

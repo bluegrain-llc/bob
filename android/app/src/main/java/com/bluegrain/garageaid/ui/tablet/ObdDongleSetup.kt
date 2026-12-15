@@ -365,6 +365,9 @@ import androidx.compose.ui.unit.Dp
         dismissButton = { TextButton(onClick = { nameEdit = null }) { Text("Cancel") } },
     )
     var removing by remember(registration?.id) { mutableStateOf(false) }
+    val resetTarget = if (BuildConfig.OBD_TRIALS_ENABLED && d.page == DonglePage.DETAILS &&
+        guidedAdapterReportExists(context, prefs, connection)) guidedTarget().getString("adapter_sha256") else null
+    var requestedReset by rememberSaveable { mutableStateOf<String?>(null) }
     val recording by ObdMonitoringService.active.collectAsState()
     val starting by ObdMonitoringService.starting.collectAsState()
     val canChange = available && recording == null && starting == null
@@ -377,6 +380,12 @@ import androidx.compose.ui.unit.Dp
         runCatching { prefs.removeWorkshopAdapter(registration.id) }
             .onSuccess { onRegistrationRemoved() }
             .onFailure { connection.message(it.message ?: "Could not delete the registration. Try again.", true) }
+    }
+
+    if (resetTarget != null && requestedReset == resetTarget) ResetAdapterSetupDialog(onDismiss = { requestedReset = null }) {
+        requestedReset = null
+        runCatching { connection.resetSetup(resetTarget) }
+            .onFailure { connection.message(it.message ?: "Could not reset adapter setup. Try again.", true) }
     }
 
     @Composable fun BluetoothRecovery(issue: AdapterIssue) {
@@ -647,6 +656,11 @@ import androidx.compose.ui.unit.Dp
             }
             if (validation.isNotBlank()) Text(validation, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             if (d.error && d.status.isNotBlank()) DongleNote(d.status, error = true)
+            if (resetTarget != null) {
+                HorizontalDivider()
+                EditorAction({ requestedReset = resetTarget }, enabled = canChange,
+                    label = "Reset adapter setup", text = "Reset adapter setup", style = EditorActionStyle.Destructive)
+            }
             if (registration != null) {
                 HorizontalDivider()
                 EditorAction({ removing = true }, enabled = canChange,

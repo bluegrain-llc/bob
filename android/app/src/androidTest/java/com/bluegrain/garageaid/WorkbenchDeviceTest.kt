@@ -236,7 +236,7 @@ class WorkbenchDeviceTest {
 
         tap("Delete registration for Lift adapter")
         tap("Delete")
-        node(By.desc("Register adapter"))
+        node(By.desc("Add adapter"))
         assertEquals(listOf(retained), prefs.workshopAdapters.map { it.id })
     }
 

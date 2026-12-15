@@ -17,6 +17,7 @@ internal object PhoneObdLink {
 
     @Synchronized
     fun begin(target: PhoneBluetoothTarget, job: Job?): Observation {
+        job?.ensureActive()
         return Observation(target, job).also {
             live = it
             it.report(ActivityPhase.CONNECTING)
@@ -61,6 +62,15 @@ internal object PhoneObdLink {
     }
 
     @Synchronized
+    fun clearSelection(context: Context, account: String) {
+        val released = idleTarget?.takeIf { it.account == account }
+        val observation = live?.takeIf { it.target === released }
+        if (observation != null) live = null
+        if (released != null) idle?.cancel()
+        PhoneActivities.clear(context, account, PhoneActivity.BLUETOOTH, observation?.id)
+    }
+
+    @Synchronized
     fun disconnect(account: String, id: String) {
         live?.takeIf { it.target.account == account && it.id == id }?.job?.cancel()
     }
@@ -70,8 +80,12 @@ internal object PhoneObdLink {
 
     internal class Observation(val target: PhoneBluetoothTarget, val job: Job?) {
         val id = UUID.randomUUID().toString()
-        fun report(phase: ActivityPhase) =
+        private fun publish(phase: ActivityPhase) =
             PhoneActivities.report(target.context, target.account, PhoneActivity.BLUETOOTH, id, phase)
+
+        fun report(phase: ActivityPhase) = synchronized(PhoneObdLink) {
+            if (live === this) publish(phase)
+        }
 
         fun connected() = report(ActivityPhase.CONNECTED)
 
@@ -83,7 +97,7 @@ internal object PhoneObdLink {
                 connected || cancelled -> ActivityPhase.DISCONNECTED
                 else -> ActivityPhase.FAILED
             }
-            report(phase)
+            publish(phase)
         }
     }
 }

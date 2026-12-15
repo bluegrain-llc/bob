@@ -51,6 +51,9 @@ internal class ObdReportStore(private val directory: File) {
     fun setupReport(id: String): JSONObject? = load("$id.json")
     fun setupRun(adapter: String): JSONObject? = load("run-$adapter")
     fun saveSetupRun(adapter: String, run: JSONObject) = save("run-$adapter", run, immutable = false)
+    fun clearSetupRun(adapter: String) {
+        Files.deleteIfExists(file("run-$adapter").toPath())
+    }
     fun receipt(id: String): JSONObject? = load("$id.receipt")
     fun investigation(id: String): JSONObject? = load("$id.investigation")
     fun saveInvestigation(id: String, detail: JSONObject) {
