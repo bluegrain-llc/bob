@@ -114,7 +114,7 @@
     {
       "source": "ui/phone/ObdVehicleSetup.kt",
       "page": "/diagnostics/adapter/vehicle-setup",
-      "widgets": 29
+      "widgets": 32
     },
     {
       "source": "ui/phone/PhoneActivityUi.kt",
@@ -299,7 +299,7 @@
     {
       "source": "ui/tablet/ObdVehicleSetup.kt",
       "page": "/diagnostics/adapter/vehicle-setup",
-      "widgets": 29
+      "widgets": 32
     },
     {
       "source": "ui/tablet/RecordList.kt",
@@ -5608,6 +5608,19 @@
       "family": "phone"
     },
     {
+      "path": "/diagnostics/adapter/vehicle-setup/definitions/phone/obdvehiclesetup/these-results-won-t-be-saved-to-a-car~315b6d61a067",
+      "name": "These results won’t be saved to a car.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "These results won’t be saved to a car.. Native text in ObdVehicleSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/vehicle-setup",
+      "mounted": false,
+      "source": "ui/phone/ObdVehicleSetup.kt",
+      "definition_id": "315b6d61a067",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
       "path": "/diagnostics/adapter/vehicle-setup/definitions/phone/obdvehiclesetup/the-vehicle-replied-but-did-not-advertise-a-live-reading-garageaid-rec~5020e875c6e7",
       "name": "The vehicle replied, but did not advertise a live reading GarageAid recognizes.",
       "type": "definition",
@@ -5630,6 +5643,32 @@
       "mounted": false,
       "source": "ui/phone/ObdVehicleSetup.kt",
       "definition_id": "43a7bf01fd04",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/vehicle-setup/definitions/phone/obdvehiclesetup/skip-vin~19a0cb2f206c",
+      "name": "Skip VIN",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Review supported readings without linking them to a saved car.",
+      "open_path": "/diagnostics/adapter/vehicle-setup",
+      "mounted": false,
+      "source": "ui/phone/ObdVehicleSetup.kt",
+      "definition_id": "19a0cb2f206c",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/diagnostics/adapter/vehicle-setup/definitions/phone/obdvehiclesetup/skip-vin~68b7bf6e10bb",
+      "name": "Skip VIN",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Skip VIN. Native text in ObdVehicleSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/vehicle-setup",
+      "mounted": false,
+      "source": "ui/phone/ObdVehicleSetup.kt",
+      "definition_id": "68b7bf6e10bb",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -14604,6 +14643,19 @@
       "family": "tablet"
     },
     {
+      "path": "/diagnostics/adapter/vehicle-setup/definitions/tablet/obdvehiclesetup/these-results-won-t-be-saved-to-a-car~315b6d61a067",
+      "name": "These results won’t be saved to a car.",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "These results won’t be saved to a car.. Native text in ObdVehicleSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/vehicle-setup",
+      "mounted": false,
+      "source": "ui/tablet/ObdVehicleSetup.kt",
+      "definition_id": "315b6d61a067",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
       "path": "/diagnostics/adapter/vehicle-setup/definitions/tablet/obdvehiclesetup/the-vehicle-replied-but-did-not-advertise-a-live-reading-garageaid-rec~5020e875c6e7",
       "name": "The vehicle replied, but did not advertise a live reading GarageAid recognizes.",
       "type": "definition",
@@ -14626,6 +14678,32 @@
       "mounted": false,
       "source": "ui/tablet/ObdVehicleSetup.kt",
       "definition_id": "43a7bf01fd04",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/vehicle-setup/definitions/tablet/obdvehiclesetup/skip-vin~19a0cb2f206c",
+      "name": "Skip VIN",
+      "type": "definition",
+      "widget_type": "button",
+      "description": "Review supported readings without linking them to a saved car.",
+      "open_path": "/diagnostics/adapter/vehicle-setup",
+      "mounted": false,
+      "source": "ui/tablet/ObdVehicleSetup.kt",
+      "definition_id": "19a0cb2f206c",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/diagnostics/adapter/vehicle-setup/definitions/tablet/obdvehiclesetup/skip-vin~68b7bf6e10bb",
+      "name": "Skip VIN",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Skip VIN. Native text in ObdVehicleSetup; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/diagnostics/adapter/vehicle-setup",
+      "mounted": false,
+      "source": "ui/tablet/ObdVehicleSetup.kt",
+      "definition_id": "68b7bf6e10bb",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
