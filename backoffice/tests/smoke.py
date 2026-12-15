@@ -112,6 +112,12 @@ def prepare(env):
     workspace = request("/api/workspace", actor="staff")
     assert any(item["mode"] == "API only" and item["status"] == "inactive"
                for item in workspace["sources"].values())
+    toyota = workspace["sources"]["toyota"]
+    assert toyota["mode"] == "Reference only" and toyota["status"] == "inactive"
+    for permission in ("procedure_file", "procedure_api", "retain_raw", "retain_derived", "publish", "ai"):
+        assert toyota[permission] is False, permission
+    assert "repair_routes" not in toyota
+    assert "procedure_connector" not in toyota and "repair_connector_configured" not in toyota
     assert workspace["ai_configured"]
     vehicle = request("/api/vehicles", actor="staff", body={
         "id": "", "year": "2025", "make": "Fixture", "model": "Model " + RUN_ID[:8],
