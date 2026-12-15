@@ -3,8 +3,27 @@
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+from pathlib import Path
 from threading import Thread
 from urllib.parse import parse_qs, unquote, urlsplit
+
+
+TECRMI_MANUAL_PATH = "/tecrmi-manual"
+TECRMI_MANUAL_FIXTURE = Path(__file__).parent / "fixtures" / "tecrmi-manuals.json"
+
+
+def tecrmi_manual_payload(response_number):
+    fixture = json.loads(TECRMI_MANUAL_FIXTURE.read_text())
+    selected, = (
+        row for row in fixture["manual_html"]
+        if (row["type_id"], row["country_code"], row["language_code"], row["manual_id"])
+        == (71021, "US", "en", 6031)
+    )
+    heading = "Fixture cover procedure</h1>"
+    html = selected["html"]
+    assert html.count(heading) == 1
+    html = html.replace(heading, f"Fixture cover procedure (response {response_number})</h1>", 1)
+    return {"manual_id": selected["manual_id"], "html": html}
 
 
 @contextmanager
@@ -12,6 +31,7 @@ def source_api_fixture(repairs, gemini_requests, storage_controls):
     objects = {}
     calls = {}
     generations = {}
+    storage_requests = []
     bucket_prefixes = {"fixture-raw-replacement": "replacement/", "fixture-raw-third": "third/"}
 
     def storage_name(url, name):
@@ -52,6 +72,15 @@ def source_api_fixture(repairs, gemini_requests, storage_controls):
                     return self.send(200, {"error": "Invalid coverage"})
                 cache_control = {"Montero": "max-age=1", "No store fixture": "no-store"}.get(model)
                 return self.send(200, {"records": [{"model": model, "call": calls[model]}]}, cache_control)
+            if url.path == TECRMI_MANUAL_PATH:
+                assert self.headers["Authorization"] == "Bearer fixture-tecrmi-key"
+                assert parse_qs(url.query) == {
+                    "make": ["Fixture Mobility"], "model": ["Atlas Fixture"],
+                    "modelYear": ["2024"], "market": ["United States"],
+                    "configuration": ["RMI-FIXTURE-A"],
+                }
+                calls[TECRMI_MANUAL_PATH] = calls.get(TECRMI_MANUAL_PATH, 0) + 1
+                return self.send(200, {"manual": tecrmi_manual_payload(calls[TECRMI_MANUAL_PATH])}, "max-age=3600")
             if url.path in {"/repair", "/repair-alternate"}:
                 assert self.headers["Authorization"] == "Bearer fixture-repair-key"
                 fields = parse_qs(url.query)
@@ -72,6 +101,7 @@ def source_api_fixture(repairs, gemini_requests, storage_controls):
                     headers["entered"].set()
                     assert headers["release"].wait(12), "Test did not release the repair response headers"
                 return self.send(200, reply.get("raw", reply["document"]), reply.get("cache_control"), reply)
+            storage_requests.append(("GET", self.path))
             name = unquote(url.path.split("/o/", 1)[1])
             assert self.headers["Authorization"] == "Bearer local-storage-fixture"
             name = storage_name(url, name)
@@ -92,6 +122,7 @@ def source_api_fixture(repairs, gemini_requests, storage_controls):
                 gemini_requests.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
                 text = json.dumps({"stages": ["recalls"]})
                 return self.send(200, {"candidates": [{"content": {"parts": [{"text": text}]}}]})
+            storage_requests.append(("POST", self.path))
             assert url.path in {
                 "/upload/storage/v1/b/fixture-api-cache/o",
                 "/upload/storage/v1/b/fixture-raw/o",
@@ -119,6 +150,7 @@ def source_api_fixture(repairs, gemini_requests, storage_controls):
             self.send(200, {"generation": str(generations[name])})
 
         def do_DELETE(self):
+            storage_requests.append(("DELETE", self.path))
             name = unquote(urlsplit(self.path).path.split("/o/", 1)[1])
             self.send(204 if objects.pop(name, None) is not None else 404)
 
@@ -127,7 +159,7 @@ def source_api_fixture(repairs, gemini_requests, storage_controls):
     thread.start()
     try:
         origin = f"http://127.0.0.1:{server.server_port}"
-        yield origin, objects, calls
+        yield origin, objects, calls, storage_requests
     finally:
         server.shutdown()
         thread.join()

@@ -12,7 +12,7 @@ use axum::{
 };
 use garageaid_backoffice::procedure::{
     self, ApplicabilityMatch, Delivery, MAX_PROCEDURE_JSON_BYTES, ProviderProcedure,
-    RegisteredSource, VehicleVariant,
+    RegisteredSource, StorageDecodeError, VehicleVariant,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -362,31 +362,15 @@ fn operation_code(operation: &str) -> Option<String> {
 }
 
 fn decode(bytes: &[u8]) -> WebResult<ProviderProcedure> {
-    let document = procedure::decode_json(bytes).map_err(|_| {
-        Error::bad(
+    procedure::decode_json_for_storage(bytes).map_err(|error| match error {
+        StorageDecodeError::InvalidJson(_) => Error::bad(
             "Use a valid repair procedure JSON file or API response within the allowed size.",
-        )
-    })?;
-    // PostgreSQL JSONB cannot represent NUL in strings or field names.
-    if bytes.windows(6).any(|window| window == br"\u0000")
-        && has_nul(&serde_json::to_value(&document).map_err(Error::data)?)
-    {
-        return Err(Error::bad(
+        ),
+        StorageDecodeError::Serialize(error) => Error::data(error),
+        StorageDecodeError::NullCharacter => Error::bad(
             "The repair document contains a null character. Request a corrected file or response.",
-        ));
-    }
-    Ok(document)
-}
-
-fn has_nul(value: &Value) -> bool {
-    match value {
-        Value::String(text) => text.contains('\0'),
-        Value::Array(list) => list.iter().any(has_nul),
-        Value::Object(map) => map
-            .iter()
-            .any(|(key, value)| key.contains('\0') || has_nul(value)),
-        _ => false,
-    }
+        ),
+    })
 }
 
 struct Context<'a> {
