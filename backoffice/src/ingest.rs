@@ -284,8 +284,8 @@ async fn tick(s: &Shared) -> WebResult<()> {
     let vehicle: String = row.get(1);
     let stage: String = row.get(2);
     let input: Value = row.get(3);
-    if stage == crate::repair_import::STAGE && input.get("repair_import").is_some() {
-        return crate::repair_import::run_job(s, &run, &lease, &vehicle, &input).await;
+    if input.get("repair_import").is_some() {
+        return crate::repair_import::run_job(s, &run, &lease, &vehicle, &stage, &input).await;
     }
     let outcome = collect(s, &vehicle, &stage, &input).await;
     let (status, result) = match outcome {

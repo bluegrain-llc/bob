@@ -47,7 +47,7 @@ const button = (text, action, options={}) => '<button type="button" class="butto
 let sources = {};
 const state = {
   page:"vehicles", vehicle:null, stage:"wiring", filter:"all", inspectMobile:false,
-  vehicles:[], runs:[], staff:null, local:false, ai:false, raw:false, repairUploadLimit:0,
+  vehicles:[], runs:[], staff:null, local:false, ai:false, raw:false, repairUploadLimit:0, documentUploadLimit:0,
   listQuery:"", type:"all", sourceFilter:"all", onlyVehicle:"", progress:null, progressError:""
 };
 let toastTimer;
@@ -171,6 +171,7 @@ async function refresh() {
   state.ai=data.ai_configured;
   state.raw=data.raw_configured;
   state.repairUploadLimit=data.repair_upload_limit;
+  state.documentUploadLimit=data.document_upload_limit;
   if(!vehicle()) {
     state.onlyVehicle="";
     if(state.page==="detail") state.page="vehicles";
@@ -260,7 +261,7 @@ function sourceItem(key) {
 }
 
 function repairSources(stage) {
-  return stage.id==="procedures" ? stage.sources.filter(id=>{
+  return stage.can_import ? stage.sources.filter(id=>{
     const routes=sources[id]?.repair_routes;
     return routes?.file || routes?.api;
   }) : [];
@@ -269,6 +270,11 @@ function repairSources(stage) {
 function repairAttempt(job) {
   return [job?.operation, job?.result?.document_id, job?.result?.document_revision && "Revision "+job.result.document_revision]
     .filter(Boolean).join(" · ");
+}
+
+function publishedDocuments(stage) {
+  const documents=state.progress?.vehicle===state.vehicle?state.progress.documents:vehicle().published;
+  return (documents || []).filter(record=>record.stage===stage && record.document);
 }
 
 function inspector(stage,work) {
@@ -283,10 +289,12 @@ function inspector(stage,work) {
   const canImport=importOffered && !!engine;
   const canStartManual=canStart && eligibleIn(stage,"Manual");
   const attempt=repairAttempt(job);
-  const repairSource=stage.sources.find(id=>sources[id]?.mode==="Import" && sources[id]?.stage==="procedures");
-  const needsImportSource=stage.id==="procedures" && canStart && engine && !importOffered;
+  const repairSource=stage.sources.find(id=>sources[id]?.mode==="Import" && sources[id]?.stage===stage.id);
+  const needsImportSource=stage.can_import && canStart && engine && !importOffered;
   const lastUpdate=job?.updated?'<span>Updated '+esc(job.updated)+' UTC</span>':"";
   const failed=job && ["failed","canceled"].includes(job.status);
+  const documents=publishedDocuments(stage.id);
+  const evidence=stage.verified.filter(title=>!documents.some(record=>record.title===title));
   return '<aside id="stage-inspector" class="stage-sheet inspector" aria-labelledby="stage-title"><div class="inspector-head"><button type="button" class="tool-link mobile-return" data-action="return-stages">'+icon("back",true)+'Back to information stages</button><div class="inspector-title">'+icon(stage.icon)+'<h2 id="stage-title" tabindex="-1">'+esc(stage.name)+'</h2></div><div class="inspector-status">'+badge(stage.coverage)+badge(stage.access)+'<span class="priority">'+esc(stage.priority)+'</span></div></div>'
     +'<section class="inspector-section stage-progress"><h3>Stage progress</h3>'+stageProgress(stage,work)
     +(job?'<div class="job-meta"><span>'+esc((job.operation?"Import":run.method)+" · Run "+runId(run))+'</span>'+(sources[job.source_id]?'<span>'+esc(sources[job.source_id].name)+'</span>':"")+lastUpdate+(job.attempts?'<span>Attempt '+esc(job.attempts)+'</span>':"")+'</div>'
@@ -295,12 +303,14 @@ function inspector(stage,work) {
       +(failed && !job.retryable && job.restart_reason?'<p class="stage-restart">'+esc(job.restart_reason)+'</p>':"")
       +jobActions(run,job):"")
     +(canImport || canStartManual?'<div class="section-actions">'
-      +(canImport?button("Import procedure","start-repair-import",{icon:"launch",style:"small tonal"}):"")
+      +(canImport?button(stage.id==="procedures"?"Import procedure":"Import document","start-repair-import",{icon:"launch",style:"small tonal"}):"")
       +(canStartManual?button(job?"Start new run":"Start this stage","start-stage",{icon:"launch",style:canImport?"small":"small tonal"}):"")
       +'</div>':"")
     +(importOffered && !engine?'<p class="notice-box warning">Confirm the engine and register an exact vehicle before importing.</p>'
       +button("Add exact vehicle","add-repair-scope",{style:"small tonal"}):"")
-    +'</section>'+list("Missing information",stage.gaps,"square")+list("Available evidence",stage.verified,"check")
+    +'</section>'+list("Missing information",stage.gaps,"square")+list("Available evidence",evidence,"check")
+    +(documents.length?'<section class="inspector-section"><h3>Published documents</h3><ul class="simple-list">'+
+      documents.map(record=>'<li>'+button(record.title,"view-repair-document",{style:"small",attrs:'data-id="'+esc(record.document_run)+'"'})+'</li>').join("")+'</ul></section>':"")
     +'<section class="inspector-section"><h3>Sources</h3>'+(stage.sources.length?'<ul class="evidence-list">'+stage.sources.filter(key=>sources[key]).map(sourceItem).join("")+'</ul>':'<p>No source has been registered for this scope.</p>')
     +(needsImportSource?(repairSource?(can("admin")?button("Source permissions","source-policy",{style:"small",attrs:'data-id="'+esc(repairSource)+'"'}):'<p>Ask an admin to approve this vehicle’s repair source.</p>'):
       button("Register import source","register-repair-source",{style:"small tonal"})):"")+'</section>'
@@ -501,13 +511,15 @@ async function launchPrepared() {
 }
 
 function importDialog() {
-  const options=repairSources(selectedStage()).map(id=>'<option value="'+esc(id)+'">'+esc(sources[id].name)+'</option>').join("");
-  showDialog("Import repair procedure",'<p>'+esc(vehicleLabel(vehicle())+" · "+vehicle().market)+'</p>'
-    +'<form id="repair-import-form" class="stack" data-vehicle="'+esc(state.vehicle)+'" data-run="'+crypto.randomUUID()+'">'
+  const stage=selectedStage();
+  const procedure=stage.id==="procedures";
+  const options=repairSources(stage).map(id=>'<option value="'+esc(id)+'">'+esc(sources[id].name)+'</option>').join("");
+  showDialog(procedure?"Import repair procedure":"Import "+stage.name.toLowerCase(),'<p>'+esc(vehicleLabel(vehicle())+" · "+vehicle().market)+'</p>'
+    +'<form id="repair-import-form" class="stack" data-vehicle="'+esc(state.vehicle)+'" data-stage="'+esc(stage.id)+'" data-run="'+crypto.randomUUID()+'">'
     +'<label class="field">Source<select class="select-input" id="repair-source" name="source_id" required>'+options+'</select></label>'
-    +'<label class="field">Operation code<input class="text-input" name="operation" maxlength="100" placeholder="head-gasket" required></label>'
+    +'<label class="field">'+(procedure?"Operation code":"Subject code")+'<input class="text-input" name="operation" maxlength="100" placeholder="'+(procedure?"head-gasket":"power-distribution")+'" required></label>'
     +'<label class="field">Delivery<select class="select-input" id="repair-delivery" name="delivery" required></select></label>'
-    +repairFileField("Approved procedure file")+'</form>',
+    +repairFileField("Approved JSON file",stage.id)+'</form>',
     '<button type="submit" class="button primary" form="repair-import-form">Start import</button>');
   syncRepairDelivery(true);
 }
@@ -520,22 +532,26 @@ function resumeRepairFile(id,stage) {
   showDialog("Re-upload original file",'<p>'+esc(vehicleLabel(record))+'</p>'
     +'<dl class="preflight"><div><dt>Source</dt><dd>'+esc(sources[job.source_id].name)+'</dd></div>'
     +'<div><dt>Operation</dt><dd>'+esc(job.operation)+'</dd></div></dl>'
-    +'<form id="repair-import-form" class="stack" data-vehicle="'+esc(run.vehicle)+'" data-run="'+esc(run.id)+'">'
+    +'<form id="repair-import-form" class="stack" data-vehicle="'+esc(run.vehicle)+'" data-stage="'+esc(stage)+'" data-run="'+esc(run.id)+'">'
     +'<input type="hidden" name="source_id" value="'+esc(job.source_id)+'">'
     +'<input type="hidden" name="operation" value="'+esc(job.operation)+'">'
     +'<input type="hidden" name="delivery" value="approved_import_file">'
-    +repairFileField("Original procedure file",true)+'</form>',
+    +repairFileField("Original JSON file",stage,true)+'</form>',
     '<button type="submit" class="button primary" form="repair-import-form">Re-upload original</button>');
 }
 
-function repairFileField(label,required=false) {
+function repairFileField(label,stage,required=false) {
   return '<label class="field" id="repair-file-field">'+esc(label)
     +'<input id="repair-file" name="file" type="file" accept=".json,application/json"'+(required?" required":"")+'>'
-    +'<small>Repair procedure JSON, up to '+esc(repairUploadSize())+'</small></label>';
+    +'<small>Up to '+esc(repairUploadSize(stage))+'</small></label>';
 }
 
-function repairUploadSize() {
-  const bytes=state.repairUploadLimit;
+function repairUploadLimit(stage) {
+  return stage==="procedures"?state.repairUploadLimit:state.documentUploadLimit;
+}
+
+function repairUploadSize(stage) {
+  const bytes=repairUploadLimit(stage);
   return bytes%1024===0?(bytes/1024).toLocaleString()+" KiB":bytes.toLocaleString()+" bytes";
 }
 
@@ -558,10 +574,11 @@ function syncRepairDelivery(changeSource) {
 async function startRepairImport(form,values,submitter) {
   const upload=values.delivery==="approved_import_file";
   const file=values.file;
-  if(upload && (!file?.size || file.size>state.repairUploadLimit)) throw new Error("Select an approved JSON file up to "+repairUploadSize()+".");
+  const stage=form.dataset.stage;
+  if(upload && (!file?.size || file.size>repairUploadLimit(stage))) throw new Error("Select an approved JSON file up to "+repairUploadSize(stage)+".");
   const query=new URLSearchParams({
     id:form.dataset.run,vehicle:form.dataset.vehicle,source_id:values.source_id,
-    operation:values.operation,delivery:values.delivery
+    operation:values.operation,delivery:values.delivery,stage
   });
   busy++;
   const label=submitter.textContent;
@@ -573,7 +590,7 @@ async function startRepairImport(form,values,submitter) {
     closeDialog(false);
     if(state.page!=="detail" || state.vehicle!==form.dataset.vehicle) await openVehicle(form.dataset.vehicle);
     state.filter="all";
-    selectStage("procedures");
+    selectStage(stage);
     if(archive_restored) toast("Original archive available.");
     else if(status==="queued") toast("Repair import queued.");
   } finally {
@@ -595,6 +612,23 @@ function tighteningDetails(step) {
     }).join("")+'</ol></details>').join("");
 }
 
+function documentDetails(record) {
+  const doc=record.document;
+  if(!doc) return "";
+  const assets=doc.assets.map(asset=>{
+    const url=asset.download?.replace(/^\/v1\/vehicle-information\//,"/api/vehicles/") || asset.url;
+    return '<li><a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(asset.title)+'</a></li>';
+  });
+  const sections=doc.sections.map(section=>'<details><summary>'+esc(section.title)+'</summary><p>'+esc(section.text)+'</p></details>');
+  const pins=doc.pins.map(pin=>'<li>'+esc([pin.connector,pin.terminal,pin.function,pin.wire_color].filter(Boolean).join(" · "))+'</li>');
+  const tests=doc.diagnostic_tests.map(test=>'<li><strong>'+esc(test.instruction)+'</strong><dl><dt>Conditions</dt><dd>'+esc(test.conditions)+'</dd><dt>Expected result</dt><dd>'+esc(test.expected_result)+'</dd></dl></li>');
+  return (assets.length?'<h3>Files and links</h3><ul>'+assets.join("")+'</ul>':"")
+    +sections.join("")
+    +(pins.length?'<h3>Connector terminals</h3><ul>'+pins.join("")+'</ul>':"")
+    +(tests.length?'<h3>Diagnostic tests</h3><ol>'+tests.join("")+'</ol>':"")
+    +tighteningDetails({torque:doc.tightening});
+}
+
 function repairReviewSummary(record) {
   const procedure=record.procedure;
   if(!procedure) return "";
@@ -611,7 +645,8 @@ async function inspectRun(id,stage) {
   const options=result?.records || [];
   const lines=options.map((record,index)=>'<li class="candidate"><label class="candidate-choice"><input type="checkbox" name="accept" value="'+index+'" '+(result.accepted?.includes(index)?'checked ':'')+(!can("reviewer") || !can_publish?'disabled':'')+'><strong>'+esc(record.title)+'</strong></label><dl class="candidate-fields"><div><dt>Evidence</dt><dd>'+esc(record.text)+'</dd></div><div><dt>Source</dt><dd><a href="'+esc(record.citation)+'" target="_blank" rel="noopener">'+esc(record.attribution)+'</a></dd></div>'+repairReviewSummary(record)+'</dl>'
     +(record.steps?.length?'<ol>'+record.steps.map((step,offset)=>'<li>'+esc(step)+tighteningDetails(record.procedure?.steps?.[offset])+'</li>').join("")+'</ol>':"")
-    +(record.procedure?'<details><summary>Structured applicability and procedure</summary><pre class="source-result" tabindex="0" aria-label="Structured procedure">'+esc(JSON.stringify(record.procedure,null,2))+'</pre></details>':"")+'</li>');
+    +(record.procedure?'<details><summary>Structured applicability and procedure</summary><pre class="source-result" tabindex="0" aria-label="Structured procedure">'+esc(JSON.stringify(record.procedure,null,2))+'</pre></details>':"")
+    +documentDetails(record)+'</li>');
   const gaps=result?.gaps || [];
   const diagnostics=result?.repair?.gaps || [];
   const attempt=repairAttempt(run.jobs.find(job=>job.stage===stage));
@@ -654,8 +689,8 @@ function sourcePolicy(id){
     '<label><input type="checkbox" name="approve_repair_api_connector"> Approve the replacement repair API connector</label>':
     s.repair_connector_configured===false?'<p>Install a repair API connector to restore imports.</p>':"";
   const rawSetup=s.retain_raw && !state.raw?'<p>Configure the private evidence bucket to retain originals.</p>':"";
-  const approvedImports=s.mode==="Import" && s.stage==="procedures"?
-    '<fieldset><legend>Approved procedure imports</legend>'+repairPermissions.map(([key,label])=>
+  const approvedImports=s.mode==="Import" && s.repair_routes?
+    '<fieldset><legend>Approved repair imports</legend>'+repairPermissions.map(([key,label])=>
       '<label><input type="checkbox" name="'+key+'" '+(s[key]?"checked":"")+'> '+label+'</label>').join("")+connectorApproval+rawSetup+'</fieldset>':"";
   const permissions=s.mode==="API only"
     ? '<label class="field">Approved cache lifetime in hours<input class="text-input" id="source-cache-hours" type="number" min="0" max="168" step="1" required value="'+s.cache_hours+'"><small>Use 0 for live lookups. Enter a duration only if the agreement permits caching.</small></label>'
@@ -708,14 +743,14 @@ function archiveDialog(id){
 
 function sourceDialog(repair=false) {
   const record=vehicle();
-  const scope=stagesFor(record);
-  const selected=repair?"procedures":state.stage;
+  const scope=stagesFor(record).filter(stage=>!repair || stage.can_import);
+  const selected=state.stage;
   showDialog(repair?"Register import source":"Register source",'<form id="source-form" class="stack"><label class="field">Source name<input class="text-input" name="name" maxlength="70" required></label><label class="field">Source URL<input class="text-input" name="url" type="url" placeholder="https://…" required></label><label class="field">Access mode<select class="select-input" name="mode"><option>Reference only</option><option'+(repair?" selected":"")+'>Import</option><option>API only</option><option>Manual entry</option></select></label><label class="field">Information stage <small>'+esc(vehicleLabel(record))+'</small><select class="select-input" name="stage"><option value="">Source registry only</option>'+scope.map(stage=>'<option value="'+stage.id+'"'+(selected===stage.id?" selected":"")+'>'+esc(stage.name)+'</option>').join("")+'</select></label><label class="field">Notes on permitted use<textarea name="reason" maxlength="220" placeholder="Record the scope, rights or approval needed."></textarea></label><div class="notice-box">New sources start inactive until their permitted uses are reviewed.</div></form>','<button type="submit" class="button primary" form="source-form">Save source</button>');
 }
 
 function addDialog(record) {
   const types=["Car","Motorcycle","Light truck"].map(type=>'<option '+(record?.type===type?"selected":"")+'>'+type+'</option>').join("");
-  showDialog(record?"Add exact vehicle":"Add vehicle",'<form id="vehicle-form" class="stack"'+(record?' data-repair="true"':"")+'>'
+  showDialog(record?"Add exact vehicle":"Add vehicle",'<form id="vehicle-form" class="stack"'+(record?' data-repair-stage="'+esc(state.stage)+'"':"")+'>'
     +'<div class="field-grid"><label class="field">Make<input class="text-input" name="make" maxlength="80" required value="'+esc(record?.make)+'"></label>'
     +'<label class="field">Model<input class="text-input" name="model" maxlength="80" required value="'+esc(record?.model)+'"></label></div>'
     +'<div class="field-grid"><label class="field">Model year<input class="text-input" name="year" type="number" min="1885" max="2100" required value="'+esc(record?.year)+'"></label>'
@@ -724,7 +759,11 @@ function addDialog(record) {
     +'<label class="field">Configuration <small>Optional</small><input class="text-input" name="config" maxlength="100"></label>'
     +'<div class="field-grid"><label class="field">Confirmed engine code<input class="text-input" name="engine" maxlength="100" '+(record?"required":"")+'><small>Required for repair imports</small></label>'
     +'<label class="field">Confirmed transmission code<input class="text-input" name="transmission" maxlength="100"></label></div>'
-    +'<label class="field">Confirmed build date<input class="text-input" name="build_date" type="date"></label></form>',
+    +'<label class="field">Confirmed build date<input class="text-input" name="build_date" type="date"></label>'
+    +'<details><summary>Equipment and production codes</summary><div class="field-grid">'
+    +[["generation","Generation"],["drivetrain","Drivetrain code"],["body","Body code"],["ecu","ECU code"]].map(([key,label])=>
+      '<label class="field">'+label+'<input class="text-input" name="'+key+'" maxlength="100"></label>').join("")
+    +'</div><label class="field">Production conditions <small>One confirmed name=code per line</small><textarea name="production" maxlength="3200"></textarea></label></details></form>',
     '<button type="submit" class="button primary" form="vehicle-form">Save vehicle</button>');
 }
 
@@ -765,10 +804,11 @@ const actions = {
   nav:element=>{state.onlyVehicle="";state.sourceFilter="all";navigate(element.dataset.page);},
   vehicle:element=>openVehicle(element.dataset.id),
   "open-existing-vehicle":async element=>{
+    const stage=element.dataset.stage;
     closeDialog(false);
     await refresh();
     await openVehicle(element.dataset.id);
-    selectStage("procedures");
+    if(stage) selectStage(stage);
   },
   stage:element=>selectStage(element.dataset.id),
   filter:element=>{state.filter=element.dataset.value;state.inspectMobile=false;render();document.querySelector('[data-action="filter"][data-value="'+state.filter+'"]')?.focus({preventScroll:true});},
@@ -776,6 +816,12 @@ const actions = {
   ai:()=>startDialog("AI"),
   "start-stage":()=>startDialog("Manual",state.stage),
   "start-repair-import":importDialog,
+  "view-repair-document":element=>{
+    const record=publishedDocuments(state.stage).find(value=>value.document_run===element.dataset.id);
+    if(!record) throw new Error("Refresh the vehicle’s published documents.");
+    showDialog(record.title,'<p>'+esc(record.text)+'</p><p><a href="'+esc(record.citation)+'" target="_blank" rel="noopener noreferrer">'+
+      esc(record.attribution)+'</a> · '+esc(record.document.provenance.revision)+'</p>'+documentDetails(record),"","Close");
+  },
   "resume-repair-file":element=>resumeRepairFile(element.dataset.id,element.dataset.stage),
   "add-repair-scope":()=>addDialog(vehicle()),
   "register-repair-source":()=>sourceDialog(true),
@@ -880,20 +926,33 @@ document.addEventListener("submit",event=>{
       await refresh();closeDialog(false);state.sourceFilter="inactive";navigate("sources");toast("Source registered as inactive.");
     } else {
       const engine=f.engine.trim();
-      const transmission=f.transmission.trim();
-      if(transmission && !engine) throw new Error("Enter the confirmed engine code with the transmission code.");
+      const variant=Object.fromEntries(["engine","transmission","generation","drivetrain","body","ecu"]
+        .map(key=>[key,f[key].trim()]).filter(([,value])=>value));
+      const production=f.production.split("\n").map(line=>line.trim()).filter(Boolean).map(line=>{
+        const separator=line.indexOf("=");
+        const name=line.slice(0,separator).trim();
+        const code=line.slice(separator+1).trim();
+        if(separator<1 || !name || !code) throw new Error("Enter each production condition as name=code.");
+        return [name,code];
+      });
+      if(new Set(production.map(([name])=>name.toLowerCase())).size!==production.length) {
+        throw new Error("Enter each production condition once.");
+      }
+      if(production.length) variant.production=Object.fromEntries(production);
+      if(Object.keys(variant).length && !engine) throw new Error("Enter the confirmed engine code with the vehicle conditions.");
       let result;
       try {
         result=await request("/api/vehicles",{id:"new",year:f.year,make:f.make.trim(),model:f.model.trim(),type:f.type,market:f.market.trim(),context:f.config.trim()?[f.config.trim()]:[],
-          repair_variant:engine?{engine,transmission:transmission || undefined}:undefined,build_date:f.build_date || undefined});
+          repair_variant:engine?variant:undefined,build_date:f.build_date || undefined});
       } catch(error) {
         if(!error.existingVehicle) throw error;
         showDialog("Vehicle already registered","<p>"+esc(error.message)+"</p>",
-          button("Open vehicle","open-existing-vehicle",{style:"primary",attrs:'data-id="'+esc(error.existingVehicle)+'"'}));
+          button("Open vehicle","open-existing-vehicle",{style:"primary",
+            attrs:'data-id="'+esc(error.existingVehicle)+'" data-stage="'+esc(form.dataset.repairStage)+'"'}));
         return;
       }
       await refresh();closeDialog(false);await openVehicle(result.id);
-      if(form.dataset.repair) selectStage("procedures");
+      if(form.dataset.repairStage) selectStage(form.dataset.repairStage);
       toast("Vehicle registered.");
     }
   });

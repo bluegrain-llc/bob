@@ -164,6 +164,54 @@ Resubmitting the exact original of a published file can restore a deleted
 archive generation or store a copy in the newly configured bucket. Apply the agreement's retention and
 removal requirements to both archived objects and pending upload entries.
 
+### Service manuals, wiring and other repair documents
+
+Register an **Import** source for the relevant information stage and confirm the
+delivery and usage permissions for that stage. A procedure approval is specific
+to its source and stage. For example, register a wiring source with its own
+agreement and approved connector if using both
+[MOTOR Service Procedures](https://www.motor.com/products-services/data-products/service-procedures/)
+and [MOTOR Wiring Diagrams](https://www.motor.com/products-services/data-products/wiring-diagrams/).
+[TecRMI](https://rmi-services.tecalliance.net/docs/ServiceOverview.html) also exposes
+separate modules for manuals, wiring, diagnostics and component locations. An
+adapter needs to map the format of the contracted feed into the intake schema.
+
+Select the registered vehicle and the relevant stage, then choose **Import
+document**, a source, and a subject code such as `power-distribution`. The worker
+uses the same vehicle parameters and source permission checks as procedure
+imports. It adds the `stage` parameter for document requests and uses
+`operation` for the subject code. A connector must return the document as the
+entire response. Approved files use the same JSON format. Each run imports one
+document or manual chapter.
+
+Version 1 documents use the procedure schema's `provenance` and
+`applicability` objects and provide `kind`, `operation`, `title` and `text`.
+The subject and kind must match the request and stage. The source's exact
+market, engine, and any specified equipment or production requirements must
+match the registered vehicle.
+
+| Stage | Document kinds | Content |
+| --- | --- | --- |
+| `service-manuals` | `service_manual` | Manual sections or files |
+| `wiring` | `wiring_diagram`, `connector_view`, `pinout`, `ground_location`, `splice_location`, `fuse_location`, `relay_location`, `component_location` | Images or PDFs for diagrams and connector views. For a pinout, use `pins` entries with `connector`, `terminal`, `function`, and optional `wire_color`. |
+| `diagnostics` | `diagnostic` | Use the DTC or diagnostic subject as the operation. Include ordered `diagnostic_tests` entries with `instruction`, `conditions`, and `expected_result`. |
+| `torque` | `tightening_specification` | `tightening` entries use the procedure schema's tightening sequence, pass and replacement requirements. |
+| `schedule`, `fluids`, `parts`, `tires` | `maintenance_schedule`, `fluid_specification`, `part_fitment`, `tire_wheel_specification` | Specifications, values, applicability conditions and exceptions in titled sections. |
+| `bulletins`, `owner`, `labor` | `service_bulletin`, `owner_manual`, `labor_time`, `parts_pricing` | Sourced document text, sections and approved attachments. |
+
+The optional `sections` list contains `title` and `text` pairs. Each `assets`
+entry contains a `title`, a `media_type` of `application/pdf`, `image/png` or
+`image/jpeg`, and either a stable authorized HTTPS `url` or
+`content_base64` with the file bytes. Each document accepts up to 16 assets,
+8 MiB of binary data in total, and 12 MiB of JSON. Use separate chapters
+or a provider link for larger manuals. Embedded files require raw retention
+permission for the entire document scope. The original stays in the private
+archive. Staff can download its files during review. Once published, the
+repair API returns authenticated download paths and searches the title,
+subject, section text and other structured fields. Search results carry
+metadata and links without embedding file bytes. Both search and downloads
+check current source permissions.
+
 ### Toyota TIS
 
 The existing Toyota TIS entry (`toyota`) is **Reference only** for authorized

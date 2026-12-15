@@ -46,6 +46,16 @@
       ]
     },
     {
+      "id": "service-manuals",
+      "name": "Service manuals",
+      "icon": "book",
+      "detail": "Workshop manuals and service chapters",
+      "access": "inactive",
+      "priority": "Critical",
+      "sources": ["gm", "toyota", "ford-motorcraft", "nissan-techinfo", "tecrmi-manuals"],
+      "gaps": ["Licensed manual coverage for the exact vehicle"]
+    },
+    {
       "id": "wiring",
       "name": "Wiring & electrical",
       "icon": "zap",

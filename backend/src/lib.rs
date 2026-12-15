@@ -391,6 +391,10 @@ pub fn app_with_live_metrics(
             "/v1/vehicle-information/{id}",
             get(vehicle_information::published),
         )
+        .route(
+            "/v1/vehicle-information/{id}/documents/{run}/assets/{index}",
+            get(vehicle_information::asset),
+        )
         .route("/v1/diagnostics/models", get(vehicles::models))
         .route(
             "/v1/diagnostics/vehicles",
