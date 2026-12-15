@@ -47,6 +47,47 @@ entries and previous source revisions are ineligible for serving and are
 removed by the cleanup worker. The bundled TecDoc registry entry still needs
 an approved connector and agreement.
 
+## Provider repair procedure format
+
+The Rust `procedure::intake` contract validates a normalized `ProviderProcedure`
+from an authorized API response or approved import file. Provider adapters map
+their data to the schema. Use `procedure::decode_json` for canonical JSON
+files. It accepts up to 512 KiB before parsing. The typed JSON decoder
+requires named fields and rejects duplicate production condition names. It
+allows up to 48 steps, 8 tightening sequences per step, 16 passes per
+sequence, and 128 items in other lists or entries in a production condition
+map. The [synthetic fixture](tests/fixtures/provider-procedure.json) shows
+version 1.
+
+Pass the delivering source’s registry ID and policy revision separately from the
+provider document ID, document revision and any original OEM attribution. Use
+the registered vehicle scope and independently established engine and variant
+conditions. Omit an unrestricted optional vehicle condition. Set it to null
+when the source restriction is unknown. Engine evidence is always required.
+Production conditions under `variant.production` can specify exact codes such
+as a plant or an inclusive numeric range for a serial number. Supply
+independently confirmed codes as case-sensitive strings. Engine and other
+variant identifiers also match exactly. Catalog make, model, market, and type
+names match without regard to ASCII case. Make, model, and market names must be
+trimmed, nonempty, and at most 80 bytes. The supported types are Car,
+Motorcycle, and Light truck. Use ISO dates for a build period and omit either
+bound for an open end. A null bound creates a gap on that row. A confirmed
+bound can still rule out a vehicle outside the range.
+
+Use an empty list for a confirmed absence of optional evidence such as tools
+or links. Omitted or null lists of evidence leave coverage unknown. The
+procedure needs at least one exact applicability row and 1–32 ordered steps
+to produce a complete record. An omitted or null provenance or variant object
+supplies missing evidence for review. Each tightening sequence needs its
+numbered passes and a source-confirmed `tighten` or `loosen` action for each
+pass. Omit `max_value` for a confirmed single measurement. Use null if the
+upper end of a range is unknown.
+
+The candidate keeps the normalized evidence, match status and coverage gaps
+for staff review. A complete candidate provides the existing title, text,
+citation and step list together with its structured procedure. Acquisition,
+retention and publication permissions and human review still apply.
+
 ## Local development
 
 Start a disposable PostgreSQL server over loopback or a local Unix socket.

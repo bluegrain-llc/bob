@@ -457,7 +457,11 @@ async fn add_vehicle(
 ) -> WebResult<Json<Value>> {
     let actor = write_access(&s, &headers, "operator").await?;
     scope.id = Uuid::new_v4().simple().to_string();
-    scope.check()?;
+    if !scope.valid() {
+        return Err(Error::bad(
+            "Enter a valid year, make, model, market and vehicle type.",
+        ));
+    }
     let mut db = s.db.lock().await;
     let tx = db.transaction().await?;
     let value = serde_json::to_value(&scope).map_err(Error::data)?;
