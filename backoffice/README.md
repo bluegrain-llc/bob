@@ -164,6 +164,26 @@ Resubmitting the exact original of a published file can restore a deleted
 archive generation or store a copy in the newly configured bucket. Apply the agreement's retention and
 removal requirements to both archived objects and pending upload entries.
 
+### Toyota TIS
+
+The existing Toyota TIS entry (`toyota`) is **Reference only** for authorized
+staff readers. Ingestion is inactive. The
+[Toyota TIS terms](https://one.tis.toyota.com/techInfoPortal/staticcontent/en/techinfo/html/prelogin/footer.legalstuff.html)
+cover North American Toyota, Lexus and Scion vehicles and restrict
+integration and automated collection to approved methods.
+
+The tests map vehicle, market and engine codes from the
+[synthetic fixture](tests/fixtures/toyota-tis.json) into the shared intake
+format. The fixture uses a fabricated document and identifier scheme. Tests
+verify distinct engines in the same model year, exact country matching,
+unresolved engines, and preservation of document ID, revision and citation.
+
+Before enabling production import, obtain an approved agreement covering the
+intended use, confirm a supported delivery route, and verify a representative
+sample for the intended market. Confirm the sample's document identity and
+revision, citation, and exact vehicle and engine applicability. Record the
+approved intake route and usage permissions in the source registry.
+
 ## Local development
 
 Start a disposable PostgreSQL server over loopback or a local Unix socket.
