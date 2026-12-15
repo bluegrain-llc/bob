@@ -137,18 +137,19 @@ jobs:
           profile: ${{ matrix.profile }}
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            android/gradlew -p android :app:connectedDebugAndroidTest -PgarageaidObdQualification=true -PgarageaidObdScripts=true -Pandroid.testInstrumentationRunnerArguments.dongleVariant=${{ matrix.family }} -Pandroid.testInstrumentationRunnerArguments.nativeUiFamily=${{ matrix.family }} "-Pandroid.testInstrumentationRunnerArguments.class=com.bluegrain.garageaid.ObdSetupDeviceTest#guidedSetupLayoutPersonal,com.bluegrain.garageaid.ObdSetupDeviceTest#guidedSetupLayoutWorkshop,com.bluegrain.garageaid.ObdSetupDeviceTest#guidedAdapterSetupPersonal,com.bluegrain.garageaid.ObdSetupDeviceTest#guidedAdapterSetupWorkshop,com.bluegrain.garageaid.ObdSetupDeviceTest#recoveredAdapterCompletesGuidedSetupPersonal,com.bluegrain.garageaid.ObdSetupDeviceTest#recoveredAdapterCompletesGuidedSetupWorkshop,com.bluegrain.garageaid.ObdSetupDeviceTest#workshopRegistersTwoAdaptersAndRestoresThemAfterRestart" --max-workers=2 --console=plain
-            mkdir -p "$RUNNER_TEMP/adapter-captures"
-            adb pull /sdcard/Android/data/com.bluegrain.garageaid.obdqualification/files/ "$RUNNER_TEMP/adapter-captures" || { adb root && adb wait-for-device && adb pull /data/media/0/Android/data/com.bluegrain.garageaid.obdqualification/files/ "$RUNNER_TEMP/adapter-captures"; }
+          script: >-
+            android/gradlew -p android :app:connectedDebugAndroidTest
+            -PgarageaidObdQualification=true -PgarageaidObdScripts=true
+            -Pandroid.enableAdditionalTestOutput=true
+            -Pandroid.testInstrumentationRunnerArguments.dongleVariant=${{ matrix.family }} -Pandroid.testInstrumentationRunnerArguments.nativeUiFamily=${{ matrix.family }} "-Pandroid.testInstrumentationRunnerArguments.class=com.bluegrain.garageaid.ObdSetupDeviceTest#guidedSetupLayoutPersonal,com.bluegrain.garageaid.ObdSetupDeviceTest#guidedSetupLayoutWorkshop,com.bluegrain.garageaid.ObdSetupDeviceTest#guidedAdapterSetupPersonal,com.bluegrain.garageaid.ObdSetupDeviceTest#guidedAdapterSetupWorkshop,com.bluegrain.garageaid.ObdSetupDeviceTest#recoveredAdapterCompletesGuidedSetupPersonal,com.bluegrain.garageaid.ObdSetupDeviceTest#recoveredAdapterCompletesGuidedSetupWorkshop,com.bluegrain.garageaid.ObdSetupDeviceTest#workshopRegistersTwoAdaptersAndRestoresThemAfterRestart" --max-workers=2 --console=plain
       - name: Retain guided setup captures
         if: matrix.family
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: obd-guided-setup-${{ matrix.family }}
           path: |
-            ${{ runner.temp }}/adapter-captures/files/dongle-*-guided-*.png
-            ${{ runner.temp }}/adapter-captures/files/dongle-*-workshop-*.png
+            android/app/build/outputs/connected_android_test_additional_output/**/dongle-*-guided-*.png
+            android/app/build/outputs/connected_android_test_additional_output/**/dongle-*-workshop-*.png
           if-no-files-found: error
           retention-days: 7
       - name: Retain device reports

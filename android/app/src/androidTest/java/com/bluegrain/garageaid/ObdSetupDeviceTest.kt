@@ -91,15 +91,19 @@ class ObdSetupDeviceTest {
         error("Dongle action remained stale: $text")
     }
     private fun shot(name: String) {
-        val variant = InstrumentationRegistry.getArguments().getString("dongleVariant") ?: "phone"
+        val arguments = InstrumentationRegistry.getArguments()
+        val variant = arguments.getString("dongleVariant") ?: "phone"
+        val output = arguments.getString("additionalTestOutputDir")?.let(::File) ?: context.getExternalFilesDir(null)
+        checkNotNull(output)
+        check(output.isDirectory || output.mkdirs()) { "Could not create the screenshot directory." }
         device.waitForIdle()
         val helpVisible = freshSetupNode(device, By.text("A hand with this step"), 200) != null
         val scrolls = if (context.resources.configuration.fontScale >= 1.4f || name.endsWith("-scrolled")) 10 else 2
         if (!helpVisible || name.endsWith("-scrolled")) repeat(scrolls) { scrollPage(if (name.endsWith("-scrolled")) Direction.DOWN else Direction.UP) }
         android.os.SystemClock.sleep(400) // Let rendered frames catch up with the accessibility tree.
         device.waitForIdle()
-        device.takeScreenshot(File(context.getExternalFilesDir(null), "dongle-$variant-$name.png"))
-        device.dumpWindowHierarchy(File(context.getExternalFilesDir(null), "dongle-$variant-$name.xml"))
+        device.takeScreenshot(File(output, "dongle-$variant-$name.png"))
+        device.dumpWindowHierarchy(File(output, "dongle-$variant-$name.xml"))
     }
     private fun fixture(
         openDefaultAdapter: Boolean = true,
