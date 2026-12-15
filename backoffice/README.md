@@ -184,6 +184,27 @@ sample for the intended market. Confirm the sample's document identity and
 revision, citation, and exact vehicle and engine applicability. Record the
 approved intake route and usage permissions in the source registry.
 
+### ALLDATA
+
+ALLDATA DIY (`alldata-diy`) is **Reference only** for staff evaluation.
+Ingestion is inactive. The ordinary ALLDATA product terms restrict automated
+collection and commercial use. [ALLDATA terms of use](https://www.alldata.com/us/en/terms-and-conditions-2026)
+
+Before enabling a separate commercial source, obtain an approved agreement
+for the intended market and confirm a delivery route that ALLDATA supports
+and that the agreement authorizes. In the commercial source's registry entry,
+record the agreement, the approved route and each grant separately, including
+raw retention, normalized retention, publication, and any proposed AI use.
+Record the applicable retention periods and removal requirements. The current
+intake keeps imported evidence out of Gemini.
+
+Verify a representative sample from the approved route for that market.
+Check the exact make, model, model year, market, vehicle type and engine,
+along with the original OEM, document ID, revision and citation. The tests
+map a [synthetic commercial-feed example](tests/fixtures/alldata-commercial.json)
+through the shared intake and verify that the candidate records the registered
+delivery source and preserves the original OEM and document details separately.
+
 ## Local development
 
 Start a disposable PostgreSQL server over loopback or a local Unix socket.

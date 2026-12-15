@@ -297,6 +297,13 @@
       "url": "https://one.tis.toyota.com/techInfoPortal/staticcontent/en/techinfo/html/prelogin/footer.legalstuff.html",
       "reason": "Bulk ingestion is inactive. Record separate permission before retaining material."
     },
+    "alldata-diy": {
+      "name": "ALLDATA DIY",
+      "status": "inactive",
+      "mode": "Reference only",
+      "url": "https://www.alldata.com/diy-us/en",
+      "reason": "DIY evaluation access. Procedure ingestion requires separate commercial approval."
+    },
     "tecdoc": {
       "name": "TecDoc Web Service",
       "status": "inactive",

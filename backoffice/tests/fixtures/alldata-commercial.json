@@ -1,0 +1,29 @@
+{
+  "document_number": "AD-FIXTURE-27",
+  "document_revision": "fixture-r2",
+  "document_link": "https://example.invalid/alldata-commercial/AD-FIXTURE-27",
+  "original_manufacturer": "Sample Automotive",
+  "fitment": {
+    "make": "Example Motors",
+    "model": "Fixture Wagon",
+    "model_year": 2024,
+    "country": "United States",
+    "vehicle_type": "Car",
+    "engine_code": "EXAMPLE-A"
+  },
+  "procedure": {
+    "schema_version": 1,
+    "operation": "head-gasket",
+    "title": "Synthetic commercial repair fixture",
+    "text": "The procedure and identifiers are fabricated for intake testing.",
+    "prerequisites": [],
+    "warnings": [{"text": "Fixture evidence only."}],
+    "tools": [],
+    "parts": [],
+    "links": [],
+    "steps": [
+      {"id": "fixture-step", "instruction": {"text": "Synthetic step."}, "links": [], "torque": []}
+    ],
+    "completion_checks": [{"text": "Verify fixture completion."}]
+  }
+}
