@@ -90,9 +90,9 @@
         "author",
         "gm"
       ],
-      "gaps": [
-        "Oil and filter service procedure",
-        "Exact prerequisites for gasket replacement"
+      "operation_gaps": [
+        {"operation": "oil-filter", "label": "Oil and filter service procedure"},
+        {"operation": "head-gasket", "label": "Exact prerequisites for gasket replacement"}
       ]
     },
     {

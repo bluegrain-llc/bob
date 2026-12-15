@@ -3,6 +3,8 @@ CREATE TABLE IF NOT EXISTS vehicles (
   scope jsonb NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS repair_fitment_key text;
+CREATE UNIQUE INDEX IF NOT EXISTS exact_repair_vehicle ON vehicles (repair_fitment_key);
 CREATE TABLE IF NOT EXISTS sources (
   id text PRIMARY KEY,
   details jsonb NOT NULL,
@@ -55,7 +57,28 @@ CREATE TABLE IF NOT EXISTS raw_artifacts (
   sha256 text NOT NULL,
   generation text NOT NULL,
   object_name text NOT NULL,
-  PRIMARY KEY (source_id, sha256)
+  bucket text NOT NULL DEFAULT '',
+  PRIMARY KEY (source_id, sha256, bucket)
+);
+DO $$
+BEGIN
+  LOCK TABLE raw_artifacts IN ACCESS EXCLUSIVE MODE;
+  ALTER TABLE raw_artifacts ADD COLUMN IF NOT EXISTS bucket text NOT NULL DEFAULT '';
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conrelid='raw_artifacts'::regclass AND contype='p' AND cardinality(conkey)=3
+  ) THEN
+    ALTER TABLE raw_artifacts DROP CONSTRAINT raw_artifacts_pkey, ADD PRIMARY KEY (source_id, sha256, bucket);
+  END IF;
+END
+$$;
+CREATE TABLE IF NOT EXISTS repair_raw_intents (
+  run_id text NOT NULL,
+  source_id text NOT NULL,
+  bucket text NOT NULL,
+  request_key text NOT NULL,
+  sha256 text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY (run_id, bucket, request_key, sha256)
 );
 CREATE TABLE IF NOT EXISTS audit (
   seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -135,3 +158,14 @@ CREATE INDEX IF NOT EXISTS source_api_cache_lookup
 CREATE INDEX IF NOT EXISTS stage_job_source_revision
   ON stage_jobs ((input->>'source_id'), (input->'source_revision'));
 CREATE INDEX IF NOT EXISTS source_api_cache_expiry ON source_api_cache (expires_at);
+
+CREATE TABLE IF NOT EXISTS repair_import_candidates (
+  source_id text NOT NULL REFERENCES sources (id),
+  source_revision integer NOT NULL,
+  vehicle_id text NOT NULL,
+  operation text NOT NULL,
+  document_id text NOT NULL,
+  document_revision text NOT NULL,
+  run_id text NOT NULL REFERENCES runs (id),
+  PRIMARY KEY (source_id, vehicle_id, operation, document_id, document_revision)
+);
