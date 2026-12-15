@@ -640,6 +640,10 @@ class ObdSetupDeviceTest {
 
     private fun guidedAdapterSetup(view: AppView, recovers: Boolean = false, layoutOnly: Boolean = false) {
         org.junit.Assume.assumeTrue(BuildConfig.OBD_TRIALS_ENABLED)
+        InstrumentationRegistry.getArguments().getString("nativeUiFamily")?.let { family ->
+            val expectedTablet = family == "tablet"
+            assertEquals("Native UI family", expectedTablet, context.resources.configuration.smallestScreenWidthDp >= 600)
+        }
         val offlinePort = ServerSocket(0).use { it.localPort }
         fixture(openDefaultAdapter = false, configure = { prefs ->
             prefs.appView = view
