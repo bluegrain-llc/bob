@@ -4,41 +4,7 @@ use serde_json::Value;
 use std::{collections::BTreeMap, sync::LazyLock};
 use tokio_postgres::{Client, GenericClient};
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct Scope {
-    pub id: String,
-    pub year: String,
-    pub make: String,
-    pub model: String,
-    #[serde(rename = "type")]
-    pub kind: String,
-    pub market: String,
-    pub context: Vec<String>,
-}
-impl Scope {
-    pub fn check(&self) -> WebResult<()> {
-        let valid_year = self
-            .year
-            .parse::<u16>()
-            .is_ok_and(|y| (1885..=2100).contains(&y));
-        if !valid_year
-            || !["Car", "Motorcycle", "Light truck"].contains(&self.kind.as_str())
-            || ![&self.market, &self.make, &self.model]
-                .into_iter()
-                .all(|s| s.trim() == s && !s.is_empty() && s.len() <= 80)
-            || self.context.len() > 8
-            || self
-                .context
-                .iter()
-                .any(|s| s.trim().is_empty() || s.len() > 100)
-        {
-            return Err(Error::bad(
-                "Enter a valid year, make, model, market and vehicle type.",
-            ));
-        }
-        Ok(())
-    }
-}
+pub use garageaid_backoffice::{Scope, http_url};
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Stage {
@@ -115,15 +81,6 @@ impl Source {
     }
 }
 
-pub fn http_url(url: &str) -> bool {
-    url.len() <= 2048
-        && reqwest::Url::parse(url).is_ok_and(|value| {
-            matches!(value.scheme(), "https" | "http")
-                && value.has_host()
-                && value.username().is_empty()
-                && value.password().is_none()
-        })
-}
 #[derive(Deserialize)]
 pub struct Seed {
     pub stages: Vec<Stage>,

@@ -3,6 +3,7 @@ use crate::{
     catalog::{self, Scope, Source},
     web::{Error, WebResult},
 };
+use garageaid_backoffice::EvidenceSummary;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -18,19 +19,16 @@ pub struct Entry {
     #[serde(default)]
     pub steps: Vec<String>,
 }
+
 impl Entry {
     fn valid(&self) -> bool {
-        !self.title.trim().is_empty()
-            && self.title.len() <= 160
-            && !self.text.trim().is_empty()
-            && self.text.len() <= 16_000
-            && catalog::http_url(&self.citation)
-            && self.steps.len() <= 32
-            && self
-                .steps
-                .iter()
-                .all(|s| !s.trim().is_empty() && s.len() <= 2000)
-            && (self.stage != "procedures" || !self.steps.is_empty())
+        EvidenceSummary::valid_fields(
+            &self.title,
+            &self.text,
+            &self.citation,
+            &self.steps,
+            self.stage == "procedures",
+        )
     }
 }
 
@@ -437,4 +435,36 @@ async fn recalls(s: &Shared, scope: &Scope) -> WebResult<(Vec<Value>, Vec<String
         records,
         vec!["Check the specific VIN at nhtsa.gov/recalls for unrepaired status.".into()],
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Start;
+    use axum::{Json, body::Body, extract::FromRequest, http::Request};
+
+    #[tokio::test]
+    async fn manual_entry_wire_keeps_unknown_metadata_and_named_field_errors() {
+        let input = r#"{
+            "id":"fixture-run", "vehicle":"fixture-vehicle", "method":"Manual", "stages":["procedures"],
+            "entry":{"stage":"procedures","source_id":"author","title":"Fixture procedure",
+                     "text":"Synthetic evidence","citation":"https://example.invalid/fixture",
+                     "steps":["Fixture step"],"ignored_metadata":1e400}
+        }"#;
+        let request = |body| {
+            Request::post("/api/runs")
+                .header("content-type", "application/json")
+                .body(Body::from(body))
+                .unwrap()
+        };
+        let Json(start) = Json::<Start>::from_request(request(input.to_owned()), &())
+            .await
+            .unwrap();
+        assert!(start.entry.unwrap().valid());
+
+        let malformed = input.replace("\"Fixture procedure\"", "27");
+        let Err(rejection) = Json::<Start>::from_request(request(malformed), &()).await else {
+            panic!("expected a title type error");
+        };
+        assert!(rejection.body_text().contains("entry.title"));
+    }
 }

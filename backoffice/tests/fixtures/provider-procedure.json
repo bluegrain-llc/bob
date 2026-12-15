@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "provenance": {
+    "document_id": "synthetic-document-12",
+    "revision": "rev-B",
+    "citation": "https://example.invalid/fixtures/document-12",
+    "original_oem": "Example Motors"
+  },
+  "applicability": [
+    {
+      "make": "Example Motors",
+      "model": "Model A",
+      "year": 2024,
+      "market": "United States",
+      "type": "Car",
+      "variant": {"engine": "ENGINE-A", "transmission": "GEARBOX-A"},
+      "build_period": {"from": "2024-02-29", "through": "2024-08-31"}
+    }
+  ],
+  "title": "Synthetic repair procedure",
+  "text": "Fixture only. These steps and values have no vehicle application.",
+  "prerequisites": [{"text": "Synthetic prerequisite"}],
+  "warnings": [{"text": "Fixture content only", "citation": "https://example.invalid/fixtures/document-12#warning"}],
+  "tools": [{"text": "Fixture tool"}],
+  "parts": [{"description": {"text": "Fixture part"}, "part_number": "SYN-1"}],
+  "links": [
+    {
+      "kind": "procedure",
+      "reference": "fixture procedure reference",
+      "target": {"document_id": "synthetic-prerequisite", "citation": "https://example.invalid/fixtures/prerequisite"}
+    }
+  ],
+  "steps": [
+    {
+      "id": "step-A",
+      "instruction": {"text": "Synthetic first step"},
+      "links": [
+        {
+          "kind": "diagram",
+          "reference": "fixture diagram reference",
+          "target": {"document_id": "fixture-diagram", "citation": "https://example.invalid/fixtures/diagram"}
+        }
+      ],
+      "torque": [
+        {
+          "fastener": "fixture fastener",
+          "location": "fixture location",
+          "application": "fixture application",
+          "conditions": [{"text": "Fixture condition"}],
+          "replacement": "required",
+          "citation": "https://example.invalid/fixtures/document-12#sequence",
+          "pass_count": 2,
+          "passes": [
+            {"number": 1, "action": "tighten", "value": 11, "max_value": 12, "unit": "newton_metre", "fastener_order": ["fixture-A", "fixture-B"]},
+            {"number": 2, "action": "loosen", "value": 22, "unit": "degree", "fastener_order": ["fixture-B", "fixture-A"]}
+          ]
+        }
+      ]
+    },
+    {"id": "step-B", "instruction": {"text": "Synthetic second step"}, "links": [], "torque": []}
+  ],
+  "completion_checks": [{"text": "Verify synthetic fixture completion"}]
+}

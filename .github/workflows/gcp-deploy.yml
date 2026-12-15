@@ -57,6 +57,8 @@ jobs:
           python3 -m py_compile deploy/gcp/verify-release.py
           python3 -m json.tool deploy/gcp/live-voice-dashboard.json >/dev/null
           python3 -m json.tool deploy/gcp/live-voice-availability.json >/dev/null
+      - name: Run backoffice tests
+        run: cargo test --locked --manifest-path backoffice/Cargo.toml
       - name: Build release binaries
         run: |
           cargo build --locked --release --manifest-path backend/Cargo.toml --bin garageaid-backend --bin garageaid-live-voice
