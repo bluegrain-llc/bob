@@ -1,0 +1,146 @@
+{
+  "vehicle_types": [
+    {
+      "type_id": 71022,
+      "fitment": {
+        "year": 2024,
+        "make": "Fixture Mobility",
+        "model": "Atlas Fixture",
+        "type": "Car",
+        "market": "United States",
+        "engine": "RMI-FIXTURE-B",
+        "citation": "https://fixture.invalid/tecrmi/fitment/71022"
+      }
+    },
+    {
+      "type_id": 71021,
+      "fitment": {
+        "year": 2024,
+        "make": "Fixture Mobility",
+        "model": "Atlas Fixture",
+        "type": "Car",
+        "market": "United States",
+        "engine": "RMI-FIXTURE-A",
+        "citation": "https://fixture.invalid/tecrmi/fitment/71021"
+      }
+    }
+  ],
+  "vehicle_has_manuals": [
+    {
+      "type_id": 71021,
+      "country_code": "CA",
+      "has_manuals": false
+    },
+    {
+      "type_id": 71022,
+      "country_code": "US",
+      "has_manuals": false
+    },
+    {
+      "type_id": 71021,
+      "country_code": "US",
+      "has_manuals": true
+    }
+  ],
+  "manual_list": [
+    {
+      "type_id": 71021,
+      "country_code": "US",
+      "language_code": "fr",
+      "groups": [
+        {
+          "SubGroups": [
+            {
+              "ItemMps": [
+                {
+                  "ItemMpId": 41,
+                  "IsLocked": false,
+                  "Manuals": [
+                    {
+                      "ManualId": 6031,
+                      "citation": "https://fixture.invalid/tecrmi/fr/manuals/6031"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type_id": 71021,
+      "country_code": "US",
+      "language_code": "en",
+      "groups": [
+        {
+          "SubGroups": [
+            {
+              "ItemMps": [
+                {
+                  "ItemMpId": 41,
+                  "IsLocked": false,
+                  "Manuals": [
+                    {
+                      "ManualId": 6031,
+                      "citation": "https://fixture.invalid/tecrmi/manuals/6031",
+                      "revision": "fixture-r3",
+                      "original_oem": "Fixture Manufacturer"
+                    }
+                  ]
+                },
+                {
+                  "ItemMpId": 42,
+                  "IsLocked": false,
+                  "Manuals": [
+                    {
+                      "ManualId": 6032,
+                      "citation": "https://fixture.invalid/tecrmi/manuals/6032"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "manual_html": [
+    {
+      "type_id": 71021,
+      "country_code": "CA",
+      "language_code": "en",
+      "manual_id": 6031,
+      "html": "<p>Other-market fixture manual.</p>"
+    },
+    {
+      "type_id": 71021,
+      "country_code": "US",
+      "language_code": "fr",
+      "manual_id": 6031,
+      "html": "<p>Other-language fixture manual.</p>"
+    },
+    {
+      "type_id": 71022,
+      "country_code": "US",
+      "language_code": "en",
+      "manual_id": 6031,
+      "html": "<p>Other-engine fixture manual.</p>"
+    },
+    {
+      "type_id": 71021,
+      "country_code": "US",
+      "language_code": "en",
+      "manual_id": 6032,
+      "html": "<p>Related fixture manual.</p>"
+    },
+    {
+      "type_id": 71021,
+      "country_code": "US",
+      "language_code": "en",
+      "manual_id": 6031,
+      "html": "<!doctype html>\n<html lang=\"en\">\n<head><title>TecRMI test fixture</title></head>\n<body>\n<article data-procedure>\n  <h1>Fixture cover procedure</h1>\n  <p data-section=\"summary\">Synthetic manual content for the fixture cover &amp; seal.</p>\n  <ul data-section=\"prerequisites\"><li>Locate the fixture cover.</li></ul>\n  <ul data-section=\"warnings\"><li>This manual uses synthetic evidence.</li></ul>\n  <ul data-section=\"tools\"><li>Fixture hand tool.</li></ul>\n  <ul data-section=\"parts\"><li data-part-number=\"FIXTURE-SEAL\">Fixture seal.</li></ul>\n  <ol data-section=\"steps\">\n    <li id=\"fixture-open\" data-citation=\"https://fixture.invalid/tecrmi/manuals/6031#fixture-open\">\n      <p data-section=\"instruction\">Open the <strong>fixture cover</strong>.</p>\n      <ul data-section=\"links\">\n        <li><a href=\"https://fixture.invalid/tecrmi/manuals/6032\" data-manual-id=\"6032\" data-citation=\"https://fixture.invalid/tecrmi/manuals/6031#fixture-open-ref\">Fixture alignment manual</a></li>\n      </ul>\n      <ul data-section=\"torque\"></ul>\n    </li>\n    <li id=\"fixture-check\" data-citation=\"https://fixture.invalid/tecrmi/manuals/6031#fixture-check\">\n      <p data-section=\"instruction\">Check the fixture cover position.</p>\n      <ul data-section=\"links\"></ul>\n      <ul data-section=\"torque\"></ul>\n    </li>\n  </ol>\n  <ul data-section=\"links\"></ul>\n  <ul data-section=\"completion\"><li>Confirm the fixture position.</li></ul>\n</article>\n</body>\n</html>"
+    }
+  ]
+}

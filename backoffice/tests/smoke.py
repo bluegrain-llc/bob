@@ -14,7 +14,7 @@ import urllib.request
 import uuid
 
 from repair_import_smoke import RepairImports
-from source_api_fixture import source_api_fixture
+from source_api_fixture import TECRMI_MANUAL_PATH, source_api_fixture, tecrmi_manual_payload
 
 def available_port():
     with socket.socket() as sock:
@@ -110,8 +110,8 @@ def prepare(env):
     request("/api/auth/local", 403, method="POST", origin="https://elsewhere.example")
     request("/api/auth/local", method="POST", actor="staff")
     workspace = request("/api/workspace", actor="staff")
-    assert any(item["mode"] == "API only" and item["status"] == "inactive"
-               for item in workspace["sources"].values())
+    tecdoc = workspace["sources"]["tecdoc"]
+    assert tecdoc["mode"] == "API only" and tecdoc["status"] == "inactive"
     assert workspace["sources"]["alldata-diy"]["name"] == "ALLDATA DIY"
     assert workspace["sources"]["gm"]["name"] == "GM Service Information"
     assert workspace["sources"]["ford-motorcraft"]["name"] == "Motorcraft Service Workshop Manual"
@@ -187,8 +187,66 @@ def prepare(env):
     return source
 
 
+def verify_tecrmi_live_only(fixture, repair):
+    source_id = "tecrmi-manuals"
+    path = f"/api/sources/{source_id}"
+    _, objects, calls, storage_requests = fixture
+    source = request("/api/workspace", actor="staff")["sources"][source_id]
+    assert source["name"] == "TecRMI Manuals" and source["status"] == "inactive"
+    assert source["url"] == "https://tecrmi-services.tecalliance.net/docs/ServiceRest.html#Manuals"
+    assert source["mode"] == "API only" and source["cache_hours"] == 0
+    assert source["stage"] == "procedures" and source["license"] == ""
+    for field in ("retain_raw", "retain_derived", "publish", "ai", "procedure_file", "procedure_api"):
+        assert source[field] is False, field
+    assert repair.sql(
+        "SELECT details ? 'procedure_connector' FROM sources WHERE id='tecrmi-manuals'"
+    ) == "f"
+
+    vehicle = request("/api/vehicles", actor="staff", body={
+        "id": "", "year": "2024", "make": "Fixture Mobility", "model": "Atlas Fixture",
+        "type": "Car", "market": "United States", "context": ["RMI-FIXTURE-A"],
+    })["id"]
+    lookup = {"vehicle": vehicle}
+    before_objects = dict(objects)
+    before_storage_requests = len(storage_requests)
+    before_gemini = list(repair.gemini_requests)
+    request(path + "/lookup", 401, body=lookup)
+    request(path + "/lookup", 403, actor="staff", body=lookup)
+    policy = {
+        "revision": 1, "status": "active", "license": "Synthetic live-only TecRMI permission",
+        "retain_raw": False, "retain_derived": False, "publish": False, "cache_hours": 0,
+    }
+    request(path, 204, actor="staff", body=policy)
+    request(path + "/lookup", 409, actor="staff", body=lookup)
+    assert TECRMI_MANUAL_PATH not in calls
+    expected = tecrmi_manual_payload(1)
+    assert expected["manual_id"] == 6031 and "Fixture cover procedure" in expected["html"]
+    tested = request(path + "/test", actor="staff", body=lookup)
+    assert tested["data"] == expected
+    assert tested["served_from"] == "provider" and tested["cache_status"] == "off"
+    assert calls[TECRMI_MANUAL_PATH] == 1
+    request(path + "/lookup", 409, actor="staff", body=lookup)
+    request(path + "/confirm", 204, actor="staff", body={"test_id": tested["test_id"]})
+    for count in (2, 3):
+        result = request(path + "/lookup", actor="staff", body=lookup)
+        assert result["data"] == tecrmi_manual_payload(count)
+        assert result["served_from"] == "provider" and result["cache_status"] == "off"
+        assert calls[TECRMI_MANUAL_PATH] == count
+
+    for table in ("source_api_cache", "raw_artifacts", "repair_raw_intents", "repair_import_candidates"):
+        assert repair.sql(f"SELECT count(*) FROM {table} WHERE source_id='tecrmi-manuals'") == "0", table
+    assert repair.sql(
+        "SELECT count(*) FROM stage_jobs WHERE input->>'source_id'='tecrmi-manuals'"
+    ) == "0"
+    result = repair.search(vehicle, expected=404)
+    assert result["error"]["code"] == "vehicle_information_not_published"
+    assert objects == before_objects
+    assert len(storage_requests) == before_storage_requests, storage_requests[before_storage_requests:]
+    assert repair.gemini_requests == before_gemini
+
+
 def verify_source_api(fixture):
-    _, objects, calls = fixture
+    _, objects, calls, _ = fixture
     source = "/api/sources/tecdoc"
     policy = {
         "revision": 1, "status": "active", "license": "Synthetic cache permission",
@@ -247,7 +305,7 @@ def api_readiness():
 
 
 def verify_source_cache_hit(fixture):
-    _, _, calls = fixture
+    _, _, calls, _ = fixture
     before = calls["Traverse"]
     result = request("/api/sources/tecdoc/lookup", actor="staff", body={"vehicle": "traverse"})
     assert result["served_from"] == "cache" and calls["Traverse"] == before
@@ -267,8 +325,12 @@ def main():
     backoffice_bin, main_bin = map(lambda path: str(Path(path).resolve()), sys.argv[1:])
     repairs, gemini_requests, storage_controls = {}, [], {}
     with tempfile.TemporaryDirectory(prefix="garageaid-smoke-") as root, source_api_fixture(repairs, gemini_requests, storage_controls) as fixture:
-        connectors = {"tecdoc": {"url": fixture[0] + "/provider", "result_pointer": "/records",
-                                  "bearer_token": "fixture-provider-key"}}
+        connectors = {
+            "tecdoc": {"url": fixture[0] + "/provider", "result_pointer": "/records",
+                       "bearer_token": "fixture-provider-key"},
+            "tecrmi-manuals": {"url": fixture[0] + TECRMI_MANUAL_PATH, "result_pointer": "/manual",
+                               "bearer_token": "fixture-tecrmi-key"},
+        }
         repair = RepairImports(request, MAIN_ORIGIN, fixture[1], fixture[2], repairs, gemini_requests,
                                os.environ["BACKOFFICE_DATABASE_URL"], storage_controls)
         env = dict(os.environ, BACKOFFICE_BIND=f"127.0.0.1:{BACKOFFICE_PORT}", BACKOFFICE_ORIGIN=ORIGIN,
@@ -297,6 +359,7 @@ def main():
                         assert repair.sql(
                             "SELECT details ? 'procedure_connector' FROM sources WHERE id='motor-service-procedures'"
                         ) == "f", "Expected a MOTOR source without a stored repair connector"
+                        verify_tecrmi_live_only(fixture, repair)
                         verify_source_api(fixture)
                         expired_objects = {
                             key for key, payload in fixture[1].items()

@@ -301,6 +301,63 @@ Both routes require permission to retain normalized records. Record raw
 retention, publication and any proposed AI use as separate rights. This
 repair import workflow keeps evidence out of Gemini.
 
+### TecRMI Manuals
+
+The [TecRMI Manuals interface](https://tecrmi-services.tecalliance.net/docs/PDF/REST/ServiceTm_REST.pdf)
+uses a vehicle `TypeId`. Check that type and country with
+`VehicleHasManuals`, select a `ManualId` from the country and language
+topic tree returned by `ManualList`, and retrieve the manual as an HTML
+string with `ManualHtml`.
+
+The [synthetic fixture](tests/fixtures/tecrmi-manuals.json) tests this
+sequence and maps selected HTML into shared intake for approved files.
+It keeps the lookup's vehicle applicability, the document ID and any
+available revision, citation and OEM attribution. It reads procedure
+evidence from one marked article directly under the HTML body. Within
+that article, it preserves ordered steps and checks linked manuals
+against the selected topic tree. It accepts marked article and step
+sections, inline link labels and empty bookmarks. Missing or ambiguous
+results, unsupported article placement or visibility controls, and
+unsupported markup within the article produce coverage gaps. The
+fixture envelope, added provenance and HTML markers are test data.
+Verify the actual response format and markup on an approved sample
+before use.
+
+The `tecrmi-manuals` source starts inactive in **API only** mode with
+caching off and no corpus rights. Before enabling live access, record a
+signed agreement, an approved connector and a verified sample for the
+intended market. Confirm the agreement's end-user identification rules.
+The published terms require a distinct identifier for each end user when
+they use the data, and the Manuals API documents `ConsumerId` for this
+purpose. The current live connector uses vehicle inputs and static
+credentials. Keep the source inactive until an approved connector can
+send the required identifier for each authenticated end user, or the
+signed agreement expressly allows a different identification method that
+the connector supports. If per-user identification applies, verify with
+two users looking up the same vehicle that their provider requests carry
+distinct approved identifiers. [TecRMI terms §3.1.2.5](https://a.storyblok.com/f/297549/x/00d0febb87/gtc-en.pdf#page=17)
+and [ManualHtml request §13](https://tecrmi-services.tecalliance.net/docs/PDF/REST/ServiceTm_REST.pdf#page=16).
+
+The no-cache smoke test wraps the synthetic HTML string
+in an object for the existing live connector's result pointer. It
+verifies that each repeated lookup returns fresh HTML from the provider
+without saving the manual or creating a procedure.
+
+Keep `cache_hours` at zero unless the signed agreement explicitly allows
+retention for that route and data. TecAlliance's published terms make
+caching conditional and restrict caching under usage-based pricing and
+for RMI Notes. Confirm each grant against the actual agreement.
+[General terms §§1.6.6 and 1.9](https://a.storyblok.com/f/297549/x/00d0febb87/gtc-en.pdf#page=2)
+and [TecRMI terms](https://a.storyblok.com/f/297549/x/00d0febb87/gtc-en.pdf#page=17).
+
+Use a separately approved **Import** route for any permitted durable
+procedure intake. Verify the market and delivery format and convert the
+approved material to canonical procedure JSON before import. Record
+separate approvals for raw retention, normalized retention, publication
+and any proposed Gemini processing. The API-only source grants none of
+these rights, and the procedure import workflow keeps evidence out of
+Gemini.
+
 ## Local development
 
 Start a disposable PostgreSQL server over loopback or a local Unix socket.
