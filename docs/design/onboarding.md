@@ -148,7 +148,14 @@ Camera setup is available from Settings. Diagnostics opens Adapter in Personal
 and the Adapters registry in Workshop. OBD connection controls precede car registration and
 ECU reads. The guide explains supported Bluetooth Classic SPP, OBDLink CX BLE,
 Wi-Fi TCP and FTDI USB profiles; pairing, permissions, discovery, reads and sending
-remain separate actions. The foreground configuration guide shares its actual
+remain separate actions. The dongle guide starts with connection-specific instructions and gives the
+driver an explicit vehicle test. It discovers advertised live readings by
+controller and asks the driver to confirm a reported VIN, scan or enter a VIN,
+or choose a saved car. Completing **Supported readings** saves the local
+capability record for the selected car, adapter settings and reported protocol.
+Diagnostic snapshots remain a separate explicit action. The raw VIN reply
+from setup does not enter the snapshot upload flow.
+The foreground configuration guide shares its actual
 page, draft, listed identities and allowed operations with AI. AI can navigate
 or edit one draft step per question; device controls and Save require visible
 local confirmation, and Android retains permission/PIN consent. Separate vehicle

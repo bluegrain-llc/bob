@@ -60,6 +60,7 @@ import org.json.JSONObject
     var scanStatus by mutableStateOf(""); private set
     var busy by mutableStateOf(""); private set
     var revision by mutableIntStateOf(0); private set
+    var setupCompletion by mutableIntStateOf(0); private set
     private var cxChecked: String? by mutableStateOf(null)
     private var pendingRevision by mutableIntStateOf(0)
     private var job: Job? = null
@@ -98,13 +99,14 @@ import org.json.JSONObject
         }
         refresh()
     }
-    fun chooseTransport(id: String) {
+    fun chooseTransport(id: String, illustrated: Boolean = false) {
         if (busy.isNotBlank()) return
         selectTransport(id)
-        change { it.copy(transportChosen = true).navigate(DongleTransport.from(id).setupPage) }
+        change { it.copy(transportChosen = true).navigate(if (illustrated) DonglePage.PHYSICAL else DongleTransport.from(id).setupPage) }
     }
     fun finishSetup() {
         change { it.copy(page = DonglePage.OVERVIEW, backStack = emptyList()) }
+        setupCompletion++
     }
     fun completeGuidedSetup() {
         if (draft.transport == "ble") cxChecked = draft.address

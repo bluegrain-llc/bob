@@ -22,7 +22,7 @@ PAGES = {
     'ObdGraphHelp.kt': '/diagnostics/metrics',
     'SavedReadingsWorkspace.kt': '/diagnostics/saved-readings', 'SavedCaptureTransfer.kt': '/diagnostics/saved-readings',
     'ObdObservations.kt': '/diagnostics/saved-readings', 'ObdReports.kt': '/diagnostics/saved-readings',
-    'WorkshopAdapters.kt': '/diagnostics/adapter/registered', 'ObdSettings.kt': '/diagnostics/adapter', 'ObdSetupHelp.kt': '/diagnostics/adapter',
+    'WorkshopAdapters.kt': '/diagnostics/adapter/registered', 'ObdSettings.kt': '/diagnostics/adapter', 'ObdVehicleSetup.kt': '/diagnostics/adapter/vehicle-setup', 'ObdSetupHelp.kt': '/diagnostics/adapter',
     'RecoveryUi.kt': '/shared', 'SettingsUi.kt': '/settings', 'SetupGuide.kt': '/setup', 'UiFilesystem.kt': None,
     'VehiclesScreen.kt': '/cars', 'VinEntryScreen.kt': '/cars', 'VoiceCheck.kt': '/settings/check-voice',
     'WorkbenchUi.kt': '/worklog', 'MediaCaptureUi.kt': '/capture', 'PhoneActivityUi.kt': '/shared',

@@ -5,8 +5,22 @@ internal data class ObdMetric(val request: String, val name: String, val width: 
 internal data class ObdResult(val request: String, val status: String, val eventIndex: Int? = null)
 internal data class ObdDiscovery(val protocol: Int, val ecus: List<ObdEcu>)
 
+internal data class ObdSetupDiscovery(
+    val support: Map<ObdEcu, Map<Int, Long>>, val vin: String?, val incomplete: Boolean = false,
+) {
+    val incompleteSupport get() = incomplete || support.values.any { pages ->
+        pages.any { (base, bits) -> base < 224 && bits and 1L != 0L && base + 32 !in pages }
+    }
+    fun readings(ecu: ObdEcu): List<ObdMetric> = ObdPlan.metrics.filter { metric ->
+        ObdPlan.advertised(support.getValue(ecu), metric.request.drop(2).toInt(16)) == true
+    }
+}
+
 /** Only the reviewed standard core reads. Addresses are complete reported headers, not verified fitment. */
 internal object ObdPlan {
+    val extendedSupportBases = 32..224 step 32
+    val supportRequests = setOf("0100") + extendedSupportBases.map { "01%02X".format(it) }
+
     val metrics = listOf(
         ObdMetric("010C", "Engine speed", 2), ObdMetric("010D", "Vehicle speed", 1),
         ObdMetric("0105", "Coolant temperature", 1), ObdMetric("010F", "Intake air temperature", 1),

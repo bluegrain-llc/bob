@@ -60,6 +60,44 @@ class ObdReaderTest {
         else -> "NO DATA\r"
     }
 
+    @Test fun setupDiscoveryUsesSeparateSupportPagesAndNeverReadsLiveValues() {
+        simulate(reply = { request -> when (request) {
+            "0100" -> "7E8 06 41 00 00 10 00 01\r7E9 06 41 00 08 00 00 00\r"
+            "0120" -> "7E8 06 41 20 80 00 00 00\r"
+            else -> "NO DATA\r"
+        } }) { port, commands ->
+            val result = runBlocking { ObdReader.discoverForSetup(ObdTcpConnector("127.0.0.1", port)) }
+            assertNull(result.vin)
+            assertEquals(listOf("010C", "0121"), result.readings(ecu).map { it.request })
+            assertEquals(listOf("0105"), result.readings(ObdEcu(6, "7E9")).map { it.request })
+            assertFalse(result.incompleteSupport)
+            assertEquals(listOf("0100", "0120", "0902"), commands.filterNot { it.startsWith("AT") })
+        }
+    }
+
+    @Test fun setupDiscoveryStopsAfterInterruptedSupportExchangeAndKeepsFirstPage() {
+        simulate(reply = { "7E8 06 41 00 00 10 00 01\r" }, disconnect = { it == "0120" }) { port, commands ->
+            val result = runBlocking { ObdReader.discoverForSetup(ObdTcpConnector("127.0.0.1", port)) }
+            assertNull(result.vin)
+            assertEquals(listOf("010C"), result.readings(ecu).map { it.request })
+            assertTrue(result.incompleteSupport)
+            assertEquals(listOf("0100", "0120"), commands.filterNot { it.startsWith("AT") })
+        }
+    }
+
+    @Test fun setupVinRequiresCompleteConsistentFramesAndSupportsLegacyNumberedReplies() {
+        val frames = listOf("7E8 10 14 49 02 01 31 47 31", "7E8 21 4A 43 35 34 34 34 52", "7E8 22 37 32 35 32 33 36 37")
+        val can = frames.joinToString("\r")
+        val legacy = "486B104902010000003100\r486B1049020247314A4300\r486B104902033534343400\r486B104902045237323500\r486B104902053233363700"
+        assertEquals("1G1JC5444R7252367", obdSetupVin(can, 6))
+        assertEquals("1G1JC5444R7252367", obdSetupVin(can.replace("7E8", "18DAF110"), 7))
+        assertEquals("1G1JC5444R7252367", obdSetupVin(legacy, 1))
+        assertNull(obdSetupVin(frames.take(2).joinToString("\r"), 6))
+        assertNull(obdSetupVin(can.replace("7E8 22", "7E9 22"), 6))
+        assertNull(obdSetupVin(can + "\r" + can.replace("7E8", "7E9").replace("36 37", "36 38"), 6))
+        assertNull(obdSetupVin("NO DATA", 6))
+    }
+
     @Test fun setupVerifiesAdvertisedLiveSignalsInOrderAndAcceptsZero() {
         val directory = File("src/main/assets/obd")
         val decoder = ObdDecoder(JSONObject(File(directory, "review.json").readText()),

@@ -189,6 +189,8 @@ import androidx.compose.ui.unit.Dp
 ) {
     val context = LocalContext.current
     val d = connection.draft
+    val illustrated = DonglePage.PHYSICAL in d.backStack || d.page == DonglePage.PHYSICAL
+    var connecting by rememberSaveable(prefs.obdScope) { mutableStateOf(illustrated) }
     UiLocation("${LocalUiBasePath.current}/${d.page.name.lowercase()}", d.page.title, "Dongle setup: ${d.page.name.lowercase().replace('_', ' ')}. Android permission, pairing, connection and read consent remain separate.")
     val available = connection.busy.isBlank()
     val accessHistory = remember(context) { context.getSharedPreferences("obd_android_access", android.content.Context.MODE_PRIVATE) }
@@ -291,7 +293,10 @@ import androidx.compose.ui.unit.Dp
             consumeSetupRequest()
         }
     }
-    fun back() { if (!connection.back()) close() }
+    fun back() {
+        if (!connection.back()) close()
+        if (connection.draft.page in setOf(DonglePage.OVERVIEW, DonglePage.DETAILS, DonglePage.TYPE)) connecting = false
+    }
     investigation?.let { target ->
         WorkspaceUpHandler { investigation = null }
         if (BuildConfig.OBD_TRIALS_ENABLED) {
@@ -327,6 +332,14 @@ import androidx.compose.ui.unit.Dp
     val fresh = d.adapter.isBlank() && !d.transportChosen
     val choicePage = d.page == DonglePage.TYPE || d.page == DonglePage.OVERVIEW && fresh
     val savedOverview = d.page == DonglePage.OVERVIEW && !fresh
+    var consumedCompletion by remember(connection) { mutableIntStateOf(connection.setupCompletion) }
+    LaunchedEffect(connection.setupCompletion, available) {
+        if (connection.setupCompletion != consumedCompletion && available) {
+            consumedCompletion = connection.setupCompletion
+            if (connecting && connection.ready) readings()
+            connecting = false
+        }
+    }
     var nameRevision by remember { mutableIntStateOf(0) }
     val registration = remember(prefs.accountKey, prefs.selectedWorkshopAdapter, workshop, nameRevision) {
         if (workshop) runCatching {
@@ -414,6 +427,7 @@ import androidx.compose.ui.unit.Dp
             else -> d.page.title
         }
         DongleScaffold(title, ::back, scrollKey = d.page, contentTopPadding = 24.dp,
+            progress = if (illustrated || choicePage) .25f else null,
             footer = {
                 val proposal = connection.guideProposal
                 if (!available) {
@@ -427,8 +441,8 @@ import androidx.compose.ui.unit.Dp
                     TaskAction(onClick = connection::dismissGuideProposal, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), label = "Dismiss suggestion", primary = false)
                 } else when (d.page) {
                     DonglePage.PHYSICAL -> DongleAction("Adapter is plugged in") { go(DongleTransport.from(d.transport).setupPage) }
-                    DonglePage.SERIAL -> DongleAction("Done") { connection.finishSetup() }
-                    DonglePage.ENDPOINT -> if (!savedOverview) DongleAction("Done") {
+                    DonglePage.SERIAL -> DongleAction(if (connecting) "Continue to vehicle test" else "Done") { connection.finishSetup() }
+                    DonglePage.ENDPOINT -> if (!savedOverview) DongleAction(if (connecting) "Continue to vehicle test" else "Done") {
                         if (TaskReadiness.tcpConfigured(hostText, portText.toIntOrNull() ?: 0)) connection.finishSetup()
                         else validation = "Check the IPv4 address and port against your adapter’s manual."
                     }
@@ -439,15 +453,20 @@ import androidx.compose.ui.unit.Dp
                     else -> Unit
                 }
             }) {
+            if (illustrated || choicePage) Text("1 of 4 · Connect the adapter",
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             when {
-                choicePage -> AdapterConnectionChoices(canChange) { connection.chooseTransport(it.id) }
+                choicePage -> AdapterConnectionChoices(canChange) {
+                    connecting = true
+                    connection.chooseTransport(it.id, illustrated = true)
+                }
                 savedOverview -> {
                     val issue = connection.issue
                     if (!BuildConfig.OBD_TRIALS_ENABLED && issue != null) Recovery(issue)
                     SettingRow(adapterTransportIcon(d.transport), "Connection", DongleTransport.from(d.transport).title, { go(DonglePage.DETAILS) })
                     HorizontalDivider()
                     if (BuildConfig.OBD_TRIALS_ENABLED) SetupAdapterAction()
-                    else if (issue == null) {
+                    if (connection.ready && (issue == null || issue == AdapterIssue.CONNECTION_FAILED)) {
                         if (d.transport != "udp" && connection.linkCheck != AdapterLinkCheck.REACHED) {
                             SettingRow(R.drawable.ui_obd, "Check adapter connection", "", connection::checkAdapterLink, canChange,
                                 Modifier.uiHelp("Check the adapter without testing the vehicle.", localConsent = true))
@@ -536,8 +555,10 @@ import androidx.compose.ui.unit.Dp
                     DonglePage.PAIR -> {
                         Detail(d.adapter.ifBlank { d.address })
                         val issue = connection.issue
-                        if (BuildConfig.OBD_TRIALS_ENABLED && connection.guidedTestReady) SetupAdapterAction()
-                        else if (issue != null) Recovery(issue)
+                        if (issue != null) {
+                            Recovery(issue)
+                            if (BuildConfig.OBD_TRIALS_ENABLED && connection.guidedTestReady) SetupAdapterAction()
+                        }
                         else DongleAction("Continue", available) { connection.finishSetup() }
                     }
                     DonglePage.NETWORK -> {
