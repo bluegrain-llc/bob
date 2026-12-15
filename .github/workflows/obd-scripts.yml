@@ -2,10 +2,20 @@ name: OBD script device checks
 
 on:
   pull_request:
-    paths: ['android/**', 'scripts/check-obd-sdk.py', '.github/workflows/obd-scripts.yml']
+    paths:
+      - 'android/**'
+      - 'diagnostics/standard-core-reviews.json'
+      - 'scripts/check-obd-sdk.py'
+      - 'scripts/fetch-model.sh'
+      - '.github/workflows/obd-scripts.yml'
   push:
     branches: [main]
-    paths: ['android/**', 'scripts/check-obd-sdk.py', '.github/workflows/obd-scripts.yml']
+    paths:
+      - 'android/**'
+      - 'diagnostics/standard-core-reviews.json'
+      - 'scripts/check-obd-sdk.py'
+      - 'scripts/fetch-model.sh'
+      - '.github/workflows/obd-scripts.yml'
   workflow_dispatch:
 
 permissions:
