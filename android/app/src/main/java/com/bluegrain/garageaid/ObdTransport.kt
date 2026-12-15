@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicReference
 internal open class ObdTransportException(message: String, cause: Throwable? = null) : IOException(message, cause)
 internal class ObdBleDiscoveryException(cause: IOException) : ObdTransportException("Could not discover BLE services", cause)
 
-/** A fresh connection per discovery/read: reconnect never replays an accepted command. */
+/** Each open starts a fresh link. Setup recovery can restart before any vehicle request. */
 internal interface ObdConnector {
     val transport: String? get() = null
     val phoneBluetooth: PhoneBluetoothTarget? get() = null
