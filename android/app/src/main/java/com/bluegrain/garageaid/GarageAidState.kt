@@ -524,6 +524,7 @@ private val userFacingErrors = setOf(
     CameraAccess.releaseFailed,
     "Enable voice input before recording video with audio",
     "Check recording space before starting video",
+    "Saved in Library. Choose an open chat to attach this file.",
     "Speech volume is muted. Your written answer is kept; turn up the speech volume",
     "Action already accepted",
     "Allow camera access using Camera access, then repeat the command",

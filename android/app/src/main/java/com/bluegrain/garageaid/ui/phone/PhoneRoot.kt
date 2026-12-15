@@ -198,7 +198,7 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                             else -> SettingSheet(key, state)
                         }
                     } else when(page.takeIf { AppViewPolicy.routeAllowed(currentView, it) }) {
-                        "chat" -> ChatWorkspace(state, aiEnabled)
+                        "chat" -> ChatWorkspace(state, aiEnabled, viewRevision)
                         "home" -> WorkbenchHome(prefs, currentView, ::navigate)
                         "clients", "worklog" -> WorkshopScreen(prefs, page, ::navigate, ::goBack) { workbenchTask = it }
                         "vehicles" -> key(currentView) {
@@ -313,7 +313,7 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
 
 @Composable private fun MainActivity.CaptureWorkspace() {
     if(captureMode.isNotEmpty()) {
-        WorkspaceUpHandler { captureMode = "" }
+        WorkspaceUpHandler(::goBack)
         val video = captureMode == "video"
         var reviewSpace by rememberSaveable(captureMode) {
             mutableStateOf(video && !TaskReadiness.storage(this, prefs).ready)
@@ -322,8 +322,12 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
             RecordingStoragePage(prefs, ::goBack, { navigate("storage") }, ::openFiles) { reviewSpace = false }
             return
         }
+        val target = chatCaptureTarget
         MediaCaptureScreen(prefs, video, sourceLabel(prefs.source), ::goBack,
-            { captureMode = ""; navigate("devices") }, ::openFiles, { refreshFiles() }, { reviewSpace = true })
+            {
+                if (target == null) captureMode = ""
+                navigate("devices")
+            }, ::openFiles, { media -> finishLocalCapture(media, target) }, { reviewSpace = true })
         return
     }
     WorkspacePage("Capture media", ::goBack) {

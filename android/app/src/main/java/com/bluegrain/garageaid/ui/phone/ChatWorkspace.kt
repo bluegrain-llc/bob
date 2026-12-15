@@ -8,6 +8,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -158,7 +161,7 @@ private fun ChatMenu(
 }
 
 @Composable
-internal fun MainActivity.ChatWorkspace(state: GarageAidState, aiEnabled: Boolean) {
+internal fun MainActivity.ChatWorkspace(state: GarageAidState, aiEnabled: Boolean, viewRevision: Long) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().weight(1f)) {
             Box(Modifier.weight(1f)) {
@@ -169,11 +172,42 @@ internal fun MainActivity.ChatWorkspace(state: GarageAidState, aiEnabled: Boolea
                 placeholder = if (aiEnabled) "Ask GarageAid…" else "Enter a local command…",
                 chatLeading = {
                     if (aiEnabled) {
-                        GarageAidIconButton(R.drawable.ui_attach, "Attach files", ::pickFiles,
-                            enabled = !state.importingAttachments && state.activity == InteractionActivity.IDLE,
-                            modifier = Modifier.uiHelp("Choose local files to attach to the next question.", localConsent = true))
+                        ChatAttachmentMenu(state, viewRevision)
                     }
                 })
+        }
+    }
+}
+
+@Composable
+private fun MainActivity.ChatAttachmentMenu(state: GarageAidState, viewRevision: Long) {
+    val enabled = !state.importingAttachments && state.activity == InteractionActivity.IDLE
+    var expanded by remember(viewRevision, state.selectedDialog, enabled) {
+        mutableStateOf(false)
+    }
+    Box {
+        GarageAidIconButton(R.drawable.ui_plus, "Add attachment", { expanded = true },
+            enabled = enabled,
+            modifier = Modifier.uiHelp("Choose a file, photo or video to attach to the next question."))
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text("Attach a file") },
+                leadingIcon = { GarageAidIcon(R.drawable.ui_attach) },
+                modifier = Modifier.uiHelp("Open Android Files.", localConsent = true),
+                onClick = { expanded = false; pickFiles() },
+            )
+            DropdownMenuItem(
+                text = { Text("Take a photo") },
+                leadingIcon = { GarageAidIcon(R.drawable.ui_photo) },
+                modifier = Modifier.uiHelp("Open the photo viewfinder for this chat.", localConsent = true),
+                onClick = { expanded = false; openChatCapture("photo") },
+            )
+            DropdownMenuItem(
+                text = { Text("Take a video") },
+                leadingIcon = { GarageAidIcon(R.drawable.ui_video) },
+                modifier = Modifier.uiHelp("Open the video viewfinder for this chat.", localConsent = true),
+                onClick = { expanded = false; openChatCapture("video") },
+            )
         }
     }
 }

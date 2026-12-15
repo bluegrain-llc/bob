@@ -29,7 +29,7 @@
     {
       "source": "ui/phone/ChatWorkspace.kt",
       "page": "/chat",
-      "widgets": 11
+      "widgets": 17
     },
     {
       "source": "ui/phone/DeviceAccessUi.kt",
@@ -214,7 +214,7 @@
     {
       "source": "ui/tablet/ChatWorkspace.kt",
       "page": "/chat",
-      "widgets": 11
+      "widgets": 17
     },
     {
       "source": "ui/tablet/DeviceAccessUi.kt",
@@ -1396,15 +1396,93 @@
       "family": "phone"
     },
     {
-      "path": "/chat/definitions/phone/chatworkspace/attach-files~809c2f3d9ae3",
-      "name": "Attach files",
+      "path": "/chat/definitions/phone/chatattachmentmenu/add-attachment~17731214616f",
+      "name": "Add attachment",
       "type": "definition",
       "widget_type": "button",
-      "description": "Choose local files to attach to the next question.",
+      "description": "Choose a file, photo or video to attach to the next question.",
       "open_path": "/chat",
       "mounted": false,
       "source": "ui/phone/ChatWorkspace.kt",
-      "definition_id": "809c2f3d9ae3",
+      "definition_id": "17731214616f",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/chat/definitions/phone/chatattachmentmenu/attach-a-file~0ffacad5492b",
+      "name": "Attach a file",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "Open Android Files.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/phone/ChatWorkspace.kt",
+      "definition_id": "0ffacad5492b",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/chat/definitions/phone/chatattachmentmenu/attach-a-file~cf43a309929e",
+      "name": "Attach a file",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Attach a file. Native text in ChatAttachmentMenu; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/phone/ChatWorkspace.kt",
+      "definition_id": "cf43a309929e",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/chat/definitions/phone/chatattachmentmenu/take-a-photo~b7a18d6a6ff4",
+      "name": "Take a photo",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "Open the photo viewfinder for this chat.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/phone/ChatWorkspace.kt",
+      "definition_id": "b7a18d6a6ff4",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/chat/definitions/phone/chatattachmentmenu/take-a-photo~ff97bd29df46",
+      "name": "Take a photo",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Take a photo. Native text in ChatAttachmentMenu; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/phone/ChatWorkspace.kt",
+      "definition_id": "ff97bd29df46",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/chat/definitions/phone/chatattachmentmenu/take-a-video~86e11b4d2a9c",
+      "name": "Take a video",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "Open the video viewfinder for this chat.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/phone/ChatWorkspace.kt",
+      "definition_id": "86e11b4d2a9c",
+      "availability": "EVERY_VIEW",
+      "family": "phone"
+    },
+    {
+      "path": "/chat/definitions/phone/chatattachmentmenu/take-a-video~22baa0bf4a2f",
+      "name": "Take a video",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Take a video. Native text in ChatAttachmentMenu; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/phone/ChatWorkspace.kt",
+      "definition_id": "22baa0bf4a2f",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -6128,7 +6206,7 @@
       "family": "phone"
     },
     {
-      "path": "/home/definitions/phone/garageaidscreen/finish~ae1a03f9bce9",
+      "path": "/home/definitions/phone/garageaidscreen/finish~241cb55738f4",
       "name": "Finish",
       "type": "definition",
       "widget_type": "container",
@@ -6136,7 +6214,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/phone/PhoneRoot.kt",
-      "definition_id": "ae1a03f9bce9",
+      "definition_id": "241cb55738f4",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -10626,15 +10704,93 @@
       "family": "tablet"
     },
     {
-      "path": "/chat/definitions/tablet/chatworkspace/attach-files~809c2f3d9ae3",
-      "name": "Attach files",
+      "path": "/chat/definitions/tablet/chatattachmentmenu/add-attachment~17731214616f",
+      "name": "Add attachment",
       "type": "definition",
       "widget_type": "button",
-      "description": "Choose local files to attach to the next question.",
+      "description": "Choose a file, photo or video to attach to the next question.",
       "open_path": "/chat",
       "mounted": false,
       "source": "ui/tablet/ChatWorkspace.kt",
-      "definition_id": "809c2f3d9ae3",
+      "definition_id": "17731214616f",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/chat/definitions/tablet/chatattachmentmenu/attach-a-file~0ffacad5492b",
+      "name": "Attach a file",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "Open Android Files.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/tablet/ChatWorkspace.kt",
+      "definition_id": "0ffacad5492b",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/chat/definitions/tablet/chatattachmentmenu/attach-a-file~cf43a309929e",
+      "name": "Attach a file",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Attach a file. Native text in ChatAttachmentMenu; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/tablet/ChatWorkspace.kt",
+      "definition_id": "cf43a309929e",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/chat/definitions/tablet/chatattachmentmenu/take-a-photo~b7a18d6a6ff4",
+      "name": "Take a photo",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "Open the photo viewfinder for this chat.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/tablet/ChatWorkspace.kt",
+      "definition_id": "b7a18d6a6ff4",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/chat/definitions/tablet/chatattachmentmenu/take-a-photo~ff97bd29df46",
+      "name": "Take a photo",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Take a photo. Native text in ChatAttachmentMenu; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/tablet/ChatWorkspace.kt",
+      "definition_id": "ff97bd29df46",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/chat/definitions/tablet/chatattachmentmenu/take-a-video~86e11b4d2a9c",
+      "name": "Take a video",
+      "type": "definition",
+      "widget_type": "choice",
+      "description": "Open the video viewfinder for this chat.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/tablet/ChatWorkspace.kt",
+      "definition_id": "86e11b4d2a9c",
+      "availability": "EVERY_VIEW",
+      "family": "tablet"
+    },
+    {
+      "path": "/chat/definitions/tablet/chatattachmentmenu/take-a-video~22baa0bf4a2f",
+      "name": "Take a video",
+      "type": "definition",
+      "widget_type": "text",
+      "description": "Take a video. Native text in ChatAttachmentMenu; inspect the mounted page for its current state and exact instance.",
+      "open_path": "/chat",
+      "mounted": false,
+      "source": "ui/tablet/ChatWorkspace.kt",
+      "definition_id": "22baa0bf4a2f",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
@@ -16359,7 +16515,7 @@
       "family": "tablet"
     },
     {
-      "path": "/home/definitions/tablet/garageaidscreen/finish~cd7afd45b250",
+      "path": "/home/definitions/tablet/garageaidscreen/finish~f11da3de43ab",
       "name": "Finish",
       "type": "definition",
       "widget_type": "container",
@@ -16367,7 +16523,7 @@
       "open_path": "/home",
       "mounted": false,
       "source": "ui/tablet/TabletRoot.kt",
-      "definition_id": "cd7afd45b250",
+      "definition_id": "f11da3de43ab",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
