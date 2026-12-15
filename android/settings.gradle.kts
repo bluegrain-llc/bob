@@ -24,3 +24,8 @@ rootProject.name = "GarageAid"
 include(":app")
 include(":ui-boundary-lint")
 include(":obd-script-runtime")
+
+providers.gradleProperty("garageaidUiBoundaryProbeDir").orNull?.let { directory ->
+    include(":ui-boundary-probe")
+    project(":ui-boundary-probe").projectDir = file(directory)
+}
