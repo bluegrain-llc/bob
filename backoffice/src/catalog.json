@@ -311,6 +311,13 @@
       "url": "https://www.motorcraftservice.com/",
       "reason": "Staff reference access. Procedure ingestion requires separate approval for the delivery format and route."
     },
+    "nissan-techinfo": {
+      "name": "Nissan & INFINITI TechInfo Publications",
+      "status": "inactive",
+      "mode": "Reference only",
+      "url": "https://www.nissan-techinfo.com/",
+      "reason": "Staff reference access. Service manual ingestion requires separate approval and an authorized delivery route."
+    },
     "tecdoc": {
       "name": "TecDoc Web Service",
       "status": "inactive",
