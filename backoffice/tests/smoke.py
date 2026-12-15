@@ -113,7 +113,8 @@ def prepare(env):
     assert any(item["mode"] == "API only" and item["status"] == "inactive"
                for item in workspace["sources"].values())
     assert workspace["sources"]["alldata-diy"]["name"] == "ALLDATA DIY"
-    for key in ("toyota", "alldata-diy"):
+    assert workspace["sources"]["gm"]["name"] == "GM Service Information"
+    for key in ("toyota", "alldata-diy", "gm"):
         source = workspace["sources"][key]
         assert source["mode"] == "Reference only" and source["status"] == "inactive", key
         for permission in ("procedure_file", "procedure_api", "retain_raw", "retain_derived", "publish", "ai"):
