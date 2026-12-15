@@ -7,7 +7,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
@@ -88,7 +87,7 @@ private val statuses = setOf("OK", "?", "NO DATA", "UNABLE TO CONNECT", "BUS INI
     "BUS ERROR", "CAN ERROR", "STOPPED", "SEARCHING...")
 
 /** Discard unexpected reply bytes before any guided case or result can be sent. */
-internal fun obdSetupExchange(event: ObdSetupEvent): JSONObject? {
+internal fun obdSetupExchange(event: ObdSetupEvent, transport: String? = null): JSONObject? {
     val command = event.command
     if (!setupCommand.matches(command)) return null
     val evidence = event.adapterEvidence
@@ -97,11 +96,12 @@ internal fun obdSetupExchange(event: ObdSetupEvent): JSONObject? {
             Base64.getDecoder().decode(evidence["wire_reply_base64"] as String).toString(Charsets.ISO_8859_1)
     }.getOrNull() ?: return null
     val reply = wire.second
+    val suffix = ObdScriptReadPolicy.hasBleSetupSearchStatus(transport, command, reply)
     if (wire.first != "$command\r" || reply.length > 2048 ||
         reply.any { it.code !in 32..126 && it !in "\t\r\n" } ||
         reply.count { it == '>' } != if (event.complete) 1 else 0) return null
-    if (event.complete && !reply.endsWith('>')) return null
-    val allowed = reply.removeSuffix(">").split('\r', '\n').all { raw ->
+    if (event.complete && !reply.endsWith('>') && !suffix) return null
+    val allowed = suffix || reply.removeSuffix(">").split('\r', '\n').all { raw ->
         val line = raw.trim().uppercase()
         line.isEmpty() || line == command || line in statuses ||
             command == "ATDPN" && Regex("A?[0-9]").matches(line) ||
@@ -127,6 +127,12 @@ internal class ObdAdapterSetup(
     private val reports = ObdReportStore(context, account)
     private val packages = ObdScriptPackages(context)
     private val trials = ObdTrialStore(context, account)
+    private val decoder by lazy { ObdDecoder.load(context) }
+    val scopeKey get() = scope
+
+    fun run(): JSONObject? = reports.setupRun(adapter)
+    fun checkpoint(run: JSONObject) = reports.saveSetupRun(adapter, run)
+    fun approvedReport(run: JSONObject): JSONObject? = reports.setupReport(run.getString("id"))
 
     private fun pinned() {
         check(prefs.accountKey == account && prefs.obdScope == scope && prefs.deviceId == installation &&
@@ -140,70 +146,84 @@ internal class ObdAdapterSetup(
         }
     }
 
-    fun report(): JSONObject? = reports.guided(adapter)
     fun case(report: JSONObject): JSONObject? = reports.investigation(report.getString("id"))
-    fun receipt(report: JSONObject): JSONObject? = reports.receipt(report.getString("id"))
-    fun result(report: JSONObject): JSONObject? = trials.result(report.getString("id"))
-    fun trial(report: JSONObject): ObdTrial? = runCatching { trials.cached(report.getString("id"), installation, adapter) }.getOrNull()
-    fun downloadedBefore(report: JSONObject): Boolean = trials.downloadedBefore(report.getString("id"))
     fun active(): ObdTrial? = trials.active(installation, adapter)
-    fun revert() { pinned(); trials.revert(adapter, false) }
 
     val blocked: String? get() = when {
-        unidentifiedUsb || transport == "udp" -> null // A descriptor-only case explains the native limitation.
-        connection.draft.bluetooth && !BluetoothReadiness.validAddress(connection.draft.address) ->
-            "Choose the adapter’s exact Bluetooth device in Connection."
-        !connection.guidedTestReady -> connection.issue?.instructions ?: "Complete adapter access and connection settings."
+        unidentifiedUsb -> "This adapter needs native transport support."
+        !connection.guidedTestReady -> connection.issue?.guidance() ?: "Complete adapter access and connection settings."
         else -> null
     }
 
-    /** True when the standard bridge verified a vehicle reply and setup can finish. */
-    suspend fun collect(): Boolean {
+    private fun AdapterIssue.guidance() = listOf(title, instructions).filter(String::isNotBlank).joinToString(". ")
+
+    suspend fun collect(id: String, onVehicleCheck: () -> Unit): JSONObject {
         pinned()
         connection.refresh()
-        val unsupportedUsb = if (unidentifiedUsb) checkNotNull(connection.usbRows.singleOrNull { row ->
-            obdConnectionInvestigation(prefs, connection, row).getString("adapter_sha256") == adapter
-        }) { "The USB attachment changed. Reopen the device list and select it again." } else null
+        check(blocked == null) { blocked.orEmpty() }
         val baseline = packages.selectedPayload { it.family == null }
         val observed = obdConnectionInvestigation(prefs, connection)
-        val attempt = when {
-            unidentifiedUsb -> emptyAttempt(baseline, "unsupported_transport")
-            transport == "udp" -> emptyAttempt(baseline, "open")
-            blocked != null -> emptyAttempt(baseline, "access")
-            else -> {
-                authorize()
-                inspect(baseline, ::authorize).also {
-                    connection.recordGuidedLinkCheck(when (it.getString("step")) {
-                        "open" -> AdapterLinkCheck.FAILED
-                        "ble_mapping", "initialization", "unsupported_protocol", "vehicle_reply", "ready" ->
-                            AdapterLinkCheck.REACHED
-                        else -> null
-                    })
-                }
-            }
-        }
+        authorize()
+        val attempt = inspect(baseline, ::authorize, onVehicleCheck)
         pinned()
         currentCoroutineContext().ensureActive()
-        if (attempt.getString("step") == "ready") {
-            connection.completeGuidedSetup()
-            return true
+        val step = attempt.getString("step")
+        connection.recordGuidedLinkCheck(when (step) {
+            "open" -> AdapterLinkCheck.FAILED
+            "ble_discovery", "ble_mapping", "initialization", "unsupported_protocol", "vehicle_reply", "ready",
+            "invalid_reading", "unsupported_reading" -> AdapterLinkCheck.REACHED
+            else -> null
+        })
+        if (step == "ready") {
+            finishStandard()
+            return attempt
         }
+        if (!repairSupported(attempt)) return attempt
         val target = obdInvestigationTarget(installation, adapter, when (transport) {
             "ble" -> "Bluetooth LE adapter"
             "classic" -> "Bluetooth Classic adapter"
             "usb" -> "USB adapter"
             else -> "Wi-Fi adapter"
-        }, transport, unsupportedUsb?.let { if (it.permitted) "granted" else "denied" } ?: observed.getString("access"))
+        }, transport, observed.getString("access"))
         target.put("package_sha256", baseline.digest)
         target.put("usb_descriptor", descriptor)
         target.put("setup", JSONObject().put("app_version", BuildConfig.VERSION_NAME)
-            .put("bridge_major", 1).put("attempt", attempt))
+            .put("bridge_major", 1).put("verification_version", 2)
+            .put("attempt", JSONObject(attempt.toString()).apply { remove("failed_command") }))
         val claims = JSONObject().put("evidence_origin", "live_user_connection").put("operation", "discovery")
             .put("symptom", "Adapter setup").put("expected", "").put("observed_behavior", "")
             .put("engine", "").put("transmission", "").put("controller", "")
-        val report = reports.create(null, claims, investigation = target)
-        reports.selectGuided(adapter, report.getString("id"))
-        return false
+        reports.create(null, claims, investigation = target, id = id)
+        return attempt
+    }
+
+    private fun repairSupported(attempt: JSONObject): Boolean {
+        if (attempt.getString("step") == "ble_mapping") {
+            val services = Json.array(Json.parse(attempt.getJSONArray("ble_services").toString(), 32 * 1024)).map(Json::map)
+            return obdBleMapping(services) != null
+        }
+        if (attempt.getString("step") != "initialization") return false
+        val exchanges = attempt.getJSONArray("exchanges")
+        val last = exchanges.optJSONObject(exchanges.length() - 1) ?: return false
+        val command = last.getString("command")
+        val reply = last.getString("reply")
+        if (ObdScriptReadPolicy.hasBleSetupSearchStatus("ble.gatt".takeIf { transport == "ble" }, command, reply))
+            return true
+        val lines = reply.removeSuffix(">").lineSequence().map(String::trim)
+            .filter { it.isNotEmpty() && it != command }.toList()
+        return when (command) {
+            "ATD" -> lines.singleOrNull()?.matches(Regex("ELM327 v[0-9.]{1,8}")) == true
+            "ATL0" -> lines == listOf("?")
+            "ATCFC1" -> lines == listOf("SEARCHING...", "OK")
+            else -> false
+        }
+    }
+
+    fun finishStandard() {
+        pinned()
+        trials.revert(adapter, false)
+        connection.refresh()
+        connection.completeGuidedSetup()
     }
 
     private fun emptyAttempt(script: ObdSelectedScript, step: String): JSONObject = JSONObject()
@@ -212,71 +232,62 @@ internal class ObdAdapterSetup(
         .put("package_version", Json.string(Json.map(Json.parse(script.bytes, Trust.PACKAGE_LIMIT))["version"]))
         .put("exchanges", JSONArray()).put("ble_services", JSONArray())
 
-    private suspend fun inspect(script: ObdSelectedScript, checkTarget: () -> Unit): JSONObject {
+    private suspend fun inspect(script: ObdSelectedScript, checkTarget: () -> Unit,
+        onVehicleCheck: () -> Unit): JSONObject {
         check(withTimeoutOrNull(5000) {
             while (ObdScriptProcesses.alive()) delay(25)
             true
         } == true) { "The previous adapter connection is still closing. Start a fresh check." }
         checkTarget()
         var inventory = emptyList<Map<String, Any?>>()
-        var retained: ObdRead? = null
+        var trace = emptyList<ObdSetupEvent>()
         var error: Exception? = null
-        val discovery = try {
-            ObdReader.discover(connection.guidedConnector(script, checkTarget) { inventory = it }, onRetained = { retained = it })
+        val probe = try {
+            ObdReader.checkSetup(connection.guidedConnector(script, checkTarget) { inventory = it },
+                decoder, { trace = it }, onVehicleCheck)
         } catch (error: CancellationException) { throw error }
         catch (failure: Exception) {
             error = failure
             null
         }
         checkTarget()
-        val trace = retained?.setupEvents.orEmpty()
         if (trace.isEmpty() && error is ObdScriptRuntimeException) throw error
+        if (trace.isEmpty() && error is IllegalStateException) throw error
         val failure = error?.message
-        val safe = trace.mapNotNull(::obdSetupExchange)
-        val protocol = discovery?.protocol ?: retained?.discoveredProtocol
+        val safe = trace.mapNotNull { obdSetupExchange(it, "ble.gatt".takeIf { transport == "ble" }) }
+        val protocol = probe?.protocol
         val supportReply = safe.lastOrNull { it.optString("command") == "0100" }?.optString("reply").orEmpty()
         val noVehicleReply = supportReply.split('\r', '\n').any {
             it.trim().removeSuffix(">").trim().uppercase() in setOf("NO DATA", "UNABLE TO CONNECT", "BUS INIT: ERROR")
         }
         val step = when {
-            protocol != null && protocol !in 6..9 && discovery?.ecus?.isNotEmpty() != true -> "unsupported_protocol"
+            probe?.reading != null -> "ready"
+            probe?.vehicleReplied == true -> if (probe.metricAdvertised) "invalid_reading" else "unsupported_reading"
+            error is ObdBleDiscoveryException -> "ble_discovery"
+            protocol != null && protocol !in 6..9 -> "unsupported_protocol"
             trace.size != safe.size || safe.any { !it.getBoolean("complete") || !it.getBoolean("acknowledged") } -> "interrupted"
-            discovery?.ecus?.isNotEmpty() == true -> "ready"
-            discovery != null || noVehicleReply && failure == "Vehicle protocol could not be identified" -> "vehicle_reply"
+            probe != null || noVehicleReply -> "vehicle_reply"
             safe.isNotEmpty() && (failure?.startsWith("Adapter rejected setting ") == true ||
+                safe.last().let { ObdScriptReadPolicy.hasBleSetupSearchStatus("ble.gatt".takeIf { transport == "ble" },
+                    it.getString("command"), it.getString("reply")) } ||
                 failure == "Vehicle protocol could not be identified") -> "initialization"
             inventory.isNotEmpty() && failure == "No unambiguous supported BLE layout" && trace.isEmpty() -> "ble_mapping"
             trace.isNotEmpty() -> "interrupted"
             else -> "open"
         }
         return emptyAttempt(script, step).put("exchanges", JSONArray(safe)).put("ble_services", JSONArray(inventory))
-            .put("protocol", protocol)
+            .put("protocol", protocol).apply {
+                probe?.reading?.let {
+                    put("reading", JSONObject().put("command", it.metric.request).put("reply", it.reply)
+                        .put("ecu", it.ecu.address).put("name", it.metric.name).put("value", it.value).put("unit", it.unit))
+                }
+                if (step == "initialization" || step == "interrupted") {
+                    trace.lastOrNull()?.command?.takeIf(setupCommand::matches)?.let { put("failed_command", it) }
+                }
+            }
     }
 
-    private suspend fun <T> network(task: suspend (BackendClient) -> T): T {
-        pinned()
-        val client = BackendClient(prefs)
-        try { return withTimeout(20_000) { task(client) }.also { pinned() } }
-        finally { client.close() }
-    }
-
-    suspend fun send(report: JSONObject) {
-        reports.submit(report) { payload -> network { JSONObject(it.json("/v1/diagnostics/reports", payload)) } }
-    }
-
-    suspend fun refresh(report: JSONObject): JSONObject {
-        val id = report.getString("id")
-        val detail = network { JSONObject(it.json("/v1/diagnostics/reports/$id/investigation")) }
-        reports.saveInvestigation(id, detail)
-        trials.reconcile(id, detail)
-        if (detail.optBoolean("trial_available") && trial(report) == null) {
-            val bytes = network { it.knowledgeBytes("/v1/diagnostics/reports/$id/trial?installation_id=$installation", Trust.PACKAGE_LIMIT) }
-            trials.download(detail, installation, bytes)
-        }
-        return detail
-    }
-
-    suspend fun test(report: JSONObject, trial: ObdTrial): JSONObject {
+    suspend fun test(report: JSONObject, trial: ObdTrial, onVehicleCheck: () -> Unit): JSONObject {
         authorize()
         val id = report.getString("id")
         val baseline = packages.selectedPayload { it.family == null }
@@ -288,7 +299,6 @@ internal class ObdAdapterSetup(
         val attempt = UUID.randomUUID().toString()
         val result = JSONObject().put("attempt", attempt).put("envelope_sha256", trial.envelopeDigest)
             .put("status", "Inconclusive").put("detail", "Test interrupted. Start a fresh test to try again.")
-        trials.saveResult(id, attempt, result)
         fun authorizedTest() {
             authorize()
             check(wifiRoute() == route) { "The phone changed Wi-Fi networks. Start a fresh test." }
@@ -297,56 +307,53 @@ internal class ObdAdapterSetup(
             }
         }
         val original = report.getJSONObject("investigation").getJSONObject("setup").getJSONObject("attempt")
-        val before = inspect(baseline, ::authorizedTest)
+        val before = inspect(baseline, ::authorizedTest, onVehicleCheck)
         val step = before.getString("step")
-        if (step != original.getString("step") || step !in setOf("ble_mapping", "initialization", "vehicle_reply") ||
+        if (step == "ready") {
+            return result.put("status", "Standard ready").put("reading", before.getJSONObject("reading"))
+        }
+        if (step in setOf("open", "interrupted", "ble_discovery")) {
+            result.put("status", "Interrupted").put("detail",
+                "The adapter connection did not finish. Check the connection before resuming.")
+        } else if (step != original.getString("step") || step !in setOf("ble_mapping", "initialization", "vehicle_reply") ||
             !obdRepeatsSetup(before, original)) {
             result.put("detail", "The original failure did not recur with the same evidence.")
         } else {
-            val after = inspect(checkNotNull(trial.selection), ::authorizedTest)
+            val after = inspect(checkNotNull(trial.selection), ::authorizedTest, onVehicleCheck)
             if (after.getString("step") == "ready" && after.optInt("protocol") in 6..9 &&
+                after.getJSONArray("exchanges").length() > 0 &&
                 obdAttemptInventory(before) == obdAttemptInventory(after)) {
-                result.put("status", "Worked").put("detail", "The fix received a complete ECU support reply.")
+                val reading = after.getJSONObject("reading")
+                result.put("status", "Worked").put("detail", "The fix verified a live reading.").put("reading", reading)
+                after.put("reading", JSONObject().put("command", reading.getString("command"))
+                    .put("reply", reading.getString("reply")).put("ecu", reading.getString("ecu")))
                 result.put("submission", JSONObject().put("id", attempt).put("installation_id", installation)
                     .put("adapter_sha256", adapter).put("envelope_sha256", trial.envelopeDigest)
-                    .put("baseline", before).put("candidate", after))
+                    .put("baseline", before.apply { remove("failed_command") }).put("candidate", after))
             } else {
-                result.put("detail", "The fix did not receive a complete, verifiable ECU support reply.")
+                result.put("detail", "The fix did not verify a live reading on this vehicle.")
+                if (after.getString("step") in setOf("open", "interrupted", "ble_discovery")) {
+                    result.put("status", "Interrupted").put("detail",
+                        "The adapter connection was interrupted during the comparison. Reconnect the adapter before resuming.")
+                }
             }
         }
         currentCoroutineContext().ensureActive()
         authorizedTest()
-        trials.saveResult(id, attempt, result)
         return result
     }
 
-    suspend fun sendResult(report: JSONObject, outcome: JSONObject): JSONObject {
-        val id = report.getString("id")
-        val submission = outcome.getJSONObject("submission")
-        val attempt = submission.getString("id")
-        val path = "/v1/diagnostics/reports/$id/trial-result"
-        val receipt = network { JSONObject(it.json(path, submission)) }
-        val readback = network { JSONObject(it.json("$path?installation_id=$installation&attempt_id=$attempt")) }
-        check(Json.write(Json.parse(receipt.toString(), 32 * 1024)) == Json.write(Json.parse(readback.toString(), 32 * 1024))
-            && readback.getString("status") == "archived" && readback.getString("case_id") == id &&
-            readback.getString("attempt_id") == attempt &&
-            readback.getString("envelope_sha256") == outcome.getString("envelope_sha256") &&
-            readback.getString("package_sha256") == submission.getJSONObject("candidate").getString("package_sha256")) {
-            "The private archive could not be verified. Retry sending the same result."
-        }
-        outcome.put("archive", readback)
-        trials.saveResult(id, attempt, outcome)
-        return outcome
-    }
-
-    fun use(trial: ObdTrial) {
+    fun use(trial: ObdTrial, outcome: JSONObject) {
         authorize()
+        trials.saveResult(trial.caseId, outcome.getString("attempt"), outcome)
         trials.enable(trial, installation, adapter)
+        connection.refresh()
+        connection.completeGuidedSetup()
     }
 }
 
 internal fun guidedAdapterReportExists(context: Context, prefs: GarageAidPreferences, connection: ObdConnectionState): Boolean =
     runCatching {
         val adapter = obdConnectionInvestigation(prefs, connection).getString("adapter_sha256")
-        ObdReportStore(context, prefs.accountKey).hasGuided(adapter)
+        ObdReportStore(context, prefs.accountKey).setupRun(adapter) != null
     }.getOrDefault(false)

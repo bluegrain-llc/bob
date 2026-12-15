@@ -38,14 +38,15 @@ internal class ObdScriptConnector(private val context: Context, private val nati
         val manifest = com.bluegrain.obdscript.Trust.packagePayload(packageBytes, BuildConfig.VERSION_CODE, ObdScriptPackages.capabilities)
         require(transport == null || Json.array(manifest["supported_transports"]).contains(transport)) { "Script does not support selected transport" }
         authorize()
-        return ObdScriptLink(context.applicationContext, native, packageBytes, digest, selection.digest, transport, observeBle, authorize).also { it.bind() }
+        return ObdScriptLink(context.applicationContext, native, packageBytes, digest, selection.digest, transport,
+            selection.family?.transport == "private_only", observeBle, authorize).also { it.bind() }
     }
 }
 
 /** One connection, one generation, no reconnect/retry. Cancellation closes before unbinding. */
 internal class ObdScriptLink(private val context: Context, private val connector: ObdConnector,
     private val payload: ByteArray, private val digest: String, private val packageDigest: String,
-    private val transport: String?, private val observeBle: (List<Map<String, Any?>>) -> Unit,
+    private val transport: String?, private val privateRepair: Boolean, private val observeBle: (List<Map<String, Any?>>) -> Unit,
     private val authorize: () -> Unit) : ObdCommandLink {
     private val generation = System.nanoTime()
     private val stopped = AtomicBoolean()
@@ -67,6 +68,8 @@ internal class ObdScriptLink(private val context: Context, private val connector
     private var request = 0L
     private val operations = mutableSetOf<String>()
     private data class SetupExchange(val command: ByteArray, val reply: StringBuilder = StringBuilder(), var acknowledged: Boolean = false)
+    private fun SetupExchange.searchStatus() = ObdScriptReadPolicy.hasBleSetupSearchStatus(transport,
+        command.toString(Charsets.US_ASCII).removeSuffix("\r"), reply)
     private val setupWire = mutableListOf<SetupExchange>()
     private var initializing = false
     private var expectedCommand: String? = null
@@ -120,14 +123,14 @@ internal class ObdScriptLink(private val context: Context, private val connector
             bound = context.bindIsolatedService(Intent(context, ObdScriptService::class.java), Context.BIND_AUTO_CREATE,
                 "obd" + UUID.randomUUID().toString().replace("-", ""), context.mainExecutor, connection)
             check(bound) { "Script service could not bind" }
-            val remote = withTimeoutOrNull(5000) { connected.await() } ?: throw ObdScriptRuntimeException()
+            val remote = withTimeoutOrNull(12_000) { connected.await() } ?: throw ObdScriptRuntimeException()
             val file = AppCache.createTemporaryFile(context.cacheDir, "obd-script-", ".json")
             try {
                 file.outputStream().use { it.write(payload); it.fd.sync() }
                 ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
                     remote.start(fd, digest, generation, callback)
                 }
-                val started = withTimeoutOrNull(5000) { signals.receive() }
+                val started = withTimeoutOrNull(12_000) { signals.receive() }
                 if (started != "[]") throw ObdScriptRuntimeException()
             } finally { AppCache.release(file) }
         } catch (error: Throwable) { close(); throw error }
@@ -184,7 +187,9 @@ internal class ObdScriptLink(private val context: Context, private val connector
                             val transport = checkNotNull(link)
                             ObdScriptReadPolicy.checkWrite(bytes, initializing, expectedCommand)
                             if (initializing) {
-                                setupWire.lastOrNull()?.reply?.let(ObdScriptReadPolicy::reply)
+                                setupWire.lastOrNull()?.let { previous ->
+                                    if (!privateRepair || !previous.searchStatus()) ObdScriptReadPolicy.reply(previous.reply)
+                                }
                             } else check(!writeStarted) { "A read requires exactly one write" }
                             require(transport.available() == 0) { "Unexpected adapter data" }
                             if (initializing) { require(setupWire.size < 32); setupWire += SetupExchange(bytes) }
@@ -226,7 +231,7 @@ internal class ObdScriptLink(private val context: Context, private val connector
                     if (method == "write") throw ObdTransportException("Adapter write timed out; start a fresh test")
                     event["status"] = "timeout"
                 } catch (error: IOException) {
-                    if (method == "write") throw error
+                    if (method == "write" || error is ObdBleDiscoveryException) throw error
                     event["status"] = "failed"
                 }
                 turn("onEvent", event)
@@ -258,8 +263,9 @@ internal class ObdScriptLink(private val context: Context, private val connector
             initializing = false
             setupWire.forEach { (commandBytes, raw, acknowledged) ->
                 val command = commandBytes.toString(Charsets.US_ASCII).removeSuffix("\r").let { s -> if (s.length <= 64 && s.all { it.code in 32..126 }) s else "adapter_init" }
-                val complete = raw.endsWith(">") && raw.count { it == '>' } == 1
-                val text = raw.toString().let { if (complete) it.removeSuffix(">") else it }
+                val suffix = ObdScriptReadPolicy.hasBleSetupSearchStatus(transport, command, raw)
+                val complete = raw.endsWith(">") && raw.count { it == '>' } == 1 || suffix
+                val text = if (complete) raw.toString().substringBefore('>') else raw.toString()
                 val metadata = evidence() + mapOf("wire_command_base64" to java.util.Base64.getEncoder().encodeToString(commandBytes),
                     "wire_reply_base64" to java.util.Base64.getEncoder().encodeToString(raw.toString().toByteArray(Charsets.ISO_8859_1)),
                     "write_completed" to acknowledged)

@@ -25,7 +25,7 @@ class ObdScriptService : Service() {
     private fun execute(startup: Boolean = false, action: () -> Unit) {
         // The cold process must load Rhino and parse the package. Script turns
         // keep their own shorter watchdog and Rhino instruction deadline.
-        val deadline = if (startup) 3500L else 500L
+        val deadline = if (startup) 8000L else 500L
         val timeout = if (startup) "startup_watchdog" else "script_watchdog"
         val expired = watchdog.schedule({ terminate(timeout) }, deadline, TimeUnit.MILLISECONDS)
         worker.execute {

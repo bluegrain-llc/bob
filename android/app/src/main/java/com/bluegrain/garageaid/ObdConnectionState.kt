@@ -120,7 +120,7 @@ import org.json.JSONObject
         authorizedBleFix = BuildConfig.OBD_TRIALS_ENABLED && draft.transport == "ble" &&
             runCatching {
                 val digest = obdAdapterDigest(settingsScope, "ble", draft.address, "", 0, 0, null)
-                ObdTrialStore(context, account).active(prefs.deviceId, digest)?.selection?.bleMapping != null
+                ObdTrialStore(context, account).active(prefs.deviceId, digest)?.selection != null
             }.getOrDefault(false)
         val previousRows = usbRows
         val previousPaired = pairedDevices
@@ -298,9 +298,14 @@ import org.json.JSONObject
     fun connector(script: ObdSelectedScript? = null, authorize: () -> Unit = {}): ObdConnector =
         buildConnector(script, transportOnly = false, authorize)
 
-    val guidedTestReady get() = if (draft.transport != "ble") ready else
-        prefs.accountKey == account && prefs.obdScope == settingsScope && !pairUnknown &&
+    val guidedTestReady get() = when (draft.transport) {
+        "ble" -> prefs.accountKey == account && prefs.obdScope == settingsScope && !pairUnknown &&
+            phone.bond != android.bluetooth.BluetoothDevice.BOND_BONDING &&
             bluetoothAccessIssue(phone, restricted) == null && BluetoothReadiness.validAddress(draft.address)
+        "tcp" -> ready && (issue == null || issue == AdapterIssue.CONNECTION_FAILED ||
+            BuildConfig.DEBUG && draft.host.startsWith("127."))
+        else -> ready && (issue == null || issue == AdapterIssue.CONNECTION_FAILED)
+    }
 
     fun guidedConnector(script: ObdSelectedScript, authorize: () -> Unit,
         observeBle: (List<Map<String, Any?>>) -> Unit): ObdConnector =

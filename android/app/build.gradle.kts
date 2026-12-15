@@ -19,6 +19,9 @@ check(obdQualificationRoot == null || obdQualification &&
 val distributionBuild = providers.gradleProperty("garageaidDistribution").orNull == "true"
 val deployment = providers.gradleProperty("garageaidEnvironment").orElse("local").get()
 check(deployment in setOf("local", "prod", "testenv")) { "Choose prod or testenv with garageaidEnvironment" }
+check(!obdQualification || deployment != "prod" && !distributionBuild) {
+    "Adapter qualification builds require a test backend"
+}
 val productionServerUrl = "https://garageaid.bluegrain.org"
 val localTestServerUrl = "http://100.83.203.0:18787"
 val connectionEnvironment = mapOf(

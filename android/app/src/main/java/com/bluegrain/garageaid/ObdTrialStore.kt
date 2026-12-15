@@ -14,7 +14,8 @@ import java.time.Instant
 import java.util.UUID
 
 internal data class ObdTrial(val baseline: String, val caseId: String, val envelopeDigest: String,
-    val selection: ObdSelectedScript? = null, val definition: ObdTrialDefinition? = null)
+    val selection: ObdSelectedScript? = null, val definition: ObdTrialDefinition? = null,
+    val guided: Boolean = false)
 
 /** Private trial files do not participate in the stable updater's selection or catalog. */
 internal class ObdTrialStore(private val context: Context, private val account: String) {
@@ -69,7 +70,8 @@ internal class ObdTrialStore(private val context: Context, private val account: 
                 val services = Json.array(Json.parse(case.getJSONArray("ble_services").toString(), 32 * 1024)).map(Json::map)
                 require(family.matches("ble.gatt", services))
             }
-            ObdTrial(baseline, id, envelopeDigest, selection = ObdSelectedScript(bytes, digest, family))
+            ObdTrial(baseline, id, envelopeDigest, selection = ObdSelectedScript(bytes, digest, family),
+                guided = case.optBoolean("guided_setup"))
         } else {
             val request = target.getString("request")
             val protocol = target.getInt("protocol")
@@ -129,7 +131,7 @@ internal class ObdTrialStore(private val context: Context, private val account: 
         val use = load(activeFile(adapter, definition), 4096)?.let { JSONObject(it.toString(Charsets.UTF_8)) }
             ?: return null
         cached(use.getString("case_id"), installation, adapter)?.takeIf {
-            it.envelopeDigest == use.getString("envelope_sha256")
+            it.envelopeDigest == use.getString("envelope_sha256") && (!it.guided || use.optBoolean("live_verified"))
         }
     }.getOrNull()
 
@@ -137,16 +139,27 @@ internal class ObdTrialStore(private val context: Context, private val account: 
 
     fun revert(adapter: String, definition: Boolean) = record(activeFile(adapter, definition)).delete()
 
+    private fun archivedLiveReading(trial: ObdTrial, result: JSONObject?): Boolean {
+        val archive = result?.optJSONObject("archive") ?: return false
+        val submission = result.optJSONObject("submission") ?: return false
+        val candidate = submission.optJSONObject("candidate") ?: return false
+        return result.optJSONObject("reading") != null && candidate.optJSONObject("reading") != null &&
+            archive.optString("status") == "archived" && archive.optString("case_id") == trial.caseId &&
+            archive.optString("attempt_id") == submission.optString("id") &&
+            archive.optString("envelope_sha256") == trial.envelopeDigest &&
+            archive.optString("package_sha256") == trial.selection?.digest
+    }
+
     fun enable(trial: ObdTrial, installation: String, adapter: String) {
         val result = result(trial.caseId)
-        check(cached(trial.caseId, installation, adapter)?.envelopeDigest == trial.envelopeDigest &&
+        val retained = cached(trial.caseId, installation, adapter)
+        check(retained != null && retained.envelopeDigest == trial.envelopeDigest &&
             result?.optString("status") == "Worked" && result.optString("envelope_sha256") == trial.envelopeDigest &&
-            (load("${trial.caseId}.case")?.let { !JSONObject(it.toString(Charsets.UTF_8)).optBoolean("guided_setup") } == true ||
-                result.optJSONObject("archive")?.optString("envelope_sha256") == trial.envelopeDigest)) {
+            (!retained.guided || archivedLiveReading(retained, result))) {
             "Test this exact fix before enabling it"
         }
         save(activeFile(adapter, trial.definition != null), JSONObject().put("case_id", trial.caseId)
-            .put("envelope_sha256", trial.envelopeDigest).toString().toByteArray())
+            .put("envelope_sha256", trial.envelopeDigest).put("live_verified", retained.guided).toString().toByteArray())
     }
 
     suspend fun compare(trial: ObdTrial,
