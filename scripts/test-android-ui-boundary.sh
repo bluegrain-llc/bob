@@ -124,6 +124,11 @@ if android/gradlew -p android :ui-boundary-probe:lintDebug --console=plain -Pgar
     exit 1
 fi
 report="$project/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt"
+if [[ ! -f "$report" ]]; then
+    cat "$log"
+    echo 'Android lint failed before producing the native UI fixture report' >&2
+    exit 1
+fi
 for source in CrossFamilyImport SharedWidgetImport SharedAndroidView SharedLayout SharedContentView SharedPlatformDialog CrossFamilyLayout; do
     if ! grep -F "src/main/java/$source.kt:" "$report" | grep -E 'Error: .*\[GarageAidNativeUiBoundary([[:space:]]|\])'; then
         cat "$log"
