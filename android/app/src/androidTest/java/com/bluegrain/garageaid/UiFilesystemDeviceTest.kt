@@ -96,6 +96,25 @@ class UiFilesystemDeviceTest {
         }
         error("No current revision for $name")
     }
+    private fun openDynamic(prefs: GarageAidPreferences, entry: JSONObject): JSONObject {
+        val path = entry.getString("path")
+        val directory = path.substringBeforeLast('/')
+        val name = entry.getString("name")
+        repeat(5) { attempt ->
+            instrumentation.waitForIdleSync()
+            val page = call(prefs, request("list", directory))
+            assertTrue("$path is not openable in $page", entries(page).any {
+                it.getString("path") == path && it.optBoolean("dynamic") && it.optBoolean("can_open")
+            })
+            try {
+                return call(prefs, request("open", path, revision = page.getString("revision")), "Open $name")
+            } catch (error: IllegalStateException) {
+                // This rejection occurs before navigation. Rediscover the same entry after layout changes.
+                if (attempt == 4 || error.message?.startsWith("The dynamic UI changed.") != true) throw error
+            }
+        }
+        error("No current revision for $path")
+    }
     private fun await(message: String = "Native UI did not reach the expected state", test: () -> Boolean) {
         val end = SystemClock.uptimeMillis()+8000
         while(!test() && SystemClock.uptimeMillis()<end) Thread.sleep(50)
@@ -453,7 +472,7 @@ class UiFilesystemDeviceTest {
         assertEquals("WARMUP", warmup.getJSONObject("context").getString("panel_id"))
         assertFalse(entries(call(prefs, request("search", "/diagnostics/metrics", query = "Engine speed", by = "name")))
             .any { it.optBoolean("dynamic") || it.getString("type") == "metric_definition" })
-        val panelResult = call(prefs, request("open", warmup.getString("path"), revision = panels.getString("revision")), "Open Warm-up")
+        val panelResult = openDynamic(prefs, warmup)
         assertTrue(panelResult.toString(), panelResult.getBoolean("opened"))
         val search = request("search", "/diagnostics/metrics", query = "Engine speed", by = "name")
         fun readings(matches: JSONObject) = entries(matches).filter {
@@ -468,7 +487,7 @@ class UiFilesystemDeviceTest {
         val panelDirectory = signalDirectory.substringBeforeLast('/')
         assertEquals("/diagnostics/metrics/sessions/$id/panels/WARMUP", panelDirectory)
         assertTrue(entries(call(prefs, request("list", panelDirectory))).any { it.getString("path") == signalDirectory })
-        val opened = call(prefs,request("open",ecus.first().getString("path"),revision=matches.getString("revision")), "Open ${ecus.first().getString("name")}")
+        val opened = openDynamic(prefs, ecus.first())
         assertTrue(opened.toString(),opened.getBoolean("opened"))
         assertNull("Discovering and opening metrics must never start acquisition",ObdMonitoringService.active.value)
     }
