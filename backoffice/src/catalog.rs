@@ -1,9 +1,10 @@
 use crate::web::{Error, WebResult};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::{collections::BTreeMap, sync::LazyLock};
 use tokio_postgres::{Client, GenericClient};
 
+use garageaid_backoffice::procedure::{ProductionValue, Restriction, VehicleVariant};
 pub use garageaid_backoffice::{Scope, http_url};
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -15,7 +16,15 @@ pub struct Stage {
     pub access: String,
     pub priority: String,
     pub sources: Vec<String>,
+    #[serde(default)]
     pub gaps: Vec<String>,
+    #[serde(default)]
+    pub operation_gaps: Vec<OperationGap>,
+}
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct OperationGap {
+    pub operation: String,
+    pub label: String,
 }
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Source {
@@ -38,6 +47,12 @@ pub struct Source {
     pub publish: bool,
     #[serde(default)]
     pub cache_hours: u16,
+    #[serde(default)]
+    pub procedure_file: bool,
+    #[serde(default)]
+    pub procedure_api: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub procedure_connector: Option<String>,
 }
 
 impl Source {
@@ -72,6 +87,15 @@ impl Source {
                 "API caching accepts a retention period of up to 168 hours.",
             ));
         }
+        if (self.procedure_api || self.procedure_file)
+            && (self.mode != "Import"
+                || self.stage.as_deref() != Some("procedures")
+                || !self.retain_derived)
+        {
+            return Err(Error::bad(
+                "Repair imports require an Import source for repair procedures with permission to retain normalized records.",
+            ));
+        }
         Ok(())
     }
     pub fn permits_record(&self) -> bool {
@@ -88,7 +112,14 @@ pub struct Seed {
     pub vehicles: Vec<Scope>,
 }
 pub static SEED: LazyLock<Seed> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("catalog.json")).expect("checked-in vehicle stage registry")
+    let mut seed: Seed = serde_json::from_str(include_str!("catalog.json"))
+        .expect("checked-in vehicle stage registry");
+    for stage in &mut seed.stages {
+        stage
+            .gaps
+            .extend(stage.operation_gaps.iter().map(|gap| gap.label.clone()));
+    }
+    seed
 });
 pub fn stage(id: &str) -> Option<&'static Stage> {
     SEED.stages.iter().find(|stage| stage.id == id)
@@ -108,18 +139,133 @@ pub async fn seed(db: &Client) -> anyhow::Result<()> {
         )
         .await?;
     }
+    for row in db.query(
+        "SELECT id,scope FROM vehicles WHERE repair_fitment_key IS NULL AND scope ? 'repair_variant' ORDER BY created_at,id",
+        &[],
+    ).await? {
+        let vehicle: RegisteredVehicle = serde_json::from_value(row.get(1))?;
+        if vehicle.repair_variant.is_none() || !vehicle.valid() {
+            continue;
+        }
+        let id: String = row.get(0);
+        // Preserve existing records and source bindings when historical aliases exist.
+        if let Err(error) = db.execute(
+            "UPDATE vehicles SET repair_fitment_key=$2 WHERE id=$1 AND repair_fitment_key IS NULL",
+            &[&id,&vehicle.fitment_key()],
+        ).await
+            && error.as_db_error().is_none_or(|error| error.constraint() != Some("exact_repair_vehicle"))
+        {
+            return Err(error.into());
+        }
+    }
     Ok(())
 }
 pub async fn scope(db: &impl GenericClient, id: &str) -> WebResult<Scope> {
+    serde_json::from_value(vehicle_details(db, id).await?).map_err(Error::data)
+}
+
+async fn vehicle_details(db: &impl GenericClient, id: &str) -> WebResult<Value> {
     let row = db
         .query_opt("SELECT scope FROM vehicles WHERE id=$1", &[&id])
         .await?
         .ok_or_else(|| Error::not_found("Vehicle not found"))?;
-    serde_json::from_value(row.get(0)).map_err(Error::data)
+    Ok(row.get(0))
 }
+
+#[derive(Deserialize, Serialize)]
+pub struct RegisteredVehicle {
+    #[serde(flatten)]
+    pub scope: Scope,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repair_variant: Option<VehicleVariant>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build_date: Option<String>,
+}
+
+impl RegisteredVehicle {
+    pub fn confirmed_variant(&self) -> Value {
+        let Some(variant) = &self.repair_variant else {
+            return json!({});
+        };
+        let mut confirmed = serde_json::to_value(variant).expect("vehicle variant is serializable");
+        confirmed
+            .as_object_mut()
+            .expect("vehicle variant object")
+            .retain(|_, value| {
+                !value.is_null() && !value.as_object().is_some_and(serde_json::Map::is_empty)
+            });
+        confirmed
+    }
+
+    pub fn fitment_key(&self) -> String {
+        let scope = &self.scope;
+        let confirmed = json!({
+            "make":scope.make.to_ascii_lowercase(),"model":scope.model.to_ascii_lowercase(),
+            "year":scope.year.parse::<u16>().ok(),"market":scope.market.to_ascii_lowercase(),
+            "type":scope.kind.to_ascii_lowercase(),"variant":self.confirmed_variant(),
+            "build_date":self.build_date,
+        });
+        crate::auth::hash(&serde_json::to_vec(&confirmed).expect("vehicle fitment is serializable"))
+    }
+
+    pub fn valid(&self) -> bool {
+        self.scope.valid()
+            && self
+                .build_date
+                .as_deref()
+                .is_none_or(garageaid_backoffice::procedure::valid_build_date)
+            && self.repair_variant.as_ref().is_none_or(|variant| {
+                variant.engine.as_deref().is_some_and(valid_vehicle_code)
+                    && [
+                        &variant.generation,
+                        &variant.transmission,
+                        &variant.drivetrain,
+                        &variant.body,
+                        &variant.ecu,
+                    ]
+                    .into_iter()
+                    .all(|condition| match condition {
+                        Restriction::Specified(value) => valid_vehicle_code(value),
+                        _ => true,
+                    })
+                    && match &variant.production {
+                        Restriction::Specified(conditions) => conditions.0.iter().all(|(name, value)| {
+                            valid_vehicle_code(name)
+                                && matches!(value, Some(ProductionValue::Exact(code)) if valid_vehicle_code(code))
+                        }),
+                        _ => true,
+                    }
+            })
+    }
+}
+
+fn valid_vehicle_code(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 100
+        && value.trim() == value
+        && !value.chars().any(char::is_control)
+}
+
+pub async fn registered_vehicle(db: &impl GenericClient, id: &str) -> WebResult<RegisteredVehicle> {
+    serde_json::from_value(vehicle_details(db, id).await?).map_err(Error::data)
+}
+
 pub async fn source(db: &impl GenericClient, id: &str) -> WebResult<(Source, i32)> {
+    source_row(db, "SELECT details,revision FROM sources WHERE id=$1", id).await
+}
+
+pub async fn lock_source(db: &impl GenericClient, id: &str) -> WebResult<(Source, i32)> {
+    source_row(
+        db,
+        "SELECT details,revision FROM sources WHERE id=$1 FOR SHARE",
+        id,
+    )
+    .await
+}
+
+async fn source_row(db: &impl GenericClient, sql: &str, id: &str) -> WebResult<(Source, i32)> {
     let row = db
-        .query_opt("SELECT details,revision FROM sources WHERE id=$1", &[&id])
+        .query_opt(sql, &[&id])
         .await?
         .ok_or_else(|| Error::not_found("Source not found"))?;
     Ok((

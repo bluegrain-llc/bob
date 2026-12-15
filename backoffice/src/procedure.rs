@@ -6,7 +6,7 @@ use decode::provider_object;
 
 pub use applicability::{
     ApplicabilityMatch, BoundRange, BuildPeriod, ProductionConditions, ProductionValue,
-    Restriction, VehicleApplicability, VehicleVariant,
+    Restriction, VehicleApplicability, VehicleVariant, valid_build_date,
 };
 
 use crate::{EvidenceSummary, Scope};
@@ -38,6 +38,8 @@ pub enum Delivery {
 provider_object! {
     pub struct ProviderProcedure {
         pub schema_version: u16,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub operation: Option<String>,
         #[serde(default, deserialize_with = "decode::null_or_default")]
         pub provenance: Provenance,
         #[serde(default, deserialize_with = "decode::optional_list")]

@@ -515,7 +515,7 @@ fn check(
         "build_period",
         application
             .build_period
-            .compare(|period| period.compare(build_date, |date| valid_date(date))),
+            .compare(|period| period.compare(build_date, |date| valid_build_date(date))),
     );
     match &application.variant.production {
         Restriction::Unrestricted => (),
@@ -546,7 +546,7 @@ fn check(
     result
 }
 
-fn valid_date(date: &str) -> bool {
+pub fn valid_build_date(date: &str) -> bool {
     let bytes = date.as_bytes();
     if bytes.len() != 10
         || bytes[4] != b'-'

@@ -1,4 +1,4 @@
-use crate::{Shared, auth, catalog, ingest, source_api, storage};
+use crate::{Shared, auth, catalog, ingest, repair_import, source_api, storage};
 use axum::{
     Json, Router,
     body::Bytes,
@@ -8,6 +8,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use garageaid_backoffice::procedure::{Delivery, MAX_PROCEDURE_JSON_BYTES};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -144,6 +145,10 @@ pub fn router(s: Shared) -> Router {
             post(raw).layer(DefaultBodyLimit::max(8 * 1024 * 1024)),
         )
         .route("/api/runs", post(start))
+        .route(
+            "/api/repair-imports",
+            post(repair_import::start).layer(DefaultBodyLimit::max(MAX_PROCEDURE_JSON_BYTES)),
+        )
         .route("/api/ai/plan", post(plan))
         .route("/api/runs/{id}/stages/{stage}/cancel", post(cancel))
         .route("/api/runs/{id}/stages/{stage}/retry", post(retry))
@@ -221,14 +226,16 @@ async fn workspace(State(s): State<Shared>, headers: HeaderMap) -> WebResult<Jso
             .map_err(Error::data)?;
         vehicles.push(result);
     }
-    let runs = onboarding_runs(&*db, None, &raw_registry).await?;
+    let runs = onboarding_runs(&s, &*db, None, &raw_registry, &staff).await?;
     let readiness = source_api::readiness(&s, &*db, &raw_registry).await?;
     Ok(Json(
-        json!({"staff":staff,"sources":registry_payload(&raw_registry, &readiness),"vehicles":vehicles,"runs":runs,
-        "ai_configured":s.settings.gemini_key.is_some(),"raw_configured":s.settings.bucket.is_some()}),
+        json!({"staff":staff,"sources":registry_payload(&s, &raw_registry, &readiness),"vehicles":vehicles,"runs":runs,
+        "ai_configured":s.settings.gemini_key.is_some(),"raw_configured":storage::raw_bucket(&s).is_ok(),
+        "repair_upload_limit":MAX_PROCEDURE_JSON_BYTES}),
     ))
 }
 fn registry_payload(
+    s: &Shared,
     registry: &[(String, catalog::Source, i32)],
     readiness: &std::collections::BTreeMap<String, Value>,
 ) -> Value {
@@ -237,6 +244,22 @@ fn registry_payload(
             .iter()
             .map(|(id, source, rev)| {
                 let mut data = serde_json::to_value(source).expect("source is serializable");
+                data.as_object_mut()
+                    .expect("source object")
+                    .remove("procedure_connector");
+                let [file_granted, api_granted] = repair_import::routes(s, id, source);
+                let raw_ready = repair_import::raw_ready(s, source);
+                let [file, api] = [file_granted && raw_ready, api_granted && raw_ready];
+                if source.mode == "Import" {
+                    data["repair_routes"] = json!({"file":file,"api":api});
+                    if source.stage.as_deref() == Some(repair_import::STAGE)
+                        && source.procedure_api
+                        && !api_granted
+                    {
+                        data["repair_connector_configured"] =
+                            json!(source_api::repair_connector_key(s, id, source).is_some());
+                    }
+                }
                 data["revision"] = json!(rev);
                 if let Some(readiness) = readiness.get(id) {
                     data["readiness"] = readiness.clone();
@@ -251,7 +274,7 @@ async fn vehicle_onboarding(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> WebResult<Json<Value>> {
-    auth::staff(&s, &headers).await?;
+    let staff = auth::staff(&s, &headers).await?;
     let db = s.db.lock().await;
     let scope = catalog::scope(&*db, &id).await?;
     let registry = ingest::source_rows(&*db).await?;
@@ -265,18 +288,20 @@ async fn vehicle_onboarding(
     let snapshot = published
         .map(|row| catalog::visible_snapshot(row.get(1), &registry))
         .unwrap_or(Value::Null);
-    let runs = onboarding_runs(&*db, Some(&id), &registry).await?;
+    let runs = onboarding_runs(&s, &*db, Some(&id), &registry, &staff).await?;
     let readiness = source_api::readiness(&s, &*db, &registry).await?;
     Ok(Json(json!({
-        "vehicle": id, "runs": runs, "release": release, "sources": registry_payload(&registry, &readiness),
+        "vehicle": id, "runs": runs, "release": release, "sources": registry_payload(&s, &registry, &readiness),
         "stages": stages_for(&scope, &registry, &snapshot)
     })))
 }
 
 async fn onboarding_runs(
+    s: &Shared,
     db: &impl GenericClient,
     vehicle: Option<&str>,
     registry: &[(String, catalog::Source, i32)],
+    staff: &auth::Staff,
 ) -> WebResult<Vec<Value>> {
     let rows = db.query(
         "WITH recent AS (
@@ -300,8 +325,14 @@ async fn onboarding_runs(
         SELECT r.id,r.vehicle_id,r.method,to_char(r.created_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS'),
             jsonb_agg(jsonb_build_object(
                 'stage',j.stage,'status',j.status,'source_id',j.input->>'source_id',
-                'result',CASE WHEN $1 IS NULL THEN j.result ELSE
-                    jsonb_strip_nulls(jsonb_build_object('accepted',j.result->'accepted','error',j.result->'error')) END,
+                'operation',j.input#>>'{repair_import,operation}',
+                'repair_delivery',j.input#>'{repair_import,delivery}',
+                'owned_raw_file',r.actor=$2 AND j.input#>'{repair_import,raw_file}'='true'::jsonb,
+                'repair_gaps',coalesce(j.result#>'{repair,gaps}' <> '[]'::jsonb,false),
+                'result',CASE WHEN $1 IS NULL AND NOT j.input ? 'repair_import' THEN j.result ELSE
+                    jsonb_strip_nulls(jsonb_build_object('accepted',j.result->'accepted','error',j.result->'error',
+                      'duplicate',j.result->'duplicate','original_required',j.result->'original_required',
+                      'document_id',j.result#>'{repair,document_id}','document_revision',j.result#>'{repair,revision}')) END,
                 'source_revision',j.input->'source_revision',
                 'input_ready',CASE WHEN j.input->>'source_id'='vpic' THEN coalesce(length(j.input->>'vin')=17,false) ELSE true END,
                 'updated',to_char(e.updated AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS'),
@@ -315,7 +346,7 @@ async fn onboarding_runs(
             FROM stage_job_events WHERE run_id=j.run_id AND stage=j.stage
         ) e ON true
         GROUP BY r.id ORDER BY r.created_at DESC,r.id DESC",
-        &[&vehicle],
+        &[&vehicle,&staff.subject],
     ).await?;
     Ok(rows
         .into_iter()
@@ -323,7 +354,7 @@ async fn onboarding_runs(
             json!({
                 "id":row.get::<_, String>(0), "vehicle":row.get::<_, String>(1),
                 "method":row.get::<_, String>(2), "created":row.get::<_, String>(3),
-                "jobs":review_payload(row.get(4), registry)
+                "jobs":review_payload(s, row.get(4), registry, staff.require("operator").is_ok())
             })
         })
         .collect())
@@ -366,24 +397,40 @@ async fn review_details(
         .await?
         .ok_or_else(|| Error::not_found("Stage run not found."))?;
     let status: String = row.get(0);
-    if status != "review" {
+    let mut result: Option<Value> = row.get(1);
+    let editable = status == "review";
+    let saved_gaps = status == "published"
+        && result.as_ref().is_some_and(|result| {
+            result["repair"]["gaps"]
+                .as_array()
+                .is_some_and(|gaps| !gaps.is_empty())
+        });
+    if !(editable || saved_gaps) {
         return Err(Error::conflict(
             "This stage is no longer waiting for review.",
         ));
     }
-    let mut result: Option<Value> = row.get(1);
     let id: Option<String> = row.get(2);
     let revision: Option<Value> = row.get(3);
     let registry = ingest::source_rows(&*db).await?;
-    let usable = registry.iter().any(|(key, source, rev)| {
+    let usable = registry.iter().find(|(key, source, rev)| {
         id.as_ref() == Some(key)
             && revision.as_ref() == Some(&json!(rev))
             && source.permits_record()
     });
-    if !usable && let Some(value) = result.as_mut() {
+    if saved_gaps && usable.is_none() {
+        return Err(Error::forbidden(
+            "Source permissions changed. Start a new import with an approved source.",
+        ));
+    }
+    if usable.is_none()
+        && let Some(value) = result.as_mut()
+    {
         *value = unavailable_evidence(value);
     }
-    Ok(Json(json!({"result":result})))
+    Ok(Json(
+        json!({"result":result,"editable":editable,"can_publish":editable && usable.is_some_and(|(_,source,_)| source.publish)}),
+    ))
 }
 
 fn unavailable_evidence(result: &Value) -> Value {
@@ -397,31 +444,75 @@ fn unavailable_evidence(result: &Value) -> Value {
     hidden
 }
 
-fn review_payload(jobs: Value, registry: &[(String, catalog::Source, i32)]) -> Value {
+fn review_payload(
+    s: &Shared,
+    jobs: Value,
+    registry: &[(String, catalog::Source, i32)],
+    operator: bool,
+) -> Value {
     let mut jobs = jobs.as_array().cloned().unwrap_or_default();
     for job in &mut jobs {
-        let usable = registry.iter().any(|(id, source, rev)| {
+        let source = registry.iter().find(|(id, source, rev)| {
             job["source_id"] == *id && job["source_revision"] == *rev && source.permits_record()
         });
+        let usable = source.is_some();
+        let current_route = match Delivery::deserialize(&job["repair_delivery"]) {
+            Ok(delivery) => source
+                .is_some_and(|(id, source, _)| repair_import::route_open(s, id, source, delivery)),
+            Err(_) => job["repair_delivery"].is_null(),
+        };
         let input_ready = job["input_ready"] == true;
         let run_released = job["run_released"] == true;
-        job["retryable"] = json!(usable && input_ready && !run_released);
-        job["restart_reason"] = if run_released {
+        let manual_file_action = job["result"]["original_required"] == true;
+        let duplicate = job["result"]["duplicate"] == true;
+        if operator
+            && job["owned_raw_file"] == true
+            && job["status"] == "failed"
+            && current_route
+            && !run_released
+            && !duplicate
+            && manual_file_action
+        {
+            job["can_resume_original"] = json!(true);
+        }
+        job["retryable"] = json!(
+            usable
+                && current_route
+                && input_ready
+                && !run_released
+                && !duplicate
+                && !manual_file_action
+        );
+        job["restart_reason"] = if duplicate || manual_file_action {
+            Value::Null
+        } else if run_released {
             json!("This run already has a release. Start a new run to publish this stage.")
         } else if !usable {
             json!("Source permissions changed. Start a new run with an approved source.")
+        } else if !current_route {
+            json!(
+                "Check the source's repair delivery approval and configuration, then start a new import."
+            )
         } else if !input_ready {
             json!("The VIN is no longer available. Start a new run and enter it again.")
         } else {
             Value::Null
         };
-        if !job["result"].is_null() && job["status"] != "failed" && !usable {
+        if !job["result"].is_null()
+            && !usable
+            && (job["status"] != "failed" || !job["operation"].is_null())
+        {
             job["result"] = unavailable_evidence(&job["result"]);
+        }
+        if !usable {
+            job["repair_gaps"] = json!(false);
         }
         let object = job.as_object_mut().expect("job object");
         object.remove("source_revision");
         object.remove("input_ready");
         object.remove("run_released");
+        object.remove("repair_delivery");
+        object.remove("owned_raw_file");
     }
     json!(jobs)
 }
@@ -442,6 +533,19 @@ fn stages_for(
         if !evidence.is_empty() && let Some(reported)=published["coverage"][&stage.id].as_array() {
             gaps=reported.iter().filter_map(Value::as_str).map(str::to_owned).collect();
         }
+        if gaps == stage.gaps && !stage.operation_gaps.is_empty() {
+            for gap in &stage.operation_gaps {
+                let covered = published["records"].as_array().into_iter().flatten().any(|record|
+                    record["stage"] == stage.id && record["procedure"].is_object() && record["operation"] == gap.operation
+                );
+                if covered {
+                    gaps.retain(|label| label != &gap.label);
+                }
+            }
+            if gaps.is_empty() {
+                gaps.push("Additional repair procedures have not been reviewed for this vehicle.".into());
+            }
+        }
         if evidence.is_empty() && gaps.is_empty(){gaps.push("No reviewed information is published for this vehicle.".into());}
         let coverage=if evidence.is_empty(){"missing"}else if gaps.is_empty(){"verified"}else{"partial"};
         json!({"id":stage.id,"name":stage.name,"icon":stage.icon,"detail":stage.detail,"priority":stage.priority,
@@ -453,37 +557,48 @@ fn stages_for(
 async fn add_vehicle(
     State(s): State<Shared>,
     headers: HeaderMap,
-    Json(mut scope): Json<catalog::Scope>,
-) -> WebResult<Json<Value>> {
+    Json(mut vehicle): Json<catalog::RegisteredVehicle>,
+) -> WebResult<Response> {
     let actor = write_access(&s, &headers, "operator").await?;
-    scope.id = Uuid::new_v4().simple().to_string();
-    if !scope.valid() {
+    vehicle.scope.id = Uuid::new_v4().simple().to_string();
+    if !vehicle.valid() {
         return Err(Error::bad(
-            "Enter a valid year, make, model, market and vehicle type.",
+            "Enter a valid vehicle scope, confirmed variant codes and build date.",
         ));
     }
     let mut db = s.db.lock().await;
     let tx = db.transaction().await?;
-    let value = serde_json::to_value(&scope).map_err(Error::data)?;
-    let existing = tx
-        .query_opt(
-            "SELECT id FROM vehicles WHERE scope-'id'=$1::jsonb-'id'",
-            &[&value],
-        )
-        .await?;
-    if existing.is_some() {
-        return Err(Error::conflict(
-            "That exact vehicle scope is already registered.",
-        ));
+    let value = serde_json::to_value(&vehicle).map_err(Error::data)?;
+    let fitment = vehicle
+        .repair_variant
+        .as_ref()
+        .map(|_| vehicle.fitment_key());
+    if fitment.is_none()
+        && tx
+            .query_opt(
+                "SELECT id FROM vehicles WHERE scope-'id'=$1::jsonb-'id'",
+                &[&value],
+            )
+            .await?
+            .is_some()
+    {
+        return Err(Error::conflict("That vehicle scope is already registered."));
     }
-    tx.execute(
-        "INSERT INTO vehicles (id,scope) VALUES ($1,$2)",
-        &[&scope.id, &value],
-    )
-    .await?;
-    audit(&tx, &actor.subject, "add_vehicle", &scope.id).await?;
+    if tx.execute(
+        "INSERT INTO vehicles (id,scope,repair_fitment_key) VALUES ($1,$2,$3) ON CONFLICT (repair_fitment_key) DO NOTHING",
+        &[&vehicle.scope.id, &value, &fitment],
+    ).await? == 0 {
+        let registered: String = tx.query_one(
+            "SELECT id FROM vehicles WHERE repair_fitment_key=$1", &[&fitment],
+        ).await?.get(0);
+        return Ok((StatusCode::CONFLICT, Json(json!({
+            "error":"This exact vehicle is already registered. Open its record to continue.",
+            "vehicle":registered,
+        }))).into_response());
+    }
+    audit(&tx, &actor.subject, "add_vehicle", &vehicle.scope.id).await?;
     tx.commit().await?;
-    Ok(Json(json!({"id":scope.id})))
+    Ok(Json(json!({"id":vehicle.scope.id})).into_response())
 }
 async fn add_source(
     State(s): State<Shared>,
@@ -497,6 +612,9 @@ async fn add_source(
     source.ai = false;
     source.publish = false;
     source.cache_hours = 0;
+    source.procedure_file = false;
+    source.procedure_api = false;
+    source.procedure_connector = None;
     source.check()?;
     let id = Uuid::new_v4().simple().to_string();
     let mut db = s.db.lock().await;
@@ -523,6 +641,10 @@ struct SourceChange {
     publish: bool,
     #[serde(default)]
     cache_hours: u16,
+    procedure_file: Option<bool>,
+    procedure_api: Option<bool>,
+    #[serde(default)]
+    approve_repair_api_connector: bool,
 }
 async fn change_source(
     State(s): State<Shared>,
@@ -536,7 +658,14 @@ async fn change_source(
     }
     let mut db = s.db.lock().await;
     let tx = db.transaction().await?;
+    lock_nowait(
+        &tx,
+        "SELECT 1 FROM sources WHERE id=$1 FOR NO KEY UPDATE NOWAIT",
+        &[&id],
+    )
+    .await?;
     let (mut source, revision) = catalog::source(&tx, &id).await?;
+    let already_granted = source.procedure_api;
     if revision != change.revision {
         return Err(Error::conflict(
             "Source permissions changed. Reload the source.",
@@ -561,12 +690,33 @@ async fn change_source(
     source.retain_derived = change.retain_derived;
     source.publish = change.publish;
     source.cache_hours = change.cache_hours;
+    let active = source.status == "active";
+    source.procedure_file = active
+        && change
+            .procedure_file
+            .unwrap_or(source.procedure_file && source.retain_derived);
+    source.procedure_api = active
+        && change
+            .procedure_api
+            .unwrap_or(source.procedure_api && source.retain_derived);
+    source.procedure_connector = if !source.procedure_api {
+        None
+    } else if !already_granted || change.approve_repair_api_connector {
+        Some(
+            source_api::repair_connector_key(&s, &id, &source).ok_or_else(|| {
+                Error::bad("Install a canonical repair API connector before approving API imports.")
+            })?,
+        )
+    } else {
+        source.procedure_connector
+    };
     source.check()?;
-    tx.execute(
-        "UPDATE sources SET details=$2,revision=revision+1,updated_at=now() WHERE id=$1",
-        &[&id, &serde_json::to_value(source).map_err(Error::data)?],
-    )
-    .await?;
+    if tx.execute(
+        "UPDATE sources SET details=$2,revision=revision+1,updated_at=now() WHERE id=$1 AND revision=$3",
+        &[&id, &serde_json::to_value(source).map_err(Error::data)?, &revision],
+    ).await? != 1 {
+        return Err(Error::conflict("Source permissions changed. Reload the source."));
+    }
     audit(&tx, &actor.subject, "change_source_policy", &id).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
@@ -581,19 +731,9 @@ async fn raw(
     if bytes.is_empty() {
         return Err(Error::bad("Select a source artifact."));
     }
-    let bucket = s.settings.bucket.as_ref().ok_or_else(|| {
-        Error::new(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "The private evidence bucket is not configured.",
-        )
-    })?;
     let mut db = s.db.lock().await;
     let tx = db.transaction().await?;
-    let row = tx
-        .query_opt("SELECT details FROM sources WHERE id=$1 FOR UPDATE", &[&id])
-        .await?
-        .ok_or_else(|| Error::not_found("Source not found"))?;
-    let source: catalog::Source = serde_json::from_value(row.get(0)).map_err(Error::data)?;
+    let (source, _) = catalog::lock_source(&tx, &id).await?;
     if source.status != "active"
         || !source.retain_raw
         || !matches!(source.mode.as_str(), "Import" | "Manual entry")
@@ -602,25 +742,7 @@ async fn raw(
             "This source does not permit storing original files.",
         ));
     }
-    let hash = auth::hash(&bytes);
-    if tx
-        .query_opt(
-            "SELECT 1 FROM raw_artifacts WHERE source_id=$1 AND sha256=$2",
-            &[&id, &hash],
-        )
-        .await?
-        .is_some()
-    {
-        return Ok(Json(json!({"sha256":hash})));
-    }
-    let object = format!("sources/{id}/{hash}");
-    let generation = storage::put(&s, bucket, &object, bytes).await?;
-    tx.execute(
-        "INSERT INTO raw_artifacts (source_id,sha256,generation,object_name) VALUES ($1,$2,$3,$4)",
-        &[&id, &hash, &generation, &object],
-    )
-    .await?;
-    audit(&tx, &actor.subject, "archive_raw", &id).await?;
+    let hash = storage::archive_raw(&s, &tx, &actor.subject, &id, bytes).await?;
     tx.commit().await?;
     Ok(Json(json!({"sha256":hash})))
 }
@@ -682,15 +804,28 @@ async fn cancel(
     Path((id, stage)): Path<(String, String)>,
 ) -> WebResult<StatusCode> {
     update_job(s,headers,id,stage,"cancel_stage",
-        "UPDATE stage_jobs SET status='canceled',lease=NULL,result=NULL WHERE run_id=$1 AND stage=$2 AND status IN ('queued','running','review','failed')").await
+        "UPDATE stage_jobs SET status='canceled',lease=NULL,result=NULL WHERE run_id=$1 AND stage=$2
+         AND status IN ('queued','running','review','failed') AND coalesce(result->>'duplicate','false')<>'true'").await
 }
 async fn retry(
     State(s): State<Shared>,
     headers: HeaderMap,
     Path((id, stage)): Path<(String, String)>,
 ) -> WebResult<StatusCode> {
-    update_job(s,headers,id,stage,"retry_stage",
-        "UPDATE stage_jobs SET status='queued',lease=NULL,result=NULL,leased_at=NULL WHERE run_id=$1 AND stage=$2 AND status IN ('failed','canceled') AND (input->>'source_id'<>'vpic' OR length(input->>'vin')=17) AND NOT EXISTS (SELECT 1 FROM releases WHERE run_id=$1)").await
+    update_job(
+        s,
+        headers,
+        id,
+        stage,
+        "retry_stage",
+        "UPDATE stage_jobs j SET status='queued',lease=NULL,result=NULL,leased_at=NULL
+         WHERE j.run_id=$1 AND j.stage=$2 AND j.status IN ('failed','canceled')
+         AND (input->>'source_id'<>'vpic' OR length(input->>'vin')=17)
+         AND coalesce(j.result->>'duplicate','false') <> 'true'
+         AND coalesce(j.result->>'original_required','false') <> 'true'
+         AND NOT EXISTS (SELECT 1 FROM releases WHERE run_id=$1)",
+    )
+    .await
 }
 async fn update_job(
     s: Shared,
@@ -704,18 +839,66 @@ async fn update_job(
     let mut db = s.db.lock().await;
     let tx = db.transaction().await?;
     if kind == "retry_stage" {
-        tx.query_opt("SELECT id FROM runs WHERE id=$1 FOR UPDATE", &[&id])
-            .await?;
+        lock_nowait(
+            &tx,
+            "SELECT 1 FROM runs WHERE id=$1 FOR UPDATE NOWAIT",
+            &[&id],
+        )
+        .await?;
+    }
+    lock_nowait(
+        &tx,
+        "SELECT 1 FROM stage_jobs WHERE run_id=$1 AND stage=$2 FOR UPDATE NOWAIT",
+        &[&id, &stage],
+    )
+    .await?;
+    if kind == "retry_stage" && let Some(row) = tx.query_opt(
+            "SELECT input->>'source_id',input->'source_revision',input#>'{repair_import,delivery}'
+             FROM stage_jobs WHERE run_id=$1 AND stage=$2 AND status IN ('failed','canceled')
+             AND input ? 'repair_import' FOR UPDATE",
+            &[&id,&stage],
+        ).await? {
+            let source_id: String = row.get(0);
+            let expected: Value = row.get(1);
+            let delivery = Delivery::deserialize(&row.get::<_, Value>(2)).map_err(Error::data)?;
+            let (source, revision) = catalog::lock_source(&tx, &source_id).await?;
+            if expected != revision || !repair_import::route_open(&s, &source_id, &source, delivery) {
+                return Err(Error::conflict("Check the source's repair delivery approval and configuration, then start a new import."));
+            }
     }
     if tx.execute(sql, &[&id, &stage]).await? != 1 {
         return Err(Error::conflict(
             "The stage has moved. Refresh its current status.",
         ));
     }
+    if kind == "cancel_stage" && stage == repair_import::STAGE {
+        tx.execute(
+            "DELETE FROM repair_import_candidates WHERE run_id=$1",
+            &[&id],
+        )
+        .await?;
+    }
     audit(&tx, &actor.subject, kind, &format!("{id}/{stage}")).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
+async fn lock_nowait(
+    db: &impl GenericClient,
+    statement: &str,
+    params: &[&(dyn tokio_postgres::types::ToSql + Sync)],
+) -> WebResult<()> {
+    db.query_opt(statement, params).await.map_err(lock_error)?;
+    Ok(())
+}
+
+fn lock_error(error: tokio_postgres::Error) -> Error {
+    if error.code() == Some(&tokio_postgres::error::SqlState::LOCK_NOT_AVAILABLE) {
+        Error::conflict("A request is using this source or stage. Try again in a moment.")
+    } else {
+        error.into()
+    }
+}
+
 #[derive(Deserialize)]
 struct Review {
     accept: Vec<usize>,
@@ -729,7 +912,7 @@ async fn review(
     let actor = write_access(&s, &headers, "reviewer").await?;
     let mut db = s.db.lock().await;
     let tx = db.transaction().await?;
-    let row=tx.query_opt("SELECT result,input FROM stage_jobs WHERE run_id=$1 AND stage=$2 AND status='review' FOR UPDATE",&[&id,&stage]).await?
+    let row=tx.query_opt("SELECT result,input FROM stage_jobs WHERE run_id=$1 AND stage=$2 AND status='review' FOR UPDATE NOWAIT",&[&id,&stage]).await.map_err(lock_error)?
         .ok_or_else(||Error::conflict("The stage is no longer waiting for review."))?;
     let mut result: Value = row.get(0);
     let input: Value = row.get(1);
@@ -776,15 +959,20 @@ async fn publish(
     let mut db = s.db.lock().await;
     let tx = db.transaction().await?;
     let run = tx
-        .query_opt("SELECT vehicle_id FROM runs WHERE id=$1 FOR UPDATE", &[&id])
-        .await?
+        .query_opt(
+            "SELECT vehicle_id FROM runs WHERE id=$1 FOR UPDATE NOWAIT",
+            &[&id],
+        )
+        .await
+        .map_err(lock_error)?
         .ok_or_else(|| Error::not_found("Run not found"))?;
     let vehicle: String = run.get(0);
     tx.query_one(
-        "SELECT id FROM vehicles WHERE id=$1 FOR UPDATE",
+        "SELECT id FROM vehicles WHERE id=$1 FOR UPDATE NOWAIT",
         &[&vehicle],
     )
-    .await?;
+    .await
+    .map_err(lock_error)?;
     if let Some(row) = tx
         .query_opt("SELECT seq FROM releases WHERE run_id=$1", &[&id])
         .await?
@@ -793,10 +981,11 @@ async fn publish(
     }
     let jobs = tx
         .query(
-            "SELECT stage,status,result FROM stage_jobs WHERE run_id=$1 FOR UPDATE",
+            "SELECT stage,status,result,input ? 'repair_import' FROM stage_jobs WHERE run_id=$1 FOR UPDATE NOWAIT",
             &[&id],
         )
-        .await?;
+        .await
+        .map_err(lock_error)?;
     if jobs
         .iter()
         .any(|row| ["queued", "running"].contains(&row.get::<_, String>(1).as_str()))
@@ -858,14 +1047,20 @@ async fn publish(
                     "A reviewed source changed. Remove its record from the review before publishing.",
                 ));
             }
-            all.retain(|old| {
-                !(old["stage"] == record["stage"]
-                    && old["title"] == record["title"]
-                    && old["source_id"] == record["source_id"])
-            });
+            all.retain(|old| !repair_import::same_record(old, record));
             all.push(record.clone());
         }
-        coverage.insert(stage, result["gaps"].clone());
+        // Import diagnostics include unapproved provider evidence. Keep the
+        // existing public stage coverage separate from those staff diagnostics.
+        if !row.get::<_, bool>(3) {
+            coverage.insert(stage, result["gaps"].clone());
+        } else if accepted.is_empty() {
+            tx.execute(
+                "DELETE FROM repair_import_candidates WHERE run_id=$1",
+                &[&id],
+            )
+            .await?;
+        }
     }
     if !any_reviewed {
         return Err(Error::conflict("A release needs a reviewed stage."));
@@ -873,7 +1068,7 @@ async fn publish(
     let snapshot = json!({"records":all,"coverage":coverage});
     let row=tx.query_one("INSERT INTO releases (vehicle_id,run_id,actor,snapshot) VALUES ($1,$2,$3,$4) RETURNING seq",&[&vehicle,&id,&actor.subject,&snapshot]).await?;
     tx.execute(
-        "UPDATE stage_jobs SET status='published' WHERE run_id=$1 AND status='review'",
+        "UPDATE stage_jobs SET status='published',input=input #- '{repair_import,normalized}' #- '{repair_import,projected}' WHERE run_id=$1 AND status='review'",
         &[&id],
     )
     .await?;
