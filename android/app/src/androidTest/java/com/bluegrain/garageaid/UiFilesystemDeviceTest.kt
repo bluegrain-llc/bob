@@ -139,9 +139,11 @@ class UiFilesystemDeviceTest {
             GarageAidRuntime.state.value = GarageAidState(needsResume=true)
             activity = instrumentation.startActivitySync(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as MainActivity
             await { UiFilesystem.summary(prefs).getString("current_path") == "/chat" }
-            val chatMenu = device.wait(Until.findObject(By.desc("Chat menu")), 5000) ?: error("Chat menu is missing")
+            val chatMenu = freshSetupNode(device, By.desc("Chat menu").pkg(context.packageName), 10_000)
+                ?: error("Chat menu is missing. Foreground package: ${device.currentPackageName}")
             chatMenu.click()
-            val garage = device.wait(Until.findObject(By.text("Garage")), 5000) ?: error("Garage is missing from the chat menu")
+            val garage = freshSetupNode(device, By.text("Garage").pkg(context.packageName))
+                ?: error("Garage is missing from the chat menu")
             garage.click()
             await { UiFilesystem.summary(prefs).getString("current_path") == "/home" }
             if (failFirstUiProbe) {

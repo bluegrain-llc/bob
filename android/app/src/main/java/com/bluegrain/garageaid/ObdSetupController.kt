@@ -124,23 +124,29 @@ internal class ObdSetupController(
     }
 
     private fun launch(action: suspend () -> Unit) {
-        if (busy) return
-        error = ""
-        internetError = false
-        job = coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
-            changed()
+        if (busy || isChecking(account, setup.adapter)) return
+        val operation = coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try { action() }
             catch (cancelled: CancellationException) { throw cancelled }
             catch (failure: Exception) {
                 error = failure.userMessage("This step could not finish. Try again.")
-            } finally {
-                progress.value = ""
-                job = null
-                changed()
             }
         }
-        job?.start()
+        if (operations.putIfAbsent(key, operation) != null) {
+            operation.cancel()
+            return
+        }
+        error = ""
+        internetError = false
+        job = operation
+        operation.invokeOnCompletion {
+            progress.value = ""
+            job = null
+            operations.remove(key, operation)
+            changed()
+        }
         changed()
+        operation.start()
     }
 
     private fun save(next: JSONObject) {
@@ -265,9 +271,10 @@ internal class ObdSetupController(
     companion object {
         // If a local storage write fails, retain the finished comparison while the process lives.
         private val pending = ConcurrentHashMap<String, JSONObject>()
+        private val operations = ConcurrentHashMap<String, Job>()
 
         fun isChecking(account: String, adapter: String): Boolean =
-            ObdSetupWorker.visible["$account:$adapter"]?.busy == true
+            operations.containsKey("$account:$adapter")
 
         fun clearPending(account: String, adapter: String) {
             pending.remove("$account:$adapter")

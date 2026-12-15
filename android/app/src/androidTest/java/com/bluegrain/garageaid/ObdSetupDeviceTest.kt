@@ -406,6 +406,16 @@ class ObdSetupDeviceTest {
 
     @Test fun workshopRegistersTwoAdaptersAndRestoresThemAfterRestart() =
         fixture(openDefaultAdapter = false, configure = { it.appView = AppView.WORKSHOP }) { prefs, _, backend ->
+        fun returnToRegistry() {
+            val add = By.desc("Add adapter").pkg(context.packageName)
+            repeat(4) {
+                if (freshSetupNode(device, add, 500) != null) return
+                val entry = freshSetupNode(device, By.desc("Adapters").pkg(context.packageName), 300)
+                if (entry != null && entry.isClickable) entry.click() else device.pressBack()
+                device.waitForIdle()
+            }
+            find("Add adapter")
+        }
         find("Talk")
         GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("home"))
         find("Diagnostics")
@@ -422,13 +432,13 @@ class ObdSetupDeviceTest {
         guideCommand(prefs, "set_endpoint", "192.168.0.10", "35001"); guideCommand(prefs, "next")
         find("Check what the car shares"); device.pressBack()
         find("Wi-Fi adapter"); shot("workshop-adapter")
-        device.pressBack(); find("Adapters")
+        returnToRegistry()
         tap("Add adapter"); tap("Bluetooth"); tap("Adapter is plugged in"); bluetoothStep()
         assertTrue(control("Talk").isEnabled)
         assertTrue(control("Delete registration for Bluetooth adapter").isEnabled)
         tap("Delete registration for Bluetooth adapter"); waitForDialog("Delete Bluetooth adapter?"); tap("Cancel")
         bluetoothStep()
-        device.pressBack(); device.pressBack(); find("Adapters")
+        returnToRegistry()
         recreate(); find("Adapters"); find("Wi-Fi adapter"); find("Bluetooth adapter")
         find("Filter adapters")
         assertTrue(control("Bluetooth adapter").isCheckable)
@@ -440,8 +450,7 @@ class ObdSetupDeviceTest {
         assertEquals("192.168.0.10", prefs.obdHost); assertEquals(35001, prefs.obdPort)
         assertFalse(DongleDraft.from(prefs.obdSetupDraft).wifiAcknowledged)
         shot("workshop-selected")
-        device.pressBack()
-        find("Adapters")
+        returnToRegistry()
         tap("Delete Bluetooth adapter")
         waitForDialog("Delete Bluetooth adapter?")
         shot("workshop-delete")
@@ -641,8 +650,7 @@ class ObdSetupDeviceTest {
     private fun guidedAdapterSetup(view: AppView, recovers: Boolean = false, layoutOnly: Boolean = false) {
         org.junit.Assume.assumeTrue(BuildConfig.OBD_TRIALS_ENABLED)
         InstrumentationRegistry.getArguments().getString("nativeUiFamily")?.let { family ->
-            val expectedTablet = family == "tablet"
-            assertEquals("Native UI family", expectedTablet, context.resources.configuration.smallestScreenWidthDp >= 600)
+            assertEquals("Native UI family", family == "phone", context.usesPhoneActivities())
         }
         val offlinePort = ServerSocket(0).use { it.localPort }
         fixture(openDefaultAdapter = false, configure = { prefs ->
