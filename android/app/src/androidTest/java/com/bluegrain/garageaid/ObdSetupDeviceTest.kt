@@ -319,7 +319,7 @@ class ObdSetupDeviceTest {
         if (context.resources.configuration.fontScale <= 1.3f) assertTrue(positions.zipWithNext().all { (a,b) -> a < b })
         assertNull(freshSetupNode(device, By.text("Bluetooth LE"), 300))
         repeat(4) { scrollPage(Direction.UP) }
-        tap("Bluetooth")
+        tap("Bluetooth"); tap("Adapter is plugged in")
         bluetoothStep()
         assertEquals(DonglePage.DEVICES, DongleDraft.from(prefs.obdSetupDraft).page)
         shot("phone-access")
@@ -327,11 +327,11 @@ class ObdSetupDeviceTest {
         tap("Setup help"); find("A hand with this step"); tap("What do I do here?"); shot("local-help")
         assertEquals(beforeHelp, DongleDraft.from(prefs.obdSetupDraft))
         device.pressBack(); bluetoothStep()
-        device.pressBack()
-        tap("Connection"); tap("Connection type"); tap("USB cable")
+        device.pressBack(); device.pressBack()
+        tap("Connection"); tap("Connection type"); tap("USB cable"); tap("Adapter is plugged in")
         find("Choose a USB adapter"); shot("usb-empty")
-        device.pressBack()
-        find("Choose connection type"); tap("Wi-Fi")
+        device.pressBack(); device.pressBack()
+        find("Choose connection type"); tap("Wi-Fi"); tap("Adapter is plugged in")
         networkStep(); shot("wifi-network")
         tap("Use this network"); find("Add its network address")
         control("Adapter IPv4 address").text = "192.168.0.10"
@@ -354,7 +354,7 @@ class ObdSetupDeviceTest {
         guideCommand(prefs, "request_action", "confirm_network"); tap("Confirm: I’ve selected the adapter network")
         find("Add its network address")
         assertNotNull(freshSetupNode(device, By.text("192.168.0.10")))
-        tap("Done"); find("Wi-Fi OBD adapter")
+        tap("Continue to vehicle test"); find("Check what the car shares"); device.pressBack(); find("Wi-Fi OBD adapter")
         assertEquals("192.168.0.10", prefs.obdHost); assertEquals(35001, prefs.obdPort)
         shot("configured")
         prefs.obdPairingPending = "AA:BB:CC:DD:EE:FF"
@@ -414,13 +414,14 @@ class ObdSetupDeviceTest {
         tap("Diagnostics"); tap("Adapters"); find("Adapters"); shot("workshop-empty")
         tap("Register adapter"); find("Choose connection type")
         assertTrue(control("Talk").isEnabled)
-        tap("Wi-Fi"); networkStep()
+        tap("Wi-Fi"); tap("Adapter is plugged in"); networkStep()
         val bench = prefs.selectedWorkshopAdapter
         guideCommand(prefs, "request_action", "confirm_network"); tap("Confirm: I’ve selected the adapter network")
         guideCommand(prefs, "set_endpoint", "192.168.0.10", "35001"); guideCommand(prefs, "next")
+        find("Check what the car shares"); device.pressBack()
         find("Wi-Fi adapter"); shot("workshop-adapter")
         device.pressBack(); find("Adapters")
-        tap("Register adapter"); tap("Bluetooth"); bluetoothStep()
+        tap("Register adapter"); tap("Bluetooth"); tap("Adapter is plugged in"); bluetoothStep()
         assertTrue(control("Talk").isEnabled)
         assertTrue(control("Delete registration for Bluetooth adapter").isEnabled)
         tap("Delete registration for Bluetooth adapter"); waitForDialog("Delete Bluetooth adapter?"); tap("Cancel")
@@ -503,7 +504,8 @@ class ObdSetupDeviceTest {
                 ObdSetupEvent("2026-12-08T00:00:01Z", "0100", "SEARCHING...\rUNABLE TO CONNECT\r", true),
                 ObdSetupEvent("2026-12-08T00:00:02Z", "ATDPN", "A0\r", true)),
             "Vehicle protocol could not be identified"), draft.target + "|")
-        recreate(); find("Recovery fixture"); tap("Test vehicle connection"); tap("Saved evidence and reports"); tap("Latest saved capture")
+        recreate(); find("Recovery fixture"); tap("Test vehicle connection"); tap("Diagnostic snapshots"); tap("Read or open a saved snapshot")
+        tap("Saved evidence and reports"); tap("Latest saved capture")
         find("Adapter could not connect to the vehicle"); find("Retry snapshot"); shot("saved-failure")
         assertEquals(saved.toString(), store.load()!!.toString()); assertNoSideEffectRequests(backend)
         tap("Help"); find("Help with vehicle setup"); find("Ask AI for setup help"); shot("saved-help")
@@ -715,6 +717,70 @@ class ObdSetupDeviceTest {
         assertNoSideEffectRequests(backend)
     }
 
+    @Test fun vehicleCapabilityGuideUsesSavedCarWhenVinIsUnavailable() = capabilityGuide(false, AppView.PERSONAL)
+
+    @Test fun vehicleCapabilityGuideConfirmsReportedVinOnWorkshopAdapter() = capabilityGuide(true, AppView.WORKSHOP)
+
+    private fun capabilityGuide(vinAvailable: Boolean, view: AppView) = fixture(openDefaultAdapter = false) { prefs, _, backend ->
+        val vin = "1G1JC5444R7252367"
+        val car = ObdVehicle.profile(java.util.UUID.randomUUID().toString(), "Chevrolet", "Cavalier", 1994, vin, "")
+        VehicleStore(context, prefs.accountKey).saveVehicles(listOf(car))
+        prefs.workingVehicleId = ""
+        prefs.appView = view
+        if (view == AppView.WORKSHOP) prefs.registerWorkshopAdapter("Capability fixture")
+        val commands = Collections.synchronizedList(mutableListOf<String>())
+        val executor = Executors.newSingleThreadExecutor()
+        ServerSocket(0).use { server ->
+            server.soTimeout = 25000
+            val served = executor.submit {
+                server.accept().use { link ->
+                    val input = link.getInputStream()
+                    val output = link.getOutputStream()
+                    val command = StringBuilder()
+                    while (true) {
+                        val byte = input.read()
+                        if (byte == -1) break
+                        if (byte != 13) { command.append(byte.toChar()); continue }
+                        val request = command.toString()
+                        commands += request
+                        command.setLength(0)
+                        val reply = when (request) {
+                            "ATDPN" -> "A6"
+                            "0100" -> "7E8 06 41 00 00 10 00 00"
+                            "0902" -> if (vinAvailable) "7E8 10 14 49 02 01 31 47 31\r7E8 21 4A 43 35 34 34 34 52\r7E8 22 37 32 35 32 33 36 37" else "NO DATA"
+                            else -> "OK"
+                        }
+                        output.write((reply + "\r>").toByteArray(Charsets.US_ASCII))
+                        output.flush()
+                    }
+                }
+            }
+            try {
+                prefs.applyObdConnection(DongleDraft(transport = "tcp", adapter = "Capability fixture",
+                    host = "127.0.0.1", port = server.localPort.toString(), wifiAcknowledged = true))
+                recreate()
+                GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("obd"))
+                if (view == AppView.WORKSHOP) tap("Capability fixture")
+                tap("Test vehicle connection"); find("Check what the car shares")
+                assertTrue(commands.isEmpty())
+                tap("Test vehicle connection")
+                if (vinAvailable) {
+                    find("Confirm the reported VIN"); find(vin); tap("Use this VIN")
+                } else {
+                    find("Which car is connected?"); find("Scan VIN"); find("Type VIN")
+                    tap("Choose a saved car"); tap("1994 Chevrolet Cavalier"); tap("Use this car")
+                }
+                find("Supported readings"); find("Engine speed")
+                assertEquals("", prefs.workingVehicleId)
+                tap("Done"); find("Capability fixture")
+                assertEquals(car.id, prefs.workingVehicleId)
+                assertEquals(listOf("0100", "0902"), commands.filterNot { it.startsWith("AT") })
+                assertNoSideEffectRequests(backend)
+                served.get(5, java.util.concurrent.TimeUnit.SECONDS)
+            } finally { executor.shutdownNow() }
+        }
+    }
+
     @Test fun explicitVehicleTestFailedSnapshotRecoveryAndUploadRemainSeparateAndExplicit() = fixture { prefs, _, backend ->
         val socket = ServerSocket(0)
         val commands = Collections.synchronizedList(mutableListOf<String>())
@@ -756,9 +822,10 @@ class ObdSetupDeviceTest {
             assertTrue(commands.isEmpty()); assertNoSideEffectRequests(backend)
             assertNull(freshSetupNode(device, By.text("Choose a vehicle"), 300))
             assertNull(freshSetupNode(device, By.text("Add a vehicle"), 300))
+            tap("Diagnostic snapshots"); tap("Read or open a saved snapshot")
             tap("Test vehicle connection"); find("Cancel waiting; keep evidence"); releaseDiscovery.countDown(); find("Choose an ECU"); find("ECU 7E8"); shot("ecu-results")
             assertEquals(10, commands.size)
-            tap("ECU 7E8"); tap("Review read plan"); find("What will be read"); shot("read-plan")
+            tap("ECU 7E8"); tap("Snapshot details"); find("What will be read"); shot("read-plan")
             assertEquals(10, commands.size)
             tap("Read and save on phone"); find("Adapter could not connect to the vehicle")
             find("No parameters were read."); shot("snapshot-failed")

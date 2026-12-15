@@ -423,7 +423,7 @@ class GarageAidPreferences(private val context: Context) {
         val rows = workshopAdapters.map { if (it.id == selectedWorkshopAdapter) it.copy(settings = currentAdapterSettings()) else it }
         val id = java.util.UUID.randomUUID().toString()
         val fresh = if (transport == null) DongleDraft()
-        else DongleDraft(transport = transport.id, page = transport.setupPage, transportChosen = true)
+        else DongleDraft(transport = transport.id, page = DonglePage.PHYSICAL, transportChosen = true)
         edit.putString("obd_adapters:$accountKey", org.json.JSONArray((rows + ObdAdapterRegistration(id, name.trim(), fresh)).map { it.json() }).toString())
             .putString("obd_adapter:$accountKey", id)
         writeAdapterSettings(edit, fresh)

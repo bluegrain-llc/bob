@@ -278,6 +278,31 @@ internal object ObdReader {
         }
     }
 
+    /** Discover advertised capabilities without requesting live values or faults. */
+    suspend fun discoverForSetup(connector: ObdConnector, commandMillis: Long = 8000): ObdSetupDiscovery =
+        connection(connector, commandMillis) { session ->
+            val (protocol, initial) = session.setup()
+            if (protocol !in connector.protocols) throw ObdTransportException("This adapter profile does not support vehicle protocol $protocol")
+            val support = ObdPlan.replies(initial, protocol, "0100").map { ObdEcu(protocol, it.ecu) }.distinct()
+                .take(16).mapNotNull { ecu ->
+                    ObdPlan.bitmap(initial, ecu, 0)?.let { ecu to mutableMapOf(0 to it) }
+                }.toMap()
+            if (support.isEmpty()) return@connection ObdSetupDiscovery(emptyMap(), null)
+            for (base in ObdPlan.extendedSupportBases) {
+                val sources = support.filterValues { it[base - 32]?.and(1L) == 1L }
+                if (sources.isEmpty()) break
+                val reply = try { session.exchange("01%02X".format(base)) }
+                catch (_: IOException) {
+                    // The command stream may be out of sync. Retain prior evidence and stop.
+                    return@connection ObdSetupDiscovery(support, null, incomplete = true)
+                }
+                sources.forEach { (ecu, pages) -> ObdPlan.bitmap(reply, ecu, base)?.let { pages[base] = it } }
+            }
+            val vin = try { obdSetupVin(session.exchange("0902"), protocol) }
+            catch (_: IOException) { null } // A VIN failure does not invalidate earlier support replies.
+            ObdSetupDiscovery(support, vin)
+        }
+
     /** Discover and verify one advertised metric in the same foreground connection. */
     suspend fun checkSetup(connector: ObdConnector, decoder: ObdDecoder,
         retain: (List<ObdSetupEvent>) -> Unit, onVehicleCheck: () -> Unit = {},

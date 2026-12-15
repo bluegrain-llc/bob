@@ -72,12 +72,13 @@ import org.json.JSONObject
     }
     val tick = readinessRevision()
     var evidence by rememberSaveable(adapterScope) { mutableStateOf(false) }
+    var vehicleSetup by rememberSaveable(adapterScope) { mutableStateOf(false) }
     var readings by rememberSaveable(adapterScope) { mutableStateOf(false) }
     LaunchedEffect(connection, ObdGuide.invitationRevision) {
-        if (ObdGuide.requested(prefs)) { readings = false; evidence = false }
+        if (ObdGuide.requested(prefs)) { readings = false; evidence = false; vehicleSetup = false }
     }
     LaunchedEffect(setupRunRequested) {
-        if (setupRunRequested != null) { readings = false; evidence = false }
+        if (setupRunRequested != null) { readings = false; evidence = false; vehicleSetup = false }
     }
     LaunchedEffect(tick, connection) { connection.refresh() }
     DisposableEffect(connection) {
@@ -85,9 +86,9 @@ import org.json.JSONObject
         onDispose { listener.close(); connection.cancel() }
     }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(connection, lifecycle, readings, evidence) {
+    DisposableEffect(connection, lifecycle, readings, evidence, vehicleSetup) {
         fun sync() {
-            if (!readings && !evidence && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) ObdGuide.attach(prefs, connection)
+            if (!readings && !evidence && !vehicleSetup && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) ObdGuide.attach(prefs, connection)
             else ObdGuide.detach(connection)
         }
         val observer = androidx.lifecycle.LifecycleEventObserver { _, _ -> sync() }
@@ -99,13 +100,33 @@ import org.json.JSONObject
         ObdEvidenceWorkspace(prefs, vehicle, openVehicles) { evidence = false }
         return
     }
+    if (vehicleSetup) {
+        val adapter = if (workshop) prefs.workshopAdapters.firstOrNull { it.id == registrationId }?.name.orEmpty()
+            else connection.draft.adapter
+        ObdVehicleSetup(prefs, connection, adapter,
+            openConnection = { connection.navigate(connection.unfinishedPage()); vehicleSetup = false },
+            openSnapshots = { if (selectionLoaded) { vehicleSetup = false; readings = true } },
+            close = {
+                val selected = prefs.workingVehicleId
+                scope.launch {
+                    try {
+                        vehicle = withContext(Dispatchers.IO) { VehicleStore(context, account).vehicles().firstOrNull { it.id == selected } }
+                    } catch (e: Exception) {
+                        currentCoroutineContext().ensureActive()
+                        GarageAidRuntime.status("Saved cars could not be loaded. OBD remains available without a car.")
+                    }
+                }
+                vehicleSetup = false
+            })
+        return
+    }
     if (readings) pages.SaveableStateProvider("readings:$account") {
         ObdReadings(prefs, vehicle, connection, { evidence = true }, openVehicles, openConnection = {
             connection.navigate(connection.unfinishedPage())
             readings = false
         }, openMetrics = openMetrics) { readings = false }
     } else ObdDongleSetup(prefs, connection, { connection.cancel(); if (workshop) adapterOpen = false else dismiss() },
-        { if (selectionLoaded) readings = true }, workshop = workshop, openMetrics = openMetrics,
+        { vehicleSetup = true }, workshop = workshop, openMetrics = openMetrics,
         setupRunRequested = setupRunRequested, consumeSetupRequest = consumeSetupRequest,
         onRegistrationRemoved = {
             connection.cancel(); linkResults.remove(registrationId); adapterOpen = false
@@ -114,7 +135,7 @@ import org.json.JSONObject
 
 private enum class ReadingPage(val title: String) {
     PREPARE("Test vehicle connection"),
-    RESULTS("Vehicle test results"), PLAN("Review read plan"), CAPTURE("Saved capture"), HELP("Vehicle setup help")
+    RESULTS("Vehicle test results"), PLAN("Snapshot details"), CAPTURE("Saved capture"), HELP("Vehicle setup help")
 }
 
 @Composable private fun ObdReadings(prefs: GarageAidPreferences, vehicle: ObdVehicle?, connection: ObdConnectionState, openEvidence: () -> Unit, openVehicles: () -> Unit, openConnection: () -> Unit, openMetrics: () -> Unit, dismiss: () -> Unit) {
@@ -273,7 +294,7 @@ private enum class ReadingPage(val title: String) {
                 } else when (page) {
                     ReadingPage.PREPARE -> if (adapterReady) DongleAction("Test vehicle connection", loaded, onClick = ::discover)
                         else DongleAction("Connection settings", onClick = openConnection)
-                    ReadingPage.RESULTS -> if (discovered != null && discovered!!.ecus.isNotEmpty()) DongleAction("Review read plan", ecu != null) { status = ""; page = ReadingPage.PLAN }
+                    ReadingPage.RESULTS -> if (discovered != null && discovered!!.ecus.isNotEmpty()) DongleAction("Snapshot details", ecu != null) { status = ""; page = ReadingPage.PLAN }
                         else DongleAction("Return to vehicle test") { page = ReadingPage.PREPARE }
                     ReadingPage.PLAN -> if (ecu != null && adapterReady) DongleAction("Read and save on phone", loaded, icon = R.drawable.ui_play) { read(false) }
                         else DongleAction("Return to vehicle test") { page = ReadingPage.PREPARE }
@@ -417,12 +438,12 @@ private enum class ReadingPage(val title: String) {
 
                 }
                 ReadingPage.HELP -> {
-                    DongleHeading("Help with vehicle setup", "A saved car is optional. Use the local steps to test ECU support, review the read plan and save evidence. AI explanations cannot start a read or upload.")
+                    DongleHeading("Help with vehicle setup", "A saved car is optional. Use the local steps to test ECU support, check the snapshot details and save evidence. AI explanations cannot start a read or upload.")
                     val saved = recovery.takeIf { helpReturn == ReadingPage.CAPTURE }
                     if (saved?.interrupted == true) {
                         DongleNote("${saved.title}. ${saved.explanation}", true)
                         Text(saved.recovery)
-                    } else Text("Check vehicle power, test ECU support, select an ECU and review the read plan before reading. Pairing alone does not confirm vehicle communication.")
+                    } else Text("Check vehicle power, test ECU support, select an ECU and check the snapshot details before reading. Pairing alone does not confirm vehicle communication.")
                     ObdSetupHelp(prefs, saved?.recovery) {
                         connection.snapshot().put("operation_status", status.ifBlank { saved?.title.orEmpty() })
                             .put("vehicle_page", helpReturn.name).also { state -> saved?.let { state.put("saved_capture", it.helpSnapshot()) } }

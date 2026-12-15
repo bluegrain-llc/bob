@@ -64,6 +64,14 @@ internal class VehicleStore(private val directory: File, private val legacyDirec
     fun saveVehicles(vehicles: List<ObdVehicle>) = synchronized(lock) {
         write(state().afterLocalSave(vehicles))
     }
+    /** Match against the latest garage under the same lock that inserts a new profile. */
+    fun addFromSetup(car: ObdVehicle): ObdVehicle = synchronized(lock) {
+        require(car.vin.isNotEmpty())
+        val current = state()
+        val existing = current.vehicles.filter { it.vin == car.vin }
+        check(existing.size <= 1) { "More than one saved car has this VIN. Choose the connected car from the list." }
+        existing.singleOrNull() ?: car.also { write(current.afterLocalSave(current.vehicles + it)) }
+    }
     fun remove(id: String): List<ObdVehicle> = synchronized(lock) {
         val current = state()
         val updated = current.afterLocalSave(current.vehicles.filterNot { it.id == id })

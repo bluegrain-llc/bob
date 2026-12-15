@@ -4,7 +4,7 @@ package com.bluegrain.garageaid
 internal object ObdScriptReadPolicy {
     private val setup = setOf("ATD", "ATZ", "ATE0", "ATL0", "ATS1", "ATH1", "ATCAF1", "ATCFC1", "ATDPN", "0100")
     private val read = ObdPlan.metrics.map(ObdMetric::request).toSet() + ObdReader.requests +
-        ObdBasicFaults.requests + setOf("0100", "0120", "0140")
+        ObdBasicFaults.requests + ObdPlan.supportRequests
 
     fun checkWrite(bytes: ByteArray, initializing: Boolean, requested: String?) {
         val command = bytes.toString(Charsets.US_ASCII).removeSuffix("\r")
