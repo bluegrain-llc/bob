@@ -3,10 +3,12 @@ package com.bluegrain.garageaid
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
+import java.io.Closeable
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.time.Instant
@@ -32,13 +34,34 @@ internal object ObdReader {
         "020200", "020500", "020C00", "020D00")
 
     private val access = kotlinx.coroutines.sync.Mutex()
-    private class Session(val link: ObdLink, val active: () -> Unit, val commandMillis: Long, val protocols: IntRange) {
+    private const val adapterSetupRetries = 2
+    private class TrailingReplyData(command: String) : ObdTransportException(
+        "The adapter sent extra data after replying to $command. Check the selected adapter profile and try again.")
+
+    private class Session(private val connector: ObdConnector, val active: () -> Unit, val commandMillis: Long,
+        private val onConnection: (Boolean) -> Unit) : Closeable {
+        private var currentLink: ObdLink? = null
+        val link: ObdLink get() = checkNotNull(currentLink)
+
+        suspend fun open() {
+            active()
+            currentLink = connector.open()
+            onConnection(true)
+        }
+
+        override fun close() {
+            val closing = currentLink
+            currentLink = null
+            closing?.close()
+        }
+
         fun event(protocol: Int, request: String, text: String) = ObdEvent(Instant.now().toString(), protocol, request, text,
             if (text.isEmpty()) emptyMap() else (link as? ObdCommandLink)?.evidence().orEmpty())
-        var deadline = System.nanoTime() + 90_000_000_000L
+        var deadline = Long.MAX_VALUE
         var unfinished = ""
         var received = 0
         suspend fun exchange(command: String): String {
+            val link = link
             if (link is ObdCommandLink) {
                 active(); unfinished = ""
                 if (received >= 16 * 1024 || System.nanoTime() >= deadline) throw IOException("The capture reached its limit")
@@ -71,7 +94,7 @@ internal object ObdReader {
                     if (byte == '>'.code) {
                         promptSeen = true
                         try {
-                            if (link.available() != 0) throw IOException("Unexpected data after the adapter response")
+                            if (link.available() != 0) throw TrailingReplyData(command)
                         } catch (error: IOException) { postPromptFailure = true; throw error }
                         return reply.toString()
                     }
@@ -97,30 +120,35 @@ internal object ObdReader {
             }
         }
         suspend fun setup(trace: MutableList<ObdSetupEvent> = mutableListOf()): Pair<Int, String> {
+            deadline = System.nanoTime() + 90_000_000_000L
+            val link = link
             if (link is ObdCommandLink) return link.initialize(trace)
             suspend fun setupExchange(command: String): String {
                 var complete = false
                 try { return exchange(command).also { complete = true } }
                 finally { trace += ObdSetupEvent(Instant.now().toString(), command, unfinished, complete) }
             }
-            // ATD only restores defaults. On physical ELM-compatible adapters it can
-            // leave the vehicle interface unable to initialize (notably ISO 9141).
-            // Reset the adapter before configuring each fresh, explicitly requested read.
-            val reset = setupExchange("ATZ").split('\r', '\n').map { it.trim() }
-                .filter { it.isNotEmpty() && it != "ATZ" }
-            if (reset.isEmpty() || reset.any { line -> line == "?" ||
-                    line.contains("ERROR", ignoreCase = true) || line.contains("UNABLE", ignoreCase = true) })
-                throw IOException("The adapter did not complete its reset")
-            for (command in listOf("ATE0", "ATL0", "ATS1", "ATH1", "ATCAF1", "ATCFC1", "ATSP0")) {
-                val lines = setupExchange(command).split('\r', '\n').map { it.trim() }.filter { it.isNotEmpty() && it != command }
-                if (lines != listOf("OK")) throw IOException("The adapter does not support setting $command")
+            for (attempt in 0..adapterSetupRetries) {
+                try {
+                    configureAdapter(::setupExchange)
+                    break
+                } catch (error: TrailingReplyData) {
+                    // A prompt was received. Restart only adapter configuration, before any ECU request.
+                    if (attempt == adapterSetupRetries) throw error
+                    close()
+                    onConnection(false)
+                    delay(250)
+                    open()
+                    trace.clear()
+                    received = 0
+                }
             }
             val discovery = setupExchange("0100")
             if (discovery.contains("UNABLE TO CONNECT", ignoreCase = true)) {
                 // Some adapters fail their automatic search despite a working
                 // standard protocol. Only a definitive failed support probe may
                 // enter this bounded search; timeouts never replay a command.
-                for (candidate in listOf(3, 4, 5, 6, 7, 8, 9, 1, 2).filter { it in protocols }) {
+                for (candidate in listOf(3, 4, 5, 6, 7, 8, 9, 1, 2).filter { it in connector.protocols }) {
                     if (trace.size + 3 > 32) break // Reserve one complete bounded attempt.
                     val command = "ATSP${candidate.toString(16).uppercase()}"
                     val acknowledgement = setupExchange(command).split('\r', '\n').map { it.trim() }
@@ -140,6 +168,19 @@ internal object ObdReader {
                 ?.takeIf { it in 1..9 } ?: throw IOException("Vehicle protocol could not be identified")
             return protocol to discovery
         }
+
+        private suspend fun configureAdapter(exchange: suspend (String) -> String) {
+            // ATD only restores defaults and can leave the vehicle interface unable to initialize.
+            val reset = exchange("ATZ").split('\r', '\n').map { it.trim() }
+                .filter { it.isNotEmpty() && it != "ATZ" }
+            if (reset.isEmpty() || reset.any { line -> line == "?" ||
+                    line.contains("ERROR", ignoreCase = true) || line.contains("UNABLE", ignoreCase = true) })
+                throw IOException("The adapter did not complete its reset")
+            for (command in listOf("ATE0", "ATL0", "ATS1", "ATH1", "ATCAF1", "ATCFC1", "ATSP0")) {
+                val lines = exchange(command).split('\r', '\n').map { it.trim() }.filter { it.isNotEmpty() && it != command }
+                if (lines != listOf("OK")) throw IOException("The adapter does not support setting $command")
+            }
+        }
     }
     private suspend fun <T> connection(connector: ObdConnector, commandMillis: Long,
         idle: PhoneBluetoothTarget? = null, block: suspend (Session) -> T): T = withContext(Dispatchers.IO) {
@@ -151,10 +192,12 @@ internal object ObdReader {
         var connected = false
         try {
             observation = target?.let { PhoneObdLink.begin(it, context[kotlinx.coroutines.Job]) }
-            connector.open().use { link ->
-                connected = true
-                observation?.connected()
-                block(Session(link, { context.ensureActive() }, commandMillis, connector.protocols))
+            Session(connector, { context.ensureActive() }, commandMillis) { isConnected ->
+                connected = isConnected
+                if (isConnected) observation?.connected() else observation?.report(ActivityPhase.CONNECTING)
+            }.use { session ->
+                session.open()
+                block(session)
             }
         } finally {
             try { observation?.ended(connected, !context.isActive) }

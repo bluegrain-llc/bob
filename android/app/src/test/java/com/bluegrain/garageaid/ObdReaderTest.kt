@@ -98,6 +98,98 @@ class ObdReaderTest {
         assertNull(obdSetupVin("NO DATA", 6))
     }
 
+    private class SetupConnector(private val onClose: () -> Unit = {},
+        private val reply: (Int, String) -> String?) : ObdConnector {
+        override val description = "Simulated BLE adapter"
+        val sessions = mutableListOf<MutableList<String>>()
+        var closed = 0
+            private set
+
+        override suspend fun open(): ObdLink {
+            check(closed == sessions.size) { "The previous link is still open" }
+            val session = sessions.size
+            val commands = mutableListOf<String>().also(sessions::add)
+            return object : ObdLink {
+                private var input = java.io.ByteArrayInputStream(byteArrayOf())
+                override fun available() = input.available()
+                override fun pollReceived() = input.read().takeIf { it >= 0 }
+                override suspend fun read() = input.read()
+                override suspend fun write(bytes: ByteArray) {
+                    check(available() == 0)
+                    val command = bytes.toString(Charsets.US_ASCII).removeSuffix("\r")
+                    commands += command
+                    val response = reply(session, command) ?: when (command) {
+                        "ATZ" -> "ELM327 v1.5\r>"
+                        "ATDPN" -> "A6\r>"
+                        "0100" -> "7E8 06 41 00 00 10 00 00\r>"
+                        else -> "OK\r>"
+                    }
+                    input = response.byteInputStream(Charsets.US_ASCII)
+                }
+                override fun close() { closed++; onClose() }
+            }
+        }
+    }
+
+    @Test fun trailingAdapterSetupDataRestartsWithFreshLinksBeforeProbingVehicle() = runBlocking {
+        val connector = SetupConnector { session, command ->
+            if (session < 2 && command == "ATCAF1") "OK\r>SEARCHING.\r" else null
+        }
+        val retained = mutableListOf<ObdRead>()
+        assertEquals(ObdDiscovery(6, listOf(ecu)), ObdReader.discover(connector, { retained.add(it) }))
+        assertEquals(3, connector.closed)
+        assertEquals(listOf("ATZ", "ATE0", "ATL0", "ATS1", "ATH1", "ATCAF1"), connector.sessions[0])
+        assertEquals(connector.sessions[0], connector.sessions[1])
+        val successful = connector.sessions[2]
+        assertEquals(listOf("0100"), successful.filterNot { it.startsWith("AT") })
+        val read = retained.single()
+        assertFalse(read.interrupted)
+        assertEquals(successful, read.setupEvents.map { it.command })
+        assertTrue(read.setupEvents.all { it.complete })
+    }
+
+    @Test fun persistentTrailingSetupDataStopsAfterTwoRetriesAndRetainsFailure() = runBlocking {
+        val reply = "OK\r>SEARCHING.\r"
+        val connector = SetupConnector { _, command -> reply.takeIf { command == "ATCAF1" } }
+        val retained = mutableListOf<ObdRead>()
+        val error = runCatching { ObdReader.discover(connector, { retained.add(it) }) }.exceptionOrNull()
+        assertTrue(error is ObdTransportException)
+        assertTrue(error!!.message!!.contains("extra data after replying to ATCAF1"))
+        assertEquals(3, connector.closed)
+        val read = retained.single()
+        assertTrue(read.interrupted)
+        assertNull(read.discoveredProtocol)
+        assertEquals(error.message, read.failure)
+        assertEquals("ATCAF1", read.setupEvents.last().command)
+        assertEquals(reply, read.setupEvents.last().text)
+        assertFalse(read.setupEvents.last().complete)
+        assertTrue(connector.sessions.all { "0100" !in it })
+    }
+
+    @Test fun rejectedSettingAndTrailingVehicleDataDoNotReconnect() = runBlocking {
+        for ((failedCommand, reply) in listOf("ATE0" to "?\r>", "0100" to "7E8 06 41 00 00 10 00 00\r>EXTRA")) {
+            val connector = SetupConnector { _, command -> reply.takeIf { command == failedCommand } }
+            val error = runCatching { ObdReader.discover(connector) }.exceptionOrNull()
+            assertTrue(error is java.io.IOException)
+            assertEquals(1, connector.closed)
+            assertEquals(failedCommand, connector.sessions.single().last())
+        }
+    }
+
+    @Test fun cancellingSetupAfterFramingErrorDoesNotOpenAnotherLink() = runBlocking {
+        lateinit var task: Job
+        val connector = SetupConnector(onClose = { task.cancel() }) { _, command ->
+            "OK\r>EXTRA".takeIf { command == "ATCAF1" }
+        }
+        val retained = mutableListOf<ObdRead>()
+        task = launch(start = CoroutineStart.LAZY) { ObdReader.discover(connector, { retained.add(it) }) }
+        task.join()
+        assertTrue(task.isCancelled)
+        assertEquals(1, connector.closed)
+        assertEquals(1, connector.sessions.size)
+        assertTrue(retained.single().interrupted)
+    }
+
     @Test fun setupVerifiesAdvertisedLiveSignalsInOrderAndAcceptsZero() {
         val directory = File("src/main/assets/obd")
         val decoder = ObdDecoder(JSONObject(File(directory, "review.json").readText()),
