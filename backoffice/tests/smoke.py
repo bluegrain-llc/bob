@@ -13,6 +13,7 @@ import urllib.error
 import urllib.request
 import uuid
 
+from repair_import_smoke import RepairImports
 from source_api_fixture import source_api_fixture
 
 def available_port():
@@ -29,26 +30,34 @@ MAIN_ORIGIN = f"http://127.0.0.1:{MAIN_PORT}"
 STAFF = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 KEY = secrets.token_hex(32)
 MAIN_TOKEN = secrets.token_hex(32)
+STAFF_FIXTURES = {subject: secrets.token_hex(32) for subject in ("other-operator", "reviewer-only")}
 RUN_ID = str(uuid.uuid4())
 
 
-def request(path, expected=200, body=None, *, actor=None, origin=ORIGIN, base=ORIGIN, method=None):
+def request(path, expected=200, body=None, *, actor=None, origin=ORIGIN, base=ORIGIN, method=None, timeout=3):
     headers = {"Origin": origin}
     content = None
     if body is not None:
-        content = json.dumps(body).encode()
-        headers["Content-Type"] = "application/json"
+        if isinstance(body, bytes):
+            content = body
+            headers["Content-Type"] = "application/octet-stream"
+        else:
+            content = json.dumps(body).encode()
+            headers["Content-Type"] = "application/json"
     if actor in {"consumer", "main"}:
         headers["Authorization"] = "Bearer " + (KEY if actor == "consumer" else MAIN_TOKEN)
+    if actor in STAFF_FIXTURES:
+        headers["Cookie"] = f"garageaid-session={STAFF_FIXTURES[actor]}"
     url = urllib.request.Request(base + path, content, headers, method=method)
     fetch = STAFF.open if actor == "staff" else urllib.request.urlopen
     try:
-        result = fetch(url, timeout=3)
+        result = fetch(url, timeout=timeout)
     except urllib.error.HTTPError as error:
         result = error
     with result:
         raw = result.read()
-        assert result.status == expected, (url.full_url, result.status, expected, raw[:400])
+        acceptable = expected if isinstance(expected, tuple) else (expected,)
+        assert result.status in acceptable, (url.full_url, result.status, expected, raw[:400])
         return json.loads(raw) if raw and result.headers.get_content_type() == "application/json" else raw
 
 
@@ -103,7 +112,7 @@ def prepare(env):
     workspace = request("/api/workspace", actor="staff")
     assert any(item["mode"] == "API only" and item["status"] == "inactive"
                for item in workspace["sources"].values())
-    assert not workspace["ai_configured"]
+    assert workspace["ai_configured"]
     vehicle = request("/api/vehicles", actor="staff", body={
         "id": "", "year": "2025", "make": "Fixture", "model": "Model " + RUN_ID[:8],
         "type": "Motorcycle", "market": "Canada", "context": ["Fixture variant"]
@@ -233,15 +242,19 @@ def revoke_source_cache():
 
 def main():
     backoffice_bin, main_bin = map(lambda path: str(Path(path).resolve()), sys.argv[1:])
-    with tempfile.TemporaryDirectory(prefix="garageaid-smoke-") as root, source_api_fixture() as fixture:
+    repairs, gemini_requests, storage_controls = {}, [], {}
+    with tempfile.TemporaryDirectory(prefix="garageaid-smoke-") as root, source_api_fixture(repairs, gemini_requests, storage_controls) as fixture:
+        connectors = {"tecdoc": {"url": fixture[0] + "/provider", "result_pointer": "/records",
+                                  "bearer_token": "fixture-provider-key"}}
+        repair = RepairImports(request, MAIN_ORIGIN, fixture[1], fixture[2], repairs, gemini_requests,
+                               os.environ["BACKOFFICE_DATABASE_URL"], storage_controls)
         env = dict(os.environ, BACKOFFICE_BIND=f"127.0.0.1:{BACKOFFICE_PORT}", BACKOFFICE_ORIGIN=ORIGIN,
                    BACKOFFICE_DEV_LOGIN="true", BACKOFFICE_CONSUMER_KEY=KEY,
+                   BACKOFFICE_STAFF=json.dumps({"other-operator": ["operator"], "reviewer-only": ["reviewer"]}),
                    BACKOFFICE_DEV_STORAGE_ORIGIN=fixture[0],
                    BACKOFFICE_API_CACHE_BUCKET="fixture-api-cache",
-                   BACKOFFICE_API_CONNECTORS=json.dumps({"tecdoc": {
-                       "url": fixture[0] + "/provider", "result_pointer": "/records",
-                       "bearer_token": "fixture-provider-key"
-                   }}),
+                   BACKOFFICE_RAW_BUCKET="fixture-raw",
+                   BACKOFFICE_API_CONNECTORS=json.dumps(connectors),
                    GARAGEAID_BIND=f"127.0.0.1:{MAIN_PORT}", GARAGEAID_BEARER_TOKEN=MAIN_TOKEN,
                    BACKOFFICE_LOCAL_PORT=str(BACKOFFICE_PORT),
                    GARAGEAID_DB_PATH=root + "/main.sqlite3", GARAGEAID_WORK_ROOT=root + "/work",
@@ -249,6 +262,7 @@ def main():
         env.pop("GEMINI_API_KEY", None)
         with subprocess.Popen([main_bin], cwd=root, env=env) as main_server:
             try:
+                env.update(GEMINI_API_KEY="fixture-gemini-key", BACKOFFICE_DEV_GEMINI_ORIGIN=fixture[0])
                 wait_ready(main_server, MAIN_ORIGIN)
                 with subprocess.Popen([backoffice_bin], cwd=root, env=env) as backoffice:
                     try:
@@ -261,11 +275,21 @@ def main():
                         }
                         assert len(expired_objects) == 2
                         check_release(backoffice, main_server, env)
+                        repair.verify_files()
+                        upload_file = repair.interrupt_approved_file(backoffice)
                     finally:
                         backoffice.terminate()
+                for source_id in (repair.api_source, repair.connector_source, repair.scoped_api_source):
+                    connectors[source_id] = {"url": fixture[0] + "/repair", "bearer_token": "fixture-repair-key"}
+                connectors[repair.connector_source]["url"] += "?edition=fixture"
+                connectors[repair.conflicting_connector_source] = {
+                    "url": fixture[0] + "/repair?engine=CONFLICT", "bearer_token": "fixture-repair-key",
+                }
+                env["BACKOFFICE_API_CONNECTORS"] = json.dumps(connectors)
                 with subprocess.Popen([backoffice_bin], cwd=root, env=env) as backoffice:
                     try:
                         wait_ready(backoffice, ORIGIN)
+                        repair.verify_recovered_file(upload_file, STAFF_FIXTURES)
                         check_release(backoffice, main_server, env)
                         verify_source_cache_hit(fixture)
                         for _ in range(40):
@@ -282,11 +306,50 @@ def main():
                         })
                         path = "/v1/vehicle-information/" + env["SMOKE_VEHICLE"]
                         assert request(path, actor="consumer")["records"] == []
+                        repair.activate_api()
+                        missing_rotated = repair.prepare_missing_rotating_archive()
+                        upload_probe = repair.prepare_raw_upload()
+                        interrupted = repair.interrupt(backoffice)
+                    finally:
+                        backoffice.terminate()
+                env["BACKOFFICE_RAW_BUCKET"] = "fixture-raw-replacement"
+                with subprocess.Popen([backoffice_bin], cwd=root, env=env) as backoffice:
+                    try:
+                        wait_ready(backoffice, ORIGIN)
+                        repair.verify_recovery(interrupted)
+                        repair.verify_missing_rotating_archive(missing_rotated)
+                        repair.interrupt_raw_upload(backoffice, upload_probe)
+                    finally:
+                        backoffice.terminate()
+                env["BACKOFFICE_RAW_BUCKET"] = "fixture-raw-third"
+                with subprocess.Popen([backoffice_bin], cwd=root, env=env) as backoffice:
+                    try:
+                        wait_ready(backoffice, ORIGIN)
+                        repair.verify_recovered_upload(upload_probe)
+                        repair.verify_revocation()
+                    finally:
+                        backoffice.terminate()
+                connectors[repair.connector_source]["url"] = fixture[0] + "/repair-alternate?edition=fixture"
+                env["BACKOFFICE_API_CONNECTORS"] = json.dumps(connectors)
+                env["BACKOFFICE_RAW_BUCKET"] = "fixture-raw-replacement"
+                with subprocess.Popen([backoffice_bin], cwd=root, env=env) as backoffice:
+                    try:
+                        wait_ready(backoffice, ORIGIN)
+                        repair.verify_replacement_bucket()
+                        repair.verify_connector_change()
+                        repair.verify_revoked_before_dispatch()
+                    finally:
+                        backoffice.terminate()
+                del env["BACKOFFICE_RAW_BUCKET"]
+                with subprocess.Popen([backoffice_bin], cwd=root, env=env) as backoffice:
+                    try:
+                        wait_ready(backoffice, ORIGIN)
+                        repair.verify_unavailable_bucket()
                     finally:
                         backoffice.terminate()
             finally:
                 main_server.terminate()
-    print("Verified stage progress, cancel and retry history, review gates, publication, API source readiness, cache hits and expiry, and source removal across restart")
+    print("Verified onboarding, review and publication, live-source caching, and licensed repair imports across restart")
 
 
 if __name__ == "__main__":

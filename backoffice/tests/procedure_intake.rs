@@ -144,6 +144,15 @@ fn both_delivery_routes_preserve_provenance_and_complete_evidence() {
 }
 
 #[test]
+fn standalone_intake_accepts_documents_without_an_operation_code() {
+    let mut previous = fixture();
+    previous.as_object_mut().unwrap().remove("operation");
+    let candidate = candidate(previous, &variant(Some("ENGINE-A")), Some("2024-02-29"));
+    assert!(candidate.complete_record().is_some());
+    assert!(candidate.procedure().operation.is_none());
+}
+
+#[test]
 fn same_year_engine_does_not_match_and_free_text_does_not_count() {
     for (engine, expected, field, kind) in [
         (

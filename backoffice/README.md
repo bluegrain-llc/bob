@@ -88,6 +88,82 @@ for staff review. A complete candidate provides the existing title, text,
 citation and step list together with its structured procedure. Acquisition,
 retention and publication permissions and human review still apply.
 
+## Licensed repair imports
+
+Register the provider as an **Import** source for **Repair procedures**. An
+admin records the agreement, activates the source and enables each approved
+delivery method separately. Imports require permission to retain normalized
+records. The separate raw-file and publication settings govern original files
+and reviewed search results. Reference subscriptions and live-only APIs use
+their existing access paths.
+
+Open **Repair procedures** for a vehicle with a confirmed engine code, then
+select **Import procedure**. Choose the source, operation code and approved
+delivery method. For a file, select the canonical procedure JSON. Operation
+codes use letters and numbers with hyphens between words, such as
+`head-gasket`. The backoffice normalizes case, spaces and underscores. The
+canonical document's `operation` must match the selection. Enter the confirmed
+engine code and any verified transmission and build date when registering an
+exact vehicle. The vehicle registration API accepts the other confirmed
+`repair_variant` fields from the procedure schema. Free-text configuration
+does not establish a separate fitment. When the confirmed fitment is already
+registered, open the existing vehicle record. Register a source and record
+approval for the new scope when an existing grant is limited to a different
+vehicle.
+
+An authorized repair API uses the existing server-side
+`BACKOFFICE_API_CONNECTORS` setting. Its adapter returns a canonical
+procedure JSON object as the entire response, without a `result_pointer`.
+The request includes `make`, `model`, `modelYear`, `market`, `type`,
+`engine` and `operation`. It adds confirmed `buildDate`, `generation`,
+`transmission`, `drivetrain`, `body` and `ecu` when available. The optional
+`production` query value is a JSON object of confirmed condition names and
+exact codes. Leave vehicle and operation parameter names out of the saved
+connector URL. Other fixed query parameters can remain. The adapter must
+have approval to supply the response for durable intake. An admin enables the method after configuring the connector.
+For a changed connector, select **Approve the replacement repair API
+connector** in **Source permissions** and save. Responses marked `no-store`,
+`no-cache` or `private` cannot enter this workflow.
+
+The procedure stage shows the latest attempt, provider document revision,
+and any failure. A reviewer can inspect tightening passes, provenance and
+coverage gaps. An incomplete procedure has coverage diagnostics for staff
+review and no publishable steps. **View coverage gaps** opens its diagnostics after
+publication while current source permissions allow staff review. An accepted
+record enters exact-vehicle search after a reviewer publishes its release.
+A visible repair procedure clears the default gap for its operation.
+Other named gaps and custom reviewed coverage remain. After review clears
+all named default gaps, the stage still notes that other procedures may
+need review.
+An import never sends its evidence to Gemini.
+
+The worker resumes interrupted attempts and leaves the last published release
+available during provider acquisition and private archive writes.
+Permission changes, cancellation and publication may briefly return a
+conflict while the affected request is dispatching or committing its archive.
+During the provider response body transfer, a permission change can take
+effect and prevents an unauthorized result from being saved.
+
+A matching source document revision for the registered vehicle and
+operation uses the existing candidate. A dismissed candidate can be replaced. When
+a permission change withdraws the previous candidate, current permission
+can authorize a fresh review.
+
+The private `BACKOFFICE_RAW_BUCKET` holds the original bytes of complete,
+applicable documents when the source grants raw retention. A vehicle-scoped
+source can retain a multi-vehicle document only as normalized evidence for
+the matching vehicle. Out-of-scope results leave only staff coverage
+diagnostics. PostgreSQL tracks the bucket and checksum before upload so a
+worker can recover an already stored response or file after an interruption.
+If the original file never reached storage, the operator who started the
+run can select **Re-upload original file** on that run and submit the same
+file again. After a bucket change, an API retry checks the recorded buckets
+for the original object and still requires bytes matching the original
+checksum. To review a changed response, start a new import.
+Resubmitting the exact original of a published file can restore a deleted
+archive generation or store a copy in the newly configured bucket. Apply the agreement's retention and
+removal requirements to both archived objects and pending upload entries.
+
 ## Local development
 
 Start a disposable PostgreSQL server over loopback or a local Unix socket.
@@ -102,10 +178,11 @@ Open `http://127.0.0.1:8080/onboarding`. The local development sign-in is restri
 loopback. Production uses Google sign-in and role-based access. The portal and API use the
 same HTTPS hostname. See the [GCP deployment runbook](../deploy/gcp/README.md) for infrastructure and secrets.
 
-The smoke test creates fixture records and needs a disposable database. It starts
-both binaries and checks that records require review, published procedures can be
-searched through the main API, records survive a restart, and a revoked source
-disappears from the published feed.
+The smoke test creates fixture records and needs a disposable database and
+`psql`. It starts both binaries and checks exact-engine repair imports,
+private storage, retention restrictions, the human review gate, lease
+recovery, revocation and the planner's outbound data boundary. Provider,
+storage and Gemini requests use loopback fixtures.
 
 ```sh
 cargo build --locked --manifest-path backend/Cargo.toml --bin garageaid-backend

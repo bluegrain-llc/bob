@@ -68,6 +68,123 @@ fn connector_key(s: &Shared, connector: &Connector, source: &Source) -> String {
     )
 }
 
+const REPAIR_VARIANT_PARAMETERS: [&str; 5] =
+    ["generation", "transmission", "drivetrain", "body", "ecu"];
+
+fn is_repair_parameter(name: &str) -> bool {
+    [
+        "make",
+        "model",
+        "modelYear",
+        "market",
+        "type",
+        "engine",
+        "operation",
+        "buildDate",
+        "production",
+    ]
+    .into_iter()
+    .chain(REPAIR_VARIANT_PARAMETERS)
+    .any(|key| key.eq_ignore_ascii_case(name))
+}
+
+pub fn repair_connector_key(s: &Shared, source_id: &str, source: &Source) -> Option<String> {
+    s.settings
+        .api_connectors
+        .get(source_id)
+        .filter(|connector| {
+            connector.result_pointer.is_empty()
+                && Url::parse(&connector.url)
+                    .is_ok_and(|url| !url.query_pairs().any(|(key, _)| is_repair_parameter(&key)))
+        })
+        .map(|connector| connector_key(s, connector, source))
+}
+
+pub async fn open_repair(
+    s: &Shared,
+    source_id: &str,
+    vehicle: &catalog::RegisteredVehicle,
+    operation: &str,
+) -> WebResult<reqwest::Response> {
+    let connector = s.settings.api_connectors.get(source_id).ok_or_else(|| {
+        Error::conflict("Install an approved API connector for this repair source.")
+    })?;
+    let scope = &vehicle.scope;
+    let engine = vehicle
+        .repair_variant
+        .as_ref()
+        .and_then(|variant| variant.engine.as_deref())
+        .ok_or_else(|| Error::bad("Register the vehicle’s confirmed engine before importing."))?;
+    let upstream = connector.request(s).query(&[
+        ("make", scope.make.as_str()),
+        ("model", scope.model.as_str()),
+        ("modelYear", scope.year.as_str()),
+        ("market", scope.market.as_str()),
+        ("type", scope.kind.as_str()),
+        ("engine", engine),
+        ("operation", operation),
+    ]);
+    let upstream = match &vehicle.build_date {
+        Some(date) => upstream.query(&[("buildDate", date)]),
+        None => upstream,
+    };
+    let variant = vehicle.confirmed_variant();
+    let mut upstream = upstream;
+    for field in REPAIR_VARIANT_PARAMETERS {
+        if let Some(value) = variant[field].as_str() {
+            upstream = upstream.query(&[(field, value)]);
+        }
+    }
+    if let Some(production) = variant["production"].as_object() {
+        upstream = upstream.query(&[("production", json!(production).to_string())]);
+    }
+    let response = upstream.send().await.map_err(|_| {
+        Error::new(
+            StatusCode::BAD_GATEWAY,
+            "Could not reach the repair API. Retry the import.",
+        )
+    })?;
+    if !response.status().is_success() {
+        return Err(Error::new(
+            StatusCode::BAD_GATEWAY,
+            "The repair API rejected the request. Check its credentials, vehicle and operation.",
+        ));
+    }
+    if response
+        .headers()
+        .get_all(header::CACHE_CONTROL)
+        .iter()
+        .any(|header| {
+            header.to_str().map_or(true, |value| {
+                value.split(',').any(|directive| {
+                    let name = directive
+                        .split_once('=')
+                        .map_or(directive, |pair| pair.0)
+                        .trim();
+                    ["no-store", "no-cache", "private"]
+                        .iter()
+                        .any(|directive| name.eq_ignore_ascii_case(directive))
+                })
+            })
+        })
+    {
+        return Err(Error::forbidden(
+            "The API response disallows retention. Use an approved live lookup for this data.",
+        ));
+    }
+    Ok(response)
+}
+
+impl Connector {
+    fn request(&self, s: &Shared) -> reqwest::RequestBuilder {
+        let request = s.http.get(&self.url);
+        match &self.bearer_token {
+            Some(token) => request.bearer_auth(token),
+            None => request,
+        }
+    }
+}
+
 fn applies(source: &Source, id: &str, scope: &Scope) -> bool {
     source
         .vehicle
@@ -327,16 +444,13 @@ async fn fetch(
     {
         return Ok((data, "cache", "hit"));
     }
-    let mut upstream = s.http.get(&connector.url).query(&[
+    let upstream = connector.request(s).query(&[
         ("make", scope.make.as_str()),
         ("model", scope.model.as_str()),
         ("modelYear", scope.year.as_str()),
         ("market", scope.market.as_str()),
         ("configuration", &scope.context.join(", ")),
     ]);
-    if let Some(token) = &connector.bearer_token {
-        upstream = upstream.bearer_auth(token);
-    }
     let response = upstream.send().await.map_err(Error::upstream)?;
     if !response.status().is_success() {
         return Err(Error::provider_result());
@@ -401,15 +515,8 @@ fn cache_seconds(headers: &HeaderMap, hours: u16) -> Option<i32> {
     (ttl > age).then(|| ttl - age)
 }
 
-async fn bounded(mut response: reqwest::Response) -> WebResult<Bytes> {
-    let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(Error::upstream)? {
-        if bytes.len() + chunk.len() > RESPONSE_LIMIT {
-            return Err(Error::provider_result());
-        }
-        bytes.extend_from_slice(&chunk);
-    }
-    Ok(bytes.into())
+async fn bounded(response: reqwest::Response) -> WebResult<Bytes> {
+    storage::read_bounded(response, RESPONSE_LIMIT).await
 }
 
 fn object_name(id: &str) -> String {

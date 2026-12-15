@@ -138,7 +138,12 @@ fn input_for<'a>(
         return None;
     }
     let (id, _, version) = registry.iter().find(|(id, source, _)| {
-        id == selected && source.permits_record() && catalog::applies(source, id, meta, scope)
+        id == selected
+            && source.permits_record()
+            && catalog::applies(source, id, meta, scope)
+            && !(entry.is_some()
+                && meta.id == crate::repair_import::STAGE
+                && source.mode == "Import")
     })?;
     let submission =
         entry.map(|e| json!({"title":e.title,"text":e.text,"citation":e.citation,"steps":e.steps}));
@@ -167,17 +172,17 @@ pub async fn plan_ai(
     allowed: &[String],
 ) -> WebResult<Vec<String>> {
     use axum::http::StatusCode;
+    if allowed.is_empty() {
+        return Err(Error::bad(
+            "Choose at least one runnable information stage.",
+        ));
+    }
     let key = s.settings.gemini_key.as_ref().ok_or_else(|| {
         Error::new(
             StatusCode::SERVICE_UNAVAILABLE,
             "AI runs require a configured Gemini key.",
         )
     })?;
-    if allowed.is_empty() {
-        return Err(Error::bad(
-            "Choose at least one runnable information stage.",
-        ));
-    }
     if request.len() > 2000 {
         return Err(Error::bad("Shorten the AI request to 2,000 characters."));
     }
@@ -196,11 +201,15 @@ pub async fn plan_ai(
         "contents":[{"parts":[{"text":json!({"make":scope.make,"model":scope.model,"year":scope.year,"market":scope.market,"request":request,"allowed":allowed}).to_string()}]}],
         "generationConfig":{"responseMimeType":"application/json","responseSchema":{"type":"OBJECT","properties":{"stages":{"type":"ARRAY","items":{"type":"STRING"}}},"required":["stages"]}}
     });
+    let origin = s
+        .settings
+        .dev_gemini
+        .as_ref()
+        .map(reqwest::Url::as_str)
+        .unwrap_or("https://generativelanguage.googleapis.com/");
     let result: Value = s
         .http
-        .post(format!(
-            "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        ))
+        .post(format!("{origin}v1beta/models/{model}:generateContent"))
         .header("x-goog-api-key", key)
         .json(&body)
         .send()
@@ -263,7 +272,9 @@ async fn tick(s: &Shared) -> WebResult<()> {
     let lease = auth::token();
     let claimed=s.db.lock().await.query_opt(
         "WITH chosen AS (
-          SELECT run_id,stage FROM stage_jobs WHERE status='queued' OR (status='running' AND leased_at < now()-interval '10 minutes')
+          SELECT run_id,stage FROM stage_jobs WHERE
+            (status='queued' AND lease IS NULL)
+            OR (status IN ('queued','running') AND leased_at < now()-interval '10 minutes')
           ORDER BY leased_at NULLS FIRST, run_id, stage LIMIT 1 FOR UPDATE SKIP LOCKED
         )
         UPDATE stage_jobs j SET status='running',leased_at=now(),lease=$1
@@ -273,6 +284,9 @@ async fn tick(s: &Shared) -> WebResult<()> {
     let vehicle: String = row.get(1);
     let stage: String = row.get(2);
     let input: Value = row.get(3);
+    if stage == crate::repair_import::STAGE && input.get("repair_import").is_some() {
+        return crate::repair_import::run_job(s, &run, &lease, &vehicle, &input).await;
+    }
     let outcome = collect(s, &vehicle, &stage, &input).await;
     let (status, result) = match outcome {
         Ok(value) => ("review", value),

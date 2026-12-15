@@ -1,5 +1,6 @@
 {
   "schema_version": 1,
+  "operation": "head-gasket",
   "provenance": {
     "document_id": "synthetic-document-12",
     "revision": "rev-B",

@@ -1,6 +1,7 @@
 mod auth;
 mod catalog;
 mod ingest;
+mod repair_import;
 mod source_api;
 mod storage;
 mod web;
@@ -24,6 +25,7 @@ struct Settings {
     dev_storage: Option<reqwest::Url>,
     gemini_key: Option<String>,
     gemini_model: String,
+    dev_gemini: Option<reqwest::Url>,
 }
 
 impl Settings {
@@ -93,21 +95,57 @@ impl Settings {
                 .ok()
                 .filter(|s| !s.is_empty()),
             api_connectors: source_api::connectors(dev)?,
-            dev_storage: storage::dev_origin(dev)?,
+            dev_storage: fixture_origin(dev, "BACKOFFICE_DEV_STORAGE_ORIGIN")?,
             gemini_key: env::var("GEMINI_API_KEY").ok().filter(|s| !s.is_empty()),
             gemini_model: env::var("BACKOFFICE_GEMINI_MODEL")
                 .unwrap_or_else(|_| "gemini-3.5-flash-lite".into()),
+            dev_gemini: fixture_origin(dev, "BACKOFFICE_DEV_GEMINI_ORIGIN")?,
         })
     }
+}
+
+fn fixture_origin(dev: bool, name: &str) -> Result<Option<reqwest::Url>> {
+    let Ok(value) = env::var(name) else {
+        return Ok(None);
+    };
+    let url = reqwest::Url::parse(&value)?;
+    anyhow::ensure!(
+        dev && url.origin().is_tuple()
+            && url.scheme() == "http"
+            && url.host_str() == Some("127.0.0.1")
+            && url.path() == "/"
+            && url.query().is_none()
+            && url.fragment().is_none()
+            && url.username().is_empty()
+            && url.password().is_none(),
+        "{name} requires a development loopback origin",
+    );
+    Ok(Some(url))
 }
 
 struct State {
     settings: Settings,
     db: Mutex<Client>,
+    repair_dispatch_db: Mutex<Client>,
+    repair_write_db: Mutex<Client>,
     http: reqwest::Client,
     cache_locks: [Mutex<()>; 32],
 }
 type Shared = Arc<State>;
+
+async fn database_client(config: &tokio_postgres::Config) -> Result<Client> {
+    let (client, stream) = config
+        .connect(NoTls)
+        .await
+        .context("Could not connect to the backoffice database")?;
+    tokio::spawn(async move {
+        if stream.await.is_err() {
+            eprintln!("Backoffice database connection closed");
+            std::process::exit(1);
+        }
+    });
+    Ok(client)
+}
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -127,21 +165,14 @@ async fn main() -> Result<()> {
             }),
         "Use a local PostgreSQL socket or Cloud SQL Auth Proxy"
     );
-    let (client, stream) = connection
-        .connect(NoTls)
-        .await
-        .context("Could not connect to the backoffice database")?;
-    tokio::spawn(async move {
-        if stream.await.is_err() {
-            eprintln!("Backoffice database connection closed");
-            std::process::exit(1);
-        }
-    });
+    let client = database_client(&connection).await?;
     client.batch_execute(include_str!("schema.sql")).await?;
     catalog::seed(&client).await?;
     let state = Arc::new(State {
         settings,
         db: Mutex::new(client),
+        repair_dispatch_db: Mutex::new(database_client(&connection).await?),
+        repair_write_db: Mutex::new(database_client(&connection).await?),
         cache_locks: std::array::from_fn(|_| Mutex::new(())),
         http: reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
