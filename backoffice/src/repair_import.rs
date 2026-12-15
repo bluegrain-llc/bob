@@ -10,9 +10,12 @@ use axum::{
     extract::{Query, State},
     http::HeaderMap,
 };
-use garageaid_backoffice::procedure::{
-    self, ApplicabilityMatch, Delivery, MAX_PROCEDURE_JSON_BYTES, ProviderProcedure,
-    RegisteredSource, StorageDecodeError, VehicleVariant,
+use garageaid_backoffice::{
+    procedure::{
+        self, ApplicabilityMatch, Delivery, MAX_PROCEDURE_JSON_BYTES, ProviderProcedure,
+        RegisteredSource, StorageDecodeError, VehicleVariant,
+    },
+    repair_document::{self, Document, MAX_DOCUMENT_JSON_BYTES},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -29,6 +32,12 @@ pub struct Start {
     source_id: String,
     operation: String,
     delivery: Delivery,
+    #[serde(default = "procedure_stage")]
+    stage: String,
+}
+
+fn procedure_stage() -> String {
+    STAGE.into()
 }
 
 #[derive(Deserialize, Serialize)]
@@ -45,7 +54,13 @@ struct Import {
 }
 
 pub fn routes(s: &Shared, source_id: &str, source: &Source) -> [bool; 2] {
-    if source.mode != "Import" || !source.permits_record() {
+    if source.mode != "Import"
+        || !source.permits_record()
+        || !source
+            .stage
+            .as_deref()
+            .is_some_and(repair_document::supports_stage)
+    {
         return [false, false];
     }
     [
@@ -79,14 +94,11 @@ fn policy(
     source_id: &str,
     source: &Source,
     delivery: Delivery,
+    stage: &catalog::Stage,
 ) -> WebResult<()> {
-    if !route_granted(s, source_id, source, delivery)
-        || !catalog::applies(
-            source,
-            source_id,
-            catalog::stage(STAGE).expect("repair procedures stage"),
-            &selected.scope,
-        )
+    if source.stage.as_deref() != Some(stage.id.as_str())
+        || !route_granted(s, source_id, source, delivery)
+        || !catalog::applies(source, source_id, stage, &selected.scope)
     {
         return Err(Error::forbidden(
             "Choose a source with current import permission for this vehicle and delivery method.",
@@ -108,10 +120,19 @@ pub async fn start(
     request.operation = operation_code(&request.operation).ok_or_else(|| {
         Error::bad("Enter an operation code using letters, numbers, spaces or hyphens.")
     })?;
+    let stage = catalog::stage(&request.stage)
+        .filter(|stage| repair_document::supports_stage(&stage.id))
+        .ok_or_else(|| Error::bad("Choose a repair information stage."))?;
+    if bytes.len() > import_limit(&stage.id) {
+        return Err(Error::new(
+            axum::http::StatusCode::PAYLOAD_TOO_LARGE,
+            "The repair import exceeds the allowed size for this stage.",
+        ));
+    }
     let file = request.delivery == Delivery::ApprovedImportFile;
     if file == bytes.is_empty() {
         return Err(Error::bad(if file {
-            "Select the approved procedure JSON file."
+            "Select the approved repair JSON file."
         } else {
             "Use the approved file method to upload a file."
         }));
@@ -134,7 +155,14 @@ pub async fn start(
         ));
     }
     let (source, revision) = catalog::lock_source(&tx, &request.source_id).await?;
-    policy(&s, &selected, &request.source_id, &source, request.delivery)?;
+    policy(
+        &s,
+        &selected,
+        &request.source_id,
+        &source,
+        request.delivery,
+        stage,
+    )?;
     if tx.execute(
         "INSERT INTO runs (id,vehicle_id,actor,method) VALUES ($1,$2,$3,'Manual') ON CONFLICT DO NOTHING",
         &[&id, &request.vehicle, &actor.subject],
@@ -142,7 +170,7 @@ pub async fn start(
         let prior = tx.query_opt(
             "SELECT j.input,j.status,j.result FROM runs r JOIN stage_jobs j ON j.run_id=r.id
              WHERE r.id=$1 AND r.vehicle_id=$2 AND r.actor=$3 AND j.stage=$4",
-            &[&id, &request.vehicle, &actor.subject, &STAGE],
+            &[&id, &request.vehicle, &actor.subject, &stage.id],
         ).await?.ok_or_else(|| Error::conflict("That run identifier is already in use."))?;
         let input: Value = prior.get(0);
         if input["source_id"] != request.source_id || input["source_revision"] != revision
@@ -165,13 +193,14 @@ pub async fn start(
         tx.commit().await?;
         drop(db);
         if restore {
-            let context = Context::read(&request.vehicle, &input)?;
+            let context = Context::read(&request.vehicle, &stage.id, &input)?;
             return upload_file(&s, &context, &id, &actor.subject, bytes).await;
         }
         return Ok(Json(json!({"id": id, "status": status})));
     }
     let mut context = Context {
         vehicle: &request.vehicle,
+        stage,
         source: &request.source_id,
         revision,
         import: Import {
@@ -184,7 +213,7 @@ pub async fn start(
         },
     };
     let prepared = if file {
-        let (review, archive) = project(&context, &selected, &source, decode(&bytes)?)?;
+        let (review, archive) = project_bytes(&context, &id, &selected, &source, &bytes)?;
         if archive {
             context.import.raw_file = true;
             Some(review)
@@ -200,9 +229,9 @@ pub async fn start(
         "INSERT INTO stage_jobs (run_id,vehicle_id,stage,status,input,lease,leased_at)
          VALUES ($1,$2,$3,'queued',$4,CASE WHEN $5 THEN 'file-upload' END,CASE WHEN $5 THEN now() END)
          ON CONFLICT DO NOTHING",
-        &[&id, &selected.scope.id, &STAGE, &payload, &context.import.raw_file],
+        &[&id, &selected.scope.id, &stage.id, &payload, &context.import.raw_file],
     ).await? != 1 {
-        return Err(Error::conflict("This vehicle already has an open repair procedure run."));
+        return Err(Error::conflict("This vehicle already has an open run for this stage."));
     }
     let mut upload = false;
     let mut status = "queued";
@@ -211,7 +240,7 @@ pub async fn start(
             upload = duplicate["restore_archive"] == true;
             tx.execute(
                 "UPDATE stage_jobs SET status='failed',result=$3,lease=NULL,leased_at=NULL WHERE run_id=$1 AND stage=$2",
-                &[&id, &STAGE, &duplicate],
+                &[&id, &stage.id, &duplicate],
             ).await?;
             status = "failed";
         } else {
@@ -290,7 +319,7 @@ async fn upload_file(
     let row = tx
         .query_one(
             "SELECT status,result FROM stage_jobs WHERE run_id=$1 AND stage=$2 FOR UPDATE",
-            &[&run, &STAGE],
+            &[&run, &context.stage.id],
         )
         .await?;
     let status: String = row.get(0);
@@ -304,7 +333,7 @@ async fn upload_file(
     if next == "queued" {
         tx.execute(
             "UPDATE stage_jobs SET status='queued',result=NULL,lease=NULL,leased_at=NULL WHERE run_id=$1 AND stage=$2",
-            &[&run,&STAGE],
+            &[&run,&context.stage.id],
         ).await?;
     }
     if storage::archive_original(s, &tx, actor, context.source, bucket, hash, bytes)
@@ -323,16 +352,13 @@ async fn upload_file(
     ))
 }
 
-fn document_identity(document: &ProviderProcedure) -> (Option<&str>, Option<&str>) {
+fn document_identity(provenance: &procedure::Provenance) -> (Option<&str>, Option<&str>) {
     fn valid(value: &Option<String>) -> Option<&str> {
         value.as_deref().filter(|text| {
             !text.trim().is_empty() && text.len() <= 200 && !text.chars().any(char::is_control)
         })
     }
-    (
-        valid(&document.provenance.document_id),
-        valid(&document.provenance.revision),
-    )
+    (valid(&provenance.document_id), valid(&provenance.revision))
 }
 
 fn duplicate_result(document_id: &str, revision: &str) -> Value {
@@ -375,15 +401,19 @@ fn decode(bytes: &[u8]) -> WebResult<ProviderProcedure> {
 
 struct Context<'a> {
     vehicle: &'a str,
+    stage: &'static catalog::Stage,
     source: &'a str,
     revision: i32,
     import: Import,
 }
 
 impl<'a> Context<'a> {
-    fn read(vehicle: &'a str, input: &'a Value) -> WebResult<Self> {
+    fn read(vehicle: &'a str, stage: &str, input: &'a Value) -> WebResult<Self> {
         Ok(Self {
             vehicle,
+            stage: catalog::stage(stage)
+                .filter(|stage| repair_document::supports_stage(&stage.id))
+                .ok_or_else(Error::provider_result)?,
             source: input["source_id"]
                 .as_str()
                 .ok_or_else(Error::provider_result)?,
@@ -404,7 +434,12 @@ impl<'a> Context<'a> {
             self.vehicle,
             &self.import.file_sha256,
         );
-        auth::hash(&serde_json::to_vec(&scope).expect("archive request is serializable"))
+        let key = if self.stage.id == STAGE {
+            serde_json::to_vec(&scope)
+        } else {
+            serde_json::to_vec(&(&self.stage.id, scope))
+        };
+        auth::hash(&key.expect("archive request is serializable"))
     }
 
     fn check(
@@ -419,7 +454,14 @@ impl<'a> Context<'a> {
                 "Source permissions changed. Start a new import with the current approval.",
             ));
         }
-        policy(s, selected, self.source, source, self.import.delivery)
+        policy(
+            s,
+            selected,
+            self.source,
+            source,
+            self.import.delivery,
+            self.stage,
+        )
     }
 }
 
@@ -429,6 +471,18 @@ async fn open_file(
     source_id: &str,
     hash: &str,
 ) -> WebResult<reqwest::Response> {
+    let (bucket, object, generation) = raw_location(s, db, source_id, hash).await?;
+    storage::get(s, &bucket, &object, &generation)
+        .await
+        .map_err(|_| original_required())
+}
+
+pub async fn raw_location(
+    s: &Shared,
+    db: &impl GenericClient,
+    source_id: &str,
+    hash: &str,
+) -> WebResult<(String, String, String)> {
     let row = db
         .query_opt(
             "SELECT generation,object_name,bucket FROM raw_artifacts
@@ -438,12 +492,7 @@ async fn open_file(
         )
         .await?
         .ok_or_else(original_required)?;
-    let generation: String = row.get(0);
-    let object: String = row.get(1);
-    let bucket: String = row.get(2);
-    storage::get(s, &bucket, &object, &generation)
-        .await
-        .map_err(|_| original_required())
+    Ok((row.get(2), row.get(1), row.get(0)))
 }
 
 fn original_required() -> Error {
@@ -479,7 +528,7 @@ async fn collect(
         let tx = db.transaction().await?;
         if tx.query_opt(
             "SELECT 1 FROM stage_jobs WHERE run_id=$1 AND stage=$2 AND lease=$3 AND status='running' FOR SHARE",
-            &[&run, &STAGE, &lease],
+            &[&run, &context.stage.id, &lease],
         ).await?.is_none() {
             return Err(Error::conflict("This import attempt is no longer running."));
         }
@@ -499,8 +548,8 @@ async fn collect(
     if let Some(review) = context.import.projected.take() {
         return Ok(Outcome { review, raw: None });
     }
-    let (procedure, raw) = if let Some(acquisition) = acquisition {
-        let bytes = storage::read_bounded(acquisition.response, MAX_PROCEDURE_JSON_BYTES).await
+    let (review, archive, raw) = if let Some(acquisition) = acquisition {
+        let bytes = storage::read_bounded(acquisition.response, import_limit(&context.stage.id)).await
             .map_err(|_| Error::conflict("Could not read the repair response within the allowed size. Verify the source and retry."))?;
         if acquisition
             .checksum
@@ -514,26 +563,26 @@ async fn collect(
                 ),
             });
         }
-        let archive = context.import.delivery == Delivery::AuthorizedApiResponse
+        let (review, archive) = project_bytes(context, run, &selected, &source, &bytes)?;
+        let needs_archive = context.import.delivery == Delivery::AuthorizedApiResponse
             || acquisition.pending_location.is_some();
         (
-            decode(&bytes)?,
-            archive.then_some(RawEvidence {
+            review,
+            archive,
+            needs_archive.then_some(RawEvidence {
                 bytes,
                 pending_location: acquisition.pending_location,
             }),
         )
     } else {
-        (
-            context
-                .import
-                .normalized
-                .take()
-                .ok_or_else(Error::provider_result)?,
-            None,
-        )
+        let procedure = context
+            .import
+            .normalized
+            .take()
+            .ok_or_else(Error::provider_result)?;
+        let (review, archive) = project(context, &selected, &source, procedure)?;
+        (review, archive, None)
     };
-    let (review, archive) = project(context, &selected, &source, procedure)?;
     Ok(Outcome {
         review,
         raw: raw.filter(|_| archive),
@@ -572,9 +621,14 @@ async fn open_evidence(
     };
     let (response, checksum) = match context.import.delivery {
         Delivery::AuthorizedApiResponse => {
-            let response =
-                source_api::open_repair(s, context.source, selected, &context.import.operation)
-                    .await?;
+            let response = source_api::open_repair(
+                s,
+                context.source,
+                selected,
+                &context.stage.id,
+                &context.import.operation,
+            )
+            .await?;
             (response, expected)
         }
         Delivery::ApprovedImportFile => {
@@ -592,6 +646,133 @@ async fn open_evidence(
         checksum,
         pending_location: None,
     }))
+}
+
+pub fn import_limit(stage: &str) -> usize {
+    if stage == STAGE {
+        MAX_PROCEDURE_JSON_BYTES
+    } else {
+        MAX_DOCUMENT_JSON_BYTES
+    }
+}
+
+fn project_bytes(
+    context: &Context<'_>,
+    run: &str,
+    selected: &RegisteredVehicle,
+    source: &Source,
+    bytes: &[u8],
+) -> WebResult<(Value, bool)> {
+    if context.stage.id == STAGE {
+        return project(context, selected, source, decode(bytes)?);
+    }
+    let mut document = Document::decode(bytes).map_err(|_| {
+        Error::bad("Use valid version 1 repair document JSON within the allowed size.")
+    })?;
+    let whole_scope = source.vehicle.is_none() || document.applicability.len() == 1;
+    let (mut applicability, mut gaps) = document.validate(
+        &selected.scope,
+        selected
+            .repair_variant
+            .as_ref()
+            .unwrap_or(&VehicleVariant::default()),
+        selected.build_date.as_deref(),
+        source.retain_raw && whole_scope,
+    );
+    let stage_matches = document.kind.stage() == context.stage.id;
+    let operation_matches =
+        operation_code(&document.operation).as_deref() == Some(context.import.operation.as_str());
+    let matched = match applicability {
+        ApplicabilityMatch::Matched { index } => Some(index),
+        _ => None,
+    };
+    let in_scope =
+        source.vehicle.is_none() || stage_matches && operation_matches && matched.is_some();
+    if source.vehicle.is_some()
+        && let Some(index) = matched
+    {
+        let prefix = format!("applicability[{index}]");
+        for gap in &mut gaps {
+            if gap.field.starts_with("applicability[") && !gap.field.starts_with(&prefix) {
+                gap.field = "applicability".into();
+                gap.reason = "The document contains additional applicability entries that require correction.".into();
+                gap.citation = None;
+            }
+        }
+    }
+    if !in_scope {
+        gaps.clear();
+        gaps.push(procedure::CoverageGap {
+            field: "scope".into(),
+            kind: procedure::GapKind::Unresolved,
+            reason: "The document does not confirm the approved stage, vehicle and subject.".into(),
+            next_action: "Request an exact document from the approved source.".into(),
+            citation: None,
+        });
+    } else if !stage_matches || !operation_matches {
+        gaps.push(procedure::CoverageGap {
+            field: "kind or operation".into(),
+            kind: procedure::GapKind::Mismatch,
+            reason: "The document kind or subject differs from the selected import.".into(),
+            next_action: "Select the matching stage and subject or request a corrected document."
+                .into(),
+            citation: None,
+        });
+    }
+    let (id, revision) = document_identity(&document.provenance);
+    if in_scope && (id.is_none() || revision.is_none()) {
+        gaps.push(procedure::CoverageGap {
+            field: "provenance".into(),
+            kind: procedure::GapKind::Invalid,
+            reason: "The document needs a valid source identifier and revision.".into(),
+            next_action: "Confirm the document identifier and revision with the provider.".into(),
+            citation: None,
+        });
+    }
+    let mut result = json!({
+        "records": [], "gaps": [],
+        "repair": {
+            "document_id": id.filter(|_| in_scope), "revision": revision.filter(|_| in_scope),
+            "gaps": gaps,
+        },
+    });
+    let mut archive = false;
+    if let Some(mut index) = matched.filter(|_| gaps.is_empty()) {
+        if source.vehicle.is_some() {
+            let vehicle = document.applicability.remove(index);
+            document.applicability = vec![vehicle];
+            index = 0;
+            applicability = ApplicabilityMatch::Matched { index };
+        }
+        let mut metadata = serde_json::to_value(&document).map_err(Error::data)?;
+        let mut has_files = false;
+        for (offset, asset) in document.assets.iter().enumerate() {
+            if asset.content_base64.is_some() {
+                metadata["assets"][offset]["download"] = json!(format!(
+                    "/v1/vehicle-information/{}/documents/{run}/assets/{offset}",
+                    context.vehicle
+                ));
+                has_files = true;
+            }
+        }
+        if has_files {
+            result["repair"]["asset_archive"] = json!(auth::hash(bytes));
+        }
+        result["records"] = json!([{
+            "title": document.title, "text": document.text, "citation": document.provenance.citation,
+            "stage": context.stage.id, "operation": context.import.operation,
+            "source_id": context.source, "source_revision": context.revision, "attribution": source.name,
+            "vehicle_id": context.vehicle, "applicability_index": index, "delivery": context.import.delivery,
+            "document_run": run, "document": metadata,
+        }]);
+        archive = source.retain_raw && whole_scope;
+    }
+    result["repair"]["applicability"] = if in_scope {
+        json!(applicability)
+    } else {
+        json!(ApplicabilityMatch::Unresolved)
+    };
+    Ok((result, archive))
 }
 
 fn project(
@@ -618,7 +799,7 @@ fn project(
         ApplicabilityMatch::Matched { index } => Some(index),
         _ => None,
     };
-    let (document_id, revision) = document_identity(candidate.procedure());
+    let (document_id, revision) = document_identity(&candidate.procedure().provenance);
     let operation = candidate
         .procedure()
         .operation
@@ -774,7 +955,7 @@ async fn reserve_candidate(
              WHERE c.source_id=$1 AND c.source_revision=$2 AND c.vehicle_id=$3 AND c.operation=$4
              AND c.document_id=$5 AND c.document_revision=$6 AND j.status='published'
              AND j.input#>'{repair_import,raw_file}'='true'::jsonb AND j.input#>>'{repair_import,file_sha256}'=$8",
-            &[&context.source,&context.revision,&context.vehicle,&context.import.operation,&document,&revision,&STAGE,&context.import.file_sha256],
+            &[&context.source,&context.revision,&context.vehicle,&context.import.operation,&document,&revision,&context.stage.id,&context.import.file_sha256],
         ).await?.is_some());
     }
     Ok(Some(duplicate))
@@ -843,9 +1024,10 @@ pub async fn run_job(
     run: &str,
     lease: &str,
     vehicle: &str,
+    stage: &str,
     input: &Value,
 ) -> WebResult<()> {
-    let mut context = Context::read(vehicle, input)?;
+    let mut context = Context::read(vehicle, stage, input)?;
     let outcome = collect(s, run, lease, &mut context).await;
     let mut db = s.repair_write_db.lock().await;
     let mut tx = db.transaction().await?;
@@ -856,7 +1038,7 @@ pub async fn run_job(
     let actor: String = row.get(0);
     if tx.query_opt(
         "SELECT 1 FROM stage_jobs WHERE run_id=$1 AND stage=$2 AND lease=$3 AND status='running' FOR UPDATE",
-        &[&run,&STAGE,&lease],
+        &[&run,&stage,&lease],
     ).await?.is_none() {
         return Ok(());
     }
@@ -891,7 +1073,7 @@ pub async fn run_job(
         "UPDATE stage_jobs SET status=$3,result=$4,lease=NULL,
          input=CASE WHEN $5 THEN input ELSE input #- '{repair_import,normalized}' #- '{repair_import,projected}' END
          WHERE run_id=$1 AND stage=$2",
-        &[&run, &STAGE, &status, &result, &keep_input],
+        &[&run, &stage, &status, &result, &keep_input],
     )
     .await?;
     tx.commit().await?;
@@ -908,10 +1090,14 @@ pub fn same_record(previous: &Value, accepted: &Value) -> bool {
     ) {
         (None, None) => previous["title"] == accepted["title"],
         (Some(previous_operation), Some(operation)) => {
-            previous_operation == operation
-                && previous.pointer("/procedure/provenance/document_id")
-                    == accepted.pointer("/procedure/provenance/document_id")
+            previous_operation == operation && document_key(previous) == document_key(accepted)
         }
         _ => false,
     }
+}
+
+fn document_key(record: &Value) -> Option<&Value> {
+    record
+        .pointer("/procedure/provenance/document_id")
+        .or_else(|| record.pointer("/document/provenance/document_id"))
 }

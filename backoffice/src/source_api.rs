@@ -94,8 +94,13 @@ pub fn repair_connector_key(s: &Shared, source_id: &str, source: &Source) -> Opt
         .get(source_id)
         .filter(|connector| {
             connector.result_pointer.is_empty()
-                && Url::parse(&connector.url)
-                    .is_ok_and(|url| !url.query_pairs().any(|(key, _)| is_repair_parameter(&key)))
+                && Url::parse(&connector.url).is_ok_and(|url| {
+                    !url.query_pairs().any(|(key, _)| {
+                        is_repair_parameter(&key)
+                            || source.stage.as_deref() != Some(crate::repair_import::STAGE)
+                                && key.eq_ignore_ascii_case("stage")
+                    })
+                })
         })
         .map(|connector| connector_key(s, connector, source))
 }
@@ -104,6 +109,7 @@ pub async fn open_repair(
     s: &Shared,
     source_id: &str,
     vehicle: &catalog::RegisteredVehicle,
+    stage: &str,
     operation: &str,
 ) -> WebResult<reqwest::Response> {
     let connector = s.settings.api_connectors.get(source_id).ok_or_else(|| {
@@ -124,6 +130,11 @@ pub async fn open_repair(
         ("engine", engine),
         ("operation", operation),
     ]);
+    let upstream = if stage == crate::repair_import::STAGE {
+        upstream
+    } else {
+        upstream.query(&[("stage", stage)])
+    };
     let upstream = match &vehicle.build_date {
         Some(date) => upstream.query(&[("buildDate", date)]),
         None => upstream,

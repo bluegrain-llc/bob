@@ -87,6 +87,8 @@ def source_api_fixture(repairs, gemini_requests, storage_controls):
                 operation, = fields["operation"]
                 reply = repairs[operation]
                 fixed = {"edition": [reply["edition"]]} if "edition" in reply else {}
+                if stage := reply.get("stage"):
+                    fixed["stage"] = [stage]
                 assert fields == {
                     "operation": [operation], "make": ["Example Motors"], "model": ["Model A"],
                     "modelYear": ["2024"], "market": ["United States"], "type": ["Car"],

@@ -368,10 +368,12 @@ def main():
                         assert len(expired_objects) == 2
                         check_release(backoffice, main_server, env)
                         repair.verify_files()
+                        repair.prepare_document_sources()
                         upload_file = repair.interrupt_approved_file(backoffice)
                     finally:
                         backoffice.terminate()
-                for source_id in (repair.api_source, repair.connector_source, repair.scoped_api_source):
+                for source_id in (repair.api_source, repair.connector_source, repair.scoped_api_source,
+                                  repair.wiring_source):
                     connectors[source_id] = {"url": fixture[0] + "/repair", "bearer_token": "fixture-repair-key"}
                 connectors[repair.connector_source]["url"] += "?edition=fixture"
                 connectors[repair.conflicting_connector_source] = {
@@ -399,6 +401,7 @@ def main():
                         path = "/v1/vehicle-information/" + env["SMOKE_VEHICLE"]
                         assert request(path, actor="consumer")["records"] == []
                         repair.activate_api()
+                        repair.verify_documents()
                         missing_rotated = repair.prepare_missing_rotating_archive()
                         upload_probe = repair.prepare_raw_upload()
                         interrupted = repair.interrupt(backoffice)

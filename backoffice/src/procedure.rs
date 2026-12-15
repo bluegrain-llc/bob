@@ -56,7 +56,7 @@ pub fn decode_json_for_storage(input: &[u8]) -> Result<ProviderProcedure, Storag
     Ok(procedure)
 }
 
-fn has_nul(value: &Value) -> bool {
+pub(crate) fn has_nul(value: &Value) -> bool {
     match value {
         Value::String(text) => text.contains('\0'),
         Value::Array(list) => list.iter().any(has_nul),
@@ -65,6 +65,24 @@ fn has_nul(value: &Value) -> bool {
             .any(|(key, value)| key.contains('\0') || has_nul(value)),
         _ => false,
     }
+}
+
+pub(crate) fn validate_applicability<'a>(
+    applications: &[VehicleApplicability],
+    scope: &Scope,
+    confirmed_variant: &VehicleVariant,
+    confirmed_build_date: Option<&str>,
+    citation: Option<&'a str>,
+) -> (ApplicabilityMatch, validation::Validation<'a>) {
+    let mut validation = validation::Validation::new(citation);
+    let matched = applicability::evaluate(
+        applications,
+        scope,
+        confirmed_variant,
+        confirmed_build_date,
+        &mut validation,
+    );
+    (matched, validation)
 }
 
 /// The caller establishes acquisition permission before selecting a delivery route.
@@ -357,13 +375,12 @@ pub fn intake(
     if source.source_id.trim().is_empty() || source.source_revision < 1 {
         return Err(IntakeError::InvalidSource);
     }
-    let mut validation = validation::Validation::new(procedure.provenance.citation.as_deref());
-    let applicability = applicability::evaluate(
+    let (applicability, mut validation) = validate_applicability(
         procedure.applicability.as_deref().unwrap_or_default(),
         scope,
         confirmed_variant,
         confirmed_build_date,
-        &mut validation,
+        procedure.provenance.citation.as_deref(),
     );
     validation.procedure(&procedure);
     Ok(ReviewCandidate {
