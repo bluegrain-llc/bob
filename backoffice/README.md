@@ -247,6 +247,29 @@ publication and any proposed AI use. Verify a representative sample from that
 route for the intended market, including document ID, revision, citation,
 engine and build dates.
 
+### Nissan & INFINITI TechInfo
+
+The TechInfo publications entry (`nissan-techinfo`) is **Reference only** for
+authorized staff readers. Ingestion is inactive. Online Viewing includes
+service manuals and technical service bulletins. TechInfo's conversational
+search returns an answer with links to its sources. The terms restrict
+reproduction and distribution of protected material. [TechInfo Help](https://www.nissan-techinfo.com/help) · [Terms of Use](https://www.nissan-techinfo.com/terms)
+
+The [synthetic TechInfo fixture](tests/fixtures/nissan-techinfo.json) maps a
+service manual procedure to shared intake with its original document ID,
+revision, citation and exact vehicle and engine applicability. Bulletins and
+conversational results retain their own evidence type, identity, citation and
+any manual reference for review. Only the underlying service manual procedure
+can produce a complete service manual record.
+
+Before enabling import, obtain an approved agreement for the intended market
+and confirm a delivery route that TechInfo supports and the agreement
+authorizes. Record the agreement, market, route and separate grants for
+raw retention, derived retention, publication and any proposed AI use in the
+source registry. Verify a representative service manual sample from that market
+against its exact vehicle and engine applicability, document ID, revision and
+citation.
+
 ## Local development
 
 Start a disposable PostgreSQL server over loopback or a local Unix socket.

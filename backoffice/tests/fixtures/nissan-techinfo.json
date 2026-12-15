@@ -1,0 +1,100 @@
+{
+  "manual": {
+    "publication_type": "service_manual",
+    "item_id": "TECHINFO-FIXTURE-M17",
+    "edition": "fixture-manual-r3",
+    "item_url": "https://example.invalid/techinfo/manuals/M17",
+    "original_manufacturer": "Nissan Motor Company",
+    "vehicle_coverage": {
+      "make": "INFINITI",
+      "model": "Fixture Sedan",
+      "model_year": 2025,
+      "market": "United States",
+      "vehicle_type": "Car",
+      "engine_code": "TECHINFO-FIXTURE-ENGINE-A"
+    },
+    "content": {
+      "schema_version": 1,
+      "operation": "head-gasket",
+      "title": "Synthetic TechInfo service manual procedure",
+      "text": "Fabricated service manual evidence for intake tests.",
+      "prerequisites": [],
+      "warnings": [{"text": "Fixture evidence only."}],
+      "tools": [],
+      "parts": [],
+      "links": [],
+      "steps": [
+        {"id": "fixture-manual-step", "instruction": {"text": "Synthetic manual step."}, "links": [], "torque": []}
+      ],
+      "completion_checks": [{"text": "Synthetic manual completion check."}]
+    }
+  },
+  "bulletin": {
+    "publication_type": "technical_service_bulletin",
+    "item_id": "TECHINFO-FIXTURE-B82",
+    "edition": "fixture-bulletin-r1",
+    "item_url": "https://example.invalid/techinfo/bulletins/B82",
+    "original_manufacturer": "Nissan Motor Company",
+    "vehicle_coverage": {
+      "make": "INFINITI",
+      "model": "Fixture Sedan",
+      "model_year": 2025,
+      "market": "United States",
+      "vehicle_type": "Car",
+      "engine_code": "TECHINFO-FIXTURE-ENGINE-A"
+    },
+    "manual_reference": {
+      "document_id": "TECHINFO-FIXTURE-M17",
+      "citation": "https://example.invalid/techinfo/manuals/M17"
+    },
+    "content": {
+      "schema_version": 1,
+      "operation": "head-gasket",
+      "title": "Synthetic TechInfo technical service bulletin",
+      "text": "Fabricated bulletin evidence with procedure-like content.",
+      "prerequisites": [],
+      "warnings": [{"text": "Fixture evidence only."}],
+      "tools": [],
+      "parts": [],
+      "links": [],
+      "steps": [
+        {"id": "fixture-bulletin-step", "instruction": {"text": "Synthetic bulletin step."}, "links": [], "torque": []}
+      ],
+      "completion_checks": [{"text": "Synthetic bulletin completion check."}]
+    }
+  },
+  "search_result": {
+    "publication_type": "conversational_search_result",
+    "item_id": "TECHINFO-FIXTURE-S35",
+    "edition": "fixture-answer-r1",
+    "item_url": "https://example.invalid/techinfo/answers/S35",
+    "original_manufacturer": "Nissan Motor Company",
+    "vehicle_coverage": {
+      "make": "INFINITI",
+      "model": "Fixture Sedan",
+      "model_year": 2025,
+      "market": "United States",
+      "vehicle_type": "Car",
+      "engine_code": "TECHINFO-FIXTURE-ENGINE-A"
+    },
+    "manual_reference": {
+      "document_id": "TECHINFO-FIXTURE-M17",
+      "citation": "https://example.invalid/techinfo/manuals/M17"
+    },
+    "content": {
+      "schema_version": 1,
+      "operation": "head-gasket",
+      "title": "Synthetic TechInfo conversational search result",
+      "text": "Fabricated answer evidence with a link to the underlying manual.",
+      "prerequisites": [],
+      "warnings": [{"text": "Fixture evidence only."}],
+      "tools": [],
+      "parts": [],
+      "links": [],
+      "steps": [
+        {"id": "fixture-answer-step", "instruction": {"text": "Synthetic answer step."}, "links": [], "torque": []}
+      ],
+      "completion_checks": [{"text": "Synthetic answer completion check."}]
+    }
+  }
+}

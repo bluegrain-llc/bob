@@ -116,7 +116,10 @@ def prepare(env):
     assert workspace["sources"]["gm"]["name"] == "GM Service Information"
     assert workspace["sources"]["ford-motorcraft"]["name"] == "Motorcraft Service Workshop Manual"
     assert workspace["sources"]["ford-motorcraft"]["url"] == "https://www.motorcraftservice.com/"
-    for key in ("toyota", "alldata-diy", "gm", "ford-motorcraft"):
+    nissan = workspace["sources"]["nissan-techinfo"]
+    assert nissan["name"] == "Nissan & INFINITI TechInfo Publications"
+    assert nissan["url"] == "https://www.nissan-techinfo.com/"
+    for key in ("toyota", "alldata-diy", "gm", "ford-motorcraft", "nissan-techinfo"):
         source = workspace["sources"][key]
         assert source["mode"] == "Reference only" and source["status"] == "inactive", key
         for permission in ("procedure_file", "procedure_api", "retain_raw", "retain_derived", "publish", "ai"):
@@ -279,6 +282,9 @@ def main():
                     try:
                         wait_ready(backoffice, ORIGIN)
                         source = prepare(env)
+                        assert repair.sql(
+                            "SELECT details ? 'procedure_connector' FROM sources WHERE id='nissan-techinfo'"
+                        ) == "f", "Expected a TechInfo source without a stored repair connector"
                         verify_source_api(fixture)
                         expired_objects = {
                             key for key, payload in fixture[1].items()
