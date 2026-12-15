@@ -115,7 +115,7 @@ import org.json.JSONObject
     fun recordGuidedLinkCheck(check: AdapterLinkCheck?) {
         linkCheck = check
     }
-    fun resetSetup(adapter: String = obdConnectionInvestigation(prefs, this).getString("adapter_sha256")) {
+    fun resetSetup(adapter: String) {
         check(prefs.accountKey == account && prefs.obdScope == settingsScope) { "Reopen the current adapter before resetting setup." }
         check(adapter == obdConnectionInvestigation(prefs, this).getString("adapter_sha256")) {
             "The selected adapter changed. Reopen adapter setup."

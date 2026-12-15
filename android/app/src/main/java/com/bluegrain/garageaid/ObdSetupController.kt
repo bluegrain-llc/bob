@@ -33,7 +33,7 @@ internal class ObdSetupController(
     private var job: Job? = null
     var loaded = false
         private set
-    val busy get() = job?.isActive == true
+    val busy get() = job != null
     val blocked get() = setup.blocked
     val phase get() = run?.optString("phase").orEmpty()
     val case get() = run?.let(setup::approvedReport)?.let(setup::case)

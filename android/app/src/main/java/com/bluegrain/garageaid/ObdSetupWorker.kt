@@ -49,10 +49,12 @@ class ObdSetupWorker(context: Context, parameters: WorkerParameters) : Coroutine
         } catch (_: Exception) {
             "Open setup to see what stopped the repair."
         }
-        if (prefs.accountKey != account || phase() !in waiting) return@withContext Result.success()
-        if (visible.containsKey("$account:$adapter")) return@withContext Result.retry()
-        notify(id, scope, adapter, message)
-        Result.success()
+        synchronized(notificationLock) {
+            if (prefs.accountKey != account || phase() !in waiting) return@withContext Result.success()
+            if (visible.containsKey("$account:$adapter")) return@withContext Result.retry()
+            notify(id, scope, adapter, message)
+            Result.success()
+        }
     }
 
     private fun notify(id: String, scope: String, adapter: String, message: String) {
@@ -78,11 +80,14 @@ class ObdSetupWorker(context: Context, parameters: WorkerParameters) : Coroutine
     companion object {
         internal const val OPEN = "com.bluegrain.garageaid.OPEN_ADAPTER_SETUP"
         private const val CHANNEL = "adapter-setup"
+        private val notificationLock = Any()
         internal val visible = ConcurrentHashMap<String, ObdSetupController>()
 
         internal fun cancelSetup(context: Context, id: String) {
             WorkManager.getInstance(context).cancelUniqueWork("adapter-setup-$id")
-            context.getSystemService(NotificationManager::class.java).cancel(id, 1)
+            synchronized(notificationLock) {
+                context.getSystemService(NotificationManager::class.java).cancel(id, 1)
+            }
         }
 
         internal fun schedule(context: Context, account: String, installation: String, scope: String,

@@ -2969,7 +2969,7 @@
       "family": "phone"
     },
     {
-      "path": "/diagnostics/adapter/definitions/phone/obddonglesetup/reset-adapter-setup~7994fb225d32",
+      "path": "/diagnostics/adapter/definitions/phone/obddonglesetup/reset-adapter-setup~9f88469bec9d",
       "name": "Reset adapter setup",
       "type": "definition",
       "widget_type": "button",
@@ -2977,7 +2977,7 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ui/phone/ObdDongleSetup.kt",
-      "definition_id": "7994fb225d32",
+      "definition_id": "9f88469bec9d",
       "availability": "EVERY_VIEW",
       "family": "phone"
     },
@@ -12121,7 +12121,7 @@
       "family": "tablet"
     },
     {
-      "path": "/diagnostics/adapter/definitions/tablet/obddonglesetup/reset-adapter-setup~7994fb225d32",
+      "path": "/diagnostics/adapter/definitions/tablet/obddonglesetup/reset-adapter-setup~9f88469bec9d",
       "name": "Reset adapter setup",
       "type": "definition",
       "widget_type": "button",
@@ -12129,7 +12129,7 @@
       "open_path": "/diagnostics/adapter",
       "mounted": false,
       "source": "ui/tablet/ObdDongleSetup.kt",
-      "definition_id": "7994fb225d32",
+      "definition_id": "9f88469bec9d",
       "availability": "EVERY_VIEW",
       "family": "tablet"
     },
