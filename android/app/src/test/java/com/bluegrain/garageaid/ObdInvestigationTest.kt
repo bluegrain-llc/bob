@@ -37,6 +37,10 @@ class ObdInvestigationTest {
         assertNull(obdSetupExchange(event("0100", "1M8GDM9AXKP042788\r>")))
         assertNull(obdSetupExchange(event("0902", "OK\r>")))
         assertNull(obdSetupExchange(event("ATD", "ELM327 v1.5\r secret\r>")))
+        val search = "OK\r\r>SEARCHING...\r\r"
+        assertEquals(search, obdSetupExchange(event("ATCAF1", search), "ble.gatt")?.getString("reply"))
+        assertNull(obdSetupExchange(event("ATCAF1", search), "wifi.tcp"))
+        assertNull(obdSetupExchange(event("ATCAF1", search + "00"), "ble.gatt"))
     }
 
     @Test fun sharedBleFixRequiresTheExactInventoryAndAnUnambiguousUart() {
@@ -50,6 +54,17 @@ class ObdInvestigationTest {
         assertFalse(family.matches("classic.spp", inventory))
         assertFalse(family.matches("ble.gatt", inventory + uart))
         assertNull(obdBleMapping(inventory + uart))
+    }
+
+    @Test fun guidedArchiveRequiresAnExactReadbackBoundToThePassingComparison() {
+        val submission = JSONObject().put("id", "attempt").put("envelope_sha256", "fix")
+            .put("candidate", JSONObject().put("package_sha256", "package"))
+        val receipt = JSONObject().put("status", "archived").put("case_id", "case")
+            .put("attempt_id", "attempt").put("envelope_sha256", "fix").put("package_sha256", "package")
+        assertTrue(obdSetupArchiveMatches(receipt, JSONObject(receipt.toString()), "case", submission))
+        assertFalse(obdSetupArchiveMatches(receipt, JSONObject(), "case", submission))
+        assertFalse(obdSetupArchiveMatches(receipt, receipt, "other-case", submission))
+        assertFalse(obdSetupArchiveMatches(receipt, receipt, "case", submission.put("id", "different-attempt")))
     }
 
     @Test fun exactMetricReviewPinsCursorEcuAndWindow() {

@@ -182,6 +182,9 @@ import androidx.compose.ui.unit.Dp
 @Composable internal fun ObdDongleSetup(
     prefs: GarageAidPreferences, connection: ObdConnectionState, close: () -> Unit, readings: () -> Unit,
     workshop: Boolean = false,
+    openMetrics: () -> Unit,
+    setupRunRequested: String? = null,
+    consumeSetupRequest: () -> Unit = {},
     onRegistrationRemoved: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -275,12 +278,49 @@ import androidx.compose.ui.unit.Dp
         }
         if (pending) Detail("Review the previous Android decision with this control before requesting access again.")
     }
+    fun guidedTarget(): JSONObject = obdConnectionInvestigation(prefs, connection)
+        .put("adapter_label", if (workshop) prefs.workshopAdapters
+            .firstOrNull { it.id == prefs.selectedWorkshopAdapter }?.name ?: d.adapter else d.adapter)
+    LaunchedEffect(setupRunRequested, connection) {
+        if (setupRunRequested != null) {
+            connection.refresh()
+            val adapter = obdConfiguredAdapterDigest(prefs)
+            if (ObdReportStore(context, prefs.accountKey).setupRun(adapter)?.optString("id") == setupRunRequested) {
+                investigation = guidedTarget().put("adapter_sha256", adapter).toString()
+            }
+            consumeSetupRequest()
+        }
+    }
     fun back() { if (!connection.back()) close() }
     investigation?.let { target ->
         WorkspaceUpHandler { investigation = null }
         if (BuildConfig.OBD_TRIALS_ENABLED) {
             val selected = remember(target) { JSONObject(target) }
-            GuidedAdapterSetup(prefs, connection, selected) { investigation = null }
+            GuidedAdapterSetup(prefs, connection, selected, { investigation = null }, openMetrics) {
+                fun choose(page: DonglePage) { investigation = null; go(page) }
+                when (connection.issue) {
+                    AdapterIssue.BLUETOOTH_ACCESS, AdapterIssue.BLUETOOTH_LOCATION_ACCESS,
+                    AdapterIssue.BLUETOOTH_OFF, AdapterIssue.BLUETOOTH_UNKNOWN, AdapterIssue.BLUETOOTH_LOCATION,
+                    AdapterIssue.BLUETOOTH_STARTING, AdapterIssue.BLUETOOTH_RESTRICTED -> {
+                        val issue = connection.issue
+                        DeviceAccessRow("Bluetooth", issue?.instructions.orEmpty(),
+                            if (issue == AdapterIssue.BLUETOOTH_UNKNOWN || issue == AdapterIssue.BLUETOOTH_STARTING)
+                                AccessStatus.UNKNOWN else AccessStatus.NEEDED, R.drawable.ui_bluetooth, available, ::phoneAccess)
+                    }
+                    AdapterIssue.NOT_PAIRED -> DongleAction("Pair adapter", available, localConsent = true, onClick = connection::pairOrCheckCx)
+                    AdapterIssue.PAIRING_UNKNOWN -> DongleAction("Check pairing status", available, localConsent = true, onClick = connection::checkPairing)
+                    AdapterIssue.USB_ACCESS, AdapterIssue.USB_PENDING -> UsbAccess()
+                    AdapterIssue.WIFI_OFF, AdapterIssue.WIFI_NETWORK -> DongleAction("Open Wi-Fi settings", available,
+                        localConsent = true) { settings(Settings.ACTION_WIFI_SETTINGS) }
+                    AdapterIssue.WIFI_CONFIRM -> DongleAction("Confirm adapter network", available) { choose(DonglePage.NETWORK) }
+                    AdapterIssue.WIFI_ENDPOINT -> DongleAction("Enter address and port", available) { choose(DonglePage.ENDPOINT) }
+                    AdapterIssue.CHOOSE_TYPE, AdapterIssue.BLUETOOTH_UNSUPPORTED ->
+                        DongleAction("Choose your adapter", available) { choose(DonglePage.TYPE) }
+                    AdapterIssue.USB_MISSING, AdapterIssue.USB_SELECT, AdapterIssue.USB_UNKNOWN, AdapterIssue.CHOOSE_BLUETOOTH ->
+                        DongleAction("Choose your adapter", available) { choose(DonglePage.DEVICES) }
+                    else -> Unit
+                }
+            }
         } else ObdReports(prefs, null, JSONObject(target)) { investigation = null }
         return
     }
@@ -334,7 +374,7 @@ import androidx.compose.ui.unit.Dp
     }
     @Composable fun SetupAdapterAction() {
         if (BuildConfig.OBD_TRIALS_ENABLED) DongleAction("Set up this adapter", canChange) {
-            investigation = obdConnectionInvestigation(prefs, connection).toString()
+            investigation = guidedTarget().toString()
         }
     }
     @Composable fun Recovery(issue: AdapterIssue) {
@@ -403,12 +443,11 @@ import androidx.compose.ui.unit.Dp
                 choicePage -> AdapterConnectionChoices(canChange) { connection.chooseTransport(it.id) }
                 savedOverview -> {
                     val issue = connection.issue
-                    if (issue != null) Recovery(issue)
-                    if (issue == AdapterIssue.CONNECTION_FAILED || issue == AdapterIssue.CHECK_BLE ||
-                        BuildConfig.OBD_TRIALS_ENABLED && guidedAdapterReportExists(context, prefs, connection)) SetupAdapterAction()
+                    if (!BuildConfig.OBD_TRIALS_ENABLED && issue != null) Recovery(issue)
                     SettingRow(adapterTransportIcon(d.transport), "Connection", DongleTransport.from(d.transport).title, { go(DonglePage.DETAILS) })
                     HorizontalDivider()
-                    if (issue == null) {
+                    if (BuildConfig.OBD_TRIALS_ENABLED) SetupAdapterAction()
+                    else if (issue == null) {
                         if (d.transport != "udp" && connection.linkCheck != AdapterLinkCheck.REACHED) {
                             SettingRow(R.drawable.ui_obd, "Check adapter connection", "", connection::checkAdapterLink, canChange,
                                 Modifier.uiHelp("Check the adapter without testing the vehicle.", localConsent = true))
@@ -495,11 +534,10 @@ import androidx.compose.ui.unit.Dp
                         DongleDisclosure("About this setting") { Detail("The app starts at 115200 baud. Check against the adapter manual; this is the phone-to-adapter speed. USB uses 8N1 without flow control. Change it later in OBD settings.") }
                     }
                     DonglePage.PAIR -> {
-                        if (connection.linkCheck == AdapterLinkCheck.FAILED ||
-                            BuildConfig.OBD_TRIALS_ENABLED && guidedAdapterReportExists(context, prefs, connection)) SetupAdapterAction()
                         Detail(d.adapter.ifBlank { d.address })
                         val issue = connection.issue
-                        if (issue != null) Recovery(issue)
+                        if (BuildConfig.OBD_TRIALS_ENABLED && connection.guidedTestReady) SetupAdapterAction()
+                        else if (issue != null) Recovery(issue)
                         else DongleAction("Continue", available) { connection.finishSetup() }
                     }
                     DonglePage.NETWORK -> {

@@ -21,6 +21,11 @@ internal data class ObdRead(val events: List<ObdEvent>, val interrupted: Boolean
     val discoveredProtocol: Int? = null,
     val adapter: String = "User-configured ELM-compatible TCP endpoint, unverified")
 
+internal data class ObdSetupReading(val ecu: ObdEcu, val metric: ObdMetric, val value: Double,
+    val unit: String, val reply: String)
+internal data class ObdSetupProbe(val protocol: Int, val vehicleReplied: Boolean,
+    val metricAdvertised: Boolean, val reading: ObdSetupReading?)
+
 /** Finite functional reads; selection filters complete response addresses, never unions ECUs. */
 internal object ObdReader {
     internal val requests = listOf("0101", "0900", "0902", "0904", "0906", "03", "07",
@@ -270,6 +275,53 @@ internal object ObdReader {
                     results = ObdPlan.metrics.map { ObdResult(it.request, "not_attempted") },
                     setupEvents = trace.toList(), failure = failure, discoveredProtocol = protocol, adapter = connector.description))
             }
+        }
+    }
+
+    /** Discover and verify one advertised metric in the same foreground connection. */
+    suspend fun checkSetup(connector: ObdConnector, decoder: ObdDecoder,
+        retain: (List<ObdSetupEvent>) -> Unit, onVehicleCheck: () -> Unit = {},
+        commandMillis: Long = 8000): ObdSetupProbe = connection(connector, commandMillis) { session ->
+        val trace = mutableListOf<ObdSetupEvent>()
+        try {
+            val (protocol, support) = session.setup(trace)
+            if (protocol !in connector.protocols) return@connection ObdSetupProbe(protocol, false, false, null)
+            val bitmaps = ObdPlan.replies(support, protocol, "0100").map { ObdEcu(protocol, it.ecu) }
+                .distinct().mapNotNull { ecu -> ObdPlan.bitmap(support, ecu, 0)?.let { ecu to it } }
+            if (bitmaps.isEmpty()) return@connection ObdSetupProbe(protocol, false, false, null)
+            onVehicleCheck()
+            var advertised = false
+            for (request in listOf("010C", "0105", "010D")) {
+                val metric = ObdPlan.metrics.first { it.request == request }
+                val sources = bitmaps.filter { (_, bits) ->
+                    ObdPlan.advertised(mapOf(0 to bits), request.drop(2).toInt(16)) == true
+                }
+                if (sources.isEmpty()) continue
+                advertised = true
+                // An interrupted exchange can leave the link unframed. Do not send another command.
+                val reply = try { session.exchange(request) }
+                catch (_: IOException) { return@connection ObdSetupProbe(protocol, true, true, null) }
+                for ((ecu, _) in sources) {
+                    if (ObdPlan.status(reply, ecu, metric) != "reply_retained_unverified") continue
+                    val line = reply.lineSequence().singleOrNull { raw ->
+                        ObdPlan.replies(raw, protocol, request).singleOrNull()?.let {
+                            ObdPlan.matchesEcu(protocol, it.ecu, ecu.address)
+                        } == true
+                    } ?: continue
+                    val payload = ObdPlan.replies(line, protocol, request).single().payload
+                    val decoded = decoder.decode(request, payload)
+                    val value = decoded.optDouble("value")
+                    if (decoded.optString("status") == "decoded" && value.isFinite()) {
+                        val compact = line.filterNot(Char::isWhitespace).uppercase()
+                        val reading = ObdSetupReading(ecu, metric, value, decoded.getString("unit"),
+                            if (protocol >= 6) compact.take(ecu.address.length + 2 + 2 * payload.size) else compact)
+                        return@connection ObdSetupProbe(protocol, true, true, reading)
+                    }
+                }
+            }
+            ObdSetupProbe(protocol, true, advertised, null)
+        } finally {
+            retain(trace.toList())
         }
     }
 

@@ -509,6 +509,17 @@ internal fun Exception.userMessage(fallback: String): String = message?.takeIf {
 
 private val userFacingErrors = setOf(
     ObdScriptRuntimeException.MESSAGE,
+    "Stop the active adapter operation first.",
+    "Adapter or account changed. Reopen adapter setup.",
+    "The selected adapter changed. Reopen adapter setup.",
+    "The installed package changed. Collect evidence again.",
+    "The previous adapter connection is still closing. Start a fresh check.",
+    "The OBD adapter is already in use",
+    "The phone changed Wi-Fi networks. Start a fresh test.",
+    "The private fix expired or was withdrawn.",
+    "Could not save this setup on the phone. Retry saving the result.",
+    "The private archive could not be verified. Retry sending the same result.",
+    "Trial signing trust has not been provisioned",
     CameraAccess.busy,
     CameraAccess.releaseFailed,
     "Enable voice input before recording video with audio",

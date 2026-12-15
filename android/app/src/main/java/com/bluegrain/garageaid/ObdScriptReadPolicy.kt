@@ -27,4 +27,9 @@ internal object ObdScriptReadPolicy {
     fun verifyReply(raw: CharSequence, reported: String): String = reply(raw).also {
         check(it == reported) { "Script result differs from the adapter reply" }
     }
+
+    private val bleSearchStatus = Regex("OK[\\r\\n]+>SEARCHING\\.\\.\\.[\\r\\n]+")
+
+    fun hasBleSetupSearchStatus(transport: String?, command: String, reply: CharSequence): Boolean =
+        transport == "ble.gatt" && command == "ATCAF1" && reply.length <= 20 && bleSearchStatus.matches(reply)
 }

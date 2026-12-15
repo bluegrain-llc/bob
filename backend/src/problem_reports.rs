@@ -681,6 +681,17 @@ pub(super) async fn investigation(
                 case["trial_available"] = json!(trial.is_some());
                 case["trial_sha256"] = json!(trial.as_ref().map(|bytes| hash(bytes)));
                 if let Some(job) = case_job(&db, &owner.0, &id)? {
+                    if case["guided_setup"] == true
+                        && trial.is_none()
+                        && job["status"] == "validated"
+                        && obd_investigations::trial_expired(
+                            &owner.0,
+                            &case,
+                            job["candidate_sha256"].as_str(),
+                        )
+                    {
+                        case["trial_expired"] = json!(true);
+                    }
                     case["repair"] = job;
                 }
                 return Ok(Json(case));
@@ -803,7 +814,7 @@ fn archive_result(
         ApiError::new(
             StatusCode::UNPROCESSABLE_ENTITY,
             "trial_inconclusive",
-            "The retained comparison did not reproduce the baseline failure and verify a complete candidate reply. Start a fresh test",
+            "The retained comparison did not reproduce the baseline failure and verify the candidate reading. Start a fresh test",
         )
     };
     if !uuid(id) {

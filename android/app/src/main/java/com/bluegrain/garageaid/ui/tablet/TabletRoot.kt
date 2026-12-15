@@ -212,7 +212,9 @@ private fun MainActivity.VideoStatusPage(item: ActivityStatus) {
                             ObdMetricsWorkspace(prefs, initialSession = openedObdSession, dismiss = ::goBack)
                         }
                         "obd-connection" -> ObdSettings(prefs, ::goBack, { navigate("vehicles") },
-                            registryRequested = registryRequested, consumeRegistryRequest = { registryRequested = false })
+                            registryRequested = registryRequested, consumeRegistryRequest = { registryRequested = false },
+                            openMetrics = { navigate("obd-metrics") }, setupRunRequested = setupRunRequested,
+                            consumeSetupRequest = { setupRunRequested = null })
                         "voice-check", "camera-recovery", "connections" -> SettingSheet(page, state, ::goBack)
                         "storage" -> AppStoragePage(prefs, ::goBack,
                             up = if (pageHistory.lastOrNull() == "capture") ::goBack else null,

@@ -17,7 +17,8 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 import java.util.concurrent.atomic.AtomicReference
 
-internal class ObdTransportException(message: String) : IOException(message)
+internal open class ObdTransportException(message: String, cause: Throwable? = null) : IOException(message, cause)
+internal class ObdBleDiscoveryException(cause: IOException) : ObdTransportException("Could not discover BLE services", cause)
 
 /** A fresh connection per discovery/read: reconnect never replays an accepted command. */
 internal interface ObdConnector {
@@ -226,8 +227,12 @@ internal class ObdGattLink(private val driver: ObdGattDriver) : ObdConfigurableL
     suspend fun connect(discoverOnly: Boolean = false) {
         if (!driver.begin()) throw ObdTransportException("Could not open BLE adapter")
         driver.events.await("connect")
-        if (!driver.discover()) throw ObdTransportException("Could not discover BLE services")
-        driver.events.await("services")
+        try {
+            if (!driver.discover()) throw ObdTransportException("Could not discover BLE services")
+            driver.events.await("services")
+        } catch (failure: IOException) {
+            throw ObdBleDiscoveryException(failure)
+        }
         if (!discoverOnly) prepare()
     }
     private suspend fun prepare() {

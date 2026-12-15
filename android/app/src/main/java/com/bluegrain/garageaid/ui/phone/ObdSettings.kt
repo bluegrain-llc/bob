@@ -21,7 +21,8 @@ import org.json.JSONObject
 
 @Composable internal fun ObdSettings(prefs: GarageAidPreferences, dismiss: () -> Unit, openVehicles: () -> Unit,
     registryRequested: Boolean = false,
-    consumeRegistryRequest: () -> Unit = {}) {
+    consumeRegistryRequest: () -> Unit = {},
+    openMetrics: () -> Unit, setupRunRequested: String? = null, consumeSetupRequest: () -> Unit = {}) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val account = prefs.accountKey
@@ -36,6 +37,9 @@ import org.json.JSONObject
     val viewRevision = prefs.appViewRevision
     val workshop = UiAvailability.WORKSHOP_ONLY.allows(prefs.appView)
     var adapterOpen by rememberSaveable(account, workshop) { mutableStateOf(!workshop) }
+    LaunchedEffect(setupRunRequested) {
+        if (setupRunRequested != null) adapterOpen = true
+    }
     LaunchedEffect(registryRequested) {
         if (registryRequested) {
             if (workshop) adapterOpen = false
@@ -72,6 +76,9 @@ import org.json.JSONObject
     LaunchedEffect(connection, ObdGuide.invitationRevision) {
         if (ObdGuide.requested(prefs)) { readings = false; evidence = false }
     }
+    LaunchedEffect(setupRunRequested) {
+        if (setupRunRequested != null) { readings = false; evidence = false }
+    }
     LaunchedEffect(tick, connection) { connection.refresh() }
     DisposableEffect(connection) {
         val listener = ObdUsb.watch(context) { connection.refresh() }
@@ -96,9 +103,10 @@ import org.json.JSONObject
         ObdReadings(prefs, vehicle, connection, { evidence = true }, openVehicles, openConnection = {
             connection.navigate(connection.unfinishedPage())
             readings = false
-        }) { readings = false }
+        }, openMetrics = openMetrics) { readings = false }
     } else ObdDongleSetup(prefs, connection, { connection.cancel(); if (workshop) adapterOpen = false else dismiss() },
-        { if (selectionLoaded) readings = true }, workshop = workshop,
+        { if (selectionLoaded) readings = true }, workshop = workshop, openMetrics = openMetrics,
+        setupRunRequested = setupRunRequested, consumeSetupRequest = consumeSetupRequest,
         onRegistrationRemoved = {
             connection.cancel(); linkResults.remove(registrationId); adapterOpen = false
         })
@@ -109,7 +117,7 @@ private enum class ReadingPage(val title: String) {
     RESULTS("Vehicle test results"), PLAN("Review read plan"), CAPTURE("Saved capture"), HELP("Vehicle setup help")
 }
 
-@Composable private fun ObdReadings(prefs: GarageAidPreferences, vehicle: ObdVehicle?, connection: ObdConnectionState, openEvidence: () -> Unit, openVehicles: () -> Unit, openConnection: () -> Unit, dismiss: () -> Unit) {
+@Composable private fun ObdReadings(prefs: GarageAidPreferences, vehicle: ObdVehicle?, connection: ObdConnectionState, openEvidence: () -> Unit, openVehicles: () -> Unit, openConnection: () -> Unit, openMetrics: () -> Unit, dismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val account = prefs.accountKey
@@ -226,7 +234,9 @@ private enum class ReadingPage(val title: String) {
         WorkspaceUpHandler(closeReports)
         val guidedTarget = remember(investigation) { investigation?.let(::JSONObject) }
         if (BuildConfig.OBD_TRIALS_ENABLED && guidedTarget != null) {
-            GuidedAdapterSetup(prefs, connection, guidedTarget, closeReports)
+            GuidedAdapterSetup(prefs, connection, guidedTarget, closeReports, openMetrics) {
+                DongleAction("Connection settings", onClick = { closeReports(); openConnection() })
+            }
             return
         }
         val target = investigation?.let(::JSONObject)

@@ -5,6 +5,8 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.net.ServerSocket
 import java.net.SocketException
+import java.io.File
+import org.json.JSONObject
 import java.util.Collections
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -56,6 +58,35 @@ class ObdReaderTest {
         "0120" -> "7E8 06 41 20 FF FF FF FF\r"
         "0140" -> "7E8 06 41 40 FF FF FF FF\r"
         else -> "NO DATA\r"
+    }
+
+    @Test fun setupVerifiesAdvertisedLiveSignalsInOrderAndAcceptsZero() {
+        val directory = File("src/main/assets/obd")
+        val decoder = ObdDecoder(JSONObject(File(directory, "review.json").readText()),
+            JSONObject(File(directory, "default.json").readText()))
+        simulate(reply = { command -> when (command) {
+            "0100" -> "7E8 06 41 00 08 18 00 00\r7E9 06 41 00 00 00 00 00\r"
+            "010C" -> "7E9 04 41 0C 01 00\r" // This ECU did not advertise RPM.
+            "0105" -> "7E8 03 41 05 28 00 00 00 00\r"
+            else -> "NO DATA\r"
+        } }) { port, commands ->
+            val result = runBlocking { ObdReader.checkSetup(ObdTcpConnector("127.0.0.1", port), decoder, {}) }
+            val reading = checkNotNull(result.reading)
+            assertEquals(ecu, reading.ecu)
+            assertEquals("0105", reading.metric.request)
+            assertEquals(0.0, reading.value, 0.0)
+            assertEquals("7E803410528", reading.reply)
+            assertEquals(listOf("0100", "010C", "0105"), commands.filter { it.startsWith("01") })
+        }
+        for ((mask, advertised) in listOf("00" to false, "10" to true)) {
+            simulate(disconnect = { it == "010C" }, reply = { "7E8 06 41 00 00 $mask 00 00\r" }) { port, commands ->
+                val result = runBlocking { ObdReader.checkSetup(ObdTcpConnector("127.0.0.1", port), decoder, {}) }
+                assertTrue(result.vehicleReplied)
+                assertEquals(advertised, result.metricAdvertised)
+                assertNull(result.reading)
+                assertEquals(advertised, "010C" in commands)
+            }
+        }
     }
     @Test fun resetBannerInitializesLegacyVehicleWithoutRestoringBrokenDefaults() {
         simulate(protocol = "A3", adapterReply = { command -> when (command) {

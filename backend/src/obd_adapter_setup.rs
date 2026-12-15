@@ -52,6 +52,16 @@ pub(super) struct Attempt {
     protocol: Option<u8>,
     ble_services: Vec<BleService>,
     exchanges: Vec<Exchange>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reading: Option<LiveReading>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct LiveReading {
+    command: String,
+    reply: String,
+    ecu: String,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -59,6 +69,8 @@ pub(super) struct Attempt {
 pub(super) struct Setup {
     app_version: String,
     bridge_major: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    verification_version: Option<u8>,
     pub attempt: Attempt,
 }
 
@@ -96,7 +108,20 @@ fn support_line(line: &str) -> bool {
 }
 
 impl Exchange {
-    fn valid(&self) -> bool {
+    fn valid(&self, transport: &str) -> bool {
+        // Some BLE adapters append this fixed adapter status to the prompt in
+        // the same notification. Keep the exact bounded suffix for the replay.
+        if transport == "ble"
+            && self.command == "ATCAF1"
+            && self.complete
+            && self.reply.len() <= 20
+            && self.reply.split_once('>').is_some_and(|(before, after)| {
+                before.strip_prefix("OK").is_some_and(line_breaks)
+                    && after.strip_prefix("SEARCHING...").is_some_and(line_breaks)
+            })
+        {
+            return true;
+        }
         setup_command(&self.command)
             && self.reply.len() <= 2048
             && self
@@ -146,6 +171,10 @@ impl Exchange {
     }
 }
 
+fn line_breaks(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|byte| matches!(byte, b'\r' | b'\n'))
+}
+
 impl Attempt {
     pub fn valid(&self, transport: &str) -> bool {
         [&self.source_sha256, &self.package_sha256, &self.host_sha256]
@@ -168,7 +197,10 @@ impl Attempt {
                 .sum::<usize>()
                 <= 128
             && self.exchanges.len() <= 32
-            && self.exchanges.iter().all(Exchange::valid)
+            && self
+                .exchanges
+                .iter()
+                .all(|exchange| exchange.valid(transport))
     }
 
     fn complete_exchanges(&self) -> bool {
@@ -202,12 +234,59 @@ impl Attempt {
         .then_some(protocol)
     }
 
+    fn live_reply(&self, protocol: u8) -> Option<()> {
+        let reading = self.reading.as_ref()?;
+        let (pid, width) = match reading.command.as_str() {
+            "010C" => (12, 4),
+            "0105" => (5, 2),
+            "010D" => (13, 2),
+            _ => return None,
+        };
+        let header = if matches!(protocol, 6 | 8) { 3 } else { 8 };
+        if reading.reply.len() != header + 6 + width
+            || !reading.reply.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            return None;
+        }
+        let support = self.exchanges.iter().rfind(|e| e.command == "0100")?;
+        let decoded =
+            elm_capture::parse(support.reply.strip_suffix('>')?, protocol, "0100").ok()?;
+        let mut sources = decoded["messages"]
+            .as_array()?
+            .iter()
+            .filter(|row| row["ecu"] == reading.ecu);
+        let mask = u32::from_str_radix(sources.next()?["signal_bytes"].as_str()?, 16).ok()?;
+        if sources.next().is_some() || mask & (1 << (32 - pid)) == 0 {
+            return None;
+        }
+        let live = elm_capture::parse(&reading.reply, protocol, &reading.command).ok()?;
+        let [row] = live["messages"].as_array()?.as_slice() else {
+            return None;
+        };
+        let bytes = row["signal_bytes"].as_str()?;
+        let raw = u32::from_str_radix(bytes, 16).ok()?;
+        // The pinned standard-core decoder treats these encodings as null.
+        let decoded = match pid {
+            12 => raw < 0xfffe,
+            13 => raw < 0xff,
+            _ => true,
+        };
+        (live["capture_complete"] == true
+            && row["ecu"] == reading.ecu
+            && row["status"] == "positive_response"
+            && bytes.len() == width
+            && decoded)
+            .then_some(())
+    }
+
     fn repeats(&self, original: &Self) -> bool {
         if self.step != original.step
             || self.source_sha256 != original.source_sha256
             || self.package_sha256 != original.package_sha256
             || self.host_sha256 != original.host_sha256
             || self.package_version != original.package_version
+            || self.protocol != original.protocol
+            || !same_inventory(&self.ble_services, &original.ble_services)
             || self.support_reply().is_some()
             || original.support_reply().is_some()
         {
@@ -218,7 +297,6 @@ impl Attempt {
                 self.exchanges.is_empty()
                     && original.exchanges.is_empty()
                     && !self.ble_services.is_empty()
-                    && same_inventory(&self.ble_services, &original.ble_services)
             }
             Step::Initialization | Step::VehicleReply => {
                 self.complete_exchanges()
@@ -267,6 +345,7 @@ fn same_inventory(a: &[BleService], b: &[BleService]) -> bool {
 impl Setup {
     pub fn valid(&self, transport: &str, package: Option<&str>) -> bool {
         self.bridge_major == 1
+            && matches!(self.verification_version, None | Some(2))
             && !self.app_version.is_empty()
             && self.app_version.len() <= 40
             && self
@@ -276,6 +355,7 @@ impl Setup {
             && package == Some(self.attempt.package_sha256.as_str())
             && self.attempt.valid(transport)
             && self.attempt.step != Step::Ready
+            && self.attempt.reading.is_none()
     }
 
     pub fn repairable(&self) -> bool {
@@ -349,7 +429,11 @@ impl TrialResult {
         {
             return None;
         }
-        self.candidate.support_reply()
+        let protocol = self.candidate.support_reply()?;
+        if original.verification_version == Some(2) || self.candidate.reading.is_some() {
+            self.candidate.live_reply(protocol)?;
+        }
+        Some(protocol)
     }
 }
 
@@ -383,7 +467,7 @@ mod tests {
             ]),
         );
         let target = json!({"transport":"tcp","installation_id":installation,"adapter_sha256":"d".repeat(64),
-            "setup":{"app_version":"0.11.15","bridge_major":1,"attempt":failed}});
+            "setup":{"app_version":"0.11.15","bridge_major":1,"verification_version":2,"attempt":failed}});
         let mut result = json!({"id":Uuid::new_v4(),"installation_id":installation,"adapter_sha256":"d".repeat(64),
             "envelope_sha256":"e".repeat(64),"baseline":failed,"candidate":fixed});
         let verify = |result: &Value| {
@@ -391,8 +475,17 @@ mod tests {
                 .unwrap()
                 .verify(&target, &candidate)
         };
+        assert_eq!(verify(&result), None);
+        result["candidate"]["reading"] =
+            json!({"command":"010C","reply":"7E804410C0000","ecu":"7E8"});
         let valid = result.clone();
         assert_eq!(verify(&result), Some(6));
+        result["candidate"]["reading"]["reply"] = json!("7E904410C0000");
+        assert_eq!(verify(&result), None);
+        result = valid.clone();
+        result["candidate"]["exchanges"][0]["reply"] = json!("7E8 06 41 00 00 00 00 00\r>");
+        assert_eq!(verify(&result), None);
+        result = valid.clone();
         result["baseline"]["exchanges"][0]["acknowledged"] = json!(false);
         assert_eq!(verify(&result), None);
         result = valid.clone();

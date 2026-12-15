@@ -148,6 +148,7 @@ class MainActivity : ComponentActivity() {
         setting = savedInstanceState?.getString("garageaid-setting")?.takeUnless { it == "server" }
         metricSession = savedInstanceState?.getString("garageaid-metric-session")
         if (savedInstanceState?.getString("activity-account") == prefs.accountKey) {
+            setupRunRequested = savedInstanceState.getString("adapter-setup-run")
             openedObdSession = savedInstanceState.getString("activity-obd-session")
             val videoId = savedInstanceState.getString("activity-video-id")
             if (videoId != null) openedVideoStatus = PhoneActivities.snapshot(this, prefs.accountKey)
@@ -159,6 +160,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        if (savedInstanceState == null) openAdapterSetupNotice(intent)
         enableEdgeToEdge()
         setContent {
             if (LocalConfiguration.current.smallestScreenWidthDp >= TABLET_MIN_WIDTH_DP) TabletRoot(this)
@@ -179,6 +181,7 @@ class MainActivity : ComponentActivity() {
         outState.putString("garageaid-page", page); outState.putBoolean("garageaid-typing", typing)
         outState.putStringArrayList("garageaid-page-history", ArrayList(pageHistory))
         outState.putString("activity-account", prefs.accountKey)
+        outState.putString("adapter-setup-run", setupRunRequested)
         outState.putString("activity-obd-session", openedObdSession)
         outState.putString("activity-video-id", openedVideoStatus?.id)
         outState.putIntegerArrayList("activity-origins", ArrayList(pageOrigins.keys))
@@ -302,6 +305,44 @@ class MainActivity : ComponentActivity() {
         }
     }
     internal var registryRequested by mutableStateOf(false)
+    internal var setupRunRequested by mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openAdapterSetupNotice(intent)
+    }
+
+    private fun openAdapterSetupNotice(intent: Intent) {
+        if (!BuildConfig.OBD_TRIALS_ENABLED || !prefs.setupComplete || intent.action != ObdSetupWorker.OPEN) return
+        val id = intent.data?.takeIf { it.scheme == "garageaid-setup" }?.schemeSpecificPart ?: return
+        val adapter = intent.getStringExtra("adapter")?.takeIf { it.matches(Regex("[a-f0-9]{64}")) } ?: return
+        val scope = intent.getStringExtra("scope") ?: return
+        val account = prefs.accountKey
+        val report = ObdReportStore(this, account)
+        if (!scope.startsWith("$account:") || report.setupRun(adapter)?.optString("id") != id) return
+        if (scope != prefs.obdScope) {
+            val view = AppView.entries.firstOrNull { scope.startsWith("$account:$it:") } ?: return
+            val registration = scope.substringAfterLast(':')
+            if (ObdMonitoringService.sourceBusy || ObdScriptProcesses.alive() ||
+                view == AppView.WORKSHOP && prefs.workshopAdapters.none { it.id == registration }) {
+                GarageAidRuntime.status("Open the original adapter after stopping the active operation.")
+                return
+            }
+            runCatching {
+                prefs.appView = view
+                if (view == AppView.WORKSHOP) prefs.selectWorkshopAdapter(registration)
+            }.onFailure {
+                GarageAidRuntime.status("Open the original adapter to resume.")
+                return
+            }
+        }
+        if (prefs.obdScope != scope || obdConfiguredAdapterDigest(prefs) != adapter) {
+            GarageAidRuntime.status("The adapter settings changed. Select the original adapter to resume.")
+            return
+        }
+        navigate("obd-connection")
+        setupRunRequested = id
+    }
     internal var setting by mutableStateOf<String?>(null)
     internal var metricSession by mutableStateOf<String?>(null)
     internal var openedVideoStatus by mutableStateOf<ActivityStatus?>(null)

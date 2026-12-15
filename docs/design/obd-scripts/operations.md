@@ -92,17 +92,22 @@ backend on a recurring schedule:
    verify and publish those exact ledger bytes if the trial is still valid
    and its absence was caused by the interruption. Removing a trial from the
    origin withdraws it. The signer does not recreate a previously issued grant.
-4. Open **Set up this adapter** at the connection failure. Check access and
-   pairing explicitly, collect and review setup evidence, and send it. Leave
-   the same adapter on the same vehicle during **Test fix**. The app resumes
-   case polling when it regains internet access and verifies the trial before
-   offering the test. A passing comparison can be sent twice safely. The app
-   reads back the private archive receipt before offering **Use this fix**.
+4. Open **Set up this adapter**, resolve Android access and pairing, then tap
+   **Check adapter and fix issues**. This authorizes one check on the selected
+   adapter and the automatic private repair sequence for qualifying evidence.
+   Keep the adapter on the same vehicle. When setup leaves the foreground
+   before the comparison, return and tap **Resume vehicle check**. Case
+   polling can continue in the background and sends one result notification
+   when Android notifications are enabled. The app verifies a supported live
+   reading, saves the comparison and reads back the private archive receipt
+   before activating the fix. Retrying the archive uses the same comparison ID.
 
 The first physical run uses the owner's unknown dongle and a known-good
 control. Record the unknown dongle's transport and native support, the
-reproducible failure, signed trial digest, ECU support reply and archive
-receipt. An emulator or replay result does not qualify hardware.
+reproducible failure, signed trial digest, decoded live reading, archive
+receipt and the Metrics reading with the fix active. The known-good control
+should reach **Adapter ready** without uploading a case. An emulator or replay
+result does not qualify hardware.
 
 For shared release, keep independent hardware qualification, signed-install
 smoke and staged promotion. A family-scoped BLE candidate includes signed

@@ -132,6 +132,15 @@ impl Target {
 // The private origin is provisioned by the separate signing service. It never signs,
 // fetches from the public catalog, or resolves an object using any client-supplied path.
 pub(super) fn trial_bytes(owner: &str, case: &Value, candidate: Option<&str>) -> Option<Vec<u8>> {
+    let (envelope, expired) = private_trial(owner, case, candidate)?;
+    (!expired).then_some(envelope)
+}
+
+pub(super) fn trial_expired(owner: &str, case: &Value, candidate: Option<&str>) -> bool {
+    private_trial(owner, case, candidate).is_some_and(|(_, expired)| expired)
+}
+
+fn private_trial(owner: &str, case: &Value, candidate: Option<&str>) -> Option<(Vec<u8>, bool)> {
     use base64::Engine as _;
     const LIMIT: u64 = 1024 * 1024;
     let directory = std::path::PathBuf::from(crate::environment::var_os(
@@ -170,7 +179,7 @@ pub(super) fn trial_bytes(owner: &str, case: &Value, candidate: Option<&str>) ->
         || grant["adapter_sha256"] != target["adapter_sha256"]
         || grant["evidence_sha256"] != case["evidence_sha256"]
         || issued > now
-        || expires <= now
+        || expires <= issued
         || expires - issued > chrono::Duration::days(7)
     {
         return None;
@@ -191,7 +200,7 @@ pub(super) fn trial_bytes(owner: &str, case: &Value, candidate: Option<&str>) ->
                             })
                 }) =>
         {
-            Some(envelope)
+            Some((envelope, expires <= now))
         }
         "definitions"
             if target["request"].is_string()
@@ -203,7 +212,7 @@ pub(super) fn trial_bytes(owner: &str, case: &Value, candidate: Option<&str>) ->
                     .iter()
                     .all(|key| grant[key] == target[key]) =>
         {
-            Some(envelope)
+            Some((envelope, expires <= now))
         }
         _ => None,
     }
