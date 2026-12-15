@@ -225,6 +225,28 @@ revision, citation and prerequisite targets. Record the agreement, route and
 separate grants for raw retention, derived retention, publication and any
 proposed AI use in the source registry.
 
+### Ford Motorcraft Service
+
+The Motorcraft Service Workshop Manual entry (`ford-motorcraft`) is
+**Reference only** for authorized staff readers. Ingestion is inactive.
+Motorcraft lists repair manuals among its technical resources and notes that
+some resources may require a subscription or fee. [Motorcraft technical resources](https://www.motorcraft.com/us/en_us/home/technical-resources.html/1000)
+
+The [synthetic Ford fixture](tests/fixtures/ford-motorcraft.json) maps two
+inclusive build-date ranges for the same fictional vehicle and engine.
+Tests verify each range boundary, reject a different engine or a date outside
+both ranges, and surface gaps for a missing selected build date or incomplete
+source applicability. Both endpoints are required for each fixture range.
+
+Before enabling an import source, obtain a signed agreement for the intended
+market and use a delivery route that Ford supports and the agreement authorizes.
+When Ford provides the approved delivery format, record it with the route,
+market and agreement in the import source's **License or agreement** field.
+Record each usage grant separately for raw retention, derived retention,
+publication and any proposed AI use. Verify a representative sample from that
+route for the intended market, including document ID, revision, citation,
+engine and build dates.
+
 ## Local development
 
 Start a disposable PostgreSQL server over loopback or a local Unix socket.
