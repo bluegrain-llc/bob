@@ -304,6 +304,13 @@
       "url": "https://www.alldata.com/diy-us/en",
       "reason": "DIY evaluation access. Procedure ingestion requires separate commercial approval."
     },
+    "ford-motorcraft": {
+      "name": "Motorcraft Service Workshop Manual",
+      "status": "inactive",
+      "mode": "Reference only",
+      "url": "https://www.motorcraftservice.com/",
+      "reason": "Staff reference access. Procedure ingestion requires separate approval for the delivery format and route."
+    },
     "tecdoc": {
       "name": "TecDoc Web Service",
       "status": "inactive",

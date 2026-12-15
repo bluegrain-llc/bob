@@ -1,0 +1,39 @@
+{
+  "workshop_manual_id": "FORD-FIXTURE-52",
+  "workshop_manual_revision": "fixture-r3",
+  "workshop_manual_citation": "https://example.invalid/ford/52",
+  "manufacturer": "Ford Motor Company",
+  "fitment": {
+    "make": "Ford",
+    "model": "Fixture Utility",
+    "model_year": 2024,
+    "market": "United States",
+    "vehicle_type": "Car",
+    "engine_code": "FORD-FIXTURE-ENGINE-A"
+  },
+  "production_ranges": [
+    {
+      "build_dates": { "from": "2024-01-01", "through": "2024-03-31" },
+      "citation": "https://example.invalid/ford/52#range-1"
+    },
+    {
+      "build_dates": { "from": "2024-05-01", "through": "2024-07-31" },
+      "citation": "https://example.invalid/ford/52#range-2"
+    }
+  ],
+  "procedure": {
+    "schema_version": 1,
+    "operation": "head-gasket",
+    "title": "Synthetic Ford Workshop Manual procedure",
+    "text": "Fabricated test evidence. Do not use as repair instructions.",
+    "prerequisites": [],
+    "warnings": [{ "text": "Fixture evidence only." }],
+    "tools": [],
+    "parts": [],
+    "steps": [
+      { "id": "fixture-step", "instruction": { "text": "Synthetic step." }, "links": [], "torque": [] }
+    ],
+    "links": [],
+    "completion_checks": [{ "text": "Verify fixture completion." }]
+  }
+}

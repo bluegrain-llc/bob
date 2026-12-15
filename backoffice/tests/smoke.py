@@ -114,7 +114,9 @@ def prepare(env):
                for item in workspace["sources"].values())
     assert workspace["sources"]["alldata-diy"]["name"] == "ALLDATA DIY"
     assert workspace["sources"]["gm"]["name"] == "GM Service Information"
-    for key in ("toyota", "alldata-diy", "gm"):
+    assert workspace["sources"]["ford-motorcraft"]["name"] == "Motorcraft Service Workshop Manual"
+    assert workspace["sources"]["ford-motorcraft"]["url"] == "https://www.motorcraftservice.com/"
+    for key in ("toyota", "alldata-diy", "gm", "ford-motorcraft"):
         source = workspace["sources"][key]
         assert source["mode"] == "Reference only" and source["status"] == "inactive", key
         for permission in ("procedure_file", "procedure_api", "retain_raw", "retain_derived", "publish", "ai"):
