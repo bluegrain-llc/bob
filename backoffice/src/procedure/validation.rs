@@ -14,7 +14,7 @@ use std::collections::BTreeSet;
 
 const MAX_DETAILED_GAPS: usize = 128;
 
-pub(super) struct Validation<'a> {
+pub(crate) struct Validation<'a> {
     pub gaps: Vec<CoverageGap>,
     document_citation: Option<&'a str>,
     torque_representatives: usize,
@@ -409,7 +409,12 @@ impl<'a> Validation<'a> {
         });
     }
 
-    fn torque(&mut self, path: &str, sequence: &TighteningSequence, parent: Option<&str>) {
+    pub(crate) fn torque(
+        &mut self,
+        path: &str,
+        sequence: &TighteningSequence,
+        parent: Option<&str>,
+    ) {
         let citation = self.citation(
             &format!("{path}.citation"),
             sequence.citation.as_deref(),

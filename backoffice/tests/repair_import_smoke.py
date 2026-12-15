@@ -1,6 +1,8 @@
 """Synthetic licensed import and interruption checks used by the backoffice smoke test."""
 
 from hashlib import sha256
+from base64 import b64encode
+from copy import deepcopy
 import json
 from pathlib import Path
 import select
@@ -64,19 +66,23 @@ class RepairImports:
         response = self.staff("/api/vehicles", expected, body=selection)
         return response["id"] if expected == 200 else response
 
-    def add_source(self, name, vehicle=None):
+    def add_source(self, name, vehicle=None, stage="procedures"):
         return self.staff("/api/sources", body={
             "name": name, "status": "inactive", "mode": "Import",
-            "reason": "Synthetic material", "stage": "procedures", "vehicle": vehicle,
+            "reason": "Synthetic material", "stage": stage, "vehicle": vehicle,
         })["id"]
 
     def set_source(self, source, policy, expected=204):
         return self.staff("/api/sources/" + source, expected, body=policy)
 
-    def start(self, source, vehicle, payload=None, *, operation=OPERATION, run=None, expected=200, timeout=3):
+    def start(self, source, vehicle, payload=None, *, operation=OPERATION, run=None,
+              expected=200, timeout=3, stage=None):
         run = run or str(uuid.uuid4())
         route = FILE if payload is not None else API
-        query = urlencode(dict(id=run, vehicle=vehicle, source_id=source, operation=operation, delivery=route))
+        fields = dict(id=run, vehicle=vehicle, source_id=source, operation=operation, delivery=route)
+        if stage:
+            fields["stage"] = stage
+        query = urlencode(fields)
         body = payload if isinstance(payload, bytes) else json.dumps(payload).encode() if payload is not None else b""
         result = self.staff("/api/repair-imports?" + query, expected, body=body, timeout=timeout)
         if expected != 200:
@@ -97,11 +103,11 @@ class RepairImports:
             time.sleep(0.1)
         raise AssertionError((run, status, attempt))
 
-    def result(self, run):
-        return self.staff(f"/api/runs/{run}{STAGE}/review")["result"]
+    def result(self, run, stage=STAGE):
+        return self.staff(f"/api/runs/{run}{stage}/review")["result"]
 
-    def review(self, run, accept, expected=204):
-        return self.staff(f"/api/runs/{run}{STAGE}/review", expected, body={"accept": accept})
+    def review(self, run, accept, expected=204, stage=STAGE):
+        return self.staff(f"/api/runs/{run}{stage}/review", expected, body={"accept": accept})
 
     def publish(self, run, expected=200):
         return self.staff(f"/api/runs/{run}/publish", expected, method="POST")
@@ -114,6 +120,82 @@ class RepairImports:
         prefix = f"sources/{source}/"
         return {key: value for key, value in self.objects.items()
                 if key.removeprefix("replacement/").removeprefix("third/").startswith(prefix)}
+
+    def prepare_document_sources(self):
+        self.wiring_source = self.add_source("Synthetic wiring API", self.exact, "wiring")
+        self.manual_source = self.add_source("Synthetic manual files", self.exact, "service-manuals")
+
+    def verify_documents(self):
+        procedure = document("document-rev")
+        manual = {key: procedure[key] for key in ("schema_version", "provenance", "applicability")}
+        manual.update(kind="service_manual", operation="service-handbook", title="Synthetic workshop manual",
+                      text="Synthetic chapter index", sections=[{"title": "Cooling",
+                      "text": "Cooling chapter fixture content"}])
+        self.set_source(self.manual_source, source_policy(file=True))
+        run = self.start(self.manual_source, self.exact, manual, stage="service-manuals",
+                         operation=manual["operation"])
+        self.job(self.exact, run, "review")
+        self.review(run, [0], stage="/stages/service-manuals")
+        self.publish(run)
+        published = f"/v1/vehicle-information/{self.exact}"
+        result = self.request(published + "?stage=service-manuals&q=cooling", actor="main", base=self.main_origin)
+        assert result["records"][0]["document"]["sections"] == manual["sections"]
+        assert not self.raw_for(self.manual_source)
+
+        diagram = deepcopy(manual)
+        # A minimal PDF fixture. It is never executed or rendered by the server.
+        pdf = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n"
+        diagram.update(kind="wiring_diagram", operation="power-distribution", title="Synthetic wiring",
+                       text="Main power distribution fixture",
+                       assets=[{"title": "Distribution diagram", "media_type": "application/pdf",
+                                "content_base64": b64encode(pdf).decode()}])
+        diagram.pop("sections")
+        stage = "/stages/wiring"
+        def import_wiring(payload=None, expected=200):
+            return self.start(self.wiring_source, self.exact, payload, stage="wiring",
+                              operation=diagram["operation"], expected=expected)
+
+        self.set_source(self.wiring_source, source_policy(api=True, file=True))
+        missing = import_wiring(diagram)
+        self.job(self.exact, missing, "review")
+        result = self.result(missing, stage)
+        assert not result["records"]
+        assert any("raw retention" in gap["reason"] for gap in result["repair"]["gaps"])
+        self.staff(f"/api/runs/{missing}{stage}/cancel", 204, method="POST")
+        assert not self.raw_for(self.wiring_source)
+
+        self.set_source(self.wiring_source, source_policy(2, api=True, file=True, raw=True))
+        wrong = deepcopy(diagram)
+        wrong["applicability"][0]["variant"]["engine"] = "WRONG"
+        denied = import_wiring(wrong)
+        self.job(self.exact, denied, "review")
+        result = self.result(denied, stage)
+        assert not result["records"] and not result["repair"]["document_id"]
+        self.staff(f"/api/runs/{denied}{stage}/cancel", 204, method="POST")
+        assert not self.raw_for(self.wiring_source)
+
+        self.replies[diagram["operation"]] = {"document": diagram, "stage": "wiring"}
+        run = import_wiring()
+        self.job(self.exact, run, "review")
+        assert self.calls[diagram["operation"]] == 1
+        result = self.result(run, stage)
+        asset, = result["records"][0]["document"]["assets"]
+        assert "content_base64" not in asset and len(self.raw_for(self.wiring_source)) == 1
+        path = asset["download"]
+        staff_path = path.replace("/v1/vehicle-information/", "/api/vehicles/")
+        assert self.staff(staff_path) == pdf
+        self.request(path, 404, actor="consumer")
+        self.review(run, [0], stage=stage)
+        self.publish(run)
+        result = self.request(published + "?stage=wiring&q=distribution", actor="main", base=self.main_origin)
+        assert len(result["records"]) == 1 and "content_base64" not in json.dumps(result)
+        assert self.request(path, actor="consumer") == pdf
+        assert self.request(path, actor="main", base=self.main_origin) == pdf
+        self.request(path, 401, base=self.main_origin)
+        self.set_source(self.wiring_source, source_policy(3, active=False))
+        self.request(path, 404, actor="main", base=self.main_origin)
+        self.staff(staff_path, 404)
+        assert not self.request(published + "?stage=wiring", actor="consumer")["records"]
 
     def verify_files(self):
         self.exact = self.vehicle("ENGINE-A")

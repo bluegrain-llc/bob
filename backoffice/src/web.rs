@@ -9,6 +9,7 @@ use axum::{
     routing::{get, post},
 };
 use garageaid_backoffice::procedure::{Delivery, MAX_PROCEDURE_JSON_BYTES};
+use garageaid_backoffice::repair_document::{self, Document, MAX_DOCUMENT_JSON_BYTES};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -147,7 +148,11 @@ pub fn router(s: Shared) -> Router {
         .route("/api/runs", post(start))
         .route(
             "/api/repair-imports",
-            post(repair_import::start).layer(DefaultBodyLimit::max(MAX_PROCEDURE_JSON_BYTES)),
+            post(repair_import::start).layer(DefaultBodyLimit::max(MAX_DOCUMENT_JSON_BYTES)),
+        )
+        .route(
+            "/api/vehicles/{id}/documents/{run}/assets/{index}",
+            get(staff_asset),
         )
         .route("/api/ai/plan", post(plan))
         .route("/api/runs/{id}/stages/{stage}/cancel", post(cancel))
@@ -158,6 +163,10 @@ pub fn router(s: Shared) -> Router {
         )
         .route("/api/runs/{id}/publish", post(publish))
         .route("/v1/vehicle-information/{id}", get(consumer))
+        .route(
+            "/v1/vehicle-information/{id}/documents/{run}/assets/{index}",
+            get(consumer_asset),
+        )
         .route("/v1/vehicle-information/search", get(search))
         .with_state(s)
         .layer(middleware::from_fn(security_headers))
@@ -231,7 +240,7 @@ async fn workspace(State(s): State<Shared>, headers: HeaderMap) -> WebResult<Jso
     Ok(Json(
         json!({"staff":staff,"sources":registry_payload(&s, &raw_registry, &readiness),"vehicles":vehicles,"runs":runs,
         "ai_configured":s.settings.gemini_key.is_some(),"raw_configured":storage::raw_bucket(&s).is_ok(),
-        "repair_upload_limit":MAX_PROCEDURE_JSON_BYTES}),
+        "repair_upload_limit":MAX_PROCEDURE_JSON_BYTES,"document_upload_limit":MAX_DOCUMENT_JSON_BYTES}),
     ))
 }
 fn registry_payload(
@@ -250,12 +259,14 @@ fn registry_payload(
                 let [file_granted, api_granted] = repair_import::routes(s, id, source);
                 let raw_ready = repair_import::raw_ready(s, source);
                 let [file, api] = [file_granted && raw_ready, api_granted && raw_ready];
-                if source.mode == "Import" {
+                if source.mode == "Import"
+                    && source
+                        .stage
+                        .as_deref()
+                        .is_some_and(repair_document::supports_stage)
+                {
                     data["repair_routes"] = json!({"file":file,"api":api});
-                    if source.stage.as_deref() == Some(repair_import::STAGE)
-                        && source.procedure_api
-                        && !api_granted
-                    {
+                    if source.procedure_api && !api_granted {
                         data["repair_connector_configured"] =
                             json!(source_api::repair_connector_key(s, id, source).is_some());
                     }
@@ -292,7 +303,9 @@ async fn vehicle_onboarding(
     let readiness = source_api::readiness(&s, &*db, &registry).await?;
     Ok(Json(json!({
         "vehicle": id, "runs": runs, "release": release, "sources": registry_payload(&s, &registry, &readiness),
-        "stages": stages_for(&scope, &registry, &snapshot)
+        "stages": stages_for(&scope, &registry, &snapshot),
+        "documents": snapshot["records"].as_array().into_iter().flatten()
+            .filter(|record| record["document"].is_object()).collect::<Vec<_>>()
     })))
 }
 
@@ -550,7 +563,8 @@ fn stages_for(
         let coverage=if evidence.is_empty(){"missing"}else if gaps.is_empty(){"verified"}else{"partial"};
         json!({"id":stage.id,"name":stage.name,"icon":stage.icon,"detail":stage.detail,"priority":stage.priority,
             "sources":source_ids,"manual_sources":manual_sources,"access":access,"coverage":coverage,
-            "gaps":gaps,"verified":evidence,"can_fetch":ingest::can_fetch(stage,scope,registry,true)})
+            "gaps":gaps,"verified":evidence,"can_import":repair_document::supports_stage(&stage.id),
+            "can_fetch":ingest::can_fetch(stage,scope,registry,true)})
     }).collect()
 }
 
@@ -871,7 +885,7 @@ async fn update_job(
             "The stage has moved. Refresh its current status.",
         ));
     }
-    if kind == "cancel_stage" && stage == repair_import::STAGE {
+    if kind == "cancel_stage" && repair_document::supports_stage(&stage) {
         tx.execute(
             "DELETE FROM repair_import_candidates WHERE run_id=$1",
             &[&id],
@@ -1166,7 +1180,7 @@ async fn fetch_publication(
                 .as_ref()
                 .is_none_or(|stage| r["stage"] == *stage)
                 && q.split_whitespace().all(|term| {
-                    ["title", "text"]
+                    ["title", "text", "operation"]
                         .iter()
                         .filter_map(|key| r[key].as_str())
                         .chain(
@@ -1176,6 +1190,7 @@ async fn fetch_publication(
                                 .flatten()
                                 .filter_map(Value::as_str),
                         )
+                        .chain(document_search_fields(&r["document"]))
                         .any(|text| text.to_lowercase().contains(term))
                 })
         })
@@ -1186,4 +1201,145 @@ async fn fetch_publication(
         json!({"vehicle":scope,"release":row.get::<_,i64>(0),"records":records,
         "coverage":coverage.iter().map(|s|json!({"id":s["id"],"coverage":s["coverage"],"gaps":s["gaps"]})).collect::<Vec<_>>()}),
     ))
+}
+
+fn document_search_fields(document: &Value) -> impl Iterator<Item = &str> {
+    const SEARCH_FIELDS: &[(&str, &[&str])] = &[
+        ("sections", &["title", "text"]),
+        ("pins", &["connector", "terminal", "function", "wire_color"]),
+        (
+            "diagnostic_tests",
+            &["instruction", "conditions", "expected_result"],
+        ),
+        ("tightening", &["fastener", "location", "application"]),
+        ("assets", &["title"]),
+    ];
+    document["kind"]
+        .as_str()
+        .into_iter()
+        .chain(SEARCH_FIELDS.iter().flat_map(|(name, fields)| {
+            document[*name]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .flat_map(move |entry| fields.iter().filter_map(|field| entry[*field].as_str()))
+        }))
+}
+
+async fn staff_asset(
+    State(s): State<Shared>,
+    headers: HeaderMap,
+    Path((vehicle, run, index)): Path<(String, String, usize)>,
+) -> WebResult<Response> {
+    auth::staff(&s, &headers).await?;
+    document_asset(&s, &vehicle, &run, index, true).await
+}
+
+async fn consumer_asset(
+    State(s): State<Shared>,
+    headers: HeaderMap,
+    Path((vehicle, run, index)): Path<(String, String, usize)>,
+) -> WebResult<Response> {
+    consumer_access(&s, &headers)?;
+    document_asset(&s, &vehicle, &run, index, false).await
+}
+
+async fn asset_grant(
+    s: &Shared,
+    vehicle: &str,
+    run: &str,
+    index: usize,
+    staff: bool,
+) -> WebResult<(String, String)> {
+    let missing = || Error::not_found("The requested repair file is unavailable.");
+    let db = s.db.lock().await;
+    let row = db
+        .query_opt(
+            "SELECT j.status,j.result,s.id,s.details,s.revision
+         FROM stage_jobs j JOIN sources s ON s.id=j.input->>'source_id'
+         WHERE j.run_id=$1 AND j.vehicle_id=$2 AND j.input ? 'repair_import'",
+            &[&run, &vehicle],
+        )
+        .await?
+        .ok_or_else(missing)?;
+    let status: String = row.get(0);
+    let result: Option<Value> = row.get(1);
+    let source_id: String = row.get(2);
+    let source: catalog::Source = serde_json::from_value(row.get(3)).map_err(Error::data)?;
+    let revision: i32 = row.get(4);
+    let result = result.ok_or_else(missing)?;
+    if !source.retain_raw || !source.permits_record() {
+        return Err(missing());
+    }
+    let visible = if staff && status == "review" {
+        result["records"].clone()
+    } else if status == "published" && source.publish {
+        db.query_opt(
+            "SELECT snapshot->'records' FROM releases WHERE vehicle_id=$1 ORDER BY seq DESC LIMIT 1",
+            &[&vehicle],
+        ).await?.ok_or_else(missing)?.get(0)
+    } else {
+        return Err(missing());
+    };
+    if !visible.as_array().into_iter().flatten().any(|record| {
+        record["document_run"] == run
+            && record["source_id"] == source_id
+            && record["source_revision"] == revision
+            && record["document"]["assets"][index]["download"].is_string()
+    }) {
+        return Err(missing());
+    }
+    let hash = result["repair"]["asset_archive"]
+        .as_str()
+        .ok_or_else(missing)?;
+    Ok((source_id, hash.into()))
+}
+
+async fn document_asset(
+    s: &Shared,
+    vehicle: &str,
+    run: &str,
+    index: usize,
+    staff: bool,
+) -> WebResult<Response> {
+    let (source, hash) = asset_grant(s, vehicle, run, index, staff).await?;
+    let (bucket, object, generation) = {
+        let db = s.db.lock().await;
+        repair_import::raw_location(s, &*db, &source, &hash).await?
+    };
+    let object = storage::get(s, &bucket, &object, &generation).await?;
+    let bytes = storage::read_bounded(object, MAX_DOCUMENT_JSON_BYTES).await?;
+    if auth::hash(&bytes) != hash {
+        return Err(Error::provider_result());
+    }
+    let document = Document::decode(&bytes).map_err(|_| Error::provider_result())?;
+    let asset = document
+        .assets
+        .get(index)
+        .ok_or_else(Error::provider_result)?;
+    let bytes = asset.decode().ok_or_else(Error::provider_result)?;
+    if asset_grant(s, vehicle, run, index, staff).await? != (source, hash) {
+        return Err(Error::not_found(
+            "The requested repair file is unavailable.",
+        ));
+    }
+    Ok((
+        [
+            (
+                header::CONTENT_TYPE,
+                asset.media_type.content_type().to_owned(),
+            ),
+            (
+                header::CONTENT_DISPOSITION,
+                format!(
+                    "attachment; filename=\"repair-document.{}\"",
+                    asset.media_type.extension()
+                ),
+            ),
+            (header::CACHE_CONTROL, "private, no-store".into()),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff".into()),
+        ],
+        bytes,
+    )
+        .into_response())
 }

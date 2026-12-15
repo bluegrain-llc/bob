@@ -89,11 +89,14 @@ impl Source {
         }
         if (self.procedure_api || self.procedure_file)
             && (self.mode != "Import"
-                || self.stage.as_deref() != Some("procedures")
+                || !self
+                    .stage
+                    .as_deref()
+                    .is_some_and(garageaid_backoffice::repair_document::supports_stage)
                 || !self.retain_derived)
         {
             return Err(Error::bad(
-                "Repair imports require an Import source for repair procedures with permission to retain normalized records.",
+                "Repair imports require an Import source for a repair information stage with permission to retain normalized records.",
             ));
         }
         Ok(())
