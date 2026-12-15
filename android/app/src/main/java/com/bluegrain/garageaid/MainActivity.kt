@@ -26,6 +26,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.first
+import java.util.UUID
 
 class MainActivity : ComponentActivity() {
     internal lateinit var prefs: GarageAidPreferences
@@ -92,9 +93,19 @@ class MainActivity : ComponentActivity() {
     internal fun openChatCapture(mode: String) {
         val state = GarageAidRuntime.state.value
         if (page != "chat" || setting != null || state.importingAttachments || state.activity != InteractionActivity.IDLE) return
+        val dialog = state.selectedDialog
+        if (dialog != null) {
+            val session = state.sessions.firstOrNull { it.id == dialog }
+            if (session == null || session.closed || session.configuration) {
+                GarageAidRuntime.status("Choose an open chat before attaching a capture.")
+                return
+            }
+        }
         navigate("capture")
         captureMode = mode
-        chatCaptureTarget = ChatCaptureTarget(prefs.accountKey, prefs.appViewRevision, state.selectedDialog)
+        chatCaptureTarget = ChatCaptureTarget(
+            prefs.accountKey, prefs.appViewRevision, dialog ?: UUID.randomUUID().toString(), dialog == null,
+        )
     }
 
     internal fun finishLocalCapture(media: LibraryDatabase.Media, target: ChatCaptureTarget?): Boolean {
@@ -103,26 +114,21 @@ class MainActivity : ComponentActivity() {
             return false
         }
         if (prefs.accountKey != target.account || prefs.appViewRevision != target.viewRevision) return false
-        val dialog = target.dialog
+        var createdSession: String? = null
         try {
             LocalLibrary(this, prefs, target.account).use { library ->
-                val session = if (dialog == null) {
-                    check(prefs.selectedDialog == null) { "Saved in Library. Open the original chat to attach this file." }
-                    library.newSession()
-                } else library.index.session(dialog)
-                check(session != null && !session.closed && !session.configuration) {
-                    "Saved in Library. Choose an open chat to attach this file."
-                }
-                library.stage(listOf(media.id), session.id, true)
-                target.dialog = session.id
-                if (dialog == null && !GarageAidRuntime.state.value.running) {
-                    prefs.moveNewDraft(session.id, target.account)
-                    prefs.selectedDialog = session.id
+                if (library.stageChatCapture(media.id, target.dialog, target.newChat)) {
+                    createdSession = target.dialog
+                    val state = GarageAidRuntime.state.value
+                    if (!state.running && prefs.selectedDialog == null) {
+                        prefs.moveNewDraft(target.dialog, target.account)
+                        prefs.selectedDialog = target.dialog
+                    }
                 }
             }
             return true
         } finally {
-            refreshFiles(target.dialog.takeIf { dialog == null })
+            refreshFiles(createdSession)
         }
     }
 
@@ -389,17 +395,21 @@ class MainActivity : ComponentActivity() {
     internal var metricSession by mutableStateOf<String?>(null)
     internal var openedVideoStatus by mutableStateOf<ActivityStatus?>(null)
     internal var openedObdSession by mutableStateOf<String?>(null)
-    internal class ChatCaptureTarget(val account: String, val viewRevision: Long, var dialog: String?) {
+    internal class ChatCaptureTarget(
+        val account: String, val viewRevision: Long, val dialog: String, val newChat: Boolean,
+    ) {
         fun toBundle() = Bundle().apply {
             putString("account", account)
             putLong("view-revision", viewRevision)
             putString("dialog", dialog)
+            putBoolean("new-chat", newChat)
         }
     }
 
     private fun restoreChatCapture(bundle: Bundle?): ChatCaptureTarget? {
         val account = bundle?.getString("account") ?: return null
-        return ChatCaptureTarget(account, bundle.getLong("view-revision"), bundle.getString("dialog"))
+        val dialog = bundle.getString("dialog") ?: return null
+        return ChatCaptureTarget(account, bundle.getLong("view-revision"), dialog, bundle.getBoolean("new-chat"))
     }
 
     private data class PageOrigin(

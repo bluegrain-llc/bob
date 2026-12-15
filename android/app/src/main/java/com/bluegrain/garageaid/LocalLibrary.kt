@@ -35,8 +35,32 @@ class LocalLibrary(private val context: Context, prefs: GarageAidPreferences, ac
             }
         }
     }
-    fun newSession(title: String = "New dialog", configuration: Boolean = false): LibraryDatabase.Session = LibraryDatabase.Session().apply {
-        id = UUID.randomUUID().toString(); this.title = title.take(160); created = System.currentTimeMillis(); this.configuration = configuration; index.save(this)
+    fun newSession(title: String = "New dialog", configuration: Boolean = false): LibraryDatabase.Session =
+        createSession(UUID.randomUUID().toString(), title, configuration)
+
+    private fun createSession(id: String, title: String, configuration: Boolean): LibraryDatabase.Session =
+        LibraryDatabase.Session().apply {
+            this.id = id
+            this.title = title.take(160)
+            created = System.currentTimeMillis()
+            this.configuration = configuration
+            index.save(this)
+        }
+
+    internal fun stageChatCapture(mediaId: String, dialog: String, newChat: Boolean): Boolean {
+        var created = false
+        db.runInTransaction {
+            val existing = index.session(dialog)
+            check((existing == null && newChat) || (existing != null && !existing.closed && !existing.configuration)) {
+                "Saved in Library. Choose an open chat to attach this file."
+            }
+            if (existing == null) {
+                createSession(dialog, "New dialog", false)
+                created = true
+            }
+            stage(listOf(mediaId), dialog, true)
+        }
+        return created
     }
     fun savePhoto(frame: VisualFrame, session: String?): LibraryDatabase.Media = savePhoto(frame, session) { file, bytes ->
         file.outputStream().use { it.write(bytes); it.fd.sync() }

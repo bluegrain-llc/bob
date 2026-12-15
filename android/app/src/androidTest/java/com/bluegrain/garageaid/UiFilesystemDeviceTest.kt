@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.compose.setContent
@@ -205,10 +206,26 @@ class UiFilesystemDeviceTest {
             assertTrue(device.wait(Until.gone(By.text("Attach a file").pkg(context.packageName)), 5_000))
 
             tap(By.desc("Add attachment"))
-            tap(By.text("Attach a file"))
-            await("Android Files did not open") { device.currentPackageName?.endsWith(".documentsui") == true }
-            device.pressBack()
+            val otherView = AppView.entries.first { it != view }
+            instrumentation.runOnMainSync { prefs.appView = otherView }
+            assertTrue("Attachment menu remained open after switching views",
+                device.wait(Until.gone(By.text("Attach a file").pkg(context.packageName)), 5_000))
+            instrumentation.runOnMainSync { prefs.appView = view }
             expect("/chat")
+
+            val picker = instrumentation.addMonitor(
+                IntentFilter(Intent.ACTION_OPEN_DOCUMENT).apply { addDataType("*/*") }, null, false,
+            )
+            try {
+                tap(By.desc("Add attachment"))
+                tap(By.text("Attach a file"))
+                await("Android Files did not open") { device.currentPackageName?.endsWith(".documentsui") == true }
+                assertEquals("Attach a file must request a document result", 1, picker.hits)
+                device.pressBack()
+                expect("/chat")
+            } finally {
+                instrumentation.removeMonitor(picker)
+            }
 
             for ((label, path) in listOf("Take a photo" to "/capture/photo", "Take a video" to "/capture/video")) {
                 tap(By.desc("Add attachment"))
@@ -217,6 +234,36 @@ class UiFilesystemDeviceTest {
                 device.pressBack()
                 expect("/chat")
             }
+        }
+    }
+
+    @Test fun recreatedChatCaptureTargetStagesInOriginEvenWhenAnotherChatIsSelected() = fixture { prefs, activity ->
+        instrumentation.runOnMainSync {
+            activity.navigate("chat")
+            activity.openChatCapture("photo")
+        }
+        val original = checkNotNull(activity.chatCaptureTarget)
+        val restored = MainActivity.ChatCaptureTarget(
+            original.account, original.viewRevision, original.dialog, original.newChat,
+        )
+        LocalLibrary(context, prefs).use { library ->
+            assertNull(library.index.session(original.dialog))
+            val otherChat = library.newSession()
+            val captures = listOf("photo", "video").map { kind ->
+                LibraryDatabase.Media().apply {
+                    id = UUID.randomUUID().toString()
+                    type = kind
+                    status = "ready"
+                }.also { library.index.save(it) }
+            }
+            instrumentation.runOnMainSync {
+                prefs.selectedDialog = otherChat.id
+                assertTrue(activity.finishLocalCapture(captures[0], original))
+                assertTrue(activity.finishLocalCapture(captures[1], restored))
+                assertEquals(otherChat.id, prefs.selectedDialog)
+            }
+            assertEquals(captures.map { it.id }.toSet(),
+                library.index.media().filter { it.stagedSession == original.dialog }.map { it.id }.toSet())
         }
     }
 
