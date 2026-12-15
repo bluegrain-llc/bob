@@ -205,6 +205,26 @@ map a [synthetic commercial-feed example](tests/fixtures/alldata-commercial.json
 through the shared intake and verify that the candidate records the registered
 delivery source and preserves the original OEM and document details separately.
 
+### GM Service Information
+
+The existing GM Service Information entry (`gm`) is **Reference only** for
+authorized staff readers. Ingestion is inactive. GM offers its service manuals
+by subscription through ACDelco. [GM service repair manuals](https://www.gmparts.com/trade-professionals/service-repair-manuals)
+
+The [synthetic GM SI fixture](tests/fixtures/gm-si.json) tests the existing
+2012 Chevrolet Traverse pilot for the United States. It uses a fabricated
+engine code and document identifiers. The engine match requires independent
+confirmation of the selected vehicle's engine code. The fixture retains the
+service manual revision, citation and prerequisite procedure reference. An
+unverified prerequisite target produces a review gap and blocks completion.
+
+Before enabling production import, obtain an approved agreement, confirm a
+supported delivery route that it authorizes and verify a representative sample
+for the intended market. Check the exact engine applicability, document ID,
+revision, citation and prerequisite targets. Record the agreement, route and
+separate grants for raw retention, derived retention, publication and any
+proposed AI use in the source registry.
+
 ## Local development
 
 Start a disposable PostgreSQL server over loopback or a local Unix socket.
