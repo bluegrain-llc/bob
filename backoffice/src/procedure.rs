@@ -11,6 +11,7 @@ pub use applicability::{
 
 use crate::{EvidenceSummary, Scope};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::{error::Error, fmt};
 
 pub const SCHEMA_VERSION: u16 = 1;
@@ -24,6 +25,46 @@ pub fn decode_json(input: &[u8]) -> serde_json::Result<ProviderProcedure> {
         )));
     }
     serde_json::from_slice(input)
+}
+
+#[derive(Debug)]
+pub enum StorageDecodeError {
+    InvalidJson(serde_json::Error),
+    Serialize(serde_json::Error),
+    NullCharacter,
+}
+
+impl fmt::Display for StorageDecodeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidJson(error) | Self::Serialize(error) => error.fmt(f),
+            Self::NullCharacter => f.write_str("The repair document contains a null character"),
+        }
+    }
+}
+
+impl Error for StorageDecodeError {}
+
+/// Decode canonical procedure JSON and check whether PostgreSQL JSONB can store it.
+pub fn decode_json_for_storage(input: &[u8]) -> Result<ProviderProcedure, StorageDecodeError> {
+    let procedure = decode_json(input).map_err(StorageDecodeError::InvalidJson)?;
+    if input.windows(6).any(|window| window == br"\u0000")
+        && has_nul(&serde_json::to_value(&procedure).map_err(StorageDecodeError::Serialize)?)
+    {
+        return Err(StorageDecodeError::NullCharacter);
+    }
+    Ok(procedure)
+}
+
+fn has_nul(value: &Value) -> bool {
+    match value {
+        Value::String(text) => text.contains('\0'),
+        Value::Array(list) => list.iter().any(has_nul),
+        Value::Object(map) => map
+            .iter()
+            .any(|(key, value)| key.contains('\0') || has_nul(value)),
+        _ => false,
+    }
 }
 
 /// The caller establishes acquisition permission before selecting a delivery route.

@@ -335,6 +335,15 @@
       "url": "https://www.tecalliance.net/products/cards/tecdoc-catalogue",
       "reason": "Candidate for live part lookups. Requires an approved agreement. Caching requires an approved retention period."
     },
+    "tecrmi-manuals": {
+      "name": "TecRMI Manuals",
+      "status": "inactive",
+      "mode": "API only",
+      "url": "https://tecrmi-services.tecalliance.net/docs/ServiceRest.html#Manuals",
+      "stage": "procedures",
+      "cache_hours": 0,
+      "reason": "Live lookup candidate. Confirm the agreement, supported route and intended-market sample before enabling access."
+    },
     "obds": {
       "name": "Published GarageAid diagnostics",
       "status": "inactive",
