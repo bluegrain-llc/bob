@@ -15,7 +15,48 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  native-sources:
+    name: Native UI source policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run-android: ${{ steps.scope.outputs.run-android }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check whether Android inputs changed
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          run_android=true
+          base=
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            base="$PR_BASE"
+          elif [[ "$EVENT_NAME" == push && "$REF_TYPE" == branch ]]; then
+            base="$PUSH_BEFORE"
+          fi
+
+          # A shallow checkout can lack the old commit for a batched or forced push.
+          # Run the full checks when the comparison is unavailable.
+          changes="$RUNNER_TEMP/android-changes"
+          if [[ -n "$base" ]] && git diff --no-renames --name-only -z "$base" HEAD > "$changes"; then
+            grep -zE '^(android/|scripts/|diagnostics/(standard-core-reviews\.json$|public-standard-v1/)|[.]github/workflows/(android|internal-android|obd-scripts|release)\.yml$)' "$changes" > /dev/null || {
+              if [[ $? == 1 ]]; then run_android=false; fi
+            }
+          fi
+          echo "run-android=$run_android" >> "$GITHUB_OUTPUT"
+      - name: Check the repository for retired browser UI
+        run: python3 scripts/check_native_ui.py
+
   android:
+    needs: native-sources
+    if: ${{ !cancelled() && needs.native-sources.outputs.run-android == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -67,7 +108,6 @@ jobs:
       - name: Verify complete native UI discovery coverage
         if: matrix.family == 'host'
         run: |
-          python3 scripts/check_native_ui.py
           python3 scripts/ui_catalog.py --check
           python3 -m unittest discover -s scripts -p 'test_native_ui.py' -v
           python3 -m unittest discover -s scripts -p 'test_ui*.py' -v
