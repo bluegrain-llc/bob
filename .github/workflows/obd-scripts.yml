@@ -130,7 +130,11 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          # A warm build can start API 36 instrumentation while boot broadcasts are still running.
           script: >-
+            if [ '${{ matrix.api }}' = 36 ]; then
+            timeout 120 adb shell am wait-for-broadcast-idle || exit $?;
+            fi;
             android/gradlew -p android :app:connectedDebugAndroidTest
             -PgarageaidObdQualification=true
             -Pandroid.testInstrumentationRunnerArguments.class=com.bluegrain.garageaid.ObdScriptDeviceTest,com.bluegrain.garageaid.ObdScriptStoreDeviceTest
