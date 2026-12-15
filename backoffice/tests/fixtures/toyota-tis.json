@@ -1,0 +1,26 @@
+{
+  "document_number": "TIS-FIXTURE-17",
+  "document_revision": "fixture-r3",
+  "document_link": "https://example.invalid/toyota-tis/TIS-FIXTURE-17",
+  "vehicles": [
+    {"vehicle_code": "FIX-TOYOTA-SEDAN", "market_code": "US", "engine_code": "SEDAN-A"},
+    {"vehicle_code": "FIX-TOYOTA-SEDAN", "market_code": "US", "engine_code": "SEDAN-B"},
+    {"vehicle_code": "FIX-LEXUS-COUPE", "market_code": "CA", "engine_code": "COUPE-C"},
+    {"vehicle_code": "FIX-SCION-HATCHBACK", "market_code": "MX", "engine_code": "HATCH-D"}
+  ],
+  "procedure": {
+    "schema_version": 1,
+    "operation": "head-gasket",
+    "title": "Synthetic Toyota TIS repair fixture",
+    "text": "The procedure and identifiers are fabricated for intake testing.",
+    "prerequisites": [],
+    "warnings": [{"text": "Fixture evidence only."}],
+    "tools": [],
+    "parts": [],
+    "links": [],
+    "steps": [
+      {"id": "fixture-step", "instruction": {"text": "Synthetic step."}, "links": [], "torque": []}
+    ],
+    "completion_checks": [{"text": "Verify fixture completion."}]
+  }
+}
