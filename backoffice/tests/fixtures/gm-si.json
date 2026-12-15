@@ -1,0 +1,35 @@
+{
+  "manual_id": "GM-FIXTURE-41",
+  "manual_revision": "fixture-r4",
+  "manual_citation": "https://example.invalid/gm-si/GM-FIXTURE-41",
+  "original_manufacturer": "General Motors",
+  "fitment": {
+    "make": "Chevrolet",
+    "model": "Traverse",
+    "model_year": 2012,
+    "market": "United States",
+    "vehicle_type": "Car",
+    "engine_code": "GM-FIXTURE-ENGINE-A"
+  },
+  "prerequisite": {
+    "reference": "Synthetic prerequisite operation",
+    "citation": "https://example.invalid/gm-si/GM-FIXTURE-41#prerequisite",
+    "verified_target": {
+      "manual_id": "GM-FIXTURE-06",
+      "manual_citation": "https://example.invalid/gm-si/GM-FIXTURE-06"
+    }
+  },
+  "procedure": {
+    "schema_version": 1,
+    "operation": "head-gasket",
+    "title": "Synthetic GM SI procedure",
+    "text": "Fabricated test evidence. Do not use as repair instructions.",
+    "warnings": [{"text": "Fixture evidence only."}],
+    "tools": [],
+    "parts": [],
+    "steps": [
+      {"id": "fixture-step", "instruction": {"text": "Synthetic step."}, "links": [], "torque": []}
+    ],
+    "completion_checks": [{"text": "Verify fixture completion."}]
+  }
+}
