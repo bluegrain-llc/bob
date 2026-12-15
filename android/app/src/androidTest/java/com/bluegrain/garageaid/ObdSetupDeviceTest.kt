@@ -103,6 +103,7 @@ class ObdSetupDeviceTest {
     }
     private fun fixture(
         openDefaultAdapter: Boolean = true,
+        configure: (GarageAidPreferences) -> Unit = {},
         test: (GarageAidPreferences, android.app.Activity, okhttp3.mockwebserver.MockWebServer) -> Unit,
     ) {
         val storage = context.getSharedPreferences("garageaid", Context.MODE_PRIVATE)
@@ -131,6 +132,7 @@ class ObdSetupDeviceTest {
             fixtureAccount = prefs.accountKey
             val car = ObdVehicle(java.util.UUID.randomUUID().toString(), "Workshop fixture", "Toyota-Camry", 2020)
             ObdCaptureStore(context, prefs.accountKey).saveVehicles(listOf(car)); prefs.workingVehicleId = car.id
+            configure(prefs)
             GarageAidRuntime.state.value = GarageAidState(needsResume = true)
             val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             try {
@@ -402,9 +404,9 @@ class ObdSetupDeviceTest {
         assertNoSideEffectRequests(backend)
     }
 
-    @Test fun workshopRegistersTwoAdaptersAndRestoresThemAfterRestart() = fixture { prefs, _, backend ->
-        prefs.appView = AppView.WORKSHOP
-        recreate()
+    @Test fun workshopRegistersTwoAdaptersAndRestoresThemAfterRestart() =
+        fixture(openDefaultAdapter = false, configure = { it.appView = AppView.WORKSHOP }) { prefs, _, backend ->
+        find("Talk")
         GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("home"))
         find("Diagnostics")
         assertNull(freshSetupNode(device, By.text("Adapters"), 300))
@@ -636,109 +638,107 @@ class ObdSetupDeviceTest {
         }
     }
 
-    private fun guidedAdapterSetup(view: AppView, recovers: Boolean = false, layoutOnly: Boolean = false) =
-        fixture(openDefaultAdapter = false) { prefs, _, backend ->
+    private fun guidedAdapterSetup(view: AppView, recovers: Boolean = false, layoutOnly: Boolean = false) {
         org.junit.Assume.assumeTrue(BuildConfig.OBD_TRIALS_ENABLED)
         val offlinePort = ServerSocket(0).use { it.localPort }
-        prefs.appView = view
-        if (view == AppView.WORKSHOP) prefs.registerWorkshopAdapter("Adapter setup fixture")
-        prefs.applyObdConnection(DongleDraft(transport = "tcp", adapter = "Adapter setup fixture",
-            host = "127.0.0.1", port = offlinePort.toString(), wifiAcknowledged = true))
-        recreate()
-        instrumentation.runOnMainSync {
-            val resumed = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
-                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).single() as MainActivity
-            resumed.navigate("obd")
-        }
-        if (view == AppView.WORKSHOP) {
-            find("Adapters")
-            tap("Adapter setup fixture")
-        } else find("Adapter setup fixture")
-        find("Set up this adapter")
-        tap("Set up this adapter")
-        find("Check adapter and fix issues")
-        assertNoSideEffectRequests(backend)
-        if (!recovers) shot("guided-check-${view.name.lowercase()}")
-        if (layoutOnly) {
-            for (label in listOf("Check the adapter", "Check adapter and fix issues", "What gets sent")) find(label)
-            assertNull(freshSetupNode(device, By.text("Check details"), 300))
+        fixture(openDefaultAdapter = false, configure = { prefs ->
+            prefs.appView = view
+            if (view == AppView.WORKSHOP) prefs.registerWorkshopAdapter("Adapter setup fixture")
+            prefs.applyObdConnection(DongleDraft(transport = "tcp", adapter = "Adapter setup fixture",
+                host = "127.0.0.1", port = offlinePort.toString(), wifiAcknowledged = true))
+        }) { prefs, _, backend ->
+            find("Talk")
+            GarageAidRuntime.state.value = GarageAidRuntime.state.value.copy(navigationRequest = NavigationRequest("obd"))
+            if (view == AppView.WORKSHOP) {
+                find("Adapters")
+                tap("Adapter setup fixture")
+            } else find("Adapter setup fixture")
+            find("Set up this adapter")
+            tap("Set up this adapter")
+            find("Check adapter and fix issues")
             assertNoSideEffectRequests(backend)
-            return@fixture
-        }
-        if (recovers) {
-            ServerSocket(offlinePort).use { socket ->
-                val commands = Collections.synchronizedList(mutableListOf<String>())
-                val executor = Executors.newSingleThreadExecutor()
-                val server = executor.submit {
-                    socket.accept().use { client ->
-                        val input = client.getInputStream()
-                        val output = client.getOutputStream()
-                        while (true) {
-                            val command = StringBuilder()
-                            var byte = input.read()
-                            while (byte != -1 && byte != '\r'.code) {
-                                command.append(byte.toChar())
-                                byte = input.read()
+            if (!recovers) shot("guided-check-${view.name.lowercase()}")
+            if (layoutOnly) {
+                for (label in listOf("Check the adapter", "Check adapter and fix issues", "What gets sent")) find(label)
+                assertNull(freshSetupNode(device, By.text("Check details"), 300))
+                assertNoSideEffectRequests(backend)
+                return@fixture
+            }
+            if (recovers) {
+                ServerSocket(offlinePort).use { socket ->
+                    val commands = Collections.synchronizedList(mutableListOf<String>())
+                    val executor = Executors.newSingleThreadExecutor()
+                    val server = executor.submit {
+                        socket.accept().use { client ->
+                            val input = client.getInputStream()
+                            val output = client.getOutputStream()
+                            while (true) {
+                                val command = StringBuilder()
+                                var byte = input.read()
+                                while (byte != -1 && byte != '\r'.code) {
+                                    command.append(byte.toChar())
+                                    byte = input.read()
+                                }
+                                if (byte == -1) break
+                                commands += command.toString()
+                                val reply = when (commands.last()) {
+                                    "ATDPN" -> "A6"
+                                    "0100" -> "7E8 06 41 00 00 10 00 00"
+                                    "010C" -> "7E8 04 41 0C 00 00"
+                                    else -> "OK"
+                                }
+                                output.write("$reply\r>".toByteArray(Charsets.US_ASCII))
+                                output.flush()
                             }
-                            if (byte == -1) break
-                            commands += command.toString()
-                            val reply = when (commands.last()) {
-                                "ATDPN" -> "A6"
-                                "0100" -> "7E8 06 41 00 00 10 00 00"
-                                "010C" -> "7E8 04 41 0C 00 00"
-                                else -> "OK"
-                            }
-                            output.write("$reply\r>".toByteArray(Charsets.US_ASCII))
-                            output.flush()
                         }
                     }
+                    try {
+                        tap("Check adapter and fix issues")
+                        find("Last vehicle check passed")
+                        find("Engine speed · 0 rpm")
+                        find("Open Metrics")
+                        shot("guided-ready-${view.name.lowercase()}")
+                        server.get(5, java.util.concurrent.TimeUnit.SECONDS)
+                        assertEquals(1, commands.count { it == "0100" })
+                        assertEquals(1, commands.count { it == "010C" })
+                        tap("Check details")
+                        find("Live reading verified during the check")
+                        shot("guided-details-${view.name.lowercase()}")
+                        tap("Reset adapter setup")
+                        waitForDialog("Reset adapter setup?")
+                        shot("guided-reset-${view.name.lowercase()}")
+                        tap("Cancel")
+                        find("Last vehicle check passed")
+                        tap("Reset adapter setup")
+                        waitForDialog("Reset adapter setup?")
+                        tap("Reset setup")
+                        find("Check adapter and fix issues")
+                        val reports = ObdReportStore(context, prefs.accountKey)
+                        assertNull(reports.setupRun(obdConfiguredAdapterDigest(prefs)))
+                        assertEquals(socket.localPort, prefs.obdPort)
+                        assertEquals(1, commands.count { it == "0100" })
+                        assertTrue(reports.reports().isEmpty())
+                        assertNoSideEffectRequests(backend)
+                    } finally {
+                        server.cancel(true)
+                        executor.shutdownNow()
+                    }
                 }
-                try {
-                    tap("Check adapter and fix issues")
-                    find("Last vehicle check passed")
-                    find("Engine speed · 0 rpm")
-                    find("Open Metrics")
-                    shot("guided-ready-${view.name.lowercase()}")
-                    server.get(5, java.util.concurrent.TimeUnit.SECONDS)
-                    assertEquals(1, commands.count { it == "0100" })
-                    assertEquals(1, commands.count { it == "010C" })
-                    tap("Check details")
-                    find("Live reading verified during the check")
-                    shot("guided-details-${view.name.lowercase()}")
-                    tap("Reset adapter setup")
-                    waitForDialog("Reset adapter setup?")
-                    shot("guided-reset-${view.name.lowercase()}")
-                    tap("Cancel")
-                    find("Last vehicle check passed")
-                    tap("Reset adapter setup")
-                    waitForDialog("Reset adapter setup?")
-                    tap("Reset setup")
-                    find("Check adapter and fix issues")
-                    val reports = ObdReportStore(context, prefs.accountKey)
-                    assertNull(reports.setupRun(obdConfiguredAdapterDigest(prefs)))
-                    assertEquals(socket.localPort, prefs.obdPort)
-                    assertEquals(1, commands.count { it == "0100" })
-                    assertTrue(reports.reports().isEmpty())
-                    assertNoSideEffectRequests(backend)
-                } finally {
-                    server.cancel(true)
-                    executor.shutdownNow()
-                }
+                return@fixture
             }
-            return@fixture
+            tap("Check adapter and fix issues")
+            find("Couldn’t connect to the adapter")
+            find("Run check again")
+            assertNoSideEffectRequests(backend)
+            assertTrue(ObdReportStore(context, prefs.accountKey).reports().isEmpty())
+            tap("What gets sent")
+            find("The adapter’s Bluetooth address or network address, VIN, location, conversations, and saved vehicle readings stay on this phone during setup.")
+            shot("guided-link-failed-${view.name.lowercase()}")
+            recreate()
+            find("Couldn’t connect to the adapter")
+            find("Run check again")
+            assertNoSideEffectRequests(backend)
         }
-        tap("Check adapter and fix issues")
-        find("Couldn’t connect to the adapter")
-        find("Run check again")
-        assertNoSideEffectRequests(backend)
-        assertTrue(ObdReportStore(context, prefs.accountKey).reports().isEmpty())
-        tap("What gets sent")
-        find("The adapter’s Bluetooth address or network address, VIN, location, conversations, and saved vehicle readings stay on this phone during setup.")
-        shot("guided-link-failed-${view.name.lowercase()}")
-        recreate()
-        find("Couldn’t connect to the adapter")
-        find("Run check again")
-        assertNoSideEffectRequests(backend)
     }
 
     @Test fun vehicleCapabilityGuideUsesSavedCarWhenVinIsUnavailable() = capabilityGuide(false, AppView.PERSONAL)
