@@ -47,6 +47,23 @@ class WorkshopAdapterDeviceTest {
         assertEquals("classic", restored.obdTransport); assertEquals("AA:BB:CC:DD:EE:FF", restored.obdBluetoothAddress)
         assertEquals("", restored.obdPairingPending)
     }
+    @Test fun deletingASavedProfileNeverSelectsAnotherProfile() = fixture { context, prefs ->
+        prefs.appView = AppView.WORKSHOP
+        val inactive = prefs.registerWorkshopAdapter("Inactive")
+        val active = prefs.registerWorkshopAdapter("Active")
+        prefs.applyObdConnection(DongleDraft(transport = "tcp", host = "192.168.1.10"))
+        val before = prefs.obdSetupDraft
+        prefs.removeWorkshopAdapter(inactive)
+        assertEquals(active, prefs.selectedWorkshopAdapter)
+        assertEquals(before, prefs.obdSetupDraft)
+        val workbench = prefs.registerWorkshopAdapter("Workbench")
+        prefs.selectWorkshopAdapter(active)
+        prefs.removeWorkshopAdapter(active)
+        val restored = GarageAidPreferences(context)
+        assertEquals(listOf(workbench), restored.workshopAdapters.map { it.id })
+        assertEquals("", restored.selectedWorkshopAdapter)
+        assertEquals("", restored.obdHost)
+    }
     @Test fun activeRecordingBlocksAdapterAndViewSwitchesWithoutChangingSettings() = fixture { _, prefs ->
         prefs.appView = AppView.WORKSHOP
         val first = prefs.registerWorkshopAdapter("First")

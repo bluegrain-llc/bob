@@ -55,6 +55,14 @@ internal object PhoneActivities {
     }
 
     @Synchronized
+    fun clear(context: Context, account: String, kind: PhoneActivity, cancelledId: String?) {
+        val slot = account to kind
+        if (cancelledId != null && live[slot]?.id == cancelledId) live.remove(slot)
+        storage(context).edit().remove(key(account, kind)).apply()
+        revision.update { it + 1 }
+    }
+
+    @Synchronized
     fun report(context: Context, account: String, kind: PhoneActivity, id: String,
                phase: ActivityPhase, assistant: Boolean = false) {
         val slot = account to kind

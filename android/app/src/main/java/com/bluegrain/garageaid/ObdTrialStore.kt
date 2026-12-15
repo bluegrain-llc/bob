@@ -139,6 +139,12 @@ internal class ObdTrialStore(private val context: Context, private val account: 
 
     fun revert(adapter: String, definition: Boolean) = record(activeFile(adapter, definition)).delete()
 
+    fun resetBridge(adapter: String) {
+        val active = record(activeFile(adapter, false))
+        active.delete()
+        check(!active.baseFile.exists()) { "Could not clear the applied adapter fix. Try again." }
+    }
+
     private fun archivedLiveReading(trial: ObdTrial, result: JSONObject?): Boolean {
         val archive = result?.optJSONObject("archive") ?: return false
         val submission = result.optJSONObject("submission") ?: return false

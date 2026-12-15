@@ -78,6 +78,15 @@ internal class ObdSetupController(
 
     fun stop() { job?.cancel() }
 
+    fun reset(connection: ObdConnectionState) {
+        check(!busy) { "Stop the active adapter operation before resetting setup." }
+        connection.resetSetup(setup.adapter)
+        run = null
+        error = ""
+        internetError = false
+        changed()
+    }
+
     fun check(resume: Boolean) = launch {
         require(blocked == null) { blocked.orEmpty() }
         when {
@@ -256,13 +265,20 @@ internal class ObdSetupController(
     companion object {
         // If a local storage write fails, retain the finished comparison while the process lives.
         private val pending = ConcurrentHashMap<String, JSONObject>()
+
+        fun isChecking(account: String, adapter: String): Boolean =
+            ObdSetupWorker.visible["$account:$adapter"]?.busy == true
+
+        fun clearPending(account: String, adapter: String) {
+            pending.remove("$account:$adapter")
+        }
     }
 }
 
 internal fun JSONObject.setupRepairStatus(): String = optJSONObject("repair")?.optString("status").orEmpty()
 
 internal enum class SetupAction(val label: String) {
-    CHECK("Check adapter and fix issues"), RETRY("Retry vehicle check"), RESUME("Resume vehicle check"),
+    CHECK("Check adapter and fix issues"), RETRY("Run check again"), RESUME("Resume vehicle check"),
     SAVE("Retry saving the passing test"), METRICS("Open Metrics"), STOP("Stop"),
 }
 
@@ -276,8 +292,8 @@ internal fun ObdSetupController.presentation(connection: ObdConnectionState, pro
     val pairing = connection.phone.bond == android.bluetooth.BluetoothDevice.BOND_BONDING ||
         connection.busy.startsWith("Waiting for Android pairing")
     val issue = connection.issue
-    val step = run?.optJSONObject("attempt")?.optString("step").orEmpty()
     val attempt = run?.optJSONObject("attempt")
+    val step = attempt?.optString("step").orEmpty()
     val command = attempt?.optString("failed_command").orEmpty().ifBlank {
         attempt?.optJSONArray("exchanges")?.let { it.optJSONObject(it.length() - 1)?.optString("command") }.orEmpty()
     }
@@ -287,34 +303,37 @@ internal fun ObdSetupController.presentation(connection: ObdConnectionState, pro
     val expired = phase == "ready" && run?.optBoolean("repaired") == true && !applied
     val repair = case?.setupRepairStatus()
     val fix = trial
+    val waiting = progress.ifBlank { "Working on adapter setup" }
+    val verified = phase == "ready" && reading != null && !expired
     val access = when {
         draft.bluetooth && bluetoothAccessIssue(connection.phone, connection.restricted) != null ->
             bluetoothAccessIssue(connection.phone, connection.restricted)?.title.orEmpty()
         draft.bluetooth && pairing -> "Bluetooth access granted · Pairing in progress"
         draft.bluetooth && issue == AdapterIssue.PAIRING_UNKNOWN -> "Bluetooth access granted · Pairing uncertain"
         draft.bluetooth && paired -> "Bluetooth access granted · Paired"
-        draft.bluetooth -> "Bluetooth access granted"
+        draft.bluetooth && connection.phone.power == BluetoothPower.ON -> "Bluetooth access granted"
+        draft.bluetooth -> "Bluetooth access unknown"
         draft.transport == "usb" && connection.usbAllowed -> "USB access granted"
         draft.transport == "usb" -> issue?.title ?: "USB access unknown"
         BuildConfig.DEBUG && draft.transport == "tcp" && draft.host.startsWith("127.") -> "Local test endpoint"
         blocked != null -> issue?.title ?: "Connection settings required"
         else -> "Wi-Fi settings ready"
     }
-    val link = when (step) {
-        "ready", "vehicle_reply", "invalid_reading", "unsupported_reading", "unsupported_protocol" -> "Adapter replied"
-        "open" -> "Couldn’t open the connection"
-        "initialization" -> if (command.isBlank()) "Connected · Initialization failed" else "Connected · $command failed"
-        "ble_discovery" -> "Connected · Service discovery incomplete"
-        "ble_mapping" -> "Connected · Bluetooth services unrecognized"
-        "interrupted" -> "Adapter exchange incomplete"
-        else -> when {
-            progress == "Connecting to the adapter" -> "Connecting"
-            blocked != null -> "Complete phone access first"
-            else -> "Ready to connect"
+    val link = when {
+        verified || phase == "archive" -> "Adapter replied during the check"
+        step.isEmpty() -> if (progress == "Connecting to the adapter") "Connecting" else "Awaiting a check"
+        else -> when (step) {
+            "ready", "vehicle_reply", "invalid_reading", "unsupported_reading", "unsupported_protocol" -> "Adapter replied"
+            "open" -> "Couldn’t open the connection"
+            "initialization" -> if (command.isBlank()) "Link opened · Initialization failed" else "Link opened · $command failed"
+            "ble_discovery" -> "Link opened · Service discovery incomplete"
+            "ble_mapping" -> "Link opened · Bluetooth services unrecognized"
+            "interrupted" -> "Adapter exchange incomplete"
+            else -> "Result unavailable"
         }
     }
     val vehicle = when {
-        reading != null && !expired -> "Live reading verified"
+        verified -> "Live reading verified during the check"
         phase == "archive" -> "Live reading verified with the fix"
         progress == "Checking vehicle response" || progress == "Verifying a live vehicle reading" -> "Checking vehicle response"
         step == "vehicle_reply" -> "No vehicle reply"
@@ -322,7 +341,7 @@ internal fun ObdSetupController.presentation(connection: ObdConnectionState, pro
         step == "unsupported_reading" -> "No supported live reading found"
         step == "unsupported_protocol" -> "Vehicle protocol needs native support"
         phase in setOf("repair", "testing") -> "Live check follows the repair"
-        else -> "Requires a working adapter connection"
+        else -> "Vehicle response unverified"
     }
     val repairSummary = when {
         applied -> "Fix applied"
@@ -339,9 +358,9 @@ internal fun ObdSetupController.presentation(connection: ObdConnectionState, pro
     }
     val rows = listOf(
         SetupRow("Phone access", access, if (blocked == null) R.drawable.ui_check else R.drawable.ui_devices),
-        SetupRow("Adapter connection", link, when (step) {
+        SetupRow("Adapter connection", link, if (verified || phase == "archive") R.drawable.ui_check else when (step) {
             "open", "interrupted", "initialization", "ble_discovery", "ble_mapping" -> R.drawable.ui_knowledge_error
-            "ready", "vehicle_reply", "invalid_reading", "unsupported_reading" -> R.drawable.ui_check
+            "ready", "vehicle_reply", "invalid_reading", "unsupported_reading", "unsupported_protocol" -> R.drawable.ui_check
             else -> R.drawable.ui_obd
         }),
         SetupRow("Vehicle response", vehicle, if (vehicle.startsWith("Live reading verified")) R.drawable.ui_check else R.drawable.ui_car),
@@ -352,7 +371,18 @@ internal fun ObdSetupController.presentation(connection: ObdConnectionState, pro
     fun accessNeeded() = view(0, issue?.title ?: "Complete connection settings",
         issue?.instructions?.takeIf(String::isNotBlank) ?: blocked.orEmpty(), null)
     if (!loaded) return view(0, "Opening adapter setup", "", null)
-    if (phase == "ready" && blocked != null) return accessNeeded()
+    if (busy) return view(
+        when {
+            phase in setOf("repair", "archive") -> 3
+            phase == "testing" || progress == "Checking vehicle response" -> 2
+            else -> 1
+        }, waiting, if (internetError) "" else when (phase) {
+            "testing" -> "Keep the adapter connected and the ignition on while GarageAid compares both bridges."
+            "repair" -> "GarageAid can check for the repair in the background."
+            else -> ""
+        }, SetupAction.STOP)
+    if (pairing) return view(0, "Pairing in Android", "Finish the Android pairing prompt to continue.", null)
+    if (blocked != null) return accessNeeded()
     if (expired || phase == "expired") return view(3, "Fix expired or withdrawn",
         "Run a fresh check to see if a repair is still available for this adapter.", SetupAction.CHECK, true)
     if (phase == "rejected_fix") return view(3, "Repair verification stopped",
@@ -364,21 +394,10 @@ internal fun ObdSetupController.presentation(connection: ObdConnectionState, pro
             else -> source
         }
         val value = java.text.NumberFormat.getNumberInstance().format(reading.getDouble("value"))
-        return view(if (applied) 3 else 2, "Adapter ready", "${reading.getString("name")} · $value $unit", SetupAction.METRICS)
+        return view(if (applied) 3 else 2, if (applied) "Adapter ready" else "Last vehicle check passed",
+            "${reading.getString("name")} · $value $unit", SetupAction.METRICS)
     }
-    if (busy && progress.isNotBlank()) return view(
-        when {
-            phase in setOf("repair", "archive") -> 3
-            phase == "testing" || progress == "Checking vehicle response" -> 2
-            else -> 1
-        }, progress, if (internetError) "" else when (phase) {
-            "testing" -> "Keep the adapter connected and the ignition on while GarageAid compares both bridges."
-            "repair" -> "GarageAid can check for the repair in the background."
-            else -> ""
-        }, SetupAction.STOP)
     if (phase == "archive") return view(3, "Live reading verified", "GarageAid will retry the saved comparison.", SetupAction.SAVE)
-    if (pairing) return view(0, "Pairing in Android", "Finish the Android pairing prompt to continue.", null)
-    if (blocked != null) return accessNeeded()
     if (phase == "testing" || phase == "repair" && fix != null || phase == "checking" && error.isBlank()) {
         return view(2, "Continue the vehicle check", comparison?.optString("detail")?.takeIf(String::isNotBlank)
             ?: "Keep this adapter on the same vehicle and follow its ignition instructions.",

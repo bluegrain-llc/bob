@@ -16,7 +16,6 @@ import org.json.JSONObject
 /** Owns real observations and explicit operations; no persisted UI flag grants hardware access. */
 @Stable internal class ObdConnectionState(
     private val context: Context, private val prefs: GarageAidPreferences, private val scope: CoroutineScope,
-    previousLink: Pair<String, AdapterLinkCheck>? = null,
 ) {
     private val account = prefs.accountKey
     private val settingsScope = prefs.obdScope
@@ -51,7 +50,7 @@ import org.json.JSONObject
     var phone by mutableStateOf(TaskReadiness.bluetooth(context, draft.address)); private set
     var wifi by mutableStateOf(AdapterWifi.observe(context)); private set
     var restricted by mutableStateOf(bluetoothRestricted(context)); private set
-    var linkCheck by mutableStateOf(previousLink?.takeIf { it.first == draft.target }?.second); private set
+    var linkCheck by mutableStateOf<AdapterLinkCheck?>(null); private set
     var usbRows by mutableStateOf(emptyList<ObdUsbRow>()); private set
     var selectedUsb by mutableStateOf<ObdUsbRow?>(null); private set
     var inventoryFailure by mutableStateOf(""); private set
@@ -115,6 +114,27 @@ import org.json.JSONObject
     }
     fun recordGuidedLinkCheck(check: AdapterLinkCheck?) {
         linkCheck = check
+    }
+    fun resetSetup(adapter: String = obdConnectionInvestigation(prefs, this).getString("adapter_sha256")) {
+        check(prefs.accountKey == account && prefs.obdScope == settingsScope) { "Reopen the current adapter before resetting setup." }
+        check(adapter == obdConnectionInvestigation(prefs, this).getString("adapter_sha256")) {
+            "The selected adapter changed. Reopen adapter setup."
+        }
+        check(busy.isEmpty() && !ObdMonitoringService.sourceBusy && !ObdSetupController.isChecking(account, adapter)) {
+            "Stop the active adapter operation before resetting setup."
+        }
+        val reports = ObdReportStore(context, account)
+        val runId = runCatching { reports.setupRun(adapter)?.getString("id") }.getOrNull()
+        ObdTrialStore(context, account).resetBridge(adapter)
+        reports.clearSetupRun(adapter)
+        ObdSetupController.clearPending(account, adapter)
+        if (runId != null) ObdSetupWorker.cancelSetup(context, runId)
+        PhoneObdLink.clearSelection(context, account)
+        cxChecked = null
+        linkCheck = null
+        revision++
+        change { it.copy(status = "", error = false) }
+        refresh()
     }
     /** Observation only, including on OS return. Never resumes an interrupted action. */
     fun refresh() {

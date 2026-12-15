@@ -485,7 +485,7 @@ class UiFilesystemDeviceTest {
             assertTrue("Unexpected UI access: $request", runCatching { call(prefs, request) }.isFailure)
         }
         val workshopPaths = listOf("/clients", "/worklog", "/diagnostics/adapter/registered")
-        val workshopQueries = listOf("Clients", "Worklog", "Client (optional)", "Register adapter", "In use", "New job")
+        val workshopQueries = listOf("Clients", "Worklog", "Client (optional)", "Add adapter", "Selected adapter", "New job")
         fun verifyPersonal() {
             open("/home")
             for (label in listOf("Clients", "Worklog", "Maintenance history")) {
@@ -512,7 +512,7 @@ class UiFilesystemDeviceTest {
             open("/diagnostics")
             tap(By.text("Adapter"))
             await { UiFilesystem.summary(prefs).getString("current_path").startsWith("/diagnostics/adapter") }
-            assertFalse(device.hasObject(By.desc("Register adapter").pkg(context.packageName)))
+            assertFalse(device.hasObject(By.desc("Add adapter").pkg(context.packageName)))
             open("/cars")
             val addCar = By.desc("Add car").pkg(context.packageName)
             fun editorOpen() = UiFilesystem.summary(prefs).getString("current_path") == "/cars/editor"
@@ -838,7 +838,7 @@ class UiFilesystemDeviceTest {
         assertTrue(entries(call(prefs, request("search", query = "Server access", by = "name"))).isEmpty())
         assertTrue(entries(call(prefs, request("search", query = "Access token", by = "name"))).isEmpty())
         assertThrows(IllegalArgumentException::class.java) { call(prefs, request("open", "/settings/server"), "Open Server access") }
-        assertTrue(entries(call(prefs, request("search", query = "Register adapter", by = "name"))).isEmpty())
+        assertTrue(entries(call(prefs, request("search", query = "Add adapter", by = "name"))).isEmpty())
         call(prefs, request("open", "/settings/app-view"))
         act(prefs, entries(listing(prefs)).first { it.optString("name").startsWith("Workshop") && it.optString("type") == "choice" }.getString("name"))
         assertTrue(act(prefs, "Save changes").getBoolean("accepted"))
@@ -852,7 +852,7 @@ class UiFilesystemDeviceTest {
         call(prefs, request("open", "/settings/app-view"))
         act(prefs, entries(listing(prefs)).first { it.optString("name").startsWith("Personal") && it.optString("type") == "choice" }.getString("name"))
         assertTrue(act(prefs, "Save changes").getBoolean("accepted"))
-        for (query in listOf("Add client", "Register adapter")) {
+        for (query in listOf("Add client", "Add adapter")) {
             assertTrue(entries(call(prefs, request("search", query = query, by = "name"))).isEmpty())
         }
     }

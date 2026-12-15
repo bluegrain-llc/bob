@@ -80,6 +80,11 @@ class ObdSetupWorker(context: Context, parameters: WorkerParameters) : Coroutine
         private const val CHANNEL = "adapter-setup"
         internal val visible = ConcurrentHashMap<String, ObdSetupController>()
 
+        internal fun cancelSetup(context: Context, id: String) {
+            WorkManager.getInstance(context).cancelUniqueWork("adapter-setup-$id")
+            context.getSystemService(NotificationManager::class.java).cancel(id, 1)
+        }
+
         internal fun schedule(context: Context, account: String, installation: String, scope: String,
             adapter: String, id: String) {
             val request = OneTimeWorkRequestBuilder<ObdSetupWorker>()

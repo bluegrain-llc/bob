@@ -61,6 +61,15 @@ internal object PhoneObdLink {
     }
 
     @Synchronized
+    fun clearSelection(context: Context, account: String) {
+        val released = idleTarget?.takeIf { it.account == account }
+        val observation = live?.takeIf { it.target === released }
+        if (observation != null) live = null
+        if (released != null) idle?.cancel()
+        PhoneActivities.clear(context, account, PhoneActivity.BLUETOOTH, observation?.id)
+    }
+
+    @Synchronized
     fun disconnect(account: String, id: String) {
         live?.takeIf { it.target.account == account && it.id == id }?.job?.cancel()
     }
