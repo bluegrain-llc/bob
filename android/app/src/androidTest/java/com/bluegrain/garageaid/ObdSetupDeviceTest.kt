@@ -721,11 +721,22 @@ class ObdSetupDeviceTest {
 
     @Test fun vehicleCapabilityGuideConfirmsReportedVinOnWorkshopAdapter() = capabilityGuide(true, AppView.WORKSHOP)
 
-    private fun capabilityGuide(vinAvailable: Boolean, view: AppView) = fixture(openDefaultAdapter = false) { prefs, _, backend ->
+    @Test fun vehicleCapabilityGuideCanSkipMissingVin() = capabilityGuide(false, AppView.PERSONAL, skipVin = true)
+
+    @Test fun vehicleCapabilityGuideCanSkipReportedVin() = capabilityGuide(true, AppView.WORKSHOP, skipVin = true)
+
+    private fun capabilityGuide(vinAvailable: Boolean, view: AppView, skipVin: Boolean = false) = fixture(openDefaultAdapter = false) { prefs, _, backend ->
         val vin = "1G1JC5444R7252367"
         val car = ObdVehicle.profile(java.util.UUID.randomUUID().toString(), "Chevrolet", "Cavalier", 1994, vin, "")
-        VehicleStore(context, prefs.accountKey).saveVehicles(listOf(car))
-        prefs.workingVehicleId = ""
+        val otherCar = ObdVehicle.profile(java.util.UUID.randomUUID().toString(), "Toyota", "Camry", 2020, "", "")
+        val store = VehicleStore(context, prefs.accountKey)
+        val savedCars = if (skipVin) listOf(car, otherCar) else listOf(car)
+        val initialSelection = if (skipVin) otherCar.id else ""
+        store.saveVehicles(savedCars)
+        prefs.workingVehicleId = initialSelection
+        val accountHash = java.security.MessageDigest.getInstance("SHA-256").digest(prefs.accountKey.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        val capabilities = File(context.filesDir, "obd-capabilities/$accountHash")
         prefs.appView = view
         if (view == AppView.WORKSHOP) prefs.registerWorkshopAdapter("Capability fixture")
         val commands = Collections.synchronizedList(mutableListOf<String>())
@@ -765,19 +776,34 @@ class ObdSetupDeviceTest {
                 assertTrue(commands.isEmpty())
                 tap("Test vehicle connection")
                 if (vinAvailable) {
-                    find("Confirm the reported VIN"); find(vin); tap("Use this VIN")
+                    find("Confirm the reported VIN"); find(vin)
+                    tap(if (skipVin) "Skip VIN" else "Use this VIN")
                 } else {
                     find("Which car is connected?"); find("Scan VIN"); find("Type VIN")
-                    tap("Choose a saved car"); tap("1994 Chevrolet Cavalier"); tap("Use this car")
+                    if (skipVin) tap("Skip VIN")
+                    else {
+                        tap("Choose a saved car"); tap("1994 Chevrolet Cavalier"); tap("Use this car")
+                    }
                 }
                 find("Supported readings"); find("Engine speed")
-                assertEquals("", prefs.workingVehicleId)
+                if (skipVin) {
+                    find("These results won’t be saved to a car.")
+                    device.pressBack()
+                    tap("Type VIN"); find("Enter the VIN"); tap("Skip VIN")
+                    find("Supported readings"); find("Engine speed")
+                }
+                assertEquals(initialSelection, prefs.workingVehicleId)
                 tap("Done"); find("Capability fixture")
-                assertEquals(car.id, prefs.workingVehicleId)
+                assertEquals(if (skipVin) initialSelection else car.id, prefs.workingVehicleId)
+                assertEquals(savedCars, store.vehicles())
+                assertEquals(if (skipVin) 0 else 1, capabilities.listFiles().orEmpty().size)
                 assertEquals(listOf("0100", "0902"), commands.filterNot { it.startsWith("AT") })
                 assertNoSideEffectRequests(backend)
                 served.get(5, java.util.concurrent.TimeUnit.SECONDS)
-            } finally { executor.shutdownNow() }
+            } finally {
+                executor.shutdownNow()
+                capabilities.deleteRecursively()
+            }
         }
     }
 

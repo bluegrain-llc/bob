@@ -150,9 +150,11 @@ ECU reads. The guide explains supported Bluetooth Classic SPP, OBDLink CX BLE,
 Wi-Fi TCP and FTDI USB profiles; pairing, permissions, discovery, reads and sending
 remain separate actions. The dongle guide starts with connection-specific instructions and gives the
 driver an explicit vehicle test. It discovers advertised live readings by
-controller and asks the driver to confirm a reported VIN, scan or enter a VIN,
-or choose a saved car. Completing **Supported readings** saves the local
-capability record for the selected car, adapter settings and reported protocol.
+controller and lets the driver confirm a reported VIN, scan or enter a VIN,
+choose a saved car, or select **Skip VIN**. Completing **Supported readings**
+with a car saves the local capability record for that car, adapter settings and
+reported protocol. Skipping the VIN lets the driver review the results without
+saving them to a car or changing the current car selection.
 Diagnostic snapshots remain a separate explicit action. The raw VIN reply
 from setup does not enter the snapshot upload flow.
 The foreground configuration guide shares its actual

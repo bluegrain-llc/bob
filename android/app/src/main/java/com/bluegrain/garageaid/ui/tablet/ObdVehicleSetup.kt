@@ -164,9 +164,13 @@ internal fun ObdVehicleSetup(
         }
     }
     fun done() {
-        val car = chosen ?: return
         val discovery = result ?: return
         if (saving || !current()) return
+        val car = chosen
+        if (car == null) {
+            close()
+            return
+        }
         val target = connection.retryIdentity
         saving = true
         error = ""
@@ -295,6 +299,7 @@ internal fun ObdVehicleSetup(
                 }
                 VehicleStep.REVIEW -> {
                     chosen?.let { SetupHeading("${it.year} ${it.name}", adapterLabel) }
+                    if (chosen == null) Text("These results won’t be saved to a car.", style = MaterialTheme.typography.bodyMedium)
                     result?.let { discovery ->
                         if (discovery.incompleteSupport) DongleNote("Some support replies were incomplete. This list shows the readings confirmed so far.")
                         val metrics = discovery.support.keys.flatMap(discovery::readings).distinct()
@@ -316,6 +321,18 @@ internal fun ObdVehicleSetup(
                     }
                 }
                 VehicleStep.SCAN -> Unit
+            }
+            if (step == VehicleStep.IDENTIFY || step == VehicleStep.TYPE || step == VehicleStep.CONFIRM) {
+                TextButton(onClick = {
+                    if (!saving && current()) {
+                        chosen = null
+                        error = ""
+                        step = VehicleStep.REVIEW
+                    }
+                }, enabled = !saving, modifier = Modifier.heightIn(min = 48.dp)
+                    .uiHelp("Review supported readings without linking them to a saved car.", name = "Skip VIN")) {
+                    Text("Skip VIN")
+                }
             }
         }
     }
